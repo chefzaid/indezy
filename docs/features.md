@@ -336,6 +336,14 @@ and rule, in the PDF and the Word document alike; duplicates and twins keep them
 (`POST /api/users/cv-profiles/preview?layout`, the profile as set, unsaved) shows its dossier's first page as an image,
 drawn from the profile's facts at 80 dpi.
 
+**Which CV works best**: each email sent from Indezy with the dossier keeps the CV profile it carried
+(`contact_interactions.cv_profile_id`, none for the profile's own dossier). The dashboard's **Analytics** shows, once a
+profile went out, a card listing over the last 6 or 12 months (`GET /api/users/cv-profiles/results?months`, 1 to 24, 6 by
+default; over 12 at first when nothing went in the last 6) each profile's emails, the share of the contacts written to
+who answered (marked replied, or wrote on or after the email's day, as for the campaigns), the opportunities opened with
+their companies after the email went, the calls booked on them and the missions won; the profiles sent at least 5 times
+come first, by reply rate, the others said too few to compare yet; a deleted profile is left out.
+
 **CV versions**: in the review of an opportunity's **Tailored dossier (AI)**, **Keep as a version**
 (`POST /api/projects/{id}/cv-versions`, an optional label, 80 characters at most, the review's language and the wording
 kept) keeps that wording with the opportunity, dated, each save a new version (30 at most per opportunity). The

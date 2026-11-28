@@ -80,6 +80,10 @@ public class ContactInteraction extends BaseEntity {
     @Column(name = "campaign_id")
     private Long campaignId;
 
+    /** The CV profile the email carried as its dossier; none without a dossier, or when no CV profile was drawn. */
+    @Column(name = "cv_profile_id")
+    private Long cvProfileId;
+
     /** When the tracked email was first seen opened. */
     @Column(name = "email_opened_at")
     private Instant emailOpenedAt;

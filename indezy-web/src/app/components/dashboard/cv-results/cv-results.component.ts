@@ -1,0 +1,95 @@
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslateModule } from '@ngx-translate/core';
+import { CvResult } from '../../../models';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+
+/**
+ * Which CV works best (see docs/features.md#cv-profiles): the CV profiles the emails from Indezy carried over the last 6
+ * or 12 months, those sent often enough ranked by the share of contacts who answered, with the opportunities, calls and
+ * missions won since; shown once a profile went out.
+ */
+@Component({
+  selector: 'app-cv-results',
+  imports: [FormsModule, MatButtonToggleModule, MatIconModule, TranslateModule],
+  template: `
+    @if (shown) {
+      <section class="insight-card" data-cv-results aria-labelledby="cv-results-title">
+        <h3 class="insight-title" id="cv-results-title"><mat-icon aria-hidden="true">badge</mat-icon>{{ 'cvResults.title' | translate }}</h3>
+        <p class="hint">{{ 'cvResults.hint' | translate }}</p>
+        <mat-button-toggle-group [(ngModel)]="months" (ngModelChange)="load()" [attr.aria-label]="'cvResults.months' | translate"
+          data-cv-results-months>
+          <mat-button-toggle [value]="6">{{ 'cvResults.sixMonths' | translate }}</mat-button-toggle>
+          <mat-button-toggle [value]="12">{{ 'cvResults.twelveMonths' | translate }}</mat-button-toggle>
+        </mat-button-toggle-group>
+        @if (!results.length) {
+          <p class="hint" data-cv-results-none>{{ 'cvResults.none' | translate }}</p>
+        }
+        <ol class="results">
+          @for (result of results; track result.profileId) {
+            <li [class.few]="!result.enough" [attr.data-cv-result]="result.profileId">
+              <strong>{{ result.name }}</strong>
+              <span>
+                @if (result.enough) {
+                  {{ 'cvResults.row' | translate:{ sent: result.sent, rate: rate(result), opportunities: result.opportunities,
+                    interviews: result.interviews, won: result.won } }}
+                } @else {
+                  {{ 'cvResults.few' | translate:{ sent: result.sent } }}
+                }
+              </span>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+  `,
+  styles: [`
+    :host { display: contents; }
+    .insight-card { padding: 16px 20px; border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
+    .insight-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1rem; }
+    .hint { margin: 0 0 8px; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .results { margin: 12px 0 0; padding-left: 20px; }
+    .results li { display: flex; flex-direction: column; padding: 4px 0; }
+    .results li span { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .results li.few { list-style: none; }
+  `],
+  changeDetection: ChangeDetectionStrategy.Eager
+})
+export class CvResultsComponent implements OnInit {
+  private readonly profiles = inject(CvProfileService);
+  private readonly changes = inject(ChangeDetectorRef);
+
+  months: 6 | 12 = 6;
+  results: CvResult[] = [];
+  /** Shown once a profile went out, then kept to switch between 6 and 12 months. */
+  shown = false;
+
+  ngOnInit(): void {
+    this.load(true);
+  }
+
+  /** The results over the months chosen; at first, over 12 months when nothing went out in the last 6. */
+  load(widen = false): void {
+    this.profiles.results(this.months).subscribe({
+      next: results => {
+        const found = Array.isArray(results) ? results : [];
+        if (widen && !found.length && this.months === 6) {
+          this.months = 12;
+          this.load();
+          return;
+        }
+        this.results = found;
+        this.shown = this.shown || found.length > 0;
+        this.changes.markForCheck();
+      },
+      error: () => this.results = []
+    });
+  }
+
+  /** The share of the contacts written to who answered, in percent. */
+  rate(result: CvResult): number {
+    return result.contacts ? Math.round(result.answered / result.contacts * 100) : 0;
+  }
+}

@@ -3,6 +3,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import en from '../../../../assets/i18n/en.json';
 import { DashboardStatsDto, FunnelBreakdown } from '../../../models';
 import { DashboardAnalyticsComponent } from './dashboard-analytics.component';
+import { of } from 'rxjs';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 
 function stats(overrides: Partial<DashboardStatsDto> = {}): DashboardStatsDto {
   return {
@@ -26,7 +28,8 @@ describe('DashboardAnalyticsComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [DashboardAnalyticsComponent, TranslateModule.forRoot()]
+      imports: [DashboardAnalyticsComponent, TranslateModule.forRoot()],
+      providers: [{ provide: CvProfileService, useValue: { results: () => of([]) } }]
     });
     fixture = TestBed.createComponent(DashboardAnalyticsComponent);
     component = fixture.componentInstance;

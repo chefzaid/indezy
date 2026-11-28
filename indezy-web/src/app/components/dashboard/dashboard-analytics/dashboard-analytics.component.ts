@@ -10,6 +10,7 @@ import { ActivityHeatmapComponent } from '../../../shared/components/activity-he
 import { BilledDaysComponent } from '../billed-days/billed-days.component';
 import { CommuteStatsComponent } from '../commute-stats/commute-stats.component';
 import { RateTargetComponent } from '../rate-target/rate-target.component';
+import { CvResultsComponent } from '../cv-results/cv-results.component';
 
 /**
  * Renders the dashboard's analytics (rate target, outcomes and lost reasons, conversion funnels, source ROI, skill
@@ -17,7 +18,7 @@ import { RateTargetComponent } from '../rate-target/rate-target.component';
  */
 @Component({
   selector: 'app-dashboard-analytics',
-  imports: [ShareToNetworkComponent, CommonModule, MatIconModule, TranslateModule, ActivityHeatmapComponent, RateTargetComponent, BilledDaysComponent, CommuteStatsComponent],
+  imports: [ShareToNetworkComponent, CommonModule, MatIconModule, TranslateModule, ActivityHeatmapComponent, RateTargetComponent, BilledDaysComponent, CommuteStatsComponent, CvResultsComponent],
   templateUrl: './dashboard-analytics.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./dashboard-analytics.component.scss']

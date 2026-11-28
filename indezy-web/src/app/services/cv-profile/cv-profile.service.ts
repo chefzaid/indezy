@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { CvAudit, CvProfile, CvProfileDetails, CvProfileSources, DocumentLanguage } from '../../models';
+import { CvAudit, CvProfile, CvProfileDetails, CvProfileSources, CvResult, DocumentLanguage } from '../../models';
 
 /** The workspace's CV profiles (see docs/features.md#cv-profiles). */
 @Injectable({ providedIn: 'root' })
@@ -20,6 +20,11 @@ export class CvProfileService {
   closestToOffer(offerId: number): Observable<CvProfile | null> {
     return this.http.get<CvProfile>(`${this.url}/closest`, { params: { offerId }, observe: 'response' })
       .pipe(map(response => response.status === 204 ? null : response.body));
+  }
+
+  /** Which CV works best: what came of each profile's emails over the last months, the profiles sent often enough first. */
+  results(months: number): Observable<CvResult[]> {
+    return this.http.get<CvResult[]>(`${this.url}/results`, { params: { months } });
   }
 
   sources(): Observable<CvProfileSources> {

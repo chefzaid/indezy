@@ -18,6 +18,8 @@ describe('CvProfileService', () => {
     expect(closest).toBeNull();
     service.sources().subscribe();
     http.expectOne(call => call.url.endsWith('/users/cv-profiles/sources'));
+    service.results(12).subscribe();
+    http.expectOne(call => call.url.endsWith('/users/cv-profiles/results') && call.params.get('months') === '12');
     service.create(details).subscribe();
     expect(http.expectOne(call => call.method === 'POST').request.body).toEqual(details);
     service.preview(details, 'ANONYMOUS').subscribe();

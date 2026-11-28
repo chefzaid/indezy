@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Quel CV marche le mieux
+
+Chaque e-mail envoyé depuis Indezy retient désormais le profil de CV qu'il a joint, et les Analyses du tableau de bord classent vos profils selon le nombre de contacts qui ont répondu, avec les opportunités, entretiens et missions gagnées qui ont suivi. Voir [Tableau de bord](/help/dashboard).
+
 ### Une mise en page moderne en deux colonnes pour vos profils de CV
 
 Mettez un profil de CV en page sur deux colonnes : vos coordonnées, compétences, langues, certifications et formation dans une colonne teintée de sa couleur, vos missions à côté, en PDF comme en Word. Voir [Documents](/help/documents).

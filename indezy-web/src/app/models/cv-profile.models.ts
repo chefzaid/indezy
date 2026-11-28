@@ -118,3 +118,17 @@ export interface CvVersion {
     positions: { number: number; description: string }[] };
 }
 
+
+/** What came of a CV profile's emails: the contacts written to, those who answered, the opportunities opened since. */
+export interface CvResult {
+  profileId: number;
+  name: string;
+  sent: number;
+  contacts: number;
+  answered: number;
+  opportunities: number;
+  interviews: number;
+  won: number;
+  /** Sent often enough for its rate to mean something. */
+  enough: boolean;
+}

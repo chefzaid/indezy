@@ -8,10 +8,13 @@ import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.CvAuditService;
 import dev.swirlit.indezy.service.CvProfileService;
+import dev.swirlit.indezy.service.CvResultsService;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +40,7 @@ public class CvProfileController {
     private final AccessGuard accessGuard;
     private final CvProfileTranslationAiService translations;
     private final CvAuditService audits;
+    private final CvResultsService results;
 
     @Operation(summary = "The CV profiles, the oldest first, each with what changed in the facts it relies on since it was last saved or reviewed")
     @GetMapping("/users/cv-profiles")
@@ -50,6 +54,14 @@ public class CvProfileController {
     public ResponseEntity<CvProfileDtos.Profile> closest(@RequestParam Long offerId) {
         return profiles.closestToOffer(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), offerId).map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @Operation(summary = "Which CV works best: what came of each CV profile's emails over the last months",
+        description = "The profiles sent at least 5 times first, by reply rate; 1 to 24 months, 6 by default")
+    @GetMapping("/users/cv-profiles/results")
+    public List<CvResultsService.Result> results(
+        @RequestParam(defaultValue = "6") @Min(1) @Max(24) int months) {
+        return results.results(accessGuard.requireWorkspace(null), months);
     }
 
     @Operation(summary = "What a CV profile is written from: the profile's headline, summary, skills, won missions and past positions")

@@ -1,0 +1,106 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.ContactInteraction;
+import dev.swirlit.indezy.model.CvProfile;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.InteractionDirection;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
+import dev.swirlit.indezy.repository.CvProfileRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class CvResultsServiceTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
+    private final ContactInteractionRepository interactions = mock(ContactInteractionRepository.class);
+    private final CvProfileRepository profiles = mock(CvProfileRepository.class);
+    private final ProjectRepository projects = mock(ProjectRepository.class);
+    private final CvResultsService service = new CvResultsService(interactions, profiles, projects,
+        Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
+
+    private static CvProfile profile(long id, String name) {
+        CvProfile profile = new CvProfile();
+        profile.setId(id);
+        profile.setName(name);
+        return profile;
+    }
+
+    private static Contact contact(long id, Client company) {
+        Contact contact = new Contact();
+        contact.setId(id);
+        contact.setClient(company);
+        return contact;
+    }
+
+    private static ContactInteraction email(long profileId, Contact contact, LocalDate on, Instant sentAt) {
+        ContactInteraction email = new ContactInteraction();
+        email.setContact(contact);
+        email.setCvProfileId(profileId);
+        email.setOccurredOn(on);
+        email.setEmailSentAt(sentAt);
+        email.setDirection(InteractionDirection.OUTGOING);
+        return email;
+    }
+
+    @Test
+    void ranksTheProfilesSentEnoughByReplyRateAndLeavesOutThoseDeleted() {
+        Client esn = new Client();
+        esn.setId(9L);
+        List<ContactInteraction> sent = new ArrayList<>();
+        // Backend: 5 emails to 5 contacts, one answered; Front: 5 to 5, two answered; Data: 1, deleted: 1.
+        IntStream.range(0, 5).forEach(index -> sent.add(email(1, contact(10 + index, index == 0 ? esn : null), TODAY.minusDays(10), null)));
+        IntStream.range(0, 5).forEach(index -> sent.add(email(2, contact(20 + index, null), TODAY.minusDays(10), Instant.parse("2026-11-18T09:00:00Z"))));
+        sent.add(email(3, contact(30, null), TODAY.minusDays(3), null));
+        sent.add(email(4, contact(40, null), TODAY.minusDays(3), null));
+        when(interactions.findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(1L, TODAY.minusMonths(6))).thenReturn(sent);
+        when(profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(profile(1, "Backend"), profile(2, "Front"), profile(3, "Data")));
+        ContactInteraction answer = new ContactInteraction();
+        answer.setDirection(InteractionDirection.INCOMING);
+        answer.setOccurredOn(TODAY.minusDays(5));
+        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(anyLong())).thenReturn(List.of());
+        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(10L)).thenReturn(List.of(answer));
+        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(20L)).thenReturn(List.of(answer));
+        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(21L)).thenReturn(List.of(answer));
+        Project won = new Project();
+        won.setMiddleman(esn);
+        won.setStatus(ProjectStatus.WON);
+        won.setCreatedAt(LocalDateTime.of(2026, 11, 20, 10, 0));
+        Project before = new Project();
+        before.setClient(esn);
+        before.setCreatedAt(LocalDateTime.of(2026, 11, 1, 10, 0));
+        Project undated = new Project();
+        when(projects.findByFreelanceId(any())).thenReturn(List.of(won, before, undated));
+
+        List<CvResultsService.Result> results = service.results(1L, 6);
+        assertThat(results).extracting(CvResultsService.Result::name).containsExactly("Front", "Backend", "Data");
+        assertThat(results.get(0)).extracting(CvResultsService.Result::answered, CvResultsService.Result::enough).containsExactly(2, true);
+        assertThat(results.get(0).replyRate()).isEqualTo(0.4);
+        assertThat(results.get(1)).extracting(CvResultsService.Result::opportunities, CvResultsService.Result::won).containsExactly(1, 1);
+        assertThat(results.get(2).enough()).isFalse();
+        assertThat(new CvResultsService.Result(1L, "x", 0, 0, 0, 0, 0, 0, false).replyRate()).isZero();
+    }
+
+    @Test
+    void saysNothingWithoutAnEmailCarryingAProfile() {
+        when(interactions.findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(any(), any())).thenReturn(List.of());
+        assertThat(service.results(1L, 12)).isEmpty();
+    }
+}

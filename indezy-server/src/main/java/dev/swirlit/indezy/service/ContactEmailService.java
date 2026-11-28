@@ -377,8 +377,9 @@ public class ContactEmailService {
         Email email = composer.compose(contact.getEmail().strip(), subject, message.body(), new ContactEmailComposer.Sender(name,
             replyTo), language, new ContactEmailComposer.Delivery(interaction.getEmailToken(), key, interaction.getObjectionToken()));
         if (message.dossier() && userId != null) {
-            ActivityReportService.PdfFile dossier = attached(userId, freelanceId, contact, message.projectId(), message.cvProfileId(), language);
-            email = email.withAttachments(List.of(new Email.Attachment(dossier.fileName(), "application/pdf", dossier.content())));
+            Attached dossier = attached(userId, freelanceId, contact, message.projectId(), message.cvProfileId(), language);
+            interaction.setCvProfileId(dossier.profileId());
+            email = email.withAttachments(List.of(new Email.Attachment(dossier.file().fileName(), "application/pdf", dossier.file().content())));
         }
         try {
             mailer.send(email);
@@ -401,8 +402,11 @@ public class ContactEmailService {
      * the missions it posted lately and the opportunity's stack (in the email's language, its twin when it has one), else
      * the dossier focused on those skills.
      */
-    private ActivityReportService.PdfFile attached(Long userId, Long freelanceId, Contact contact, Long projectId, Long cvProfileId,
-                                                   DocumentLanguage language) {
+    /** The dossier attached to an email, and the CV profile it was drawn from; none for the profile's own dossier. */
+    private record Attached(ActivityReportService.PdfFile file, Long profileId) {
+    }
+
+    private Attached attached(Long userId, Long freelanceId, Contact contact, Long projectId, Long cvProfileId, DocumentLanguage language) {
         Set<String> asked = askedFor(contact, projectId);
         Long chosen = cvProfileId;
         if (chosen == null && cvProfiles != null) {
@@ -410,16 +414,16 @@ public class ContactEmailService {
         }
         if (chosen != null && cvProfiles != null) {
             try {
-                return cvProfiles.file(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF);
+                return new Attached(cvProfiles.file(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen);
             } catch (ResourceNotFoundException e) {
                 // Deleted since it was chosen, or not the workspace's: the closest one goes instead.
                 Long closest = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
                 if (closest != null) {
-                    return cvProfiles.file(userId, freelanceId, closest, DossierLayout.NAMED, language, DossierFormat.PDF);
+                    return new Attached(cvProfiles.file(userId, freelanceId, closest, DossierLayout.NAMED, language, DossierFormat.PDF), closest);
                 }
             }
         }
-        return dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED), asked), language);
+        return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED), asked), language), null);
     }
 
     /** The skills a contact's company asked for lately, and the opportunity's stack when the email is about one. */

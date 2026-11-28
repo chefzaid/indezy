@@ -45,6 +45,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/dashboard/commute-stats/commute-stats',
   'components/dashboard/commute-stats/commute-stats.component',
   'components/dashboard/customize-dialog/dashboard-customize-dialog.component',
+  'components/dashboard/cv-results/cv-results.component',
   'components/dashboard/daily-rate-chart/daily-rate-chart.component',
   'components/dashboard/dashboard-analytics/dashboard-analytics.component',
   'components/dashboard/dashboard-offers/dashboard-offers.component',

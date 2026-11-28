@@ -1,0 +1,53 @@
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
+import { CvResult } from '../../../models';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+import { CvResultsComponent } from './cv-results.component';
+
+const result = (profileId: number, enough: boolean): CvResult => ({ profileId, name: 'Profile ' + profileId, sent: enough ? 8 : 2, contacts: enough ? 8 : 2,
+  answered: enough ? 3 : 1, opportunities: 2, interviews: 1, won: 1, enough });
+
+describe('CvResultsComponent', () => {
+  function create(results: (months: number) => CvResult[] | null) {
+    const service = jasmine.createSpyObj<CvProfileService>('CvProfileService', ['results']);
+    service.results.and.callFake(months => {
+      const found = results(months);
+      return found === null ? throwError(() => new Error('down')) : of(found);
+    });
+    TestBed.configureTestingModule({
+      imports: [CvResultsComponent, TranslateModule.forRoot()],
+      providers: [{ provide: CvProfileService, useValue: service }, { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }]
+    });
+    const fixture = TestBed.createComponent(CvResultsComponent);
+    fixture.detectChanges();
+    return { fixture, component: fixture.componentInstance, service, element: () => {
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    } };
+  }
+
+  it('ranks the profiles sent often enough, the others said too few, and keeps the card to switch the months', () => {
+    const { component, element, service } = create(months => months === 6 ? [result(1, true), result(2, false)] : []);
+    expect(element().querySelectorAll('[data-cv-result]').length).toBe(2);
+    expect(element().querySelector('[data-cv-result="1"]')?.textContent).toContain('cvResults.row');
+    expect(element().querySelector('[data-cv-result="2"]')?.textContent).toContain('cvResults.few');
+    expect(component.rate(result(1, true))).toBe(38);
+    expect(component.rate({ ...result(1, true), contacts: 0 })).toBe(0);
+    component.months = 12;
+    component.load();
+    expect(service.results).toHaveBeenCalledWith(12);
+    expect(element().querySelector('[data-cv-results-none]')).not.toBeNull();
+  });
+
+  it('looks over 12 months when nothing went out in the last 6, and shows nothing without any', () => {
+    const widened = create(months => months === 12 ? [result(1, true)] : []);
+    expect(widened.component.months).toBe(12);
+    expect(widened.element().querySelector('[data-cv-results]')).not.toBeNull();
+    TestBed.resetTestingModule();
+    expect(create(() => []).element().querySelector('[data-cv-results]')).toBeNull();
+    TestBed.resetTestingModule();
+    expect(create(() => null).component.results).toEqual([]);
+  });
+});
