@@ -82,6 +82,7 @@ public class NetworkService {
     }
 
     /** Joins with the handle and the fields chosen, or changes them; a handle another member holds is refused. */
+    @dev.swirlit.indezy.config.RetriedOnRace
     @Transactional
     public NetworkDtos.Membership join(Long userId, NetworkDtos.Join request) {
         User user = user(userId);

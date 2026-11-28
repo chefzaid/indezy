@@ -31,7 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
  * same moment (a double click, two tabs): tried once more, it lands on the row there, kept once.
  */
 @MockitoSpyBean(types = {NetworkPageViewRepository.class, NetworkPollVoteRepository.class, NetworkMessageReactionRepository.class,
-    NetworkMeetupAttendeeRepository.class})
+    NetworkMeetupAttendeeRepository.class, dev.swirlit.indezy.repository.NetworkMemberRepository.class})
 class NetworkRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static final Map<String, Object> ALL_SHOWN = Map.of("photo", true, "headline", true, "stack", true, "location", true,
@@ -126,4 +126,19 @@ class NetworkRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(answered.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(answered.getBody()).containsEntry("going", 2).containsEntry("mine", "GOING");
     }
+
+    @Autowired
+    private dev.swirlit.indezy.repository.NetworkMemberRepository members;
+
+    @Test
+    void tellsAMemberTakingAHandleTakenAtTheSameMomentThatItIsTaken() {
+        Account carol = register("carol");
+        racedOnce(members).findByHandle(aliceHandle);
+
+        ResponseEntity<Map> joined = call(carol, HttpMethod.PUT, "/network/membership", Map.of("handle", aliceHandle, "fields", ALL_SHOWN), Map.class);
+
+        assertThat(joined.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(joined.getBody()).containsEntry("message", "The handle @" + aliceHandle + " is already taken");
+    }
 }
+

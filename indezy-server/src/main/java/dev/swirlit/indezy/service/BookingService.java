@@ -75,6 +75,7 @@ public class BookingService {
             .orElseGet(() -> new BookingDtos.Page(null, new BookingDtos.Settings(false, "", 30, 15, 24, 21, List.of())));
     }
 
+    @dev.swirlit.indezy.config.RetriedOnRace
     @Transactional
     public BookingDtos.Page save(Long freelanceId, BookingDtos.Settings settings) {
         Set<DayOfWeek> days = new HashSet<>();

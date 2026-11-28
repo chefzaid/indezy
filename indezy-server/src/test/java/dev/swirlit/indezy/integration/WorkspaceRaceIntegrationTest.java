@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.util.List;
 import java.util.Map;
 
 import static dev.swirlit.indezy.integration.RacedOnce.racedOnce;
@@ -19,7 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
  * A mission's co-optation or a link between two contacts saved twice at the same moment (a double click): the second
  * save, tried once more, lands on the row the first created, kept once.
  */
-@MockitoSpyBean(types = {ProjectReferralRepository.class, ContactRelationRepository.class})
+@MockitoSpyBean(types = {ProjectReferralRepository.class, ContactRelationRepository.class, dev.swirlit.indezy.repository.BookingPageRepository.class})
 class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
@@ -61,4 +62,22 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(again.getBody()).containsEntry("note", "Binôme");
         assertThat(relations.findAll()).filteredOn(found -> found.getFirst().getId().equals(Math.min(lea, paul))).hasSize(1);
     }
+
+    @Autowired
+    private dev.swirlit.indezy.repository.BookingPageRepository pages;
+
+    @Test
+    void setsUpTheBookingPageOnce() {
+        Map<String, Object> settings = Map.of("enabled", true, "title", "Appel", "durationMinutes", 30, "bufferMinutes", 0, "minNoticeHours", 0,
+            "maxDaysAhead", 14, "windows", List.of(Map.of("dayOfWeek", "MONDAY", "start", "09:00", "end", "12:00")));
+        Object slug = call(alice, HttpMethod.PUT, "/users/booking-page", settings, Map.class).getBody().get("slug");
+        racedOnce(pages).findByFreelanceId(alice.freelanceId());
+
+        ResponseEntity<Map> again = call(alice, HttpMethod.PUT, "/users/booking-page", settings, Map.class);
+
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(again.getBody()).containsEntry("slug", slug);
+        assertThat(pages.findAll()).filteredOn(page -> page.getFreelanceId().equals(alice.freelanceId())).hasSize(1);
+    }
 }
+
