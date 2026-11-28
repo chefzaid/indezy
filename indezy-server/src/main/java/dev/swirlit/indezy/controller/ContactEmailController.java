@@ -93,6 +93,19 @@ public class ContactEmailController {
             .map(profile -> ResponseEntity.ok(new AttachedCv(profile.id(), profile.name()))).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /** The CV profile an email to a contact would carry. */
+    public record TargetCv(Long contactId, Long id, String name) {
+    }
+
+    @Operation(summary = "The CV profile an email to each contact would carry, closest to what their company asks for",
+        description = "100 contacts at most; a contact without a profile to carry is left out")
+    @GetMapping("/contacts/emails/cv-profiles")
+    public List<TargetCv> cvProfiles(@RequestParam @Size(max = 100) List<Long> contactIds) {
+        contactIds.forEach(accessGuard::requireContact);
+        return emails.cvProfilesFor(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), contactIds).entrySet().stream()
+            .map(entry -> new TargetCv(entry.getKey(), entry.getValue().id(), entry.getValue().name())).toList();
+    }
+
     /** A campaign to start: what it is called (the emails' subject). */
     public record CampaignRequest(@Size(max = dev.swirlit.indezy.model.ProspectionCampaign.NAME_MAX) String name) {
     }
@@ -119,7 +132,7 @@ public class ContactEmailController {
 
     /** One email of a plan, written for its contact. */
     public record ScheduledDraft(@NotNull Long contactId, @NotBlank @Size(max = ContactEmailService.SUBJECT_MAX) String subject,
-                                 @NotBlank @Size(max = ContactEmailService.BODY_MAX) String body) {
+                                 @NotBlank @Size(max = ContactEmailService.BODY_MAX) String body, Long cvProfileId) {
 
         // Spring MVC logs bodies through toString at DEBUG: never the subject or the message.
         @Override
@@ -146,7 +159,8 @@ public class ContactEmailController {
         Long workspace = accessGuard.requireWorkspace(null);
         Long campaign = request.campaignId() == null ? null : campaigns.require(workspace, request.campaignId());
         return schedule.schedule(SecurityUtils.getCurrentUserId(), workspace, new ContactEmailScheduleService.Plan(
-            request.emails().stream().map(email -> new ContactEmailScheduleService.Draft(email.contactId(), email.subject(), email.body())).toList(),
+            request.emails().stream().map(email -> new ContactEmailScheduleService.Draft(email.contactId(), email.subject(), email.body(), email.cvProfileId()))
+                .toList(),
             Boolean.TRUE.equals(request.dossier()), request.language(), request.days(), request.dailyMax(), campaign, request.cvProfileId()));
     }
 

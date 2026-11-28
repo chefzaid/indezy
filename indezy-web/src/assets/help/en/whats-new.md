@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### The CV for each ESN, before your availability goes out
+
+In the availability emails, each contact you tick now shows the CV profile their email will carry, the closest to what their ESN asks for, and you can change it for them alone. See [Documents](/help/documents).
+
 ### The CV tailored to a feed offer, kept as a version
 
 When you add a feed offer to the pipeline with its application pack, the dossier you tailored to it is kept among the new opportunity's CV versions, labelled with the channel. See [Offers](/help/offers).

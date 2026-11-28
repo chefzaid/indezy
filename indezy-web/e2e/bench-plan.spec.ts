@@ -33,7 +33,10 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       { id: 7, firstName: 'Léa', name: 'Léa Martin', company: 'Conseil Exemple', email: 'lea@conseil.example', answers: 2,
         lastContactedOn: '2026-08-01', postings: 3, mission: 'Lead Java', silentCampaigns: 1, campaignOpportunities: 0 }] }));
     await page.route(/\/api\/users\/cv-profiles$/, route => route.fulfill({ json: [{ id: 4, name: 'Backend Kafka', isDefault: true,
-      language: 'FR', headline: null, summary: null, skills: null, missions: null, positions: null, updatedAt: null, archived: false }] }));
+      language: 'FR', headline: null, summary: null, skills: null, missions: null, positions: null, updatedAt: null, archived: false },
+    { id: 5, name: 'Front Angular', isDefault: false, language: 'FR', headline: null, summary: null, skills: null, missions: null, positions: null,
+      updatedAt: null, archived: false }] }));
+    await page.route(/\/api\/contacts\/emails\/cv-profiles\?/, route => route.fulfill({ json: [{ contactId: 7, id: 5, name: 'Front Angular' }] }));
     const emails: Record<string, unknown>[] = [];
     await page.route('**/api/contacts/7/emails', route => {
       emails.push(route.request().postDataJSON());
@@ -105,9 +108,14 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(own).toHaveValue(en ? /^Hello Léa,/ : /^Bonjour Léa,/);
     await own.fill((await own.inputValue()) + '\nP.S. Lead Java');
     await expect(dialog.locator('[data-recipient-edit="7"]')).toHaveText(en ? 'Edited' : 'Modifié');
-    // The CV attached: the closest for each unless one is chosen.
-    await dialog.locator('[data-availability-emails-cv-profile]').click();
+    // The CV attached: for each target the closest to what its company asks for, changed for her.
+    const targetCv = dialog.locator('[data-recipient-cv="7"]');
+    await expect(targetCv).toContainText('Front Angular');
+    const targetAudit = await new AxeBuilder({ page }).include('[data-availability-emails]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(targetAudit.violations.map(violation => violation.id)).toEqual([]);
+    await targetCv.click();
     await page.getByRole('option', { name: 'Backend Kafka' }).click();
+    await expect(targetCv).toContainText('Backend Kafka');
     await dialog.locator('[data-availability-emails-send]').click();
     await expect.poll(() => emails.length).toBe(1);
     expect(emails[0]).toEqual(expect.objectContaining({ cvProfileId: 4 }));
@@ -124,7 +132,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await dialog.locator('[data-availability-emails-daily-max]').fill('5');
     await dialog.locator('[data-availability-emails-send]').click();
     await expect.poll(() => plans.length).toBe(1);
-    expect(plans[0]).toEqual(expect.objectContaining({ days: 3, dailyMax: 5, dossier: true, campaignId: 51 }));
+    expect(plans[0]).toEqual(expect.objectContaining({ days: 3, dailyMax: 5, dossier: true, campaignId: 51,
+      emails: [expect.objectContaining({ contactId: 7, cvProfileId: 4 })] }));
     expect(emails).toHaveLength(1);
     const planned = dialog.locator('[data-scheduled-email="40"]');
     await expect(planned).toContainText('Léa Martin · Conseil Exemple');

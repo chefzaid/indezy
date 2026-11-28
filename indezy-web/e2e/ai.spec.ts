@@ -117,7 +117,9 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       }
       return route.fulfill({ json: versions });
     });
+    await settleDialog(page);
     await page.locator('[data-ai-cv-version-label]').fill('ESN Alpha');
+    await expect(page.locator('[data-ai-cv-version-label]')).toHaveValue('ESN Alpha');
     await page.locator('[data-ai-cv-save-version]').click();
     await expect.poll(() => versions.length).toBe(1);
     expect(versions[0]).toEqual(expect.objectContaining({ label: 'ESN Alpha', language: 'EN',

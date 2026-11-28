@@ -61,7 +61,12 @@ public class ContactEmailScheduleService {
     private final TransactionTemplate transaction;
 
     /** One email to write: to whom, its subject and its message, written for that contact. */
-    public record Draft(Long contactId, String subject, String body) {
+    /** An email to plan: its contact, subject and body, and the CV profile it carries in place of the plan's (none for the plan's). */
+    public record Draft(Long contactId, String subject, String body, Long cvProfileId) {
+
+        public Draft(Long contactId, String subject, String body) {
+            this(contactId, subject, body, null);
+        }
 
         // Spring MVC logs bodies through toString at DEBUG: never the subject or the message.
         @Override
@@ -108,7 +113,7 @@ public class ContactEmailScheduleService {
             email.setSubject(draft.subject().strip());
             email.setBody(draft.body());
             email.setDossier(plan.dossier());
-            email.setCvProfileId(plan.dossier() ? plan.cvProfileId() : null);
+            email.setCvProfileId(!plan.dossier() ? null : draft.cvProfileId() != null ? draft.cvProfileId() : plan.cvProfileId());
             email.setLanguage(plan.language());
             email.setCampaignId(plan.campaignId());
             email.setSendAt(times.get(index));

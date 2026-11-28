@@ -28,6 +28,9 @@ import { NotificationService } from '../../../services/notification/notification
 /** Contacts this many campaigns wrote to without an answer are not ticked again by **Prospect again**. */
 export const SILENT_LIMIT = 2;
 
+/** At most this many contacts' closest CV profiles are asked for at once. */
+const TARGETS_AT_ONCE = 100;
+
 /** At most this many network members' missions are listed. */
 const MEMBER_MISSIONS = 5;
 
@@ -81,6 +84,17 @@ const MEMBER_MISSIONS = 5;
                   [attr.aria-label]="'availabilityEmails.copyFor' | translate:{ name: recipient.name }">
                   {{ 'availabilityEmails.copy' | translate }}
                 </button>
+                @if (dossier && cvProfiles.length) {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="target-cv">
+                    <mat-label>{{ 'availabilityEmails.targetCv' | translate }}</mat-label>
+                    <mat-select [value]="targetCv(recipient)" (selectionChange)="setTargetCv(recipient, $event.value)"
+                      [attr.data-recipient-cv]="recipient.id" [aria-label]="'availabilityEmails.targetCvFor' | translate:{ name: recipient.name }">
+                      @for (profile of cvProfiles; track profile.id) {
+                        <mat-option [value]="profile.id">{{ profile.name }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                }
               }
               @if (editing === recipient.id) {
                 <div class="own" [attr.data-recipient-own]="recipient.id">
@@ -236,6 +250,7 @@ const MEMBER_MISSIONS = 5;
     .company { color: var(--mat-sys-on-surface-variant); }
     .full { width: 100%; }
     .own { margin: 4px 0 8px 32px; }
+    .target-cv { width: 200px; max-width: 100%; margin: 4px 0 4px 8px; vertical-align: middle; }
     .row { display: flex; justify-content: flex-end; margin-top: 8px; }
     .when { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 12px; }
     .when mat-form-field { flex: 1 1 200px; }
@@ -279,6 +294,10 @@ export class AvailabilityEmailsComponent implements OnInit {
   cvProfiles: CvProfile[] = [];
   /** The CV profile attached; none for the one closest to what each company asks for. */
   cvProfileId: number | null = null;
+  /** The CV profile closest to what each contact's company asks for, by contact. */
+  readonly closestCv = new Map<number, number>();
+  /** The CV profile chosen for one contact, by contact, in place of the one chosen for all or the closest. */
+  readonly targetCvs = new Map<number, number>();
   sending = false;
   /** 0 to send now, else over how many working days. */
   days = 0;
@@ -307,6 +326,7 @@ export class AvailabilityEmailsComponent implements OnInit {
     this.contacts.availabilityRecipients().subscribe({
       next: recipients => {
         this.recipients = recipients;
+        this.loadClosestCvs();
         this.changes.markForCheck();
       },
       error: () => {
@@ -317,12 +337,39 @@ export class AvailabilityEmailsComponent implements OnInit {
     this.profiles.list().subscribe({
       next: profiles => {
         this.cvProfiles = profiles.filter(profile => !profile.archived);
+        this.loadClosestCvs();
         this.changes.markForCheck();
       },
       error: () => this.cvProfiles = []
     });
     this.loadWaiting();
     this.loadCampaigns();
+  }
+
+  /** Each listed contact's closest CV profile, 100 at a time, once both the contacts and the profiles are in. */
+  private loadClosestCvs(): void {
+    const ids = (this.recipients ?? []).map(recipient => recipient.id).filter(id => !this.closestCv.has(id));
+    if (!this.cvProfiles.length || !ids.length) {
+      return;
+    }
+    for (let start = 0; start < ids.length; start += TARGETS_AT_ONCE) {
+      this.contacts.targetCvProfiles(ids.slice(start, start + TARGETS_AT_ONCE)).subscribe({
+        next: targets => {
+          (Array.isArray(targets) ? targets : []).forEach(target => this.closestCv.set(target.contactId, target.id));
+          this.changes.markForCheck();
+        },
+        error: () => undefined
+      });
+    }
+  }
+
+  /** The CV profile the email to the contact carries: chosen for them, else for all, else the closest to their company's asks. */
+  targetCv(recipient: AvailabilityRecipient): number | null {
+    return this.targetCvs.get(recipient.id) ?? this.cvProfileId ?? this.closestCv.get(recipient.id) ?? null;
+  }
+
+  setTargetCv(recipient: AvailabilityRecipient, profileId: number): void {
+    this.targetCvs.set(recipient.id, profileId);
   }
 
   private loadCampaigns(): void {
@@ -427,7 +474,7 @@ export class AvailabilityEmailsComponent implements OnInit {
         return from(recipients).pipe(
           concatMap(recipient => this.contacts.sendEmail(recipient.id, {
             ...this.written(recipient), track: false, copy: false, language: this.language, dossier: this.dossier, campaignId,
-            cvProfileId: this.dossier ? this.cvProfileId : null
+            cvProfileId: this.dossier ? this.targetCvs.get(recipient.id) ?? this.cvProfileId : null
           }).pipe(map(() => ({ recipient, sent: true })), catchError(() => of({ recipient, sent: false })))),
           toArray());
       })
@@ -455,7 +502,8 @@ export class AvailabilityEmailsComponent implements OnInit {
   private schedule(recipients: AvailabilityRecipient[], campaignId: number | null): void {
     const dailyMax = Math.min(50, Math.max(1, Math.round(Number(this.dailyMax) || 1)));
     this.contacts.scheduleEmails({
-      emails: recipients.map(recipient => ({ contactId: recipient.id, ...this.written(recipient) })),
+      emails: recipients.map(recipient => ({ contactId: recipient.id, ...this.written(recipient),
+        ...(this.dossier && this.targetCvs.has(recipient.id) ? { cvProfileId: this.targetCvs.get(recipient.id) } : {}) })),
       dossier: this.dossier, language: this.language, days: this.days, dailyMax, campaignId, cvProfileId: this.dossier ? this.cvProfileId : null
     }).subscribe({
       next: planned => {

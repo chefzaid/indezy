@@ -256,6 +256,21 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(pdfText(emails.getAllValues().get(0).attachments().getFirst().content())).contains("Lead Angular");
         assertThat(pdfText(emails.getAllValues().get(1).attachments().getFirst().content())).contains("Lead Kafka");
         assertThat(call(bob, HttpMethod.GET, "/contacts/" + contact + "/emails/cv-profile", null, String.class).getStatusCode().is4xxClientError()).isTrue();
+
+        // Per target, before a prospection goes: each contact's closest profile, read at once; and each email's own choice planned.
+        long other = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Yann", "lastName", "Autre", "email", "yann@front.example",
+            "clientId", client), Map.class));
+        assertThat(call(alice, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + contact + "&contactIds=" + other, null, List.class).getBody())
+            .containsExactly(Map.of("contactId", (int) contact, "id", (int) backend, "name", "Backend"),
+                Map.of("contactId", (int) other, "id", (int) backend, "name", "Backend"));
+        assertThat(call(bob, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + contact, null, String.class).getStatusCode().is4xxClientError())
+            .isTrue();
+        long front = jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class);
+        call(alice, HttpMethod.POST, "/contacts/emails/scheduled", Map.of("emails", List.of(
+            Map.of("contactId", contact, "subject", "Dispo", "body", "Bonjour Zoé,", "cvProfileId", front),
+            Map.of("contactId", other, "subject", "Dispo", "body", "Bonjour Yann,")), "dossier", true, "language", "FR", "days", 1, "dailyMax", 5,
+            "cvProfileId", backend), List.class);
+        assertThat(jdbcTemplate.queryForList("SELECT cv_profile_id FROM scheduled_contact_emails ORDER BY id", Long.class)).containsExactly(front, backend);
     }
 
     private static String pdfText(byte[] pdf) throws java.io.IOException {

@@ -294,17 +294,25 @@ public class CvProfileService {
      */
     @Transactional(readOnly = true)
     public Optional<CvProfileDtos.Profile> closest(Long userId, Long freelanceId, java.util.Set<String> asked) {
+        return closest(userId, freelanceId, List.of(asked)).getFirst();
+    }
+
+    /** As above for each set of skills asked, in their order: the profiles and the dossier read once for them all. */
+    @Transactional(readOnly = true)
+    public List<Optional<CvProfileDtos.Profile>> closest(Long userId, Long freelanceId, List<java.util.Set<String>> askedEach) {
         List<CvProfileDtos.Profile> active = list(freelanceId).stream().filter(profile -> !profile.archived()).toList();
         if (active.isEmpty()) {
-            return Optional.empty();
+            return askedEach.stream().map(asked -> Optional.<CvProfileDtos.Profile>empty()).toList();
         }
-        List<String> all = asked.isEmpty() ? List.of() : dossiers.dossier(userId, freelanceId, DossierLayout.NAMED).skills().stream()
-            .map(DossierDto.Skill::name).toList();
-        java.util.function.ToLongFunction<CvProfileDtos.Profile> matches = profile -> (profile.skills() == null ? all : profile.skills()).stream()
-            .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill))).filter(asked::contains)
-            .distinct().count();
-        return active.stream().max(java.util.Comparator.comparingLong(matches)
-            .thenComparing(profile -> profile.isDefault()).thenComparing(java.util.Comparator.comparing(CvProfileDtos.Profile::id).reversed()));
+        List<String> all = askedEach.stream().allMatch(java.util.Set::isEmpty) ? List.of() : dossiers.dossier(userId, freelanceId, DossierLayout.NAMED)
+            .skills().stream().map(DossierDto.Skill::name).toList();
+        return askedEach.stream().map(asked -> {
+            java.util.function.ToLongFunction<CvProfileDtos.Profile> matches = profile -> (profile.skills() == null ? all : profile.skills()).stream()
+                .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill))).filter(asked::contains)
+                .distinct().count();
+            return active.stream().max(java.util.Comparator.comparingLong(matches)
+                .thenComparing(profile -> profile.isDefault()).thenComparing(java.util.Comparator.comparing(CvProfileDtos.Profile::id).reversed()));
+        }).toList();
     }
 
     /** The active CV profile closest to a feed offer's skills; none without a profile. */

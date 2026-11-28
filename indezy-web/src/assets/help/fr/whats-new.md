@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Le CV de chaque ESN, avant l'envoi de votre disponibilité
+
+Dans les e-mails de disponibilité, chaque contact coché montre désormais le profil de CV que son e-mail joindra, le plus proche de ce que son ESN demande, et vous pouvez le changer pour lui seul. Voir [Documents](/help/documents).
+
 ### Le CV adapté à une offre du flux, gardé comme version
 
 Quand vous ajoutez une offre du flux au pipeline avec sa candidature, le dossier que vous lui avez adapté est gardé parmi les versions du CV de la nouvelle opportunité, avec le canal pour étiquette. Voir [Offres](/help/offers).

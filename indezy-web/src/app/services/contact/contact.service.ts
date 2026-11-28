@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AvailabilityRecipient, ContactDto, ContactEmailRequest, ContactEmailStatus, ContactInteraction, ContactInteractions, ContactRelation,
-  ProspectionCampaign, ReplyKind, ScheduledEmail, ScheduledEmailPlan } from '../../models/contact.models';
+  ProspectionCampaign, ReplyKind, ScheduledEmail, ScheduledEmailPlan, TargetCvProfile } from '../../models/contact.models';
 import { AuthService } from '../auth/auth.service';
 import { BulkDeleteResult } from '../../models/bulk.models';
 
@@ -83,6 +83,11 @@ export class ContactService {
   /** The contacts of the ESNs the workspace worked with who have an address: whom to tell of an availability. */
   availabilityRecipients(): Observable<AvailabilityRecipient[]> {
     return this.http.get<AvailabilityRecipient[]>(`${this.API_URL}/emails/availability-recipients`);
+  }
+
+  /** The CV profile an email to each contact would carry, closest to what their company asks for; 100 contacts at most. */
+  targetCvProfiles(contactIds: number[]): Observable<TargetCvProfile[]> {
+    return this.http.get<TargetCvProfile[]>(`${this.API_URL}/emails/cv-profiles`, { params: { contactIds: contactIds.map(String) } });
   }
 
   /** Starts a prospection campaign, named after its emails' subject. */

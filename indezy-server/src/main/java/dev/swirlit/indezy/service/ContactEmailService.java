@@ -440,6 +440,25 @@ public class ContactEmailService {
         return cvProfiles == null ? Optional.empty() : cvProfiles.closest(userId, freelanceId, askedFor(contact, projectId));
     }
 
+    /**
+     * The CV profile an email to each contact would carry, by contact, closest to what their company asked for lately;
+     * a contact gets none without a profile, or when not the workspace's.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, CvProfileDtos.Profile> cvProfilesFor(Long userId, Long freelanceId, List<Long> contactIds) {
+        List<Contact> found = contacts.findAllById(contactIds).stream().filter(contact -> contact.getFreelance().getId().equals(freelanceId)).toList();
+        java.util.Map<Long, CvProfileDtos.Profile> byContact = new java.util.LinkedHashMap<>();
+        if (cvProfiles == null || found.isEmpty()) {
+            return byContact;
+        }
+        List<Optional<CvProfileDtos.Profile>> closest = cvProfiles.closest(userId, freelanceId, found.stream().map(contact -> askedFor(contact, null)).toList());
+        for (int index = 0; index < found.size(); index++) {
+            Long contactId = found.get(index).getId();
+            closest.get(index).ifPresent(profile -> byContact.put(contactId, profile));
+        }
+        return byContact;
+    }
+
     /** Counts an open of the email whose tracking image holds {@code token}, unless too early or too late to mean one. */
     @Transactional
     public void opened(String token) {

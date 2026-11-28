@@ -5811,7 +5811,9 @@
     "memberMissionReply": "Answer on the network",
     "memberMissionOpen": "Answer on the network: {{name}}'s mission",
     "cvProfile": "CV attached",
-    "closestCv": "For each, the CV profile closest to what its company asks for"
+    "closestCv": "For each, the CV profile closest to what its company asks for",
+    "targetCv": "CV",
+    "targetCvFor": "CV attached for {{name}}"
   },
   "marketReport": {
     "title": "IT freelance market report",

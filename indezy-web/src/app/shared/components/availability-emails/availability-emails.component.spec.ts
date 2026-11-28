@@ -22,7 +22,8 @@ describe('AvailabilityEmailsComponent', () => {
   function create(recipients = of([lea, marc]), missions: Observable<NetworkPosts> = of({ posts: [], page: 0, more: false }),
                   profiles: CvProfile[] = []) {
     const contacts = jasmine.createSpyObj('ContactService', ['availabilityRecipients', 'sendEmail', 'scheduledEmails', 'scheduleEmails',
-      'cancelScheduledEmail', 'startCampaign', 'campaigns', 'scheduleReminders']);
+      'cancelScheduledEmail', 'startCampaign', 'campaigns', 'scheduleReminders', 'targetCvProfiles']);
+    contacts.targetCvProfiles.and.returnValue(of([]));
     contacts.startCampaign.and.returnValue(of({ id: 3, name: 'x', startedAt: '2026-11-23T08:00:00', sent: 0, waiting: 0, answered: 0,
       opportunities: 0, won: 0, contactIds: [] }));
     contacts.campaigns.and.returnValue(of([]));
@@ -341,5 +342,42 @@ describe('AvailabilityEmailsComponent', () => {
     component.send();
     expect(contacts.sendEmail).toHaveBeenCalledWith(1, jasmine.objectContaining({ dossier: true, cvProfileId: 4 }));
   });
-});
 
+  it('shows each target\'s CV, the closest to its company\'s asks, and sends the one changed for it', () => {
+    const backend = { id: 4, name: 'Backend', archived: false } as CvProfile;
+    const front = { id: 6, name: 'Front', archived: false } as CvProfile;
+    TestBed.resetTestingModule();
+    const { fixture, component, contacts } = create(of([lea, marc]), of({ posts: [], page: 0, more: false }), [backend, front]);
+    expect(contacts.targetCvProfiles).toHaveBeenCalledWith([1, 2]);
+    component.closestCv.set(1, 6);
+    component.chosen.add(1);
+    component.chosen.add(2);
+    fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-recipient-cv="1"]')).not.toBeNull();
+    expect(component.targetCv(lea)).toBe(6);
+    expect(component.targetCv(marc)).toBeNull();
+    component.cvProfileId = 4;
+    expect(component.targetCv(lea)).toBe(4);
+    component.setTargetCv(marc, 6);
+    expect(component.targetCv(marc)).toBe(6);
+
+    contacts.sendEmail.and.returnValue(of({ id: 9 } as ContactInteraction));
+    contacts.scheduleReminders.and.returnValue(of([]));
+    component.subject = 'Dispo';
+    component.body = 'Bonjour {{firstName}}';
+    component.send();
+    expect(contacts.sendEmail).toHaveBeenCalledWith(1, jasmine.objectContaining({ cvProfileId: 4 }));
+    expect(contacts.sendEmail).toHaveBeenCalledWith(2, jasmine.objectContaining({ cvProfileId: 6 }));
+
+    // Planned over working days, the email changed for one contact carries its own.
+    contacts.scheduleEmails.and.returnValue(of([]));
+    component.chosen.add(1);
+    component.chosen.add(2);
+    component.days = 2;
+    component.send();
+    const plan = contacts.scheduleEmails.calls.mostRecent().args[0];
+    expect(plan.cvProfileId).toBe(4);
+    expect(plan.emails.map((email: { contactId: number; cvProfileId?: number }) => [email.contactId, email.cvProfileId])).toEqual([[1, undefined], [2, 6]]);
+  });
+});

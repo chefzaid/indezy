@@ -5811,7 +5811,9 @@
     "memberMissionReply": "Répondre sur le réseau",
     "memberMissionOpen": "Répondre sur le réseau : la mission de {{name}}",
     "cvProfile": "CV joint",
-    "closestCv": "Pour chacun, le profil de CV le plus proche de ce que son entreprise demande"
+    "closestCv": "Pour chacun, le profil de CV le plus proche de ce que son entreprise demande",
+    "targetCv": "CV",
+    "targetCvFor": "CV joint pour {{name}}"
   },
   "marketReport": {
     "title": "Baromètre des TJM freelance IT",
