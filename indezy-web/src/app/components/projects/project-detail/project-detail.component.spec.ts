@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
+import { AiMessageDialogComponent, AiMessageDialogData } from '../../../shared/components/ai-message-dialog/ai-message-dialog.component';
+import { AiFitDialogComponent } from '../../../shared/components/ai-fit-dialog/ai-fit-dialog.component';
+import { AiInterviewDialogComponent } from '../../../shared/components/ai-interview-dialog/ai-interview-dialog.component';
+import { AiDebriefDialogComponent } from '../../../shared/components/ai-debrief-dialog/ai-debrief-dialog.component';
+import { AiNegotiationDialogComponent } from '../../../shared/components/ai-negotiation-dialog/ai-negotiation-dialog.component';
 import { AiAvailabilityDialogComponent } from '../../../shared/components/ai-availability-dialog/ai-availability-dialog.component';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
@@ -331,6 +336,61 @@ describe('ProjectDetailComponent', () => {
       user = null;
       component.openRenameTag();
 
+      expect(dialog.open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the AI', () => {
+    it('weighs the fit, prepares the interview and the negotiation of this opportunity', () => {
+      const component = create().componentInstance;
+      component.weighFit();
+      component.prepareInterview();
+      component.prepareNegotiation();
+      expect(dialog.open.calls.allArgs().map(([opened, config]) => [opened, config?.data])).toEqual([
+        [AiFitDialogComponent, { projectId: 12 }], [AiInterviewDialogComponent, { projectId: 12 }],
+        [AiNegotiationDialogComponent, { projectId: 12 }]]);
+    });
+
+    it('debriefs an interview, reading the opportunity and its steps again once the next round was added', () => {
+      const fixture = create();
+      const component = fixture.componentInstance;
+      const steps = TestBed.inject(InterviewStepService) as jasmine.SpyObj<InterviewStepService>;
+      dialog.open.and.returnValue(closingWith(false));
+      projectService.getById.calls.reset();
+      component.debriefInterview();
+      expect(dialog.open).toHaveBeenCalledWith(AiDebriefDialogComponent, jasmine.objectContaining({
+        data: { projectId: 12, status: ProjectStatus.INTERVIEW, project: jasmine.objectContaining({ id: 12 }) } }));
+      expect(projectService.getById).not.toHaveBeenCalled();
+      steps.getByProjectIdOrderByDate.calls.reset();
+      dialog.open.and.returnValue(closingWith(true));
+      component.debriefInterview();
+      expect(projectService.getById).toHaveBeenCalledWith(12);
+      expect(steps.getByProjectIdOrderByDate).toHaveBeenCalledWith(12);
+    });
+
+    it('drafts the message the stage calls for: an application, a follow-up or a decline', () => {
+      const component = create().componentInstance;
+      const kinds: string[] = [];
+      dialog.open.and.callFake(((_: unknown, config: { data: AiMessageDialogData }) => {
+        kinds.push(config.data.kind ?? '');
+        return closingWith(undefined);
+      }) as never);
+      for (const status of [ProjectStatus.CONTACT, ProjectStatus.INTERVIEW, ProjectStatus.LOST, ProjectStatus.WITHDRAWN]) {
+        component.project = { ...mission, status };
+        component.draftMessage();
+      }
+      expect(kinds).toEqual(['APPLICATION', 'FOLLOW_UP', 'DECLINE', 'DECLINE']);
+      expect(dialog.open).toHaveBeenCalledWith(AiMessageDialogComponent, jasmine.anything());
+    });
+
+    it('opens nothing before the opportunity is read', () => {
+      const component = create().componentInstance;
+      component.project = undefined;
+      component.weighFit();
+      component.prepareInterview();
+      component.debriefInterview();
+      component.prepareNegotiation();
+      component.draftMessage();
       expect(dialog.open).not.toHaveBeenCalled();
     });
   });
