@@ -572,15 +572,15 @@ public class CvProfileService {
     }
 
     /**
-     * What a profile written as {@code details} would look like, unsaved: its dossier's first page as a PNG image, named
-     * or anonymized, drawn from the profile's facts.
+     * What a profile written as {@code details} would look like, unsaved: its dossier's page at {@code page} (from 1) as a
+     * PNG image, with how many pages it has, named or anonymized, drawn from the profile's facts.
      */
     @Transactional(readOnly = true)
-    public byte[] preview(Long userId, Long freelanceId, CvProfileDtos.Details details, DossierLayout layout) {
+    public dev.swirlit.indezy.pdf.PagePreview preview(Long userId, Long freelanceId, CvProfileDtos.Details details, DossierLayout layout, int page) {
         CvProfile draft = new CvProfile();
         write(draft, details);
         return dossiers.preview(shape(dossiers.dossier(userId, freelanceId, layout), dossiers.missionIds(freelanceId),
-            career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(), dto(draft)), draft.getLanguage(), look(draft));
+            career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(), dto(draft)), draft.getLanguage(), look(draft), page);
     }
 
     private static String json(List<CvProfileDtos.Item> items) {

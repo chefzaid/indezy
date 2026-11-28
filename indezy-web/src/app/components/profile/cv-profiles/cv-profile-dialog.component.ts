@@ -14,6 +14,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { CvProfile, CvProfileDetails, CvProfileItem, CvProfileSource, CvProfileSources, CvStyle, DocumentLanguage } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { PreviewPage } from '../../../services/billing/billing.service';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 
 /** A skill, mission or position a profile shows or not, in its place, with its own wording for a mission or position. */
 export interface PickRow {
@@ -31,6 +33,9 @@ export interface PickRow {
  * Writes a CV profile (see docs/features.md#cv-profiles): its name and language, its headline and summary (the
  * profile's when left empty), which skills, won missions and past positions it shows, in what order, and their wording.
  */
+/** The pages of a dossier the editor previews at most. */
+export const PREVIEW_MAX_PAGES = 6;
+
 @Component({
   selector: 'app-cv-profile-dialog',
   imports: [FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule,
@@ -68,8 +73,12 @@ export interface PickRow {
             <mat-icon>visibility</mat-icon>{{ 'cvProfiles.preview' | translate }}
           </button>
         </div>
-        @if (previewUrl) {
-          <img class="preview" [src]="previewUrl" [alt]="'cvProfiles.previewAlt' | translate:{ name: name || '' }" data-cv-profile-preview-image>
+        @for (url of previewUrls; track $index; let index = $index) {
+          <img class="preview" [src]="url" [alt]="'cvProfiles.previewPageAlt' | translate:{ name: name || '', page: index + 1, pages: previewPages }"
+            [attr.data-cv-profile-preview-page]="index + 1" data-cv-profile-preview-image>
+        }
+        @if (previewPages > previewUrls.length && previewUrls.length) {
+          <p class="muted" data-cv-profile-preview-more>{{ 'cvProfiles.previewMore' | translate:{ shown: previewUrls.length, pages: previewPages } }}</p>
         }
         <mat-form-field appearance="outline" class="wide gap">
           <mat-label>{{ 'ai.cv.headline' | translate }}</mat-label>
@@ -126,6 +135,7 @@ export interface PickRow {
     .swatch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle;
       border: 1px solid var(--mat-sys-outline); }
     .swatch.none { background: linear-gradient(135deg, transparent 45%, var(--mat-sys-outline) 45% 55%, transparent 55%) !important; }
+    .muted { color: var(--mat-sys-on-surface-variant); font-size: .875rem; text-align: center; }
     .preview { display: block; width: 100%; max-width: 420px; margin: 12px auto 0; border: 1px solid var(--mat-sys-outline-variant);
       box-shadow: var(--mat-sys-level1); background: #fff; }
   `],
@@ -151,22 +161,29 @@ export class CvProfileDialogComponent implements OnDestroy {
   readonly accents: { name: string; value: string | null }[] = [{ name: 'none', value: null }, { name: 'blue', value: '#1A73E8' },
     { name: 'teal', value: '#00796B' }, { name: 'violet', value: '#6A1B9A' }, { name: 'red', value: '#C62828' }, { name: 'slate', value: '#455A64' }];
   previewing = false;
-  /** The dossier's first page as the profile is set now, unsaved. */
-  previewUrl: SafeUrl | null = null;
-  private objectUrl: string | null = null;
+  /** The dossier's pages as the profile is set now, unsaved: the first ones, and how many it has. */
+  previewUrls: SafeUrl[] = [];
+  previewPages = 0;
+  private objectUrls: string[] = [];
 
-  /** Its dossier's first page as the profile is set now, before saving it. */
+  /** Its dossier's pages as the profile is set now, before saving it: the first page, then the others up to {@link PREVIEW_MAX_PAGES}. */
   preview(): void {
     if (!this.sources || this.previewing) {
       return;
     }
     this.previewing = true;
-    this.profiles.preview({ ...this.details(), name: this.name.trim() || '—' }, 'NAMED').subscribe({
-      next: image => {
+    const details = { ...this.details(), name: this.name.trim() || '—' };
+    this.profiles.preview(details, 'NAMED').pipe(switchMap(first => {
+      const more = Array.from({ length: Math.min(first.pages, PREVIEW_MAX_PAGES) - 1 }, (_, index) => index + 2);
+      return more.length ? forkJoin(more.map(page => this.profiles.preview(details, 'NAMED', page))).pipe(map(rest => [first, ...rest])) :
+        of([first]);
+    })).subscribe({
+      next: (pages: PreviewPage[]) => {
         this.previewing = false;
         this.release();
-        this.objectUrl = URL.createObjectURL(image);
-        this.previewUrl = this.sanitizer.bypassSecurityTrustUrl(this.objectUrl);
+        this.previewPages = pages[0].pages;
+        this.objectUrls = pages.map(page => URL.createObjectURL(page.image));
+        this.previewUrls = this.objectUrls.map(url => this.sanitizer.bypassSecurityTrustUrl(url));
         this.changes.markForCheck();
       },
       error: () => {
@@ -182,10 +199,9 @@ export class CvProfileDialogComponent implements OnDestroy {
   }
 
   private release(): void {
-    if (this.objectUrl) {
-      URL.revokeObjectURL(this.objectUrl);
-      this.objectUrl = null;
-    }
+    this.objectUrls.forEach(url => URL.revokeObjectURL(url));
+    this.objectUrls = [];
+    this.previewUrls = [];
   }
 
   constructor() {

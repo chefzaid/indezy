@@ -121,8 +121,8 @@ public class DossierService {
     }
 
     /** The first page of a dossier as a PNG image, to see it before downloading it. */
-    public byte[] preview(DossierDto dossier, DocumentLanguage language, DossierLook look) {
-        return renderer.preview(dossier, language, LocalDate.now(clock.withZone(PARIS)), look, PREVIEW_DPI);
+    public dev.swirlit.indezy.pdf.PagePreview preview(DossierDto dossier, DocumentLanguage language, DossierLook look, int page) {
+        return renderer.preview(dossier, language, LocalDate.now(clock.withZone(PARIS)), look, page, PREVIEW_DPI);
     }
 
     /**

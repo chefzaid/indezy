@@ -117,6 +117,13 @@ class DossierPdfRendererTest {
         assertThat(png).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
         java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
         assertThat(image.getWidth()).isBetween(400, 420);
+
+        // Each page previews apart, with the count; a page past the last shows the last.
+        PagePreview second = renderer.preview(dossier("Client", many), DocumentLanguage.FR, TODAY, DossierLook.CLASSIC, 2, 50);
+        assertThat(second.pages()).isGreaterThan(1);
+        assertThat(second.png()).isNotEqualTo(renderer.preview(dossier("Client", many), DocumentLanguage.FR, TODAY, DossierLook.CLASSIC, 1, 50).png());
+        assertThat(renderer.preview(dossier("Client", many), DocumentLanguage.FR, TODAY, DossierLook.CLASSIC, 99, 50).png())
+            .isEqualTo(renderer.preview(dossier("Client", many), DocumentLanguage.FR, TODAY, DossierLook.CLASSIC, second.pages(), 50).png());
     }
 
     @Test

@@ -240,6 +240,12 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
             "headline", "Lead Java", "style", "CLASSIC"), byte[].class);
         assertThat(preview.getHeaders().getContentType().toString()).isEqualTo("image/png");
         assertThat(preview.getBody()).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
+        // A page past the last shows the last; the count says how many there are; none before the first.
+        assertThat(preview.getHeaders().getFirst("X-Preview-Pages")).isEqualTo("1");
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-profiles/preview?page=3", Map.of("name", "Essai"), byte[].class).getHeaders()
+            .getFirst("X-Preview-Pages")).isEqualTo("1");
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-profiles/preview?page=0", Map.of("name", "Essai"), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
         // Nothing was saved.
         assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles", null, List.class).getBody()).hasSize(1);
     }

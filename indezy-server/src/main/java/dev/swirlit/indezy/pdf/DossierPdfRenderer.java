@@ -42,11 +42,17 @@ public final class DossierPdfRenderer {
 
     /** The first page of the dossier as a PNG image, {@code dpi} dots an inch: what it looks like, before downloading it. */
     public byte[] preview(DossierDto dossier, DocumentLanguage language, LocalDate today, DossierLook look, float dpi) {
+        return preview(dossier, language, today, look, 1, dpi).png();
+    }
+
+    /** The dossier's page at {@code number} (from 1, kept within the document) as an image, with how many pages it has. */
+    public PagePreview preview(DossierDto dossier, DocumentLanguage language, LocalDate today, DossierLook look, int number, float dpi) {
         try (PDDocument document = Loader.loadPDF(render(dossier, language, today, look))) {
-            BufferedImage image = new PDFRenderer(document).renderImageWithDPI(0, dpi, ImageType.RGB);
+            int pages = document.getNumberOfPages();
+            BufferedImage image = new PDFRenderer(document).renderImageWithDPI(Math.max(0, Math.min(pages, number) - 1), dpi, ImageType.RGB);
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             ImageIO.write(image, "png", output);
-            return output.toByteArray();
+            return new PagePreview(output.toByteArray(), pages);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not preview the dossier", e);
         }

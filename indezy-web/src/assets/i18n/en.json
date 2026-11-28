@@ -5967,7 +5967,8 @@
       "slate": "Slate"
     },
     "preview": "Preview",
-    "previewAlt": "First page of the dossier of {{name}}",
+    "previewPageAlt": "Page {{page}} of {{pages}} of the dossier of {{name}}",
+    "previewMore": "The first {{shown}} of its {{pages}} pages are shown",
     "previewError": "The preview could not be made"
   },
   "cvShares": {

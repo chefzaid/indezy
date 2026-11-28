@@ -5967,7 +5967,8 @@
       "slate": "Ardoise"
     },
     "preview": "Aperçu",
-    "previewAlt": "Première page du dossier de {{name}}",
+    "previewPageAlt": "Page {{page}} sur {{pages}} du dossier de {{name}}",
+    "previewMore": "Les {{shown}} premières de ses {{pages}} pages sont montrées",
     "previewError": "L'aperçu n'a pas pu être créé"
   },
   "cvShares": {

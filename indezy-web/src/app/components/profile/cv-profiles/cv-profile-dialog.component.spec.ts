@@ -1,11 +1,11 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { CvProfile, CvProfileSources } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { CvProfileDialogComponent } from './cv-profile-dialog.component';
+import { CvProfileDialogComponent, PREVIEW_MAX_PAGES } from './cv-profile-dialog.component';
 
 const SOURCES: CvProfileSources = { headline: 'Développeuse Java', summary: 'Dix ans de Java.', skills: ['Java', 'Kafka', 'Angular'],
   missions: [{ id: 10, title: 'Lead Kafka', description: 'Flux.' }, { id: 11, title: 'Dev Angular', description: 'Front.' }],
@@ -15,6 +15,8 @@ describe('CvProfileDialogComponent', () => {
   let service: jasmine.SpyObj<CvProfileService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let dialogRef: jasmine.SpyObj<MatDialogRef<CvProfileDialogComponent, boolean>>;
+
+  let fixture: ComponentFixture<CvProfileDialogComponent>;
 
   function create(profile?: CvProfile): CvProfileDialogComponent {
     service = jasmine.createSpyObj('CvProfileService', ['sources', 'create', 'update', 'preview']);
@@ -26,7 +28,7 @@ describe('CvProfileDialogComponent', () => {
       providers: [{ provide: CvProfileService, useValue: service }, { provide: NotificationService, useValue: notifications },
         { provide: MatDialogRef, useValue: dialogRef }, { provide: MAT_DIALOG_DATA, useValue: { profile } }]
     });
-    const fixture = TestBed.createComponent(CvProfileDialogComponent);
+    fixture = TestBed.createComponent(CvProfileDialogComponent);
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -83,22 +85,36 @@ describe('CvProfileDialogComponent', () => {
     expect(TestBed.inject(MatDialogRef).close).toHaveBeenCalledWith(false);
   });
 
-  it('previews the dossier as set now, in the layout and colour chosen, before saving', () => {
+  it('previews the dossier as set now, in the layout and colour chosen, before saving, page by page', () => {
     const component = create();
     spyOn(URL, 'createObjectURL').and.returnValue('blob:preview');
     const revoke = spyOn(URL, 'revokeObjectURL');
-    service.preview.and.returnValue(of(new Blob(['png'])));
+    service.preview.and.returnValue(of({ image: new Blob(['png']), pages: 1 }));
     component.name = 'Backend';
     component.style = 'MODERN';
     component.accent = '#1A73E8';
     component.preview();
-    expect(service.preview).toHaveBeenCalledWith(jasmine.objectContaining({ name: 'Backend', style: 'MODERN', accent: '#1A73E8' }), 'NAMED');
-    expect(component.previewUrl).not.toBeNull();
+    expect(service.preview).toHaveBeenCalledOnceWith(jasmine.objectContaining({ name: 'Backend', style: 'MODERN', accent: '#1A73E8' }), 'NAMED');
+    expect(component.previewUrls.length).toBe(1);
+    expect(component.previewPages).toBe(1);
+
+    // A longer dossier: its first pages each drawn, those beyond said.
+    service.preview.calls.reset();
+    service.preview.and.callFake((_details, _layout, page = 1) => of({ image: new Blob(['png ' + page]), pages: 9 }));
     component.preview();
     expect(revoke).toHaveBeenCalledWith('blob:preview');
+    expect(service.preview.calls.allArgs().map(args => args[2] ?? 1)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(component.previewUrls.length).toBe(PREVIEW_MAX_PAGES);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelectorAll('[data-cv-profile-preview-page]').length).toBe(PREVIEW_MAX_PAGES);
+    expect(element.querySelector('[data-cv-profile-preview-page="2"]')?.getAttribute('alt')).toBeTruthy();
+    expect(element.querySelector('[data-cv-profile-preview-more]')).not.toBeNull();
+
     service.preview.and.returnValue(throwError(() => new Error('down')));
     component.preview();
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.previewError');
     component.ngOnDestroy();
+    expect(component.previewUrls).toEqual([]);
   });
 });

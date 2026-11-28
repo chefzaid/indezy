@@ -77,14 +77,15 @@ public class CvProfileController {
         return profiles.create(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), details);
     }
 
-    @Operation(summary = "What a CV profile written so would look like, unsaved: its dossier's first page as a PNG image",
-        description = "Named or anonymized; drawn from the profile's facts, with the layout and accent colour given")
+    @Operation(summary = "What a CV profile written so would look like, unsaved: a page of its dossier as a PNG image",
+        description = "Named or anonymized; drawn from the profile's facts, with the layout and accent colour given; page from 1, X-Preview-Pages gives the count")
     @PostMapping(value = "/users/cv-profiles/preview", produces = "image/png")
     public ResponseEntity<byte[]> preview(@Valid @RequestBody CvProfileDtos.Details details,
-                                          @RequestParam(defaultValue = "NAMED") DossierLayout layout) {
-        byte[] image = profiles.preview(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), details, layout);
+                                          @RequestParam(defaultValue = "NAMED") DossierLayout layout,
+                                          @RequestParam(defaultValue = "1") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(50) int page) {
+        dev.swirlit.indezy.pdf.PagePreview preview = profiles.preview(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), details, layout, page);
         return ResponseEntity.ok().contentType(org.springframework.http.MediaType.IMAGE_PNG).cacheControl(org.springframework.http.CacheControl.noStore())
-            .body(image);
+            .header("X-Preview-Pages", String.valueOf(preview.pages())).body(preview.png());
     }
 
     @Operation(summary = "Change a CV profile")

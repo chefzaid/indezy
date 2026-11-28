@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Every page of a CV profile, previewed
+
+The preview of a CV profile now shows each of its pages, up to six, not only the first, so you see where a long dossier breaks before saving it. See [Documents](/help/documents).
+
 ### Read your kept CV again
 
 **Import my profile** can now read the CV already kept in your profile, to pick up a position, a school or a certification your profile still lacks, without choosing the file again. See [Account](/help/account).

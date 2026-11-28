@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Chaque page d'un profil CV en aperçu
+
+L'aperçu d'un profil CV montre désormais chacune de ses pages, jusqu'à six, et non plus la première seule : vous voyez où un long dossier se coupe avant de l'enregistrer. Voir [Documents](/help/documents).
+
 ### Relire votre CV conservé
 
 **Importer mon profil** peut désormais relire le CV déjà conservé dans votre profil, pour reprendre un poste, une formation ou une certification qui lui manque encore, sans choisir le fichier de nouveau. Voir [Compte](/help/account).

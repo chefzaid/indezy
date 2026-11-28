@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { PreviewPage } from '../billing/billing.service';
 import { CvAudit, CvProfile, CvProfileDetails, CvProfileRevision, CvProfileSources, CvResult, DocumentLanguage } from '../../models';
 
 /** The workspace's CV profiles (see docs/features.md#cv-profiles). */
@@ -45,9 +46,10 @@ export class CvProfileService {
     return this.http.post<CvProfile>(this.url, details);
   }
 
-  /** What a profile written so would look like, unsaved: its dossier's first page as a PNG image. */
-  preview(details: CvProfileDetails, layout: 'NAMED' | 'ANONYMOUS'): Observable<Blob> {
-    return this.http.post(`${this.url}/preview`, details, { params: { layout }, responseType: 'blob' });
+  /** What a profile written so would look like, unsaved: a page of its dossier (from 1) as a PNG image, with how many it has. */
+  preview(details: CvProfileDetails, layout: 'NAMED' | 'ANONYMOUS', page = 1): Observable<PreviewPage> {
+    return this.http.post(`${this.url}/preview`, details, { params: { layout, page }, responseType: 'blob', observe: 'response' })
+      .pipe(map(response => ({ image: response.body ?? new Blob(), pages: Number(response.headers.get('X-Preview-Pages')) || 1 })));
   }
 
   update(id: number, details: CvProfileDetails): Observable<CvProfile> {

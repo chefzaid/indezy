@@ -47,13 +47,16 @@ for (const language of ['en', 'fr']) {
     const previewed: Record<string, unknown>[] = [];
     await page.route('**/api/users/cv-profiles/preview*', route => {
       previewed.push(route.request().postDataJSON());
-      return route.fulfill({ contentType: 'image/png', body: Buffer.from(
+      // A dossier of two pages: each is drawn.
+      return route.fulfill({ contentType: 'image/png', headers: { 'X-Preview-Pages': '2', 'Access-Control-Expose-Headers': 'X-Preview-Pages' }, body: Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') });
     });
     await dialog.locator('[data-cv-profile-style-modern]').getByRole('radio').click();
     await dialog.locator('[data-cv-profile-accent]').getByRole('radio').nth(1).click();
     await dialog.locator('[data-cv-profile-preview]').click();
-    await expect(dialog.locator('[data-cv-profile-preview-image]')).toBeVisible();
+    await expect(dialog.locator('[data-cv-profile-preview-image]')).toHaveCount(2);
+    await expect(dialog.locator('[data-cv-profile-preview-page="2"]')).toBeVisible();
+    expect(previewed).toHaveLength(2);
     expect(previewed[0]).toEqual(expect.objectContaining({ style: 'MODERN', accent: '#1A73E8' }));
     await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();

@@ -342,8 +342,9 @@ the left of the first page, tinted with the accent faded nearly to white or a li
 name, headline, summary and missions on the right; a block the column cannot hold whole follows the missions instead;
 in Word, a table of two cells, the left one shaded), with an accent colour (`#RRGGBB`: blue, teal, violet, red, slate, or none for black) on its name, headings
 and rule, in the PDF and the Word document alike; duplicates and twins keep them. **Preview** in the profile's editor
-(`POST /api/users/cv-profiles/preview?layout`, the profile as set, unsaved) shows its dossier's first page as an image,
-drawn from the profile's facts at 80 dpi.
+(`POST /api/users/cv-profiles/preview?layout&page`, the profile as set, unsaved) shows its dossier's pages as images, up
+to six, drawn from the profile's facts at 80 dpi: each request draws one page (from 1, one past the last drawing the
+last) and says in `X-Preview-Pages` how many there are, a note telling when the dossier runs longer than those shown.
 
 **Which CV works best**: each email sent from Indezy with the dossier keeps the CV profile it carried
 (`contact_interactions.cv_profile_id`, none for the profile's own dossier). The dashboard's **Analytics** shows, once a
