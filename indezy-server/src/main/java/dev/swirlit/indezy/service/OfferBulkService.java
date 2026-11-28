@@ -32,12 +32,26 @@ public class OfferBulkService {
         List<OfferStateDto> updated = new ArrayList<>();
         for (Long offerId : request.offerIds().stream().distinct().toList()) {
             try {
-                updated.add(states.update(freelanceId, offerId, update));
+                updated.add(update(freelanceId, offerId, update));
             } catch (ResourceNotFoundException gone) {
                 log.debug("Offer {} is no longer collected", offerId);
             }
         }
         return updated;
+    }
+
+    /**
+     * Saves, hides, marks seen or notes one offer, as {@link OfferStateService#update}, once more when another request
+     * created the offer's state at the same moment (opening an offer marks it seen while it is saved): the first try's
+     * transaction is undone whole, the second finds the state there.
+     */
+    public OfferStateDto update(Long freelanceId, Long offerId, OfferStateUpdateRequest update) {
+        try {
+            return states.update(freelanceId, offerId, update);
+        } catch (org.springframework.dao.DataIntegrityViolationException raced) {
+            log.debug("Offer {}'s state was created at the same moment: tried again", offerId);
+            return states.update(freelanceId, offerId, update);
+        }
     }
 
     /** Adds each offer's mission to the pipeline, once: a mission already there, by any of its copies, is reported. */

@@ -237,7 +237,7 @@ class OfferControllerTest {
 
     @Test
     void updatesTheWorkspacesState() throws Exception {
-        when(stateService.update(3L, 7L, new OfferStateUpdateRequest(true, null, null)))
+        when(bulkService.update(3L, 7L, new OfferStateUpdateRequest(true, null, null)))
             .thenReturn(new OfferStateDto(7L, true, false, false, null));
 
         mockMvc.perform(put("/offers/7/state").param("freelanceId", "3").contentType(MediaType.APPLICATION_JSON)
