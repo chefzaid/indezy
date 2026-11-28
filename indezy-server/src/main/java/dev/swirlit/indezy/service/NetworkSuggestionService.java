@@ -3,6 +3,7 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.NetworkFollow;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.repository.ContactRepository;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,7 +26,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -67,11 +68,18 @@ public class NetworkSuggestionService {
         // Who the members the viewer follows follow, and one of them to name.
         Map<Long, Integer> followedBy = new HashMap<>();
         Map<Long, String> namedBy = new HashMap<>();
+        // Read together: the cards of those the viewer follows, and whom they follow.
+        Map<Long, NetworkDtos.MemberCard> friendCards = network.liveCards(followed);
+        Map<Long, List<Long>> theirFollows = followed.isEmpty() ? Map.of() : follows.activeFollowsBy(followed.stream()
+            .map(NetworkMember::getUserId).toList()).stream().collect(Collectors.groupingBy(NetworkFollow::getFollowerId,
+                Collectors.mapping(NetworkFollow::getFollowedId, Collectors.toList())));
         for (NetworkMember friend : followed) {
-            Optional<NetworkDtos.MemberCard> friendCard = network.liveCard(friend);
-            for (NetworkMember next : follows.following(friend.getUserId())) {
-                followedBy.merge(next.getUserId(), 1, Integer::sum);
-                friendCard.ifPresent(card -> namedBy.putIfAbsent(next.getUserId(), card.firstName()));
+            NetworkDtos.MemberCard friendCard = friendCards.get(friend.getUserId());
+            for (Long next : theirFollows.getOrDefault(friend.getUserId(), List.of())) {
+                followedBy.merge(next, 1, Integer::sum);
+                if (friendCard != null) {
+                    namedBy.putIfAbsent(next, friendCard.firstName());
+                }
             }
         }
         // Suggestions by contacts only between members who both leave them on.
@@ -79,13 +87,19 @@ public class NetworkSuggestionService {
         Set<String> skills = own.stack().stream().map(NetworkSuggestionService::plain).collect(Collectors.toSet());
         String city = plain(own.city());
         Map<String, String> ownEsns = viewer.isEsnSuggestions() ? esns(viewerId) : Map.of();
-        return members.findByActiveTrue().stream().filter(member -> !excluded.contains(member.getUserId()))
-            .map(member -> network.liveCard(member).map(card -> new Candidate(card,
-                member.isContactSuggestions() && contacts.contains(member.getUserId()),
-                followedBy.getOrDefault(member.getUserId(), 0),
-                namedBy.get(member.getUserId()), card.stack().stream().filter(skill -> skills.contains(plain(skill))).toList(),
-                !city.isEmpty() && city.equals(plain(card.city())), sharedEsn(ownEsns, member))))
-            .flatMap(Optional::stream)
+        List<NetworkMember> candidates = members.findByActiveTrue().stream().filter(member -> !excluded.contains(member.getUserId())).toList();
+        // The candidates' cards and ESNs read together, not one member at a time.
+        Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(candidates);
+        Map<Long, Map<String, String>> theirEsns = ownEsns.isEmpty() ? Map.of() :
+            esnsOf(candidates.stream().filter(NetworkMember::isEsnSuggestions).map(NetworkMember::getUserId).toList());
+        return candidates.stream().filter(member -> cards.containsKey(member.getUserId()))
+            .map(member -> {
+                NetworkDtos.MemberCard card = cards.get(member.getUserId());
+                return new Candidate(card, member.isContactSuggestions() && contacts.contains(member.getUserId()),
+                    followedBy.getOrDefault(member.getUserId(), 0),
+                    namedBy.get(member.getUserId()), card.stack().stream().filter(skill -> skills.contains(plain(skill))).toList(),
+                    !city.isEmpty() && city.equals(plain(card.city())), sharedEsn(ownEsns, theirEsns.getOrDefault(member.getUserId(), Map.of())));
+            })
             .filter(candidate -> candidate.score() > 0)
             .sorted(Comparator.comparingInt(Candidate::score).reversed().thenComparing(candidate -> plain(candidate.card().lastName())))
             .limit(SHOWN)
@@ -120,11 +134,8 @@ public class NetworkSuggestionService {
     }
 
     /** An ESN both went through, by its name in the viewer's workspace; none unless the member allows it too. */
-    private String sharedEsn(Map<String, String> ownEsns, NetworkMember member) {
-        if (ownEsns.isEmpty() || !member.isEsnSuggestions()) {
-            return null;
-        }
-        return esns(member.getUserId()).keySet().stream().filter(ownEsns::containsKey).map(ownEsns::get).sorted().findFirst().orElse(null);
+    private static String sharedEsn(Map<String, String> ownEsns, Map<String, String> theirs) {
+        return theirs.keySet().stream().filter(ownEsns::containsKey).map(ownEsns::get).sorted().findFirst().orElse(null);
     }
 
     /**
@@ -132,17 +143,32 @@ public class NetworkSuggestionService {
      * SIREN when known, else their name, accents and case aside; each with the name the workspace gives it.
      */
     private Map<String, String> esns(Long userId) {
-        Map<String, String> found = new HashMap<>();
-        users.findById(userId).flatMap(user -> freelances.findByEmail(user.getEmail())).ifPresent(freelance ->
-            projects.findByFreelanceId(freelance.getId()).forEach(project -> {
-                Client esn = project.getMiddleman() != null ? project.getMiddleman() :
-                    project.getClient() != null && Boolean.FALSE.equals(project.getClient().getIsFinal()) ? project.getClient() : null;
-                if (esn != null && esn.getCompanyName() != null) {
-                    String key = esn.getSiren() != null && !esn.getSiren().isBlank() ? "siren:" + esn.getSiren().strip() :
-                        "name:" + plain(esn.getCompanyName());
-                    found.putIfAbsent(key, esn.getCompanyName().strip());
-                }
-            }));
+        return esnsOf(List.of(userId)).getOrDefault(userId, Map.of());
+    }
+
+    /** As {@link #esns}, for many accounts read together: their workspaces, then the opportunities of all. */
+    private Map<Long, Map<String, String>> esnsOf(Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Long> byEmail = new HashMap<>();
+        users.findAllById(userIds).forEach(user -> byEmail.put(user.getEmail(), user.getId()));
+        Map<Long, Long> byWorkspace = new HashMap<>();
+        freelances.findByEmailIn(byEmail.keySet()).forEach(freelance -> byWorkspace.put(freelance.getId(), byEmail.get(freelance.getEmail())));
+        Map<Long, Map<String, String>> found = new HashMap<>();
+        if (byWorkspace.isEmpty()) {
+            return found;
+        }
+        projects.findByFreelanceIdIn(byWorkspace.keySet()).forEach(project -> {
+            Client esn = project.getMiddleman() != null ? project.getMiddleman() :
+                project.getClient() != null && Boolean.FALSE.equals(project.getClient().getIsFinal()) ? project.getClient() : null;
+            Long owner = project.getFreelance() == null ? null : byWorkspace.get(project.getFreelance().getId());
+            if (owner != null && esn != null && esn.getCompanyName() != null) {
+                String key = esn.getSiren() != null && !esn.getSiren().isBlank() ? "siren:" + esn.getSiren().strip() :
+                    "name:" + plain(esn.getCompanyName());
+                found.computeIfAbsent(owner, id -> new HashMap<>()).putIfAbsent(key, esn.getCompanyName().strip());
+            }
+        });
         return found;
     }
 

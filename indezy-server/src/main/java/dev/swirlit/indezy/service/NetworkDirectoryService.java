@@ -147,11 +147,14 @@ public class NetworkDirectoryService {
         // How many members the viewer follows follow each member found ("3 members you follow follow them"), blocked ones aside.
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(viewerId));
         Map<String, Integer> mutual = new HashMap<>();
+        Map<Long, Long> both = shown.isEmpty() || followed.isEmpty() ? Map.of() : follows.activeFollows(
+                shown.stream().map(hit -> hit.member().getUserId()).toList(), followed).stream()
+            .filter(follow -> !blocked.contains(follow.getFollowerId()))
+            .collect(java.util.stream.Collectors.groupingBy(dev.swirlit.indezy.model.NetworkFollow::getFollowedId, java.util.stream.Collectors.counting()));
         for (Found hit : shown) {
-            long both = follows.followers(hit.member().getUserId()).stream()
-                .filter(follower -> followed.contains(follower.getUserId()) && !blocked.contains(follower.getUserId())).count();
-            if (both > 0) {
-                mutual.put(hit.handle(), (int) both);
+            long count = both.getOrDefault(hit.member().getUserId(), 0L);
+            if (count > 0) {
+                mutual.put(hit.handle(), (int) count);
             }
         }
         return new NetworkDtos.Directory(shown.stream().map(Found::card).toList(), found.size(), asked, PAGE_SIZE, following, requested,

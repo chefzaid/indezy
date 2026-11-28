@@ -1,0 +1,83 @@
+package dev.swirlit.indezy.integration;
+
+import dev.swirlit.indezy.model.enums.FeatureFlag;
+import dev.swirlit.indezy.service.FeatureFlagService;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The network's lists read their members' cards, posts and counts in batches: what Alice's feed, members, followers,
+ * notifications, search and suggestions cost stays about the same with five members following her and posting, or fifteen.
+ */
+class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
+
+    private static final Map<String, Object> ALL_SHOWN = Map.of("photo", true, "headline", true, "stack", true, "location", true,
+        "availability", true, "languages", true, "remote", false);
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private FeatureFlagService flags;
+
+    @AfterEach
+    void reopenTheNetwork() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+    }
+
+    private long statementsFor(Runnable request) {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+        request.run();
+        long count = statistics.getPrepareStatementCount();
+        statistics.setStatisticsEnabled(false);
+        return count;
+    }
+
+    private String join(Account account) {
+        String handle = "member_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        call(account, HttpMethod.PUT, "/network/membership", Map.of("handle", handle, "fields", ALL_SHOWN), Map.class);
+        return handle;
+    }
+
+    /** Members who join, follow Alice, post about Kafka and like her post. */
+    private void members(int count, String alice, Object post) {
+        for (int index = 0; index < count; index++) {
+            Account member = register("member" + UUID.randomUUID().toString().substring(0, 6));
+            join(member);
+            call(member, HttpMethod.PUT, "/network/members/" + alice + "/follow", null, Map.class);
+            call(member, HttpMethod.POST, "/network/posts", Map.of("text", "Retour d'expérience Kafka #kafka " + index), Map.class);
+            call(member, HttpMethod.PUT, "/network/posts/" + post + "/like", null, Map.class);
+        }
+    }
+
+    @Test
+    void costsTheSameQueriesWithFiveOrFifteenMembers() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        String alice = join(this.alice);
+        Object post = call(this.alice, HttpMethod.POST, "/network/posts", Map.of("text", "Qui travaille avec Kafka ? #kafka"), Map.class)
+            .getBody().get("id");
+        List<String> paths = List.of("/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers",
+            "/network/members/" + alice + "/posts", "/network/notifications", "/network/search/members?q=member", "/network/search/posts?q=kafka",
+            "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views");
+        members(5, alice, post);
+        Map<String, Long> five = new LinkedHashMap<>();
+        paths.forEach(path -> five.put(path, statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class))));
+        members(10, alice, post);
+        paths.forEach(path -> assertThat(statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class)))
+            .as(path).isLessThanOrEqualTo(five.get(path) + 2));
+    }
+}

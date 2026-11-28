@@ -17,6 +17,8 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByFreelanceId(Long freelanceId);
 
+    List<Project> findByFreelanceIdIn(java.util.Collection<Long> freelanceIds);
+
     List<Project> findByFreelanceIdInAndStatus(java.util.Collection<Long> freelanceIds, dev.swirlit.indezy.model.enums.ProjectStatus status);
 
     /** The tech stacks and daily rates of the opportunities added since {@code since} or won: what searches are suggested from. */

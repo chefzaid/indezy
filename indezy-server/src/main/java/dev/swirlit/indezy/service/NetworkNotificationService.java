@@ -3,7 +3,6 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkNotification;
-import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.repository.NetworkCommunityRepository;
 import dev.swirlit.indezy.repository.NetworkIdeaRepository;
@@ -157,8 +156,12 @@ public class NetworkNotificationService {
                     notification.getIdeaId() + ":" + notification.getMeetupId() + ":" + notification.isRead(), key -> new ArrayList<>()).add(notification);
             }
         }
-        Map<Long, Optional<NetworkDtos.MemberCard>> cards = new LinkedHashMap<>();
+        // The actors' cards and the posts' excerpts read together, not one group at a time.
+        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(groups.values().stream().flatMap(List::stream)
+            .map(NetworkNotification::getActorId).toList());
         Map<Long, String> excerpts = new LinkedHashMap<>();
+        posts.findAllById(groups.values().stream().map(List::getFirst).map(NetworkNotification::getPostId).filter(Objects::nonNull)
+            .distinct().toList()).forEach(post -> excerpts.put(post.getId(), excerpt(post.getText())));
         Map<Long, Optional<NetworkDtos.CommunityRef>> places = new LinkedHashMap<>();
         return groups.values().stream().map(group -> {
             NetworkNotification latest = group.getFirst();
@@ -179,8 +182,8 @@ public class NetworkNotificationService {
                     latest.isRead());
             }
             List<NetworkDtos.MemberCard> actors = group.stream().map(NetworkNotification::getActorId).distinct()
-                .map(actor -> cards.computeIfAbsent(actor, this::card)).flatMap(Optional::stream).toList();
-            String excerpt = latest.getPostId() == null ? null : excerpts.computeIfAbsent(latest.getPostId(), this::excerpt);
+                .map(cards::get).filter(Objects::nonNull).toList();
+            String excerpt = latest.getPostId() == null ? null : excerpts.get(latest.getPostId());
             NetworkDtos.CommunityRef place = latest.getCommunityId() == null ? null : places.computeIfAbsent(latest.getCommunityId(),
                 id -> communities.findById(id).map(found -> new NetworkDtos.CommunityRef(found.getSlug(), found.getName()))).orElse(null);
             return actors.isEmpty() ? null : new NetworkDtos.NotificationGroup(latest.getType(), latest.getPostId(), excerpt,
@@ -251,12 +254,7 @@ public class NetworkNotificationService {
         return types;
     }
 
-    private Optional<NetworkDtos.MemberCard> card(Long userId) {
-        return members.findByUserId(userId).filter(NetworkMember::isActive).flatMap(network::liveCard);
-    }
-
-    private String excerpt(Long postId) {
-        return posts.findById(postId).map(NetworkPost::getText)
-            .map(text -> text.length() > EXCERPT ? text.substring(0, EXCERPT - 1) + "…" : text).orElse(null);
+    private static String excerpt(String text) {
+        return text == null ? null : text.length() > EXCERPT ? text.substring(0, EXCERPT - 1) + "…" : text;
     }
 }

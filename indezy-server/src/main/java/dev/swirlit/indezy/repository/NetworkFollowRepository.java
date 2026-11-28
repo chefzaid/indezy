@@ -23,6 +23,16 @@ public interface NetworkFollowRepository extends JpaRepository<NetworkFollow, Lo
         "where f.followedId = :userId and m.active = true order by f.createdAt desc")
     List<NetworkMember> followers(@Param("userId") Long userId);
 
+    /** Whom these accounts follow among the members still in the network, read together. */
+    @Query("select f from NetworkFollow f join NetworkMember m on m.userId = f.followedId " +
+        "where f.followerId in :followers and m.active = true")
+    List<NetworkFollow> activeFollowsBy(@Param("followers") java.util.Collection<Long> followers);
+
+    /** The follows of these accounts by these followers still in the network, read together. */
+    @Query("select f from NetworkFollow f join NetworkMember m on m.userId = f.followerId " +
+        "where f.followedId in :followed and f.followerId in :followers and m.active = true")
+    List<NetworkFollow> activeFollows(@Param("followed") java.util.Collection<Long> followed, @Param("followers") java.util.Collection<Long> followers);
+
     /** The members, still in the network, the account follows, the latest first. */
     @Query("select m from NetworkFollow f join NetworkMember m on m.userId = f.followedId " +
         "where f.followerId = :userId and m.active = true order by f.createdAt desc")

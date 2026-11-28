@@ -84,7 +84,10 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         List<String> paths = List.of("/projects/by-freelance/" + fid, "/projects/kanban/" + fid, "/projects/stats/dashboard/" + fid,
             "/projects/export/csv/" + fid, "/contacts/by-freelance/" + fid, "/clients/by-freelance/" + fid, "/interview-steps/by-freelance/" + fid,
             "/contacts/emails/availability-recipients", "/invoices/by-freelance/" + fid, "/invoices/payment-delays", "/invoices/invoiceable-reports",
-            "/quotes", "/expenses", "/expenses/summary/2026");
+            "/quotes", "/expenses", "/expenses/summary/2026", "/projects/non-solicitation/" + fid, "/projects/referrals/" + fid,
+            "/projects/review/" + fid, "/commute/projects/" + fid, "/contacts/emails/campaigns", "/invoices/ceilings", "/invoices/contributions",
+            "/invoices/tax-calendar", "/search?q=Mission", "/sources/by-freelance/" + fid, "/seasons/by-freelance/" + fid, "/users/activity",
+            "/users/dossier");
         seed(0, 10);
         Map<String, Long> ten = new java.util.LinkedHashMap<>();
         paths.forEach(path -> ten.put(path, statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class))));
