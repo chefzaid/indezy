@@ -1,6 +1,8 @@
 import { Subject, of, throwError } from 'rxjs';
 import { UserPreferences, UserProfile } from '../../models/user-management.models';
 import { ProfileComponent } from './profile.component';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { profileTestBed, profile } from './profile-test-bed.spec';
 
 describe('ProfileComponent', () => {
@@ -69,6 +71,39 @@ describe('ProfileComponent', () => {
       bed.users.getSecuritySettings.and.returnValue(throwError(() => new Error('offline')));
       component.ngOnInit();
       expect(component.twoFactorEnabled).toBeFalse();
+    });
+  });
+
+  describe('tabs', () => {
+    it('opens the tab a link names, the public page and the network counting only while on', async () => {
+      const fixture = bed.create();
+      const component = fixture.componentInstance;
+      const router = TestBed.inject(Router);
+      const opened = async (tab: string): Promise<number> => {
+        await router.navigateByUrl(`/?tab=${tab}`);
+        component.selectedTabIndex = 0;
+        component.ngOnInit();
+        return component.selectedTabIndex;
+      };
+      // With every feature on: 7 tabs before the public page, then the network, the privacy tab and the account's.
+      expect(await opened('billing')).toBe(6);
+      expect(await opened('public')).toBe(7);
+      expect(await opened('network')).toBe(8);
+      expect(await opened('privacy')).toBe(9);
+      expect(await opened('unknown')).toBe(0);
+
+      component.openTab('preferences');
+      expect(component.selectedTabIndex).toBe(2);
+      component.openTab('notifications');
+      expect(component.selectedTabIndex).toBe(3);
+      component.openTab('offers');
+      expect(component.selectedTabIndex).toBe(4);
+      component.openTab('publicPage');
+      expect(component.selectedTabIndex).toBe(7);
+      component.openTab('network');
+      expect(component.selectedTabIndex).toBe(8);
+      component.openTab('account');
+      expect(component.selectedTabIndex).toBe(10);
     });
   });
 
