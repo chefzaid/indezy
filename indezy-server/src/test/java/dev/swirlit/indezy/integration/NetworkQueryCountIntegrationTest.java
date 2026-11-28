@@ -57,7 +57,7 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
      * Members who join, follow Alice, post about Kafka and like her post, write to her, join her community and post in
      * it, and answer her event.
      */
-    private void members(int count, String alice, Object post, String community, Object event) {
+    private void members(int count, String alice, Object post, String community, Object event, Object idea) {
         for (int index = 0; index < count; index++) {
             Account member = register("member" + UUID.randomUUID().toString().substring(0, 6));
             join(member);
@@ -69,6 +69,8 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             call(member, HttpMethod.PUT, "/network/communities/" + community + "/membership", null, Map.class);
             call(member, HttpMethod.POST, "/network/communities/" + community + "/posts", Map.of("text", "Hello " + index), Map.class);
             call(member, HttpMethod.PUT, "/network/events/" + event + "/attendance?status=GOING", null, Map.class);
+            call(member, HttpMethod.POST, "/network/ideas", Map.of("title", "Idée " + UUID.randomUUID(), "description", "Pour tous"), Map.class);
+            call(member, HttpMethod.PUT, "/network/ideas/" + idea + "/vote", null, Map.class);
         }
     }
 
@@ -83,16 +85,20 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         Map<String, Object> meetup = Map.of("title", "Apéro Kafka", "startsAt", java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris"))
             .plusDays(3).truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString(), "online", false, "place", "Lyon", "tags", List.of("kafka"));
         Object event = call(this.alice, HttpMethod.POST, "/network/events", meetup, Map.class).getBody().get("id");
-        List<String> paths = List.of("/network/conversations", "/network/conversations/unread", "/network/communities", "/network/communities/" + community + "/members",
+        Object idea = call(this.alice, HttpMethod.POST, "/network/ideas", Map.of("title", "Export " + UUID.randomUUID(), "description", "CSV"),
+            Map.class).getBody().get("id");
+        List<String> paths = List.of("/network/ideas", "/network/feed/missions", "/network/members/" + alice + "/page",
+            "/network/members/" + alice + "/recommendations", "/network/follow-requests", "/network/esn-scorecards",
+            "/network/conversations", "/network/conversations/unread", "/network/communities", "/network/communities/" + community + "/members",
             "/network/communities/" + community + "/posts", "/network/events", "/network/events/" + event + "/attendees",
             "/network/conversations/requests", "/network/tags/trending", "/network/bookmarks", "/network/mentions",
 "/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers",
             "/network/members/" + alice + "/posts", "/network/notifications", "/network/search/members?q=member", "/network/search/posts?q=kafka",
             "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views");
-        members(5, alice, post, community, event);
+        members(5, alice, post, community, event, idea);
         Map<String, Long> five = new LinkedHashMap<>();
         paths.forEach(path -> five.put(path, statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class))));
-        members(10, alice, post, community, event);
+        members(10, alice, post, community, event, idea);
         paths.forEach(path -> assertThat(statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class)))
             .as(path).isLessThanOrEqualTo(five.get(path) + 2));
     }

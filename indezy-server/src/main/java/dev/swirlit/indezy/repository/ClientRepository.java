@@ -12,6 +12,8 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
 
     List<Client> findByFreelanceId(Long freelanceId);
 
+    List<Client> findByFreelanceIdIn(java.util.Collection<Long> freelanceIds);
+
     Optional<Client> findFirstByFreelanceIdAndCompanyNameIgnoreCase(Long freelanceId, String companyName);
 
     /** Owner workspace of the client, used by access checks without loading the entity graph. */

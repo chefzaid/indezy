@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -126,22 +125,25 @@ public class EsnScorecardService {
     /** One point per freelancer sharing and ESN of their workspace with an opportunity: their private scorecard of it. */
     List<Point> points() {
         List<Point> points = new ArrayList<>();
-        for (User user : users.findByShareEsnRecordsIsNullOrShareEsnRecordsTrue()) {
-            if (user.getDeletedAt() != null) {
+        // The sharing accounts' workspaces and companies read together; a workspace without an ESN asks nothing more.
+        Map<String, User> byEmail = new HashMap<>();
+        users.findByShareEsnRecordsIsNullOrShareEsnRecordsTrue().stream().filter(user -> user.getDeletedAt() == null && user.getEmail() != null)
+            .forEach(user -> byEmail.put(user.getEmail(), user));
+        List<Freelance> workspaces = byEmail.isEmpty() ? List.of() : freelances.findByEmailIn(byEmail.keySet());
+        Map<Long, List<Client>> esns = workspaces.isEmpty() ? Map.of() : clients.findByFreelanceIdIn(workspaces.stream().map(Freelance::getId).toList())
+            .stream().filter(company -> !Boolean.TRUE.equals(company.getIsFinal()) && JobOffer.companyKeyOf(company.getCompanyName()) != null)
+            .collect(Collectors.groupingBy(company -> company.getFreelance().getId()));
+        for (Freelance freelance : workspaces) {
+            List<Client> companies = esns.getOrDefault(freelance.getId(), List.of());
+            User user = byEmail.get(freelance.getEmail());
+            if (companies.isEmpty() || user == null) {
                 continue;
             }
-            Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());
-            if (freelance.isEmpty()) {
-                continue;
-            }
-            Map<Long, Long> paid = paymentDelays.byClient(freelance.get().getId()).stream()
+            Map<Long, Long> paid = paymentDelays.byClient(freelance.getId()).stream()
                 .collect(Collectors.toMap(InvoiceDtos.PaymentDelay::clientId, InvoiceDtos.PaymentDelay::averageDays));
             Map<String, Point> byKey = new HashMap<>();
-            for (Client company : clients.findByFreelanceId(freelance.get().getId())) {
+            for (Client company : companies) {
                 String key = JobOffer.companyKeyOf(company.getCompanyName());
-                if (Boolean.TRUE.equals(company.getIsFinal()) || key == null) {
-                    continue;
-                }
                 CompanyScorecardService.Scorecard card = scorecards.scorecard(company.getId());
                 if (card.opportunities() == 0) {
                     continue;

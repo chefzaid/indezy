@@ -76,8 +76,11 @@ public class NetworkIdeaService {
         int from = Math.min(Math.max(page, 0) * PAGE_SIZE, found.size());
         int to = Math.min(from + PAGE_SIZE, found.size());
         Set<Long> mine = new HashSet<>(votes.ideasOf(userId));
-        List<NetworkIdeaDtos.Idea> shown = found.subList(from, to).stream()
-            .map(idea -> view(idea, counts.getOrDefault(idea.getId(), 0L), mine.contains(idea.getId()), userId)).toList();
+        List<NetworkIdea> listed = found.subList(from, to);
+        // The authors' cards read together, not one idea at a time.
+        Map<Long, NetworkDtos.MemberCard> authors = network.activeCards(listed.stream().map(NetworkIdea::getAuthorId).toList());
+        List<NetworkIdeaDtos.Idea> shown = listed.stream().map(idea -> view(idea, counts.getOrDefault(idea.getId(), 0L), mine.contains(idea.getId()),
+            userId, idea.getAuthorId() == null ? null : authors.get(idea.getAuthorId()))).toList();
         return new NetworkIdeaDtos.Ideas(shown, Math.max(page, 0), to < found.size(), admin.isAdmin(userId));
     }
 
@@ -245,8 +248,11 @@ public class NetworkIdeaService {
     }
 
     private NetworkIdeaDtos.Idea view(NetworkIdea idea, long count, boolean voted, Long userId) {
-        NetworkDtos.MemberCard author = idea.getAuthorId() == null ? null :
-            members.findByUserId(idea.getAuthorId()).filter(NetworkMember::isActive).flatMap(network::liveCard).orElse(null);
+        return view(idea, count, voted, userId, idea.getAuthorId() == null ? null :
+            members.findByUserId(idea.getAuthorId()).filter(NetworkMember::isActive).flatMap(network::liveCard).orElse(null));
+    }
+
+    private NetworkIdeaDtos.Idea view(NetworkIdea idea, long count, boolean voted, Long userId, NetworkDtos.MemberCard author) {
         NetworkDtos.IdeaRef into = idea.getMergedIntoId() == null ? null : ideas.findById(idea.getMergedIntoId())
             .map(found -> new NetworkDtos.IdeaRef(found.getId(), found.getTitle(), found.getStatus())).orElse(null);
         return new NetworkIdeaDtos.Idea(idea.getId(), idea.getTitle(), idea.getDescription(), idea.getStatus(), idea.getStatusNote(), count, voted,
