@@ -20,6 +20,8 @@ for (const language of ['en', 'fr']) {
       return route.fulfill({ json: REVIEW });
     });
     await page.route('**/api/ai/cv/pdf?*', route => route.fulfill({ body: '%PDF-1.7', contentType: 'application/pdf' }));
+    await page.route('**/api/users/cv/info', route => route.fulfill({ json: { fileName: 'cv-alice.pdf', contentType: 'application/pdf',
+      sizeBytes: 8, keptAt: '2026-11-20T10:00:00' } }));
     await page.route(/\/api\/ai\/offers\/1\/verdict/, route => route.fulfill({ status: 204, body: '' }));
     await page.route(/\/api\/ai\/offers\/1\/pack/, route => route.fulfill({ json: { subject: 'Candidature', message: 'Bonjour,',
       screening: [], rate: 0, rateReasons: [] } }));
@@ -52,6 +54,13 @@ for (const language of ['en', 'fr']) {
     const download = page.waitForEvent('download');
     await page.locator('[data-ai-cv-pdf="ANONYMOUS"]').click();
     expect((await download).suggestedFilename()).toBe('dossier-competences-anonymous-tailored.pdf');
+    await page.locator('[data-ai-cv-close]').click();
+    await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+    // Again, in English with the details of the CV file kept in the profile.
+    await pack.locator('[data-dossier="offer"]').click();
+    await page.locator('[data-dossier-from-file="EN"]').click();
+    await expect(page.locator('[data-ai-cv-review]')).toBeVisible();
+    expect(dossiers.at(-1)).toBe('?language=EN&fromFile=true');
     await page.locator('[data-ai-cv-close]').click();
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
 

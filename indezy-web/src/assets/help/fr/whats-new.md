@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Des dossiers adaptés tirés aussi de votre fichier CV
+
+Sur une opportunité ou une offre du flux, **Dossier adapté (IA)** peut désormais reprendre les détails que votre fichier CV conservé donne sur les mêmes missions, comme le fait déjà la réécriture du CV entier. Voir [Pipeline et opportunités](/help/pipeline).
+
 ### L'historique de chaque profil de CV
 
 Chaque profil de CV garde désormais son état avant chaque changement : comparez une version antérieure avec l'actuelle, les mots changés surlignés, et restaurez-la en un clic. Voir [Documents](/help/documents).

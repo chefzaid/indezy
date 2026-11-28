@@ -9,6 +9,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/components/ai-cv-rewrite-dialog/ai-cv-rewrite-dialog.component';
 import { DossierButtonComponent } from './dossier-button.component';
+import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { PostingDossierDialogComponent } from './posting-dossier-dialog.component';
 
 const REWRITE = { headline: { before: null, after: null }, summary: { before: null, after: null }, skillsBefore: [], skills: [],
@@ -19,17 +20,20 @@ describe('DossierButtonComponent', () => {
   let ai: jasmine.SpyObj<AiService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let dialog: jasmine.SpyObj<MatDialog>;
+  let cvFiles: jasmine.SpyObj<ProfileCvService>;
 
   function create(projectId: number | null = null, offerId: number | null = null, closedWith: unknown = undefined): DossierButtonComponent {
     users = jasmine.createSpyObj('UserManagementService', ['downloadDossier']);
     ai = jasmine.createSpyObj('AiService', ['reviewDossier', 'reviewOfferDossier']);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    cvFiles = jasmine.createSpyObj<ProfileCvService>('ProfileCvService', ['info']);
+    cvFiles.info.and.returnValue(of(null));
     dialog.open.and.returnValue({ afterClosed: () => of(closedWith) } as never);
     TestBed.configureTestingModule({
       imports: [DossierButtonComponent, TranslateModule.forRoot()],
       providers: [{ provide: UserManagementService, useValue: users }, { provide: AiService, useValue: ai },
-        { provide: NotificationService, useValue: notifications }]
+        { provide: NotificationService, useValue: notifications }, { provide: ProfileCvService, useValue: cvFiles }]
     });
     TestBed.overrideProvider(MatDialog, { useValue: dialog });
     const fixture = TestBed.createComponent(DossierButtonComponent);
@@ -75,7 +79,7 @@ describe('DossierButtonComponent', () => {
     const component = create(7);
     ai.reviewDossier.and.returnValue(of(REWRITE));
     component.tailor('EN');
-    expect(ai.reviewDossier).toHaveBeenCalledWith(7, 'EN');
+    expect(ai.reviewDossier).toHaveBeenCalledWith(7, 'EN', false);
     expect(reviewData().tailored).toEqual({ rewrite: REWRITE, language: 'EN' });
     expect(reviewData().projectId).toBe(7);
     expect(component.busy).toBeFalse();
@@ -87,7 +91,7 @@ describe('DossierButtonComponent', () => {
     const made = jasmine.createSpy('made');
     component.made.subscribe(made);
     component.tailor('FR');
-    expect(ai.reviewOfferDossier).toHaveBeenCalledWith(5, 'FR');
+    expect(ai.reviewOfferDossier).toHaveBeenCalledWith(5, 'FR', false);
     const file = new File(['%PDF'], 'dossier-competences-tailored.pdf');
     const reviewed = jasmine.createSpy('reviewed');
     component.reviewed.subscribe(reviewed);
@@ -117,5 +121,31 @@ describe('DossierButtonComponent', () => {
     const component = create();
     component.tailorToPosting();
     expect(dialog.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to tailor from the kept CV file once the menu opens, read once, and only for a tailored dossier', () => {
+    const component = create(7);
+    cvFiles.info.and.returnValue(of({ fileName: 'cv-alice.pdf' } as never));
+    component.loadKeptFile();
+    component.loadKeptFile();
+    expect(cvFiles.info).toHaveBeenCalledTimes(1);
+    expect(component.keptFile).toBe('cv-alice.pdf');
+    ai.reviewDossier.and.returnValue(of(REWRITE));
+    component.tailor('EN', true);
+    expect(ai.reviewDossier).toHaveBeenCalledWith(7, 'EN', true);
+    TestBed.resetTestingModule();
+    const offer = create(null, 5);
+    ai.reviewOfferDossier.and.returnValue(of(REWRITE));
+    offer.tailor('FR', true);
+    expect(ai.reviewOfferDossier).toHaveBeenCalledWith(5, 'FR', true);
+    // Read again after an error; never for the profile's own dossier.
+    cvFiles.info.and.returnValue(throwError(() => new Error('down')));
+    offer.loadKeptFile();
+    offer.loadKeptFile();
+    expect(cvFiles.info).toHaveBeenCalledTimes(2);
+    TestBed.resetTestingModule();
+    const own = create();
+    own.loadKeptFile();
+    expect(cvFiles.info).not.toHaveBeenCalled();
   });
 });

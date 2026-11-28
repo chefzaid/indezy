@@ -55,6 +55,10 @@ describe('AiService', () => {
     expect(http.expectOne(`${url}/dossier/4/review?language=EN`).request.method).toBe('POST');
     service.reviewOfferDossier(5, 'FR').subscribe();
     expect(http.expectOne(`${url}/offers/5/dossier/review?language=FR`).request.method).toBe('POST');
+    service.reviewDossier(4, 'EN', true).subscribe();
+    http.expectOne(`${url}/dossier/4/review?language=EN&fromFile=true`);
+    service.reviewOfferDossier(5, 'FR', true).subscribe();
+    http.expectOne(`${url}/offers/5/dossier/review?language=FR&fromFile=true`);
     service.reviewPostingDossier('Mission Kafka', 'FR').subscribe();
     expect(http.expectOne(`${url}/dossier/posting/review?language=FR`).request.body).toEqual({ text: 'Mission Kafka' });
     service.refineCv({ text: 'Paie.', refinement: 'SHORTER', focus: null, locked: ['Paie'], language: 'FR' }).subscribe();

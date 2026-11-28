@@ -125,15 +125,27 @@ public class DossierAiService {
     /** Tailored to an opportunity, block by block before and after, to review before downloading it. */
     @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite reviewProject(Long userId, Long freelanceId, Long projectId, DocumentLanguage language) {
+        return reviewProject(userId, freelanceId, projectId, language, false);
+    }
+
+    /** As above, the kept CV file's details brought in when {@code fromFile}. */
+    @Transactional(readOnly = true)
+    public CvRewriteAiService.CvRewrite reviewProject(Long userId, Long freelanceId, Long projectId, DocumentLanguage language, boolean fromFile) {
         Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        return review(userId, freelanceId, Target.of(project), language);
+        return review(userId, freelanceId, Target.of(project), language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }
 
     /** Tailored to a feed offer, block by block, the offer left out of the pipeline. */
     @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite reviewOffer(Long userId, Long freelanceId, Long offerId, DocumentLanguage language) {
+        return reviewOffer(userId, freelanceId, offerId, language, false);
+    }
+
+    /** As above, the kept CV file's details brought in when {@code fromFile}. */
+    @Transactional(readOnly = true)
+    public CvRewriteAiService.CvRewrite reviewOffer(Long userId, Long freelanceId, Long offerId, DocumentLanguage language, boolean fromFile) {
         JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
-        return review(userId, freelanceId, Target.of(offer), language);
+        return review(userId, freelanceId, Target.of(offer), language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }
 
     /** Tailored to a pasted posting, block by block, the kept CV file's details brought in when {@code fromFile}; nothing is kept. */

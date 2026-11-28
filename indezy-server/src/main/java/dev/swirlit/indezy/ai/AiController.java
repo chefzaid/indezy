@@ -312,18 +312,20 @@ public class AiController {
     @Operation(summary = "The dossier tailored to an opportunity, block by block before and after, to review before rendering it",
         description = "Render the blocks kept with POST /ai/cv/pdf")
     @PostMapping("/dossier/{projectId}/review")
-    public CvRewriteAiService.CvRewrite reviewDossier(@PathVariable Long projectId, @RequestParam(defaultValue = "FR") DocumentLanguage language) {
+    public CvRewriteAiService.CvRewrite reviewDossier(@PathVariable Long projectId, @RequestParam(defaultValue = "FR") DocumentLanguage language,
+                                                      @RequestParam(defaultValue = "false") boolean fromFile) {
         accessGuard.requireProject(projectId);
         Long freelanceId = accessGuard.requireWorkspace(null);
-        return dossiers.reviewProject(SecurityUtils.getCurrentUserId(), freelanceId, projectId, language);
+        return dossiers.reviewProject(SecurityUtils.getCurrentUserId(), freelanceId, projectId, language, fromFile);
     }
 
     @Operation(summary = "The dossier tailored to a feed offer, block by block, the offer left out of the pipeline",
         description = "Render the blocks kept with POST /ai/cv/pdf")
     @PostMapping("/offers/{offerId}/dossier/review")
-    public CvRewriteAiService.CvRewrite reviewOfferDossier(@PathVariable Long offerId, @RequestParam(defaultValue = "FR") DocumentLanguage language) {
+    public CvRewriteAiService.CvRewrite reviewOfferDossier(@PathVariable Long offerId, @RequestParam(defaultValue = "FR") DocumentLanguage language,
+                                                           @RequestParam(defaultValue = "false") boolean fromFile) {
         Long freelanceId = accessGuard.requireWorkspace(null);
-        return dossiers.reviewOffer(SecurityUtils.getCurrentUserId(), freelanceId, offerId, language);
+        return dossiers.reviewOffer(SecurityUtils.getCurrentUserId(), freelanceId, offerId, language, fromFile);
     }
 
     @Operation(summary = "The dossier tailored to a job posting pasted as text, block by block", description = "Nothing is kept")

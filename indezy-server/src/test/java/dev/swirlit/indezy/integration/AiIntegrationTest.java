@@ -398,8 +398,8 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.PUT, "/ai/key", Map.of("apiKey", "sk-ant-alice-own"), Map.class);
         call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "position", "Développeuse Java",
             "bio", "Dix ans de Java.", "skills", List.of("Java", "Kafka")), Map.class);
-        call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Java", "dailyRate", 650, "status", "WON", "clientId", aliceClientId,
-            "startDate", "2025-03-01", "techStack", "Java, Kafka", "description", "Paie migrée vers Kafka."), Map.class);
+        long won = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Java", "dailyRate", 650, "status", "WON", "clientId", aliceClientId,
+            "startDate", "2025-03-01", "techStack", "Java, Kafka", "description", "Paie migrée vers Kafka."), Map.class));
         long position = idOf(call(alice, HttpMethod.POST, "/users/experiences", Map.of("employer", "Banque X", "title", "Développeuse",
             "startsOn", "2015-09-01", "endsOn", "2022-12-31", "description", "Paie en Java."), Map.class));
 
@@ -423,6 +423,11 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.POST, "/ai/dossier/posting/review?fromFile=true", Map.of("text", "Mission Kafka"), Map.class)
             .getBody().get("fileText")).isNotNull();
         assertThat(BODIES.getLast()).contains("You tailor", "<cv_file>").doesNotContain("Banque X");
+        // Tailored to an opportunity, with the file too, or not.
+        assertThat(call(alice, HttpMethod.POST, "/ai/dossier/" + won + "/review?fromFile=true", null, Map.class).getBody().get("fileText")).isNotNull();
+        assertThat(BODIES.getLast()).contains("<cv_file>").doesNotContain("Banque X");
+        assertThat(call(alice, HttpMethod.POST, "/ai/dossier/" + won + "/review", null, Map.class).getBody().get("fileText")).isNull();
+        assertThat(BODIES.getLast()).doesNotContain("<cv_file>");
 
         // The reviewed wording as a PDF, without AI.
         int asked = BODIES.size();

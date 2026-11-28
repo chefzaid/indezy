@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Tailored dossiers drawn from your CV file too
+
+On an opportunity or a feed offer, **Tailored dossier (AI)** can now bring in the details your kept CV file states about the same missions, as the whole-CV rewrite already does. See [Pipeline and opportunities](/help/pipeline).
+
 ### The history of each CV profile
 
 Each CV profile now keeps how it was before each change: compare an earlier version with it now, the words changed highlighted, and restore it in one click. See [Documents](/help/documents).

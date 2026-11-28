@@ -5518,6 +5518,10 @@
       "in": {
         "FR": "En français",
         "EN": "En anglais"
+      },
+      "fromFile": {
+        "FR": "En français, avec des détails de {{name}}",
+        "EN": "En anglais, avec des détails de {{name}}"
       }
     },
     "cv": {

@@ -13,6 +13,7 @@ import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { DossierFormat, UserManagementService } from '../../../services/user-management/user-management.service';
 import { saveBlob } from '../../../shared/utils/download-file';
+import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/components/ai-cv-rewrite-dialog/ai-cv-rewrite-dialog.component';
 import { PostingDossierDialogComponent, PostingReview } from './posting-dossier-dialog.component';
 
@@ -34,7 +35,7 @@ export interface TailoredWording {
   selector: 'app-dossier-button',
   imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, TranslateModule],
   template: `
-    <button mat-stroked-button type="button" [matMenuTriggerFor]="dossierMenu" [disabled]="busy"
+    <button mat-stroked-button type="button" [matMenuTriggerFor]="dossierMenu" [disabled]="busy" (menuOpened)="loadKeptFile()"
       [attr.data-dossier]="projectId ? 'tailored' : offerId ? 'offer' : 'profile'">
       @if (busy) {
         <mat-progress-spinner mode="indeterminate" diameter="18" [attr.aria-label]="'ai.dossier.busy' | translate"></mat-progress-spinner>
@@ -50,6 +51,15 @@ export interface TailoredWording {
             <mat-icon>auto_awesome</mat-icon>
             <span>{{ 'ai.dossier.in.' + language | translate }}</span>
           </button>
+        }
+        @if (keptFile) {
+          <mat-divider></mat-divider>
+          @for (language of languages; track language) {
+            <button mat-menu-item type="button" (click)="tailor(language, true)" [attr.data-dossier-from-file]="language">
+              <mat-icon>description</mat-icon>
+              <span>{{ 'ai.dossier.fromFile.' + language | translate:{ name: keptFile } }}</span>
+            </button>
+          }
         }
       } @else {
         @for (choice of choices; track choice.layout + choice.language) {
@@ -97,6 +107,7 @@ export class DossierButtonComponent {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialog = inject(MatDialog);
+  private readonly cvFiles = inject(ProfileCvService);
 
   busy = false;
 
@@ -127,11 +138,32 @@ export class DossierButtonComponent {
     });
   }
 
-  /** Asks the AI to tailor the dossier to the opportunity or offer, then opens it to review before downloading it. */
-  tailor(language: DocumentLanguage): void {
+  /** The CV file kept in the profile, read once the menu first opens, to tailor from it too; none kept, none offered. */
+  keptFile: string | null = null;
+  private keptFileRead = false;
+
+  loadKeptFile(): void {
+    if (!this.tailored || this.keptFileRead) {
+      return;
+    }
+    this.keptFileRead = true;
+    this.cvFiles.info().subscribe({
+      next: cv => {
+        this.keptFile = cv?.fileName ?? null;
+        this.changes.markForCheck();
+      },
+      error: () => this.keptFileRead = false
+    });
+  }
+
+  /**
+   * Asks the AI to tailor the dossier to the opportunity or offer, the kept CV file's details brought in when
+   * {@code fromFile}, then opens it to review before downloading it.
+   */
+  tailor(language: DocumentLanguage, fromFile = false): void {
     const { projectId, offerId } = this;
-    const review: Observable<AiCvRewrite> | null = projectId ? this.ai.reviewDossier(projectId, language) :
-      offerId ? this.ai.reviewOfferDossier(offerId, language) : null;
+    const review: Observable<AiCvRewrite> | null = projectId ? this.ai.reviewDossier(projectId, language, fromFile) :
+      offerId ? this.ai.reviewOfferDossier(offerId, language, fromFile) : null;
     if (!review) {
       return;
     }

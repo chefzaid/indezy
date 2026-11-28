@@ -165,13 +165,15 @@ export class AiService {
 
 
   /** The dossier tailored to an opportunity, block by block before and after, to review before downloading it. */
-  reviewDossier(projectId: number, language: DocumentLanguage): Observable<AiCvRewrite> {
-    return this.http.post<AiCvRewrite>(`${this.API_URL}/dossier/${projectId}/review`, null, { params: { language } });
+  reviewDossier(projectId: number, language: DocumentLanguage, fromFile = false): Observable<AiCvRewrite> {
+    return this.http.post<AiCvRewrite>(`${this.API_URL}/dossier/${projectId}/review`, null,
+      { params: { language, ...(fromFile ? { fromFile: 'true' } : {}) } });
   }
 
   /** The dossier tailored to an offer of the feed, block by block, the offer left out of the pipeline. */
-  reviewOfferDossier(offerId: number, language: DocumentLanguage): Observable<AiCvRewrite> {
-    return this.http.post<AiCvRewrite>(`${this.API_URL}/offers/${offerId}/dossier/review`, null, { params: { language } });
+  reviewOfferDossier(offerId: number, language: DocumentLanguage, fromFile = false): Observable<AiCvRewrite> {
+    return this.http.post<AiCvRewrite>(`${this.API_URL}/offers/${offerId}/dossier/review`, null,
+      { params: { language, ...(fromFile ? { fromFile: 'true' } : {}) } });
   }
 
   /** The dossier tailored to a job posting pasted as text, block by block; nothing is kept. */
