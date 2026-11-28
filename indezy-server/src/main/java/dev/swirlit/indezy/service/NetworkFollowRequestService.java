@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -41,10 +40,10 @@ public class NetworkFollowRequestService {
     public List<NetworkDtos.MemberCard> requests(Long userId) {
         network.requireMember(userId);
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        return requests.findByMemberIdOrderByCreatedAtAscIdAsc(userId).stream()
-            .filter(request -> !blocked.contains(request.getRequesterId()))
-            .map(request -> members.findByUserId(request.getRequesterId()).filter(NetworkMember::isActive).flatMap(network::liveCard))
-            .flatMap(Optional::stream).toList();
+        List<Long> requesters = requests.findByMemberIdOrderByCreatedAtAscIdAsc(userId).stream().map(request -> request.getRequesterId())
+            .filter(requester -> !blocked.contains(requester)).toList();
+        java.util.Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(requesters);
+        return requesters.stream().map(cards::get).filter(java.util.Objects::nonNull).toList();
     }
 
     /** The members the member asked to follow and who have not answered yet, the latest asked first, but those blocked either way or away. */
@@ -52,10 +51,10 @@ public class NetworkFollowRequestService {
     public List<NetworkDtos.MemberCard> sent(Long userId) {
         network.requireMember(userId);
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        return requests.findByRequesterIdOrderByCreatedAtDescIdDesc(userId).stream()
-            .filter(request -> !blocked.contains(request.getMemberId()))
-            .map(request -> members.findByUserId(request.getMemberId()).filter(NetworkMember::isActive).flatMap(network::liveCard))
-            .flatMap(Optional::stream).toList();
+        List<Long> asked = requests.findByRequesterIdOrderByCreatedAtDescIdDesc(userId).stream().map(request -> request.getMemberId())
+            .filter(member -> !blocked.contains(member)).toList();
+        java.util.Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(asked);
+        return asked.stream().map(cards::get).filter(java.util.Objects::nonNull).toList();
     }
 
     /** Approves a member's request, who then follows and is told, or declines it, untold; answers the requests left. */

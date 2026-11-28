@@ -244,6 +244,12 @@ public class NetworkService {
         return cards;
     }
 
+    /** The cards of these accounts' active memberships, by user id, read together; an account without one left out. */
+    Map<Long, NetworkDtos.MemberCard> activeCards(java.util.Collection<Long> userIds) {
+        List<Long> distinct = userIds.stream().filter(Objects::nonNull).distinct().toList();
+        return distinct.isEmpty() ? Map.of() : liveCards(members.findByUserIdInAndActiveTrue(distinct));
+    }
+
     /** The live cards of these members, in their order, read together; a member whose account is gone left out. */
     List<NetworkDtos.MemberCard> liveCardsOf(List<NetworkMember> listed) {
         Map<Long, NetworkDtos.MemberCard> cards = liveCards(listed);

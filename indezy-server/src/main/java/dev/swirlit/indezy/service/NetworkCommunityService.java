@@ -98,9 +98,10 @@ public class NetworkCommunityService {
         NetworkCommunity community = community(slug);
         List<NetworkCommunityMember> in = in(community.getId());
         NetworkCommunityMember mine = memberships.findByCommunityIdAndUserId(community.getId(), userId).orElse(null);
-        List<NetworkDtos.MemberCard> moderators = in.stream().filter(NetworkCommunityMember::isModerator)
-            .flatMap(membership -> members.findByUserId(membership.getUserId()).filter(NetworkMember::isActive).flatMap(network::liveCard).stream())
-            .toList();
+        List<NetworkCommunityMember> moderating = in.stream().filter(NetworkCommunityMember::isModerator).toList();
+        Map<Long, NetworkDtos.MemberCard> moderatorCards = network.activeCards(moderating.stream().map(NetworkCommunityMember::getUserId).toList());
+        List<NetworkDtos.MemberCard> moderators = moderating.stream().map(membership -> moderatorCards.get(membership.getUserId()))
+            .filter(java.util.Objects::nonNull).toList();
         NetworkCommunityDtos.Community view = view(community, in.size(), mine);
         boolean administrator = admin.isAdmin(userId);
         // The administrators have the creator's hand in every community: the last word.
@@ -204,12 +205,12 @@ public class NetworkCommunityService {
         network.requireMember(userId);
         NetworkCommunity community = community(slug);
         Set<Long> blocked = Set.copyOf(feed.excluded(userId));
-        return in(community.getId()).stream()
+        List<NetworkCommunityMember> listed = in(community.getId()).stream()
             .filter(membership -> !blocked.contains(membership.getUserId()))
-            .sorted(Comparator.comparing((NetworkCommunityMember membership) -> !membership.isModerator()))
-            .flatMap(membership -> members.findByUserId(membership.getUserId()).filter(NetworkMember::isActive).flatMap(network::liveCard)
-                .map(card -> new NetworkCommunityDtos.CommunityMember(card, membership.isModerator())).stream())
-            .toList();
+            .sorted(Comparator.comparing((NetworkCommunityMember membership) -> !membership.isModerator())).toList();
+        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(listed.stream().map(NetworkCommunityMember::getUserId).toList());
+        return listed.stream().filter(membership -> cards.containsKey(membership.getUserId()))
+            .map(membership -> new NetworkCommunityDtos.CommunityMember(cards.get(membership.getUserId()), membership.isModerator())).toList();
     }
 
     /** Removes a post from a community, deleting it: its moderators or the administrators. */
@@ -316,9 +317,9 @@ public class NetworkCommunityService {
     @Transactional(readOnly = true)
     public List<NetworkDtos.MemberCard> requests(Long userId, String slug) {
         NetworkCommunity community = moderated(userId, slug);
-        return pending(community.getId()).stream()
-            .flatMap(waiting -> members.findByUserId(waiting.getUserId()).filter(NetworkMember::isActive).flatMap(network::liveCard).stream())
-            .toList();
+        var waiting = pending(community.getId());
+        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(waiting.stream().map(request -> request.getUserId()).toList());
+        return waiting.stream().map(request -> cards.get(request.getUserId())).filter(java.util.Objects::nonNull).toList();
     }
 
     /** Lets a member into a private community, who is told, or declines (untold): its moderators. */
