@@ -22,7 +22,6 @@ import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
-import dev.swirlit.indezy.repository.InterviewStepRepository;
 import dev.swirlit.indezy.repository.JobOfferStateRepository;
 import dev.swirlit.indezy.repository.ProjectAttachmentRepository;
 import dev.swirlit.indezy.repository.ProjectChatMessageRepository;
@@ -59,7 +58,6 @@ public class ProjectService {
     private final FreelanceRepository freelanceRepository;
     private final ClientRepository clientRepository;
     private final SourceRepository sourceRepository;
-    private final InterviewStepRepository interviewStepRepository;
     private final ProjectNoteRepository projectNoteRepository;
     private final ProjectChatMessageRepository projectChatMessageRepository;
     private final ProjectAttachmentRepository projectAttachmentRepository;
@@ -470,7 +468,8 @@ public class ProjectService {
         card.setRefusedBy(project.getRefusedBy() != null ? project.getRefusedBy().name() : null);
         card.setLostReason(project.getLostReason() != null ? project.getLostReason().name() : null);
 
-        List<InterviewStep> steps = interviewStepRepository.findByProjectId(project.getId());
+        // The opportunity's own steps, read 50 opportunities at a time (default_batch_fetch_size) rather than one query each.
+        List<InterviewStep> steps = project.getSteps();
         card.setTotalSteps(steps.size());
         card.setCompletedSteps((int) steps.stream().filter(InterviewStep::isCompleted).count());
         card.setFailedSteps((int) steps.stream().filter(InterviewStep::isFailed).count());

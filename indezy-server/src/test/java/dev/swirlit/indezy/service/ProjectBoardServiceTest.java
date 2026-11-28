@@ -28,7 +28,6 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
     void getKanbanBoard_WithSeason_ShouldOnlyLoadThatSeason() {
         testProject.setStatus(ProjectStatus.OFFER);
         when(projectRepository.findByFreelanceIdAndSeasonId(1L, 3L)).thenReturn(List.of(testProject));
-        when(interviewStepRepository.findByProjectId(any())).thenReturn(List.of());
 
         KanbanBoardDto board = projectService.getKanbanBoard(1L, 3L);
 
@@ -42,7 +41,6 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         testProject.setRefusedBy(RefusedBy.FREELANCE);
         testProject.setLostReason(LostReason.RATE_TOO_LOW);
         when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(testProject));
-        when(interviewStepRepository.findByProjectId(any())).thenReturn(List.of());
 
         KanbanBoardDto.ProjectCardDto card = projectService.getKanbanBoard(1L, null).getColumns().get("LOST").get(0);
 
@@ -67,8 +65,7 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         failedStep.setStatus(StepStatus.FAILED);
 
         when(projectRepository.findByFreelanceId(1L)).thenReturn(Arrays.asList(testProject, projectWithoutStatus));
-        when(interviewStepRepository.findByProjectId(1L)).thenReturn(Arrays.asList(completedStep, failedStep));
-        when(interviewStepRepository.findByProjectId(2L)).thenReturn(List.of());
+        testProject.setSteps(new java.util.ArrayList<>(Arrays.asList(completedStep, failedStep)));
 
         // When
         KanbanBoardDto board = projectService.getKanbanBoard(1L, null);
@@ -101,7 +98,6 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         favorite.setIsFavorite(true);
 
         when(projectRepository.findByFreelanceId(1L)).thenReturn(Arrays.asList(testProject, favorite));
-        when(interviewStepRepository.findByProjectId(any())).thenReturn(List.of());
 
         // When
         KanbanBoardDto board = projectService.getKanbanBoard(1L, null);
@@ -133,7 +129,6 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
 
         when(projectRepository.findByFreelanceId(1L))
                 .thenReturn(Arrays.asList(testProject, first, noPosition));
-        when(interviewStepRepository.findByProjectId(any())).thenReturn(List.of());
 
         // When
         KanbanBoardDto board = projectService.getKanbanBoard(1L, null);
@@ -193,7 +188,6 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         distinct.setClient(testClient);
 
         when(projectRepository.findByFreelanceId(1L)).thenReturn(Arrays.asList(testProject, duplicate, distinct));
-        when(interviewStepRepository.findByProjectId(any())).thenReturn(List.of());
 
         // When
         KanbanBoardDto board = projectService.getKanbanBoard(1L, null);
@@ -214,7 +208,6 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         // Given a single project, nothing can be a duplicate.
         testProject.setStatus(ProjectStatus.CONTACT);
         when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(testProject));
-        when(interviewStepRepository.findByProjectId(any())).thenReturn(List.of());
 
         // When
         KanbanBoardDto board = projectService.getKanbanBoard(1L, null);

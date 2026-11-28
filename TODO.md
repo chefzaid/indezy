@@ -733,6 +733,7 @@ How to use Indezy, told on the public website rather than only in the repository
 
 ## Technical Improvements
 
+- [x] The pipeline's Kanban board read each card's interview steps with a query of its own (36 queries for 30 opportunities). Fixed 2026-11-28: the cards count the opportunity's own steps, read 50 opportunities at a time, and the board takes 7; `QueryCountIntegrationTest` covers it too.
 - [x] Lists loaded each record's lazy relations one record at a time: the opportunities list took 124 queries for 30 opportunities (each one's client, middleman, source, season, steps, documents and contract checks read on their own). Fixed 2026-11-28: `hibernate.default_batch_fetch_size: 50` in `application.yml` reads them 50 at a time everywhere, and the same list takes 8; `QueryCountIntegrationTest` counts the statements of the opportunities, contacts and clients lists (30 records each) and fails past 15.
 - [x] A post's comments built each commenter's card one at a time (the member, the account, its skills and languages, its workspace for an automatic availability). Fixed 2026-11-28: `NetworkCommentService.list` reads the commenters' cards together through `NetworkPostService.authorCards`.
 - [x] A community's page (its moderators), its member list and its join requests, and the follow requests received and sent, looked up each member and built each card one at a time. Fixed 2026-11-28: `NetworkService.activeCards` reads the active memberships and their cards together for each of these lists, in their order.

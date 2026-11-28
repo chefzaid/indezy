@@ -45,6 +45,9 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         long statements = statementsFor(() -> assertThat(call(alice, HttpMethod.GET, "/projects/by-freelance/" + alice.freelanceId(), null,
             List.class).getBody()).hasSizeGreaterThanOrEqualTo(30));
         assertThat(statements).isLessThan(15);
+        long board = statementsFor(() -> assertThat(call(alice, HttpMethod.GET, "/projects/kanban/" + alice.freelanceId(), null, Map.class)
+            .getStatusCode().is2xxSuccessful()).isTrue());
+        assertThat(board).isLessThan(15);
         long contacts = statementsFor(() -> assertThat(call(alice, HttpMethod.GET, "/contacts/by-freelance/" + alice.freelanceId(), null,
             List.class).getBody()).hasSizeGreaterThanOrEqualTo(30));
         long clients = statementsFor(() -> assertThat(call(alice, HttpMethod.GET, "/clients/by-freelance/" + alice.freelanceId(), null,
