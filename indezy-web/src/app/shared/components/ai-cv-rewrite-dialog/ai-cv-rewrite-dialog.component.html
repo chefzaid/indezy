@@ -138,6 +138,17 @@
           }
         </ng-template>
       </mat-menu>
+      @if (projectId !== null) {
+        <div class="save-profile">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'cvVersions.label' | translate }}</mat-label>
+            <input matInput [(ngModel)]="versionLabel" maxlength="80" [placeholder]="'cvVersions.labelHint' | translate" data-ai-cv-version-label>
+          </mat-form-field>
+          <button mat-stroked-button type="button" (click)="saveVersion()" [disabled]="savingVersion" data-ai-cv-save-version>
+            <mat-icon>history_edu</mat-icon>{{ 'cvVersions.save' | translate }}
+          </button>
+        </div>
+      }
       @if (!tailored) {
         <div class="save-profile">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">

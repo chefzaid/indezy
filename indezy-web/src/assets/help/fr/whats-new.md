@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Des versions du CV gardées avec chaque opportunité
+
+Le dossier adapté à une opportunité peut être gardé avec elle comme version datée : vous savez quel CV est parti à quelle ESN, et le téléchargez de nouveau. Voir [Pipeline et opportunités](/help/pipeline).
+
 ### Une mise en page compacte, une couleur et un aperçu pour vos profils de CV
 
 Mettez un profil de CV en page compacte pour une ou deux pages, donnez une couleur à ses titres, et voyez sa première page avant d'enregistrer. Voir [Documents](/help/documents).

@@ -444,6 +444,11 @@ public class CvRewriteAiService {
     }
 
     /** The dossier with the reviewed wording, keeping only what may change: the headline, the summary, the order and the texts. */
+    /** As {@link #apply}, for the CV versions kept with an opportunity. */
+    public static DossierDto applied(DossierDto dossier, Reviewed reviewed) {
+        return apply(dossier, reviewed);
+    }
+
     static DossierDto apply(DossierDto dossier, Reviewed reviewed) {
         String headline = cut(clean(reviewed.headline()), HEADLINE_MAX);
         String summary = cut(clean(reviewed.summary()), DossierAiService.SUMMARY_MAX);

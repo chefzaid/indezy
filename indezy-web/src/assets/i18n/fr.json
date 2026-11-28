@@ -6018,6 +6018,18 @@
       "LONG": "Environ {{detail}} pages : les ESN préfèrent 2 à 3"
     }
   },
+  "cvVersions": {
+    "title": "Versions du CV envoyées",
+    "untitled": "Dossier adapté",
+    "actions": "Actions pour la version du {{date}}",
+    "removeTitle": "Supprimer cette version du CV ?",
+    "removeMessage": "La formulation gardée avec cette opportunité est supprimée.",
+    "error": "La version du CV n'a pas pu être gardée",
+    "saved": "Gardée avec l'opportunité comme version datée",
+    "label": "Garder comme version, pour",
+    "labelHint": "ex. Envoyé à l'ESN Alpha",
+    "save": "Garder comme version"
+  },
   "billingTemplates": {
     "title": "Modèles Word et formulaires PDF",
     "hint": "Mettez en page vos factures ou devis dans Word avec des champs comme {{example}}, ou envoyez un formulaire PDF à remplir dont les champs portent leurs noms (invoice_number, ou un champ number dans un champ invoice ; line_description_1 pour celui de la première ligne) ; Télécharger en Word remplit alors votre modèle. Le PDF garde la mise en page intégrée et son style.",

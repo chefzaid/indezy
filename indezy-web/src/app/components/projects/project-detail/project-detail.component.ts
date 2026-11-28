@@ -70,11 +70,12 @@ import { AiInterviewDialogComponent, AiInterviewDialogData } from '../../../shar
 import { AiDebriefDialogComponent, AiDebriefDialogData } from '../../../shared/components/ai-debrief-dialog/ai-debrief-dialog.component';
 import { AiNegotiationDialogComponent, AiNegotiationDialogData } from '../../../shared/components/ai-negotiation-dialog/ai-negotiation-dialog.component';
 import { DossierButtonComponent } from '../../profile/dossier-button/dossier-button.component';
+import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
 import { AiChatComponent } from './ai-chat/ai-chat.component';
 
 @Component({
     selector: 'app-project-detail',
-    imports: [AiChatComponent, DossierButtonComponent, CompanyHealthComponent, ProjectCommuteComponent, ContractChecklistComponent, NonSolicitationNoticeComponent, PaymentDelayComponent,
+    imports: [AiChatComponent, DossierButtonComponent, CvVersionsComponent, CompanyHealthComponent, ProjectCommuteComponent, ContractChecklistComponent, NonSolicitationNoticeComponent, PaymentDelayComponent,
         ProjectLinkComponent, ShareToNetworkComponent,
         ProjectResourcesComponent,
         ActivityReportCardComponent,

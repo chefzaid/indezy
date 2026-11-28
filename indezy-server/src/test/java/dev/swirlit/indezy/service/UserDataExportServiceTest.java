@@ -142,6 +142,9 @@ class UserDataExportServiceTest {
     private CvProfileService cvProfileService;
 
     @Mock
+    private CvVersionService cvVersionService;
+
+    @Mock
     private TestimonialService testimonialService;
 
     @Mock

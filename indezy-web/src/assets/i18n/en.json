@@ -6018,6 +6018,18 @@
       "LONG": "About {{detail}} pages: ESNs prefer 2 to 3"
     }
   },
+  "cvVersions": {
+    "title": "CV versions sent",
+    "untitled": "Tailored dossier",
+    "actions": "Actions for the version of {{date}}",
+    "removeTitle": "Delete this CV version?",
+    "removeMessage": "The wording kept with this opportunity is deleted.",
+    "error": "The CV version could not be kept",
+    "saved": "Kept with the opportunity as a dated version",
+    "label": "Keep as a version, for",
+    "labelHint": "e.g. Sent to ESN Alpha",
+    "save": "Keep as a version"
+  },
   "billingTemplates": {
     "title": "Word templates and PDF forms",
     "hint": "Lay out your invoices or quotes in Word with placeholders such as {{example}}, or send a fillable PDF form whose fields are named after them (invoice_number, or a field number inside a field invoice; line_description_1 for the first line's); Download as Word then fills your template. The PDF keeps the built-in layout and its style.",

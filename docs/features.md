@@ -331,6 +331,13 @@ and rule, in the PDF and the Word document alike; duplicates and twins keep them
 (`POST /api/users/cv-profiles/preview?layout`, the profile as set, unsaved) shows its dossier's first page as an image,
 drawn from the profile's facts at 80 dpi.
 
+**CV versions**: in the review of an opportunity's **Tailored dossier (AI)**, **Keep as a version**
+(`POST /api/projects/{id}/cv-versions`, an optional label, 80 characters at most, the review's language and the wording
+kept) keeps that wording with the opportunity, dated, each save a new version (30 at most per opportunity). The
+opportunity's page lists them under **CV versions sent** (`GET /api/projects/{id}/cv-versions`, the latest first), each
+downloaded again named or anonymized, as a PDF or Word (`GET .../cv-versions/{versionId}/dossier`), drawn from the
+profile's facts as they are then, or deleted; they go with the opportunity, the data export and the account.
+
 ### Experience And Education
 
 The personal information tab of **Profile** lists, under the form, the positions held before or outside Indezy and the

@@ -150,7 +150,7 @@ export class DossierButtonComponent {
   }
 
   private review(tailored: CvReviewData['tailored']): void {
-    const data: CvReviewData = { tailored, made: file => this.made.emit(file) };
+    const data: CvReviewData = { tailored, made: file => this.made.emit(file), ...(this.projectId ? { projectId: this.projectId } : {}) };
     this.dialog.open(AiCvRewriteDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 

@@ -4,11 +4,12 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
-import { AiCvRewrite, CvProfile, ProfileCv } from '../../../models';
+import { AiCvRewrite, CvProfile, CvVersion, ProfileCv } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { AiCvRewriteDialogComponent, CvReviewData, ReviewBlock } from './ai-cv-rewrite-dialog.component';
 
 const REWRITE: AiCvRewrite = {
@@ -26,17 +27,20 @@ describe('AiCvRewriteDialogComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let dialogRef: jasmine.SpyObj<MatDialogRef<AiCvRewriteDialogComponent, boolean>>;
   let cvProfiles: jasmine.SpyObj<CvProfileService> & { changed: Subject<void> };
+  let versions: jasmine.SpyObj<CvVersionService> & { changed: Subject<number> };
 
   function create(data: CvReviewData | null = null, cv: ProfileCv | null = null): { component: AiCvRewriteDialogComponent; element: () => HTMLElement } {
     ai = jasmine.createSpyObj('AiService', ['rewriteCv', 'rewrittenCv', 'approveCv', 'refineCv', 'cvQuestions']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    versions = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['create']), { changed: new Subject<number>() });
     cvProfiles = Object.assign(jasmine.createSpyObj<CvProfileService>('CvProfileService', ['create']), { changed: new Subject<void>() });
     TestBed.configureTestingModule({
       imports: [AiCvRewriteDialogComponent, TranslateModule.forRoot()],
       providers: [{ provide: AiService, useValue: ai }, { provide: NotificationService, useValue: notifications },
         { provide: MatDialogRef, useValue: dialogRef }, { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: ProfileCvService, useValue: { info: () => of(cv) } }, { provide: CvProfileService, useValue: cvProfiles }]
+        { provide: ProfileCvService, useValue: { info: () => of(cv) } }, { provide: CvProfileService, useValue: cvProfiles },
+        { provide: CvVersionService, useValue: versions }]
     });
     const fixture = TestBed.createComponent(AiCvRewriteDialogComponent);
     fixture.detectChanges();
@@ -305,5 +309,26 @@ describe('AiCvRewriteDialogComponent', () => {
     component.saveProfile();
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');
     expect(component.savingProfile).toBeFalse();
+  });
+
+  it('keeps a dossier tailored to an opportunity as a dated version with it', () => {
+    const { component, element } = create({ tailored: { rewrite: REWRITE, language: 'EN' }, projectId: 42 });
+    expect(element().querySelector('[data-ai-cv-save-version]')).not.toBeNull();
+    const changed = jasmine.createSpy('changed');
+    versions.changed.subscribe(changed);
+    versions.create.and.returnValue(of({ id: 1 } as CvVersion));
+    component.versionLabel = ' ESN Alpha ';
+    component.saveVersion();
+    expect(versions.create).toHaveBeenCalledWith(42, jasmine.objectContaining({ headline: 'Lead Java / Kafka' }), 'EN', 'ESN Alpha');
+    expect(notifications.success).toHaveBeenCalledWith('cvVersions.saved');
+    expect(changed).toHaveBeenCalledWith(42);
+    versions.create.and.returnValue(throwError(() => new Error('full')));
+    component.saveVersion();
+    expect(notifications.error).toHaveBeenCalledWith('cvVersions.error');
+  });
+
+  it('offers no version outside an opportunity', () => {
+    const { element } = create({ tailored: { rewrite: REWRITE, language: 'EN' } });
+    expect(element().querySelector('[data-ai-cv-save-version]')).toBeNull();
   });
 });

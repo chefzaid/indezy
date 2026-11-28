@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### CV versions kept with each opportunity
+
+The dossier you tailored to an opportunity can be kept with it as a dated version, so you know which CV went to which ESN, and download it again. See [Pipeline and opportunities](/help/pipeline).
+
 ### A compact layout, a colour and a preview for your CV profiles
 
 Lay a CV profile out compact for one or two pages, give its headings a colour, and preview its first page before saving. See [Documents](/help/documents).

@@ -104,3 +104,14 @@ export interface CvAudit {
   findings: CvAuditFinding[];
 }
 
+/** The wording of a dossier tailored to an opportunity, kept and dated with it. */
+export interface CvVersion {
+  id: number;
+  projectId: number;
+  label: string | null;
+  language: DocumentLanguage;
+  createdAt: string;
+  wording: { headline: string | null; summary: string | null; skills: string[]; missions: { number: number; description: string }[];
+    positions: { number: number; description: string }[] };
+}
+

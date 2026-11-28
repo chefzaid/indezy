@@ -107,6 +107,21 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(tailoredUrl).toContain('/api/ai/dossier/42/review?language=EN');
     await expect(page.locator('[data-ai-cv-block="summary"] [data-ai-cv-diff] del')).toHaveText('Java.');
     await expect(page.locator('[data-ai-cv-block="summary"] [data-ai-cv-diff] ins')).toHaveText('Java and Kafka.');
+    // Kept with the opportunity as a dated version, listed on its page.
+    const versions: Record<string, unknown>[] = [];
+    await page.route(/\/api\/projects\/42\/cv-versions$/, route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON();
+        versions.unshift({ ...body, id: 1, projectId: 42, createdAt: '2026-11-28T10:00:00' });
+        return route.fulfill({ status: 201, json: versions[0] });
+      }
+      return route.fulfill({ json: versions });
+    });
+    await page.locator('[data-ai-cv-version-label]').fill('ESN Alpha');
+    await page.locator('[data-ai-cv-save-version]').click();
+    await expect.poll(() => versions.length).toBe(1);
+    expect(versions[0]).toEqual(expect.objectContaining({ label: 'ESN Alpha', language: 'EN',
+      wording: expect.objectContaining({ summary: 'Ten years of Java and Kafka.' }) }));
     await page.locator('[data-ai-cv-download]').click();
     const download = page.waitForEvent('download');
     await page.locator('[data-ai-cv-pdf="ANONYMOUS"]').click();
@@ -115,6 +130,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-ai-cv-close]').click();
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
     await expect(page.locator('[data-dossier="tailored"]')).toBeEnabled();
+    await expect(page.locator('[data-cv-version="1"]')).toContainText('ESN Alpha');
 
     const notes: unknown[] = [];
     await page.route(/\/api\/ai\/interview\/42/, route => route.fulfill({ json: { technical: [{ question: en ? 'Kafka exactly-once?' : 'Kafka exactly-once ?',

@@ -16,11 +16,12 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
-import { AiCvItem, AiCvRefinement, AiCvRewrite, AiCvStyle, DocumentLanguage } from '../../../models';
+import { AiCvItem, AiCvRefinement, AiCvReviewed, AiCvRewrite, AiCvStyle, DocumentLanguage } from '../../../models';
 import { AiService, aiBlobErrorKey, aiErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { saveBlob } from '../../utils/download-file';
 import { DiffSegment, changed, wordDiff } from '../../utils/word-diff';
 import { newFacts } from '../../utils/fact-check';
@@ -37,6 +38,8 @@ const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 export interface CvReviewData {
   /** The tailoring the AI made, in the language it was asked in. */
   tailored?: { rewrite: AiCvRewrite; language: DocumentLanguage };
+  /** The opportunity it is tailored to, to keep it with as a dated version. */
+  projectId?: number;
   /** Each dossier downloaded from the review, as the file saved. */
   made?: (file: File) => void;
 }
@@ -87,6 +90,7 @@ export class AiCvRewriteDialogComponent {
   private readonly data = inject<CvReviewData | null>(MAT_DIALOG_DATA, { optional: true }) ?? {};
   private readonly cvFiles = inject(ProfileCvService);
   private readonly cvProfiles = inject(CvProfileService);
+  private readonly versions = inject(CvVersionService);
   /** The name to save the review under as a CV profile. */
   profileName = '';
   savingProfile = false;
@@ -287,13 +291,7 @@ export class AiCvRewriteDialogComponent {
   /** The dossier as reviewed, the blocks left out as the profile says. */
   download(layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX' = 'PDF'): void {
     this.downloading = true;
-    this.ai.rewrittenCv({
-      headline: this.kept('headline'),
-      summary: this.kept('summary'),
-      skills: this.keepSkills && this.rewrite ? this.rewrite.skills : [],
-      missions: this.keptItems('mission').map(({ item, description }) => ({ number: item.number, description })),
-      positions: this.keptItems('position').map(({ item, description }) => ({ number: item.number, description }))
-    }, layout, this.language, format).subscribe({
+    this.ai.rewrittenCv(this.reviewed(), layout, this.language, format).subscribe({
       next: file => {
         this.downloading = false;
         const name = `${this.language === 'EN' ? 'skills-profile' : 'dossier-competences'}${layout === 'ANONYMOUS' ? '-anonymous' : ''}` +
@@ -358,6 +356,44 @@ export class AiCvRewriteDialogComponent {
       error: () => {
         this.savingProfile = false;
         this.notifications.error('cvProfiles.saveError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  /** The opportunity the review can be kept with as a version; none outside one. */
+  readonly projectId = this.data.projectId ?? null;
+  versionLabel = '';
+  savingVersion = false;
+
+  /** The wording kept, as the dossier is drawn from it. */
+  private reviewed(): AiCvReviewed {
+    return {
+      headline: this.kept('headline'),
+      summary: this.kept('summary'),
+      skills: this.keepSkills && this.rewrite ? this.rewrite.skills : [],
+      missions: this.keptItems('mission').map(({ item, description }) => ({ number: item.number, description })),
+      positions: this.keptItems('position').map(({ item, description }) => ({ number: item.number, description }))
+    };
+  }
+
+  /** Keeps the wording as reviewed with the opportunity, dated, to download again later. */
+  saveVersion(): void {
+    const projectId = this.projectId;
+    if (projectId === null || this.savingVersion) {
+      return;
+    }
+    this.savingVersion = true;
+    this.versions.create(projectId, this.reviewed(), this.language, this.versionLabel.trim() || null).subscribe({
+      next: () => {
+        this.savingVersion = false;
+        this.notifications.success('cvVersions.saved');
+        this.versions.changed.next(projectId);
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.savingVersion = false;
+        this.notifications.error('cvVersions.error');
         this.changes.markForCheck();
       }
     });

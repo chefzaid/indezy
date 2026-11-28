@@ -77,6 +77,7 @@ describe('DossierButtonComponent', () => {
     component.tailor('EN');
     expect(ai.reviewDossier).toHaveBeenCalledWith(7, 'EN');
     expect(reviewData().tailored).toEqual({ rewrite: REWRITE, language: 'EN' });
+    expect(reviewData().projectId).toBe(7);
     expect(component.busy).toBeFalse();
   });
 
