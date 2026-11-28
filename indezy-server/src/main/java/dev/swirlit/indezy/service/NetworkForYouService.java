@@ -68,13 +68,14 @@ public class NetworkForYouService {
         excluded.add(userId);
         LocalDateTime now = LocalDateTime.now(clock.withZone(ZoneId.systemDefault()));
         LocalDateTime since = now.minus(RECENT);
-        Map<Long, Optional<NetworkMember>> authors = new HashMap<>();
         Dismissed dismissed = dismissed(userId);
-        List<NetworkPost> recent = posts.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, SEARCHED)).stream()
+        List<NetworkPost> candidates = posts.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, SEARCHED)).stream()
             .filter(post -> !dismissed.posts().contains(post.getId()))
-            .filter(post -> !excluded.contains(post.getAuthorId()) && post.getCreatedAt() != null && post.getCreatedAt().isAfter(since))
-            .filter(post -> authors.computeIfAbsent(post.getAuthorId(), id -> members.findByUserId(id).filter(NetworkMember::isActive))
-                .isPresent()).toList();
+            .filter(post -> !excluded.contains(post.getAuthorId()) && post.getCreatedAt() != null && post.getCreatedAt().isAfter(since)).toList();
+        // The authors' cards read together, once each: a post whose author is no longer an active member is left out.
+        Map<Long, NetworkDtos.MemberCard> authors = candidates.isEmpty() ? Map.of() : network.liveCards(members.findByUserIdInAndActiveTrue(
+            candidates.stream().map(NetworkPost::getAuthorId).distinct().toList()));
+        List<NetworkPost> recent = candidates.stream().filter(post -> authors.containsKey(post.getAuthorId())).toList();
         List<Long> ids = recent.stream().map(NetworkPost::getId).toList();
         Map<Long, Long> liked = likes.findByPostIdIn(ids).stream().filter(like -> !excluded.contains(like.getUserId()))
             .collect(Collectors.groupingBy(NetworkLike::getPostId, Collectors.counting()));
@@ -83,7 +84,7 @@ public class NetworkForYouService {
             card.city() == null ? null : card.city().toLowerCase(Locale.ROOT));
         Map<Long, Double> scores = new HashMap<>();
         for (NetworkPost post : recent) {
-            String city = authors.get(post.getAuthorId()).flatMap(network::liveCard).map(NetworkDtos.MemberCard::city).orElse(null);
+            String city = authors.get(post.getAuthorId()).city();
             double days = Duration.between(post.getCreatedAt(), now).toHours() / 24.0;
             scores.put(post.getId(), score(post, taste, city, liked.getOrDefault(post.getId(), 0L), days, dismissed.penalty(post)));
         }

@@ -244,6 +244,12 @@ public class NetworkService {
         return cards;
     }
 
+    /** The live cards of these members, in their order, read together; a member whose account is gone left out. */
+    List<NetworkDtos.MemberCard> liveCardsOf(List<NetworkMember> listed) {
+        Map<Long, NetworkDtos.MemberCard> cards = liveCards(listed);
+        return listed.stream().map(member -> cards.get(member.getUserId())).filter(Objects::nonNull).toList();
+    }
+
     /** How a card reads its owner's workspace and missions won: one account at a time, or read beforehand for many. */
     private interface Workspace {
         Optional<Freelance> of(User user);

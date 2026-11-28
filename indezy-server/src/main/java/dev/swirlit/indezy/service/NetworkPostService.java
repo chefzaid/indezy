@@ -490,8 +490,7 @@ public class NetworkPostService {
     public List<NetworkDtos.MemberCard> likers(Long userId, Long postId) {
         readable(userId, postId);
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        return likes.likers(postId).stream().filter(member -> !blocked.contains(member.getUserId())).map(network::liveCard)
-            .flatMap(Optional::stream).toList();
+        return network.liveCardsOf(likes.likers(postId).stream().filter(member -> !blocked.contains(member.getUserId())).toList());
     }
 
     /** One post as its reader sees it, for its own page; not found when they cannot read it. */
