@@ -13,11 +13,13 @@ describe('PushToggleComponent', () => {
   let push: jasmine.SpyObj<WebPushService> & { supported: boolean };
   let notifications: jasmine.SpyObj<NotificationService>;
 
-  function create(supported = true, key: string | null = 'BKey', subscribed = false): ComponentFixture<PushToggleComponent> {
+  function create(supported = true, key: string | null | 'unreadable' = 'BKey', subscribed = false,
+    eventsRead = true): ComponentFixture<PushToggleComponent> {
     push = Object.assign(jasmine.createSpyObj('WebPushService', ['key', 'enable', 'disable', 'events', 'setEvents']), { supported,
       subscribed$: of(subscribed) });
-    push.events.and.returnValue(of({ NETWORK: true, MESSAGES: true, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true }));
-    push.key.and.returnValue(key === undefined ? throwError(() => new Error('down')) : of(key));
+    push.events.and.returnValue(eventsRead ? of({ NETWORK: true, MESSAGES: true, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true }) :
+      throwError(() => new Error('down')));
+    push.key.and.returnValue(key === 'unreadable' ? throwError(() => new Error('down')) : of(key));
     push.enable.and.resolveTo();
     push.disable.and.resolveTo();
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
@@ -87,4 +89,35 @@ describe('PushToggleComponent', () => {
     const fixture = create();
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-push-events]')).toBeNull();
   });
+
+  it('says push is unavailable when the server\'s key cannot be read, leaving the switch off', async () => {
+    const fixture = create(true, 'unreadable');
+    expect(fixture.nativeElement.querySelector('[data-push-unavailable="server"]')).not.toBeNull();
+    const event = change(true);
+    await fixture.componentInstance.toggle(event);
+    expect(event.source.checked).toBeFalse();
+    expect(push.enable).not.toHaveBeenCalled();
+  });
+
+  it('says the browser blocks notifications, at once and after a refusal, and keeps the events unread when they cannot be', async () => {
+    const permission = spyOnProperty(Notification, 'permission', 'get').and.returnValue('denied');
+    const blocked = create();
+    expect(blocked.componentInstance.unavailable).toBe('denied');
+    TestBed.resetTestingModule();
+
+    permission.and.returnValue('default');
+    const component = create().componentInstance;
+    expect(component.unavailable).toBeNull();
+    permission.and.returnValue('denied');
+    push.enable.and.rejectWith(new Error('denied'));
+    await component.toggle(change(true));
+    expect(component.unavailable).toBe('denied');
+    TestBed.resetTestingModule();
+
+    permission.and.returnValue('default');
+    const unread = create(true, 'BKey', true, false);
+    expect(unread.componentInstance.events).toBeNull();
+    expect((unread.nativeElement as HTMLElement).querySelector('[data-push-event]')).toBeNull();
+  });
 });
+

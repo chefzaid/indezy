@@ -96,4 +96,35 @@ describe('ProfileCareerComponent', () => {
     career.changed.next();
     expect(notifications.error).toHaveBeenCalledWith('career.loadError');
   });
+
+  it('says when a position cannot be saved or deleted, adds a school, and says when the schools or a change cannot be read', () => {
+    const { component } = create();
+    closing({ employer: 'Autre', title: 'Lead', shownPublicly: false });
+    career.createExperience.and.returnValue(throwError(() => new Error('down')));
+    component.addExperience();
+    career.updateExperience.and.returnValue(throwError(() => new Error('down')));
+    component.editExperience(bank);
+    expect(notifications.error.calls.allArgs()).toEqual([['career.saveError'], ['career.saveError']]);
+    confirm.confirm.and.returnValue(of(true));
+    career.deleteExperience.and.returnValue(throwError(() => new Error('down')));
+    component.removeExperience(bank);
+    expect(notifications.error).toHaveBeenCalledWith('career.deleteError');
+    expect(component.experiences).toEqual([bank]);
+
+    const lycee = { school: 'Lycée', shownPublicly: true };
+    closing(lycee);
+    career.createEducation.and.returnValue(of({ ...lycee, id: 6 }));
+    career.educations.and.returnValue(of([insa, { ...lycee, id: 6 }]));
+    component.addEducation();
+    expect(component.educations.map(education => education.id)).toEqual([2, 6]);
+    career.updateEducation.and.returnValue(throwError(() => new Error('down')));
+    notifications.error.calls.reset();
+    component.editEducation(insa);
+    expect(notifications.error).toHaveBeenCalledWith('career.saveError');
+
+    career.educations.and.returnValue(throwError(() => new Error('down')));
+    notifications.error.calls.reset();
+    component.reload();
+    expect(notifications.error).toHaveBeenCalledOnceWith('career.loadError');
+  });
 });
