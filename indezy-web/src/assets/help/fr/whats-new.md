@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Le CV adapté à une offre du flux, gardé comme version
+
+Quand vous ajoutez une offre du flux au pipeline avec sa candidature, le dossier que vous lui avez adapté est gardé parmi les versions du CV de la nouvelle opportunité, avec le canal pour étiquette. Voir [Offres](/help/offers).
+
 ### Comparer deux versions du CV, et en reprendre une
 
 Deux versions du CV d'une opportunité côte à côte, les mots changés surlignés ; et toute version rouverte dans la relecture, pour la retravailler et la garder comme nouvelle version. Voir [Pipeline et opportunités](/help/pipeline).

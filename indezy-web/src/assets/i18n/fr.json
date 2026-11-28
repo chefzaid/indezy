@@ -5690,8 +5690,9 @@
       "add": "Ajouter au pipeline avec cette candidature",
       "added": "Ajoutée au pipeline, avec la candidature dans son journal",
       "addError": "L'offre n'a pas pu être ajoutée au pipeline.",
-      "dossierKept": "{{name}} sera joint à l'opportunité.",
+      "dossierKept": "{{name}} sera joint à l'opportunité, sa formulation gardée comme version du CV.",
       "attachError": "L'opportunité est ajoutée, mais le dossier adapté n'a pas pu être joint : joignez-le depuis les fichiers de l'opportunité.",
+      "versionError": "L'opportunité est ajoutée, mais le CV adapté n'a pas pu être gardé comme version : gardez-le de nouveau depuis le dossier adapté de l'opportunité.",
       "closestCv": "Profil de CV le plus proche de cette offre : {{name}}, joint à l'opportunité quand vous l'ajoutez.",
       "downloadCv": "Télécharger"
     },

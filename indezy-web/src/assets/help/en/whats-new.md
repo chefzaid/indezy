@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### The CV tailored to a feed offer, kept as a version
+
+When you add a feed offer to the pipeline with its application pack, the dossier you tailored to it is kept among the new opportunity's CV versions, labelled with the channel. See [Offers](/help/offers).
+
 ### Compare two CV versions, and pick one up again
 
 Two CV versions of an opportunity side by side, the words changed highlighted; and any version opened in the review again, to rework it and keep it as a new one. See [Pipeline and opportunities](/help/pipeline).

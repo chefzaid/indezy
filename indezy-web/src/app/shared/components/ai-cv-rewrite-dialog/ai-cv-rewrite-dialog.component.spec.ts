@@ -180,6 +180,9 @@ describe('AiCvRewriteDialogComponent', () => {
     expect(ai.rewrittenCv.calls.mostRecent().args[2]).toBe('EN');
     expect(link.download).toBe('skills-profile-tailored.pdf');
     expect((made.calls.mostRecent().args[0] as File).name).toBe('skills-profile-tailored.pdf');
+    // With the wording it was drawn with, in its language.
+    expect(made.calls.mostRecent().args[1]).toEqual(ai.rewrittenCv.calls.mostRecent().args[0]);
+    expect(made.calls.mostRecent().args[2]).toBe('EN');
     // As an editable Word document, handed on as such.
     component.download('ANONYMOUS', 'DOCX');
     expect(ai.rewrittenCv.calls.mostRecent().args[3]).toBe('DOCX');

@@ -31,6 +31,12 @@ for (const language of ['en', 'fr']) {
       return route.fulfill({ json: { id: 3, fileName: 'dossier.pdf', contentType: 'application/pdf', sizeBytes: 8, createdAt: '2026-11-28T10:00:00' } });
     });
 
+    const versions: { label: string; language: string; wording: { summary: string; missions: unknown[] } }[] = [];
+    await page.route(/\/api\/projects\/42\/cv-versions$/, route => {
+      versions.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: { id: 9, projectId: 42, ...versions[0], createdAt: '2026-11-28T10:00:00' } });
+    });
+
     await page.route(/\/api\/users\/cv-profiles\/closest/, route => route.fulfill({ json: { id: 4, name: 'Backend Kafka', isDefault: true,
       language: 'FR', headline: null, summary: null, skills: null, missions: null, positions: null, updatedAt: null } }));
     await page.goto('/offers/1');
@@ -57,6 +63,10 @@ for (const language of ['en', 'fr']) {
     await expect.poll(() => attached.length).toBe(1);
     expect(attached[0]).toContain('filename="dossier-competences-anonymous-tailored.pdf"');
     expect(attached[0]).toContain('%PDF-1.7');
+    // Its wording kept as the opportunity's CV version, labelled with the pack's channel.
+    await expect.poll(() => versions.length).toBe(1);
+    expect(versions[0]).toEqual({ label: en ? 'ESN email' : expect.any(String), language: 'FR', wording: expect.objectContaining({
+      summary: 'Dix ans de Java et de Kafka.', missions: [{ number: 1, description: 'Migration du SI vers Kafka.' }] }) });
     await expect(page.getByText(en ? 'Added to the pipeline' : 'Ajoutée au pipeline', { exact: false }).first()).toBeAttached();
   });
 

@@ -5690,8 +5690,9 @@
       "add": "Add to pipeline with this pack",
       "added": "Added to the pipeline, with the pack in its journal",
       "addError": "The offer could not be added to the pipeline.",
-      "dossierKept": "{{name}} will be attached to the opportunity.",
+      "dossierKept": "{{name}} will be attached to the opportunity, its wording kept as a CV version.",
       "attachError": "The opportunity was added, but the tailored dossier could not be attached: attach it from the opportunity's files.",
+      "versionError": "The opportunity was added, but the tailored CV could not be kept as a version: keep it again from the opportunity's tailored dossier.",
       "closestCv": "Closest CV profile to this offer: {{name}}, attached to the opportunity when you add it.",
       "downloadCv": "Download"
     },

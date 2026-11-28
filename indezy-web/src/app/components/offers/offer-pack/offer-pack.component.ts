@@ -19,13 +19,14 @@ import { NotificationService } from '../../../services/notification/notification
 import { OfferService } from '../../../services/offer/offer.service';
 import { ProjectService } from '../../../services/project/project.service';
 import { ProjectAttachmentService } from '../../../services/project/project-attachment.service';
-import { DossierButtonComponent } from '../../profile/dossier-button/dossier-button.component';
+import { DossierButtonComponent, TailoredWording } from '../../profile/dossier-button/dossier-button.component';
+import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 
 /**
  * Prepares the application to a feed offer with AI (see docs/features.md#ai-features): the message for the channel
  * chosen, editable and copied, the screening answers and a rate to propose; **Add to pipeline with this pack** adds the
  * offer as an opportunity, the pack kept in its journal; the dossier tailored to the offer beside it is attached to the
- * opportunity once downloaded.
+ * opportunity once downloaded, its wording kept as the opportunity's first CV version.
  */
 @Component({
   selector: 'app-offer-pack',
@@ -48,7 +49,7 @@ import { DossierButtonComponent } from '../../profile/dossier-button/dossier-but
           }
           {{ (pack ? 'ai.pack.again' : 'ai.pack.write') | translate }}
         </button>
-        <app-dossier-button [offerId]="offerId" (made)="dossier = $event"></app-dossier-button>
+        <app-dossier-button [offerId]="offerId" (made)="dossier = $event" (reviewed)="tailoring = $event"></app-dossier-button>
       </div>
       @if (closest && !dossier) {
         <p class="disclaimer" data-offer-pack-cv>
@@ -119,6 +120,7 @@ export class OfferPackComponent implements OnInit {
   private readonly projects = inject(ProjectService);
   private readonly attachments = inject(ProjectAttachmentService);
   private readonly cvProfiles = inject(CvProfileService);
+  private readonly cvVersions = inject(CvVersionService);
   private readonly notifications = inject(NotificationService);
   private readonly clipboard = inject(Clipboard);
   private readonly translate = inject(TranslateService);
@@ -131,6 +133,8 @@ export class OfferPackComponent implements OnInit {
   pack: AiApplicationPack | null = null;
   /** The latest dossier tailored to the offer, attached to the opportunity it becomes. */
   dossier: File | null = null;
+  /** The wording that dossier was drawn with, kept as a CV version of the opportunity. */
+  tailoring: TailoredWording | null = null;
   /** The CV profile closest to the offer, attached when no dossier was tailored to it. */
   closest: CvProfile | null = null;
 
@@ -191,7 +195,17 @@ export class OfferPackComponent implements OnInit {
     }
   }
 
-  /** Adds the offer to the pipeline, keeps the pack in the new opportunity's journal and the tailored dossier in its files, then opens it. */
+  /** The tailored dossier's wording kept with the new opportunity as a CV version, labelled with the pack's channel. */
+  private version(projectId: number, label: string): Observable<boolean> {
+    const tailoring = this.tailoring;
+    return !tailoring ? of(true) : this.cvVersions.create(projectId, tailoring.wording, tailoring.language, label.slice(0, 80))
+      .pipe(map(() => true), catchError(() => of(false)));
+  }
+
+  /**
+   * Adds the offer to the pipeline, keeps the pack in the new opportunity's journal, the tailored dossier in its files
+   * and its wording as a CV version, then opens it.
+   */
   addToPipeline(): void {
     const pack = this.pack;
     if (!pack || this.adding) {
@@ -207,14 +221,17 @@ export class OfferPackComponent implements OnInit {
       switchMap(project => this.projects.addProjectNote(project.id!, note).pipe(switchMap(() => [project]))),
       // The opportunity is there either way: a dossier that could not be attached is said so, to attach by hand.
       switchMap(project => this.attachment().pipe(switchMap(file => !file ? of({ project, attached: true }) :
-        this.attachments.upload(project.id!, file).pipe(map(() => ({ project, attached: true })), catchError(() => of({ project, attached: false }))))))
+        this.attachments.upload(project.id!, file).pipe(map(() => ({ project, attached: true })), catchError(() => of({ project, attached: false })))))),
+      switchMap(({ project, attached }) => this.version(project.id!, t('channels.' + this.channel.value)).pipe(map(versioned => ({ project, attached, versioned }))))
     ).subscribe({
-      next: ({ project, attached }) => {
+      next: ({ project, attached, versioned }) => {
         this.adding = false;
-        if (attached) {
-          this.notifications.success('ai.pack.added');
-        } else {
+        if (!attached) {
           this.notifications.error('ai.pack.attachError');
+        } else if (!versioned) {
+          this.notifications.error('ai.pack.versionError');
+        } else {
+          this.notifications.success('ai.pack.added');
         }
         void this.router.navigate(['/projects', project.id]);
       },

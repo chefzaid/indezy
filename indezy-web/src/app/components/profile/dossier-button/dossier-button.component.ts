@@ -8,7 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AiCvRewrite, DocumentLanguage } from '../../../models';
+import { AiCvReviewed, AiCvRewrite, DocumentLanguage } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { DossierFormat, UserManagementService } from '../../../services/user-management/user-management.service';
@@ -17,6 +17,12 @@ import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/compon
 import { PostingDossierDialogComponent, PostingReview } from './posting-dossier-dialog.component';
 
 type Layout = 'NAMED' | 'ANONYMOUS';
+
+/** The wording a tailored dossier was downloaded with, in its language. */
+export interface TailoredWording {
+  wording: AiCvReviewed;
+  language: DocumentLanguage;
+}
 
 /**
  * Downloads the dossier de compétences (see docs/features.md#dossier-de-competences): named or anonymized, in French
@@ -83,6 +89,8 @@ export class DossierButtonComponent {
   @Input() offerId: number | null = null;
   /** Each dossier the AI tailored, as the file downloaded, e.g. to attach it to the opportunity the offer becomes. */
   @Output() readonly made = new EventEmitter<File>();
+  /** The wording of each dossier the AI tailored, as downloaded, e.g. to keep it as a CV version of the opportunity the offer becomes. */
+  @Output() readonly reviewed = new EventEmitter<TailoredWording>();
 
   private readonly users = inject(UserManagementService);
   private readonly ai = inject(AiService);
@@ -150,7 +158,10 @@ export class DossierButtonComponent {
   }
 
   private review(tailored: CvReviewData['tailored']): void {
-    const data: CvReviewData = { tailored, made: file => this.made.emit(file), ...(this.projectId ? { projectId: this.projectId } : {}) };
+    const data: CvReviewData = { tailored, made: (file, wording, language) => {
+      this.made.emit(file);
+      this.reviewed.emit({ wording, language });
+    }, ...(this.projectId ? { projectId: this.projectId } : {}) };
     this.dialog.open(AiCvRewriteDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 

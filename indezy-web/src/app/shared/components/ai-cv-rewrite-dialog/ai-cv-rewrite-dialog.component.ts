@@ -42,8 +42,8 @@ export interface CvReviewData {
   projectId?: number;
   /** The label of the version the review was opened from, to keep the new one under. */
   versionLabel?: string;
-  /** Each dossier downloaded from the review, as the file saved. */
-  made?: (file: File) => void;
+  /** Each dossier downloaded from the review, as the file saved, with the wording and language it was drawn with. */
+  made?: (file: File, wording: AiCvReviewed, language: DocumentLanguage) => void;
 }
 
 /** A block being reviewed: kept or not, its wording as edited, locked against refinements or not. */
@@ -293,13 +293,14 @@ export class AiCvRewriteDialogComponent {
   /** The dossier as reviewed, the blocks left out as the profile says. */
   download(layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX' = 'PDF'): void {
     this.downloading = true;
-    this.ai.rewrittenCv(this.reviewed(), layout, this.language, format).subscribe({
+    const wording = this.reviewed();
+    this.ai.rewrittenCv(wording, layout, this.language, format).subscribe({
       next: file => {
         this.downloading = false;
         const name = `${this.language === 'EN' ? 'skills-profile' : 'dossier-competences'}${layout === 'ANONYMOUS' ? '-anonymous' : ''}` +
           `${this.tailored ? '-tailored' : ''}${format === 'DOCX' ? '.docx' : '.pdf'}`;
         saveBlob(file, name);
-        this.data.made?.(new File([file], name, { type: format === 'DOCX' ? DOCX_TYPE : 'application/pdf' }));
+        this.data.made?.(new File([file], name, { type: format === 'DOCX' ? DOCX_TYPE : 'application/pdf' }), wording, this.language);
         this.changes.markForCheck();
       },
       error: (error: unknown) => {

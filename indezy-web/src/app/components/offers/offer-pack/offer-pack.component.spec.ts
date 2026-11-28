@@ -1,3 +1,4 @@
+import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Clipboard } from '@angular/cdk/clipboard';
@@ -25,10 +26,12 @@ describe('OfferPackComponent', () => {
     rate: 620, rateReasons: ['Kotlin rare'] };
 
   let cvProfiles: jasmine.SpyObj<CvProfileService>;
+  let cvVersions: jasmine.SpyObj<CvVersionService>;
 
   function create(closest: CvProfile | null = null) {
     cvProfiles = jasmine.createSpyObj('CvProfileService', ['closestToOffer', 'dossier']);
     cvProfiles.closestToOffer.and.returnValue(of(closest));
+    cvVersions = jasmine.createSpyObj('CvVersionService', ['create']);
     ai = jasmine.createSpyObj('AiService', ['applicationPack']);
     attachments = jasmine.createSpyObj('ProjectAttachmentService', ['upload']);
     offers = jasmine.createSpyObj('OfferService', ['importOffer']);
@@ -42,7 +45,7 @@ describe('OfferPackComponent', () => {
         { provide: OfferService, useValue: offers }, { provide: ProjectService, useValue: projects },
         { provide: NotificationService, useValue: notifications }, { provide: Clipboard, useValue: clipboard },
         { provide: ProjectAttachmentService, useValue: attachments }, { provide: UserManagementService, useValue: {} },
-        { provide: CvProfileService, useValue: cvProfiles }]
+        { provide: CvProfileService, useValue: cvProfiles }, { provide: CvVersionService, useValue: cvVersions }]
     });
     const fixture = TestBed.createComponent(OfferPackComponent);
     fixture.componentRef.setInput('offerId', 5);
@@ -112,6 +115,31 @@ describe('OfferPackComponent', () => {
     attachments.upload.and.returnValue(throwError(() => new Error('too large')));
     component.addToPipeline();
     expect(notifications.error).toHaveBeenCalledWith('ai.pack.attachError');
+    expect(cvVersions.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps the tailored dossier\'s wording as a CV version of the opportunity, labelled with the channel', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    ai.applicationPack.and.returnValue(of(pack));
+    component.prepare();
+    const wording = { headline: 'Lead Kotlin', summary: null, skills: [], missions: [], positions: [] };
+    component.dossier = new File(['%PDF'], 'dossier-competences-tailored.pdf', { type: 'application/pdf' });
+    component.tailoring = { wording, language: 'EN' };
+    offers.importOffer.and.returnValue(of({ id: 42 } as ProjectDto));
+    projects.addProjectNote.and.returnValue(of({ id: 1 } as ProjectNote));
+    attachments.upload.and.returnValue(of({ id: 3 } as ProjectAttachment));
+    cvVersions.create.and.returnValue(of({ id: 9, projectId: 42, label: 'x', language: 'EN', createdAt: '2026-11-28T10:00:00', wording }));
+
+    component.addToPipeline();
+    expect(cvVersions.create).toHaveBeenCalledWith(42, wording, 'EN', 'ai.pack.channels.ESN_EMAIL');
+    expect(notifications.success).toHaveBeenCalledWith('ai.pack.added');
+
+    // The opportunity is added even when the version could not be kept; it says so.
+    cvVersions.create.and.returnValue(throwError(() => new Error('full')));
+    component.addToPipeline();
+    expect(notifications.error).toHaveBeenCalledWith('ai.pack.versionError');
   });
 
   it('offers the CV profile closest to the offer and attaches it when no dossier was tailored', () => {

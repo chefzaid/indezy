@@ -89,8 +89,12 @@ describe('DossierButtonComponent', () => {
     component.tailor('FR');
     expect(ai.reviewOfferDossier).toHaveBeenCalledWith(5, 'FR');
     const file = new File(['%PDF'], 'dossier-competences-tailored.pdf');
-    reviewData().made!(file);
+    const reviewed = jasmine.createSpy('reviewed');
+    component.reviewed.subscribe(reviewed);
+    const wording = { headline: 'Lead', summary: null, skills: [], missions: [], positions: [] };
+    reviewData().made!(file, wording, 'FR');
     expect(made).toHaveBeenCalledWith(file);
+    expect(reviewed).toHaveBeenCalledWith({ wording, language: 'FR' });
   });
 
   it('says why the AI could not tailor the dossier', () => {

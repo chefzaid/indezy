@@ -341,7 +341,8 @@ a review** (`GET .../cv-versions/{versionId}/review`, no AI asked) opens the ver
 against the profile as it is now and under the version's label, to edit, refine and keep as a new version. **Compare
 with another version** shows two versions side by side, picked from the opportunity's, block by block as the dossier
 reads them (the headline, the summary, the skills order, each mission and position): the words only the first has
-struck through, the ones only the second has marked, the blocks worded the same only counted.
+struck through, the ones only the second has marked, the blocks worded the same only counted. A dossier tailored to a
+feed offer is kept as a version too, once the offer is added with **Add to pipeline with this pack**.
 
 ### Experience And Education
 
@@ -965,7 +966,8 @@ never saved or sent on its own:
   tailors the dossier to the offer as on an opportunity (its title as the role, its skills as the stack, its
   description), without preparing the pack nor adding the offer to the pipeline. **Add to pipeline with this pack** adds
   the offer as a Contact-stage opportunity, keeps the pack in its journal and the latest dossier tailored to the offer in
-  its files (said so when it cannot be attached, the opportunity added all the same), and opens it.
+  its files and the wording it was downloaded with as the opportunity's first CV version, labelled with the pack's
+  channel (each said so when it cannot be kept, the opportunity added all the same), and opens it.
 - **Should I apply? (AI)** on a feed offer's page (`GET`/`POST /api/ai/offers/{offerId}/verdict`): one line on whether
   the offer is worth applying to for the profile (skills, target rate, town) and its deal-breakers (on site every day, a
   rate under the target, a permanent job posted as freelance, portage required, a start date passed, required skills the
