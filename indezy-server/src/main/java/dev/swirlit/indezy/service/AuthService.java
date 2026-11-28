@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.LoginRequest;
 import dev.swirlit.indezy.dto.LoginResponse;
 import dev.swirlit.indezy.dto.RegisterRequest;
@@ -148,6 +149,11 @@ public class AuthService {
         return loginWithKeycloak(accessToken, false);
     }
 
+    /**
+     * Signs in with the Keycloak identity, its account and workspace created at the first sign-in: once more when another
+     * request (a second tab, the app exchanging the identity on each load) created them at the same moment.
+     */
+    @RetriedOnRace
     public LoginResponse loginWithKeycloak(String accessToken, Boolean restore) {
         if (accessToken == null || accessToken.isBlank()) {
             throw new BadCredentialsException("Keycloak access token is missing");

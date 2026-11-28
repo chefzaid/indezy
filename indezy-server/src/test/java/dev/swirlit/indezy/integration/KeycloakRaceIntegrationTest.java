@@ -1,0 +1,81 @@
+package dev.swirlit.indezy.integration;
+
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static dev.swirlit.indezy.integration.RacedOnce.racedOnce;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+
+/**
+ * A first sign-in through Keycloak in two tabs at once: both requests find no account (or no workspace) and create it,
+ * the second breaking the unique email; tried once more, it signs in to the account the first created.
+ */
+@MockitoSpyBean(types = {UserRepository.class, FreelanceRepository.class})
+class KeycloakRaceIntegrationTest extends TwoAccountsIntegrationTest {
+
+    @MockitoBean
+    private JwtDecoder keycloakJwtDecoder;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private FreelanceRepository freelances;
+
+    private String identity() {
+        String email = "sso-" + UUID.randomUUID() + "@example.org";
+        when(keycloakJwtDecoder.decode("keycloak-token")).thenReturn(Jwt.withTokenValue("keycloak-token").header("alg", "RS256")
+            .claim("email", email).claim("preferred_username", "lea").claim("email_verified", true).claim("given_name", "Léa").build());
+        return email;
+    }
+
+    @SuppressWarnings("unchecked")
+    private ResponseEntity<Map> signIn() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Auth-Request-Access-Token", "keycloak-token");
+        return exchange("/auth/sso", HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void signsInToTheAccountAnotherTabCreatedAtTheSameMoment() {
+        String email = identity();
+        Object workspace = ((Map<String, Object>) signIn().getBody().get("user")).get("id");
+        racedOnce(users).findByEmail(email);
+
+        ResponseEntity<Map> again = signIn();
+
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((Map<String, Object>) again.getBody().get("user")).containsEntry("id", workspace).containsEntry("email", email);
+        assertThat(users.findAll()).filteredOn(user -> user.getEmail().equals(email)).hasSize(1);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void signsInToTheWorkspaceAnotherTabCreatedAtTheSameMoment() {
+        String email = identity();
+        Object workspace = ((Map<String, Object>) signIn().getBody().get("user")).get("id");
+        racedOnce(freelances).findByEmail(email);
+
+        ResponseEntity<Map> again = signIn();
+
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((Map<String, Object>) again.getBody().get("user")).containsEntry("id", workspace);
+        assertThat(freelances.findAll()).filteredOn(freelance -> email.equals(freelance.getEmail())).hasSize(1);
+    }
+}
