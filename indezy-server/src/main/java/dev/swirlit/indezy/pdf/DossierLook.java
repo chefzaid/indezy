@@ -31,23 +31,23 @@ public record DossierLook(DossierStyle style, String accent, byte[] photo) {
 
     /**
      * The image a {@code data:image/...;base64,...} URL holds, as the account keeps its photo, drawn again as a PNG so the
-     * PDF and the Word document take it whatever it was sent as; none when it cannot be read (a WebP, say).
+     * PDF and the Word document take it whatever it was sent as; empty when it cannot be read (a WebP, say).
      */
     public static byte[] photo(String dataUrl) {
         if (dataUrl == null || !dataUrl.matches("(?s)data:image/[a-z0-9.+-]+;base64,.+")) {
-            return null;
+            return new byte[0];
         }
         try {
             byte[] bytes = java.util.Base64.getDecoder().decode(dataUrl.substring(dataUrl.indexOf(',') + 1).strip());
             java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
             if (image == null) {
-                return null;
+                return new byte[0];
             }
             java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
             javax.imageio.ImageIO.write(image, "png", png);
             return png.toByteArray();
         } catch (IllegalArgumentException | java.io.IOException e) {
-            return null;
+            return new byte[0];
         }
     }
 

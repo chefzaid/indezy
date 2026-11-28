@@ -244,10 +244,10 @@ class DossierPdfRendererTest {
         }
 
         // Not an image (or one no reader takes): none, and the dossier is drawn all the same.
-        assertThat(DossierLook.photo("data:image/png;base64,bm90IGFuIGltYWdl")).isNull();
-        assertThat(DossierLook.photo("data:text/plain;base64,aGk=")).isNull();
-        assertThat(DossierLook.photo(null)).isNull();
-        assertThat(DossierLook.photo("data:image/png;base64,%%%")).isNull();
+        assertThat(DossierLook.photo("data:image/png;base64,bm90IGFuIGltYWdl")).isEmpty();
+        assertThat(DossierLook.photo("data:text/plain;base64,aGk=")).isEmpty();
+        assertThat(DossierLook.photo(null)).isEmpty();
+        assertThat(DossierLook.photo("data:image/png;base64,%%%")).isEmpty();
         DossierLook broken = new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.MODERN, null, new byte[] {1, 2, 3});
         assertThat(images(renderer.render(dossier("Client", null), DocumentLanguage.FR, TODAY, broken))).isZero();
         assertThat(broken).isEqualTo(new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.MODERN, null, new byte[] {1, 2, 3}))

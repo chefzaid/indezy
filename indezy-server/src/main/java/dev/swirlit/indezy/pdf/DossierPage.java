@@ -139,9 +139,9 @@ final class DossierPage {
         float y = writer.cursor();
         float lineHeight = small * 1.45f;
         // The photo at the top of the column, centred.
-        float width = look.hasPhoto() ? photoWidth(sideWidth, PHOTO_SIDE) : 0;
-        if (width > 0) {
-            y -= photo((SIDEBAR - width) / 2, y, sideWidth, PHOTO_SIDE, false)[1] + gap;
+        float pictured = look.hasPhoto() ? photoWidth(sideWidth, PHOTO_SIDE) : 0;
+        if (pictured > 0) {
+            y -= photo((SIDEBAR - pictured) / 2, y, sideWidth, PHOTO_SIDE, false)[1] + gap;
         }
         for (int index = 0; index < blocks.size(); index++) {
             Side block = blocks.get(index);
@@ -170,14 +170,14 @@ final class DossierPage {
      * Draws the look's photo with its top left corner at the point, fitted into the box (to its right edge when
      * {@code rightAligned}); its width and height, none without a photo or when it cannot be read.
      */
-    private float[] photo(float x, float top, float maxWidth, float maxHeight, boolean rightAligned) {
+    private float[] photo(float left, float top, float maxWidth, float maxHeight, boolean rightAligned) {
         if (!look.hasPhoto()) {
             return new float[] {0, 0};
         }
         try {
-            float width = writer.imageWidth(look.photo(), maxWidth, maxHeight);
-            float height = writer.image(look.photo(), rightAligned ? x + maxWidth - width : x, top, maxWidth, maxHeight);
-            return new float[] {width, height};
+            float fitted = writer.imageWidth(look.photo(), maxWidth, maxHeight);
+            float height = writer.image(look.photo(), rightAligned ? left + maxWidth - fitted : left, top, maxWidth, maxHeight);
+            return new float[] {fitted, height};
         } catch (IOException | IllegalArgumentException e) {
             return new float[] {0, 0};
         }
