@@ -186,4 +186,81 @@ describe('NetworkIdeasComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-idea-focused]')).toBeNull();
   });
+
+  it('loads the next page once at a time, keeping each idea once, and says when a page or an idea cannot be read', () => {
+    const fixture = create(board([idea(1), idea(2)], { more: true }));
+    const component = fixture.componentInstance;
+    ideas.list.and.returnValue(of(board([idea(2), idea(3)], { page: 1, more: false })));
+    component.loadMore();
+    expect(ideas.list).toHaveBeenCalledWith('TOP', null, '', 1);
+    expect(component.ideas!.map(found => found.id)).toEqual([1, 2, 3]);
+    expect(component.more).toBeFalse();
+    component.loadingMore = true;
+    ideas.list.calls.reset();
+    component.loadMore();
+    expect(ideas.list).not.toHaveBeenCalled();
+    component.loadingMore = false;
+    ideas.list.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.loadMore();
+    expect(component.loadingMore).toBeFalse();
+    component.load();
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.loadError');
+    ideas.get.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    params.next(convertToParamMap({ id: '99' }));
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.notFound');
+  });
+
+  it('keeps the focused idea in step with an edit, an answer, a merge or a delete, and leaves invalid forms unsent', () => {
+    const focused = idea(2, { own: true });
+    const fixture = create(board([idea(1), focused], { administrator: true }), focused);
+    const component = fixture.componentInstance;
+    expect(component.focused?.id).toBe(2);
+
+    // Nothing goes with an invalid title, answer or merge.
+    component.title.setValue('');
+    component.create();
+    expect(ideas.create).not.toHaveBeenCalled();
+    component.startEdit(focused);
+    component.editTitle.setValue('');
+    component.saveEdit(focused);
+    expect(ideas.update).not.toHaveBeenCalled();
+    component.answerNote.setValue('x'.repeat(5000));
+    component.saveAnswer(focused);
+    expect(ideas.setStatus).not.toHaveBeenCalled();
+    component.startMerge(focused);
+    component.mergeInto.setValue(2);
+    component.saveMerge(focused);
+    expect(ideas.merge).not.toHaveBeenCalled();
+
+    // An edit that fails says so; one that goes replaces the focused idea.
+    component.editTitle.setValue('Nouveau titre');
+    ideas.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.saveEdit(focused);
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.saveError');
+    ideas.update.and.returnValue(of({ ...focused, title: 'Nouveau titre' }));
+    component.saveEdit(focused);
+    expect(component.focused?.title).toBe('Nouveau titre');
+
+    component.answerNote.setValue('');
+    ideas.setStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.saveAnswer(focused);
+    expect(notifications.error).toHaveBeenCalledTimes(2);
+
+    // Merged into another, the focused idea goes; a number unknown says so.
+    component.mergeInto.setValue(1);
+    ideas.merge.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    component.saveMerge(focused);
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.notFound');
+    ideas.merge.and.returnValue(of(idea(1, { votes: 5 })));
+    component.saveMerge(focused);
+    expect(component.focused).toBeNull();
+    expect(component.ideas!.map(found => found.id)).toEqual([1]);
+
+    // Deleted while focused, it goes too.
+    component.focused = idea(1);
+    confirm.confirm.and.returnValue(of(true));
+    ideas.remove.and.returnValue(of(undefined));
+    component.remove(idea(1));
+    expect(component.focused).toBeNull();
+  });
 });
