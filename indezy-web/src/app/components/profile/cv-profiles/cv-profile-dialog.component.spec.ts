@@ -89,10 +89,10 @@ describe('CvProfileDialogComponent', () => {
     const revoke = spyOn(URL, 'revokeObjectURL');
     service.preview.and.returnValue(of(new Blob(['png'])));
     component.name = 'Backend';
-    component.style = 'COMPACT';
+    component.style = 'MODERN';
     component.accent = '#1A73E8';
     component.preview();
-    expect(service.preview).toHaveBeenCalledWith(jasmine.objectContaining({ name: 'Backend', style: 'COMPACT', accent: '#1A73E8' }), 'NAMED');
+    expect(service.preview).toHaveBeenCalledWith(jasmine.objectContaining({ name: 'Backend', style: 'MODERN', accent: '#1A73E8' }), 'NAMED');
     expect(component.previewUrl).not.toBeNull();
     component.preview();
     expect(revoke).toHaveBeenCalledWith('blob:preview');

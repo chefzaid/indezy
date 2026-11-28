@@ -10,12 +10,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Lays out a dossier de compétences: who, a summary, skills, languages, certifications, then the missions. */
+/**
+ * Lays out a dossier de compétences: who, a summary, skills, languages, certifications, then the missions; in the modern
+ * layout, the contact, skills, languages, certifications and education in a tinted column on the left of the first page
+ * (what does not fit there follows the missions), who and the missions on the right.
+ */
 final class DossierPage {
 
     /** A compact dossier shows at most this many missions, and of each this many characters. */
     static final int COMPACT_MISSIONS = 8;
     static final int COMPACT_DESCRIPTION = 300;
+    /** The modern layout's left column, from the page's edge, and the room between it and the main column. */
+    static final float SIDEBAR = 182;
+    private static final float SIDEBAR_PADDING = 22;
+    private static final float COLUMN_GAP = 22;
 
     private final float title;
     private final float headingSize;
@@ -26,6 +34,9 @@ final class DossierPage {
     private final DossierDto dossier;
     private final DocumentLanguage language;
     private final DossierLook look;
+    /** Where the main column starts, and how wide it is. */
+    private final float x;
+    private final float width;
 
     DossierPage(PdfPageWriter writer, DossierDto dossier, DocumentLanguage language) {
         this(writer, dossier, language, DossierLook.CLASSIC);
@@ -42,6 +53,8 @@ final class DossierPage {
         this.body = compact ? 8.5f : 9.5f;
         this.small = compact ? 7.5f : 8;
         this.gap = compact ? 9 : 14;
+        this.x = this.look.modern() ? SIDEBAR + COLUMN_GAP : writer.left();
+        this.width = writer.right() - this.x;
     }
 
     String title() {
@@ -49,18 +62,106 @@ final class DossierPage {
     }
 
     void write(LocalDate today) throws IOException {
-        header();
-        section(DossierLabel.SUMMARY, dossier.summary());
-        section(DossierLabel.SKILLS, String.join(" · ", dossier.skills().stream().map(this::skill).toList()));
-        section(DossierLabel.LANGUAGES, String.join(", ", dossier.languages()));
-        section(DossierLabel.CERTIFICATIONS, String.join(" · ", dossier.certifications()));
-        missions();
-        positions();
-        education();
+        if (look.modern()) {
+            modern();
+        } else {
+            header();
+            section(DossierLabel.SUMMARY, dossier.summary());
+            section(DossierLabel.SKILLS, String.join(" · ", dossier.skills().stream().map(this::skill).toList()));
+            section(DossierLabel.LANGUAGES, String.join(", ", dossier.languages()));
+            section(DossierLabel.CERTIFICATIONS, String.join(" · ", dossier.certifications()));
+            missions();
+            positions();
+            education();
+        }
         writer.ensureSpace(gap * 2);
         writer.moveDown(gap * 2);
-        writer.text(writer.left(), writer.cursor(), DossierLabel.FOOTER.format(language,
+        writer.text(x, writer.cursor(), DossierLabel.FOOTER.format(language,
             today.format(DateTimeFormatter.ofPattern("d MMMM yyyy", language.locale()))), false, small);
+    }
+
+    /** A block of the left column: its heading and its lines. */
+    private record Side(DossierLabel heading, List<String> lines) {
+    }
+
+    /**
+     * The modern layout: the tinted column drawn on every page, filled on the first one with the blocks that fit whole,
+     * in order; the main column with who, the summary and the missions, then the blocks the column had no room for.
+     */
+    private void modern() throws IOException {
+        writer.fill(0, 0, SIDEBAR, writer.pageHeight(), look.tint());
+        writer.onPageStart(() -> writer.fill(0, 0, SIDEBAR, writer.pageHeight(), look.tint()));
+        List<Side> blocks = new ArrayList<>();
+        List<String> contact = new ArrayList<>();
+        if (dossier.city() != null) {
+            contact.add(dossier.city());
+        }
+        contact.addAll(dossier.contact());
+        blocks.add(new Side(DossierLabel.CONTACT, contact));
+        blocks.add(new Side(DossierLabel.SKILLS, dossier.skills().stream().map(this::skill).toList()));
+        blocks.add(new Side(DossierLabel.LANGUAGES, dossier.languages()));
+        blocks.add(new Side(DossierLabel.CERTIFICATIONS, dossier.certifications()));
+        blocks.add(new Side(DossierLabel.EDUCATION, dossier.education().stream().map(DossierPage::school).toList()));
+        List<Side> left = sidebar(blocks.stream().filter(block -> !block.lines().isEmpty()).toList());
+
+        writer.moveDown(title);
+        writer.color(look.accent());
+        writer.text(x, writer.cursor(), dossier.name(), true, title);
+        writer.color(null);
+        if (dossier.position() != null) {
+            writer.paragraph(dossier.position(), false, 11, x, width);
+        }
+        writer.paragraph(DossierLabel.TITLE.in(language), false, small, x, width);
+        writer.moveDown(8);
+        writer.color(look.accent());
+        writer.line(x, writer.cursor(), writer.right(), writer.cursor());
+        writer.color(null);
+        section(DossierLabel.SUMMARY, dossier.summary());
+        missions();
+        positions();
+        for (Side block : left) {
+            if (block.heading() == DossierLabel.CONTACT) {
+                continue;
+            }
+            section(block.heading(), String.join(block.heading() == DossierLabel.EDUCATION ? "\n" : " · ", block.lines()));
+        }
+    }
+
+    /** Writes the blocks that fit whole in the first page's column, in order; returns those left for the main column. */
+    private List<Side> sidebar(List<Side> blocks) throws IOException {
+        float sideX = SIDEBAR_PADDING;
+        float sideWidth = SIDEBAR - SIDEBAR_PADDING * 2 + 6;
+        float y = writer.cursor();
+        float lineHeight = small * 1.45f;
+        for (int index = 0; index < blocks.size(); index++) {
+            Side block = blocks.get(index);
+            List<String> lines = new ArrayList<>();
+            for (String line : block.lines()) {
+                lines.addAll(writer.wrap(line, false, small + 0.5f, sideWidth));
+            }
+            float height = (index == 0 ? 0 : gap) + headingSize + 4 + lines.size() * lineHeight;
+            if (y - height < writer.bottom()) {
+                return blocks.subList(index, blocks.size());
+            }
+            y -= (index == 0 ? 0 : gap) + headingSize;
+            writer.color(look.accent());
+            writer.text(sideX, y, block.heading().in(language).toUpperCase(language.locale()), true, small + 1);
+            writer.color(null);
+            y -= 4;
+            for (String line : lines) {
+                y -= lineHeight;
+                writer.text(sideX, y, line, false, small + 0.5f);
+            }
+        }
+        return List.of();
+    }
+
+    /** "Master · École (2010 – 2012)": a school with its degree and years. */
+    static String school(DossierDto.Education school) {
+        String years = school.startYear() != null && school.endYear() != null ? school.startYear() + " – " + school.endYear() :
+            school.endYear() != null ? String.valueOf(school.endYear()) : school.startYear() != null ? String.valueOf(school.startYear()) : null;
+        String line = school.degree() != null ? school.degree() + " · " + school.school() : school.school();
+        return years == null ? line : line + " (" + years + ")";
     }
 
     private void header() throws IOException {
@@ -94,14 +195,14 @@ final class DossierPage {
             return;
         }
         heading(heading);
-        writer.paragraph(text, false, body, writer.width());
+        writer.paragraph(text, false, body, x, width);
     }
 
     private void heading(DossierLabel heading) throws IOException {
         writer.ensureSpace(gap + headingSize * 3);
         writer.moveDown(gap + headingSize);
         writer.color(look.accent());
-        writer.text(writer.left(), writer.cursor(), heading.in(language), true, headingSize);
+        writer.text(x, writer.cursor(), heading.in(language), true, headingSize);
         writer.color(null);
         writer.moveDown(2);
     }
@@ -112,7 +213,7 @@ final class DossierPage {
         }
         heading(DossierLabel.MISSIONS);
         if (dossier.missions().isEmpty()) {
-            writer.paragraph(DossierLabel.NO_MISSIONS.in(language), false, body, writer.width());
+            writer.paragraph(DossierLabel.NO_MISSIONS.in(language), false, body, x, width);
             return;
         }
         entries(dossier.missions());
@@ -134,10 +235,7 @@ final class DossierPage {
         heading(DossierLabel.EDUCATION);
         for (DossierDto.Education school : dossier.education()) {
             writer.ensureSpace(body * 3);
-            String years = school.startYear() != null && school.endYear() != null ? school.startYear() + " – " + school.endYear() :
-                school.endYear() != null ? String.valueOf(school.endYear()) : school.startYear() != null ? String.valueOf(school.startYear()) : null;
-            String line = school.degree() != null ? school.degree() + " · " + school.school() : school.school();
-            writer.paragraph(years == null ? line : line + " (" + years + ")", false, body, writer.width());
+            writer.paragraph(school(school), false, body, x, width);
         }
     }
 
@@ -146,16 +244,16 @@ final class DossierPage {
             writer.ensureSpace(body * 6);
             writer.moveDown(look.compact() ? 3 : 6);
             writer.paragraph(mission.role() + " · " + (mission.client() != null ? mission.client() : DossierLabel.CLIENT_HIDDEN.in(language)),
-                true, body, writer.width());
+                true, body, x, width);
             String period = period(mission);
             if (!period.isEmpty()) {
-                writer.paragraph(period, false, small, writer.width());
+                writer.paragraph(period, false, small, x, width);
             }
             if (mission.description() != null) {
-                writer.paragraph(look.compact() ? cut(mission.description()) : mission.description(), false, body, writer.width());
+                writer.paragraph(look.compact() ? cut(mission.description()) : mission.description(), false, body, x, width);
             }
             if (mission.stack() != null) {
-                writer.paragraph(DossierLabel.STACK.format(language, mission.stack()), false, small, writer.width());
+                writer.paragraph(DossierLabel.STACK.format(language, mission.stack()), false, small, x, width);
             }
         }
     }

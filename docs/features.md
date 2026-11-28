@@ -328,7 +328,10 @@ and **Add to pipeline with this pack** attaches it to the opportunity when no do
 
 **Layout, colour and preview**: a profile's dossier is **Classic** (the French dossier de compétences) or **Compact** (for
 one or two pages: smaller type and spacing, the 8 latest missions and positions, each description cut at 300
-characters), with an accent colour (`#RRGGBB`: blue, teal, violet, red, slate, or none for black) on its name, headings
+characters) or **Modern** (two columns: the contact, skills, languages, certifications and education in a column on
+the left of the first page, tinted with the accent faded nearly to white or a light grey, drawn down every page; the
+name, headline, summary and missions on the right; a block the column cannot hold whole follows the missions instead;
+in Word, a table of two cells, the left one shaded), with an accent colour (`#RRGGBB`: blue, teal, violet, red, slate, or none for black) on its name, headings
 and rule, in the PDF and the Word document alike; duplicates and twins keep them. **Preview** in the profile's editor
 (`POST /api/users/cv-profiles/preview?layout`, the profile as set, unsaved) shows its dossier's first page as an image,
 drawn from the profile's facts at 80 dpi.

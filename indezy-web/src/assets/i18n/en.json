@@ -5948,7 +5948,8 @@
     "layout": "Layout",
     "styles": {
       "CLASSIC": "Classic",
-      "COMPACT": "Compact (1-2 pages)"
+      "COMPACT": "Compact (1-2 pages)",
+      "MODERN": "Modern (two columns)"
     },
     "accent": "Accent colour",
     "colours": {

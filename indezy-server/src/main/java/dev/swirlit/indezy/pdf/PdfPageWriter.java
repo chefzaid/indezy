@@ -178,12 +178,33 @@ final class PdfPageWriter implements Closeable {
 
     /** Writes the text wrapped to the width, one line after the other from the cursor, then moves below it. */
     void paragraph(String text, boolean useBold, float size, float maxWidth) throws IOException {
+        paragraph(text, useBold, size, left(), maxWidth);
+    }
+
+    /** As above, from {@code x} rather than the left margin, e.g. in a column. */
+    void paragraph(String text, boolean useBold, float size, float x, float maxWidth) throws IOException {
         float lineHeight = size * 1.35f;
         for (String line : wrap(text, useBold, size, maxWidth)) {
             ensureSpace(lineHeight);
             moveDown(lineHeight);
-            text(left(), cursor, line, useBold, size);
+            text(x, cursor, line, useBold, size);
         }
+    }
+
+    /** What is drawn on each page started after the first, before anything else, e.g. a column's background. */
+    interface PageStart {
+        void started() throws IOException;
+    }
+
+    private PageStart pageStart;
+
+    void onPageStart(PageStart start) {
+        this.pageStart = start;
+    }
+
+    /** The bottom margin, in points from the bottom of the page. */
+    float bottom() {
+        return keptBottom;
     }
 
     /** Splits the text into lines no wider than the width, keeping its own line breaks and cutting overlong words. */
@@ -400,6 +421,9 @@ final class PdfPageWriter implements Closeable {
         document.addPage(page);
         content = new PDPageContentStream(document, page);
         cursor = pageSize.getHeight() - keptTop;
+        if (pageStart != null) {
+            pageStart.started();
+        }
     }
 
     private PDFont font(boolean useBold) {

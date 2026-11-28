@@ -15,13 +15,16 @@ export interface CvProfileDetails {
   skills: string[] | null;
   missions: CvProfileItem[] | null;
   positions: CvProfileItem[] | null;
-  /** Its dossier's layout: CLASSIC, or COMPACT for one or two pages. */
-  style?: 'CLASSIC' | 'COMPACT';
+  /** Its dossier's layout: CLASSIC, COMPACT for one or two pages, or MODERN in two columns. */
+  style?: CvStyle;
   /** Its headings' colour, as #RRGGBB; none for black. */
   accent?: string | null;
 }
 
 /** A CV profile: one positioning of the profile, drawn as its own dossier de compétences. */
+/** How a CV profile's dossier is laid out. */
+export type CvStyle = 'CLASSIC' | 'COMPACT' | 'MODERN';
+
 export interface CvProfile extends CvProfileDetails {
   id: number;
   isDefault: boolean;

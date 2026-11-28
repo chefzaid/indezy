@@ -11,7 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { CvProfile, CvProfileDetails, CvProfileItem, CvProfileSource, CvProfileSources, DocumentLanguage } from '../../../models';
+import { CvProfile, CvProfileDetails, CvProfileItem, CvProfileSource, CvProfileSources, CvStyle, DocumentLanguage } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 
@@ -54,6 +54,7 @@ export interface PickRow {
           <mat-button-toggle-group [(ngModel)]="style" [attr.aria-label]="'cvProfiles.layout' | translate" data-cv-profile-style>
             <mat-button-toggle value="CLASSIC">{{ 'cvProfiles.styles.CLASSIC' | translate }}</mat-button-toggle>
             <mat-button-toggle value="COMPACT">{{ 'cvProfiles.styles.COMPACT' | translate }}</mat-button-toggle>
+            <mat-button-toggle value="MODERN" data-cv-profile-style-modern>{{ 'cvProfiles.styles.MODERN' | translate }}</mat-button-toggle>
           </mat-button-toggle-group>
           <mat-button-toggle-group [(ngModel)]="accent" [attr.aria-label]="'cvProfiles.accent' | translate" data-cv-profile-accent>
             @for (colour of accents; track colour.name) {
@@ -145,7 +146,7 @@ export class CvProfileDialogComponent implements OnDestroy {
   summary = this.profile?.summary ?? '';
   groups: { key: 'skills' | 'missions' | 'positions'; title: string; rows: PickRow[] }[] = [];
   saving = false;
-  style: 'CLASSIC' | 'COMPACT' = this.profile?.style ?? 'CLASSIC';
+  style: CvStyle = this.profile?.style ?? 'CLASSIC';
   accent: string | null = this.profile?.accent ?? null;
   readonly accents: { name: string; value: string | null }[] = [{ name: 'none', value: null }, { name: 'blue', value: '#1A73E8' },
     { name: 'teal', value: '#00796B' }, { name: 'violet', value: '#6A1B9A' }, { name: 'red', value: '#C62828' }, { name: 'slate', value: '#455A64' }];

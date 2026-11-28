@@ -6,6 +6,7 @@ import dev.swirlit.indezy.model.enums.SkillLevel;
 /** French and English text of the dossier de compétences PDF. */
 enum DossierLabel {
     TITLE("Dossier de compétences", "Skills profile"),
+    CONTACT("Contact", "Contact"),
     SUMMARY("Profil", "Summary"),
     SKILLS("Compétences", "Skills"),
     YEARS("%d an(s)", "%d year(s)"),

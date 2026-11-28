@@ -15,4 +15,25 @@ public record DossierLook(DossierStyle style, String accent) {
     boolean compact() {
         return style == DossierStyle.COMPACT;
     }
+
+    boolean modern() {
+        return style == DossierStyle.MODERN;
+    }
+
+    /** The modern layout's column background: the accent faded nearly to white, or a light grey without one. */
+    String tint() {
+        if (accent == null) {
+            return "#EEF1F4";
+        }
+        int rgb = Integer.parseInt(accent.substring(1), 16);
+        int red = fade(rgb >> 16 & 0xFF);
+        int green = fade(rgb >> 8 & 0xFF);
+        int blue = fade(rgb & 0xFF);
+        return String.format("#%02X%02X%02X", red, green, blue);
+    }
+
+    /** One channel of a colour mixed 12% with 88% white. */
+    private static int fade(int channel) {
+        return Math.round(channel * 0.12f + 255 * 0.88f);
+    }
 }
