@@ -55,4 +55,38 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(contacts).isLessThan(15);
         assertThat(clients).isLessThan(15);
     }
+
+    private void seed(int from, int to) {
+        for (int index = from; index < to; index++) {
+            long client = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Client " + index, "city", "Lyon", "isFinal", index % 2 == 0,
+                "freelanceId", alice.freelanceId()), Map.class));
+            long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Mission " + index, "dailyRate", 600,
+                "status", index % 3 == 0 ? "WON" : index % 3 == 1 ? "LOST" : "CONTACT", "clientId", client, "techStack", "Java, Kafka",
+                "startDate", "2026-01-05", "durationInMonths", 6), Map.class));
+            call(alice, HttpMethod.POST, "/interview-steps", Map.of("projectId", project, "title", "Call", "status", "PLANNED",
+                "date", "2026-12-10T10:00:00"), Map.class);
+            call(alice, HttpMethod.POST, "/projects/" + project + "/notes", Map.of("content", "Note " + index), Map.class);
+            long contact = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Contact", "lastName", "N" + index,
+                "email", "c" + index + "@client.example", "clientId", client), Map.class));
+            call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", "2026-10-01", "channel", "EMAIL",
+                "direction", "INCOMING", "summary", "Point", "projectId", project), Map.class);
+            call(alice, HttpMethod.POST, "/expenses", Map.of("label", "Train " + index, "amount", 40, "spentOn", "2026-10-02", "category", "TRAVEL"),
+                Map.class);
+        }
+    }
+
+    @Test
+    void costsTheSameQueriesWithTenOrThirtyOfEachRecord() {
+        long fid = alice.freelanceId();
+        List<String> paths = List.of("/projects/by-freelance/" + fid, "/projects/kanban/" + fid, "/projects/stats/dashboard/" + fid,
+            "/projects/export/csv/" + fid, "/contacts/by-freelance/" + fid, "/clients/by-freelance/" + fid, "/interview-steps/by-freelance/" + fid,
+            "/contacts/emails/availability-recipients", "/invoices/by-freelance/" + fid, "/invoices/payment-delays", "/invoices/invoiceable-reports",
+            "/quotes", "/expenses", "/expenses/summary/2026");
+        seed(0, 10);
+        Map<String, Long> ten = new java.util.LinkedHashMap<>();
+        paths.forEach(path -> ten.put(path, statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class))));
+        seed(10, 30);
+        paths.forEach(path -> assertThat(statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class)))
+            .as(path).isLessThanOrEqualTo(ten.get(path) + 1));
+    }
 }
