@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.push;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.mail.MailProperties;
 import dev.swirlit.indezy.model.PushSubscription;
@@ -70,6 +71,7 @@ public class PushService {
     }
 
     /** Keeps the browser's subscription for the account; the same browser moving to another account moves with it. */
+    @RetriedOnRace
     @Transactional
     public void subscribe(Long userId, PushDtos.Subscription request) {
         if (!properties.configured()) {

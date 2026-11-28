@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.DocumentTemplateDto;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.media.MalwareScanner;
@@ -29,6 +30,7 @@ public class DocumentTemplateService {
     private final DocumentTemplateRepository templates;
     private final MalwareScanner scanner;
 
+    @RetriedOnRace
     @Transactional
     public DocumentTemplateDto upload(Long freelanceId, DocumentTemplateKind kind, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > DocumentTemplate.MAX_BYTES) {

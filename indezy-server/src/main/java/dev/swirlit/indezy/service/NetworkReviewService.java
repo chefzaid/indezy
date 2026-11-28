@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.admin.AdminProperties;
 import dev.swirlit.indezy.dto.NetworkModerationDtos;
 import dev.swirlit.indezy.dto.NetworkReviewDtos;
@@ -78,6 +79,7 @@ public class NetworkReviewService {
      * Writes or rewrites the member's review of one of their clients, which needs a won mission with it: published, or
      * held for an administrator, who is told, as the author is.
      */
+    @RetriedOnRace
     @Transactional
     public NetworkReviewDtos.Company write(Long userId, Long freelanceId, Long clientId, NetworkReviewDtos.Draft draft) {
         network.requireMember(userId);

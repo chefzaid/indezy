@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.ContactRelationDto;
 import dev.swirlit.indezy.dto.ContactRelationRequest;
@@ -44,6 +45,7 @@ public class ContactRelationService {
     }
 
     /** Links {@code contactId} to the other contact, or changes how they work together when they are linked already. */
+    @RetriedOnRace
     public ContactRelationDto link(Long contactId, ContactRelationRequest request) {
         Long otherId = request.otherId();
         if (otherId.equals(contactId)) {

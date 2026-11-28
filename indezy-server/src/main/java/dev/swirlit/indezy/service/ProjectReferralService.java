@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.ProjectReferralDtos;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ActivityReport;
@@ -48,6 +49,7 @@ public class ProjectReferralService {
     }
 
     /** Saves the mission's co-optation; a bonus needs both its kind and its amount, and a paid one its day. */
+    @RetriedOnRace
     @Transactional
     public ProjectReferralDtos.View save(Long projectId, ProjectReferralDtos.Referral request) {
         Project project = project(projectId);
