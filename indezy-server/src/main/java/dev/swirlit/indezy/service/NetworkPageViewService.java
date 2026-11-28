@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkPageView;
@@ -46,6 +47,7 @@ public class NetworkPageViewService {
     private final Clock clock;
 
     /** The viewer opened the member's page; their own page, or one hidden from them, counts nothing. */
+    @RetriedOnRace
     @Transactional
     public void record(Long viewerId, String handle) {
         NetworkMember viewer = network.requireMember(viewerId);

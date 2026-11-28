@@ -41,21 +41,6 @@ class OfferBulkServiceTest {
     }
 
     @Test
-    void triesOnceMoreWhenTheStateWasCreatedAtTheSameMoment() {
-        OfferStateUpdateRequest save = new OfferStateUpdateRequest(true, null, null);
-        when(states.update(3L, 7L, save)).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_job_offer_states_freelance_offer"))
-            .thenReturn(new OfferStateDto(7L, true, false, true, null));
-
-        assertThat(service.update(3L, 7L, save).saved()).isTrue();
-        verify(states, times(2)).update(3L, 7L, save);
-
-        when(states.update(3L, 8L, save)).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_job_offer_states_freelance_offer"))
-            .thenReturn(new OfferStateDto(8L, true, false, false, null));
-        assertThat(service.updateAll(3L, new OfferBulkStateRequest(List.of(8L), true, null, null)))
-            .extracting(OfferStateDto::offerId).containsExactly(8L);
-    }
-
-    @Test
     void addsEachMissionToThePipelineOnce() {
         when(states.pipelineProject(3L, 7L)).thenReturn(Optional.empty());
         when(states.pipelineProject(3L, 8L)).thenReturn(Optional.of(40L));

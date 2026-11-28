@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.OfferStateDto;
 import dev.swirlit.indezy.dto.OfferStateExportDto;
@@ -45,6 +46,7 @@ public class OfferStateService {
     }
 
     /** Saves, hides, marks seen or notes an offer, and its copies on other sites with it: they are one mission. */
+    @RetriedOnRace
     public OfferStateDto update(Long freelanceId, Long offerId, OfferStateUpdateRequest request) {
         List<JobOfferState> group = groupStates(freelanceId, offerId);
         for (JobOfferState state : group) {

@@ -27,6 +27,7 @@ import dev.swirlit.indezy.service.OfferLinkService;
 import dev.swirlit.indezy.service.OfferMarketService;
 import dev.swirlit.indezy.service.OfferPublisherInsightService;
 import dev.swirlit.indezy.service.OfferSearchService;
+import dev.swirlit.indezy.service.OfferStateService;
 import dev.swirlit.indezy.service.OfferTrendService;
 import dev.swirlit.indezy.service.SkillsGapService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,6 +65,7 @@ import java.util.List;
 public class OfferController {
 
     private final OfferSearchService searchService;
+    private final OfferStateService stateService;
     private final OfferImportService importService;
     private final OfferApplicationService applicationService;
     private final OfferBulkService bulkService;
@@ -131,7 +133,7 @@ public class OfferController {
     @PutMapping("/{id}/state")
     public OfferStateDto updateState(@PathVariable Long id, @Valid @RequestBody OfferStateUpdateRequest request,
                                      @RequestParam(required = false) Long freelanceId) {
-        return bulkService.update(accessGuard.requireWorkspace(freelanceId), id, request);
+        return stateService.update(accessGuard.requireWorkspace(freelanceId), id, request);
     }
 
     @Operation(summary = "Save, hide or mark seen several offers at once")

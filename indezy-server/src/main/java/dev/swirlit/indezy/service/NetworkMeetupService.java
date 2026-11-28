@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.admin.AdminService;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.NetworkMeetupDtos;
@@ -155,6 +156,7 @@ public class NetworkMeetupService {
     }
 
     /** Answers an event Going or Interested, or takes the answer back (none); not a cancelled or past one. */
+    @RetriedOnRace
     @Transactional
     public NetworkMeetupDtos.Meetup attend(Long userId, Long id, NetworkMeetupAttendance status) {
         network.requireMember(userId);

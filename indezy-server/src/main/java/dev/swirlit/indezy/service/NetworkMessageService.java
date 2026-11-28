@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.NetworkFileDtos;
 import dev.swirlit.indezy.dto.NetworkMessageDtos;
@@ -147,6 +148,7 @@ public class NetworkMessageService {
     }
 
     /** Reacts to a message of the reader's conversation, or takes the reaction back (null). */
+    @RetriedOnRace
     @Transactional
     public NetworkMessageDtos.Message react(Long userId, Long messageId, NetworkReaction reaction) {
         network.requireMember(userId);

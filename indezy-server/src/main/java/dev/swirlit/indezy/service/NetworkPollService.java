@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.model.NetworkPollVote;
@@ -22,6 +23,7 @@ public class NetworkPollService {
     private final Clock clock;
 
     /** Votes for a choice of a poll the reader can read, or changes their vote, while it is open. */
+    @RetriedOnRace
     @Transactional
     public NetworkDtos.Post vote(Long userId, Long postId, int choice) {
         NetworkPost post = posts.readable(userId, postId);

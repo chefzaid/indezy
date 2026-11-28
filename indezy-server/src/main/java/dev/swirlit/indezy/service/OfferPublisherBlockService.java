@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.OfferPublisherBlockDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
@@ -76,6 +77,7 @@ public class OfferPublisherBlockService {
     }
 
     /** Blocks a publisher once: a name read the same as one already blocked answers that block. */
+    @RetriedOnRace
     @Transactional
     public OfferPublisherBlockDto block(Long freelanceId, String name) {
         String key = JobOffer.companyKeyOf(name);

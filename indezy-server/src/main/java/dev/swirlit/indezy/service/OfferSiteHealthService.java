@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.OfferBoardVisitDto;
 import dev.swirlit.indezy.dto.OfferSiteExclusionDto;
 import dev.swirlit.indezy.dto.OfferSiteHealthDto;
@@ -108,6 +109,7 @@ public class OfferSiteHealthService {
     }
 
     /** Keeps {@code site} out of the workspace's feed, saved searches and market snapshot, or brings it back. */
+    @RetriedOnRace
     @Transactional
     public OfferSiteExclusionDto setExcluded(Long freelanceId, OfferSite site, boolean excluded) {
         if (!excluded) {
@@ -122,6 +124,7 @@ public class OfferSiteHealthService {
     }
 
     /** Records that the workspace visited one of the sites to visit now. */
+    @RetriedOnRace
     @Transactional
     public OfferBoardVisitDto visit(Long freelanceId, OfferLeftOutSite site) {
         OfferBoardVisit visit = visits.findByFreelanceIdAndSite(freelanceId, site).orElseGet(() -> {
