@@ -175,4 +175,61 @@ describe('NetworkCommunityComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-community-missing]')).not.toBeNull();
   });
+
+  it('says when the feed, the members or a change cannot be read or saved, and does nothing declined or empty', () => {
+    const fixture = create(of(page({}, true)));
+    const component = fixture.componentInstance;
+    const down = () => throwError(() => new Error('down'));
+    const leo: CommunityMember = { card: card('leo_m'), moderator: false };
+
+    communities.posts.and.returnValue(down());
+    component.loadPosts(1);
+    communities.members.and.returnValue(down());
+    component.showMembers();
+    expect(notifications.error.calls.allArgs()).toEqual([['network.communities.loadError'], ['network.communities.loadError']]);
+    expect(component.posts.map(item => item.id)).toEqual([2, 1]);
+
+    notifications.error.calls.reset();
+    communities.answer.and.returnValue(down());
+    component.answer(card('ines_b'), true);
+    expect(component.page?.community.members).toBe(3);
+    communities.setModerator.and.returnValue(down());
+    component.toggleModerator(leo);
+    communities.removePost.and.returnValue(down());
+    component.removePost(post(2));
+    communities.removeMember.and.returnValue(down());
+    component.removeMember(leo);
+    communities.update.and.returnValue(down());
+    component.startEditing();
+    component.saveEdit();
+    expect(component.editing).toBeTrue();
+    communities.remove.and.returnValue(down());
+    component.deleteCommunity();
+    expect(notifications.error).toHaveBeenCalledTimes(6);
+    expect(notifications.error.calls.allArgs().every(([key]) => key === 'network.communities.saveError')).toBeTrue();
+    expect(component.posts.map(item => item.id)).toEqual([2, 1]);
+
+    // Declined, nothing is removed; an empty post or a second one while posting is not sent; an empty name is not saved.
+    confirm.confirm.and.returnValue(of(false));
+    communities.removePost.calls.reset();
+    communities.removeMember.calls.reset();
+    communities.remove.calls.reset();
+    component.removePost(post(2));
+    component.removeMember(leo);
+    component.deleteCommunity();
+    expect(communities.removePost).not.toHaveBeenCalled();
+    expect(communities.removeMember).not.toHaveBeenCalled();
+    expect(communities.remove).not.toHaveBeenCalled();
+    component.text.setValue('');
+    component.publish();
+    component.text.setValue('Bonjour');
+    component.posting = true;
+    component.publish();
+    expect(communities.post).not.toHaveBeenCalled();
+    communities.update.calls.reset();
+    component.name.setValue('');
+    component.saveEdit();
+    expect(communities.update).not.toHaveBeenCalled();
+  });
 });
+
