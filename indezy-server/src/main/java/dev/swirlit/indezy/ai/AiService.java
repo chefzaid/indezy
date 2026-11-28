@@ -8,9 +8,11 @@ import dev.swirlit.indezy.repository.AiUsageRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.YearMonth;
@@ -46,6 +48,12 @@ public class AiService {
     private final UserRepository users;
     private final Clock clock;
     private final AiUsageRecorder recorder;
+    private boolean refuseInsideTransaction;
+
+    @Value("${indezy.ai.refuse-inside-transaction:false}")
+    void setRefuseInsideTransaction(boolean refuse) {
+        this.refuseInsideTransaction = refuse;
+    }
 
     @Transactional(readOnly = true)
     public AiDtos.Status status(Long userId) {
@@ -108,15 +116,16 @@ public class AiService {
         return status(userId);
     }
 
-    /** A structured answer for the member, through their key or Indezy's within its limits, its cost counted. */
-    @Transactional
+    /**
+     * A structured answer for the member, through their key or Indezy's within its limits, its cost counted. Called
+     * outside any transaction: the answer takes seconds, a connection of the pool held all along would be missed.
+     */
     public <T> T structured(Long userId, AiFeature feature, String system, String text, Class<T> type, long maxTokens,
                             OutputConfig.Effort effort) {
         return call(userId, feature, (key, model) -> client.structured(key, model, system, text, type, maxTokens, effort));
     }
 
     /** A plain answer to a conversation for the member, as {@link #structured}. */
-    @Transactional
     public String chat(Long userId, AiFeature feature, String system, List<AiClient.Turn> turns, long maxTokens, OutputConfig.Effort effort) {
         return call(userId, feature, (key, model) -> client.chat(key, model, system, turns, maxTokens, effort));
     }
@@ -131,9 +140,23 @@ public class AiService {
             }
         }
         String model = model(user, feature);
+        outsideTransaction(feature);
         AiClient.Answer<T> answer = request.apply(own ? cipher.decrypt(user.getAiApiKey()) : properties.apiKey(), model);
         record(userId, feature, own, model, answer.inputTokens(), answer.outputTokens());
         return answer.value();
+    }
+
+    /**
+     * The AI is asked outside any transaction, so the request holds no database connection while it waits: refused in
+     * the tests ({@code indezy.ai.refuse-inside-transaction}), so that a caller holding one is found; told in the logs.
+     */
+    private void outsideTransaction(AiFeature feature) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            if (refuseInsideTransaction) {
+                throw new IllegalStateException("The AI is asked for " + feature + " inside a transaction");
+            }
+            log.warn("The AI is asked for {} inside a transaction: a database connection is held while it answers", feature);
+        }
     }
 
     private static String unavailable(String reason) {

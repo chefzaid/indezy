@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InteractionDirection;
@@ -9,7 +10,6 @@ import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.service.ContactEmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,6 +45,7 @@ public class ProspectionAiService {
         contact id given, in the language asked.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ContactEmailService emails;
     private final ContactInteractionRepository interactions;
     private final dev.swirlit.indezy.repository.UserRepository users;
@@ -67,17 +68,22 @@ public class ProspectionAiService {
     }
 
     /** The contacts' own messages, for those of the ticked contacts the workspace may write to; others are left out. */
-    @Transactional(readOnly = true)
+    private record Asked(String context, List<ContactEmailService.Recipient> recipients) {
+    }
+
     public List<Written> write(Long userId, Long freelanceId, String subject, String body, List<Long> contactIds, DocumentLanguage language) {
-        Set<Long> asked = new HashSet<>(contactIds);
-        List<ContactEmailService.Recipient> recipients = emails.availabilityRecipients(freelanceId).stream()
-            .filter(recipient -> asked.contains(recipient.id())).limit(MAX_CONTACTS).toList();
-        if (recipients.isEmpty()) {
-            throw new IllegalArgumentException("None of these contacts can be written to");
-        }
-        Answer answer = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, consultant(userId, freelanceId) + context(subject, body, recipients, language),
+        Asked read = transactions.read(() -> {
+            Set<Long> asked = new HashSet<>(contactIds);
+            List<ContactEmailService.Recipient> recipients = emails.availabilityRecipients(freelanceId).stream()
+                .filter(recipient -> asked.contains(recipient.id())).limit(MAX_CONTACTS).toList();
+            if (recipients.isEmpty()) {
+                throw new IllegalArgumentException("None of these contacts can be written to");
+            }
+            return new Asked(consultant(userId, freelanceId) + context(subject, body, recipients, language), recipients);
+        });
+        Answer answer = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, read.context(),
             Answer.class, MAX_TOKENS, OutputConfig.Effort.LOW);
-        Set<Long> written = recipients.stream().map(ContactEmailService.Recipient::id).collect(java.util.stream.Collectors.toSet());
+        Set<Long> written = read.recipients().stream().map(ContactEmailService.Recipient::id).collect(java.util.stream.Collectors.toSet());
         List<Written> messages = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
         for (Item item : answer.messages()) {

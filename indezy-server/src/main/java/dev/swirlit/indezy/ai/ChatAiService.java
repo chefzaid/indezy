@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
@@ -40,6 +41,7 @@ public class ChatAiService {
         concrete steps or wording the freelancer can use.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ProjectRepository projects;
     private final ProjectNoteRepository notes;
     private final ProjectChatMessageRepository chat;
@@ -53,26 +55,36 @@ public class ChatAiService {
         return chat.findByProjectIdOrderByIdAsc(projectId).stream().map(ChatAiService::toDto).toList();
     }
 
-    /** Asks a question about the opportunity: kept with the answer, unless the AI cannot answer. */
-    @Transactional
+    private record Asked(String question, String context, List<AiClient.Turn> turns) {
+    }
+
+    /**
+     * Asks a question about the opportunity: kept with the answer, unless the AI cannot answer. What it needs is read
+     * first and the answer saved after, each in a short transaction: none is held while the AI answers.
+     */
     public List<Turn> ask(Long userId, Long projectId, String question) {
-        Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        String asked = question.strip();
-        if (asked.isEmpty() || asked.length() > QUESTION_MAX) {
-            throw new IllegalArgumentException("A question of 1 to " + QUESTION_MAX + " characters");
-        }
-        List<ProjectChatMessage> before = chat.findByProjectIdOrderByIdAsc(projectId);
-        List<AiClient.Turn> turns = new ArrayList<>(before.subList(Math.max(0, before.size() - HISTORY), before.size()).stream()
-            .map(turn -> new AiClient.Turn(turn.isFromMember(), turn.getText())).toList());
-        // The conversation starts with the member: an answer left first goes.
-        while (!turns.isEmpty() && !turns.getFirst().fromMember()) {
-            turns.removeFirst();
-        }
-        turns.add(new AiClient.Turn(true, asked));
-        String answer = ai.chat(userId, AiFeature.CHAT, SYSTEM + "\n\n" + context(project), turns, MAX_TOKENS, OutputConfig.Effort.MEDIUM);
-        save(projectId, true, asked);
-        save(projectId, false, answer.length() > ProjectChatMessage.TEXT_MAX ? answer.substring(0, ProjectChatMessage.TEXT_MAX) : answer);
-        return history(projectId);
+        Asked read = transactions.read(() -> {
+            Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+            String asked = question.strip();
+            if (asked.isEmpty() || asked.length() > QUESTION_MAX) {
+                throw new IllegalArgumentException("A question of 1 to " + QUESTION_MAX + " characters");
+            }
+            List<ProjectChatMessage> before = chat.findByProjectIdOrderByIdAsc(projectId);
+            List<AiClient.Turn> turns = new ArrayList<>(before.subList(Math.max(0, before.size() - HISTORY), before.size()).stream()
+                .map(turn -> new AiClient.Turn(turn.isFromMember(), turn.getText())).toList());
+            // The conversation starts with the member: an answer left first goes.
+            while (!turns.isEmpty() && !turns.getFirst().fromMember()) {
+                turns.removeFirst();
+            }
+            turns.add(new AiClient.Turn(true, asked));
+            return new Asked(asked, context(project), turns);
+        });
+        String answer = ai.chat(userId, AiFeature.CHAT, SYSTEM + "\n\n" + read.context(), read.turns(), MAX_TOKENS, OutputConfig.Effort.MEDIUM);
+        return transactions.write(() -> {
+            save(projectId, true, read.question());
+            save(projectId, false, answer.length() > ProjectChatMessage.TEXT_MAX ? answer.substring(0, ProjectChatMessage.TEXT_MAX) : answer);
+            return history(projectId);
+        });
     }
 
     /** A turn in the account's data export, with its opportunity. */

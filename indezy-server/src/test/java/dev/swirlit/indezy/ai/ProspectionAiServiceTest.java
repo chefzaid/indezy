@@ -29,7 +29,7 @@ class ProspectionAiServiceTest {
     private final ContactInteractionRepository interactions = mock(ContactInteractionRepository.class);
     private final dev.swirlit.indezy.repository.UserRepository users = mock(dev.swirlit.indezy.repository.UserRepository.class);
     private final dev.swirlit.indezy.repository.ProjectRepository projects = mock(dev.swirlit.indezy.repository.ProjectRepository.class);
-    private final ProspectionAiService service = new ProspectionAiService(ai, emails, interactions, users, projects);
+    private final ProspectionAiService service = new ProspectionAiService(ai, dev.swirlit.indezy.service.Transactions.inline(), emails, interactions, users, projects);
 
     private static ContactEmailService.Recipient recipient(long id, String firstName, String company, String mission) {
         return new ContactEmailService.Recipient(id, firstName, firstName + " Martin", company, firstName.toLowerCase() + "@example.com", 2, null,

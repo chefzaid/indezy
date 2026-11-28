@@ -304,13 +304,11 @@ public class CvRewriteAiService {
     }
 
     /** The whole CV rewritten for {@code positioning} in {@code style}, to review block by block. */
-    @Transactional(readOnly = true)
     public CvRewrite rewrite(Long userId, Long freelanceId, String positioning, Style style, DocumentLanguage language) {
         return rewrite(userId, freelanceId, positioning, style, language, false);
     }
 
     /** As above, {@code fromFile}: the details the kept CV file states about the same blocks may be brought in. */
-    @Transactional(readOnly = true)
     public CvRewrite rewrite(Long userId, Long freelanceId, String positioning, Style style, DocumentLanguage language, boolean fromFile) {
         // Anonymized: the AI reads neither the author's name and contact, nor the clients and employers.
         DossierDto dossier = dossiers.dossier(userId, freelanceId, DossierLayout.ANONYMOUS);

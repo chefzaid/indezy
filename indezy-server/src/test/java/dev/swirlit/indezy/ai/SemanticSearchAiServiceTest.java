@@ -27,7 +27,7 @@ class SemanticSearchAiServiceTest {
     private final AiService ai = mock(AiService.class);
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final ProjectNoteRepository notes = mock(ProjectNoteRepository.class);
-    private final SemanticSearchAiService service = new SemanticSearchAiService(ai, projects, notes);
+    private final SemanticSearchAiService service = new SemanticSearchAiService(ai, dev.swirlit.indezy.service.Transactions.inline(), projects, notes);
 
     private static Project project(long id, String role, String description) {
         Project project = new Project();

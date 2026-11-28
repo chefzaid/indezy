@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
@@ -13,7 +14,6 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -44,6 +44,7 @@ public class ApplicationPackAiService {
         availability. Write in the language asked, in the first person, plainly and warmly.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final JobOfferRepository offers;
     private final UserRepository users;
     private final FreelanceRepository freelances;
@@ -79,15 +80,20 @@ public class ApplicationPackAiService {
         }
     }
 
-    @Transactional(readOnly = true)
+    private record Asked(String context) {
+    }
+
     public Draft pack(Long userId, Long freelanceId, Long offerId, Channel channel, DocumentLanguage language) {
-        JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
-        User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        LocalDate available = freelances.findAvailabilityDate(freelanceId).orElse(null);
-        List<String> skills = offer.getSkills();
-        OfferRateMarketDto median = skills.isEmpty() ? null : market.compare(1, 1, offer.getRegionCode(), skills.getFirst());
-        Draft draft = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, context(offer, user, available, median, channel, language,
-            LocalDate.now(clock.withZone(PARIS))), Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW);
+        Asked read = transactions.read(() -> {
+            JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
+            User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            LocalDate available = freelances.findAvailabilityDate(freelanceId).orElse(null);
+            List<String> skills = offer.getSkills();
+            OfferRateMarketDto median = skills.isEmpty() ? null : market.compare(1, 1, offer.getRegionCode(), skills.getFirst());
+            return new Asked(context(offer, user, available, median, channel, language,
+                LocalDate.now(clock.withZone(PARIS))));
+        });
+        Draft draft = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, read.context(), Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW);
         String message = Objects.toString(draft.message(), "").strip();
         if (channel == Channel.LINKEDIN && message.length() > LINKEDIN_MAX) {
             int cut = message.lastIndexOf(' ', LINKEDIN_MAX - 1);

@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.model.SkillDetail;
 import dev.swirlit.indezy.model.User;
@@ -11,7 +12,6 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -38,6 +38,7 @@ public class RateAiService {
         short reasons, each grounded in the context given. Write in the language asked.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final UserRepository users;
     private final OfferRateBenchmarkService market;
 
@@ -72,16 +73,21 @@ public class RateAiService {
         }
     }
 
-    @Transactional(readOnly = true)
+    private record Asked(String context, int median) {
+    }
+
     public Suggestion suggest(Long userId, Mission mission, DocumentLanguage language) {
-        User user = users.findById(userId).orElse(null);
-        String stack = Objects.toString(mission.techStack(), "");
-        String mainSkill = stack.split("[,;/]")[0].strip();
-        // Any rate gives the median: only the median is used.
-        OfferRateMarketDto median = mainSkill.isEmpty() ? null : market.compare(1, 1, null, mainSkill);
-        Answer answer = ai.structured(userId, AiFeature.RATE, SYSTEM, context(mission, user, median, language), Answer.class, MAX_TOKENS,
+        Asked read = transactions.read(() -> {
+            User user = users.findById(userId).orElse(null);
+            String stack = Objects.toString(mission.techStack(), "");
+            String mainSkill = stack.split("[,;/]")[0].strip();
+            // Any rate gives the median: only the median is used.
+            OfferRateMarketDto median = mainSkill.isEmpty() ? null : market.compare(1, 1, null, mainSkill);
+            return new Asked(context(mission, user, median, language), median == null ? 0 : median.median());
+        });
+        Answer answer = ai.structured(userId, AiFeature.RATE, SYSTEM, read.context(), Answer.class, MAX_TOKENS,
             OutputConfig.Effort.LOW);
-        return clean(answer, median == null ? 0 : median.median());
+        return clean(answer, read.median());
     }
 
     static String context(Mission mission, User user, OfferRateMarketDto median, DocumentLanguage language) {

@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.dto.CompanyHealthDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
@@ -18,7 +19,6 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.CompanyHealthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
@@ -69,6 +69,7 @@ public class InterviewAiService {
         subject. Never invent what the debrief does not say. Write in the language asked.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ProjectRepository projects;
     private final InterviewStepRepository steps;
     private final UserRepository users;
@@ -94,8 +95,15 @@ public class InterviewAiService {
         }
     }
 
-    @Transactional(readOnly = true)
     public Preparation prepare(Long userId, Long projectId, DocumentLanguage language) {
+        String context = transactions.read(() -> preparationContext(projectId, language));
+        Preparation answer = ai.structured(userId, AiFeature.INTERVIEW, SYSTEM, context, Preparation.class, MAX_TOKENS,
+            OutputConfig.Effort.MEDIUM);
+        return new Preparation(questions(answer.technical()), questions(answer.behavioural()), Objects.toString(answer.pitch(), "").strip(),
+            answer.toAsk().stream().filter(question -> !question.isBlank()).map(String::strip).limit(LIST_MAX).toList());
+    }
+
+    private String preparationContext(Long projectId, DocumentLanguage language) {
         Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         Freelance freelance = project.getFreelance();
         User user = freelance == null ? null : users.findByEmail(freelance.getEmail()).orElse(null);
@@ -119,10 +127,7 @@ public class InterviewAiService {
                     skill + " (" + details.get(skill).getYears() + " years)" : skill).collect(Collectors.joining(", "))).append('\n')
                 .append("About: ").append(bio, 0, Math.min(bio.length(), DESCRIPTION_MAX)).append("\n</profile>\n");
         }
-        Preparation answer = ai.structured(userId, AiFeature.INTERVIEW, SYSTEM, context.toString(), Preparation.class, MAX_TOKENS,
-            OutputConfig.Effort.MEDIUM);
-        return new Preparation(questions(answer.technical()), questions(answer.behavioural()), Objects.toString(answer.pitch(), "").strip(),
-            answer.toAsk().stream().filter(question -> !question.isBlank()).map(String::strip).limit(LIST_MAX).toList());
+        return context.toString();
     }
 
     /** What an interview's debrief most likely points to. */
@@ -152,17 +157,9 @@ public class InterviewAiService {
      * What comes of an interview of the opportunity, from the debrief {@code notes} the freelancer wrote: its likely
      * outcome, the next round when one was announced, the next steps and a thank-you message.
      */
-    @Transactional(readOnly = true)
     public Debrief debrief(Long userId, Long projectId, String notes, DocumentLanguage language) {
-        Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        String debrief = Objects.toString(notes, "").strip();
-        StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<mission>\n")
-            .append("Role: ").append(Objects.toString(project.getRole(), "")).append('\n')
-            .append("Company: ").append(project.getClient() == null ? "" : project.getClient().getCompanyName())
-            .append(project.getMiddleman() == null ? "" : ", through the ESN " + project.getMiddleman().getCompanyName()).append("\n</mission>\n<steps>\n");
-        steps.findByProjectIdOrderByDate(projectId).stream().limit(STEPS_MAX).forEach(step -> context.append("- ").append(line(step)).append('\n'));
-        context.append("</steps>\n<debrief>\n").append(debrief, 0, Math.min(debrief.length(), DEBRIEF_MAX)).append("\n</debrief>\n");
-        Debrief answer = ai.structured(userId, AiFeature.INTERVIEW, DEBRIEF_SYSTEM, context.toString(), Debrief.class, DEBRIEF_TOKENS,
+        String context = transactions.read(() -> debriefContext(projectId, notes, language));
+        Debrief answer = ai.structured(userId, AiFeature.INTERVIEW, DEBRIEF_SYSTEM, context, Debrief.class, DEBRIEF_TOKENS,
             OutputConfig.Effort.LOW);
         Outcome outcome = answer.outcome() == null ? Outcome.WAITING : answer.outcome();
         String nextRound = Objects.toString(answer.nextRound(), "").strip();
@@ -171,6 +168,18 @@ public class InterviewAiService {
         return new Debrief(outcome, reason, outcome == Outcome.NEXT_ROUND && !nextRound.isEmpty() ? cut(nextRound, ROUND_MAX) : null,
             answer.nextSteps().stream().filter(step -> !step.isBlank()).map(String::strip).limit(LIST_MAX).toList(),
             Objects.toString(answer.thankYouSubject(), "").strip(), Objects.toString(answer.thankYouBody(), "").strip());
+    }
+
+    private String debriefContext(Long projectId, String notes, DocumentLanguage language) {
+        Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+        String debrief = Objects.toString(notes, "").strip();
+        StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<mission>\n")
+            .append("Role: ").append(Objects.toString(project.getRole(), "")).append('\n')
+            .append("Company: ").append(project.getClient() == null ? "" : project.getClient().getCompanyName())
+            .append(project.getMiddleman() == null ? "" : ", through the ESN " + project.getMiddleman().getCompanyName()).append("\n</mission>\n<steps>\n");
+        steps.findByProjectIdOrderByDate(projectId).stream().limit(STEPS_MAX).forEach(step -> context.append("- ").append(line(step)).append('\n'));
+        context.append("</steps>\n<debrief>\n").append(debrief, 0, Math.min(debrief.length(), DEBRIEF_MAX)).append("\n</debrief>\n");
+        return context.toString();
     }
 
     private static String cut(String text, int max) {

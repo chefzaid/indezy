@@ -44,7 +44,7 @@ class ChatAiServiceTest {
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final ProjectNoteRepository notes = mock(ProjectNoteRepository.class);
     private final ProjectChatMessageRepository chat = mock(ProjectChatMessageRepository.class);
-    private final ChatAiService service = new ChatAiService(ai, projects, notes, chat);
+    private final ChatAiService service = new ChatAiService(ai, dev.swirlit.indezy.service.Transactions.inline(), projects, notes, chat);
     private final Project project = new Project();
     private final List<ProjectChatMessage> kept = new ArrayList<>();
 

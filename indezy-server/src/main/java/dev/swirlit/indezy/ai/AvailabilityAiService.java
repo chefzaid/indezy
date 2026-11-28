@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
@@ -14,7 +15,6 @@ import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -46,6 +46,7 @@ public class AvailabilityAiService {
         figures, results or skills.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final UserRepository users;
     private final FreelanceRepository freelances;
     private final ProjectRepository projects;
@@ -61,17 +62,22 @@ public class AvailabilityAiService {
         @JsonPropertyDescription("The network post, under 80 words") String network) {
     }
 
-    @Transactional(readOnly = true)
+    private record Asked(String context, LocalDate from) {
+    }
+
     public Announcement draft(Long userId, Long freelanceId, DocumentLanguage language) {
-        User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
-        LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        LocalDate from = availableFrom(projects.findByFreelanceId(freelanceId), freelance.getAvailabilityDate(), today);
-        Answer answer = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, context(user, from, language), Answer.class, MAX_TOKENS,
+        Asked read = transactions.read(() -> {
+            User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+            LocalDate today = LocalDate.now(clock.withZone(PARIS));
+            LocalDate from = availableFrom(projects.findByFreelanceId(freelanceId), freelance.getAvailabilityDate(), today);
+            return new Asked(context(user, from, language), from);
+        });
+        Answer answer = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, read.context(), Answer.class, MAX_TOKENS,
             OutputConfig.Effort.LOW);
         String network = Objects.toString(answer.network(), "").strip();
         return new Announcement(Objects.toString(answer.linkedin(), "").strip(),
-            network.length() > NETWORK_MAX ? network.substring(0, NETWORK_MAX) : network, from);
+            network.length() > NETWORK_MAX ? network.substring(0, NETWORK_MAX) : network, read.from());
     }
 
     /** The day after the running mission ending last, else the profile's availability date, else today. */

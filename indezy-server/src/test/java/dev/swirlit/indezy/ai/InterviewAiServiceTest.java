@@ -33,7 +33,8 @@ class InterviewAiServiceTest {
         project.setRole("Lead Java");
         project.setClient(new Client());
         org.mockito.Mockito.when(projects.findById(4L)).thenReturn(java.util.Optional.of(project));
-        InterviewAiService service = new InterviewAiService(ai, projects, steps, org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class),
+        InterviewAiService service = new InterviewAiService(ai,
+            dev.swirlit.indezy.service.Transactions.inline(), projects, steps, org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class),
             org.mockito.Mockito.mock(dev.swirlit.indezy.service.CompanyHealthService.class));
         org.mockito.Mockito.when(ai.structured(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(),
             org.mockito.ArgumentMatchers.contains("x".repeat(InterviewAiService.DEBRIEF_MAX) + "\n</debrief>"), org.mockito.ArgumentMatchers.eq(InterviewAiService.Debrief.class),

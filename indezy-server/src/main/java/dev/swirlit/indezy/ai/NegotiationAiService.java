@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Freelance;
@@ -13,7 +14,6 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +38,7 @@ public class NegotiationAiService {
         Never invent figures the context does not give. Write in the language asked, in short sentences.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ProjectRepository projects;
     private final UserRepository users;
     private final OfferRateBenchmarkService market;
@@ -66,45 +67,50 @@ public class NegotiationAiService {
         }
     }
 
-    @Transactional(readOnly = true)
+    private record Asked(String context, Integer marginEuros, Integer marginPercent, int median) {
+    }
+
     public Preparation prepare(Long userId, Long projectId, DocumentLanguage language) {
-        Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        Freelance freelance = project.getFreelance();
-        User user = freelance == null ? null : users.findByEmail(freelance.getEmail()).orElse(null);
-        String stack = Objects.toString(project.getTechStack(), "");
-        String mainSkill = stack.split("[,;/]")[0].strip();
-        OfferRateMarketDto median = mainSkill.isEmpty() ? null : market.compare(1, 1, null, mainSkill);
-        Integer offered = project.getOfferedDailyRate() != null ? project.getOfferedDailyRate() : project.getDailyRate();
-        Integer marginEuros = offered != null && project.getClientDailyRate() != null ? project.getClientDailyRate() - offered : null;
-        Integer marginPercent = marginEuros != null && project.getClientDailyRate() > 0 ?
-            Math.round(marginEuros * (float) PERCENT / project.getClientDailyRate()) : null;
-        String description = Objects.toString(project.getDescription(), "");
-        StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<mission>\n")
-            .append("Role: ").append(Objects.toString(project.getRole(), "")).append('\n')
-            .append("Stack: ").append(stack).append('\n')
-            .append("Through an ESN: ").append(project.getMiddleman() != null ? "yes, " + project.getMiddleman().getCompanyName() : "no").append('\n')
-            .append("Stage: ").append(project.getStatus()).append('\n')
-            .append("Rate offered: ").append(rate(offered)).append('\n')
-            .append("Rate the freelancer asked: ").append(rate(project.getAskedDailyRate())).append('\n')
-            .append("Rate the client pays the ESN: ").append(rate(project.getClientDailyRate())).append('\n')
-            .append("Duration: ").append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
-            .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n")
-            .append("Target daily rate: ").append(user == null ? "not set" : rate(user.getTargetDailyRate())).append('\n');
-        if (marginPercent != null) {
-            context.append("The ESN's margin: ").append(marginEuros).append(" EUR a day, ").append(marginPercent).append(" % of the client rate.\n");
-        }
-        if (median != null) {
-            context.append("Market: the median daily rate of open offers naming ").append(median.skill()).append(" first is ")
-                .append(median.median()).append(" EUR over ").append(median.offers()).append(" offers.\n");
-        }
-        Answer answer = ai.structured(userId, AiFeature.NEGOTIATION, SYSTEM, context.toString(), Answer.class, MAX_TOKENS,
+        Asked read = transactions.read(() -> {
+            Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+            Freelance freelance = project.getFreelance();
+            User user = freelance == null ? null : users.findByEmail(freelance.getEmail()).orElse(null);
+            String stack = Objects.toString(project.getTechStack(), "");
+            String mainSkill = stack.split("[,;/]")[0].strip();
+            OfferRateMarketDto median = mainSkill.isEmpty() ? null : market.compare(1, 1, null, mainSkill);
+            Integer offered = project.getOfferedDailyRate() != null ? project.getOfferedDailyRate() : project.getDailyRate();
+            Integer marginEuros = offered != null && project.getClientDailyRate() != null ? project.getClientDailyRate() - offered : null;
+            Integer marginPercent = marginEuros != null && project.getClientDailyRate() > 0 ?
+                Math.round(marginEuros * (float) PERCENT / project.getClientDailyRate()) : null;
+            String description = Objects.toString(project.getDescription(), "");
+            StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<mission>\n")
+                .append("Role: ").append(Objects.toString(project.getRole(), "")).append('\n')
+                .append("Stack: ").append(stack).append('\n')
+                .append("Through an ESN: ").append(project.getMiddleman() != null ? "yes, " + project.getMiddleman().getCompanyName() : "no").append('\n')
+                .append("Stage: ").append(project.getStatus()).append('\n')
+                .append("Rate offered: ").append(rate(offered)).append('\n')
+                .append("Rate the freelancer asked: ").append(rate(project.getAskedDailyRate())).append('\n')
+                .append("Rate the client pays the ESN: ").append(rate(project.getClientDailyRate())).append('\n')
+                .append("Duration: ").append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
+                .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n")
+                .append("Target daily rate: ").append(user == null ? "not set" : rate(user.getTargetDailyRate())).append('\n');
+            if (marginPercent != null) {
+                context.append("The ESN's margin: ").append(marginEuros).append(" EUR a day, ").append(marginPercent).append(" % of the client rate.\n");
+            }
+            if (median != null) {
+                context.append("Market: the median daily rate of open offers naming ").append(median.skill()).append(" first is ")
+                    .append(median.median()).append(" EUR over ").append(median.offers()).append(" offers.\n");
+            }
+            return new Asked(context.toString(), marginEuros, marginPercent, median == null ? 0 : median.median());
+        });
+        Answer answer = ai.structured(userId, AiFeature.NEGOTIATION, SYSTEM, read.context(), Answer.class, MAX_TOKENS,
             OutputConfig.Effort.MEDIUM);
         int counter = Math.max(0, answer.counterOffer());
         // Walking away above the counter-offer would make no sense: it is kept at most at it.
         int walkAway = counter > 0 ? Math.min(Math.max(0, answer.walkAway()), counter) : Math.max(0, answer.walkAway());
         return new Preparation(counter, walkAway, Objects.toString(answer.strategy(), "").strip(),
             answer.arguments().stream().filter(argument -> !argument.isBlank()).map(String::strip).limit(ARGUMENTS_MAX).toList(),
-            marginEuros, marginPercent, median == null ? 0 : median.median());
+            read.marginEuros(), read.marginPercent(), read.median());
     }
 
     private static String rate(Integer rate) {

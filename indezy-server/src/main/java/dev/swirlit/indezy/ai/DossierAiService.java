@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.dto.DossierDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
@@ -16,7 +17,6 @@ import dev.swirlit.indezy.util.SkillNames;
 import dev.swirlit.indezy.util.TextFolding;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -51,6 +51,7 @@ public class DossierAiService {
         language asked, in the third person or without a subject as French dossiers do, plainly, without superlatives.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ProjectRepository projects;
     private final JobOfferRepository offers;
     private final DossierService dossiers;
@@ -103,53 +104,45 @@ public class DossierAiService {
         @JsonPropertyDescription("Its description rewritten, at most 500 characters, from its own facts only") String description) {
     }
 
-    @Transactional(readOnly = true)
     public ActivityReportService.PdfFile pdf(Long userId, Long freelanceId, Long projectId, DossierLayout layout, DocumentLanguage language) {
-        Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        return pdf(userId, freelanceId, Target.of(project), layout, language);
+        Target target = transactions.read(() -> Target.of(projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"))));
+        return pdf(userId, freelanceId, target, layout, language);
     }
 
     /** Tailored to an offer of the feed, without adding it to the pipeline. */
-    @Transactional(readOnly = true)
     public ActivityReportService.PdfFile offerPdf(Long userId, Long freelanceId, Long offerId, DossierLayout layout, DocumentLanguage language) {
-        JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
-        return pdf(userId, freelanceId, Target.of(offer), layout, language);
+        Target target = transactions.read(() -> Target.of(offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"))));
+        return pdf(userId, freelanceId, target, layout, language);
     }
 
     /** Tailored to a job posting pasted as text or read from its PDF; nothing is kept. */
-    @Transactional(readOnly = true)
     public ActivityReportService.PdfFile postingPdf(Long userId, Long freelanceId, String text, DossierLayout layout, DocumentLanguage language) {
         return pdf(userId, freelanceId, Target.posting(text), layout, language);
     }
 
     /** Tailored to an opportunity, block by block before and after, to review before downloading it. */
-    @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite reviewProject(Long userId, Long freelanceId, Long projectId, DocumentLanguage language) {
         return reviewProject(userId, freelanceId, projectId, language, false);
     }
 
     /** As above, the kept CV file's details brought in when {@code fromFile}. */
-    @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite reviewProject(Long userId, Long freelanceId, Long projectId, DocumentLanguage language, boolean fromFile) {
-        Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        return review(userId, freelanceId, Target.of(project), language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
+        Target target = transactions.read(() -> Target.of(projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"))));
+        return review(userId, freelanceId, target, language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }
 
     /** Tailored to a feed offer, block by block, the offer left out of the pipeline. */
-    @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite reviewOffer(Long userId, Long freelanceId, Long offerId, DocumentLanguage language) {
         return reviewOffer(userId, freelanceId, offerId, language, false);
     }
 
     /** As above, the kept CV file's details brought in when {@code fromFile}. */
-    @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite reviewOffer(Long userId, Long freelanceId, Long offerId, DocumentLanguage language, boolean fromFile) {
-        JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
-        return review(userId, freelanceId, Target.of(offer), language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
+        Target target = transactions.read(() -> Target.of(offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"))));
+        return review(userId, freelanceId, target, language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }
 
     /** Tailored to a pasted posting, block by block, the kept CV file's details brought in when {@code fromFile}; nothing is kept. */
-    @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite reviewPosting(Long userId, Long freelanceId, String text, DocumentLanguage language, boolean fromFile) {
         return review(userId, freelanceId, Target.posting(text), language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }

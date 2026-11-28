@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Freelance;
@@ -10,7 +11,6 @@ import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
@@ -87,6 +87,7 @@ public class MessageAiService {
     }
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ProjectRepository projects;
 
     /** A message drafted: its subject line, for an email, and its text. */
@@ -104,8 +105,13 @@ public class MessageAiService {
         };
     }
 
-    @Transactional(readOnly = true)
     public Draft draft(Long userId, Long projectId, Kind kind, DocumentLanguage language, String notes) {
+        String context = transactions.read(() -> draftContext(projectId, kind, language, notes));
+        Draft draft = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, context, Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW);
+        return new Draft(Objects.toString(draft.subject(), "").strip(), Objects.toString(draft.body(), "").strip());
+    }
+
+    private String draftContext(Long projectId, Kind kind, DocumentLanguage language, String notes) {
         Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         Freelance freelance = project.getFreelance();
         String description = Objects.toString(project.getDescription(), "");
@@ -122,7 +128,6 @@ public class MessageAiService {
         if (notes != null && !notes.isBlank()) {
             context.append("<what to say>\n").append(notes.strip(), 0, Math.min(notes.strip().length(), NOTES_MAX)).append("\n</what to say>\n");
         }
-        Draft draft = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, context.toString(), Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW);
-        return new Draft(Objects.toString(draft.subject(), "").strip(), Objects.toString(draft.body(), "").strip());
+        return context.toString();
     }
 }

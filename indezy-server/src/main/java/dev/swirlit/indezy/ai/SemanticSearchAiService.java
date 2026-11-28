@@ -2,12 +2,12 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -39,6 +39,7 @@ public class SemanticSearchAiService {
         Answer only ids from the list; none when nothing fits.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ProjectRepository projects;
     private final ProjectNoteRepository notes;
 
@@ -59,32 +60,40 @@ public class SemanticSearchAiService {
     public record Hit(String kind, Long projectId, Long noteId, String title, String excerpt, String why) {
     }
 
-    @Transactional(readOnly = true)
+    private record Asked(String text, Map<String, Hit> records) {
+    }
+
     public List<Hit> search(Long userId, Long freelanceId, String query) {
-        Map<String, Hit> records = new LinkedHashMap<>();
-        StringBuilder list = new StringBuilder();
-        projects.findByFreelanceId(freelanceId).stream()
-            .sorted(Comparator.comparing(Project::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-            .limit(OPPORTUNITIES_MAX).forEach(project -> {
-                String id = "O" + project.getId();
-                String title = title(project);
-                String text = shorten(Stream.of(project.getTechStack(), project.getDescription(), project.getNotes(), project.getEndReason())
-                    .filter(part -> part != null && !part.isBlank()).collect(Collectors.joining(" · ")));
-                records.put(id, new Hit("OPPORTUNITY", project.getId(), null, title, text, null));
-                list.append(id).append(" | ").append(title).append(" | ").append(project.getStatus()).append(" | ").append(text).append('\n');
+        Asked read = transactions.read(() -> {
+            Map<String, Hit> records = new LinkedHashMap<>();
+            StringBuilder list = new StringBuilder();
+            projects.findByFreelanceId(freelanceId).stream()
+                .sorted(Comparator.comparing(Project::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(OPPORTUNITIES_MAX).forEach(project -> {
+                    String id = "O" + project.getId();
+                    String title = title(project);
+                    String text = shorten(Stream.of(project.getTechStack(), project.getDescription(), project.getNotes(), project.getEndReason())
+                        .filter(part -> part != null && !part.isBlank()).collect(Collectors.joining(" · ")));
+                    records.put(id, new Hit("OPPORTUNITY", project.getId(), null, title, text, null));
+                    list.append(id).append(" | ").append(title).append(" | ").append(project.getStatus()).append(" | ").append(text).append('\n');
+                });
+            notes.findByFreelanceId(freelanceId).stream().limit(NOTES_MAX).forEach(note -> {
+                String id = "N" + note.getId();
+                String text = shorten(note.getContent());
+                records.put(id, new Hit("NOTE", note.getProject().getId(), note.getId(), title(note.getProject()), text, null));
+                list.append(id).append(" | on ").append(title(note.getProject())).append(" | ").append(text).append('\n');
             });
-        notes.findByFreelanceId(freelanceId).stream().limit(NOTES_MAX).forEach(note -> {
-            String id = "N" + note.getId();
-            String text = shorten(note.getContent());
-            records.put(id, new Hit("NOTE", note.getProject().getId(), note.getId(), title(note.getProject()), text, null));
-            list.append(id).append(" | on ").append(title(note.getProject())).append(" | ").append(text).append('\n');
+            if (records.isEmpty()) {
+                return null;
+            }
+            String text = "<question>\n" + query.strip() + "\n</question>\n<records>\n" + list + "</records>";
+            return new Asked(text, records);
         });
-        if (records.isEmpty()) {
+        if (read == null) {
             return List.of();
         }
-        String text = "<question>\n" + query.strip() + "\n</question>\n<records>\n" + list + "</records>";
-        Reading reading = ai.structured(userId, AiFeature.SEARCH, SYSTEM, text, Reading.class, MAX_TOKENS, OutputConfig.Effort.LOW);
-        return hits(reading, records);
+        Reading reading = ai.structured(userId, AiFeature.SEARCH, SYSTEM, read.text(), Reading.class, MAX_TOKENS, OutputConfig.Effort.LOW);
+        return hits(reading, read.records());
     }
 
     /** The records the AI found, those it was given only, once each, ten at most. */

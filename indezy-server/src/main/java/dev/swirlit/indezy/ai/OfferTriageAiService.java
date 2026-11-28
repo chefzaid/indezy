@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.OfferVerdict;
@@ -54,6 +55,7 @@ public class OfferTriageAiService {
         language asked.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final JobOfferRepository offers;
     private final OfferVerdictRepository verdicts;
     private final UserRepository users;
@@ -85,27 +87,37 @@ public class OfferTriageAiService {
     }
 
     /** Triages the offer for the workspace's profile, replacing any verdict kept. */
-    @Transactional
+    private record Asked(String context) {
+    }
+
     public Verdict triage(Long userId, Long freelanceId, Long offerId, DocumentLanguage language) {
-        JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
-        User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        String description = Objects.toString(offer.getDescription(), "");
-        String context = "Answer in " + (language == DocumentLanguage.EN ? "English" : "French") + ". Today is " +
-            LocalDate.now(clock.withZone(PARIS)) + ".\n<offer>\n" +
-            "Title: " + Objects.toString(offer.getTitle(), "") + '\n' +
-            "Company: " + Objects.toString(offer.getCompany(), "") + '\n' +
-            "Rate: " + range(offer.getRateMin(), offer.getRateMax()) + '\n' +
-            "Place: " + Objects.toString(offer.getCity(), "") + ' ' + Objects.toString(offer.getPostalCode(), "") + '\n' +
-            "Work mode: " + Objects.toString(offer.getWorkMode(), "unknown") +
-            (offer.getRemoteDaysPerWeek() == null ? "" : ", " + offer.getRemoteDaysPerWeek() + " remote days a week") + '\n' +
-            "Start: " + Objects.toString(offer.getStartDate(), "unknown") + ", duration: " +
-            (offer.getDurationMonths() == null ? "unknown" : offer.getDurationMonths() + " months") + '\n' +
-            "Skills: " + String.join(", ", offer.getSkills()) + '\n' +
-            "Description: " + description.substring(0, Math.min(description.length(), DESCRIPTION_MAX)) + "\n</offer>\n<profile>\n" +
-            "Skills: " + String.join(", ", user.getSkills()) + '\n' +
-            "Target daily rate: " + (user.getTargetDailyRate() == null ? "not set" : user.getTargetDailyRate() + " EUR") + '\n' +
-            "Lives in: " + Objects.toString(user.getCity(), "") + "\n</profile>";
-        Triage triage = ai.structured(userId, AiFeature.TRIAGE, SYSTEM, context, Triage.class, MAX_TOKENS, OutputConfig.Effort.LOW);
+        Asked read = transactions.read(() -> {
+            JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
+            User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            String description = Objects.toString(offer.getDescription(), "");
+            String context = "Answer in " + (language == DocumentLanguage.EN ? "English" : "French") + ". Today is " +
+                LocalDate.now(clock.withZone(PARIS)) + ".\n<offer>\n" +
+                "Title: " + Objects.toString(offer.getTitle(), "") + '\n' +
+                "Company: " + Objects.toString(offer.getCompany(), "") + '\n' +
+                "Rate: " + range(offer.getRateMin(), offer.getRateMax()) + '\n' +
+                "Place: " + Objects.toString(offer.getCity(), "") + ' ' + Objects.toString(offer.getPostalCode(), "") + '\n' +
+                "Work mode: " + Objects.toString(offer.getWorkMode(), "unknown") +
+                (offer.getRemoteDaysPerWeek() == null ? "" : ", " + offer.getRemoteDaysPerWeek() + " remote days a week") + '\n' +
+                "Start: " + Objects.toString(offer.getStartDate(), "unknown") + ", duration: " +
+                (offer.getDurationMonths() == null ? "unknown" : offer.getDurationMonths() + " months") + '\n' +
+                "Skills: " + String.join(", ", offer.getSkills()) + '\n' +
+                "Description: " + description.substring(0, Math.min(description.length(), DESCRIPTION_MAX)) + "\n</offer>\n<profile>\n" +
+                "Skills: " + String.join(", ", user.getSkills()) + '\n' +
+                "Target daily rate: " + (user.getTargetDailyRate() == null ? "not set" : user.getTargetDailyRate() + " EUR") + '\n' +
+                "Lives in: " + Objects.toString(user.getCity(), "") + "\n</profile>";
+            return new Asked(context);
+        });
+        Triage triage = ai.structured(userId, AiFeature.TRIAGE, SYSTEM, read.context(), Triage.class, MAX_TOKENS, OutputConfig.Effort.LOW);
+        return transactions.write(() -> keep(freelanceId, offerId, triage));
+    }
+
+    /** Keeps the verdict, in a short transaction of its own once the AI answered. */
+    private Verdict keep(Long freelanceId, Long offerId, Triage triage) {
         OfferVerdict verdict = verdicts.findByFreelanceIdAndOfferId(freelanceId, offerId).orElseGet(OfferVerdict::new);
         verdict.setFreelanceId(freelanceId);
         verdict.setOfferId(offerId);

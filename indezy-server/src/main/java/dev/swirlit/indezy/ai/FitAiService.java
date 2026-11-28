@@ -2,6 +2,7 @@ package dev.swirlit.indezy.ai;
 
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Freelance;
@@ -14,7 +15,6 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -43,6 +43,7 @@ public class FitAiService {
         sentences.""";
 
     private final AiService ai;
+    private final Transactions transactions;
     private final ProjectRepository projects;
     private final UserRepository users;
     private final OfferRateBenchmarkService market;
@@ -67,8 +68,15 @@ public class FitAiService {
         }
     }
 
-    @Transactional(readOnly = true)
     public Fit weigh(Long userId, Long projectId, DocumentLanguage language, String priorities) {
+        String context = transactions.read(() -> fitContext(projectId, language, priorities));
+        Fit fit = ai.structured(userId, AiFeature.FIT, SYSTEM, context, Fit.class, MAX_TOKENS, OutputConfig.Effort.MEDIUM);
+        return new Fit(Math.max(0, Math.min(SCORE_MAX, fit.score())), Objects.toString(fit.verdict(), "").strip(), first(fit.pros()),
+            first(fit.cons()), first(fit.softCriteria()), first(fit.questions()), Objects.toString(fit.rateAdvice(), "").strip(),
+            Math.max(0, fit.suggestedRate()));
+    }
+
+    private String fitContext(Long projectId, DocumentLanguage language, String priorities) {
         Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         Freelance freelance = project.getFreelance();
         User user = freelance == null ? null : users.findByEmail(freelance.getEmail()).orElse(null);
@@ -107,10 +115,7 @@ public class FitAiService {
             String kept = priorities.strip();
             context.append("<priorities>\n").append(kept, 0, Math.min(kept.length(), PRIORITIES_MAX)).append("\n</priorities>\n");
         }
-        Fit fit = ai.structured(userId, AiFeature.FIT, SYSTEM, context.toString(), Fit.class, MAX_TOKENS, OutputConfig.Effort.MEDIUM);
-        return new Fit(Math.max(0, Math.min(SCORE_MAX, fit.score())), Objects.toString(fit.verdict(), "").strip(), first(fit.pros()),
-            first(fit.cons()), first(fit.softCriteria()), first(fit.questions()), Objects.toString(fit.rateAdvice(), "").strip(),
-            Math.max(0, fit.suggestedRate()));
+        return context.toString();
     }
 
     private static List<String> first(List<String> items) {
