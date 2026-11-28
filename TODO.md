@@ -733,6 +733,7 @@ How to use Indezy, told on the public website rather than only in the repository
 
 ## Technical Improvements
 
+- [x] The logo on invoices and quotes was next (83.3%): a large logo drawn anew 600 pixels on its longest side, a small one kept at its size, an empty or too large file, one that is not a picture, taking the logo off the documents to come and reading it back had no unit test. `DocumentLogoServiceTest` covers them, 2026-11-28.
 - [x] The terms and conditions appended to quotes were the server's least covered service (79.5% of its lines): an empty or too large file, a file not a PDF, one that cannot be opened or asks for a password, more than 20 pages, malware, a name sent with its path, none or too long, taking the file off the quotes to come and reading it back had no unit test. `DocumentTermsServiceTest` covers them, 2026-11-28.
 - [x] An opportunity's page was next (87.0%): its AI dialogs had no test, the fit, the interview, the debrief (the opportunity and its steps read again once the next round was added), the negotiation and the message whose kind follows the stage (an application, a follow-up, a decline), nor that none opens before the opportunity is read. Tested 2026-11-28.
 - [x] A community's page was next (88.3%): its feed's next page or its members that cannot be read, a request answered, a moderator named, a post or a member removed, the community edited or deleted that cannot be saved, removals declined, and an empty post, a second one while posting or an empty name not sent had no test. Tested 2026-11-28.
