@@ -251,20 +251,26 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             "dossier", true, "language", "FR", "projectId", project), Map.class);
         call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Autre", "body", "Bonjour Zoé,",
             "dossier", true, "language", "FR", "projectId", project, "cvProfileId", backend), Map.class);
+        // A profile chosen that is not the workspace's (deleted since, or another's) gives way to the closest one.
+        long bobs = idOf(call(bob, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Bob", "headline", "Lead Bob"), Map.class));
+        call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Encore", "body", "Bonjour Zoé,",
+            "dossier", true, "language", "FR", "projectId", project, "cvProfileId", bobs), Map.class);
         ArgumentCaptor<Email> emails = ArgumentCaptor.forClass(Email.class);
-        verify(mailer, org.mockito.Mockito.times(2)).send(emails.capture());
+        verify(mailer, org.mockito.Mockito.times(3)).send(emails.capture());
         assertThat(pdfText(emails.getAllValues().get(0).attachments().getFirst().content())).contains("Lead Angular");
         assertThat(pdfText(emails.getAllValues().get(1).attachments().getFirst().content())).contains("Lead Kafka");
+        assertThat(pdfText(emails.getAllValues().get(2).attachments().getFirst().content())).contains("Lead Angular").doesNotContain("Lead Bob");
         // Which CV works best: each email kept with the profile it carried, then what came of it.
         assertThat(jdbcTemplate.queryForList("SELECT cv_profile_id FROM contact_interactions WHERE contact_id = ? ORDER BY id", Long.class, contact))
-            .containsExactly(jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class), backend);
+            .containsExactly(jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class), backend,
+                jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class));
         call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", java.time.LocalDate.now().toString(),
             "channel", "EMAIL", "direction", "INCOMING", "summary", "Intéressée"), Map.class);
         call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 650, "status", "WON", "clientId", client,
             "techStack", "Kafka"), Map.class);
         List<Map<String, Object>> results = call(alice, HttpMethod.GET, "/users/cv-profiles/results?months=12", null, List.class).getBody();
         assertThat(results).extracting(result -> result.get("name") + " " + result.get("sent") + " " + result.get("answered") + " " +
-            result.get("opportunities") + " " + result.get("won") + " " + result.get("enough")).containsExactlyInAnyOrder("Front 1 1 1 1 false",
+            result.get("opportunities") + " " + result.get("won") + " " + result.get("enough")).containsExactlyInAnyOrder("Front 2 1 1 1 false",
             "Backend 1 1 1 1 false");
         assertThat(call(bob, HttpMethod.GET, "/users/cv-profiles/results", null, List.class).getBody()).isEmpty();
         assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/results?months=40", null, String.class).getStatusCode().is4xxClientError()).isTrue();
@@ -340,6 +346,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             assertThat(call(alice, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + sam + "&contactIds=" + ana, null, List.class).getBody())
                 .extracting(target -> ((Map<String, Object>) target).get("contactId") + " " + ((Map<String, Object>) target).get("id"))
                 .containsExactlyInAnyOrder(sam + " " + backend, ana + " " + data);
+            assertThat(call(alice, HttpMethod.GET, "/contacts/" + ana + "/emails/cv-profile", null, Map.class).getBody()).containsEntry("name", "Data");
         } finally {
             offers.deleteAll(saved);
         }

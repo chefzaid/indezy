@@ -434,20 +434,15 @@ public class ContactEmailService {
 
     private Attached attached(Long userId, Long freelanceId, Contact contact, Long projectId, Long cvProfileId, DocumentLanguage language) {
         Set<String> asked = askedFor(contact, projectId);
-        Long chosen = cvProfileId;
+        // A profile deleted since it was chosen, or not the workspace's, gives way to the closest one. Asked beforehand: a
+        // ResourceNotFoundException thrown inside the profiles' transaction would mark this one rollback-only, the email
+        // gone out but neither recorded nor answered.
+        Long chosen = cvProfileId != null && cvProfiles != null && cvProfiles.exists(freelanceId, cvProfileId) ? cvProfileId : null;
         if (chosen == null && cvProfiles != null) {
             chosen = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
         }
-        if (chosen != null && cvProfiles != null) {
-            try {
-                return new Attached(cvProfiles.file(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen);
-            } catch (ResourceNotFoundException e) {
-                // Deleted since it was chosen, or not the workspace's: the closest one goes instead.
-                Long closest = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
-                if (closest != null) {
-                    return new Attached(cvProfiles.file(userId, freelanceId, closest, DossierLayout.NAMED, language, DossierFormat.PDF), closest);
-                }
-            }
+        if (chosen != null) {
+            return new Attached(cvProfiles.file(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen);
         }
         return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED), asked), language), null);
     }

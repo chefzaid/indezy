@@ -281,6 +281,12 @@ public class CvProfileService {
                 .toList());
     }
 
+    /** Whether the workspace has this profile: asked before drawing one chosen earlier, which may have been deleted since. */
+    @Transactional(readOnly = true)
+    public boolean exists(Long freelanceId, Long id) {
+        return profiles.findByIdAndFreelanceId(id, freelanceId).isPresent();
+    }
+
     /** The profile's dossier, a PDF or a Word document, in the profile's language unless another is asked. */
     @Transactional(readOnly = true)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long id, DossierLayout layout, DocumentLanguage language,
