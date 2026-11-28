@@ -310,6 +310,32 @@ public class ContactEmailService {
         return counts;
     }
 
+    /** As {@link #asked(Contact)} for each contact, by contact id, the offers read in one query for them all. */
+    private Map<Long, Set<String>> askedEach(List<Contact> each) {
+        Map<Long, String> keyOf = new HashMap<>();
+        each.forEach(contact -> {
+            String key = contact.getClient() == null ? null : JobOffer.companyKeyOf(contact.getClient().getCompanyName());
+            if (key != null) {
+                keyOf.put(contact.getId(), key);
+            }
+        });
+        Map<String, Set<String>> byKey = new HashMap<>();
+        if (offers != null && !keyOf.isEmpty()) {
+            for (Object[] row : offers.findPublishersSkills(new HashSet<>(keyOf.values()), clock.instant().minus(Duration.ofDays(POSTINGS_DAYS)))) {
+                if (row[2] instanceof String skill) {
+                    byKey.computeIfAbsent((String) row[1], ignored -> new HashSet<>()).add(SkillNames.key(SkillNames.canonical(skill)));
+                }
+            }
+        }
+        Map<Long, Set<String>> asked = new HashMap<>();
+        each.forEach(contact -> {
+            Set<String> skills = new HashSet<>(byKey.getOrDefault(keyOf.get(contact.getId()), Set.of()));
+            skills.remove("");
+            asked.put(contact.getId(), skills);
+        });
+        return asked;
+    }
+
     /** The skill keys the contact's company asked for in the offers it published in the last {@value #POSTINGS_DAYS} days. */
     private Set<String> asked(Contact contact) {
         String key = contact.getClient() == null ? null : JobOffer.companyKeyOf(contact.getClient().getCompanyName());
@@ -450,12 +476,13 @@ public class ContactEmailService {
      */
     @Transactional(readOnly = true)
     public java.util.Map<Long, CvProfileDtos.Profile> cvProfilesFor(Long userId, Long freelanceId, List<Long> contactIds) {
-        List<Contact> found = contacts.findAllById(contactIds).stream().filter(contact -> contact.getFreelance().getId().equals(freelanceId)).toList();
+        List<Contact> found = contacts.findWithClientByIdInAndFreelanceId(contactIds, freelanceId);
         java.util.Map<Long, CvProfileDtos.Profile> byContact = new java.util.LinkedHashMap<>();
         if (cvProfiles == null || found.isEmpty()) {
             return byContact;
         }
-        List<Optional<CvProfileDtos.Profile>> closest = cvProfiles.closest(userId, freelanceId, found.stream().map(contact -> askedFor(contact, null)).toList());
+        Map<Long, Set<String>> asked = askedEach(found);
+        List<Optional<CvProfileDtos.Profile>> closest = cvProfiles.closest(userId, freelanceId, found.stream().map(contact -> asked.get(contact.getId())).toList());
         for (int index = 0; index < found.size(); index++) {
             Long contactId = found.get(index).getId();
             closest.get(index).ifPresent(profile -> byContact.put(contactId, profile));

@@ -18,6 +18,10 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
 
     List<Contact> findByClientId(Long clientId);
 
+    /** The workspace's contacts among those ids, with their company read in the same query. */
+    @Query("SELECT c FROM Contact c JOIN FETCH c.client WHERE c.id IN :ids AND c.freelance.id = :freelanceId")
+    List<Contact> findWithClientByIdInAndFreelanceId(@Param("ids") java.util.Collection<Long> ids, @Param("freelanceId") Long freelanceId);
+
     boolean existsByEmailAndFreelanceId(String email, Long freelanceId);
 
     /** Owner workspace of the contact, used by access checks without loading the entity graph. */

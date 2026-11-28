@@ -310,8 +310,8 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             "clientId", hiring), Map.class));
         long noe = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Noé", "lastName", "Refuse", "email", "noe@nouvelle.example",
             "clientId", hiring, "doNotContact", true), Map.class));
-        call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Ana", "lastName", "Python", "email", "ana@python.example",
-            "clientId", other), Map.class);
+        long ana = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Ana", "lastName", "Python", "email", "ana@python.example",
+            "clientId", other), Map.class));
         java.time.Instant now = java.time.Instant.now();
         List<JobOffer> saved = offers.saveAll(List.of(offer("NOUVELLE-esn", List.of("Java"), now.minus(java.time.Duration.ofDays(3))),
             offer("Nouvelle ESN", List.of("Kafka", "Java"), now.minus(java.time.Duration.ofDays(20))),
@@ -331,6 +331,15 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             assertThat(call(alice, HttpMethod.GET, "/contacts/emails/availability-recipients", null, List.class).getBody())
                 .extracting(recipient -> ((Map<String, Object>) recipient).get("name")).containsExactly("Noé Refuse", "Sam Recrute", "Ana Python");
             assertThat(sam).isPositive();
+
+            // Each target's closest CV profile, from what its company posted lately, all read at once.
+            profile.put("skills", List.of("Java", "Kafka", "Python"));
+            call(alice, HttpMethod.PUT, "/users/profile", profile, Map.class);
+            long backend = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "skills", List.of("Java", "Kafka")), Map.class));
+            long data = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Data", "skills", List.of("Python")), Map.class));
+            assertThat(call(alice, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + sam + "&contactIds=" + ana, null, List.class).getBody())
+                .extracting(target -> ((Map<String, Object>) target).get("contactId") + " " + ((Map<String, Object>) target).get("id"))
+                .containsExactlyInAnyOrder(sam + " " + backend, ana + " " + data);
         } finally {
             offers.deleteAll(saved);
         }
