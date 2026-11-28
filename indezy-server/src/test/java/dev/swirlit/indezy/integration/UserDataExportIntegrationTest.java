@@ -30,6 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 class UserDataExportIntegrationTest {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private dev.swirlit.indezy.service.FeatureFlagService flags;
+
+
     @LocalServerPort
     private int port;
 
@@ -53,7 +57,26 @@ class UserDataExportIntegrationTest {
         assertThat(call(alice, HttpMethod.POST, "/seasons", Map.of("name", "Autumn 2026", "startDate", "2026-09-01"),
             String.class).getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
+        call(alice, HttpMethod.POST, "/interview-steps", Map.of("projectId", project, "title", "Entretien technique", "status", "PLANNED",
+            "date", "2026-12-10T10:00:00", "notes", "Questions Kafka"), Map.class);
+        call(alice, HttpMethod.PUT, "/projects/" + project + "/referral", Map.of("referrer", "@leo_m", "direction", "I_PAY", "status", "PROMISED"),
+            Map.class);
+        flags.set(dev.swirlit.indezy.model.enums.FeatureFlag.SOCIAL_NETWORK, true);
+        call(alice, HttpMethod.PUT, "/network/membership", Map.of("handle", "alice_export", "fields", Map.of("photo", true, "headline", true,
+            "stack", true, "location", true, "availability", true, "languages", true, "remote", false)), Map.class);
+        call(alice, HttpMethod.POST, "/network/drafts", Map.of("text", "Brouillon sur Kafka"), Map.class);
+
         Map<String, Object> export = exportOf(alice);
+        // Every key the export is said to carry a table under is there (the kept CV only once one is kept).
+        assertThat(export.keySet()).containsAll(UserDataExportTablesTest.EXPORTED.values().stream().filter(key -> !key.equals("cv")).toList());
+        // The interview steps, the co-optations and the network's drafts, which the export once left out.
+        assertThat((List<Map<String, Object>>) export.get("interviewSteps")).singleElement()
+            .satisfies(step -> assertThat(step).containsEntry("title", "Entretien technique").containsEntry("notes", "Questions Kafka"));
+        assertThat((List<Map<String, Object>>) export.get("projectReferrals")).singleElement()
+            .satisfies(referral -> assertThat((Map<String, Object>) referral.get("referral")).containsEntry("referrer", "@leo_m"));
+        assertThat((List<Map<String, Object>>) export.get("networkDrafts")).singleElement()
+            .satisfies(draft -> assertThat(draft).containsEntry("text", "Brouillon sur Kafka"));
+        assertThat((List<Object>) export.get("networkReviews")).isEmpty();
         assertThat((List<Map<String, Object>>) export.get("projectNotes")).singleElement()
             .satisfies(note -> assertThat(note).containsEntry("content", "Called Léa about the rate")
                 .containsEntry("projectId", (int) project));

@@ -61,6 +61,10 @@ public class UserDataExportService {
     private final CareerService careerService;
     private final ProfileCvService profileCvService;
     private final CvProfileService cvProfileService;
+    private final InterviewStepService interviewStepService;
+    private final ProjectReferralService projectReferralService;
+    private final NetworkReviewService networkReviewService;
+    private final NetworkDraftService networkDraftService;
     private final CvVersionService cvVersionService;
     private final TestimonialService testimonialService;
     private final BookingService bookingService;
@@ -79,6 +83,8 @@ public class UserDataExportService {
         export.put("networkPosts", networkPostService.export(userId));
         export.put("networkActivity", networkPostService.activity(userId));
         export.put("networkMessagesSent", networkConversationService.export(userId));
+        export.put("networkReviews", networkReviewService.export(userId));
+        export.put("networkDrafts", networkDraftService.export(userId));
         // Employment status, notice period, reversion and tax rates: the workspace's own record.
         export.put("freelance", freelanceService.findById(freelanceId));
         export.put("billing", billingIdentityService.get(freelanceId));
@@ -87,6 +93,8 @@ public class UserDataExportService {
         export.put("expenses", expenseService.list(freelanceId, null));
         export.put("projects", projectService.findByFreelanceId(freelanceId));
         export.put("projectNotes", projectNoteService.export(freelanceId));
+        export.put("interviewSteps", interviewStepService.findByFreelanceIdAndStatus(freelanceId, null));
+        export.put("projectReferrals", projectReferralService.summary(freelanceId).referrals());
         export.put("aiConversations", chatAiService.export(freelanceId));
         export.put("seasons", seasonService.findByFreelanceId(freelanceId));
         export.put("clients", clientService.findByFreelanceId(freelanceId));

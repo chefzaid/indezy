@@ -235,4 +235,16 @@ public class NetworkReviewService {
             review.getRateRating(), review.getText(),
             review.getHeldReasons() == null ? List.of() : Stream.of(review.getHeldReasons().split(",")).toList(), review.getUpdatedAt());
     }
+
+    /** A review the member wrote, for the account's data export. */
+    public record Exported(String companyName, dev.swirlit.indezy.model.enums.NetworkReviewKind kind, Integer paymentRating, Integer processRating,
+                           Integer rateRating, String text, dev.swirlit.indezy.model.enums.NetworkReviewStatus status, java.time.LocalDateTime createdAt) {
+    }
+
+    /** The reviews the member wrote, whatever became of them, for the account's data export. */
+    @Transactional(readOnly = true)
+    public List<Exported> export(Long userId) {
+        return reviews.findByAuthorId(userId).stream().map(review -> new Exported(review.getCompanyName(), review.getKind(), review.getPaymentRating(),
+            review.getProcessRating(), review.getRateRating(), review.getText(), review.getStatus(), review.getCreatedAt())).toList();
+    }
 }

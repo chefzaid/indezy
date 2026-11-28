@@ -44,6 +44,12 @@ public class NetworkDraftService {
     @Value("${indezy.network.drafts-publishing:true}")
     private boolean publishing = true;
 
+    /** The account's drafts, for its data export: whether or not it is still in the network. */
+    @Transactional(readOnly = true)
+    public List<NetworkDtos.Draft> export(Long userId) {
+        return drafts.findByAuthorIdOrderByCreatedAtDescIdDesc(userId).stream().map(NetworkDraftService::toDto).toList();
+    }
+
     /** The member's drafts, the scheduled ones first by their time, then the others, the latest written first. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.Draft> list(Long userId) {

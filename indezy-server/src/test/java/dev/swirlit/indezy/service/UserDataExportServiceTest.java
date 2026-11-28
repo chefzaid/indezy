@@ -171,6 +171,18 @@ class UserDataExportServiceTest {
     @Mock
     private SupportService supportService;
 
+    @Mock
+    private InterviewStepService interviewStepService;
+
+    @Mock
+    private ProjectReferralService projectReferralService;
+
+    @Mock
+    private NetworkReviewService networkReviewService;
+
+    @Mock
+    private NetworkDraftService networkDraftService;
+
     // As Spring Boot builds it, with no spring.jackson settings.
     @Spy
     private JsonMapper jsonMapper = JsonMapper.builder().build();
@@ -192,6 +204,8 @@ class UserDataExportServiceTest {
         freelance.setNoticePeriodInDays(30);
         freelance.setReversionRate(0.55);
         when(freelanceService.findById(5L)).thenReturn(freelance);
+        when(projectReferralService.summary(5L)).thenReturn(new dev.swirlit.indezy.dto.ProjectReferralDtos.Summary(List.of(),
+            java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO));
         when(publicProfileService.settings(1L)).thenReturn(new PublicProfileSettingsDto(true, "alice-martin"));
         when(projectNoteService.export(5L)).thenReturn(List.of(new ProjectNoteDto(9L, 7L, "Called Léa about the rate",
             LocalDateTime.of(2026, 10, 21, 9, 30))));
