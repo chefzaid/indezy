@@ -10,7 +10,7 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
     selector: 'app-not-found',
     imports: [MatButtonModule, MatCardModule, MatIconModule, RouterModule, TranslateModule, LogoComponent],
     template: `
-    <div class="not-found-container">
+    <main class="not-found-container">
       <div class="error-container">
         <mat-card class="error-card">
           <mat-card-content>
@@ -22,7 +22,7 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
                 <mat-icon>search_off</mat-icon>
               </div>
               <div class="error-text">
-                <h2 class="error-title">{{ 'errors.notFoundTitle' | translate }}</h2>
+                <h1 class="error-title">{{ 'errors.notFoundTitle' | translate }}</h1>
                 <p class="error-message">{{ 'errors.notFoundMessage' | translate }}</p>
               </div>
               <div class="error-actions">
@@ -35,7 +35,7 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
           </mat-card-content>
         </mat-card>
       </div>
-    </div>
+    </main>
   `,
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./not-found.component.scss']

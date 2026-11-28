@@ -104,3 +104,14 @@ test('meets WCAG 2.1 AA on the legal pages', async ({ page }) => {
     expect(await violations(page), path).toEqual([]);
   }
 });
+
+test('meets WCAG 2.1 AA on the page not found, in both themes and at phone width', async ({ page }) => {
+  for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/no-such-page');
+    await settled(page);
+    await expect(page.locator('h1').first()).toBeVisible();
+    expect(await violations(page), `not found (${scheme}, ${width}px)`).toEqual([]);
+  }
+});
