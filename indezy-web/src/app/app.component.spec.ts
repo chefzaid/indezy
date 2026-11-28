@@ -16,7 +16,11 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { UserManagementService } from './services/user-management/user-management.service';
 import { OfferAlertsService } from './services/offer/offer-alerts.service';
 import { CapabilitiesService, DEFAULT_CAPABILITIES } from './services/admin/capabilities.service';
-import { Capabilities } from './models';
+import { Capabilities, UserPreferences } from './models';
+import { Router, provideRouter } from '@angular/router';
+import { ThemeService } from './shared/theme/theme.service';
+import { HelpPanelService } from './components/help/help-panel.service';
+import { LANGUAGE_STORAGE_KEY } from './shared/locale/app-locale';
 
 describe('AppComponent', () => {
   let mockAuthService: jasmine.SpyObj<AuthService>;
@@ -108,7 +112,8 @@ describe('AppComponent offer alerts', () => {
     user$ = new BehaviorSubject<{ id: number; email: string; firstName: string; lastName: string } | null>(null);
     count$ = new BehaviorSubject(0);
     alerts = jasmine.createSpyObj('OfferAlertsService', ['start', 'stop', 'refresh'], { newOffers$: count$.asObservable() });
-    const auth = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'logout'], { currentUser$: user$.asObservable() });
+    const auth = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'logout', 'getToken'], { currentUser$: user$.asObservable() });
+    auth.getToken.and.returnValue(null);
     auth.isAuthenticated.and.callFake(() => user$.value !== null);
     await TestBed.configureTestingModule({
       imports: [AppComponent, RouterTestingModule, TranslateModule.forRoot()],
@@ -212,5 +217,105 @@ describe('AppComponent offer alerts', () => {
     component.isCompactLayout = false;
     expect(() => component.toggleMenu()).not.toThrow();
     localStorage.removeItem(AppComponent.MENU_COLLAPSED_KEY);
+  });
+});
+
+describe('AppComponent toolbar', () => {
+  let preferences: jasmine.SpyObj<UserManagementService>;
+  let theme: jasmine.SpyObj<ThemeService>;
+  let help: jasmine.SpyObj<HelpPanelService>;
+  let auth: jasmine.SpyObj<AuthService>;
+
+  beforeEach(async () => {
+    preferences = jasmine.createSpyObj('UserManagementService', ['getUserPreferences', 'updateUserPreferences', 'getNotificationSettings']);
+    preferences.getUserPreferences.and.returnValue(of({ theme: 'light', language: 'fr' } as unknown as UserPreferences));
+    preferences.updateUserPreferences.and.returnValue(of({} as UserPreferences));
+    theme = jasmine.createSpyObj('ThemeService', ['apply', 'isDark']);
+    help = jasmine.createSpyObj('HelpPanelService', ['openForPage']);
+    help.openForPage.and.resolveTo();
+    auth = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'logout', 'getToken'], { currentUser$: of(null) });
+    auth.getToken.and.returnValue(null);
+    await TestBed.configureTestingModule({
+      imports: [AppComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AuthService, useValue: auth },
+        { provide: UserManagementService, useValue: preferences },
+        { provide: ThemeService, useValue: theme },
+        { provide: HelpPanelService, useValue: help },
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    }).compileComponents();
+  });
+
+  it('flips the theme and saves it on the account, keeping it in this browser when saving fails', () => {
+    const component = TestBed.createComponent(AppComponent).componentInstance;
+    theme.isDark.and.returnValue(false);
+    component.toggleTheme();
+    expect(theme.apply).toHaveBeenCalledWith('dark');
+    expect(preferences.updateUserPreferences).toHaveBeenCalledWith(jasmine.objectContaining({ theme: 'dark', language: 'fr' }));
+
+    theme.isDark.and.returnValue(true);
+    preferences.updateUserPreferences.and.returnValue(throwError(() => new Error('offline')));
+    expect(() => component.toggleTheme()).not.toThrow();
+    expect(theme.apply).toHaveBeenCalledWith('light');
+
+    preferences.getUserPreferences.and.returnValue(throwError(() => new Error('offline')));
+    preferences.updateUserPreferences.calls.reset();
+    component.toggleTheme();
+    expect(theme.apply).toHaveBeenCalledTimes(3);
+    expect(preferences.updateUserPreferences).not.toHaveBeenCalled();
+  });
+
+  it('opens the help of the page in use, passes the keys on to the shortcuts and signs out', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    component.openHelp();
+    expect(help.openForPage).toHaveBeenCalledWith(globalThis.location.pathname);
+
+    const handle = spyOn(component.shortcuts, 'handle');
+    const key = new KeyboardEvent('keydown', { key: '?' });
+    document.dispatchEvent(key);
+    expect(handle).toHaveBeenCalledWith(key);
+
+    component.logout();
+    expect(auth.logout).toHaveBeenCalled();
+  });
+
+  it('reloads in another language only, remembering it', () => {
+    const component = TestBed.createComponent(AppComponent).componentInstance;
+    const reload = spyOn(component, 'reloadPage');
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    component.switchLanguage(component.currentLang);
+    expect(reload).not.toHaveBeenCalled();
+
+    const other = component.currentLang === 'fr' ? 'en' : 'fr';
+    component.switchLanguage(other);
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe(other);
+    expect(reload).toHaveBeenCalled();
+    if (saved === null) {
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    } else {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, saved);
+    }
+  });
+
+  it('knows the presentation page and the Messages page as the router goes there', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/en?from=menu');
+    expect(fixture.componentInstance.onHomePage()).toBeTrue();
+    expect(fixture.componentInstance.onMessagesPage()).toBeFalse();
+
+    await router.navigateByUrl('/network/messages/4');
+    expect(fixture.componentInstance.onHomePage()).toBeFalse();
+    expect(fixture.componentInstance.onMessagesPage()).toBeTrue();
+  });
+
+  it('unfolds the menu when this browser keeps nothing', () => {
+    spyOn(localStorage, 'getItem').and.throwError('blocked');
+    expect(TestBed.createComponent(AppComponent).componentInstance.menuCollapsed).toBeFalse();
   });
 });

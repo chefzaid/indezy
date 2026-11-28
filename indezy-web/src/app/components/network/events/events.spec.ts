@@ -241,6 +241,57 @@ describe('NetworkEventComponent', () => {
     const element: HTMLElement = create(throwError(() => new HttpErrorResponse({ status: 404 }))).nativeElement;
     expect(element.querySelector('[data-event-missing]')).not.toBeNull();
   });
+
+  it('says when the event cannot be read, and keeps the event as it was when a change or cancelling fails', () => {
+    const unread = create(throwError(() => new HttpErrorResponse({ status: 503 })));
+    expect(notifications.error).toHaveBeenCalledWith('network.events.loadError');
+    expect(unread.nativeElement.querySelector('[data-event-missing]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const details: NewMeetup = { title: 'Apéro', description: null, startsAt: '2026-12-03T18:30', endsAt: null, online: false,
+      place: 'Lyon', link: null, tags: [] };
+    meetups.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    component.editing = true;
+    component.save(details);
+    expect(notifications.error).toHaveBeenCalledWith('network.events.invalid');
+    expect(component.saving).toBeFalse();
+    expect(component.editing).toBeTrue();
+    meetups.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.save(details);
+    expect(notifications.error).toHaveBeenCalledWith('network.events.saveError');
+
+    confirm.confirm.and.returnValue(of(false));
+    component.cancel();
+    expect(meetups.cancel).not.toHaveBeenCalled();
+    confirm.confirm.and.returnValue(of(true));
+    meetups.cancel.and.returnValue(throwError(() => new Error('down')));
+    notifications.error.calls.reset();
+    component.cancel();
+    expect(notifications.error).toHaveBeenCalledWith('network.events.saveError');
+    expect(component.meetup?.cancelled).toBeFalsy();
+  });
+
+  it('follows an answer with who goes, keeping the list when it cannot be read, and downloads the event', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    meetups.attendees.and.returnValue(of({ going: [], interested: [organizer] }));
+    component.changed(meetup(4, { going: 0, interested: 1 }));
+    expect(component.meetup?.interested).toBe(1);
+    expect(component.attendees?.interested).toEqual([organizer]);
+    meetups.attendees.and.returnValue(throwError(() => new Error('down')));
+    component.changed(meetup(4, { going: 1 }));
+    expect(component.attendees?.interested).toEqual([organizer]);
+
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:event');
+    spyOn(URL, 'revokeObjectURL');
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    meetups.ics.and.returnValue(of(new Blob(['BEGIN:VCALENDAR'], { type: 'text/calendar' })));
+    component.addToCalendar();
+    expect(meetups.ics).toHaveBeenCalledWith(4);
+    expect(click).toHaveBeenCalled();
+  });
 });
 
 describe('NetworkMeetupsService', () => {
