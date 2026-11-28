@@ -23,10 +23,11 @@ import static org.mockito.Mockito.when;
 
 /**
  * A first sign-in through Keycloak in two tabs at once: both requests find no account (or no workspace) and create it,
- * the second breaking the unique email; tried once more, it signs in to the account the first created.
+ * the second breaking the unique email; tried once more, it signs in to the account the first created. A registration
+ * sent twice at once: the second is told the account exists.
  */
 @MockitoSpyBean(types = {UserRepository.class, FreelanceRepository.class})
-class KeycloakRaceIntegrationTest extends TwoAccountsIntegrationTest {
+class SignInRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     @MockitoBean
     private JwtDecoder keycloakJwtDecoder;
@@ -77,5 +78,16 @@ class KeycloakRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat((Map<String, Object>) again.getBody().get("user")).containsEntry("id", workspace);
         assertThat(freelances.findAll()).filteredOn(freelance -> email.equals(freelance.getEmail())).hasSize(1);
+    }
+
+    @Test
+    void tellsASecondRegistrationAtTheSameMomentThatTheAccountExists() {
+        String email = "twice-" + UUID.randomUUID() + "@example.org";
+        Map<String, Object> form = Map.of("firstName", "Léa", "lastName", "Martin", "email", email, "password", PASSWORD);
+        assertThat(post("/auth/register", form).getStatusCode()).isEqualTo(HttpStatus.OK);
+        racedOnce(users).findByEmail(email);
+
+        assertThat(post("/auth/register", form).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(users.findAll()).filteredOn(user -> user.getEmail().equals(email)).hasSize(1);
     }
 }

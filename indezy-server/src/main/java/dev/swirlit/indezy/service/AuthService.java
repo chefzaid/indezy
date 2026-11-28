@@ -90,6 +90,8 @@ public class AuthService {
         }
     }
 
+    /** Opens an account and its workspace; registering twice at once, the second is told the account exists. */
+    @RetriedOnRace
     public LoginResponse register(RegisterRequest request) {
         log.debug("Attempting registration");
         
