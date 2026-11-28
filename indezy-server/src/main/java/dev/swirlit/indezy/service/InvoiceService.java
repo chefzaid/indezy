@@ -95,7 +95,13 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public List<InvoiceDtos.Invoice> list(Long freelanceId) {
-        return invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream().map(this::toDto).toList();
+        List<Invoice> found = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId);
+        // The drafts name their client as it is now: the names read at once, not one invoice at a time.
+        Map<Long, String> names = new java.util.HashMap<>();
+        clients.findAllById(found.stream().filter(invoice -> invoice.getBuyer() == null || invoice.getBuyer().getName() == null)
+            .map(Invoice::getClientId).filter(Objects::nonNull).distinct().toList())
+            .forEach(client -> names.put(client.getId(), client.getCompanyName()));
+        return found.stream().map(invoice -> toDto(invoice, names)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -636,10 +642,15 @@ public class InvoiceService {
     }
 
     private InvoiceDtos.Invoice toDto(Invoice invoice) {
+        return toDto(invoice, null);
+    }
+
+    /** The invoice as the pages show it, its client's name taken from {@code names} when read beforehand. */
+    private InvoiceDtos.Invoice toDto(Invoice invoice, Map<Long, String> names) {
         InvoiceTotals totals = InvoiceTotals.of(invoice.getLines());
         InvoiceTotals euros = InvoiceTotals.inEuros(invoice);
         String clientName = invoice.getBuyer() != null && invoice.getBuyer().getName() != null ? invoice.getBuyer().getName() :
-            clients.findById(invoice.getClientId()).map(Client::getCompanyName).orElse(null);
+            names != null ? names.get(invoice.getClientId()) : clients.findById(invoice.getClientId()).map(Client::getCompanyName).orElse(null);
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         boolean overdue = !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getDueDate() != null &&
             invoice.getDueDate().isBefore(today);

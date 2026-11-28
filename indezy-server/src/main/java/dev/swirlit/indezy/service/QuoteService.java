@@ -84,8 +84,13 @@ public class QuoteService {
     public List<QuoteDtos.Quote> list(Long freelanceId) {
         Map<Long, List<Invoice>> billing = invoiceRepository.findByFreelanceIdAndQuoteIdIsNotNull(freelanceId).stream()
             .collect(Collectors.groupingBy(Invoice::getQuoteId));
-        return quotes.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
-            .map(quote -> toDto(quote, billing.getOrDefault(quote.getId(), List.of()))).toList();
+        List<Quote> found = quotes.findByFreelanceIdOrderByCreatedAtDesc(freelanceId);
+        // The drafts name their client as it is now: the names read at once, not one quote at a time.
+        Map<Long, String> names = new java.util.HashMap<>();
+        clients.findAllById(found.stream().filter(quote -> quote.getBuyer() == null || quote.getBuyer().getName() == null)
+            .map(Quote::getClientId).filter(java.util.Objects::nonNull).distinct().toList())
+            .forEach(client -> names.put(client.getId(), client.getCompanyName()));
+        return found.stream().map(quote -> toDto(quote, billing.getOrDefault(quote.getId(), List.of()), names)).toList();
     }
 
     @Transactional
@@ -303,12 +308,17 @@ public class QuoteService {
 
     /** The quote, with the invoices billing it: its deposit (unless credited) and its final invoice. */
     private QuoteDtos.Quote toDto(Quote quote, List<Invoice> billing) {
+        return toDto(quote, billing, null);
+    }
+
+    /** As above, the client's name taken from {@code names} when read beforehand. */
+    private QuoteDtos.Quote toDto(Quote quote, List<Invoice> billing, Map<Long, String> names) {
         Long invoiceId = billing.stream().filter(invoice -> invoice.getKind() == InvoiceKind.INVOICE).map(Invoice::getId).findFirst().orElse(null);
         Long depositInvoiceId = billing.stream().filter(invoice -> invoice.isDeposit() && invoice.getStatus() != InvoiceStatus.CREDITED)
             .map(Invoice::getId).findFirst().orElse(null);
         InvoiceTotals totals = InvoiceTotals.of(quote.getLines());
         String clientName = quote.getBuyer() != null && quote.getBuyer().getName() != null ? quote.getBuyer().getName() :
-            clients.findById(quote.getClientId()).map(Client::getCompanyName).orElse(null);
+            names != null ? names.get(quote.getClientId()) : clients.findById(quote.getClientId()).map(Client::getCompanyName).orElse(null);
         boolean expired = quote.getStatus() == QuoteStatus.SENT && quote.getValidUntil() != null && quote.getValidUntil().isBefore(today());
         return new QuoteDtos.Quote(quote.getId(), quote.getNumber(), quote.getStatus(), expired, quote.getClientId(), clientName,
             quote.getProjectId(), quote.getProjectRole(), quote.getIssueDate(), quote.getValidityDays(), quote.getValidUntil(),

@@ -72,6 +72,9 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
                 "direction", "INCOMING", "summary", "Point", "projectId", project), Map.class);
             call(alice, HttpMethod.POST, "/expenses", Map.of("label", "Train " + index, "amount", 40, "spentOn", "2026-10-02", "category", "TRAVEL"),
                 Map.class);
+            Map<String, Object> line = Map.of("description", "Audit " + index, "quantity", 2, "unitPrice", 600, "vatRate", 20);
+            call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", client, "projectId", project, "language", "FR", "lines", List.of(line)), Map.class);
+            call(alice, HttpMethod.POST, "/quotes", Map.of("clientId", client, "projectId", project, "validityDays", 30, "lines", List.of(line)), Map.class);
         }
     }
 
