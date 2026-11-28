@@ -52,10 +52,11 @@ public class NetworkCommentService {
     public List<NetworkDtos.Comment> list(Long readerId, Long postId) {
         NetworkPost post = posts.readable(readerId, postId);
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(readerId));
-        Map<Long, Optional<NetworkDtos.MemberCard>> cards = new HashMap<>();
-        List<NetworkComment> seen = comments.findByPostIdOrderByCreatedAtAscIdAsc(postId).stream()
-            .filter(comment -> NetworkPostService.visible(post, comment, readerId, blocked))
-            .filter(comment -> cards.computeIfAbsent(comment.getAuthorId(), posts::authorCard).isPresent()).toList();
+        List<NetworkComment> visible = comments.findByPostIdOrderByCreatedAtAscIdAsc(postId).stream()
+            .filter(comment -> NetworkPostService.visible(post, comment, readerId, blocked)).toList();
+        // The authors' cards read together, once each: a comment whose author is no longer an active member is left out.
+        Map<Long, Optional<NetworkDtos.MemberCard>> cards = new HashMap<>(posts.authorCards(visible.stream().map(NetworkComment::getAuthorId).toList()));
+        List<NetworkComment> seen = visible.stream().filter(comment -> cards.get(comment.getAuthorId()).isPresent()).toList();
         Map<Long, List<NetworkComment>> replies = seen.stream().filter(comment -> comment.getParentId() != null)
             .collect(Collectors.groupingBy(NetworkComment::getParentId));
         Likes liked = Likes.of(likes.findByPostId(postId), readerId, blocked);
