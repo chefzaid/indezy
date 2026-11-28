@@ -142,6 +142,46 @@ describe('AuthService', () => {
     });
   });
 
+  describe('email links', () => {
+    const API = 'http://localhost:8080/api/auth';
+
+    it('signs in from the confirmation link and from a new password, and opens nothing without a session', () => {
+      let user: User | null = null;
+      service.currentUser$.subscribe(current => user = current);
+      service.verifyEmail('confirm-secret').subscribe();
+      const confirmed = httpMock.expectOne(`${API}/verify-email`);
+      expect(confirmed.request.body).toEqual({ token: 'confirm-secret' });
+      confirmed.flush(mockLoginResponse);
+      expect(localStorage.setItem).toHaveBeenCalledWith('indezy_token', mockLoginResponse.token);
+      expect(user!.email).toBe('test@example.com');
+
+      (localStorage.setItem as jasmine.Spy).calls.reset();
+      service.resetPassword('reset-secret', 'N3w-password!').subscribe();
+      const reset = httpMock.expectOne(`${API}/password/reset`);
+      expect(reset.request.body).toEqual({ token: 'reset-secret', password: 'N3w-password!' });
+      reset.flush(mockLoginResponse);
+      expect(localStorage.setItem).toHaveBeenCalledWith('indezy_token', mockLoginResponse.token);
+
+      (localStorage.setItem as jasmine.Spy).calls.reset();
+      service.verifyEmail('again').subscribe();
+      httpMock.expectOne(`${API}/verify-email`).flush({ ...mockLoginResponse, token: '' });
+      expect(localStorage.setItem).not.toHaveBeenCalled();
+    });
+
+    it('asks for the confirmation link again and for a link to set a new password', () => {
+      service.resendVerification('lea@example.org').subscribe();
+      const resend = httpMock.expectOne(`${API}/verify-email/resend`);
+      expect(resend.request.method).toBe('POST');
+      expect(resend.request.body).toEqual({ email: 'lea@example.org' });
+      resend.flush(null);
+      service.forgotPassword('lea@example.org').subscribe();
+      const forgot = httpMock.expectOne(`${API}/password/forgot`);
+      expect(forgot.request.body).toEqual({ email: 'lea@example.org' });
+      forgot.flush(null);
+      expect(localStorage.setItem).not.toHaveBeenCalled();
+    });
+  });
+
   describe('logout', () => {
     it('should clear localStorage and navigate to login', () => {
       service.logout();

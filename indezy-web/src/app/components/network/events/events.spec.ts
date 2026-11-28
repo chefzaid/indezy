@@ -4,7 +4,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 
 import { NetworkMeetup, NewMeetup } from '../../../models';
 import { NetworkMeetupsService } from '../../../services/network/network-meetups.service';
@@ -185,6 +185,42 @@ describe('NetworkEventsComponent', () => {
     meetups.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
     fixture.componentInstance.create(details);
     expect(notifications.error).toHaveBeenCalledWith('network.events.invalid');
+  });
+
+  it('says when the events or their next page cannot be read, asks for one page at a time and clears the tag', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    meetups.list.calls.reset();
+    component.show('UPCOMING');
+    expect(meetups.list).not.toHaveBeenCalled();
+
+    meetups.list.and.returnValue(throwError(() => new Error('down')));
+    component.load();
+    expect(notifications.error).toHaveBeenCalledWith('network.events.loadError');
+    expect(component.list!.map(item => item.id)).toEqual([1, 2]);
+    notifications.error.calls.reset();
+    component.loadMore();
+    expect(notifications.error).toHaveBeenCalledWith('network.events.loadError');
+    expect(component.loadingMore).toBeFalse();
+
+    const page = new Subject<{ meetups: NetworkMeetup[]; page: number; more: boolean }>();
+    meetups.list.and.returnValue(page);
+    meetups.list.calls.reset();
+    component.loadMore();
+    component.loadMore();
+    expect(meetups.list).toHaveBeenCalledTimes(1);
+    page.next({ meetups: [meetup(3)], page: 1, more: false });
+    expect(component.loadingMore).toBeFalse();
+
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    component.clearTag();
+    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { tag: null }, queryParamsHandling: 'merge' }));
+
+    meetups.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.create({ title: 'Apéro', description: null, startsAt: '2026-12-03T18:30', endsAt: null, online: false, place: 'Lyon',
+      link: null, tags: [] });
+    expect(notifications.error).toHaveBeenCalledWith('network.events.saveError');
+    expect(component.saving).toBeFalse();
   });
 });
 
