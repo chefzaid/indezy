@@ -466,4 +466,101 @@ describe('ProfileBillingComponent', () => {
     expect(billing.stylePreview).toHaveBeenCalledTimes(4);
     fixture.destroy();
   });
+
+  /** A file input's change event, with the files given (none for a cancelled choice). */
+  function picked(...files: File[]): Event {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    const transfer = new DataTransfer();
+    files.forEach(file => transfer.items.add(file));
+    input.files = transfer.files;
+    return { target: input } as unknown as Event;
+  }
+
+  const refused = (message: string) => throwError(() => new HttpErrorResponse({ status: 400, error: { message } }));
+
+  it('does nothing for a cancelled choice, and says why an upload is refused', () => {
+    const component = create().componentInstance;
+    component.uploadLogo(picked());
+    component.uploadTermsFile(picked());
+    component.uploadLetterhead(picked());
+    component.uploadFont(picked());
+    expect(billing.uploadLogo).not.toHaveBeenCalled();
+    expect(billing.uploadTermsFile).not.toHaveBeenCalled();
+    expect(billing.uploadLetterhead).not.toHaveBeenCalled();
+    expect(billing.uploadFont).not.toHaveBeenCalled();
+
+    billing.uploadLogo.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    component.uploadLogo(picked(new File(['png'], 'logo.png', { type: 'image/png' })));
+    expect(component.uploadingLogo).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.logoRefused');
+    billing.uploadTermsFile.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    component.uploadTermsFile(picked(new File(['%PDF'], 'cgv.pdf', { type: 'application/pdf' })));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.termsFileRefused');
+
+    const letterhead = new File(['%PDF'], 'papier.pdf', { type: 'application/pdf' });
+    for (const [message, key] of [['Not A4', 'letterheadSize'], ['Fonts must embed', 'letterheadFonts'], ['one or two pages', 'letterheadPages'],
+      ['other', 'letterheadRefused']]) {
+      billing.uploadLetterhead.and.returnValue(refused(message));
+      component.uploadLetterhead(picked(letterhead));
+      expect(notifications.error).toHaveBeenCalledWith(`profile.billing.${key}`);
+    }
+    billing.uploadLetterhead.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.uploadLetterhead(picked(letterhead));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.letterheadRefused');
+
+    const font = new File(['ttf'], 'Inter.ttf');
+    for (const [message, key] of [['The licence forbids embedding', 'fontLicence'], ['CFF outlines', 'fontCff'],
+      ['The font lacks letters', 'fontLetters'], ['other', 'fontRefused']]) {
+      billing.uploadFont.and.returnValue(refused(message));
+      component.uploadFont(picked(font));
+      expect(notifications.error).toHaveBeenCalledWith(`profile.billing.${key}`);
+    }
+    expect(component.uploadingFont).toBeFalse();
+  });
+
+  it('takes the bold face named so among two font files, else the second', () => {
+    const component = create().componentInstance;
+    billing.uploadFont.and.returnValue(of({ ...defaults, fontFamily: 'Inter', font: 'CUSTOM' }));
+    const regular = new File(['ttf'], 'Inter-Regular.ttf');
+    const bold = new File(['ttf'], 'Inter-Gras.ttf');
+    component.uploadFont(picked(bold, regular));
+    expect(billing.uploadFont).toHaveBeenCalledWith(regular, bold);
+    const other = new File(['ttf'], 'Inter-Second.ttf');
+    component.uploadFont(picked(regular, other));
+    expect(billing.uploadFont).toHaveBeenCalledWith(regular, other);
+    expect(component.fontFamily).toBe('Inter');
+  });
+
+  it('opens nothing without a letterhead or terms, and says when one cannot be opened or removed', () => {
+    const component = create().componentInstance;
+    component.letterheadId = null;
+    component.termsFileId = null;
+    component.openLetterhead();
+    component.openTermsFile();
+    expect(billing.letterhead).not.toHaveBeenCalled();
+    expect(billing.termsFile).not.toHaveBeenCalled();
+
+    component.letterheadId = 3;
+    component.termsFileId = 4;
+    billing.letterhead.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    billing.termsFile.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    component.openLetterhead();
+    component.openTermsFile();
+    expect(notifications.error.calls.allArgs().filter(([key]) => key === 'profile.billing.loadError').length).toBe(2);
+
+    const failing = throwError(() => new HttpErrorResponse({ status: 500 }));
+    billing.removeLetterhead.and.returnValue(failing);
+    billing.removeTermsFile.and.returnValue(failing);
+    billing.removeFont.and.returnValue(failing);
+    billing.removeLogo.and.returnValue(failing);
+    component.removeLetterhead();
+    component.removeTermsFile();
+    component.removeFont();
+    component.removeLogo();
+    expect(notifications.error.calls.allArgs().filter(([key]) => key === 'profile.billing.saveError').length).toBe(4);
+    expect(component.letterheadId).toBe(3);
+    expect(component.termsFileId).toBe(4);
+  });
 });

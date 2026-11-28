@@ -279,7 +279,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       next: identity => {
         this.uploadingFont = false;
         this.fontFamily = identity.fontFamily ?? null;
-    this.letterheadId = identity.letterheadId ?? null;
+        this.letterheadId = identity.letterheadId ?? null;
         this.form.patchValue({ font: identity.font ?? 'CUSTOM' });
         this.notifications.success('profile.billing.fontSaved', undefined, { family: this.fontFamily });
       },
