@@ -460,7 +460,6 @@ export class NetworkService {
     return this.http.post<ConfidentialMatch[]>(`${this.API_URL}/confidentiality`, { text });
   }
 
-  /** Turns the member's card private, or public again, approving every request waiting. */
   /** Suggests members who went through the same ESNs, or no longer; only between members who both allow it. */
   setEsnSuggestions(on: boolean): Observable<NetworkMembership> {
     return this.http.put<NetworkMembership>(`${this.API_URL}/membership/esn-suggestions`, null, { params: new HttpParams().set('on', on) });
@@ -471,6 +470,7 @@ export class NetworkService {
     return this.http.put<NetworkMembership>(`${this.API_URL}/membership/contact-suggestions`, null, { params: new HttpParams().set('on', on) });
   }
 
+  /** Turns the member's card private, or public again, approving every request waiting. */
   setPrivate(privateCard: boolean): Observable<NetworkMembership> {
     return this.http.put<NetworkMembership>(`${this.API_URL}/membership/private`, null, { params: new HttpParams().set('private', privateCard) });
   }

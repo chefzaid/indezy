@@ -234,4 +234,20 @@ describe('OfferService', () => {
     expect(alerts.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     alerts.flush({ newOffers: 4 });
   });
+
+  it('reads the suggestions to block or hide, the skills gap, its trainings and the market\'s trends', () => {
+    service.blockSuggestions().subscribe();
+    http.expectOne(`${api}/blocked-publishers/suggestions`);
+    service.wordSuggestions().subscribe();
+    http.expectOne(`${api}/hidden-words/suggestions`);
+    service.skillsGap().subscribe();
+    expect(http.expectOne(`${api}/skills-gap`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.skillTrainings('Kafka').subscribe();
+    expect(http.expectOne(call => call.url === `${api}/skills-gap/trainings`).request.params.get('skill')).toBe('Kafka');
+    service.marketTrends('Kafka', 'IDF').subscribe();
+    const trends = http.expectOne(call => call.url === `${api}/market/trends`);
+    expect([trends.request.params.get('skill'), trends.request.params.get('region')]).toEqual(['Kafka', 'IDF']);
+    service.marketTrends().subscribe();
+    expect(http.expectOne(call => call.url === `${api}/market/trends`).request.params.keys()).toEqual([]);
+  });
 });
