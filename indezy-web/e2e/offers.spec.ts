@@ -74,7 +74,7 @@ test('browses, filters, saves, hides and imports freelance offers (en)', async (
 
   await first.getByRole('button', { name: 'Save the offer' }).click();
   await expect(first.getByRole('button', { name: 'Remove from saved offers' })).toHaveAttribute('aria-pressed', 'true');
-  expect(api.states).toContainEqual({ saved: true });
+  await expect.poll(() => api.states).toContainEqual({ saved: true });
 
   await first.getByRole('button', { name: 'Show details' }).click();
   await expect(first.locator('[data-description]')).toContainText('Refonte complète du SI bancaire.');
@@ -87,7 +87,7 @@ test('browses, filters, saves, hides and imports freelance offers (en)', async (
 
   await cards.nth(1).getByRole('button', { name: 'Hide the offer' }).click();
   await expect(cards).toHaveCount(1);
-  expect(api.states).toContainEqual({ hidden: true });
+  await expect.poll(() => api.states).toContainEqual({ hidden: true });
 
   const savedView = page.waitForRequest(request => isSearch(request) && request.url().includes('view=SAVED'));
   await page.locator('[data-view="SAVED"]').click();

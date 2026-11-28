@@ -68,6 +68,12 @@ export async function mockWorkspaceData(page: Page, language: string): Promise<v
       availability: true, languages: true, remote: false }, availability: { mode: 'AUTO', date: null }, card: null, privateCard: false,
       esnSuggestions: false, contactSuggestions: true }],
     [/\/api\/network\/(feed(\/for-you|\/missions)?|communities\/[^/]+\/posts)$/, { posts: [], page: 0, more: false }],
+    [/\/api\/offers\/sites\/health$/, { sites: [], leftOut: [], refreshEnabled: false }],
+    [/\/api\/network\/members$/, { members: [], total: 0, page: 0, size: 20, followed: [], requested: [], privateCards: [] }],
+    [/\/api\/network\/ideas$/, { ideas: [], page: 0, more: false, administrator: false }],
+    [/\/api\/network\/events$/, { meetups: [], page: 0, more: false }],
+    [/\/api\/public\/market-report$/, { quarter: '2026-Q4', from: '2026-10-01', to: '2026-12-31', offers: 0, threshold: 5, overall: null,
+      skills: [], regions: [], quarters: ['2026-Q4'] }],
     [/\/api\/projects\/\d+\/activity-reports\/\d{4}\/\d{1,2}$/, { year: 2026, month: 11, status: 'DRAFT', days: [], publicHolidays: [],
       businessDays: 20, workedDays: 0, onsiteDays: 0, remoteDays: 0, absenceDays: 0 }]
   ];
