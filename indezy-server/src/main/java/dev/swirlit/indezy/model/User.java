@@ -80,6 +80,7 @@ public class User extends BaseEntity {
     private String github;
 
     @ElementCollection
+    @org.hibernate.annotations.BatchSize(size = 100)
     @CollectionTable(name = "user_skills", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "skill")
     private List<String> skills = new ArrayList<>();
@@ -91,6 +92,7 @@ public class User extends BaseEntity {
     private Map<String, SkillDetail> skillDetails = new HashMap<>();
 
     @ElementCollection
+    @org.hibernate.annotations.BatchSize(size = 100)
     @CollectionTable(name = "user_languages", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "language")
     private List<String> languages = new ArrayList<>();

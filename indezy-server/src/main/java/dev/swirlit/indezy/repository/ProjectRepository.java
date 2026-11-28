@@ -17,6 +17,8 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByFreelanceId(Long freelanceId);
 
+    List<Project> findByFreelanceIdInAndStatus(java.util.Collection<Long> freelanceIds, dev.swirlit.indezy.model.enums.ProjectStatus status);
+
     /** The tech stacks and daily rates of the opportunities added since {@code since} or won: what searches are suggested from. */
     @Query("select p.techStack, p.dailyRate from Project p where p.freelance.id = :freelanceId " +
         "and (p.createdAt >= :since or p.status = dev.swirlit.indezy.model.enums.ProjectStatus.WON)")

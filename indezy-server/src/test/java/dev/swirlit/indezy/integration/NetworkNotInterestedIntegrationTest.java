@@ -33,10 +33,18 @@ class NetworkNotInterestedIntegrationTest extends TwoAccountsIntegrationTest {
         call(account, HttpMethod.PUT, "/network/membership", Map.of("handle", handle, "fields", ALL_SHOWN), Map.class);
     }
 
+    /** Every post of the reader's For you, page after page: posts other tests left may rank before these ones. */
     @SuppressWarnings("unchecked")
     private List<Object> forYou(Account reader) {
-        return ((List<Map<String, Object>>) call(reader, HttpMethod.GET, "/network/feed/for-you", null, Map.class).getBody().get("posts"))
-            .stream().map(post -> post.get("id")).toList();
+        List<Object> ids = new java.util.ArrayList<>();
+        for (int page = 0; page < 20; page++) {
+            Map<String, Object> body = call(reader, HttpMethod.GET, "/network/feed/for-you?page=" + page, null, Map.class).getBody();
+            ((List<Map<String, Object>>) body.get("posts")).forEach(post -> ids.add(post.get("id")));
+            if (!Boolean.TRUE.equals(body.get("more"))) {
+                break;
+            }
+        }
+        return ids;
     }
 
     @Test

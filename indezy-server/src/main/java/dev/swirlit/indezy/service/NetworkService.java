@@ -27,9 +27,13 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -199,6 +203,67 @@ public class NetworkService {
         return users.findById(member.getUserId()).filter(owner -> owner.getDeletedAt() == null).map(owner -> card(member, owner));
     }
 
+    /**
+     * As {@link #liveCard} for many members, by user id, the members whose account is gone or deleted left out: the
+     * accounts, the workspaces and the missions won read once for them all rather than member by member.
+     */
+    Map<Long, NetworkDtos.MemberCard> liveCards(java.util.Collection<NetworkMember> many) {
+        Map<Long, User> owners = new HashMap<>();
+        users.findAllById(many.stream().map(NetworkMember::getUserId).distinct().toList()).stream()
+            .filter(owner -> owner.getDeletedAt() == null).forEach(owner -> owners.put(owner.getId(), owner));
+        Set<String> emails = new HashSet<>();
+        many.stream().filter(member -> owners.containsKey(member.getUserId()) && (member.getVerifiedSiret() != null || member.isShowAvailability()))
+            .map(member -> owners.get(member.getUserId()).getEmail()).filter(Objects::nonNull).forEach(emails::add);
+        Map<String, Freelance> workspaces = new HashMap<>();
+        if (!emails.isEmpty()) {
+            freelances.findByEmailIn(emails).forEach(freelance -> workspaces.putIfAbsent(freelance.getEmail(), freelance));
+        }
+        Map<Long, List<Project>> won = new HashMap<>();
+        if (!workspaces.isEmpty()) {
+            projects.findByFreelanceIdInAndStatus(workspaces.values().stream().map(Freelance::getId).toList(), ProjectStatus.WON)
+                .forEach(project -> won.computeIfAbsent(project.getFreelance().getId(), key -> new ArrayList<>()).add(project));
+        }
+        Workspace preloaded = new Workspace() {
+            @Override
+            public Optional<Freelance> of(User user) {
+                return Optional.ofNullable(workspaces.get(user.getEmail()));
+            }
+
+            @Override
+            public List<Project> won(Freelance freelance) {
+                return won.getOrDefault(freelance.getId(), List.of());
+            }
+        };
+        Map<Long, NetworkDtos.MemberCard> cards = new java.util.LinkedHashMap<>();
+        many.forEach(member -> {
+            User owner = owners.get(member.getUserId());
+            if (owner != null) {
+                cards.put(member.getUserId(), card(member, owner, preloaded));
+            }
+        });
+        return cards;
+    }
+
+    /** How a card reads its owner's workspace and missions won: one account at a time, or read beforehand for many. */
+    private interface Workspace {
+        Optional<Freelance> of(User user);
+
+        List<Project> won(Freelance freelance);
+    }
+
+    /** The workspace and missions of one account, read when asked. */
+    private final Workspace oneByOne = new Workspace() {
+        @Override
+        public Optional<Freelance> of(User user) {
+            return freelances.findByEmail(user.getEmail());
+        }
+
+        @Override
+        public List<Project> won(Freelance freelance) {
+            return projects.findByFreelanceId(freelance.getId()).stream().filter(project -> project.getStatus() == ProjectStatus.WON).toList();
+        }
+    };
+
     private boolean available(Long userId, String handle) {
         return HANDLE.matcher(handle).matches() && !RESERVED.contains(handle) &&
             members.findByHandle(handle).filter(holder -> !holder.getUserId().equals(userId)).isEmpty();
@@ -237,13 +302,18 @@ public class NetworkService {
     }
 
     private NetworkDtos.MemberCard card(NetworkMember member, User user) {
-        NetworkDtos.Availability shown = member.isShowAvailability() ? shownAvailability(member, user) : null;
+        return card(member, user, oneByOne);
+    }
+
+    private NetworkDtos.MemberCard card(NetworkMember member, User user, Workspace workspace) {
+        NetworkDtos.Availability shown = member.isShowAvailability() ? shownAvailability(member, user, workspace) : null;
         String avatar = user.getAvatarImage() != null ? user.getAvatarImage() : PublicProfileService.webLink(user.getAvatar());
         return new NetworkDtos.MemberCard(member.getHandle(), user.getFirstName(), user.getLastName(), member.isShowPhoto() ? avatar : null,
             member.isShowHeadline() ? user.getPosition() : null, member.isShowStack() ? user.getSkills() : List.of(),
             member.isShowLocation() ? user.getCity() : null, member.isRemote(), shown == null ? null : shown.mode(),
             shown == null ? null : shown.date(), member.isShowLanguages() ? user.getLanguages() : List.of(),
-            member.getVerifiedSiret() != null && member.getVerifiedSiret().equals(siret(user).orElse(null)));
+            member.getVerifiedSiret() != null && member.getVerifiedSiret().equals(workspace.of(user).map(Freelance::getBilling)
+                .map(BillingIdentity::getSiret).orElse(null)));
     }
 
     /** The SIRET of the account's billing identity, if it set one. */
@@ -290,7 +360,7 @@ public class NetworkService {
      * The availability the card tells: as set, an availability day past reading as now; or, automatic, on the won mission
      * running today until its last day (none said for an open-ended one), else available from the profile's day, else none.
      */
-    private NetworkDtos.Availability shownAvailability(NetworkMember member, User user) {
+    private NetworkDtos.Availability shownAvailability(NetworkMember member, User user, Workspace workspace) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         NetworkAvailability mode = Objects.requireNonNullElse(member.getAvailabilityMode(), NetworkAvailability.AUTO);
         if (mode == NetworkAvailability.AVAILABLE) {
@@ -300,8 +370,8 @@ public class NetworkService {
         if (mode != NetworkAvailability.AUTO) {
             return new NetworkDtos.Availability(mode, member.getAvailabilityDate());
         }
-        Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());
-        List<Project> running = freelance.map(owner -> projects.findByFreelanceId(owner.getId())).orElse(List.of()).stream()
+        Optional<Freelance> freelance = workspace.of(user);
+        List<Project> running = freelance.map(workspace::won).orElse(List.of()).stream()
             .filter(project -> project.getStatus() == ProjectStatus.WON && project.getStartDate() != null && !project.getStartDate().isAfter(today))
             .filter(project -> project.lastDay() == null || !project.lastDay().isBefore(today)).toList();
         if (!running.isEmpty()) {

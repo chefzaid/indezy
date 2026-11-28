@@ -66,9 +66,8 @@ public class NetworkDirectoryService {
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(viewerId));
         String skill = plain(search.skill());
         String city = plain(search.city());
-        List<Found> found = members.findByActiveTrue().stream()
-            .filter(member -> !member.getUserId().equals(viewerId) && !blocked.contains(member.getUserId()))
-            .flatMap(member -> network.liveCard(member).map(card -> new Found(member, card)).stream())
+        List<Found> found = cards(members.findByActiveTrue().stream()
+                .filter(member -> !member.getUserId().equals(viewerId) && !blocked.contains(member.getUserId())).toList()).stream()
             .filter(hit -> skill.isEmpty() || hit.card().stack().stream().anyMatch(name -> plain(name).equals(skill)))
             .filter(hit -> city.isEmpty() || (hit.card().city() != null && plain(hit.card().city()).contains(city)))
             .filter(hit -> search.availability() == null || hit.card().availability() == search.availability())
@@ -78,10 +77,10 @@ public class NetworkDirectoryService {
             .toList();
         int page = Math.max(0, search.page());
         List<Found> shown = found.stream().skip((long) page * PAGE_SIZE).limit(PAGE_SIZE).toList();
-        List<String> followed = shown.stream()
-            .filter(hit -> follows.findByFollowerIdAndFollowedId(viewerId, hit.member().getUserId()).isPresent()).map(Found::handle).toList();
-        List<String> requested = shown.stream()
-            .filter(hit -> requests.findByRequesterIdAndMemberId(viewerId, hit.member().getUserId()).isPresent()).map(Found::handle).toList();
+        Set<Long> following = followedBy(viewerId);
+        Set<Long> asked = requestedBy(viewerId);
+        List<String> followed = shown.stream().filter(hit -> following.contains(hit.member().getUserId())).map(Found::handle).toList();
+        List<String> requested = shown.stream().filter(hit -> asked.contains(hit.member().getUserId())).map(Found::handle).toList();
         List<String> privateCards = shown.stream().filter(hit -> hit.member().isPrivate()).map(Found::handle).toList();
         return new NetworkDtos.Directory(shown.stream().map(Found::card).toList(), found.size(), page, PAGE_SIZE, followed, requested,
             privateCards);
@@ -142,8 +141,8 @@ public class NetworkDirectoryService {
             .toList();
         List<Found> shown = found.stream().skip((long) asked * PAGE_SIZE).limit(PAGE_SIZE).toList();
         List<String> following = shown.stream().filter(hit -> followed.contains(hit.member().getUserId())).map(Found::handle).toList();
-        List<String> requested = shown.stream()
-            .filter(hit -> requests.findByRequesterIdAndMemberId(viewerId, hit.member().getUserId()).isPresent()).map(Found::handle).toList();
+        Set<Long> waiting = requestedBy(viewerId);
+        List<String> requested = shown.stream().filter(hit -> waiting.contains(hit.member().getUserId())).map(Found::handle).toList();
         List<String> privateCards = shown.stream().filter(hit -> hit.member().isPrivate()).map(Found::handle).toList();
         // How many members the viewer follows follow each member found ("3 members you follow follow them"), blocked ones aside.
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(viewerId));
@@ -162,10 +161,22 @@ public class NetworkDirectoryService {
     /** The members in the network the viewer may see, with the cards they read: neither the viewer nor one blocked either way. */
     private List<Found> visible(Long viewerId) {
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(viewerId));
-        return members.findByActiveTrue().stream()
-            .filter(member -> !member.getUserId().equals(viewerId) && !blocked.contains(member.getUserId()))
-            .flatMap(member -> network.liveCard(member).map(card -> new Found(member, card)).stream())
-            .toList();
+        return cards(members.findByActiveTrue().stream()
+            .filter(member -> !member.getUserId().equals(viewerId) && !blocked.contains(member.getUserId())).toList());
+    }
+
+    /** The members' live cards, in their order, read together; a member whose account is gone left out. */
+    private List<Found> cards(List<NetworkMember> listed) {
+        Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(listed);
+        return listed.stream().filter(member -> cards.containsKey(member.getUserId()))
+            .map(member -> new Found(member, cards.get(member.getUserId()))).toList();
+    }
+
+    /** The members the viewer asked to follow, waiting for their answer. */
+    private Set<Long> requestedBy(Long viewerId) {
+        Set<Long> asked = new HashSet<>();
+        requests.findByRequesterIdOrderByCreatedAtDescIdDesc(viewerId).forEach(request -> asked.add(request.getMemberId()));
+        return asked;
     }
 
     private Set<Long> followedBy(Long viewerId) {
