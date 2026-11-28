@@ -20,6 +20,8 @@ public interface NetworkMemberRepository extends JpaRepository<NetworkMember, Lo
 
     Optional<NetworkMember> findByUserId(Long userId);
 
+    List<NetworkMember> findByUserIdInAndActiveTrue(java.util.Collection<Long> userIds);
+
     Optional<NetworkMember> findByHandle(String handle);
 
     List<NetworkMember> findByActiveTrue();

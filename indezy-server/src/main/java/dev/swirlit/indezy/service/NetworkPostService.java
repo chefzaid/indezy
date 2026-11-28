@@ -233,7 +233,7 @@ public class NetworkPostService {
     }
 
     NetworkDtos.Posts page(Page<NetworkPost> found, Long readerId) {
-        Map<Long, Optional<NetworkDtos.MemberCard>> cards = new HashMap<>();
+        Map<Long, Optional<NetworkDtos.MemberCard>> cards = authorCards(found.getContent().stream().map(NetworkPost::getAuthorId).toList());
         List<Long> ids = found.getContent().stream().map(NetworkPost::getId).toList();
         Map<Long, List<NetworkLike>> liked = likes.findByPostIdIn(ids).stream().collect(Collectors.groupingBy(NetworkLike::getPostId));
         Map<Long, List<NetworkComment>> commented = comments.findByPostIdIn(ids).stream()
@@ -276,6 +276,15 @@ public class NetworkPostService {
         return members.findByUserId(authorId).filter(NetworkMember::isActive).flatMap(network::liveCard);
     }
 
+    /** As {@link #authorCard} for many authors, read together: none for an author no longer an active member. */
+    Map<Long, Optional<NetworkDtos.MemberCard>> authorCards(Collection<Long> authorIds) {
+        List<Long> distinct = authorIds.stream().filter(Objects::nonNull).distinct().toList();
+        Map<Long, NetworkDtos.MemberCard> live = distinct.isEmpty() ? Map.of() : network.liveCards(members.findByUserIdInAndActiveTrue(distinct));
+        Map<Long, Optional<NetworkDtos.MemberCard>> cards = new HashMap<>();
+        distinct.forEach(authorId -> cards.put(authorId, Optional.ofNullable(live.get(authorId))));
+        return cards;
+    }
+
     /** What a post shows its reader beyond itself: the comments they see, whether they saved it, its original and reposts. */
     private record Seen(int comments, boolean bookmarked, NetworkDtos.Original original, int reposts, NetworkDtos.Poll poll,
                         NetworkDtos.Taken taken, List<NetworkFileDtos.File> files, NetworkDtos.CommunityRef community) {
@@ -307,12 +316,14 @@ public class NetworkPostService {
     private Map<Long, NetworkDtos.Original> originals(List<NetworkPost> shown, Set<Long> blocked) {
         Set<Long> ids = shown.stream().map(NetworkPost::getRepostOfId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, NetworkPost> found = posts.findAllById(ids).stream().collect(Collectors.toMap(NetworkPost::getId, post -> post));
+        Map<Long, Optional<NetworkDtos.MemberCard>> authors = authorCards(found.values().stream().map(NetworkPost::getAuthorId)
+            .filter(authorId -> !blocked.contains(authorId)).toList());
         Map<Long, NetworkDtos.Original> originals = new HashMap<>();
         for (NetworkPost post : shown) {
             if (post.getRepostOfId() != null) {
                 NetworkPost original = found.get(post.getRepostOfId());
                 Optional<NetworkDtos.MemberCard> author = original == null || blocked.contains(original.getAuthorId()) ? Optional.empty() :
-                    authorCard(original.getAuthorId());
+                    authors.getOrDefault(original.getAuthorId(), Optional.empty());
                 originals.put(post.getId(), author.map(card -> new NetworkDtos.Original(original.getId(), card, original.getText(),
                     original.getCreatedAt(), true)).orElseGet(() -> new NetworkDtos.Original(post.getRepostOfId(), null, null, null, false)));
             }
