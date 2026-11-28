@@ -152,7 +152,7 @@ describe('NetworkService', () => {
     service.notifications().subscribe();
     http.expectOne(call => call.method === 'GET' && call.url.endsWith('/network/notifications'));
     service.unreadNotifications().subscribe();
-    http.expectOne(call => call.url.endsWith('/network/notifications/unread'));
+    expect(http.expectOne(call => call.url.endsWith('/network/notifications/unread')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.readNotifications().subscribe();
     http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/notifications/read'));
     service.notificationSettings().subscribe();

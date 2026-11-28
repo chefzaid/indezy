@@ -61,9 +61,10 @@ export class NetworkMessagesService {
     return this.http.get<FoundMessage[]>(`${this.API_URL}/conversations/search`, { params: { q: typed } });
   }
 
-  /** How many conversations have unread messages, the muted aside. */
+  /** How many conversations have unread messages, the muted aside; counted in the background, its failures untold. */
   unread(): Observable<number> {
-    return this.http.get<{ conversations: number }>(`${this.API_URL}/conversations/unread`).pipe(map(found => found.conversations));
+    return this.http.get<{ conversations: number }>(`${this.API_URL}/conversations/unread`,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).pipe(map(found => found.conversations));
   }
 
   /** The conversation with its latest messages, or those before one already shown. */

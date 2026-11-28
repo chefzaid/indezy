@@ -36,7 +36,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-account-delete-submit]').click();
-    expect(asked).toEqual([{ confirmation: 'workspace@example.test' }]);
+    await expect.poll(() => asked).toEqual([{ confirmation: 'workspace@example.test' }]);
 
     // Signed out, on the sign-in page, which tells of the hold.
     await expect(page).toHaveURL(/\/login\?onHold=2026-12-17$/);

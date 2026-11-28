@@ -372,8 +372,9 @@ export class NetworkService {
     return this.http.get<NotificationGroup[]>(`${this.API_URL}/notifications`);
   }
 
+  /** How many notifications are unread, for the badge counted in the background: its failures untold. */
   unreadNotifications(): Observable<{ unread: number }> {
-    return this.http.get<{ unread: number }>(`${this.API_URL}/notifications/unread`);
+    return this.http.get<{ unread: number }>(`${this.API_URL}/notifications/unread`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Deletes a group of the reader's notifications: those of a kind about a post, or about none. */

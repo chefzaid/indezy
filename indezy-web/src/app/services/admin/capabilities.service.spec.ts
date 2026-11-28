@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Capabilities } from '../../models';
 import { CapabilitiesService, DEFAULT_CAPABILITIES } from './capabilities.service';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
 describe('CapabilitiesService', () => {
   const url = `${environment.apiUrl}/users/capabilities`;
@@ -30,7 +31,10 @@ describe('CapabilitiesService', () => {
 
   it('reads them once, then answers from what it read', async () => {
     const first = firstValueFrom(service.isEnabled('OFFER_FEED'));
-    http.expectOne(url).flush(adminWithoutOffers);
+    const read = http.expectOne(url);
+    // Read at each sign-in, the defaults kept when it fails: a failure is not told.
+    expect(read.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    read.flush(adminWithoutOffers);
     expect(await first).toBeFalse();
     expect(await firstValueFrom(service.isEnabled('YEARLY_REVIEW'))).toBeTrue();
     expect(service.snapshot()).toEqual(adminWithoutOffers);

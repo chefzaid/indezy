@@ -145,7 +145,7 @@ export class AppComponent implements OnInit {
 
   /** Counts new offers in the menu unless the account turned the badge off; on when its settings cannot be read. */
   private startOfferAlertsIfWanted(): void {
-    this.userManagementService.getNotificationSettings().subscribe({
+    this.userManagementService.getNotificationSettings(true).subscribe({
       next: settings => {
         if (settings.newOffersBadge !== false) {
           this.offerAlerts.start();

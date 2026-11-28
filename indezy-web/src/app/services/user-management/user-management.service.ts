@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
@@ -77,8 +78,9 @@ export class UserManagementService {
   }
 
   // Notification Settings
-  getNotificationSettings(): Observable<UserNotificationSettings> {
-    return this.http.get<UserNotificationSettings>(`${this.API_URL}/notifications`);
+  /** The account's notification settings; {@code silent} when read in the background, its failures untold. */
+  getNotificationSettings(silent = false): Observable<UserNotificationSettings> {
+    return this.http.get<UserNotificationSettings>(`${this.API_URL}/notifications`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   updateNotificationSettings(settings: Partial<UserNotificationSettings>): Observable<UserNotificationSettings> {

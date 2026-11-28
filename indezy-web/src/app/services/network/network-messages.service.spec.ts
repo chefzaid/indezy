@@ -1,3 +1,4 @@
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -15,7 +16,10 @@ describe('NetworkMessagesService', () => {
     expect(http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/conversations')).request.body).toEqual({ handle: 'leo_m' });
     let unread = -1;
     service.unread().subscribe(count => unread = count);
-    http.expectOne(call => call.url.endsWith('/network/conversations/unread')).flush({ conversations: 2 });
+    const counted = http.expectOne(call => call.url.endsWith('/network/conversations/unread'));
+    // Counted in the background: a failure is not told.
+    expect(counted.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    counted.flush({ conversations: 2 });
     expect(unread).toBe(2);
     service.thread(4).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/conversations/4')).request.params.has('before')).toBeFalse();

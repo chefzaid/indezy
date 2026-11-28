@@ -176,8 +176,9 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     // New group and New message sit together at the right of the title, New message last.
     const head = page.locator('.list-head button');
     await expect(head).toHaveCount(2);
-    expect(await head.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-messages-new') !== null ? 'message' : 'group')))
-      .toEqual(['group', 'message']);
+    // The group first, then the new message, as web-first assertions that wait out a page still settling.
+    await expect(head.nth(0)).not.toHaveAttribute('data-messages-new');
+    await expect(head.nth(1)).toHaveAttribute('data-messages-new');
     await page.locator('.list-head').screenshot({ path: test.info().outputPath(`messages-head-${width}.png`) });
     await page.getByRole('button', { name: en ? 'New message' : 'Nouveau message' }).click();
     const dialog = page.getByRole('dialog', { name: en ? 'New message' : 'Nouveau message' });
