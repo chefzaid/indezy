@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -109,14 +108,15 @@ public class NetworkConversationService {
             .stream().collect(Collectors.toMap(NetworkConversation::getId, Function.identity()));
         Map<Long, NetworkMessage> latest = found.isEmpty() ? Map.of() : messages.latest(found.keySet()).stream()
             .collect(Collectors.toMap(NetworkMessage::getConversationId, Function.identity()));
+        NetworkConversations.Listing listing = shared.listing(userId, found.values());
         List<NetworkMessageDtos.Conversation> shown = new ArrayList<>();
         for (NetworkConversationMember participant : mine) {
             NetworkConversation conversation = found.get(participant.getConversationId());
             if (conversation == null || conversation.getLastMessageAt() == null && !conversation.getCreatedBy().equals(userId) ||
-                shared.requestTo(userId, conversation)) {
+                shared.requestTo(listing, conversation)) {
                 continue;
             }
-            shared.seen(userId, conversation).ifPresent(seen -> shown.add(shared.view(seen, participant, latest.get(conversation.getId()))));
+            shared.seen(listing, conversation).ifPresent(seen -> shown.add(shared.view(listing, seen, participant, latest.get(conversation.getId()))));
         }
         shown.sort(Comparator.comparing((NetworkMessageDtos.Conversation conversation) -> Objects.requireNonNullElse(
             conversation.lastMessageAt(), LocalDateTime.MIN)).reversed());
@@ -134,15 +134,19 @@ public class NetworkConversationService {
         }
         int count = 0;
         int requests = 0;
-        for (NetworkConversationMember participant : participants.findByUserId(userId)) {
-            Optional<NetworkConversation> conversation = conversations.findById(participant.getConversationId())
-                .filter(found -> shared.seen(userId, found).isPresent());
+        List<NetworkConversationMember> mine = participants.findByUserId(userId);
+        Map<Long, NetworkConversation> found = conversations.findAllById(mine.stream().map(NetworkConversationMember::getConversationId).toList())
+            .stream().collect(Collectors.toMap(NetworkConversation::getId, Function.identity()));
+        NetworkConversations.Listing listing = shared.listing(userId, found.values());
+        for (NetworkConversationMember participant : mine) {
+            Optional<NetworkConversation> conversation = Optional.ofNullable(found.get(participant.getConversationId()))
+                .filter(each -> shared.seen(listing, each).isPresent());
             if (conversation.isEmpty()) {
                 continue;
             }
-            if (shared.requestTo(userId, conversation.get())) {
+            if (shared.requestTo(listing, conversation.get())) {
                 requests += waiting(conversation.get()) ? 1 : 0;
-            } else if (!participant.isMuted() && messages.unread(participant.getConversationId(), userId, participant.getLastReadAt()) > 0) {
+            } else if (!participant.isMuted() && listing.unread().getOrDefault(participant.getConversationId(), 0L) > 0) {
                 count++;
             }
         }
@@ -154,12 +158,18 @@ public class NetworkConversationService {
     public List<NetworkMessageDtos.Conversation> requests(Long userId) {
         network.requireMember(userId);
         List<NetworkMessageDtos.Conversation> shown = new ArrayList<>();
-        for (NetworkConversationMember participant : participants.findByUserId(userId)) {
-            conversations.findById(participant.getConversationId())
-                .filter(conversation -> shared.requestTo(userId, conversation) && waiting(conversation))
-                .flatMap(conversation -> shared.seen(userId, conversation))
-                .ifPresent(seen -> shown.add(shared.view(seen, participant, messages.latest(Set.of(seen.conversation().getId())).stream().findFirst()
-                    .orElse(null))));
+        List<NetworkConversationMember> mine = participants.findByUserId(userId);
+        Map<Long, NetworkConversation> found = conversations.findAllById(mine.stream().map(NetworkConversationMember::getConversationId).toList())
+            .stream().collect(Collectors.toMap(NetworkConversation::getId, Function.identity()));
+        NetworkConversations.Listing listing = shared.listing(userId, found.values());
+        List<NetworkConversation> asked = found.values().stream().filter(conversation -> shared.requestTo(listing, conversation)).toList();
+        Map<Long, NetworkMessage> latest = asked.isEmpty() ? Map.of() : messages.latest(asked.stream().map(NetworkConversation::getId).toList()).stream()
+            .collect(Collectors.toMap(NetworkMessage::getConversationId, Function.identity()));
+        for (NetworkConversationMember participant : mine) {
+            Optional.ofNullable(found.get(participant.getConversationId()))
+                .filter(conversation -> shared.requestTo(listing, conversation) && waiting(conversation))
+                .flatMap(conversation -> shared.seen(listing, conversation))
+                .ifPresent(seen -> shown.add(shared.view(listing, seen, participant, latest.get(seen.conversation().getId()))));
         }
         shown.sort(Comparator.comparing((NetworkMessageDtos.Conversation conversation) -> Objects.requireNonNullElse(
             conversation.lastMessageAt(), LocalDateTime.MIN)).reversed());

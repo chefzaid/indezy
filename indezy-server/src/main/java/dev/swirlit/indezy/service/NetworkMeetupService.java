@@ -309,9 +309,11 @@ public class NetworkMeetupService {
         return members.findByUserId(userId).filter(NetworkMember::isActive).flatMap(network::liveCard);
     }
 
+    /** The cards of those who gave this answer, in the order they gave it, read together. */
     private List<NetworkDtos.MemberCard> cards(List<NetworkMeetupAttendee> all, NetworkMeetupAttendance status) {
-        return all.stream().filter(attendee -> attendee.getStatus() == status).map(attendee -> card(attendee.getUserId())).flatMap(Optional::stream)
-            .toList();
+        List<Long> answered = all.stream().filter(attendee -> attendee.getStatus() == status).map(NetworkMeetupAttendee::getUserId).toList();
+        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(answered);
+        return answered.stream().map(cards::get).filter(java.util.Objects::nonNull).toList();
     }
 
     /** Each event's answers: those going, then those interested. */

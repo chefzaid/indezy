@@ -241,11 +241,14 @@ public class NetworkFeedService {
         network.requireMember(userId);
         Set<Long> unseen = new HashSet<>(restrictions.blockedEitherWay(userId));
         unseen.addAll(follows.locked(userId));
-        Map<Long, Boolean> present = new HashMap<>();
         Map<String, Long> counts = new HashMap<>();
-        for (NetworkPost post : posts.recentWithTags(LocalDateTime.now(clock).minus(TRENDING_WINDOW))) {
-            boolean readable = !unseen.contains(post.getAuthorId()) &&
-                present.computeIfAbsent(post.getAuthorId(), author -> postService.authorCard(author).isPresent());
+        List<NetworkPost> recent = posts.recentWithTags(LocalDateTime.now(clock).minus(TRENDING_WINDOW));
+        // The authors still in the network, read together.
+        Set<Long> present = postService.authorCards(recent.stream().map(NetworkPost::getAuthorId).filter(author -> !unseen.contains(author))
+            .distinct().toList()).entrySet().stream().filter(entry -> entry.getValue().isPresent()).map(Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toSet());
+        for (NetworkPost post : recent) {
+            boolean readable = !unseen.contains(post.getAuthorId()) && present.contains(post.getAuthorId());
             if (readable) {
                 post.getTags().forEach(tag -> counts.merge(tag, 1L, Long::sum));
             }

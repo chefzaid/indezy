@@ -53,14 +53,22 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         return handle;
     }
 
-    /** Members who join, follow Alice, post about Kafka and like her post. */
-    private void members(int count, String alice, Object post) {
+    /**
+     * Members who join, follow Alice, post about Kafka and like her post, write to her, join her community and post in
+     * it, and answer her event.
+     */
+    private void members(int count, String alice, Object post, String community, Object event) {
         for (int index = 0; index < count; index++) {
             Account member = register("member" + UUID.randomUUID().toString().substring(0, 6));
             join(member);
             call(member, HttpMethod.PUT, "/network/members/" + alice + "/follow", null, Map.class);
             call(member, HttpMethod.POST, "/network/posts", Map.of("text", "Retour d'expérience Kafka #kafka " + index), Map.class);
             call(member, HttpMethod.PUT, "/network/posts/" + post + "/like", null, Map.class);
+            Object conversation = call(member, HttpMethod.POST, "/network/conversations", Map.of("handle", alice), Map.class).getBody().get("id");
+            call(member, HttpMethod.POST, "/network/conversations/" + conversation + "/messages", Map.of("text", "Bonjour Alice"), Map.class);
+            call(member, HttpMethod.PUT, "/network/communities/" + community + "/membership", null, Map.class);
+            call(member, HttpMethod.POST, "/network/communities/" + community + "/posts", Map.of("text", "Hello " + index), Map.class);
+            call(member, HttpMethod.PUT, "/network/events/" + event + "/attendance?status=GOING", null, Map.class);
         }
     }
 
@@ -70,13 +78,21 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         String alice = join(this.alice);
         Object post = call(this.alice, HttpMethod.POST, "/network/posts", Map.of("text", "Qui travaille avec Kafka ? #kafka"), Map.class)
             .getBody().get("id");
-        List<String> paths = List.of("/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers",
+        String community = (String) call(this.alice, HttpMethod.POST, "/network/communities", Map.of("name", "Kafka " + UUID.randomUUID(),
+            "description", "Les fans"), Map.class).getBody().get("slug");
+        Map<String, Object> meetup = Map.of("title", "Apéro Kafka", "startsAt", java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris"))
+            .plusDays(3).truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString(), "online", false, "place", "Lyon", "tags", List.of("kafka"));
+        Object event = call(this.alice, HttpMethod.POST, "/network/events", meetup, Map.class).getBody().get("id");
+        List<String> paths = List.of("/network/conversations", "/network/conversations/unread", "/network/communities", "/network/communities/" + community + "/members",
+            "/network/communities/" + community + "/posts", "/network/events", "/network/events/" + event + "/attendees",
+            "/network/conversations/requests", "/network/tags/trending", "/network/bookmarks", "/network/mentions",
+"/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers",
             "/network/members/" + alice + "/posts", "/network/notifications", "/network/search/members?q=member", "/network/search/posts?q=kafka",
             "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views");
-        members(5, alice, post);
+        members(5, alice, post, community, event);
         Map<String, Long> five = new LinkedHashMap<>();
         paths.forEach(path -> five.put(path, statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class))));
-        members(10, alice, post);
+        members(10, alice, post, community, event);
         paths.forEach(path -> assertThat(statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class)))
             .as(path).isLessThanOrEqualTo(five.get(path) + 2));
     }

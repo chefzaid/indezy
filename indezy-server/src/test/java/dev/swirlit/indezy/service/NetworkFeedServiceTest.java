@@ -23,7 +23,6 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,19 +51,24 @@ class NetworkFeedServiceTest {
     void countsTheTagsOfTheWeeksPostsTheReaderCanReadTheMostNamedFirst() {
         when(restrictions.blockedEitherWay(READER)).thenReturn(List.of(3L));
         when(follows.locked(READER)).thenReturn(Set.of(4L));
-        when(postService.authorCard(any())).thenReturn(Optional.of(CARD));
-        when(postService.authorCard(5L)).thenReturn(Optional.empty());
+        // The authors' cards read together: 5 left the network.
+        when(postService.authorCards(any())).thenAnswer(invocation -> {
+            java.util.Map<Long, Optional<NetworkDtos.MemberCard>> cards = new java.util.HashMap<>();
+            java.util.Collection<Long> authors = invocation.getArgument(0);
+            authors.forEach(author -> cards.put(author, author == 5L ? Optional.empty() : Optional.of(CARD)));
+            return cards;
+        });
         when(posts.recentWithTags(LocalDateTime.of(2026, 11, 9, 10, 0))).thenReturn(List.of(post(2, "kafka", "java"), post(6, "kafka"),
             post(2, "java"), post(7, "lyon"), post(3, "rust", "rust2"), post(4, "rust"), post(5, "rust"), post(5, "go")));
 
         assertThat(service.trending(READER)).containsExactly(new NetworkDtos.TrendingTag("java", 2), new NetworkDtos.TrendingTag("kafka", 2),
             new NetworkDtos.TrendingTag("lyon", 1));
-        verify(postService, never()).authorCard(3L);
+        verify(postService).authorCards(org.mockito.ArgumentMatchers.argThat(authors -> !authors.contains(3L) && !authors.contains(4L)));
     }
 
     @Test
     void showsEightTagsAtMost() {
-        when(postService.authorCard(any())).thenReturn(Optional.of(CARD));
+        when(postService.authorCards(any())).thenReturn(java.util.Map.of(2L, Optional.of(CARD)));
         when(posts.recentWithTags(any())).thenReturn(IntStream.range(0, 12).mapToObj(index -> post(2, "tag" + index)).toList());
         assertThat(service.trending(READER)).hasSize(NetworkFeedService.TRENDING_SHOWN);
     }

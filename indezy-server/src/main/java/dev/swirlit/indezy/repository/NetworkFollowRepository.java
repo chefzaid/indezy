@@ -14,6 +14,10 @@ public interface NetworkFollowRepository extends JpaRepository<NetworkFollow, Lo
 
     Optional<NetworkFollow> findByFollowerIdAndFollowedId(Long followerId, Long followedId);
 
+    List<NetworkFollow> findByFollowerIdAndFollowedIdIn(Long followerId, java.util.Collection<Long> followedIds);
+
+    List<NetworkFollow> findByFollowerIdInAndFollowedId(java.util.Collection<Long> followerIds, Long followedId);
+
     List<NetworkFollow> findByFollowerId(Long followerId);
 
     long countByFollowerIdAndCreatedAtAfter(Long followerId, LocalDateTime since);

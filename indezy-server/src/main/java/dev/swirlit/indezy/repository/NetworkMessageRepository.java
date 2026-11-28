@@ -29,6 +29,12 @@ public interface NetworkMessageRepository extends JpaRepository<NetworkMessage, 
         "group by n.conversationId)")
     List<NetworkMessage> latest(@Param("ids") Collection<Long> conversationIds);
 
+    /** As {@link #unread}, for many of the reader's conversations read together: each conversation's id and its count, those with none left out. */
+    @Query("select m.conversationId, count(m) from NetworkMessage m, NetworkConversationMember p where p.conversationId = m.conversationId " +
+        "and p.userId = :readerId and m.conversationId in :ids and m.senderId <> :readerId and m.createdAt > coalesce(p.lastReadAt, :beginning) " +
+        "group by m.conversationId")
+    List<Object[]> unreadIn(@Param("ids") Collection<Long> conversationIds, @Param("readerId") Long readerId, @Param("beginning") LocalDateTime beginning);
+
     /** How many messages others sent in a conversation after the given time (all with none). */
     default long unread(Long conversationId, Long readerId, LocalDateTime since) {
         return unreadAfter(conversationId, readerId, since == null ? BEGINNING : since);

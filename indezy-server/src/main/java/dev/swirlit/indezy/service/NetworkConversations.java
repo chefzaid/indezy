@@ -21,9 +21,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * What conversations share (see docs/features.md#member-network): who is in one, who may still write in it, and how it
@@ -91,6 +97,117 @@ class NetworkConversations {
             .flatMap(userId -> card(userId).stream()).toList();
         return Optional.of(new Seen(conversation, null, null, new NetworkMessageDtos.Group(conversation.getTitle(), others, everyone.size(),
             network.handle(conversation.getCreatedBy()).orElse(null), conversation.getCreatedBy().equals(readerId))));
+    }
+
+    /**
+     * What the reader's list of conversations needs, read together rather than one conversation at a time: who is in each,
+     * their memberships and live cards, whom the reader is connected with either way, the blocks and the unread counts.
+     */
+    record Listing(Long readerId, Set<Long> blocked, Map<Long, List<NetworkConversationMember>> participants, Map<Long, NetworkMember> members,
+                   Map<Long, NetworkDtos.MemberCard> cards, Set<Long> connected, Map<Long, Long> unread) {
+    }
+
+    Listing listing(Long readerId, Collection<NetworkConversation> conversations) {
+        List<Long> ids = conversations.stream().map(NetworkConversation::getId).toList();
+        Map<Long, List<NetworkConversationMember>> byConversation = ids.isEmpty() ? Map.of() : participants.findByConversationIdIn(ids).stream()
+            .collect(Collectors.groupingBy(NetworkConversationMember::getConversationId));
+        Set<Long> people = new HashSet<>();
+        people.add(readerId);
+        byConversation.values().forEach(list -> list.forEach(participant -> people.add(participant.getUserId())));
+        conversations.forEach(conversation -> people.add(conversation.getCreatedBy()));
+        Map<Long, NetworkMember> found = new HashMap<>();
+        members.findByUserIdIn(people).forEach(member -> found.put(member.getUserId(), member));
+        Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(found.values().stream().filter(NetworkMember::isActive).toList());
+        Set<Long> others = people.stream().filter(userId -> !userId.equals(readerId)).collect(Collectors.toSet());
+        Set<Long> connected = new HashSet<>();
+        if (!others.isEmpty()) {
+            follows.findByFollowerIdAndFollowedIdIn(readerId, others).forEach(follow -> connected.add(follow.getFollowedId()));
+            follows.findByFollowerIdInAndFollowedId(others, readerId).forEach(follow -> connected.add(follow.getFollowerId()));
+        }
+        Map<Long, Long> unread = new HashMap<>();
+        if (!ids.isEmpty()) {
+            messages.unreadIn(ids, readerId, NetworkMessageRepository.BEGINNING).forEach(row -> unread.put((Long) row[0], (Long) row[1]));
+        }
+        return new Listing(readerId, Set.copyOf(restrictions.blockedEitherWay(readerId)), byConversation, found, cards, connected, unread);
+    }
+
+    /** As {@link #seen(Long, NetworkConversation)}, from what the listing read. */
+    Optional<Seen> seen(Listing listing, NetworkConversation conversation) {
+        Long readerId = listing.readerId();
+        List<Long> everyone = listing.participants().getOrDefault(conversation.getId(), List.of()).stream()
+            .map(NetworkConversationMember::getUserId).toList();
+        if (!everyone.contains(readerId)) {
+            return Optional.empty();
+        }
+        if (!conversation.isGroup()) {
+            Long other = everyone.stream().filter(userId -> !userId.equals(readerId)).findFirst().orElse(null);
+            if (other != null && listing.blocked().contains(other)) {
+                return Optional.empty();
+            }
+            return Optional.of(new Seen(conversation, other, other == null ? null : listing.cards().get(other), null));
+        }
+        List<NetworkDtos.MemberCard> others = everyone.stream().filter(userId -> !userId.equals(readerId) && !listing.blocked().contains(userId))
+            .map(listing.cards()::get).filter(Objects::nonNull).toList();
+        NetworkMember creator = listing.members().get(conversation.getCreatedBy());
+        return Optional.of(new Seen(conversation, null, null, new NetworkMessageDtos.Group(conversation.getTitle(), others, everyone.size(),
+            creator == null ? null : creator.getHandle(), conversation.getCreatedBy().equals(readerId))));
+    }
+
+    /** As {@link #requestTo(Long, NetworkConversation)}, from what the listing read. */
+    boolean requestTo(Listing listing, NetworkConversation conversation) {
+        NetworkMessageRequestStatus status = conversation.getRequestStatus();
+        return (status == NetworkMessageRequestStatus.PENDING || status == NetworkMessageRequestStatus.DECLINED) &&
+            !conversation.getCreatedBy().equals(listing.readerId()) && !listing.connected().contains(conversation.getCreatedBy());
+    }
+
+    /** As {@link #view(Seen, NetworkConversationMember, NetworkMessage)}, from what the listing read. */
+    NetworkMessageDtos.Conversation view(Listing listing, Seen seen, NetworkConversationMember mine, NetworkMessage last) {
+        NetworkConversation conversation = seen.conversation();
+        NetworkMessageDtos.Preview preview = last == null ? null : new NetworkMessageDtos.Preview(last.getSenderId().equals(mine.getUserId()),
+            last.isDeleted() ? "" : excerpt(last.getText()), last.isDeleted(), last.getCreatedAt());
+        int unread = listing.unread().getOrDefault(conversation.getId(), 0L).intValue();
+        NetworkMessageDtos.Closed closed = seen.group() != null ? null : closed(listing, seen.otherId(), conversation).orElse(null);
+        LocalDateTime seenAt = null;
+        boolean online = false;
+        if (seen.group() == null && seen.otherId() != null) {
+            NetworkMember reader = listing.members().get(mine.getUserId());
+            NetworkMember other = listing.members().get(seen.otherId());
+            if (reader != null && other != null && reader.showsReadReceipts() && other.showsReadReceipts()) {
+                seenAt = listing.participants().getOrDefault(conversation.getId(), List.of()).stream()
+                    .filter(participant -> participant.getUserId().equals(seen.otherId())).findFirst()
+                    .map(NetworkConversationMember::getLastReadAt).orElse(null);
+            }
+            online = seen.with() != null && presence.online(reader, other);
+        }
+        return new NetworkMessageDtos.Conversation(conversation.getId(), seen.with(), seen.group(), preview, unread, mine.isMuted(),
+            mine.isArchived(), closed, conversation.getLastMessageAt(), seenAt, online);
+    }
+
+    /** As {@link #closed(Long, Long, NetworkConversation)} for the reader in one of their conversations, from what the listing read. */
+    private Optional<NetworkMessageDtos.Closed> closed(Listing listing, Long recipientId, NetworkConversation conversation) {
+        Long senderId = listing.readerId();
+        if (recipientId == null || !listing.cards().containsKey(recipientId)) {
+            return Optional.of(NetworkMessageDtos.Closed.LEFT);
+        }
+        if (listing.blocked().contains(recipientId)) {
+            return Optional.of(NetworkMessageDtos.Closed.BLOCKED);
+        }
+        if (listing.connected().contains(recipientId)) {
+            return Optional.empty();
+        }
+        NetworkMessageRequestStatus status = conversation.getRequestStatus();
+        if (status == NetworkMessageRequestStatus.ACCEPTED) {
+            return Optional.empty();
+        }
+        if (status != null) {
+            if (!conversation.getCreatedBy().equals(senderId)) {
+                return Optional.of(status == NetworkMessageRequestStatus.PENDING ? NetworkMessageDtos.Closed.REQUEST_RECEIVED :
+                    NetworkMessageDtos.Closed.NOT_FOLLOWED);
+            }
+            boolean first = status == NetworkMessageRequestStatus.PENDING && !messages.existsByConversationIdAndSenderId(conversation.getId(), senderId);
+            return first ? Optional.empty() : Optional.of(NetworkMessageDtos.Closed.REQUEST_SENT);
+        }
+        return Optional.of(NetworkMessageDtos.Closed.NOT_FOLLOWED);
     }
 
     /** A member's card while they are in the network. */
