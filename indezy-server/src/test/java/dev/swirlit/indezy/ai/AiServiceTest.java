@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,7 +32,7 @@ class AiServiceTest {
         user.setId(7L);
         when(users.findById(7L)).thenReturn(Optional.of(user));
         return new AiService(new AiProperties(key, "claude-opus-5-5", "https://api.anthropic.com", 2.0, 100.0), client,
-            new AiKeyCipher("secret"), usage, users, clock);
+            new AiKeyCipher("secret"), usage, users, clock, new AiUsageRecorder(usage));
     }
 
     @Test
@@ -82,7 +83,7 @@ class AiServiceTest {
         user.setId(8L);
         when(users.findById(8L)).thenReturn(Optional.of(user));
         AiService service = new AiService(new AiProperties("sk-ant-indezy", null, "https://api.anthropic.com", 2.0, 100.0), client,
-            new AiKeyCipher("secret"), usage, users, clock);
+            new AiKeyCipher("secret"), usage, users, clock, new AiUsageRecorder(usage));
         AiDtos.Status byTask = service.status(8L);
         assertThat(byTask.model()).isNull();
         assertThat(byTask.models()).containsEntry(AiFeature.POSTING, "claude-haiku-5-5").containsEntry(AiFeature.FIT, "claude-opus-5-5");
@@ -100,5 +101,30 @@ class AiServiceTest {
         assertThat(AiService.taskModels(null)).isEmpty();
         assertThat(AiService.taskModels("MESSAGE=claude-opus-5-5,GONE=claude-haiku-5-5,FIT=gpt-5,POSTING=claude-sonnet-5-5"))
             .containsExactlyInAnyOrderEntriesOf(java.util.Map.of(AiFeature.MESSAGE, "claude-opus-5-5", AiFeature.POSTING, "claude-sonnet-5-5"));
+    }
+
+    @Test
+    void countsARequestWhoseMonthRowAnotherCreatedAtOnceAndKeepsTheAnswerWhateverHappens() {
+        AiService service = service("sk-ant-indezy");
+        when(usage.spentOnIndezyKey(anyString())).thenReturn(0L);
+        when(client.chat(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new AiClient.Answer<>("Bonjour", 100, 20));
+        dev.swirlit.indezy.model.AiUsage existing = new dev.swirlit.indezy.model.AiUsage();
+        existing.setRequests(3);
+        when(usage.findByUserIdAndMonthAndFeatureAndOwnKey(7L, "2026-11", AiFeature.CHAT, false))
+            .thenReturn(Optional.empty(), Optional.of(existing));
+        when(usage.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_ai_usage"))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // The other request's row is there on the second try: this one is counted into it.
+        assertThat(service.chat(7L, AiFeature.CHAT, "s", List.of(), 10, OutputConfig.Effort.LOW)).isEqualTo("Bonjour");
+        assertThat(existing.getRequests()).isEqualTo(4);
+        assertThat(existing.getInputTokens()).isEqualTo(100);
+
+        // Failing twice, it is only logged: the answer still comes back.
+        when(usage.findByUserIdAndMonthAndFeatureAndOwnKey(7L, "2026-11", AiFeature.CHAT, false)).thenReturn(Optional.empty());
+        when(usage.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_ai_usage"));
+        assertThat(service.chat(7L, AiFeature.CHAT, "s", List.of(), 10, OutputConfig.Effort.LOW)).isEqualTo("Bonjour");
     }
 }

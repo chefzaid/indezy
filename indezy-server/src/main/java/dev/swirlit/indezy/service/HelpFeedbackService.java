@@ -29,17 +29,34 @@ public class HelpFeedbackService {
 
     private final HelpFeedbackDayRepository days;
     private final Clock clock;
+    private final org.springframework.transaction.PlatformTransactionManager transactions;
 
     /** An article's totals: answers saying it helped, and saying it did not. */
     public record Totals(String slug, long helpful, long unhelpful) {
     }
 
-    /** Counts an answer; false (nothing counted) for a name that cannot be an article's, or past the day's articles. */
-    @Transactional
+    /**
+     * Counts an answer; false (nothing counted) for a name that cannot be an article's, or past the day's articles. Each
+     * try in a transaction of its own: when another reader creates the article's row of the day at the same moment, the
+     * second try counts into it.
+     */
     public boolean answer(String slug, boolean helpful) {
         if (slug == null || !SLUG.matcher(slug).matches()) {
             return false;
         }
+        org.springframework.transaction.support.TransactionTemplate separate = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        try {
+            return Boolean.TRUE.equals(separate.execute(status -> count(slug, helpful)));
+        } catch (DataIntegrityViolationException first) {
+            try {
+                return Boolean.TRUE.equals(separate.execute(status -> count(slug, helpful)));
+            } catch (DataIntegrityViolationException again) {
+                return false;
+            }
+        }
+    }
+
+    private boolean count(String slug, boolean helpful) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         HelpFeedbackDay day = days.findBySlugAndDay(slug, today).orElse(null);
         if (day == null) {
@@ -55,12 +72,7 @@ public class HelpFeedbackService {
         } else {
             day.setUnhelpful(day.getUnhelpful() + 1);
         }
-        try {
-            days.saveAndFlush(day);
-        } catch (DataIntegrityViolationException e) {
-            // Another reader counted the article's first answer of the day at the same moment: this one is lost.
-            return false;
-        }
+        days.saveAndFlush(day);
         return true;
     }
 

@@ -3,7 +3,6 @@ package dev.swirlit.indezy.ai;
 import com.anthropic.models.messages.OutputConfig;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
-import dev.swirlit.indezy.model.AiUsage;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.repository.AiUsageRepository;
 import dev.swirlit.indezy.repository.UserRepository;
@@ -46,6 +45,7 @@ public class AiService {
     private final AiUsageRepository usage;
     private final UserRepository users;
     private final Clock clock;
+    private final AiUsageRecorder recorder;
 
     @Transactional(readOnly = true)
     public AiDtos.Status status(Long userId) {
@@ -146,27 +146,20 @@ public class AiService {
 
     private void record(Long userId, AiFeature feature, boolean own, String model, long input, long output) {
         double[] price = PRICES.getOrDefault(model, PRICES.get("claude-opus-5-5"));
-        long cost = Math.round(input * price[0] + output * price[1]);
-        String month = month();
-        AiUsage row = usage.findByUserIdAndMonthAndFeatureAndOwnKey(userId, month, feature, own).orElseGet(() -> {
-            AiUsage created = new AiUsage();
-            created.setUserId(userId);
-            created.setMonth(month);
-            created.setFeature(feature);
-            created.setOwnKey(own);
-            return created;
-        });
-        row.setRequests(row.getRequests() + 1);
-        row.setInputTokens(row.getInputTokens() + input);
-        row.setOutputTokens(row.getOutputTokens() + output);
-        row.setCostMicros(row.getCostMicros() + cost);
+        AiUsageRecorder.Request request = new AiUsageRecorder.Request(userId, month(), feature, own, input, output,
+            Math.round(input * price[0] + output * price[1]));
         try {
-            usage.save(row);
-        } catch (DataIntegrityViolationException e) {
-            // Two requests of the same month and feature at once: the first one's row counts, this one is logged.
-            log.info("AI usage of account {} counted once for two concurrent requests", userId);
+            recorder.count(request);
+        } catch (DataIntegrityViolationException first) {
+            // Two requests of the same month and feature created its row at once: this one is counted into the row now there.
+            try {
+                recorder.count(request);
+            } catch (DataIntegrityViolationException again) {
+                log.warn("AI usage of account {} could not be counted: {}", userId, again.getMessage());
+            }
         }
     }
+
 
     /** The model of {@code feature} for the member: with their key, the one they chose for it, else for every task; else the task's own. */
     private String model(User user, AiFeature feature) {
