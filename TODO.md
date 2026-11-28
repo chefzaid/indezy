@@ -733,6 +733,7 @@ How to use Indezy, told on the public website rather than only in the repository
 
 ## Technical Improvements
 
+- [x] **Which CV works best** and the prospection campaigns' results read each contact's exchanges one query at a time (`findByContactIdOrderByOccurredOnDescIdDesc` per contact, so a year of emails to 300 contacts meant 300 queries per page view). Fixed 2026-11-28: `ContactInteractionRepository.exchangesOf` reads them in one query per 1,000 contacts and groups them by contact (`CvResultsServiceTest`).
 - [x] The dashboard's prepared items named for what they are (2026-11-25): the inbox watcher's answers sat under **Prepared overnight** as **Follow-up drafted for …**, the line saying "0 offers triaged" while the autopilot was off. The card is now **Prepared for you**, an answer reads **Answer drafted for …** (`autopilot_drafts.answer`), and with the autopilot off its line counts the drafts only. Each draft can then be sent in one click, **Send from Indezy** (confirmed, sent as from **Email a contact from Indezy**, the draft gone), rather than only copied. Once sent, a draft leaves the list even when setting it aside fails, so the error no longer says the email could not leave and nothing invites a second send.
 - [x] An interested answer with an empty subject opens its opportunity as **Opportunity** for an English-speaking freelancer (it was always **Opportunité**).
 - [x] The inbox watcher names a new contact from their address when it spells a name: **Jean Dupont** for `jean.dupont@acme.fr` (it was **jean.dupont**, no last name).

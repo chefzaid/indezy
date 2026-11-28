@@ -91,9 +91,8 @@ public class ProspectionCampaignService {
         scheduled.findByCampaignIdIn(ids).stream().filter(email -> !Boolean.TRUE.equals(email.getReminder()))
             .forEach(email -> waiting.computeIfAbsent(email.getCampaignId(), key -> new java.util.ArrayList<>()).add(email));
         List<Project> pipeline = projects.findByFreelanceId(freelanceId);
-        Map<Long, List<ContactInteraction>> exchanges = new HashMap<>();
-        sent.values().stream().flatMap(List::stream).map(email -> email.getContact().getId()).distinct()
-            .forEach(contactId -> exchanges.put(contactId, interactions.findByContactIdOrderByOccurredOnDescIdDesc(contactId)));
+        Map<Long, List<ContactInteraction>> exchanges = interactions.exchangesOf(sent.values().stream().flatMap(List::stream)
+            .map(email -> email.getContact().getId()).toList());
         return latest.stream().map(campaign -> results(campaign, sent.getOrDefault(campaign.getId(), List.of()),
                 waiting.getOrDefault(campaign.getId(), List.of()), exchanges, pipeline))
             .filter(campaign -> campaign.sent() + campaign.waiting() > 0).toList();

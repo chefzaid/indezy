@@ -16,7 +16,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,9 +62,7 @@ public class CvResultsService {
         }
         Map<Long, String> names = profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).stream()
             .collect(Collectors.toMap(CvProfile::getId, CvProfile::getName, (first, second) -> first, LinkedHashMap::new));
-        Map<Long, List<ContactInteraction>> exchanges = new HashMap<>();
-        emails.stream().map(email -> email.getContact().getId()).distinct()
-            .forEach(contactId -> exchanges.put(contactId, interactions.findByContactIdOrderByOccurredOnDescIdDesc(contactId)));
+        Map<Long, List<ContactInteraction>> exchanges = interactions.exchangesOf(emails.stream().map(email -> email.getContact().getId()).toList());
         List<Project> pipeline = projects.findByFreelanceId(freelanceId);
         Map<Long, List<ContactInteraction>> byProfile = new LinkedHashMap<>();
         emails.forEach(email -> byProfile.computeIfAbsent(email.getCvProfileId(), key -> new java.util.ArrayList<>()).add(email));

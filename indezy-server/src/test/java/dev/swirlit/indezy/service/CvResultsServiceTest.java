@@ -23,7 +23,6 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -75,10 +74,7 @@ class CvResultsServiceTest {
         ContactInteraction answer = new ContactInteraction();
         answer.setDirection(InteractionDirection.INCOMING);
         answer.setOccurredOn(TODAY.minusDays(5));
-        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(anyLong())).thenReturn(List.of());
-        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(10L)).thenReturn(List.of(answer));
-        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(20L)).thenReturn(List.of(answer));
-        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(21L)).thenReturn(List.of(answer));
+        when(interactions.exchangesOf(any())).thenReturn(java.util.Map.of(10L, List.of(answer), 20L, List.of(answer), 21L, List.of(answer)));
         Project won = new Project();
         won.setMiddleman(esn);
         won.setStatus(ProjectStatus.WON);
@@ -102,5 +98,20 @@ class CvResultsServiceTest {
     void saysNothingWithoutAnEmailCarryingAProfile() {
         when(interactions.findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(any(), any())).thenReturn(List.of());
         assertThat(service.results(1L, 12)).isEmpty();
+    }
+
+    @Test
+    void readsEachContactsExchangesInOneQueryPerThousandContacts() {
+        ContactInteractionRepository repository = mock(ContactInteractionRepository.class, org.mockito.Mockito.CALLS_REAL_METHODS);
+        ContactInteraction first = email(1, contact(10, null), TODAY, null);
+        ContactInteraction second = email(1, contact(10, null), TODAY.minusDays(1), null);
+        ContactInteraction other = email(1, contact(11, null), TODAY, null);
+        org.mockito.Mockito.doReturn(List.of(first, second, other), List.of()).when(repository).findByContactIdInOrderByOccurredOnDescIdDesc(any());
+        List<Long> ids = new ArrayList<>(IntStream.range(0, 1_200).mapToObj(index -> (long) index).toList());
+        ids.add(10L);
+        java.util.Map<Long, List<ContactInteraction>> exchanges = repository.exchangesOf(ids);
+        assertThat(exchanges.get(10L)).containsExactly(first, second);
+        assertThat(exchanges.get(11L)).containsExactly(other);
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.times(2)).findByContactIdInOrderByOccurredOnDescIdDesc(any());
     }
 }

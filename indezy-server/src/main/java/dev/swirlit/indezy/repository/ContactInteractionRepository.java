@@ -24,6 +24,19 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
 
     List<ContactInteraction> findByContactIdOrderByOccurredOnDescIdDesc(Long contactId);
 
+    List<ContactInteraction> findByContactIdInOrderByOccurredOnDescIdDesc(Collection<Long> contactIds);
+
+    /** Each contact's exchanges, the latest first, read in one query per 1,000 contacts rather than one per contact. */
+    default java.util.Map<Long, List<ContactInteraction>> exchangesOf(Collection<Long> contactIds) {
+        java.util.Map<Long, List<ContactInteraction>> byContact = new java.util.HashMap<>();
+        List<Long> ids = contactIds.stream().distinct().toList();
+        for (int start = 0; start < ids.size(); start += 1_000) {
+            findByContactIdInOrderByOccurredOnDescIdDesc(ids.subList(start, Math.min(ids.size(), start + 1_000)))
+                .forEach(exchange -> byContact.computeIfAbsent(exchange.getContact().getId(), key -> new java.util.ArrayList<>()).add(exchange));
+        }
+        return byContact;
+    }
+
     List<ContactInteraction> findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(Long freelanceId);
 
     Optional<ContactInteraction> findByIdAndContactId(Long id, Long contactId);
