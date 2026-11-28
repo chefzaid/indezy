@@ -5967,6 +5967,8 @@
       "slate": "Ardoise"
     },
     "preview": "Aperçu",
+    "photo": "Afficher ma photo",
+    "photoHint": "Sur le dossier nominatif, la photo de votre profil ; jamais sur le dossier anonymisé",
     "previewPageAlt": "Page {{page}} sur {{pages}} du dossier de {{name}}",
     "previewMore": "Les {{shown}} premières de ses {{pages}} pages sont montrées",
     "previewError": "L'aperçu n'a pas pu être créé"

@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Votre photo sur un profil CV
+
+Cochez **Afficher ma photo** sur un profil CV pour placer la photo de votre profil en haut de son dossier nominatif, en PDF comme en Word ; le dossier anonymisé ne la montre jamais. Voir [Documents](/help/documents).
+
 ### Chaque page d'un profil CV en aperçu
 
 L'aperçu d'un profil CV montre désormais chacune de ses pages, jusqu'à six, et non plus la première seule : vous voyez où un long dossier se coupe avant de l'enregistrer. Voir [Documents](/help/documents).

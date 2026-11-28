@@ -249,4 +249,47 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
         // Nothing was saved.
         assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles", null, List.class).getBody()).hasSize(1);
     }
+
+    private static long images(byte[] pdf) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            org.apache.pdfbox.pdmodel.PDResources resources = document.getPage(0).getResources();
+            long count = 0;
+            for (org.apache.pdfbox.cos.COSName name : resources.getXObjectNames()) {
+                count += resources.isImageXObject(name) ? 1 : 0;
+            }
+            return count;
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void showsThePhotoOnTheNamedDossierOfAProfileThatAsksForItNeverOnTheAnonymizedOne() throws IOException {
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(120, 120, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
+        org.springframework.util.MultiValueMap<String, Object> form = new org.springframework.util.LinkedMultiValueMap<>();
+        form.add("file", new org.springframework.core.io.ByteArrayResource(png.toByteArray()) {
+            @Override
+            public String getFilename() {
+                return "photo.png";
+            }
+        });
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setBearerAuth(alice.token());
+        headers.setContentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA);
+        assertThat(exchange("/users/avatar", HttpMethod.POST, new org.springframework.http.HttpEntity<>(form, headers), String.class)
+            .getStatusCode().is2xxSuccessful()).isTrue();
+
+        Map<String, Object> shown = call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Avec photo", "style", "MODERN", "photo", true),
+            Map.class).getBody();
+        Map<String, Object> hidden = call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Sans photo"), Map.class).getBody();
+        assertThat(shown).containsEntry("photo", true);
+        assertThat(hidden).containsEntry("photo", false);
+        String path = "/users/cv-profiles/" + shown.get("id") + "/dossier";
+        assertThat(images(call(alice, HttpMethod.GET, path, null, byte[].class).getBody())).isEqualTo(1);
+        assertThat(images(call(alice, HttpMethod.GET, path + "?layout=ANONYMOUS", null, byte[].class).getBody())).isZero();
+        assertThat(images(call(alice, HttpMethod.GET, "/users/cv-profiles/" + hidden.get("id") + "/dossier", null, byte[].class).getBody())).isZero();
+        // Its duplicate shows it too.
+        Map<String, Object> copy = call(alice, HttpMethod.POST, "/users/cv-profiles/" + shown.get("id") + "/duplicate", null, Map.class).getBody();
+        assertThat(copy).containsEntry("photo", true);
+    }
 }

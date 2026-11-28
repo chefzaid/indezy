@@ -52,6 +52,10 @@ public class CvProfile extends BaseEntity {
     @Column(name = "accent", length = 7)
     private String accent;
 
+    /** Whether the named dossier shows the account's photo; never the anonymized one. None reads as no. */
+    @Column(name = "photo")
+    private Boolean photo;
+
     @Column(name = "headline", length = 120)
     private String headline;
 

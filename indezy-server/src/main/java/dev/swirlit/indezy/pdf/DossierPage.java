@@ -23,6 +23,11 @@ final class DossierPage {
     /** The modern layout's left column, from the page's edge, and the room between it and the main column. */
     static final float SIDEBAR = 182;
     private static final float SIDEBAR_PADDING = 22;
+    /** The photo's box: at the top right of the classic and compact layouts, at the top of the modern one's column. */
+    private static final float PHOTO = 64;
+    private static final float PHOTO_COMPACT = 52;
+    private static final float PHOTO_SIDE = 120;
+    private static final float PHOTO_GAP = 12;
     private static final float COLUMN_GAP = 22;
 
     private final float title;
@@ -133,6 +138,11 @@ final class DossierPage {
         float sideWidth = SIDEBAR - SIDEBAR_PADDING * 2 + 6;
         float y = writer.cursor();
         float lineHeight = small * 1.45f;
+        // The photo at the top of the column, centred.
+        float width = look.hasPhoto() ? photoWidth(sideWidth, PHOTO_SIDE) : 0;
+        if (width > 0) {
+            y -= photo((SIDEBAR - width) / 2, y, sideWidth, PHOTO_SIDE, false)[1] + gap;
+        }
         for (int index = 0; index < blocks.size(); index++) {
             Side block = blocks.get(index);
             List<String> lines = new ArrayList<>();
@@ -156,6 +166,31 @@ final class DossierPage {
         return List.of();
     }
 
+    /**
+     * Draws the look's photo with its top left corner at the point, fitted into the box (to its right edge when
+     * {@code rightAligned}); its width and height, none without a photo or when it cannot be read.
+     */
+    private float[] photo(float x, float top, float maxWidth, float maxHeight, boolean rightAligned) {
+        if (!look.hasPhoto()) {
+            return new float[] {0, 0};
+        }
+        try {
+            float width = writer.imageWidth(look.photo(), maxWidth, maxHeight);
+            float height = writer.image(look.photo(), rightAligned ? x + maxWidth - width : x, top, maxWidth, maxHeight);
+            return new float[] {width, height};
+        } catch (IOException | IllegalArgumentException e) {
+            return new float[] {0, 0};
+        }
+    }
+
+    private float photoWidth(float maxWidth, float maxHeight) {
+        try {
+            return writer.imageWidth(look.photo(), maxWidth, maxHeight);
+        } catch (IOException | IllegalArgumentException e) {
+            return 0;
+        }
+    }
+
     /** "Master · École (2010 – 2012)": a school with its degree and years. */
     static String school(DossierDto.Education school) {
         String years = school.startYear() != null && school.endYear() != null ? school.startYear() + " – " + school.endYear() :
@@ -165,11 +200,16 @@ final class DossierPage {
     }
 
     private void header() throws IOException {
+        // The photo at the top right, the title and the lines beside it kept clear of it.
+        float top = writer.cursor();
+        float size = look.compact() ? PHOTO_COMPACT : PHOTO;
+        float[] photo = photo(writer.right() - size, top, size, size, true);
+        float beside = photo[0] == 0 ? 0 : photo[0] + PHOTO_GAP;
         writer.moveDown(title);
         writer.color(look.accent());
         writer.text(writer.left(), writer.cursor(), dossier.name(), true, title);
         writer.color(null);
-        writer.textRight(writer.right(), writer.cursor(), DossierLabel.TITLE.in(language), false, 11);
+        writer.textRight(writer.right() - beside, writer.cursor(), DossierLabel.TITLE.in(language), false, 11);
         List<String> subtitle = new ArrayList<>();
         if (dossier.position() != null) {
             subtitle.add(dossier.position());
@@ -178,10 +218,14 @@ final class DossierPage {
             subtitle.add(dossier.city());
         }
         if (!subtitle.isEmpty()) {
-            writer.paragraph(String.join(" · ", subtitle), false, 11, writer.width());
+            writer.paragraph(String.join(" · ", subtitle), false, 11, writer.width() - beside);
         }
         if (!dossier.contact().isEmpty()) {
-            writer.paragraph(String.join(" · ", dossier.contact()), false, small, writer.width());
+            writer.paragraph(String.join(" · ", dossier.contact()), false, small, writer.width() - beside);
+        }
+        float below = top - photo[1];
+        if (writer.cursor() > below) {
+            writer.moveDown(writer.cursor() - below);
         }
         writer.moveDown(8);
         writer.color(look.accent());

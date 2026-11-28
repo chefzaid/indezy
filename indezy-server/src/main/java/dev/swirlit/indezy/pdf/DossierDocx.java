@@ -32,6 +32,9 @@ final class DossierDocx {
         }
         String accent = look.accent() == null ? null : look.accent().substring(1);
         DocxDocument docx = new DocxDocument("Liberation Sans", (String) null);
+        if (look.hasPhoto()) {
+            docx.picture(look.photo(), PHOTO, PHOTO, DocxDocument.Align.RIGHT);
+        }
         docx.paragraph(List.of(new DocxDocument.Run(dossier.name(), true, DocxDocument.TITLE, accent),
             new DocxDocument.Run("    " + DossierLabel.TITLE.in(language), false, SUBTITLE, GREY)), DocxDocument.Align.LEFT, 60);
         List<String> subtitle = new ArrayList<>();
@@ -82,6 +85,9 @@ final class DossierDocx {
         return docx.save(DossierLabel.TITLE.in(language) + " – " + dossier.name(), dossier.name());
     }
 
+    /** The photo's box at the top right, in points. */
+    private static final float PHOTO = 64;
+
     /** The left column's width in the modern layout, in twentieths of a point. */
     private static final int SIDEBAR = 3_300;
 
@@ -129,6 +135,9 @@ final class DossierDocx {
             today.format(DateTimeFormatter.ofPattern("d MMMM yyyy", language.locale()))), false, DocxDocument.SMALL, GREY)));
 
         DocxDocument docx = new DocxDocument("Liberation Sans", (String) null);
+        if (look.hasPhoto()) {
+            docx.picture(look.photo(), PHOTO, PHOTO, DocxDocument.Align.RIGHT);
+        }
         docx.table(new int[] {SIDEBAR, DocxDocument.CONTENT_WIDTH - SIDEBAR}, List.of(List.of(
             new DocxDocument.Cell(side, DocxDocument.Align.LEFT, look.tint().substring(1)), new DocxDocument.Cell(main, DocxDocument.Align.LEFT))),
             false, false, false, accent);

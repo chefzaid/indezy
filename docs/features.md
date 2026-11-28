@@ -341,7 +341,7 @@ characters) or **Modern** (two columns: the contact, skills, languages, certific
 the left of the first page, tinted with the accent faded nearly to white or a light grey, drawn down every page; the
 name, headline, summary and missions on the right; a block the column cannot hold whole follows the missions instead;
 in Word, a table of two cells, the left one shaded), with an accent colour (`#RRGGBB`: blue, teal, violet, red, slate, or none for black) on its name, headings
-and rule, in the PDF and the Word document alike; duplicates and twins keep them. **Preview** in the profile's editor
+and rule, in the PDF and the Word document alike; duplicates and twins keep them. **Show my photo** (`photo`) puts the account's photo, drawn again as a PNG, at the top right of the classic and compact layouts and at the top of the modern one's column (above the two columns in Word), on the named dossier only: the anonymized one never shows it, and a photo that cannot be read (a WebP) is left out. **Preview** in the profile's editor
 (`POST /api/users/cv-profiles/preview?layout&page`, the profile as set, unsaved) shows its dossier's pages as images, up
 to six, drawn from the profile's facts at 80 dpi: each request draws one page (from 1, one past the last drawing the
 last) and says in `X-Preview-Pages` how many there are, a note telling when the dossier runs longer than those shown.

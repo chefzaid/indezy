@@ -19,6 +19,8 @@ export interface CvProfileDetails {
   style?: CvStyle;
   /** Its headings' colour, as #RRGGBB; none for black. */
   accent?: string | null;
+  /** Whether its named dossier shows the profile's photo; the anonymized one never does. */
+  photo?: boolean;
 }
 
 /** How a CV profile's dossier is laid out. */

@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Your photo on a CV profile
+
+Tick **Show my photo** on a CV profile to put your profile's photo at the top of its named dossier, in the PDF and the Word document; the anonymized dossier never shows it. See [Documents](/help/documents).
+
 ### Every page of a CV profile, previewed
 
 The preview of a CV profile now shows each of its pages, up to six, not only the first, so you see where a long dossier breaks before saving it. See [Documents](/help/documents).

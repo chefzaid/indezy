@@ -69,6 +69,9 @@ export const PREVIEW_MAX_PAGES = 6;
               </mat-button-toggle>
             }
           </mat-button-toggle-group>
+          <mat-checkbox [(ngModel)]="photo" [matTooltip]="'cvProfiles.photoHint' | translate" data-cv-profile-photo>
+            {{ 'cvProfiles.photo' | translate }}
+          </mat-checkbox>
           <button mat-stroked-button type="button" (click)="preview()" [disabled]="previewing" data-cv-profile-preview>
             <mat-icon>visibility</mat-icon>{{ 'cvProfiles.preview' | translate }}
           </button>
@@ -158,6 +161,8 @@ export class CvProfileDialogComponent implements OnDestroy {
   saving = false;
   style: CvStyle = this.profile?.style ?? 'CLASSIC';
   accent: string | null = this.profile?.accent ?? null;
+  /** Whether the named dossier shows the profile's photo. */
+  photo = this.profile?.photo ?? false;
   readonly accents: { name: string; value: string | null }[] = [{ name: 'none', value: null }, { name: 'blue', value: '#1A73E8' },
     { name: 'teal', value: '#00796B' }, { name: 'violet', value: '#6A1B9A' }, { name: 'red', value: '#C62828' }, { name: 'slate', value: '#455A64' }];
   previewing = false;
@@ -263,7 +268,8 @@ export class CvProfileDialogComponent implements OnDestroy {
       missions: items('mission', sources.missions),
       positions: items('position', sources.positions),
       style: this.style,
-      accent: this.accent
+      accent: this.accent,
+      photo: this.photo
     };
   }
 

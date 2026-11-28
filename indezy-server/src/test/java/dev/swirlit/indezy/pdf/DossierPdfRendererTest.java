@@ -206,4 +206,51 @@ class DossierPdfRendererTest {
             base.languages(), base.certifications(), base.missions(), List.of(past), List.of());
         assertThat(docxText(renderer.docx(both, DocumentLanguage.FR, TODAY, modern)).replaceAll("<[^>]+>", "")).contains("Expériences antérieures");
     }
+
+    /** How many images the first page draws. */
+    private static long images(byte[] pdf) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            org.apache.pdfbox.pdmodel.PDResources resources = document.getPage(0).getResources();
+            long count = 0;
+            for (org.apache.pdfbox.cos.COSName name : resources.getXObjectNames()) {
+                count += resources.isImageXObject(name) ? 1 : 0;
+            }
+            return count;
+        }
+    }
+
+    @Test
+    void showsThePhotoInEachLayoutAndLeavesOutOneThatCannotBeRead() throws IOException {
+        java.awt.image.BufferedImage square = new java.awt.image.BufferedImage(200, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(square, "jpeg", jpeg);
+        byte[] photo = DossierLook.photo("data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(jpeg.toByteArray()));
+        assertThat(photo).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
+        for (dev.swirlit.indezy.model.enums.DossierStyle style : dev.swirlit.indezy.model.enums.DossierStyle.values()) {
+            DossierLook look = new DossierLook(style, "#1A73E8", photo);
+            assertThat(images(renderer.render(dossier("Client", null), DocumentLanguage.FR, TODAY, look))).as(style.name()).isEqualTo(1);
+            assertThat(images(renderer.render(dossier("Client", null), DocumentLanguage.FR, TODAY, new DossierLook(style, "#1A73E8"))))
+                .as(style.name()).isZero();
+            assertThat(text(renderer.render(dossier("Client", null), DocumentLanguage.FR, TODAY, look))).contains("Alice Martin", "Lead Java");
+            // The Word document carries it too.
+            try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(
+                    DossierDocx.render(dossier("Client", null), DocumentLanguage.FR, TODAY, look)))) {
+                boolean media = false;
+                for (java.util.zip.ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                    media |= entry.getName().startsWith("word/media/");
+                }
+                assertThat(media).as(style.name()).isTrue();
+            }
+        }
+
+        // Not an image (or one no reader takes): none, and the dossier is drawn all the same.
+        assertThat(DossierLook.photo("data:image/png;base64,bm90IGFuIGltYWdl")).isNull();
+        assertThat(DossierLook.photo("data:text/plain;base64,aGk=")).isNull();
+        assertThat(DossierLook.photo(null)).isNull();
+        assertThat(DossierLook.photo("data:image/png;base64,%%%")).isNull();
+        DossierLook broken = new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.MODERN, null, new byte[] {1, 2, 3});
+        assertThat(images(renderer.render(dossier("Client", null), DocumentLanguage.FR, TODAY, broken))).isZero();
+        assertThat(broken).isEqualTo(new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.MODERN, null, new byte[] {1, 2, 3}))
+            .hasToString("DossierLook[MODERN, null, photo]");
+    }
 }

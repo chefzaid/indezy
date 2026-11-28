@@ -5967,6 +5967,8 @@
       "slate": "Slate"
     },
     "preview": "Preview",
+    "photo": "Show my photo",
+    "photoHint": "On the named dossier, the photo of your profile; never on the anonymized one",
     "previewPageAlt": "Page {{page}} of {{pages}} of the dossier of {{name}}",
     "previewMore": "The first {{shown}} of its {{pages}} pages are shown",
     "previewError": "The preview could not be made"

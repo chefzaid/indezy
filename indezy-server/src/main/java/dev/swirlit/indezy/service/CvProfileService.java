@@ -48,6 +48,7 @@ public class CvProfileService {
     private final CareerService career;
     private final dev.swirlit.indezy.repository.CvShareRepository shares;
     private final dev.swirlit.indezy.repository.JobOfferRepository offers;
+    private final dev.swirlit.indezy.repository.UserRepository users;
 
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Profile> list(Long freelanceId) {
@@ -227,6 +228,7 @@ public class CvProfileService {
         copy.setPositions(source.getPositions());
         copy.setStyle(source.getStyle());
         copy.setAccent(source.getAccent());
+        copy.setPhoto(source.getPhoto());
         stamp(copy, facts(userId, freelanceId));
         return dto(profiles.save(copy));
     }
@@ -292,7 +294,8 @@ public class CvProfileService {
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long id, DossierLayout layout, DocumentLanguage language,
                                               DossierFormat format) {
         CvProfile profile = inLanguage(freelanceId, owned(freelanceId, id), language);
-        return dossiers.render(shaped(userId, freelanceId, profile, layout), language == null ? profile.getLanguage() : language, format, look(profile));
+        return dossiers.render(shaped(userId, freelanceId, profile, layout), language == null ? profile.getLanguage() : language, format,
+            look(profile, userId, layout));
     }
 
     /** The dossier as the default profile draws it, or as the profile says without one. */
@@ -301,7 +304,7 @@ public class CvProfileService {
                                                      DossierFormat format) {
         Optional<CvProfile> chosen = profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId);
         CvProfile drawn = chosen.map(profile -> inLanguage(freelanceId, profile, language)).orElse(null);
-        return drawn != null ? dossiers.render(shaped(userId, freelanceId, drawn, layout), language, format, look(drawn)) :
+        return drawn != null ? dossiers.render(shaped(userId, freelanceId, drawn, layout), language, format, look(drawn, userId, layout)) :
             dossiers.file(userId, freelanceId, layout, language, format);
     }
 
@@ -411,6 +414,7 @@ public class CvProfileService {
         twin.setSkills(source.getSkills());
         twin.setStyle(source.getStyle());
         twin.setAccent(source.getAccent());
+        twin.setPhoto(source.getPhoto());
         CvProfileDtos.Profile from = dto(source);
         twin.setMissions(json(twinItems("mission", from.missions(), dossiers.missionIds(freelanceId), translated)));
         twin.setPositions(json(twinItems("position", from.positions(), career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(),
@@ -492,7 +496,7 @@ public class CvProfileService {
     static CvProfileDtos.Details details(CvProfile profile) {
         CvProfileDtos.Profile dto = dto(profile);
         return new CvProfileDtos.Details(dto.name(), dto.language(), dto.headline(), dto.summary(), dto.skills(), dto.missions(), dto.positions(),
-            dto.style(), dto.accent());
+            dto.style(), dto.accent(), dto.photo());
     }
 
     /**
@@ -565,10 +569,14 @@ public class CvProfileService {
         profile.setPositions(json(details.positions()));
         profile.setStyle(details.style() == null ? DossierStyle.CLASSIC : details.style());
         profile.setAccent(details.accent() == null ? null : details.accent().toUpperCase(Locale.ROOT));
+        profile.setPhoto(Boolean.TRUE.equals(details.photo()) ? Boolean.TRUE : null);
     }
 
-    private static DossierLook look(CvProfile profile) {
-        return new DossierLook(profile.getStyle(), profile.getAccent());
+    /** How the profile's dossier looks for the account: its layout, colour and, named and when the profile shows it, the account's photo. */
+    private DossierLook look(CvProfile profile, Long userId, DossierLayout layout) {
+        byte[] photo = Boolean.TRUE.equals(profile.getPhoto()) && layout != DossierLayout.ANONYMOUS ?
+            users.findById(userId).map(user -> DossierLook.photo(user.getAvatarImage())).orElse(null) : null;
+        return new DossierLook(profile.getStyle(), profile.getAccent(), photo);
     }
 
     /**
@@ -580,7 +588,7 @@ public class CvProfileService {
         CvProfile draft = new CvProfile();
         write(draft, details);
         return dossiers.preview(shape(dossiers.dossier(userId, freelanceId, layout), dossiers.missionIds(freelanceId),
-            career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(), dto(draft)), draft.getLanguage(), look(draft), page);
+            career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(), dto(draft)), draft.getLanguage(), look(draft, userId, layout), page);
     }
 
     private static String json(List<CvProfileDtos.Item> items) {
@@ -596,7 +604,7 @@ public class CvProfileService {
         return new CvProfileDtos.Profile(profile.getId(), profile.getName(), profile.isDefaultProfile(), profile.getLanguage(), profile.getHeadline(),
             profile.getSummary(), profile.getSkills() == null ? null : Arrays.asList(JSON.readValue(profile.getSkills(), String[].class)),
             read(profile.getMissions()), read(profile.getPositions()), profile.getUpdatedAt(), profile.getTwinId(), profile.isArchived(),
-            profile.getStyle() == null ? DossierStyle.CLASSIC : profile.getStyle(), profile.getAccent(), List.of());
+            profile.getStyle() == null ? DossierStyle.CLASSIC : profile.getStyle(), profile.getAccent(), Boolean.TRUE.equals(profile.getPhoto()), List.of());
     }
 
     private static List<CvProfileDtos.Item> read(String json) {

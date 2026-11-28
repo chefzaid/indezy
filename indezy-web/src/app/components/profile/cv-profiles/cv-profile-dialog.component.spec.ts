@@ -41,7 +41,16 @@ describe('CvProfileDialogComponent', () => {
     const component = create();
     component.name = ' Backend ';
     expect(component.details()).toEqual({ name: 'Backend', language: 'FR', headline: null, summary: null, skills: null, missions: null, positions: null,
-      style: 'CLASSIC', accent: null });
+      style: 'CLASSIC', accent: null, photo: false });
+  });
+
+  it('shows the photo on the named dossier once ticked, kept as the profile had it', () => {
+    const component = create({ id: 3, name: 'Backend', isDefault: false, language: 'FR', headline: null, summary: null, skills: null, missions: null,
+      positions: null, updatedAt: null, photo: true } as CvProfile);
+    expect(component.photo).toBeTrue();
+    expect(component.details().photo).toBeTrue();
+    component.photo = false;
+    expect(component.details().photo).toBeFalse();
   });
 
   it('keeps what is left out, the order and the wording chosen', () => {
