@@ -6028,7 +6028,22 @@
     "saved": "Gardée avec l'opportunité comme version datée",
     "label": "Garder comme version, pour",
     "labelHint": "ex. Envoyé à l'ESN Alpha",
-    "save": "Garder comme version"
+    "save": "Garder comme version",
+    "restore": "Ouvrir dans une relecture",
+    "compare": "Comparer avec une autre version",
+    "compareTitle": "Comparer deux versions du CV",
+    "compareLeft": "Version",
+    "compareRight": "Comparée à",
+    "compareSame": "Ces deux versions disent la même chose.",
+    "compareUnchanged": "{{count}} autres blocs sont identiques dans les deux.",
+    "headline": "Titre",
+    "summary": "Résumé",
+    "skills": "Ordre des compétences",
+    "mission": "Mission : {{title}}",
+    "position": "Poste : {{title}}",
+    "removed": "Seulement dans la première version :",
+    "added": "Seulement dans la seconde version :",
+    "loadError": "Les versions du CV n'ont pas pu être chargées"
   },
   "billingTemplates": {
     "title": "Modèles Word et formulaires PDF",

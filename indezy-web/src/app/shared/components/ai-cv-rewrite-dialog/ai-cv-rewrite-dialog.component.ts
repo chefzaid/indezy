@@ -40,6 +40,8 @@ export interface CvReviewData {
   tailored?: { rewrite: AiCvRewrite; language: DocumentLanguage };
   /** The opportunity it is tailored to, to keep it with as a dated version. */
   projectId?: number;
+  /** The label of the version the review was opened from, to keep the new one under. */
+  versionLabel?: string;
   /** Each dossier downloaded from the review, as the file saved. */
   made?: (file: File) => void;
 }
@@ -363,7 +365,7 @@ export class AiCvRewriteDialogComponent {
 
   /** The opportunity the review can be kept with as a version; none outside one. */
   readonly projectId = this.data.projectId ?? null;
-  versionLabel = '';
+  versionLabel = this.data.versionLabel ?? '';
   savingVersion = false;
 
   /** The wording kept, as the dossier is drawn from it. */

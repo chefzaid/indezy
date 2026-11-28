@@ -48,6 +48,16 @@ class CvVersionIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.GET, versions + "/" + id + "/dossier?format=DOCX", null, byte[].class).getHeaders()
             .getContentDisposition().getFilename()).endsWith(".docx");
 
+        // Restored as a review: the profile as it is now before, the version's wording after; no AI asked.
+        Map<String, Object> review = call(alice, HttpMethod.GET, versions + "/" + id + "/review", null, Map.class).getBody();
+        assertThat(review.get("headline")).isEqualTo(Map.of("before", "Développeuse", "after", "Lead Kafka"));
+        assertThat((List<String>) review.get("skills")).containsExactly("Kafka", "Java");
+        assertThat((List<Map<String, Object>>) review.get("missions")).singleElement()
+            .satisfies(mission -> assertThat(mission).containsEntry("before", "Flux.").containsEntry("after", "Flux temps réel.")
+                .containsEntry("id", (int) project));
+        assertThat(call(bob, HttpMethod.GET, versions + "/" + id + "/review", null, String.class).getStatusCode())
+            .isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);
+
         assertThat(call(bob, HttpMethod.GET, versions, null, String.class).getStatusCode()).isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);
         assertThat(call(bob, HttpMethod.POST, versions, Map.of("wording", Map.of()), String.class).getStatusCode())
             .isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);

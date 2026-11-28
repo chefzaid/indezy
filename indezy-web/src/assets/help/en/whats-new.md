@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Compare two CV versions, and pick one up again
+
+Two CV versions of an opportunity side by side, the words changed highlighted; and any version opened in the review again, to rework it and keep it as a new one. See [Pipeline and opportunities](/help/pipeline).
+
 ### CV versions kept with each opportunity
 
 The dossier you tailored to an opportunity can be kept with it as a dated version, so you know which CV went to which ESN, and download it again. See [Pipeline and opportunities](/help/pipeline).

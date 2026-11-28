@@ -33,6 +33,7 @@ public class CvVersionService {
 
     private final CvVersionRepository versions;
     private final DossierService dossiers;
+    private final CvRewriteAiService rewrites;
 
     /** A version to keep: its label (none for the date only), its language, the wording kept in the review. */
     public record VersionRequest(@Size(max = CvVersion.LABEL_MAX) String label, DocumentLanguage language,
@@ -75,6 +76,12 @@ public class CvVersionService {
         Version version = dto(owned(projectId, id));
         return dossiers.render(CvRewriteAiService.applied(dossiers.dossier(userId, freelanceId, layout), version.wording()), version.language(),
             format);
+    }
+
+    /** The version's wording as a review again, against the profile as it is now, to edit and keep as a new version. */
+    @Transactional(readOnly = true)
+    public CvRewriteAiService.CvRewrite review(Long userId, Long freelanceId, Long projectId, Long id) {
+        return rewrites.restored(userId, freelanceId, dto(owned(projectId, id)).wording());
     }
 
     @Transactional

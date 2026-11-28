@@ -1,0 +1,49 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceData } from './helpers/workspace-data';
+import { settleDialog } from './helpers/dialog';
+
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const wording = (headline: string | null) => ({ headline, summary: null, skills: [], missions: [], positions: [] });
+const versions = [
+  { id: 2, projectId: 42, label: 'ESN Beta', language: 'EN', createdAt: '2026-11-28T11:00:00', wording: wording('Kafka streaming lead') },
+  { id: 1, projectId: 42, label: 'ESN Alpha', language: 'EN', createdAt: '2026-11-27T10:00:00', wording: wording('Lead Kafka') }
+];
+const review = (headline: string, mission: string) => ({ headline: { before: 'Lead Java', after: headline },
+  summary: { before: 'Ten years of Java.', after: 'Ten years of Java.' }, skillsBefore: ['Java', 'Kafka'], skills: ['Java', 'Kafka'],
+  missions: [{ number: 1, id: 42, title: 'Lead Kafka', before: 'Streams.', after: mission }], positions: [] });
+
+for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
+  test(`compares two CV versions side by side and opens one in the review again (${language}, ${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route(/\/api\/projects\/42\/cv-versions$/, route => route.fulfill({ json: versions }));
+    await page.route(/\/api\/projects\/42\/cv-versions\/1\/review$/, route => route.fulfill({ json: review('Lead Kafka', 'Real-time streams.') }));
+    await page.route(/\/api\/projects\/42\/cv-versions\/2\/review$/, route =>
+      route.fulfill({ json: review('Kafka streaming lead', 'Real-time critical streams.') }));
+
+    await page.goto('/projects/42');
+    await expect(page.locator('[data-cv-version="2"]')).toContainText('ESN Beta');
+    await page.locator('[data-cv-version-menu="2"]').click();
+    await page.locator('[data-cv-version-compare]').click();
+    const compare = page.getByRole('dialog');
+    await expect(compare.locator('[data-cv-compare-row="headline"] ins').first()).toContainText('streaming');
+    await expect(compare.locator('[data-cv-compare-row="mission-1"] ins')).toContainText('critical');
+    await expect(compare.locator('[data-cv-compare-row="summary"]')).toHaveCount(0);
+    await expect(compare.locator('[data-cv-compare-unchanged]')).toBeVisible();
+    await settleDialog(page);
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
+    expect(audit.violations.map(violation => violation.id)).toEqual([]);
+    await compare.getByRole('button', { name: language === 'en' ? 'Close' : 'Fermer' }).click();
+    await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+
+    // Opened in the review again: the version's wording against the profile as it is now, under its label.
+    await page.locator('[data-cv-version-menu="1"]').click();
+    await page.locator('[data-cv-version-restore]').click();
+    await expect(page.locator('[data-ai-cv-review]')).toBeVisible();
+    await expect(page.locator('[data-ai-cv-block="mission-1"] [data-ai-cv-diff] ins')).toContainText('Real-time');
+    await expect(page.locator('[data-ai-cv-version-label]')).toHaveValue('ESN Alpha');
+  });
+}

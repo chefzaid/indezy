@@ -6028,7 +6028,22 @@
     "saved": "Kept with the opportunity as a dated version",
     "label": "Keep as a version, for",
     "labelHint": "e.g. Sent to ESN Alpha",
-    "save": "Keep as a version"
+    "save": "Keep as a version",
+    "restore": "Open in a review",
+    "compare": "Compare with another version",
+    "compareTitle": "Compare two CV versions",
+    "compareLeft": "Version",
+    "compareRight": "Compared with",
+    "compareSame": "These two versions read the same.",
+    "compareUnchanged": "{{count}} more blocks read the same in both.",
+    "headline": "Headline",
+    "summary": "Summary",
+    "skills": "Skills order",
+    "mission": "Mission: {{title}}",
+    "position": "Position: {{title}}",
+    "removed": "Only in the first version:",
+    "added": "Only in the second version:",
+    "loadError": "The CV versions could not be loaded"
   },
   "billingTemplates": {
     "title": "Word templates and PDF forms",

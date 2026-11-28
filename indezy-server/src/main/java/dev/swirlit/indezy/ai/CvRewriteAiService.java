@@ -322,6 +322,17 @@ public class CvRewriteAiService {
     }
 
     /**
+     * Wording kept earlier (a CV version) as a review again: the profile as it is now before, that wording after, each
+     * mission and position by its number; no AI is asked.
+     */
+    @Transactional(readOnly = true)
+    public CvRewrite restored(Long userId, Long freelanceId, Reviewed reviewed) {
+        DossierDto dossier = dossiers.dossier(userId, freelanceId, DossierLayout.ANONYMOUS);
+        Rewriting rewriting = new Rewriting(reviewed.headline(), reviewed.summary(), reviewed.skills(), reviewed.missions(), reviewed.positions());
+        return review(dossier, career.experiences(freelanceId), rewriting).withMissionIds(dossiers.missionIds(freelanceId));
+    }
+
+    /**
      * The kept CV file's text, for the AI to draw details from, with what names its author taken out: the profile's
      * name, contact details, clients and employers, and any email address, phone number or link the file holds.
      */

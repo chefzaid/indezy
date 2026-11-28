@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { CvVersion } from '../../../models';
@@ -14,16 +15,18 @@ describe('CvVersionsComponent', () => {
   let service: jasmine.SpyObj<CvVersionService> & { changed: Subject<number> };
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
+  let dialog: jasmine.SpyObj<MatDialog>;
 
   function create(versions: CvVersion[] = [VERSION]): { component: CvVersionsComponent; element: () => HTMLElement } {
-    service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove']), { changed: new Subject<number>() });
+    service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove', 'review']), { changed: new Subject<number>() });
     service.list.and.returnValue(of(versions));
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open']);
     TestBed.configureTestingModule({
       imports: [CvVersionsComponent, TranslateModule.forRoot()],
       providers: [{ provide: CvVersionService, useValue: service }, { provide: NotificationService, useValue: notifications },
-        { provide: ConfirmDialogService, useValue: confirm }]
+        { provide: ConfirmDialogService, useValue: confirm }, { provide: MatDialog, useValue: dialog }]
     });
     const fixture = TestBed.createComponent(CvVersionsComponent);
     fixture.componentRef.setInput('projectId', 42);
@@ -64,5 +67,32 @@ describe('CvVersionsComponent', () => {
     service.remove.and.returnValue(of(undefined));
     component.remove(VERSION);
     expect(service.remove).toHaveBeenCalledWith(42, 3);
+  });
+
+  it('opens a version in the review again, under its label, against the profile as it is now', () => {
+    const { component } = create();
+    const rewrite = { headline: { before: 'Dev', after: 'Lead Kafka' }, summary: { before: null, after: null }, skillsBefore: [], skills: [], missions: [],
+      positions: [] };
+    service.review.and.returnValue(of(rewrite));
+    component.restore(VERSION);
+    expect(service.review).toHaveBeenCalledWith(42, 3);
+    expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual({ tailored: { rewrite, language: 'FR' }, projectId: 42, versionLabel: 'Sent to ESN Alpha' });
+    service.review.and.returnValue(throwError(() => new Error('down')));
+    component.restore(VERSION);
+    expect(notifications.error).toHaveBeenCalledWith('cvVersions.loadError');
+  });
+
+  it('compares a version with the one kept before it, or after it for the first one', () => {
+    const older = { ...VERSION, id: 2, label: null };
+    const { component, element } = create([VERSION, older]);
+    expect(element().querySelector('[data-cv-version-compare]')).toBeNull();
+    component.compare(VERSION);
+    expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual(jasmine.objectContaining({ left: 2, right: 3 }));
+    component.compare(older);
+    expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual(jasmine.objectContaining({ left: 3, right: 2 }));
+    dialog.open.calls.reset();
+    component.versions = [VERSION];
+    component.compare(VERSION);
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 });

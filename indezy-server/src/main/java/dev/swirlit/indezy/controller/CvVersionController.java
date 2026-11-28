@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.controller;
 
+import dev.swirlit.indezy.ai.CvRewriteAiService;
 import dev.swirlit.indezy.model.enums.DossierFormat;
 import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.service.AccessGuard;
@@ -53,6 +54,13 @@ public class CvVersionController {
                                           @RequestParam(defaultValue = "PDF") DossierFormat format) {
         accessGuard.requireProject(projectId);
         return PdfResponses.document(versions.file(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, id, layout, format));
+    }
+
+    @Operation(summary = "A CV version's wording as a review again, against the profile as it is now", description = "No AI is asked")
+    @GetMapping("/projects/{projectId}/cv-versions/{id}/review")
+    public CvRewriteAiService.CvRewrite review(@PathVariable Long projectId, @PathVariable Long id) {
+        accessGuard.requireProject(projectId);
+        return versions.review(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, id);
     }
 
     @Operation(summary = "Delete a CV version")

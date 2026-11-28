@@ -201,6 +201,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/profile/webhooks/profile-webhooks.component',
   'components/project-selection-bar/project-selection-bar.component',
   'components/projects/activity-report-card/activity-report-card.component',
+  'components/projects/cv-versions/cv-version-compare-dialog.component',
   'components/projects/cv-versions/cv-versions.component',
   'components/projects/interview-step-dialog/interview-step-dialog.component',
   'components/projects/mission-end-action/mission-end-action.component',

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Inpu
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -12,10 +13,12 @@ import { CvVersionService } from '../../../services/cv-profile/cv-version.servic
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { saveBlob } from '../../../shared/utils/download-file';
+import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/components/ai-cv-rewrite-dialog/ai-cv-rewrite-dialog.component';
+import { CvVersionCompareData, CvVersionCompareDialogComponent } from './cv-version-compare-dialog.component';
 
 /**
  * The CV versions kept with an opportunity (see docs/features.md#cv-profiles): the dossier tailored to it as it was
- * worded, dated, to download again or delete; shown once there is one.
+ * worded, dated, to download again, open in a review again, compare with another or delete; shown once there is one.
  */
 @Component({
   selector: 'app-cv-versions',
@@ -36,6 +39,11 @@ import { saveBlob } from '../../../shared/utils/download-file';
               <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #menu="matMenu">
+              <button mat-menu-item type="button" (click)="restore(version)" data-cv-version-restore><mat-icon>edit_note</mat-icon><span>{{ 'cvVersions.restore' | translate }}</span></button>
+              @if (versions.length > 1) {
+                <button mat-menu-item type="button" (click)="compare(version)" data-cv-version-compare><mat-icon>compare</mat-icon><span>{{ 'cvVersions.compare' | translate }}</span></button>
+              }
+              <mat-divider></mat-divider>
               @for (choice of downloads; track choice.layout + choice.format) {
                 <button mat-menu-item type="button" (click)="download(version, choice.layout, choice.format)"
                   [attr.data-cv-version-download]="choice.layout + '-' + choice.format">
@@ -69,6 +77,7 @@ export class CvVersionsComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
 
   readonly downloads: { layout: 'NAMED' | 'ANONYMOUS'; format: 'PDF' | 'DOCX' }[] = [
     { layout: 'NAMED', format: 'PDF' }, { layout: 'ANONYMOUS', format: 'PDF' }, { layout: 'NAMED', format: 'DOCX' }, { layout: 'ANONYMOUS', format: 'DOCX' }
@@ -95,6 +104,28 @@ export class CvVersionsComponent implements OnInit {
       next: file => saveBlob(file, `cv-version-${version.createdAt.slice(0, 10)}${layout === 'ANONYMOUS' ? '-anonymous' : ''}.${format === 'DOCX' ? 'docx' : 'pdf'}`),
       error: () => this.notifications.error('profile.dossier.error')
     });
+  }
+
+  /** The version's wording opened in the review again, against the profile as it is now, to edit and keep anew. */
+  restore(version: CvVersion): void {
+    this.service.review(this.projectId, version.id).subscribe({
+      next: rewrite => {
+        const data: CvReviewData = { tailored: { rewrite, language: version.language }, projectId: this.projectId, versionLabel: version.label ?? '' };
+        this.dialog.open(AiCvRewriteDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+      },
+      error: () => this.notifications.error('cvVersions.loadError')
+    });
+  }
+
+  /** The version side by side with the one kept just before it, or after it when it is the first. */
+  compare(version: CvVersion): void {
+    const index = this.versions.indexOf(version);
+    const other = this.versions[index + 1] ?? this.versions[index - 1];
+    if (!other) {
+      return;
+    }
+    const data: CvVersionCompareData = { projectId: this.projectId, versions: this.versions, left: other.id, right: version.id };
+    this.dialog.open(CvVersionCompareDialogComponent, { data, width: '960px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
   remove(version: CvVersion): void {

@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Comparer deux versions du CV, et en reprendre une
+
+Deux versions du CV d'une opportunité côte à côte, les mots changés surlignés ; et toute version rouverte dans la relecture, pour la retravailler et la garder comme nouvelle version. Voir [Pipeline et opportunités](/help/pipeline).
+
 ### Des versions du CV gardées avec chaque opportunité
 
 Le dossier adapté à une opportunité peut être gardé avec elle comme version datée : vous savez quel CV est parti à quelle ESN, et le téléchargez de nouveau. Voir [Pipeline et opportunités](/help/pipeline).
