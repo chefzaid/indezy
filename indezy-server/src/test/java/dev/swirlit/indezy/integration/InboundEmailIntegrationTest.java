@@ -278,4 +278,32 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("SELECT reply_kind FROM contact_interactions WHERE contact_id = ? AND direction = 'INCOMING'",
             String.class, contact)).isEqualTo("INTERESTED");
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private dev.swirlit.indezy.repository.ProjectRepository projectRepository;
+
+    @Test
+    void anAnswerTheAiFailsToSortStaysRecorded() throws Exception {
+        long contact = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Eva", "lastName", "Roux", "email",
+            "eva@acme.example", "clientId", aliceClientId), Map.class));
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenReturn("e-in-70");
+        long exchangeId = ((Number) call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Disponible en janvier",
+            "body", "Bonjour Eva,", "language", "FR"), Map.class).getBody().get("id")).longValue();
+        String token = jdbcTemplate.queryForObject("SELECT reply_token FROM contact_interactions WHERE id = ?", String.class, exchangeId);
+        when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        // The AI fails as a transactional service does: the transaction it runs in is marked to roll back.
+        when(sorting.sort(any(), any(), any(), any())).thenAnswer(invocation -> {
+            projectRepository.findById(null);
+            return null;
+        });
+        when(mailer.received("in-70")).thenReturn(new ResendMailer.Received("eva@acme.example", "RE: Disponible en janvier", "Bonjour."));
+        String body = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"in-70\",\"from\":\"eva@acme.example\"," +
+            "\"to\":[\"reply+" + token + "@replies.example\"],\"subject\":\"RE: Disponible en janvier\"}}";
+        assertThat(deliver("msg_in-70", body, true).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM contact_interactions WHERE contact_id = ? AND direction = 'INCOMING'",
+            Long.class, contact)).isEqualTo(1L);
+        assertThat(jdbcTemplate.queryForObject("SELECT reply_kind FROM contact_interactions WHERE contact_id = ? AND direction = 'INCOMING'",
+            String.class, contact)).isNull();
+    }
 }

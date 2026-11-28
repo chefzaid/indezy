@@ -52,7 +52,12 @@ public class AnswerFollowThroughService {
                 if (!ai.status(user.getId()).available()) {
                     return;
                 }
-                ReplySortingAiService.Sort sort = sorting.sort(user.getId(), subject, text, today);
+                // In a transaction of its own: the AI failing (down, too slow) would otherwise spoil the one the answer is
+                // recorded in, and the answer would be lost with it.
+                ReplySortingAiService.Sort sort = isolated().execute(status -> sorting.sort(user.getId(), subject, text, today));
+                if (sort == null) {
+                    return;
+                }
                 answer.setReplyKind(sort.kind());
                 switch (sort.kind()) {
                     case DO_NOT_CONTACT -> contact.setDoNotContact(true);
@@ -81,9 +86,7 @@ public class AnswerFollowThroughService {
         project.setClientId(contact.getClient().getId());
         project.setDailyRate(freelances.findTargetDailyRate(contact.getFreelance().getId()).orElse(0));
         // In a transaction of its own: an opportunity that cannot be created leaves the answer recorded.
-        org.springframework.transaction.support.TransactionTemplate isolated = new org.springframework.transaction.support.TransactionTemplate(transactions);
-        isolated.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        ProjectDto created = isolated.execute(status -> projects.create(project));
+        ProjectDto created = isolated().execute(status -> projects.create(project));
         if (created == null) {
             return;
         }
@@ -91,6 +94,12 @@ public class AnswerFollowThroughService {
         answer.setProject(opened);
         original.setProject(opened);
         log.info("An interested answer of contact {} opened opportunity {}", contact.getId(), created.getId());
+    }
+
+    private org.springframework.transaction.support.TransactionTemplate isolated() {
+        org.springframework.transaction.support.TransactionTemplate isolated = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        isolated.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return isolated;
     }
 
     /** The answer's subject without its "Re:" prefixes, as the opportunity's role; an empty one named in the freelancer's language. */
