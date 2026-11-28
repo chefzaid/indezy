@@ -69,8 +69,9 @@ export class UserManagementService {
   }
 
   // Preferences Management
-  getUserPreferences(): Observable<UserPreferences> {
-    return this.http.get<UserPreferences>(`${this.API_URL}/preferences`);
+  /** The account's preferences; {@code silent} when read in the background with a fallback, its failures untold. */
+  getUserPreferences(silent = false): Observable<UserPreferences> {
+    return this.http.get<UserPreferences>(`${this.API_URL}/preferences`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   updateUserPreferences(preferences: Partial<UserPreferences>): Observable<UserPreferences> {

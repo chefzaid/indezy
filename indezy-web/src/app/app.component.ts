@@ -228,7 +228,7 @@ export class AppComponent implements OnInit {
       return;
     }
     this.themeSyncedFor = accountId;
-    this.userManagementService.getUserPreferences().subscribe({
+    this.userManagementService.getUserPreferences(true).subscribe({
       next: preferences => this.themeService.apply(preferences.theme),
       error: () => { /* keep the theme stored in this browser */ }
     });
@@ -243,7 +243,7 @@ export class AppComponent implements OnInit {
   toggleTheme(): void {
     const next = this.themeService.isDark() ? 'light' : 'dark';
     this.themeService.apply(next);
-    this.userManagementService.getUserPreferences().subscribe({
+    this.userManagementService.getUserPreferences(true).subscribe({
       next: preferences => this.userManagementService.updateUserPreferences({ ...preferences, theme: next }).subscribe({
         error: () => { /* the theme still applies in this browser */ }
       }),
