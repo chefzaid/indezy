@@ -293,7 +293,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     }
     this.membership = membership;
     this.form.setValue({ handle: membership.handle, fields: membership.fields,
-      availability: { mode: membership.availability.mode, date: membership.availability.date ?? '' } }, { emitEvent: false });
+      availability: { mode: membership.availability?.mode ?? 'AUTO', date: membership.availability?.date ?? '' } }, { emitEvent: false });
     this.changes.markForCheck();
   }
 }

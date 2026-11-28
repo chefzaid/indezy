@@ -18,6 +18,10 @@ export class TimeAgoPipe implements PipeTransform {
       return '';
     }
     const at = value instanceof Date ? value : new Date(value);
+    // A date that does not read as one says nothing rather than breaking the template.
+    if (Number.isNaN(at.getTime())) {
+      return '';
+    }
     const locale = this.translate.currentLang || this.translate.getDefaultLang() || 'fr';
     const elapsed = now.getTime() - at.getTime();
     if (elapsed < MINUTE) {

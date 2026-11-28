@@ -53,6 +53,11 @@ describe('ProfileNetworkComponent', () => {
     return fixture;
   }
 
+  it('reads a membership sent without its availability as automatic', () => {
+    const component = create(of({ ...outside, availability: undefined } as unknown as NetworkMembership)).componentInstance;
+    expect(component.form.value.availability).toEqual({ mode: 'AUTO', date: '' });
+  });
+
   it('offers the suggested handle, then joins with the fields chosen and shows the card', () => {
     const fixture = create();
     const component = fixture.componentInstance;

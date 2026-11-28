@@ -22,6 +22,7 @@ describe('TimeAgoPipe', () => {
     expect(ago.transform('2026-11-02T12:00:00', now)).toBe('Nov 2');
     expect(ago.transform('2025-11-02T12:00:00', now)).toBe('Nov 2, 2025');
     expect(ago.transform(null, now)).toBe('');
+    expect(ago.transform('not a date', now)).toBe('');
   });
 
   it('speaks French in French', () => {

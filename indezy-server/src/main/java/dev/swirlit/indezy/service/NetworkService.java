@@ -70,13 +70,15 @@ public class NetworkService {
     @Transactional(readOnly = true)
     public NetworkDtos.Membership membership(Long userId) {
         User user = user(userId);
-        return members.findByUserId(userId).filter(NetworkMember::isActive).map(member -> membership(member, user))
-            .orElseGet(() -> new NetworkDtos.Membership(false, members.findByUserId(userId).map(NetworkMember::getHandle)
-                .orElseGet(() -> suggestion(user)), members.findByUserId(userId).map(NetworkService::fields).orElse(ALL_SHOWN),
-                members.findByUserId(userId).map(NetworkService::availability).orElse(AUTO), null,
-                members.findByUserId(userId).map(NetworkMember::isPrivate).orElse(false),
-                members.findByUserId(userId).map(NetworkMember::isEsnSuggestions).orElse(false),
-                members.findByUserId(userId).map(NetworkMember::isContactSuggestions).orElse(true)));
+        // Read once: a member who left keeps their settings for when they come back.
+        Optional<NetworkMember> found = members.findByUserId(userId);
+        return found.filter(NetworkMember::isActive).map(member -> membership(member, user))
+            .orElseGet(() -> new NetworkDtos.Membership(false, found.map(NetworkMember::getHandle)
+                .orElseGet(() -> suggestion(user)), found.map(NetworkService::fields).orElse(ALL_SHOWN),
+                found.map(NetworkService::availability).orElse(AUTO), null,
+                found.map(NetworkMember::isPrivate).orElse(false),
+                found.map(NetworkMember::isEsnSuggestions).orElse(false),
+                found.map(NetworkMember::isContactSuggestions).orElse(true)));
     }
 
     /** Joins with the handle and the fields chosen, or changes them; a handle another member holds is refused. */

@@ -62,7 +62,14 @@ export async function mockWorkspaceData(page: Page, language: string): Promise<v
       totals: { revenue: 78000, days: 120, averageDailyRate: 650, missions: 1 },
       previousYear: { revenue: 60000, days: 100, averageDailyRate: 600, missions: 1 },
       pipeline: { opened: 4, won: 1, lost: 1, conversionRate: 50, lostReasons: [{ reason: 'RATE_TOO_LOW', count: 1 }] },
-      topSkills: [{ skill: 'Java', count: 3 }], network: { clients: 1, esns: 0, contacts: 2, exchanges: 4 } }]
+      topSkills: [{ skill: 'Java', count: 3 }], network: { clients: 1, esns: 0, contacts: 2, exchanges: 4 } }],
+    // Shapes the pages expect rather than the empty list answered below, so they render without errors.
+    [/\/api\/network\/membership$/, { joined: false, handle: 'workspace', fields: { photo: true, headline: true, stack: true, location: true,
+      availability: true, languages: true, remote: false }, availability: { mode: 'AUTO', date: null }, card: null, privateCard: false,
+      esnSuggestions: false, contactSuggestions: true }],
+    [/\/api\/network\/(feed(\/for-you|\/missions)?|communities\/[^/]+\/posts)$/, { posts: [], page: 0, more: false }],
+    [/\/api\/projects\/\d+\/activity-reports\/\d{4}\/\d{1,2}$/, { year: 2026, month: 11, status: 'DRAFT', days: [], publicHolidays: [],
+      businessDays: 20, workedDays: 0, onsiteDays: 0, remoteDays: 0, absenceDays: 0 }]
   ];
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url()).pathname;
