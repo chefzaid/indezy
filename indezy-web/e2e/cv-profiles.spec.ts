@@ -64,7 +64,7 @@ for (const language of ['en', 'fr']) {
     await dialog.locator('[data-cv-profile-save]').click();
     await expect(dialog).toHaveCount(0);
     expect(created).toEqual([{ name: 'Backend Kafka', language: 'FR', headline: 'Lead Kafka', summary: null, skills: ['Java', 'Kafka'],
-      missions: [{ id: 42, text: 'Real-time payroll flows.' }], positions: null, style: 'MODERN', accent: '#1A73E8' }]);
+      missions: [{ id: 42, text: 'Real-time payroll flows.' }], positions: null, style: 'MODERN', accent: '#1A73E8', photo: false }]);
 
     await expect(card.locator('[data-cv-profile="7"]')).toContainText('Backend Kafka');
     await card.locator('[data-cv-profile-menu="7"]').click();
