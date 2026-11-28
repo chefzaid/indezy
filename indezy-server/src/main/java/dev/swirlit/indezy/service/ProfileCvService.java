@@ -30,6 +30,7 @@ public class ProfileCvService {
     private final ProfileCvRepository cvs;
     private final MalwareScanner scanner;
 
+    @dev.swirlit.indezy.config.RetriedOnRace
     @Transactional
     public ProfileCvDto keep(Long freelanceId, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > ProfileCv.MAX_BYTES) {
