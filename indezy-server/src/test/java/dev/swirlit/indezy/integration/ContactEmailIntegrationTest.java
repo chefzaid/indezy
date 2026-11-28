@@ -284,6 +284,10 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             Map.of("contactId", other, "subject", "Dispo", "body", "Bonjour Yann,")), "dossier", true, "language", "FR", "days", 1, "dailyMax", 5,
             "cvProfileId", backend), List.class);
         assertThat(jdbcTemplate.queryForList("SELECT cv_profile_id FROM scheduled_contact_emails ORDER BY id", Long.class)).containsExactly(front, backend);
+        // Sent, it is kept for what it went out with: archived, not deleted.
+        assertThat(call(alice, HttpMethod.DELETE, "/users/cv-profiles/" + backend, null, String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend + "/archived", Map.of("archived", true), Map.class).getBody())
+            .containsEntry("archived", true);
     }
 
     private static String pdfText(byte[] pdf) throws java.io.IOException {

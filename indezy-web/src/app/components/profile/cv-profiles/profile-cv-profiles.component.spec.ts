@@ -83,6 +83,13 @@ describe('ProfileCvProfilesComponent', () => {
     service.remove.and.returnValue(of(undefined));
     component.remove(BACKEND);
     expect(service.remove).toHaveBeenCalledWith(3);
+    // Sent with emails, kept: said so, to archive instead.
+    service.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.remove(BACKEND);
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.sentKept', 8000);
+    service.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.remove(BACKEND);
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError', 8000);
   });
 
   it('lists each twin right after its profile, and writes a twin in the other language with AI', () => {

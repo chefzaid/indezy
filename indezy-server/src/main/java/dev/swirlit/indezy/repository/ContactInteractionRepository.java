@@ -58,6 +58,9 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
 
     boolean existsByInboundEmailId(String inboundEmailId);
 
+    /** Whether an email went out carrying the CV profile. */
+    boolean existsByCvProfileId(Long cvProfileId);
+
     long countByContactFreelanceIdAndOccurredOnBetween(Long freelanceId, LocalDate from, LocalDate to);
 
     @Query("SELECT i.contact.id AS contactId, MAX(i.occurredOn) AS lastOn FROM ContactInteraction i " +

@@ -8,7 +8,7 @@ Chaque profil de CV garde désormais son état avant chaque changement : compare
 
 ### Quel CV marche le mieux
 
-Chaque e-mail envoyé depuis Indezy retient désormais le profil de CV qu'il a joint, et les Analyses du tableau de bord classent vos profils selon le nombre de contacts qui ont répondu, avec les opportunités, entretiens et missions gagnées qui ont suivi. Voir [Tableau de bord](/help/dashboard).
+Chaque e-mail envoyé depuis Indezy retient désormais le profil de CV qu'il a joint, et les Analyses du tableau de bord classent vos profils selon le nombre de contacts qui ont répondu, avec les opportunités, entretiens et missions gagnées qui ont suivi. Un profil parti est gardé : archivez-le plutôt que de le supprimer. Voir [Tableau de bord](/help/dashboard).
 
 ### Une mise en page moderne en deux colonnes pour vos profils de CV
 

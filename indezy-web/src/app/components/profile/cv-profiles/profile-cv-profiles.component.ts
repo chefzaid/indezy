@@ -299,7 +299,8 @@ export class ProfileCvProfilesComponent implements OnInit {
       confirmKey: 'common.delete', danger: true })
       .pipe(filter(Boolean), switchMap(() => this.service.remove(profile.id))).subscribe({
         next: () => this.load(),
-        error: () => this.notifications.error('cvProfiles.saveError')
+        // An email went out with it: kept for what it was sent with, to archive instead.
+        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'cvProfiles.sentKept' : 'cvProfiles.saveError', 8000)
       });
   }
 }

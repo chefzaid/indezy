@@ -35,8 +35,12 @@ for (const language of ['en', 'fr']) {
     await expect(card.locator('[data-no-cv-profile]')).toBeVisible();
     await card.locator('[data-cv-profile-add]').click();
     const dialog = page.locator('mat-dialog-container');
+    await expect(dialog.locator('[data-cv-profile-row="skill-Angular"]')).toBeVisible();
+    await settleDialog(page);
     await dialog.locator('[data-cv-profile-name]').fill('Backend Kafka');
+    await expect(dialog.locator('[data-cv-profile-name]')).toHaveValue('Backend Kafka');
     await dialog.locator('[data-cv-profile-headline]').fill('Lead Kafka');
+    await expect(dialog.locator('[data-cv-profile-headline]')).toHaveValue('Lead Kafka');
     await dialog.locator('[data-cv-profile-row="skill-Angular"] input').uncheck();
     await dialog.locator('[data-cv-profile-text="mission-42"]').fill('Real-time payroll flows.');
     // Modern, in two columns, in blue, previewed before saving.

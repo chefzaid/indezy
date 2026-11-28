@@ -43,6 +43,7 @@ public class CvProfileService {
 
     private final CvProfileRepository profiles;
     private final CvProfileRevisionRepository revisions;
+    private final dev.swirlit.indezy.repository.ContactInteractionRepository interactions;
     private final DossierService dossiers;
     private final CareerService career;
     private final dev.swirlit.indezy.repository.CvShareRepository shares;
@@ -184,10 +185,16 @@ public class CvProfileService {
         return dto(profile);
     }
 
-    /** Deletes the profile; when it was the default, the oldest one left becomes it. */
+    /**
+     * Deletes the profile; when it was the default, the oldest one left becomes it. A profile an email went out with is
+     * kept for what it was sent with (see Which CV works best): it is archived instead.
+     */
     @Transactional
     public void delete(Long freelanceId, Long id) {
         CvProfile profile = owned(freelanceId, id);
+        if (interactions.existsByCvProfileId(id)) {
+            throw new dev.swirlit.indezy.exception.ResourceInUseException("This CV profile went out with emails: archive it instead");
+        }
         if (profile.getTwinId() != null) {
             profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId).ifPresent(twin -> twin.setTwinId(null));
         }

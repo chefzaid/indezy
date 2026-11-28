@@ -8,7 +8,7 @@ Each CV profile now keeps how it was before each change: compare an earlier vers
 
 ### Which CV works best
 
-Each email from Indezy now remembers the CV profile it carried, and the dashboard's Analytics ranks your profiles by how many contacts answered, with the opportunities, calls and missions won that followed. See [Dashboard](/help/dashboard).
+Each email from Indezy now remembers the CV profile it carried, and the dashboard's Analytics ranks your profiles by how many contacts answered, with the opportunities, calls and missions won that followed. A profile that went out is kept: archive it rather than delete it. See [Dashboard](/help/dashboard).
 
 ### A modern two-column layout for your CV profiles
 

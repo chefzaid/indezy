@@ -5890,6 +5890,7 @@
     "removeError": "Votre CV n'a pas pu être supprimé."
   },
   "cvProfiles": {
+    "sentKept": "Des e-mails sont partis avec ce profil de CV : il est gardé pour ce qui a été envoyé. Archivez-le plutôt.",
     "title": "Profils de CV",
     "add": "Nouveau profil de CV",
     "intro": "Gardez quelques positionnements du même profil (backend Java, Tech Lead, anglais…), chacun avec son titre, son résumé, ses compétences et ses missions. Celui par défaut sert au téléchargement du Dossier de compétences. Les dates, clients et stacks viennent toujours de votre profil.",

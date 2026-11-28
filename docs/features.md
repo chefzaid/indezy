@@ -294,7 +294,8 @@ its dossier either way.
 without a twin, to change on its own. **Archive** (`PUT /api/users/cv-profiles/{id}/archived` with `{archived}`) keeps a
 profile out of the way: listed apart under **Archived**, out of the limit of 20 active profiles, never the default (the
 default's place goes to the oldest active one, and an archived profile cannot be made the default); **Bring back**
-returns it, within the limit, the default when there is none.
+returns it, within the limit, the default when there is none. A profile an email went out with cannot be deleted
+(409): it is kept for what was sent, to archive instead.
 
 **History** (`GET /api/users/cv-profiles/{id}/history`, the latest first, 20 at most per profile, the oldest dropped):
 each save that changes a profile, each translation written over its twin and each restore first keeps the profile as it

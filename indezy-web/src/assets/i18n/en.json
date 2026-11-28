@@ -5890,6 +5890,7 @@
     "removeError": "Your CV could not be removed."
   },
   "cvProfiles": {
+    "sentKept": "Emails went out with this CV profile: it is kept for what was sent. Archive it instead.",
     "title": "CV profiles",
     "add": "New CV profile",
     "intro": "Keep a few positionings of the same profile (Java backend, Tech Lead, English…), each with its own headline, summary, skills and missions. The default one draws the Dossier de compétences download. Dates, clients and stacks always come from your profile.",
