@@ -59,9 +59,14 @@ class AnswerFollowThroughServiceTest {
         when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
     }
 
+    /** Sorts the answer with the AI, then acts on it, as the inbound email does on either side of recording it. */
+    private void followThrough(String subject, String text) {
+        service.sort("alice@example.com", subject, text, TODAY).ifPresent(found -> service.apply(found, answer, new ContactInteraction(), subject, TODAY));
+    }
+
     private void sorted(ReplyKind kind, LocalDate writeBackOn) {
         doReturn(new ReplySortingAiService.Sort(kind, writeBackOn)).when(sorting).sort(any(), any(), any(), any());
-        service.followThrough(answer, new ContactInteraction(), "Re: Disponible", "Bonjour", TODAY);
+        followThrough("Re: Disponible", "Bonjour");
     }
 
     @Test
@@ -86,18 +91,24 @@ class AnswerFollowThroughServiceTest {
     @Test
     void anAnswerStaysUnsortedWithoutAiOrWhenSortingFails() {
         when(ai.status(3L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0, 0, Map.of()));
-        service.followThrough(answer, new ContactInteraction(), "Re: x", "y", TODAY);
+        followThrough("Re: x", "y");
         verifyNoInteractions(sorting);
 
         when(ai.status(3L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
         when(sorting.sort(any(), any(), any(), any())).thenThrow(new IllegalStateException("down"));
-        service.followThrough(answer, new ContactInteraction(), "Re: x", "y", TODAY);
+        followThrough("Re: x", "y");
         assertThat(answer.getReplyKind()).isNull();
 
         sorted(ReplyKind.NO_NEED, null);
         assertThat(answer.getReplyKind()).isEqualTo(ReplyKind.NO_NEED);
         assertThat(answer.getWriteBackOn()).isNull();
         assertThat(contact.getDoNotContact()).isNotEqualTo(Boolean.TRUE);
+
+        // No workspace address, or an unknown one: nothing is sorted.
+        assertThat(service.sort(null, "Re: x", "y", TODAY)).isEmpty();
+        assertThat(service.sort("bob@example.com", "Re: x", "y", TODAY)).isEmpty();
+        sorted(ReplyKind.DO_NOT_CONTACT, null);
+        assertThat(contact.getDoNotContact()).isTrue();
     }
 
     @Test

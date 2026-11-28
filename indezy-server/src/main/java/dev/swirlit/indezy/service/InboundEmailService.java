@@ -17,7 +17,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,6 +52,7 @@ public class InboundEmailService {
     private final ContactInteractionRepository interactions;
     private final UserRepository users;
     private final Clock clock;
+    private final Transactions transactions;
 
     private AnswerFollowThroughService followThrough;
     private InboxWatcherService watcher;
@@ -85,7 +85,15 @@ public class InboundEmailService {
         }
     }
 
-    @Transactional
+    /** What recording an answer needs, read before the AI sorts it: the email of Indezy answered and who to forward it to. */
+    private record Answered(Long originalId, String summary, String freelancer, DocumentLanguage language, String contactName, String contactEmail) {
+    }
+
+    /**
+     * Records an answer to an email of Indezy, or hands an email forwarded to a member's inbox address to the watcher.
+     * The email is fetched and the AI asked outside any transaction, so neither holds a database connection while it
+     * answers; what is read before and recorded after each runs in a short one.
+     */
     public Outcome receive(Delivery delivery) throws InterruptedException {
         if (!properties.replies() || !WebhookSignature.valid(properties.inboundSecret(), delivery.id(), delivery.timestamp(),
                 delivery.signature(), delivery.body(), clock.instant())) {
@@ -94,46 +102,59 @@ public class InboundEmailService {
         JsonNode event = JSON.readTree(delivery.body());
         JsonNode data = event.path("data");
         String emailId = data.path("email_id").asString("");
-        if (!"email.received".equals(event.path("type").asString("")) || emailId.isBlank() || interactions.existsByInboundEmailId(emailId)) {
+        if (!"email.received".equals(event.path("type").asString("")) || emailId.isBlank() ||
+                transactions.read(() -> interactions.existsByInboundEmailId(emailId))) {
             return Outcome.IGNORED;
         }
         List<String> recipients = recipients(data);
-        Optional<ContactInteraction> answered = answered(recipients);
+        Optional<Answered> answered = transactions.read(() -> answered(recipients).map(this::facts));
         if (answered.isEmpty()) {
             return forwarded(recipients, emailId, data.path("from").asString(""));
         }
-        ContactInteraction original = answered.get();
-        Contact contact = original.getContact();
+        Answered facts = answered.get();
         ResendMailer.Received received = mailer.received(emailId);
-        original.setReplied(true);
-        ContactInteraction answer = new ContactInteraction();
-        answer.setContact(contact);
-        answer.setProject(original.getProject());
-        answer.setOccurredOn(LocalDate.now(clock.withZone(PARIS)));
-        answer.setChannel(InteractionChannel.EMAIL);
-        answer.setDirection(InteractionDirection.INCOMING);
-        String subject = received.subject().isBlank() ? original.getSummary() : received.subject().strip();
-        answer.setSummary(subject.length() > ContactInteraction.SUMMARY_MAX ? subject.substring(0, ContactInteraction.SUMMARY_MAX) : subject);
-        answer.setInboundEmailId(emailId);
+        String subject = received.subject().isBlank() ? facts.summary() : received.subject().strip();
+        LocalDate today = LocalDate.now(clock.withZone(PARIS));
         AnswerFollowThroughService sorter = followThrough;
-        if (sorter != null) {
-            sorter.followThrough(answer, original, subject, received.text(), answer.getOccurredOn());
-        }
-        interactions.save(answer);
-        String freelancer = contact.getFreelance() == null ? null : contact.getFreelance().getEmail();
-        if (freelancer != null && !freelancer.isBlank()) {
-            DocumentLanguage language = users.findByEmail(freelancer)
-                .map(user -> "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR).orElse(DocumentLanguage.FR);
-            String from = data.path("from").asString(contact.getEmail());
+        Optional<AnswerFollowThroughService.Sorted> sorted = sorter == null ? Optional.empty() :
+            sorter.sort(facts.freelancer(), subject, received.text(), today);
+        transactions.run(() -> record(facts.originalId(), emailId, subject, today, sorter, sorted));
+        if (facts.freelancer() != null && !facts.freelancer().isBlank()) {
+            String from = data.path("from").asString(facts.contactEmail());
             try {
-                mailer.send(composer.compose(new ReplyForwardComposer.Answer(freelancer.strip(), contact.getFullName(), from, subject,
-                    received.text(), language, "reply-forward-" + emailId)));
+                mailer.send(composer.compose(new ReplyForwardComposer.Answer(facts.freelancer().strip(), facts.contactName(), from, subject,
+                    received.text(), facts.language(), "reply-forward-" + emailId)));
             } catch (MailException e) {
                 // The answer stays recorded: the member reads it in Resend's received emails or the contact's exchanges.
                 log.warn("The answer {} could not be forwarded: {}", emailId, e.getMessage());
             }
         }
         return Outcome.RECORDED;
+    }
+
+    private Answered facts(ContactInteraction original) {
+        Contact contact = original.getContact();
+        String freelancer = contact.getFreelance() == null ? null : contact.getFreelance().getEmail();
+        DocumentLanguage language = freelancer == null || freelancer.isBlank() ? DocumentLanguage.FR : users.findByEmail(freelancer)
+            .map(user -> "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR).orElse(DocumentLanguage.FR);
+        return new Answered(original.getId(), original.getSummary(), freelancer, language, contact.getFullName(), contact.getEmail());
+    }
+
+    /** The answer kept with the contact's exchanges, the email it answers marked replied, and what its sorting calls for done. */
+    private void record(Long originalId, String emailId, String subject, LocalDate today, AnswerFollowThroughService sorter,
+                        Optional<AnswerFollowThroughService.Sorted> sorted) {
+        ContactInteraction original = interactions.findById(originalId).orElseThrow();
+        original.setReplied(true);
+        ContactInteraction answer = new ContactInteraction();
+        answer.setContact(original.getContact());
+        answer.setProject(original.getProject());
+        answer.setOccurredOn(today);
+        answer.setChannel(InteractionChannel.EMAIL);
+        answer.setDirection(InteractionDirection.INCOMING);
+        answer.setSummary(subject.length() > ContactInteraction.SUMMARY_MAX ? subject.substring(0, ContactInteraction.SUMMARY_MAX) : subject);
+        answer.setInboundEmailId(emailId);
+        sorted.ifPresent(found -> sorter.apply(found, answer, original, subject, today));
+        interactions.save(answer);
     }
 
     /** "reply+…@replies.swirlit.dev" from "Name <reply+…@Replies.swirlit.dev>", in lower case. */

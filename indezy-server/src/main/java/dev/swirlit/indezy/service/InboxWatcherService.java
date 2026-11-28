@@ -149,7 +149,6 @@ public class InboxWatcherService {
     }
 
     /** Handles an email forwarded by {@code user}: {@code from} is the envelope's sender, {@code received} the email. */
-    @Transactional
     public void receive(User user, String emailId, String from, ResendMailer.Received received) throws InterruptedException {
         Freelance workspace = freelances.findByEmail(user.getEmail()).orElse(null);
         if (workspace == null) {
@@ -175,7 +174,9 @@ public class InboxWatcherService {
         try {
             if (ai.status(user.getId()).available()) {
                 // In a transaction of its own: what fails there is undone alone, and the email is still recorded.
-                isolated().executeWithoutResult(status -> act(user, workspace, email, sender, subject, received.text(), today));
+                // Asked outside any transaction; what it calls for done in one of its own, undone alone when it fails.
+                InboxReadingAiService.Read read = reading.read(user.getId(), subject, received.text(), profile(user, workspace), today);
+                isolated().executeWithoutResult(status -> act(user, workspace, email, sender, subject, read, today));
             }
         } catch (RuntimeException e) {
             log.warn("A forwarded email of workspace {} could not be read: {}", workspace.getId(), e.getMessage());
@@ -192,8 +193,7 @@ public class InboxWatcherService {
         return template;
     }
 
-    private void act(User user, Freelance workspace, InboxEmail email, String sender, String subject, String text, LocalDate today) {
-        InboxReadingAiService.Read read = reading.read(user.getId(), subject, text, profile(user, workspace), today);
+    private void act(User user, Freelance workspace, InboxEmail email, String sender, String subject, InboxReadingAiService.Read read, LocalDate today) {
         email.setKind(read.kind());
         if (read.kind() == InboxEmailKind.OTHER || sender == null) {
             return;

@@ -52,6 +52,16 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     private dev.swirlit.indezy.service.ProjectService projectService;
 
+    /** What the AI answers, checking it is asked outside any transaction: none holds a database connection while it answers. */
+    private static <T> org.mockito.stubbing.Answer<T> outsideTransaction(T value) {
+        return invocation -> {
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw new AssertionError("The AI is asked inside a transaction");
+            }
+            return value;
+        };
+    }
+
     private org.springframework.http.ResponseEntity<String> deliver(String id, String body, boolean signed) throws Exception {
         long at = Instant.now().getEpochSecond();
         javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
@@ -82,8 +92,8 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
 
         // Alice's AI sorts the answer: it asks not to be written to again.
         when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
-        when(sorting.sort(any(), any(), any(), any())).thenReturn(new dev.swirlit.indezy.ai.ReplySortingAiService.Sort(
-            dev.swirlit.indezy.model.enums.ReplyKind.DO_NOT_CONTACT, null));
+        when(sorting.sort(any(), any(), any(), any())).thenAnswer(outsideTransaction(new dev.swirlit.indezy.ai.ReplySortingAiService.Sort(
+            dev.swirlit.indezy.model.enums.ReplyKind.DO_NOT_CONTACT, null)));
         when(mailer.received("in-1")).thenReturn(new ResendMailer.Received("Léa Martin <lea@acme.example>", "Re: Mission Java",
             "Bonjour, oui, appelons-nous jeudi."));
         String body = "{\"type\":\"email.received\",\"created_at\":\"2026-11-24T10:00:00Z\",\"data\":{\"email_id\":\"in-1\"," +
@@ -124,7 +134,7 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
             "body", "Bonjour Marc,", "language", "FR"), Map.class).getBody().get("id")).longValue();
         String token = jdbcTemplate.queryForObject("SELECT reply_token FROM contact_interactions WHERE id = ?", String.class, exchangeId);
         when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
-        when(sorting.sort(any(), any(), any(), any())).thenReturn(sort);
+        when(sorting.sort(any(), any(), any(), any())).thenAnswer(outsideTransaction(sort));
         when(mailer.received(emailId)).thenReturn(new ResendMailer.Received(email, "RE: Disponible en janvier", "Bonjour."));
         String body = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"" + emailId + "\",\"from\":\"" + email +
             "\",\"to\":[\"reply+" + token + "@replies.example\"],\"subject\":\"RE: Disponible en janvier\"}}";
@@ -168,7 +178,7 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
     private String forward(String emailId, String sender, String subject, dev.swirlit.indezy.ai.InboxReadingAiService.Read read) throws Exception {
         String address = (String) call(alice, HttpMethod.POST, "/ai/inbox-watcher/address", null, Map.class).getBody().get("address");
         when(ai.status(any())).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
-        when(inboxReading.read(any(), any(), any(), any(), any())).thenReturn(read);
+        when(inboxReading.read(any(), any(), any(), any(), any())).thenAnswer(outsideTransaction(read));
         when(mailer.received(emailId)).thenReturn(new ResendMailer.Received(sender, subject, "Bonjour Alice,"));
         String body = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"" + emailId + "\",\"from\":\"" + sender +
             "\",\"to\":[\"" + address + "\"],\"subject\":\"" + subject + "\"}}";

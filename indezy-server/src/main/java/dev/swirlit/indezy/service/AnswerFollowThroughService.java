@@ -41,36 +41,49 @@ public class AnswerFollowThroughService {
     private final ProjectRepository projectRepository;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
 
-    /** Sorts {@code answer} to {@code original}, read on {@code today}, and acts on it; without AI, or failing, nothing. */
-    public void followThrough(ContactInteraction answer, ContactInteraction original, String subject, String text, LocalDate today) {
-        Contact contact = answer.getContact();
-        if (contact.getFreelance() == null || contact.getFreelance().getEmail() == null) {
-            return;
+    /** How the AI sorted an answer, for the freelancer who reads in {@code english} or not. */
+    public record Sorted(ReplySortingAiService.Sort sort, boolean english) {
+    }
+
+    /**
+     * Sorts an answer to an email of {@code freelancerEmail}'s workspace, read on {@code today}: none without AI, or when
+     * it fails. Asked outside any transaction, before the answer is recorded (see {@link #apply}).
+     */
+    public java.util.Optional<Sorted> sort(String freelancerEmail, String subject, String text, LocalDate today) {
+        if (freelancerEmail == null) {
+            return java.util.Optional.empty();
         }
-        users.findByEmail(contact.getFreelance().getEmail()).ifPresent(user -> {
+        return users.findByEmail(freelancerEmail).flatMap(user -> {
             try {
                 if (!ai.status(user.getId()).available()) {
-                    return;
+                    return java.util.Optional.empty();
                 }
-                // In a transaction of its own: the AI failing (down, too slow) would otherwise spoil the one the answer is
-                // recorded in, and the answer would be lost with it.
-                ReplySortingAiService.Sort sort = isolated().execute(status -> sorting.sort(user.getId(), subject, text, today));
-                if (sort == null) {
-                    return;
-                }
-                answer.setReplyKind(sort.kind());
-                switch (sort.kind()) {
-                    case DO_NOT_CONTACT -> contact.setDoNotContact(true);
-                    case NOT_NOW -> answer.setWriteBackOn(sort.writeBackOn() == null ? today.plusMonths(WRITE_BACK_MONTHS) : sort.writeBackOn());
-                    case INTERESTED -> opportunity(answer, original, subject, "en".equalsIgnoreCase(user.getLanguagePreference()));
-                    default -> {
-                        // No need, or anything else: the answer is only recorded.
-                    }
-                }
+                return java.util.Optional.ofNullable(sorting.sort(user.getId(), subject, text, today))
+                    .map(sort -> new Sorted(sort, "en".equalsIgnoreCase(user.getLanguagePreference())));
             } catch (RuntimeException e) {
-                log.warn("The answer of contact {} could not be sorted: {}", contact.getId(), e.getMessage());
+                log.warn("An answer to account {} could not be sorted: {}", user.getId(), e.getMessage());
+                return java.util.Optional.empty();
             }
         });
+    }
+
+    /** Acts on how {@code answer} to {@code original} was sorted, read on {@code today}, in the transaction it is recorded in. */
+    public void apply(Sorted sorted, ContactInteraction answer, ContactInteraction original, String subject, LocalDate today) {
+        Contact contact = answer.getContact();
+        ReplySortingAiService.Sort sort = sorted.sort();
+        try {
+            answer.setReplyKind(sort.kind());
+            switch (sort.kind()) {
+                case DO_NOT_CONTACT -> contact.setDoNotContact(true);
+                case NOT_NOW -> answer.setWriteBackOn(sort.writeBackOn() == null ? today.plusMonths(WRITE_BACK_MONTHS) : sort.writeBackOn());
+                case INTERESTED -> opportunity(answer, original, subject, sorted.english());
+                default -> {
+                    // No need, or anything else: the answer is only recorded.
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("The answer of contact {} could not be acted on: {}", contact.getId(), e.getMessage());
+        }
     }
 
     /** An opportunity at Contact with the contact's company, unless the email was already about one or no company is known. */
