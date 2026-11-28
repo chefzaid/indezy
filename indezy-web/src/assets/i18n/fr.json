@@ -2044,6 +2044,7 @@
       "filled": "Rempli depuis votre CV : vérifiez, puis enregistrez votre profil.",
       "unreadable": "Ce fichier n'a pas pu être lu comme un CV : utilisez un PDF, un Word ou un OpenDocument avec son texte.",
       "pickLinkedIn": "Choisir mon archive ou mon PDF LinkedIn",
+      "readKept": "Relire mon CV conservé ({{name}})",
       "linkedInHint": "Sur LinkedIn : Préférences et confidentialité → Confidentialité des données → Obtenir une copie de vos données ; LinkedIn vous envoie le ZIP par e-mail, en général sous un jour. Plus rapide : sur votre profil LinkedIn, Plus → Enregistrer au format PDF, qui ne cite que trois compétences.",
       "notLinkedIn": "Ce fichier n'est ni l'archive de vos données LinkedIn ni le PDF de votre profil : choisissez le ZIP que LinkedIn vous a envoyé, ou le PDF d'Enregistrer au format PDF.",
       "readError": "L'archive n'a pas pu être lue : réessayez dans un instant.",

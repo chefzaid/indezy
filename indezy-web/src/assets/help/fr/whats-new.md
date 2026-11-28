@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Relire votre CV conservé
+
+**Importer mon profil** peut désormais relire le CV déjà conservé dans votre profil, pour reprendre un poste, une formation ou une certification qui lui manque encore, sans choisir le fichier de nouveau. Voir [Compte](/help/account).
+
 ### Des dossiers adaptés tirés aussi de votre fichier CV
 
 Sur une opportunité ou une offre du flux, **Dossier adapté (IA)** peut désormais reprendre les détails que votre fichier CV conservé donne sur les mêmes missions, comme le fait déjà la réécriture du CV entier. Voir [Pipeline et opportunités](/help/pipeline).

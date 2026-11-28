@@ -2044,6 +2044,7 @@
       "filled": "Filled in from your CV: review it, then save your profile.",
       "unreadable": "This file could not be read as a CV: use a PDF, Word or OpenDocument file with its text.",
       "pickLinkedIn": "Choose my LinkedIn archive or PDF",
+      "readKept": "Read my kept CV again ({{name}})",
       "linkedInHint": "On LinkedIn: Settings & Privacy → Data privacy → Get a copy of your data; LinkedIn emails you the ZIP, usually within a day. Quicker: on your LinkedIn profile, More → Save to PDF, which lists only three skills.",
       "notLinkedIn": "This file is neither LinkedIn's data archive nor your profile's PDF: choose the ZIP LinkedIn emailed you, or the PDF of Save to PDF.",
       "readError": "The archive could not be read: try again in a moment.",

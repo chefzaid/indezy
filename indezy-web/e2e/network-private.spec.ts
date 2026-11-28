@@ -60,9 +60,13 @@ test('turns the card private from the profile and approves a request to follow',
     return route.fulfill({ json: [] });
   });
 
+  const membershipRead = page.waitForResponse('**/api/network/membership');
   await page.goto('/profile');
   await page.getByRole('tab', { name: 'Network' }).click();
+  await membershipRead;
   const section = page.locator('[data-network-private]');
+  // Toggled once the membership is read, so the card's state is not written over by it.
+  await expect(section.locator('[data-private-toggle]').getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await section.locator('[data-private-toggle]').getByRole('switch').click();
   await expect(section.locator('[data-private-toggle]').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   await expect(section).toContainText('Requests to follow (1)');

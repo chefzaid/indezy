@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { mockWorkspaceSession, themeByWidth } from './helpers/workspace';
+import { settleDialog } from './helpers/dialog';
 
 const leo = { handle: 'leo_m', firstName: 'Léo', lastName: 'Martin', avatar: null, headline: 'Data engineer', stack: ['Kafka'],
   city: 'Nantes', remote: true, availability: null, availabilityDate: null, languages: [], verified: false };
@@ -182,6 +183,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const dialog = page.getByRole('dialog', { name: en ? 'New message' : 'Nouveau message' });
     await expect(dialog.locator('[data-direct-choice]')).toHaveCount(2);
     await expect(dialog.locator('[data-group-done]')).toHaveCount(0);
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-direct-choice="ines_b"]').click();

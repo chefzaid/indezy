@@ -98,6 +98,11 @@ const FIELDS: { field: TextField; label: string }[] = [
           <button mat-stroked-button type="button" (click)="archive.click()" [disabled]="loading" data-cv-import-linkedin>
             <mat-icon>folder_zip</mat-icon>{{ 'profile.cvImport.pickLinkedIn' | translate }}
           </button>
+          @if (keptName) {
+            <button mat-stroked-button type="button" (click)="readKept()" [disabled]="loading" data-cv-import-kept>
+              <mat-icon>description</mat-icon>{{ 'profile.cvImport.readKept' | translate:{ name: keptName } }}
+            </button>
+          }
         </div>
         <p class="hint">{{ 'profile.cvImport.linkedInHint' | translate }}</p>
         @if (loading) {
@@ -321,16 +326,52 @@ export class ProfileCvImportDialogComponent {
     return this.certifications.filter(certification => !certification.here).length;
   }
 
+  /** The CV file kept in the profile, to read again for what the profile still lacks; none kept, none offered. */
+  keptName: string | null = null;
+
+  constructor() {
+    this.cvs.info().subscribe({
+      next: cv => {
+        this.keptName = cv?.fileName ?? null;
+        this.changes.markForCheck();
+      },
+      error: () => this.keptName = null
+    });
+  }
+
   /** Reads a CV with AI, or LinkedIn's data archive without it. */
   read(event: Event, linkedIn = false): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (file) {
+      this.readFile(file, linkedIn);
+    }
+  }
+
+  /**
+   * Reads the CV file kept in the profile as one chosen: the positions, schools, certifications and skills it states
+   * that the profile lacks, to pick; it is kept already, so not offered to keep.
+   */
+  readKept(): void {
+    const name = this.keptName;
+    if (!name || this.loading) {
       return;
     }
     this.loading = true;
-    this.cvFile = linkedIn ? null : file;
+    this.cvs.download().subscribe({
+      next: blob => this.readFile(new File([blob], name, { type: blob.type }), false, true),
+      error: () => {
+        this.loading = false;
+        this.notifications.error('profile.cvImport.readError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  private readFile(file: File, linkedIn: boolean, kept = false): void {
+    this.loading = true;
+    this.cvFile = linkedIn || kept ? null : file;
     const known: Observable<Training[]> = this.trainings.list().pipe(catchError(() => of([])));
     const names = this.skillNamesService.names$.pipe(first(), catchError(() => of(SkillNames.NONE)));
     const experiences: Observable<Experience[]> = this.career.experiences().pipe(catchError(() => of([])));

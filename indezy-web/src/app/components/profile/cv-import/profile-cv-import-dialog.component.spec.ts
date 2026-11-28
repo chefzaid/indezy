@@ -30,7 +30,7 @@ describe('ProfileCvImportDialogComponent', () => {
     skills: [{ name: 'Java', years: 10 }, { name: 'Kafka', years: 4 }, { name: 'Scrum', years: 0, level: 'ADVANCED' }]
   };
 
-  function create(current: Partial<UserProfile>): ProfileCvImportDialogComponent {
+  function create(current: Partial<UserProfile>, kept: string | null = null): ProfileCvImportDialogComponent {
     ai = jasmine.createSpyObj('AiService', ['profileImport']);
     notifications = jasmine.createSpyObj('NotificationService', ['error', 'success', 'info']);
     trainings = jasmine.createSpyObj('TrainingService', ['list', 'create']);
@@ -38,7 +38,8 @@ describe('ProfileCvImportDialogComponent', () => {
     career = Object.assign(jasmine.createSpyObj('CareerService', ['experiences', 'educations', 'createExperience', 'createEducation']),
       { changed: new Subject<void>() });
     career.experiences.and.returnValue(of([]));
-    cvs = Object.assign(jasmine.createSpyObj('ProfileCvService', ['keep']), { changed: new Subject<void>() });
+    cvs = Object.assign(jasmine.createSpyObj('ProfileCvService', ['keep', 'info', 'download']), { changed: new Subject<void>() });
+    cvs.info.and.returnValue(of(kept ? { fileName: kept, contentType: 'application/pdf', sizeBytes: 4, keptAt: '2026-11-23T10:00:00' } : null));
     career.educations.and.returnValue(of([]));
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     users = jasmine.createSpyObj('UserManagementService', ['linkedInImport', 'cvImport']);
@@ -258,5 +259,24 @@ describe('ProfileCvImportDialogComponent', () => {
     users.linkedInImport.and.returnValue(of(reading));
     pick(component, true);
     expect(component.cvFile).toBeNull();
+  });
+
+  it('reads the CV kept in the profile again, without offering to keep it', () => {
+    expect(create({}).keptName).toBeNull();
+    TestBed.resetTestingModule();
+    const component = create({ city: '' }, 'cv-alice.pdf');
+    expect(component.keptName).toBe('cv-alice.pdf');
+    cvs.download.and.returnValue(of(new Blob(['%PDF'], { type: 'application/pdf' })));
+    ai.profileImport.and.returnValue(of(reading));
+    component.readKept();
+    expect((ai.profileImport.calls.mostRecent().args[0] as File).name).toBe('cv-alice.pdf');
+    expect(component.reading).not.toBeNull();
+    expect(component.cvFile).toBeNull();
+    // The kept file could not be fetched.
+    component.reading = null;
+    cvs.download.and.returnValue(throwError(() => new Error('gone')));
+    component.readKept();
+    expect(notifications.error).toHaveBeenCalledWith('profile.cvImport.readError');
+    expect(component.loading).toBeFalse();
   });
 });

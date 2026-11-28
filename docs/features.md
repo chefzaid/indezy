@@ -973,6 +973,9 @@ never saved or sent on its own:
   skills the profile lacks (case aside, up to the 50-skill limit) and the languages it offers; **Fill in the form** puts
   only what is ticked in the form, adding skills and languages and never removing any, and nothing is saved until the
   profile is. The file is neither kept nor scanned, being only read; a scan without text or another format is refused.
+  With a CV file [kept](#profile-import) in the profile, **Read my kept CV again** fetches it (`GET /api/users/cv`) and
+  reads it the same way, to pick up the positions, schools, certifications and skills it states that the profile still
+  lacks (those it holds marked as there); being kept already, it is not offered to keep again.
 - **Search by meaning (AI)** in **Search everything**, offered while the AI is available and two characters or more are
   typed (`POST /api/ai/search`, 300 characters at most): the latest 200 opportunities (role, client, status, stack,
   description, notes and end reason) and 300 journal notes, each cut to 240 characters with an id, go to the AI, which

@@ -39,7 +39,7 @@ for (const language of ['en', 'fr'] as const) {
     await expect(day).toHaveValue('2027-02-25');
     await day.fill('2027-01-15');
     await expect(page.locator('[data-write-back-on]')).toContainText('2027');
-    expect(sorts).toEqual([{ replyKind: 'NOT_NOW', writeBackOn: null }, { replyKind: 'NOT_NOW', writeBackOn: '2027-01-15' }]);
+    await expect.poll(() => sorts).toEqual([{ replyKind: 'NOT_NOW', writeBackOn: null }, { replyKind: 'NOT_NOW', writeBackOn: '2027-01-15' }]);
     await page.waitForLoadState('networkidle');
     expect(await wcagViolations(page), 'contact with a sorted answer').toEqual([]);
   });

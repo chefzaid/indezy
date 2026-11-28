@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Read your kept CV again
+
+**Import my profile** can now read the CV already kept in your profile, to pick up a position, a school or a certification your profile still lacks, without choosing the file again. See [Account](/help/account).
+
 ### Tailored dossiers drawn from your CV file too
 
 On an opportunity or a feed offer, **Tailored dossier (AI)** can now bring in the details your kept CV file states about the same missions, as the whole-CV rewrite already does. See [Pipeline and opportunities](/help/pipeline).
