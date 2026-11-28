@@ -104,6 +104,7 @@ public class UserDataExportService {
         export.put("educations", careerService.educations(freelanceId));
         profileCvService.info(freelanceId).ifPresent(cv -> export.put("cv", cv));
         export.put("cvProfiles", cvProfileService.list(freelanceId));
+        export.put("cvProfileRevisions", cvProfileService.exportHistory(freelanceId));
         export.put("cvVersions", cvVersionService.export(freelanceId));
         export.put("testimonials", testimonialService.list(freelanceId));
         export.put("compliancePacks", compliancePackService.list(freelanceId));

@@ -28,6 +28,10 @@ public final class CvProfileDtos {
     public record Item(@NotNull Long id, @Size(max = TEXT_MAX) String text) {
     }
 
+    /** A profile as it was before a change: {@code kind} EDIT, TRANSLATION or RESTORE, and its settings then. */
+    public record Revision(Long id, Long profileId, String kind, java.time.LocalDateTime createdAt, Details details) {
+    }
+
     /** What a profile is set to; a list left null shows all of the profile's, in its order. */
     public record Details(@NotBlank @Size(max = CvProfile.NAME_MAX) String name, DocumentLanguage language, @Size(max = 120) String headline,
                           @Size(max = SUMMARY_MAX) String summary, @Size(max = SKILLS_MAX) List<@NotBlank @Size(max = 60) String> skills,

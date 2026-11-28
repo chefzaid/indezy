@@ -6,12 +6,14 @@ import dev.swirlit.indezy.dto.DossierDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.CvProfile;
+import dev.swirlit.indezy.model.CvProfileRevision;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierFormat;
 import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.model.enums.DossierStyle;
 import dev.swirlit.indezy.pdf.DossierLook;
 import dev.swirlit.indezy.repository.CvProfileRepository;
+import dev.swirlit.indezy.repository.CvProfileRevisionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,7 @@ public class CvProfileService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final CvProfileRepository profiles;
+    private final CvProfileRevisionRepository revisions;
     private final DossierService dossiers;
     private final CareerService career;
     private final dev.swirlit.indezy.repository.CvShareRepository shares;
@@ -175,6 +178,7 @@ public class CvProfileService {
     @Transactional
     public CvProfileDtos.Profile update(Long userId, Long freelanceId, Long id, CvProfileDtos.Details details) {
         CvProfile profile = owned(freelanceId, id);
+        keep(profile, CvProfileRevision.Kind.EDIT, details);
         write(profile, details);
         stamp(profile, facts(userId, freelanceId));
         return dto(profile);
@@ -188,6 +192,7 @@ public class CvProfileService {
             profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId).ifPresent(twin -> twin.setTwinId(null));
         }
         shares.deleteByProfileId(profile.getId());
+        revisions.deleteByProfileId(profile.getId());
         profiles.delete(profile);
         profiles.flush();
         if (profile.isDefaultProfile()) {
@@ -384,6 +389,9 @@ public class CvProfileService {
             String suffix = " (" + language.name() + ")";
             twin.setName(source.getName().length() + suffix.length() > CvProfile.NAME_MAX ? source.getName() : source.getName() + suffix);
         }
+        if (twin.getId() != null) {
+            keep(twin, CvProfileRevision.Kind.TRANSLATION, null);
+        }
         twin.setLanguage(language);
         twin.setHeadline(cut(translated.get("headline"), 120));
         twin.setSummary(cut(translated.get("summary"), CvProfileDtos.SUMMARY_MAX));
@@ -462,6 +470,72 @@ public class CvProfileService {
             }
         }
         return shown;
+    }
+
+    /** A profile keeps at most this many revisions, the oldest dropped first. */
+    static final int REVISIONS_MAX = 20;
+
+    /** The profile's settings as {@link CvProfileDtos.Details}. */
+    static CvProfileDtos.Details details(CvProfile profile) {
+        CvProfileDtos.Profile dto = dto(profile);
+        return new CvProfileDtos.Details(dto.name(), dto.language(), dto.headline(), dto.summary(), dto.skills(), dto.missions(), dto.positions(),
+            dto.style(), dto.accent());
+    }
+
+    /**
+     * Keeps the profile as it is before {@code kind} changes it, unless the change leaves it as it was ({@code next}, when
+     * known); the oldest revisions past {@link #REVISIONS_MAX} go.
+     */
+    private void keep(CvProfile profile, CvProfileRevision.Kind kind, CvProfileDtos.Details next) {
+        CvProfileDtos.Details before = details(profile);
+        if (next != null) {
+            CvProfile after = new CvProfile();
+            write(after, next);
+            if (details(after).equals(before)) {
+                return;
+            }
+        }
+        CvProfileRevision revision = new CvProfileRevision();
+        revision.setFreelanceId(profile.getFreelanceId());
+        revision.setProfileId(profile.getId());
+        revision.setKind(kind);
+        revision.setDetails(JSON.writeValueAsString(before));
+        revisions.save(revision);
+        List<CvProfileRevision> kept = revisions.findByProfileIdOrderByCreatedAtDescIdDesc(profile.getId());
+        if (kept.size() > REVISIONS_MAX) {
+            revisions.deleteAll(kept.subList(REVISIONS_MAX, kept.size()));
+        }
+    }
+
+    /** The profile's revisions, the latest first. */
+    @Transactional(readOnly = true)
+    public List<CvProfileDtos.Revision> history(Long freelanceId, Long id) {
+        owned(freelanceId, id);
+        return revisions.findByProfileIdOrderByCreatedAtDescIdDesc(id).stream().map(CvProfileService::revision).toList();
+    }
+
+    /** All the workspace's revisions, for its data export. */
+    @Transactional(readOnly = true)
+    public List<CvProfileDtos.Revision> exportHistory(Long freelanceId) {
+        return revisions.findByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId).stream().map(CvProfileService::revision).toList();
+    }
+
+    /** The profile set back as a revision has it; the profile as it was is kept as a revision itself. */
+    @Transactional
+    public CvProfileDtos.Profile restore(Long userId, Long freelanceId, Long id, Long revisionId) {
+        CvProfile profile = owned(freelanceId, id);
+        CvProfileRevision revision = revisions.findByIdAndProfileId(revisionId, id)
+            .orElseThrow(() -> new ResourceNotFoundException("CV profile revision not found"));
+        CvProfileDtos.Details details = JSON.readValue(revision.getDetails(), CvProfileDtos.Details.class);
+        keep(profile, CvProfileRevision.Kind.RESTORE, details);
+        write(profile, details);
+        stamp(profile, facts(userId, freelanceId));
+        return dto(profile);
+    }
+
+    private static CvProfileDtos.Revision revision(CvProfileRevision revision) {
+        return new CvProfileDtos.Revision(revision.getId(), revision.getProfileId(), revision.getKind().name(), revision.getCreatedAt(),
+            JSON.readValue(revision.getDetails(), CvProfileDtos.Details.class));
     }
 
     private CvProfile owned(Long freelanceId, Long id) {

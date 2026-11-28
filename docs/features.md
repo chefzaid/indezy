@@ -296,6 +296,14 @@ profile out of the way: listed apart under **Archived**, out of the limit of 20 
 default's place goes to the oldest active one, and an archived profile cannot be made the default); **Bring back**
 returns it, within the limit, the default when there is none.
 
+**History** (`GET /api/users/cv-profiles/{id}/history`, the latest first, 20 at most per profile, the oldest dropped):
+each save that changes a profile, each translation written over its twin and each restore first keeps the profile as it
+was (`cv_profile_revisions`: its settings as JSON, the kind of change, the date; a save leaving it as it was keeps
+nothing). **Compare with now** shows a revision beside the profile as it is, setting by setting (name, headline,
+summary, skills, layout and colour, each mission's and position's wording): the words only then struck through, the ones
+only now marked; **Restore** (`POST .../history/{revisionId}/restore`, once confirmed) sets the profile back as the
+revision has it, the profile as it was kept in turn. Revisions go with the profile, the data export and the account.
+
 **Share by link** (`POST /api/users/cv-shares` with the profile, who it is for, named or anonymized, 1 to 30 days, 7 by
 default; 20 open links at most) makes a link of its own, `/shared-cv#<token>`, shown once: only the token's SHA-256 is
 kept, and the token travels after `#` and in the `X-Cv-Token` header, never in an address, so it stays out of server

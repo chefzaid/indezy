@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### The history of each CV profile
+
+Each CV profile now keeps how it was before each change: compare an earlier version with it now, the words changed highlighted, and restore it in one click. See [Documents](/help/documents).
+
 ### Which CV works best
 
 Each email from Indezy now remembers the CV profile it carried, and the dashboard's Analytics ranks your profiles by how many contacts answered, with the opportunities, calls and missions won that followed. See [Dashboard](/help/dashboard).

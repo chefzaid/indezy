@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### L'historique de chaque profil de CV
+
+Chaque profil de CV garde désormais son état avant chaque changement : comparez une version antérieure avec l'actuelle, les mots changés surlignés, et restaurez-la en un clic. Voir [Documents](/help/documents).
+
 ### Quel CV marche le mieux
 
 Chaque e-mail envoyé depuis Indezy retient désormais le profil de CV qu'il a joint, et les Analyses du tableau de bord classent vos profils selon le nombre de contacts qui ont répondu, avec les opportunités, entretiens et missions gagnées qui ont suivi. Voir [Tableau de bord](/help/dashboard).

@@ -151,6 +151,45 @@ for (const language of ['en', 'fr']) {
   });
 }
 
+for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
+  test(`compares a CV profile with how it was, and restores it (${language}, ${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    const profile = { id: 7, name: 'Backend Kafka', isDefault: true, language: 'FR', headline: 'Architecte Kafka', summary: null, skills: null,
+      missions: [{ id: 42, text: 'Flux temps réel critiques.' }], positions: null, updatedAt: '2026-11-28T10:00:00', style: 'MODERN',
+      accent: '#1A73E8', archived: false, changes: [] };
+    await page.route(/\/api\/users\/cv-profiles$/, route => route.fulfill({ json: [profile] }));
+    await page.route('**/api/users/cv-profiles/sources', route => route.fulfill({ json: { headline: null, summary: null, skills: [],
+      missions: [{ id: 42, title: 'Lead Kafka', description: null }], positions: [] } }));
+    await page.route(/\/api\/users\/cv-profiles\/7\/history$/, route => route.fulfill({ json: [{ id: 9, profileId: 7, kind: 'EDIT',
+      createdAt: '2026-11-27T10:00:00', details: { name: 'Backend Kafka', language: 'FR', headline: 'Lead Kafka', summary: null, skills: null,
+        missions: [{ id: 42, text: 'Flux temps réel.' }], positions: null, style: 'CLASSIC', accent: null } }] }));
+    const restored: string[] = [];
+    await page.route(/\/api\/users\/cv-profiles\/7\/history\/9\/restore$/, route => {
+      restored.push(route.request().method());
+      return route.fulfill({ json: { ...profile, headline: 'Lead Kafka' } });
+    });
+
+    await page.goto('/profile');
+    const card = page.locator('[data-cv-profiles]');
+    await card.locator('[data-cv-profile-menu="7"]').click();
+    await page.locator('[data-cv-profile-history]').click();
+    const dialog = page.locator('mat-dialog-container');
+    await dialog.locator('[data-cv-revision-compare="9"]').click();
+    await expect(dialog.locator('[data-cv-revision-row="headline"] del')).toContainText('Lead');
+    await expect(dialog.locator('[data-cv-revision-row="missions-42"]')).toContainText('Lead Kafka');
+    await expect(dialog.locator('[data-cv-revision-row="missions-42"] ins')).toContainText('critiques');
+    await settleDialog(page);
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
+    expect(audit.violations.map(violation => violation.id)).toEqual([]);
+    await dialog.locator('[data-cv-revision-restore="9"]').click();
+    await page.getByRole('dialog').last().getByRole('button', { name: language === 'en' ? 'Restore' : 'Restaurer' }).click();
+    await expect.poll(() => restored).toEqual(['POST']);
+    await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+  });
+}
+
 test('opens a shared CV without an account, and says when the link no longer opens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const tokens: (string | undefined)[] = [];

@@ -17,6 +17,7 @@ import { saveBlob } from '../../../shared/utils/download-file';
 import { CvProfileDialogComponent } from './cv-profile-dialog.component';
 import { CvShareDialogComponent } from './cv-share-dialog.component';
 import { CvAuditDialogComponent } from './cv-audit-dialog.component';
+import { CvHistoryDialogComponent } from './cv-history-dialog.component';
 
 /**
  * The CV profiles (see docs/features.md#cv-profiles): named positionings of the profile ("Java / Cloud backend", "Tech
@@ -82,6 +83,7 @@ import { CvAuditDialogComponent } from './cv-audit-dialog.component';
               <span>{{ (twinOf(profile) ? 'cvProfiles.retranslate' : 'cvProfiles.translate') | translate:{ language: other(profile) } }}</span>
             </button>
             <button mat-menu-item type="button" (click)="open(profile)" data-cv-profile-edit><mat-icon>edit</mat-icon><span>{{ 'common.edit' | translate }}</span></button>
+            <button mat-menu-item type="button" (click)="history(profile)" data-cv-profile-history><mat-icon>history</mat-icon><span>{{ 'cvHistory.open' | translate }}</span></button>
             <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max" data-cv-profile-duplicate>
               <mat-icon>content_copy</mat-icon><span>{{ 'cvProfiles.duplicate' | translate }}</span>
             </button>
@@ -172,6 +174,12 @@ export class ProfileCvProfilesComponent implements OnInit {
   }
 
   /** Shares the profile through a link of its own, or revokes one of its links. */
+  /** The profile's history, to compare a revision with it now and restore one. */
+  history(profile: CvProfile): void {
+    this.dialog.open(CvHistoryDialogComponent, { data: { profile }, width: '760px', maxWidth: '95vw' }).afterClosed()
+      .pipe(filter(restored => restored === true)).subscribe(() => this.load());
+  }
+
   share(profile: CvProfile): void {
     this.dialog.open(CvShareDialogComponent, { data: { profile }, width: '600px', maxWidth: '95vw' });
   }

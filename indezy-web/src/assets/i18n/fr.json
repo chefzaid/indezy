@@ -6049,6 +6049,35 @@
     "added": "Seulement dans la seconde version :",
     "loadError": "Les versions du CV n'ont pas pu être chargées"
   },
+  "cvHistory": {
+    "open": "Historique",
+    "title": "Historique de {{name}}",
+    "hint": "Le profil tel qu'il était avant chaque changement, le plus récent d'abord : comparez-en un avec le profil actuel, ou restaurez-le.",
+    "none": "Aucun changement gardé pour l'instant : chaque enregistrement garde le profil tel qu'il était avant.",
+    "kinds": {
+      "EDIT": "Avant une modification",
+      "TRANSLATION": "Avant une traduction par-dessus",
+      "RESTORE": "Avant une restauration"
+    },
+    "compare": "Comparer avec l'actuel",
+    "hide": "Masquer",
+    "restore": "Restaurer",
+    "same": "Il dit la même chose que le profil actuel.",
+    "then": "Avant :",
+    "now": "Maintenant :",
+    "name": "Nom",
+    "headline": "Titre",
+    "summary": "Résumé",
+    "skills": "Compétences",
+    "look": "Mise en page et couleur",
+    "missions": "Mission : {{title}}",
+    "positions": "Poste : {{title}}",
+    "all": "Toutes celles du profil",
+    "restoreTitle": "Restaurer cette version du profil ?",
+    "restoreMessage": "Le profil revient tel qu'il était alors ; tel qu'il est maintenant, il reste dans son historique.",
+    "restored": "Profil restauré",
+    "error": "L'historique du profil n'a pas pu être lu ou restauré"
+  },
   "cvResults": {
     "none": "Aucun profil de CV n'est parti sur ces mois.",
     "title": "Quel CV marche le mieux",

@@ -158,6 +158,44 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void keepsEachEditInTheProfilesHistoryToCompareAndRestore() {
+        long backend = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Kafka"), Map.class));
+        String history = "/users/cv-profiles/" + backend + "/history";
+        assertThat(call(alice, HttpMethod.GET, history, null, List.class).getBody()).isEmpty();
+
+        call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend, Map.of("name", "Backend", "headline", "Lead Kafka streaming"), Map.class);
+        // Saved as it was: no revision.
+        call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend, Map.of("name", "Backend", "headline", "Lead Kafka streaming"), Map.class);
+        call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend, Map.of("name", "Backend", "headline", "Architecte Kafka", "accent", "#1a73e8"),
+            Map.class);
+        List<Map<String, Object>> revisions = call(alice, HttpMethod.GET, history, null, List.class).getBody();
+        assertThat(revisions).extracting(revision -> ((Map<String, Object>) revision.get("details")).get("headline"))
+            .containsExactly("Lead Kafka streaming", "Lead Kafka");
+        assertThat(revisions).extracting(revision -> revision.get("kind")).containsOnly("EDIT");
+
+        // Restored: the profile as it was first, the one replaced kept in turn.
+        long first = ((Number) revisions.get(1).get("id")).longValue();
+        Map<String, Object> restored = call(alice, HttpMethod.POST, history + "/" + first + "/restore", null, Map.class).getBody();
+        assertThat(restored).containsEntry("headline", "Lead Kafka").containsEntry("accent", null);
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, history, null, List.class).getBody()).first()
+            .satisfies(revision -> assertThat(revision).containsEntry("kind", "RESTORE")
+                .extractingByKey("details").asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsEntry("headline", "Architecte Kafka"));
+
+        assertThat(call(bob, HttpMethod.GET, history, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(bob, HttpMethod.POST, history + "/" + first + "/restore", null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(alice, HttpMethod.POST, history + "/999999/restore", null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // Twenty kept at most; the profile deleted takes them with it.
+        for (int index = 0; index < 22; index++) {
+            call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend, Map.of("name", "Backend", "headline", "Titre " + index), Map.class);
+        }
+        assertThat(call(alice, HttpMethod.GET, history, null, List.class).getBody()).hasSize(20);
+        call(alice, HttpMethod.DELETE, "/users/cv-profiles/" + backend, null, String.class);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cv_profile_revisions WHERE profile_id = ?", Integer.class, backend)).isZero();
+    }
+
+    @Test
     void picksTheProfileClosestToAFeedOffer() {
         call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",
             List.of("Java", "Kafka", "Angular")), Map.class);

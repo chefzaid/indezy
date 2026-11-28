@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { CvAudit, CvProfile, CvProfileDetails, CvProfileSources, CvResult, DocumentLanguage } from '../../models';
+import { CvAudit, CvProfile, CvProfileDetails, CvProfileRevision, CvProfileSources, CvResult, DocumentLanguage } from '../../models';
 
 /** The workspace's CV profiles (see docs/features.md#cv-profiles). */
 @Injectable({ providedIn: 'root' })
@@ -25,6 +25,16 @@ export class CvProfileService {
   /** Which CV works best: what came of each profile's emails over the last months, the profiles sent often enough first. */
   results(months: number): Observable<CvResult[]> {
     return this.http.get<CvResult[]>(`${this.url}/results`, { params: { months } });
+  }
+
+  /** The profile's history: how it was before each edit, translation over it or restore, the latest first. */
+  history(id: number): Observable<CvProfileRevision[]> {
+    return this.http.get<CvProfileRevision[]>(`${this.url}/${id}/history`);
+  }
+
+  /** The profile set back as a revision has it; as it is now, kept as a revision in turn. */
+  restore(id: number, revisionId: number): Observable<CvProfile> {
+    return this.http.post<CvProfile>(`${this.url}/${id}/history/${revisionId}/restore`, null);
   }
 
   sources(): Observable<CvProfileSources> {

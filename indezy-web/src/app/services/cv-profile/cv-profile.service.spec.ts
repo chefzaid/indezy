@@ -16,6 +16,10 @@ describe('CvProfileService', () => {
     service.closestToOffer(9).subscribe(profile => closest = profile);
     http.expectOne(call => call.url.endsWith('/users/cv-profiles/closest') && call.params.get('offerId') === '9').flush(null, { status: 204, statusText: 'No Content' });
     expect(closest).toBeNull();
+    service.history(4).subscribe();
+    http.expectOne(call => call.url.endsWith('/users/cv-profiles/4/history') && call.method === 'GET');
+    service.restore(4, 9).subscribe();
+    http.expectOne(call => call.url.endsWith('/users/cv-profiles/4/history/9/restore') && call.method === 'POST');
     service.sources().subscribe();
     http.expectOne(call => call.url.endsWith('/users/cv-profiles/sources'));
     service.results(12).subscribe();

@@ -21,10 +21,10 @@ export interface CvProfileDetails {
   accent?: string | null;
 }
 
-/** A CV profile: one positioning of the profile, drawn as its own dossier de compétences. */
 /** How a CV profile's dossier is laid out. */
 export type CvStyle = 'CLASSIC' | 'COMPACT' | 'MODERN';
 
+/** A CV profile: one positioning of the profile, drawn as its own dossier de compétences. */
 export interface CvProfile extends CvProfileDetails {
   id: number;
   isDefault: boolean;
@@ -131,4 +131,13 @@ export interface CvResult {
   won: number;
   /** Sent often enough for its rate to mean something. */
   enough: boolean;
+}
+
+/** A CV profile as it was before a change: an edit, a translation written over it, or a restore. */
+export interface CvProfileRevision {
+  id: number;
+  profileId: number;
+  kind: 'EDIT' | 'TRANSLATION' | 'RESTORE';
+  createdAt: string;
+  details: CvProfileDetails;
 }

@@ -140,6 +140,19 @@ public class CvProfileController {
         return translations.translate(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id);
     }
 
+    @Operation(summary = "A CV profile's history: how it was before each edit, translation over it or restore, the latest first",
+        description = "20 at most per profile")
+    @GetMapping("/users/cv-profiles/{id}/history")
+    public List<CvProfileDtos.Revision> history(@PathVariable Long id) {
+        return profiles.history(accessGuard.requireWorkspace(null), id);
+    }
+
+    @Operation(summary = "Set a CV profile back as it was in a revision; the profile as it is now is kept as a revision")
+    @PostMapping("/users/cv-profiles/{id}/history/{revisionId}/restore")
+    public CvProfileDtos.Profile restore(@PathVariable Long id, @PathVariable Long revisionId) {
+        return profiles.restore(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id, revisionId);
+    }
+
     @Operation(summary = "Delete a CV profile", description = "When it was the default, the oldest one left becomes it")
     @DeleteMapping("/users/cv-profiles/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -6049,6 +6049,35 @@
     "added": "Only in the second version:",
     "loadError": "The CV versions could not be loaded"
   },
+  "cvHistory": {
+    "open": "History",
+    "title": "History of {{name}}",
+    "hint": "How the profile was before each change, the latest first: compare one with the profile now, or restore it.",
+    "none": "No change kept yet: each save keeps the profile as it was before.",
+    "kinds": {
+      "EDIT": "Before an edit",
+      "TRANSLATION": "Before a translation over it",
+      "RESTORE": "Before a restore"
+    },
+    "compare": "Compare with now",
+    "hide": "Hide",
+    "restore": "Restore",
+    "same": "It reads as the profile does now.",
+    "then": "Then:",
+    "now": "Now:",
+    "name": "Name",
+    "headline": "Headline",
+    "summary": "Summary",
+    "skills": "Skills",
+    "look": "Layout and colour",
+    "missions": "Mission: {{title}}",
+    "positions": "Position: {{title}}",
+    "all": "All of the profile's",
+    "restoreTitle": "Restore this version of the profile?",
+    "restoreMessage": "The profile is set back as it was then; as it is now, it stays in its history.",
+    "restored": "Profile restored",
+    "error": "The profile's history could not be read or restored"
+  },
   "cvResults": {
     "none": "No CV profile went out over these months.",
     "title": "Which CV works best",
