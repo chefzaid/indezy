@@ -91,14 +91,6 @@ public class ContactEmailService {
     public record Message(Long projectId, String subject, String body, boolean track, boolean copy, DocumentLanguage language,
                           boolean dossier, Long campaignId, Long cvProfileId) {
 
-        public Message(Long projectId, String subject, String body, boolean track, boolean copy, DocumentLanguage language) {
-            this(projectId, subject, body, track, copy, language, false, null, null);
-        }
-
-        public Message(Long projectId, String subject, String body, boolean track, boolean copy, DocumentLanguage language, boolean dossier) {
-            this(projectId, subject, body, track, copy, language, dossier, null, null);
-        }
-
         // Spring MVC logs bodies through toString at DEBUG: never the subject or the message.
         @Override
         public String toString() {
