@@ -62,11 +62,15 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     /** The seeded contact of the shared client before this one, linked to it. */
     private long sharedContact;
     private long firstProfile;
+    /** The opportunity every seeded record adds an interview step to, for the list of one opportunity's steps. */
+    private long sharedProject;
 
     private void seed(int from, int to) {
         if (shared == 0) {
             shared = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Client partagé", "city", "Lyon", "isFinal", true,
                 "freelanceId", alice.freelanceId()), Map.class));
+            sharedProject = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Mission aux étapes", "dailyRate", 600, "status", "INTERVIEW",
+                "clientId", shared), Map.class));
         }
         for (int index = from; index < to; index++) {
             long client = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Client " + index, "city", "Lyon", "isFinal", index % 2 == 0,
@@ -77,6 +81,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             call(alice, HttpMethod.POST, "/interview-steps", Map.of("projectId", project, "title", "Call", "status", "PLANNED",
                 "date", "2026-12-10T10:00:00"), Map.class);
             call(alice, HttpMethod.POST, "/projects/" + project + "/notes", Map.of("content", "Note " + index), Map.class);
+            call(alice, HttpMethod.POST, "/interview-steps", Map.of("projectId", sharedProject, "title", "Étape " + index, "status", "PLANNED",
+                "date", "2026-12-" + (10 + index % 18) + "T10:00:00"), Map.class);
             long contact = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Contact", "lastName", "N" + index,
                 "email", "c" + index + "@client.example", "clientId", client), Map.class));
             call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", "2026-10-01", "channel", "EMAIL",
@@ -131,7 +137,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/users/experiences", "/compliance-documents", "/users/webhooks", "/users/educations", "/email-templates", "/pipeline-templates",
             "/users/cv-shares", "/users/cv-profiles/results", "/users/sessions", "/users/api-tokens", "/compliance-packs", "/bookings");
         seed(0, 10);
-        List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations");
+        List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations",
+            "/interview-steps/by-project/" + sharedProject + "/ordered");
         paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
