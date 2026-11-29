@@ -107,10 +107,6 @@ export class NetworkService {
     return this.http.post<NetworkDraft>(`${this.API_URL}/drafts`, { text, scheduledAt });
   }
 
-  updateDraft(id: number, text: string, scheduledAt: string | null): Observable<NetworkDraft> {
-    return this.http.put<NetworkDraft>(`${this.API_URL}/drafts/${id}`, { text, scheduledAt });
-  }
-
   deleteDraft(id: number): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/drafts/${id}`);
   }
