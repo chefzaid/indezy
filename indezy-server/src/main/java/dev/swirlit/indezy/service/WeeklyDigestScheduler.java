@@ -7,8 +7,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Sends the weekly digests that are due every quarter of an hour, so a replica restarting on Monday morning still sends
- * them, the emails of the calls booked through the booking link every minute, and those of the network's unread messages: off in tests and in the one-off
- * schema-migration and seed runs, like the saved searches' emails.
+ * them, the emails of the calls booked through the booking link every minute, and those of the network's unread messages
+ * and notifications: off in tests and in the one-off schema-migration and seed runs, like the saved searches' emails.
  */
 @Component
 @ConditionalOnProperty(name = "indezy.offers.collection-enabled", havingValue = "true")
@@ -36,11 +36,23 @@ public class WeeklyDigestScheduler {
         meetups.remindDue();
     }
 
-    /** Emails the member network's messages and chosen notifications still unread after an hour, every quarter of an hour. */
+    /** Emails the member network's messages still unread after an hour, every quarter of an hour. */
     @Scheduled(initialDelayString = "PT4M", fixedDelayString = "PT15M")
     public void sendMessageEmails() {
         try {
             messageEmails.sendDue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Emails the network's chosen notifications still unread after an hour, every quarter of an hour: a run of its own,
+     * so a failure sending the messages' emails does not hold them back.
+     */
+    @Scheduled(initialDelayString = "PT6M", fixedDelayString = "PT15M")
+    public void sendNoticeEmails() {
+        try {
             noticeEmails.sendDue();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
