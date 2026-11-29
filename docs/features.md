@@ -591,6 +591,8 @@ profile, scored as the feed's offers are (`NetworkMissionMatchService`: its role
 against the target, fully remote at 5 remote days or its city located against the profile's, its start against the
 availability, with the profile's weights; `GET /api/network/feed/missions/matches?ids=`, by post id), green from 60 and
 amber from 35; **Best match first** (`bestMatch=true`) ranks the latest 500 by that score, the newest first among equals.
+A mission's city is read from the places already located (`GeoLocator.cachedCities`), so scoring waits on no geocoding: a
+city never located yet is located in the background, and counts toward the place from the next time.
 
 A tag's page lists its posts **Newest** or **Most liked** (whatever the reaction) first. **Like** a post, once, or no
 longer; a hover, a long press or the up arrow on **Like** offers the other reactions

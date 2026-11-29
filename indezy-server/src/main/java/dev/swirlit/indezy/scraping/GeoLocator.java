@@ -5,6 +5,8 @@ import dev.swirlit.indezy.repository.GeoPlaceRepository;
 import dev.swirlit.indezy.util.TextFolding;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -23,9 +25,17 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 
 /**
  * Locates French cities through the government geocoding API ({@code geo.api.gouv.fr}): coordinates,
@@ -53,12 +63,23 @@ public class GeoLocator {
     private final OfferMetrics metrics;
     /** Keeps an answer in a transaction of its own: a read-only page asking would not keep it. None in the unit tests. */
     private TransactionTemplate keeping;
+    /** Looks up in the background the places {@link #cachedCities} did not find; none in the unit tests but those setting one. */
+    private Executor background;
+    /** The places being looked up in the background, each once at a time. */
+    private final Set<String> lookingUp = ConcurrentHashMap.newKeySet();
 
     @Autowired
-    public GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics, PlatformTransactionManager manager) {
+    public GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics, PlatformTransactionManager manager,
+                      @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this(places, properties, HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), Clock.systemUTC(), metrics);
         this.keeping = new TransactionTemplate(manager);
         this.keeping.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.background = executor;
+    }
+
+    /** Looks up the places not cached yet with {@code executor}. */
+    void lookUpWith(Executor executor) {
+        this.background = executor;
     }
 
     GeoLocator(GeoPlaceRepository places, OfferProperties properties, HttpClient http, Clock clock, OfferMetrics metrics) {
@@ -100,6 +121,55 @@ public class GeoLocator {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.empty();
+        }
+    }
+
+    /**
+     * The communes of these names, by name as given, read from the cache alone: a caller reading in a transaction waits on
+     * no outside call, a page scoring hundreds of missions on none. A name never looked up is looked up in the background,
+     * found the next time; a name not found is left out.
+     */
+    public Map<String, Place> cachedCities(Collection<String> cities) {
+        Map<String, String> keys = new LinkedHashMap<>();
+        for (String city : cities) {
+            String name = TextFolding.words(city);
+            if (name != null && !name.isEmpty()) {
+                keys.putIfAbsent(city, "|" + name);
+            }
+        }
+        if (keys.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, GeoPlace> cached = new HashMap<>();
+        places.findAllById(new HashSet<>(keys.values())).forEach(place -> cached.put(place.getQueryKey(), place));
+        Map<String, Place> found = new HashMap<>();
+        keys.forEach((city, key) -> {
+            GeoPlace place = cached.get(key);
+            if (place == null) {
+                lookUpLater(city, key);
+            } else {
+                toPlace(place).ifPresent(located -> found.put(city, located));
+            }
+        });
+        return found;
+    }
+
+    private void lookUpLater(String city, String key) {
+        if (background == null || !properties.geocodingEnabled() || !lookingUp.add(key)) {
+            return;
+        }
+        try {
+            background.execute(() -> {
+                try {
+                    locate(city, null);
+                } finally {
+                    lookingUp.remove(key);
+                }
+            });
+        } catch (RuntimeException e) {
+            // The executor is full or shutting down: the place is looked up another time.
+            lookingUp.remove(key);
+            log.debug("Place lookup not queued: {}", e.getClass().getSimpleName());
         }
     }
 

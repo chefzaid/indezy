@@ -204,6 +204,50 @@ class GeoLocatorTest {
         verify(places, org.mockito.Mockito.atLeastOnce()).findById(org.mockito.ArgumentMatchers.matches("address\\|[0-9a-f]{64}"));
     }
 
+    @Test
+    void readsCitiesFromTheCacheAloneAndLooksUpTheOthersInTheBackground() {
+        GeoPlace courbevoie = new GeoPlace();
+        courbevoie.setQueryKey("|courbevoie");
+        courbevoie.setFound(true);
+        courbevoie.setCity("Courbevoie");
+        courbevoie.setLatitude(48.8976);
+        courbevoie.setLongitude(2.2574);
+        GeoPlace unknown = new GeoPlace();
+        unknown.setQueryKey("|nulle part");
+        when(places.findAllById(any())).thenReturn(List.of(courbevoie, unknown));
+        GeoLocator locator = locator(true);
+        List<Runnable> queued = new ArrayList<>();
+        locator.lookUpWith(queued::add);
+
+        java.util.Map<String, GeoLocator.Place> found = locator.cachedCities(List.of("Courbevoie", "Nulle part", "Lyon", "Lyon", "LYON", " "));
+
+        // Courbevoie as cached, nowhere not found, Lyon not cached: nothing asked yet, Lyon queued once.
+        assertThat(found).containsOnlyKeys("Courbevoie");
+        assertThat(found.get("Courbevoie").latitude()).isEqualTo(48.8976);
+        assertThat(queries).isEmpty();
+        assertThat(queued).hasSize(1);
+        locator.cachedCities(List.of("Lyon"));
+        assertThat(queued).as("Lyon is being looked up already").hasSize(1);
+
+        queued.get(0).run();
+        assertThat(queries).singleElement().asString().contains("nom=");
+        verify(places).save(any(GeoPlace.class));
+        locator.cachedCities(List.of("Lyon"));
+        assertThat(queued).as("looked up, it may be asked again if still not cached").hasSize(2);
+
+        GeoLocator off = locator(false);
+        List<Runnable> none = new ArrayList<>();
+        off.lookUpWith(none::add);
+        assertThat(off.cachedCities(List.of("Lyon"))).isEmpty();
+        assertThat(off.cachedCities(List.of())).isEmpty();
+        assertThat(none).isEmpty();
+        GeoLocator full = locator(true);
+        full.lookUpWith(work -> {
+            throw new java.util.concurrent.RejectedExecutionException("full");
+        });
+        assertThat(full.cachedCities(List.of("Lyon"))).isEmpty();
+    }
+
     private GeoLocator locator(boolean enabled) {
         OfferProperties properties = new OfferProperties(true, Duration.ofMinutes(5), Duration.ofSeconds(2), 10,
             Duration.ofHours(1), 90, "IndezyBot/test", enabled, "http://127.0.0.1:" + server.getAddress().getPort(),
