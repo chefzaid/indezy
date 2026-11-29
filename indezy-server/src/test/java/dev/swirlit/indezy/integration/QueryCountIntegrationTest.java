@@ -57,7 +57,17 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(clients).isLessThan(15);
     }
 
+    /** The client every seeded record also goes to, for the lists of one client; created with the first records. */
+    private long shared;
+    /** The seeded contact of the shared client before this one, linked to it. */
+    private long sharedContact;
+    private long firstProfile;
+
     private void seed(int from, int to) {
+        if (shared == 0) {
+            shared = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Client partagé", "city", "Lyon", "isFinal", true,
+                "freelanceId", alice.freelanceId()), Map.class));
+        }
         for (int index = from; index < to; index++) {
             long client = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Client " + index, "city", "Lyon", "isFinal", index % 2 == 0,
                 "freelanceId", alice.freelanceId()), Map.class));
@@ -81,8 +91,30 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             idOf(call(alice, HttpMethod.POST, "/users/experiences", Map.of("employer", "Employeur " + index, "title", "Développeuse",
                 "startsOn", "2015-09-01", "endsOn", "2016-08-31"), Map.class));
             if (index < CvProfileService.PROFILES_MAX) {
-                idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Profil " + index, "headline", "Lead Java"), Map.class));
+                long profile = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Profil " + index, "headline", "Lead Java"), Map.class));
+                firstProfile = firstProfile == 0 ? profile : firstProfile;
             }
+            // 20 links at most are open at once.
+            if (index < 20) {
+                assertThat(call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("profileId", firstProfile, "recipient", "ESN " + index, "days", 7),
+                    Map.class).getStatusCode().is2xxSuccessful()).isTrue();
+            }
+            idOf(call(alice, HttpMethod.POST, "/users/educations", Map.of("school", "École " + index, "degree", "Master"), Map.class));
+            idOf(call(alice, HttpMethod.POST, "/email-templates", Map.of("name", "Relance " + index, "subject", "Point", "body", "Bonjour"), Map.class));
+            idOf(call(alice, HttpMethod.POST, "/pipeline-templates", Map.of("name", "Parcours " + index, "projectId", project, "clientId", client),
+                Map.class));
+            // One in three, so that the workspace keeps fewer than 50 opportunities (the batches the lists are read by).
+            if (index % 3 == 0) {
+                idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Mission partagée " + index, "dailyRate", 600, "status", "CONTACT",
+                    "clientId", shared), Map.class));
+            }
+            long colleague = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Collègue", "lastName", "N" + index, "clientId", shared),
+                Map.class));
+            if (sharedContact != 0) {
+                assertThat(call(alice, HttpMethod.PUT, "/contacts/" + colleague + "/relations", Map.of("otherId", sharedContact), Map.class)
+                    .getStatusCode().is2xxSuccessful()).isTrue();
+            }
+            sharedContact = colleague;
         }
     }
 
@@ -96,8 +128,11 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/projects/review/" + fid + "?year=2026", "/commute/projects/" + fid, "/contacts/emails/campaigns", "/invoices/ceilings", "/invoices/contributions",
             "/invoices/tax-calendar", "/search?q=Mission", "/sources/by-freelance/" + fid, "/seasons/by-freelance/" + fid, "/users/activity",
             "/users/dossier", "/invoices/export/2026", "/contacts/emails/scheduled", "/users/cv-profiles", "/trainings", "/testimonials",
-            "/users/experiences", "/compliance-documents", "/users/webhooks");
+            "/users/experiences", "/compliance-documents", "/users/webhooks", "/users/educations", "/email-templates", "/pipeline-templates",
+            "/users/cv-shares");
         seed(0, 10);
+        List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations");
+        paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         Map<String, Long> ten = new java.util.LinkedHashMap<>();

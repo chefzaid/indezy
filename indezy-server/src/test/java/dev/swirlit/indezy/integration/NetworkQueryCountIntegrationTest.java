@@ -76,6 +76,15 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             call(member, HttpMethod.POST, "/network/ideas", Map.of("title", "Idée " + UUID.randomUUID(), "description", "Pour tous"), Map.class);
             call(member, HttpMethod.PUT, "/network/ideas/" + idea + "/vote", null, Map.class);
             call(member, HttpMethod.POST, "/network/posts/" + mission + "/pipeline?named=true", null, Map.class);
+            assertThat(call(this.alice, HttpMethod.POST, "/network/drafts", Map.of("text", "Brouillon " + index), Map.class).getStatusCode()
+                .is2xxSuccessful()).isTrue();
+            // Every other time, a member whose card is private, whom Alice asks to follow.
+            if (index % 2 == 0) {
+                Account reserved = register("private" + UUID.randomUUID().toString().substring(0, 6));
+                String handle = join(reserved);
+                call(reserved, HttpMethod.PUT, "/network/membership/private?private=true", null, Map.class);
+                call(this.alice, HttpMethod.PUT, "/network/members/" + handle + "/follow", null, Map.class);
+            }
         }
     }
 
@@ -102,10 +111,13 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
 "/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers",
             "/network/members/" + alice + "/posts", "/network/notifications", "/network/search/members?q=member", "/network/search/posts?q=kafka",
             "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views", "/network/posts/" + mission + "/takers",
-            "/network/posts/" + post + "/comments", "/network/posts/" + post + "/likes", "/network/posts/" + post);
+            "/network/posts/" + post + "/comments", "/network/posts/" + post + "/likes", "/network/posts/" + post, "/network/drafts",
+            "/network/follow-requests/sent");
         members(5, alice, post, community, event, idea, mission);
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(this.alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
+        assertThat(call(this.alice, HttpMethod.GET, "/network/follow-requests/sent", null, List.class).getBody()).hasSize(3);
+        assertThat(call(this.alice, HttpMethod.GET, "/network/drafts", null, List.class).getBody()).hasSize(5);
         Map<String, Long> five = new LinkedHashMap<>();
         paths.forEach(path -> five.put(path, statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class))));
         members(10, alice, post, community, event, idea, mission);
