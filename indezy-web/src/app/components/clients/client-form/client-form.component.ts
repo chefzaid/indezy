@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject, HostListener } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -20,6 +20,7 @@ import { billingId, compactId } from '../../../shared/utils/billing-validators';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { Company, CompanyService } from '../../../services/company/company.service';
+import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 
 @Component({
     selector: 'app-client-form',
@@ -40,7 +41,20 @@ import { Company, CompanyService } from '../../../services/company/company.servi
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./client-form.component.scss']
 })
-export class ClientFormComponent implements OnInit, OnDestroy {
+export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
+  /** Set once saved: the page is then left without asking. */
+  private saved = false;
+
+  /** Whether what was typed would be lost by leaving: the form changed and not saved. */
+  hasUnsavedChanges(): boolean {
+    return !this.saved && this.clientForm.dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
+
   clientForm: FormGroup;
   isEditMode = false;
   isLoading = false;
@@ -211,6 +225,7 @@ export class ClientFormComponent implements OnInit, OnDestroy {
       next: (saved) => {
         this.notificationService.success(this.isEditMode ? 'clients.updateSuccess' : 'clients.createSuccess');
         const savedId = saved?.id ?? this.clientId;
+        this.saved = true;
         this.router.navigate(savedId ? ['/clients', savedId] : ['/clients']);
       },
       error: (error) => {

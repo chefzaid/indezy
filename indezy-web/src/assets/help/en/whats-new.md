@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### A question before losing what you typed
+
+Adding or editing an opportunity, a client, a contact or a source, Indezy now asks before you leave what you typed without saving it, by a link, the menu, **Cancel** or Back, and the browser asks when the tab closes. See [Questions](/help/faq).
+
 ### Skip to content
 
 Signed in, the first press of `Tab` now shows **Skip to content**: `Enter` takes the keyboard straight to the page, past the toolbar and the menu, and screen readers find each page's main content as its one main landmark. See [Keyboard shortcuts](/help/shortcuts).

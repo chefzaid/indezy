@@ -70,6 +70,10 @@ Every email has a one-click unsubscribe link. You can also set everything in **P
 
 Yes, to read from it. An API token lets a script, a spreadsheet or an automation service read your workspace, and a webhook tells your tools about events (an opportunity added, an invoice paid, a call booked…). Both are created in **Profile → Security**. See [Account](/help/account).
 
+## What if I leave a form before saving?
+
+Adding or editing an opportunity, a client, a contact or a source, Indezy asks before you leave what you typed and did not save, whether by a link, the menu, **Cancel** or the browser's Back: **Stay on the page** keeps it, **Leave** loses it. Closing or reloading the tab, the browser asks too. Once saved, or unchanged, the form is left at once.
+
 ## How do I contact support?
 
 Click **?** in the top bar, then **Report a problem** or **Suggest a feature**, or open **Support**. Choose what it is about, write a subject and a description, add up to three screenshots or a PDF (5 MB each) if they help, and keep **Send the technical context** ticked so we see the page and your browser. The answer shows in **My requests** and you are told by email. When an error shows, **Report** on it opens a request with that error already noted.

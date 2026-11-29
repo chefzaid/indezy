@@ -63,6 +63,21 @@ describe('SourceFormComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/sources']);
     });
 
+    it('knows when what was typed would be lost by leaving, and not once saved', () => {
+      const component = create().componentInstance;
+      sources.create.and.returnValue(of({ ...malt, id: 9 }));
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      component.sourceForm.patchValue({ name: 'LinkedIn', type: 'SOCIAL_MEDIA', usefulnessRating: 3 });
+      component.sourceForm.markAsDirty();
+      expect(component.hasUnsavedChanges()).toBeTrue();
+      const closing = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      component.warnBeforeUnload(closing);
+      expect(closing.defaultPrevented).toBeTrue();
+
+      component.onSubmit();
+      expect(component.hasUnsavedChanges()).toBeFalse();
+    });
+
     it('saves once while a save is running', () => {
       const component = create().componentInstance;
       sources.create.and.returnValue(new Subject<SourceDto>());

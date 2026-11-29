@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { projectLinkGuard } from '../../guards/project-link.guard';
+import { unsavedChangesGuard } from '../../shared/guards/unsaved-changes.guard';
 
 export const projectRoutes: Routes = [
   {
@@ -10,6 +11,7 @@ export const projectRoutes: Routes = [
   },
   {
     path: 'new',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-form/project-form.component').then(m => m.ProjectFormComponent)
   },
   {
@@ -23,6 +25,7 @@ export const projectRoutes: Routes = [
   },
   {
     path: ':id/edit',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-form/project-form.component').then(m => m.ProjectFormComponent)
   }
 ];

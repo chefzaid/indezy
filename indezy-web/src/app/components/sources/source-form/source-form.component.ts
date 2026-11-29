@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener } from '@angular/core';
 
 import { Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -19,6 +19,7 @@ import { SourceType } from '../../../models/source.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 
 @Component({
     selector: 'app-source-form',
@@ -38,7 +39,20 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./source-form.component.scss']
 })
-export class SourceFormComponent implements OnInit, OnDestroy {
+export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
+  /** Set once saved: the page is then left without asking. */
+  private saved = false;
+
+  /** Whether what was typed would be lost by leaving: the form changed and not saved. */
+  hasUnsavedChanges(): boolean {
+    return !this.saved && this.sourceForm.dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
+
   sourceForm: FormGroup;
   isLoading = false;
   isSubmitting = false;
@@ -146,6 +160,7 @@ export class SourceFormComponent implements OnInit, OnDestroy {
       operation.pipe(takeUntil(this.destroy$)).subscribe({
         next: () => {
           this.notificationService.success(this.isEditMode ? 'sources.updateSuccess' : 'sources.createSuccess');
+          this.saved = true;
           this.router.navigate(['/sources']);
         },
         error: (error) => {

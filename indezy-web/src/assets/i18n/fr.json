@@ -6185,5 +6185,11 @@
     "starterOwn": "Dans la mise en page de mes documents",
     "starterLayout": "Mise en page {{layout}}",
     "starterExample": "Un exemple rempli"
+  },
+  "unsaved": {
+    "title": "Quitter sans enregistrer ?",
+    "message": "Ce que vous avez saisi dans ce formulaire n'est pas encore enregistré : en partant, vous le perdez.",
+    "leave": "Quitter",
+    "stay": "Rester sur la page"
   }
 }

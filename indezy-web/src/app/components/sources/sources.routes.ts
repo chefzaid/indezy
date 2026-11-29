@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../shared/guards/unsaved-changes.guard';
 
 export const sourceRoutes: Routes = [
   {
@@ -7,10 +8,12 @@ export const sourceRoutes: Routes = [
   },
   {
     path: 'new',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./source-form/source-form.component').then(m => m.SourceFormComponent)
   },
   {
     path: ':id/edit',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./source-form/source-form.component').then(m => m.SourceFormComponent)
   }
 ];

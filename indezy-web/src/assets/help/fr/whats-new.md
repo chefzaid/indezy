@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Une question avant de perdre ce que vous avez saisi
+
+En ajoutant ou en modifiant une opportunité, un client, un contact ou une source, Indezy demande désormais avant de quitter ce que vous avez saisi sans l'enregistrer, par un lien, le menu, **Annuler** ou le retour, et le navigateur le demande à la fermeture de l'onglet. Voir [Questions fréquentes](/help/faq).
+
 ### Aller au contenu
 
 Connecté, le premier appui sur `Tab` affiche désormais **Aller au contenu** : `Entrée` mène le clavier directement à la page, sans passer par la barre d'outils ni le menu, et les lecteurs d'écran trouvent le contenu de chaque page comme son unique zone principale. Voir [Raccourcis clavier](/help/shortcuts).

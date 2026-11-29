@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject, HostListener } from '@angular/core';
 
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -33,6 +33,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { MatDialog } from '@angular/material/dialog';
 import { AiRateSuggestionComponent } from './ai-rate-suggestion/ai-rate-suggestion.component';
 import { AiPostingDialogComponent, AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -59,7 +60,20 @@ export const NEW_RECORD = -1;
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./project-form.component.scss']
 })
-export class ProjectFormComponent implements OnInit, OnDestroy {
+export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
+  /** Set once saved: the page is then left without asking. */
+  private saved = false;
+
+  /** Whether what was typed would be lost by leaving: the form changed and not saved. */
+  hasUnsavedChanges(): boolean {
+    return !this.saved && this.projectForm.dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
+
   projectForm: FormGroup;
   /** Final clients (companies the mission is delivered for). */
   clients: ClientDto[] = [];
@@ -314,6 +328,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy {
         next: (saved) => {
           this.notificationService.success(this.isEditMode ? 'projects.updateSuccess' : 'projects.createSuccess');
           const savedId = saved?.id ?? this.projectId;
+          this.saved = true;
           this.router.navigate(savedId ? ['/projects', savedId] : ['/projects']);
         },
         error: (error: HttpErrorResponse) => {

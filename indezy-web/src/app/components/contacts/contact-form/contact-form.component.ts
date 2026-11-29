@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener } from '@angular/core';
 
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -21,6 +21,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { fieldError } from '../../../shared/utils/form-errors';
 import { trimmedEmail } from '../../../shared/utils/trimmed-email';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 
 @Component({
     selector: 'app-contact-form',
@@ -41,7 +42,20 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./contact-form.component.scss']
 })
-export class ContactFormComponent implements OnInit, OnDestroy {
+export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
+  /** Set once saved: the page is then left without asking. */
+  private saved = false;
+
+  /** Whether what was typed would be lost by leaving: the form changed and not saved. */
+  hasUnsavedChanges(): boolean {
+    return !this.saved && this.contactForm.dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
+
   contactForm: FormGroup;
   clients: ClientDto[] = [];
   /** The other contacts of the workspace, whom this one may report to. */
@@ -207,6 +221,7 @@ export class ContactFormComponent implements OnInit, OnDestroy {
       operation.pipe(takeUntil(this.destroy$)).subscribe({
         next: (saved) => {
           this.notificationService.success(this.isEditMode ? 'contacts.updateSuccess' : 'contacts.createSuccess');
+          this.saved = true;
           this.navigateAway(saved?.id ?? this.contactId);
         },
         error: (error) => {

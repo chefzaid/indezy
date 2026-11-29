@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../shared/guards/unsaved-changes.guard';
 
 export const contactRoutes: Routes = [
   {
@@ -7,6 +8,7 @@ export const contactRoutes: Routes = [
   },
   {
     path: 'new',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./contact-form/contact-form.component').then(m => m.ContactFormComponent)
   },
   {
@@ -17,6 +19,7 @@ export const contactRoutes: Routes = [
     // Named contactId (not id) so the form never mistakes it for the client id used by
     // the nested /clients/:id/contacts/... routes.
     path: ':contactId/edit',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./contact-form/contact-form.component').then(m => m.ContactFormComponent)
   }
 ];

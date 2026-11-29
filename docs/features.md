@@ -2146,6 +2146,12 @@ a community's page are named after what they show once it has loaded (**Dévelop
 section takes the section's name; a page without one, such as a shared CV, shows **Indezy**, never the name of the page
 before. The home page and a public profile name themselves.
 
+## Unsaved Changes
+
+Adding or editing an opportunity, a client, a contact or a source, leaving the form changed and not saved (a link, the
+menu, **Cancel**, the browser's Back) asks first: **Stay on the page** keeps what was typed, **Leave** loses it
+(`unsavedChangesGuard`); closing or reloading the tab, the browser asks too. Saved, or unchanged, the form is left at once.
+
 ## Offline Use
 
 In production the app installs as a progressive web app and shows, without a connection, what it last loaded of the

@@ -70,6 +70,10 @@ Chaque e-mail contient un lien de désinscription en un clic. Vous pouvez aussi 
 
 Oui, en lecture. Un jeton d'API permet à un script, un tableur ou un service d'automatisation de lire votre espace, et un webhook prévient vos outils des événements (opportunité ajoutée, facture payée, appel réservé…). Les deux se créent dans **Profil → Sécurité**. Voir [Compte](/help/account).
 
+## Et si je quitte un formulaire sans enregistrer ?
+
+En ajoutant ou en modifiant une opportunité, un client, un contact ou une source, Indezy demande avant de quitter ce que vous avez saisi sans l'enregistrer, que ce soit par un lien, le menu, **Annuler** ou le retour du navigateur : **Rester sur la page** le garde, **Quitter** le perd. En fermant ou en rechargeant l'onglet, le navigateur le demande aussi. Une fois enregistré, ou inchangé, le formulaire se quitte aussitôt.
+
 ## Comment contacter le support ?
 
 Cliquez sur **?** dans la barre du haut, puis **Signaler un problème** ou **Proposer une fonctionnalité**, ou ouvrez **Support**. Choisissez le sujet, écrivez un objet et une description, ajoutez jusqu'à trois captures ou un PDF (5 Mo chacun) s'ils aident, et laissez **Envoyer le contexte technique** coché pour que nous voyions la page et votre navigateur. La réponse s'affiche dans **Mes demandes** et vous êtes prévenu par e-mail. Quand une erreur s'affiche, **Signaler** ouvre une demande où cette erreur est déjà notée.
