@@ -36,9 +36,9 @@ public class HelpFeedbackService {
     }
 
     /**
-     * Counts an answer; false (nothing counted) for a name that cannot be an article's, or past the day's articles. Each
-     * try in a transaction of its own: when another reader creates the article's row of the day at the same moment, the
-     * second try counts into it.
+     * Counts an answer; false (nothing counted) for a name that cannot be an article's, or past the day's articles. Added
+     * to the article's row of the day in the database itself, so that readers answering at once all count; each try in a
+     * transaction of its own: when another reader creates that row at the same moment, the second try adds to it.
      */
     public boolean answer(String slug, boolean helpful) {
         if (slug == null || !SLUG.matcher(slug).matches()) {
@@ -58,20 +58,17 @@ public class HelpFeedbackService {
 
     private boolean count(String slug, boolean helpful) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        HelpFeedbackDay day = days.findBySlugAndDay(slug, today).orElse(null);
-        if (day == null) {
-            if (days.countByDay(today) >= ARTICLES_A_DAY) {
-                return false;
-            }
-            day = new HelpFeedbackDay();
-            day.setSlug(slug);
-            day.setDay(today);
+        if (days.add(slug, today, helpful ? 1 : 0, helpful ? 0 : 1) > 0) {
+            return true;
         }
-        if (helpful) {
-            day.setHelpful(day.getHelpful() + 1);
-        } else {
-            day.setUnhelpful(day.getUnhelpful() + 1);
+        if (days.countByDay(today) >= ARTICLES_A_DAY) {
+            return false;
         }
+        HelpFeedbackDay day = new HelpFeedbackDay();
+        day.setSlug(slug);
+        day.setDay(today);
+        day.setHelpful(helpful ? 1 : 0);
+        day.setUnhelpful(helpful ? 0 : 1);
         days.saveAndFlush(day);
         return true;
     }

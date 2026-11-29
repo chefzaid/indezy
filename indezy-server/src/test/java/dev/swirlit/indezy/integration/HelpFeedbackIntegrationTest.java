@@ -37,4 +37,24 @@ class HelpFeedbackIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.GET, "/admin/help-feedback", null, String.class).getStatusCode()).isIn(HttpStatus.FORBIDDEN,
             HttpStatus.NOT_FOUND);
     }
+
+    @Test
+    void countsEveryAnswerGivenAtTheSameMoment() throws Exception {
+        answer("feedback-together", true);
+        java.util.concurrent.ExecutorService readers = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            java.util.List<java.util.concurrent.Future<HttpStatus>> answers = new java.util.ArrayList<>();
+            for (int reader = 0; reader < 8; reader++) {
+                boolean helpful = reader % 2 == 0;
+                answers.add(readers.submit(() -> answer("feedback-together", helpful)));
+            }
+            for (java.util.concurrent.Future<HttpStatus> given : answers) {
+                assertThat(given.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(HttpStatus.NO_CONTENT);
+            }
+        } finally {
+            readers.shutdownNow();
+        }
+        assertThat(jdbcTemplate.queryForMap("SELECT helpful, unhelpful FROM help_feedback_days WHERE slug = 'feedback-together'"))
+            .containsEntry("HELPFUL", 5).containsEntry("UNHELPFUL", 4);
+    }
 }
