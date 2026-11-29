@@ -16,6 +16,9 @@
         <p class="summary" data-contributions-no-rate>{{ 'invoices.contributions.noRate' | translate:{ year: figures.year } }}
           <a routerLink="/profile" [queryParams]="{ tab: 'billing' }">{{ 'invoices.contributions.setRate' | translate }}</a></p>
       }
+      @if (figures.officialRate && figures.figuresYear < figures.year) {
+        <p class="note" data-contributions-last-year>{{ 'invoices.contributions.lastYearRates' | translate:{ year: figures.year, figures: figures.figuresYear } }}</p>
+      }
       @if (figures.lines?.length) {
         <p class="profit" data-contributions-profit>
           {{ (figures.legalForm === 'EURL' ? 'invoices.contributions.pay' : 'invoices.contributions.profit') | translate:{ profit: (figures.profit | number:'1.0-0'), base: (figures.base | number:'1.0-0') } }}

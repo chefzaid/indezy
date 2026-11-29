@@ -93,6 +93,13 @@ class ContributionServiceTest {
         billing.setLegalForm(LegalForm.MICRO_ENTREPRISE);
         billing.setOwnContributionRate(null);
         assertThat(service.estimate(7L, 2025).rate()).isNull();
+        // A year after the table's latest (each January, until its rates are added) takes the latest year's, and says which.
+        assertThat(service.estimate(7L, 2027)).satisfies(estimate -> {
+            assertThat(estimate.year()).isEqualTo(2027);
+            assertThat(estimate.figuresYear()).isEqualTo(2026);
+            assertThat(estimate.officialRate()).isTrue();
+            assertThat(estimate.rate()).isEqualByComparingTo(service.estimate(7L, 2026).rate());
+        });
     }
 
     @Test
@@ -103,6 +110,10 @@ class ContributionServiceTest {
             new BigDecimal("1000"), 60, List.of(), java.util.Map.of()));
 
         ContributionService.Estimate estimate = service.estimate(7L, 2026);
+        // In 2027, until its rates are added, the 2026 table still gives the lines, said to be 2026's.
+        dev.swirlit.indezy.dto.ExpenseDtos.Summary spent = expenses.summary(7L, 2026);
+        when(expenses.summary(7L, 2027)).thenReturn(spent);
+        assertThat(service.estimate(7L, 2027)).satisfies(next -> assertThat(next.figuresYear()).isEqualTo(2026));
         // 17,000 € received less 2,000 € of expenses: 15,000 € of profit, 11,100 € once the 26 % are taken off.
         assertThat(estimate.profit()).isEqualByComparingTo("15000");
         assertThat(estimate.base()).isEqualByComparingTo("11100");

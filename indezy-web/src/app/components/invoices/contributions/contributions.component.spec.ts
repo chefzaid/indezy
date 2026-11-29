@@ -36,6 +36,14 @@ describe('ContributionsComponent', () => {
     expect(component.quarter(quarterly.periods[0])).toBe('Q3');
   });
 
+  it('says when the year\'s rates are not in Indezy yet and last year\'s are used', () => {
+    expect(create(quarterly).element.querySelector('[data-contributions-last-year]')).toBeNull();
+    const january = create({ ...quarterly, year: 2027, figuresYear: 2026 }).element;
+    expect(january.querySelector('[data-contributions-last-year]')!.textContent).toContain('invoices.contributions.lastYearRates');
+    expect(create({ ...quarterly, year: 2027, figuresYear: 2026, officialRate: false }).element.querySelector('[data-contributions-last-year]'))
+      .toBeNull();
+  });
+
   it('shows an EI under the real regime its profit, the base and each contribution', () => {
     const { element } = create({ ...quarterly, legalForm: 'EI', rate: 23.5, revenue: 17000, contributions: 4000, periods: [],
       profit: 15000, base: 11100, lines: [{ kind: 'HEALTH', amount: 208.13 }, { kind: 'CSG_CRDS', amount: 1076.7 }] });

@@ -1859,6 +1859,8 @@ charging VAT). For another legal form (SARL, portage), the own rate (from the UR
 one. A year whose official rates are not in
 `FrenchFigures` yet says so and asks for an own rate. The amounts are estimates: URSSAF's declaration counts.
 
+The official rates are kept as one table per year (`FrenchFigures`, `IndependentContributions`, `PresidentContributions`), the new year's added each January once URSSAF publishes them (decided 2026-11-29). A year after the latest table, as in January before it is added, is estimated at the latest year's official rates: `figuresYear` names that year and the card says the new year's rates are not in Indezy yet; never a later year's rates for an earlier year.
+
 ### Tax Calendar
 
 **Tax calendar** on the Invoices page lists the deadlines of the next twelve months beside the URSSAF declarations

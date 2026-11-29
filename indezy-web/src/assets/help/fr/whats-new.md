@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Des cotisations estimées dès janvier
+
+Dès janvier, tant que les taux de cotisations de la nouvelle année ne sont pas dans Indezy, **Déclarations URSSAF** estime la nouvelle année aux taux officiels de l'année précédente et l'indique, au lieu de n'afficher aucune estimation. Voir [Factures et devis](/help/invoices-quotes).
+
 ### Disponibilité et TJM sur un profil de CV
 
 Un profil de CV peut désormais indiquer une disponibilité et un TJM hors taxes, sur une ligne sous le titre de son dossier, nominatif ou anonymisé, en PDF ou en Word ; traduire le profil traduit la disponibilité avec le reste. Voir [Documents](/help/documents).

@@ -3535,6 +3535,7 @@
       "summary": "€{{revenue}} received this year: about €{{contributions}} of contributions at {{rate}} %",
       "official": "(official rate of {{year}})",
       "own": "(your own rate)",
+      "lastYearRates": "The {{year}} rates are not in Indezy yet: this estimate uses the official {{figures}} ones until they are added.",
       "noRate": "Indezy does not know the official rates of {{year}} yet.",
       "pastScale": "Your profit so far (€{{profit}}) is past three times the social security ceiling, where the official table stops: give your own rate, from the URSSAF simulator.",
       "setRate": "Set your own rate in Profile → Billing",

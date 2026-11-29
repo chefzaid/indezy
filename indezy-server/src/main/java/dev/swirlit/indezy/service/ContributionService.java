@@ -90,7 +90,9 @@ public class ContributionService {
         FrenchFigures.Year figures = FrenchFigures.of(year);
         boolean micro = form == LegalForm.MICRO_ENTREPRISE;
         BigDecimal own = billing.getOwnContributionRate() == null ? null : BigDecimal.valueOf(billing.getOwnContributionRate());
-        BigDecimal official = micro && figures.year() == year ? figures.rate(activity, discharge) : null;
+        // A year whose rates are not in the table yet (each January, until they are added) takes the latest year's, which
+        // figuresYear names; never a later year's for an earlier one.
+        BigDecimal official = micro && figures.year() <= year ? figures.rate(activity, discharge) : null;
         BigDecimal rate = own != null ? own : official;
         List<RevenueCeilingService.Payment> payments = revenue.payments(freelanceId).stream()
             .filter(payment -> payment.on().getYear() == year).toList();
@@ -110,7 +112,7 @@ public class ContributionService {
             }
         }
         boolean independent = form == LegalForm.EI || form == LegalForm.EURL && billing.getManagerPay() != null;
-        if (independent && own == null && year == IndependentContributions.YEAR && activity != MicroActivity.BNC_CIPAV) {
+        if (independent && own == null && year >= IndependentContributions.YEAR && activity != MicroActivity.BNC_CIPAV) {
             BigDecimal profit = form == LegalForm.EI ? received.subtract(expenses.summary(freelanceId, year).deductible()) : managerIncome(billing);
             Optional<IndependentContributions.Contributions> official2026 = IndependentContributions.of(profit);
             if (official2026.isPresent()) {
@@ -123,7 +125,7 @@ public class ContributionService {
             return new Estimate(year, IndependentContributions.YEAR, form, activity, discharge, frequency, null, false, received, null,
                 List.of(), profit, null, List.of(), List.of(), null, null);
         }
-        if (form == LegalForm.SASU && own == null && year == IndependentContributions.YEAR && billing.getManagerPay() != null) {
+        if (form == LegalForm.SASU && own == null && year >= IndependentContributions.YEAR && billing.getManagerPay() != null) {
             BigDecimal gross = BigDecimal.valueOf(billing.getManagerPay()).setScale(2, RoundingMode.HALF_UP);
             PresidentContributions.Payslip payslip = PresidentContributions.of(gross,
                 billing.getAccidentRate() == null ? null : BigDecimal.valueOf(billing.getAccidentRate()));

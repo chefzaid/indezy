@@ -3535,6 +3535,7 @@
       "summary": "{{revenue}} € encaissés cette année : environ {{contributions}} € de cotisations à {{rate}} %",
       "official": "(taux officiel {{year}})",
       "own": "(votre propre taux)",
+      "lastYearRates": "Les taux {{year}} ne sont pas encore dans Indezy : cette estimation reprend les taux officiels {{figures}} en attendant.",
       "noRate": "Indezy ne connaît pas encore les taux officiels {{year}}.",
       "pastScale": "Votre bénéfice à ce jour ({{profit}} €) dépasse trois plafonds de la sécurité sociale, là où s'arrête le barème officiel : indiquez votre propre taux, d'après le simulateur de l'URSSAF.",
       "setRate": "Indiquez votre propre taux dans Profil → Facturation",

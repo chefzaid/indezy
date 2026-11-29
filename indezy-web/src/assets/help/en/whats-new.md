@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Contributions estimated in January too
+
+From January, until the new year's contribution rates are added to Indezy, **URSSAF declarations** estimates the new year at the previous year's official rates and says so, instead of showing no estimate. See [Invoices and quotes](/help/invoices-quotes).
+
 ### Availability and daily rate on a CV profile
 
 A CV profile can now state an availability and a daily rate, excluding VAT, shown in a line under the headline of its dossier, named or anonymized, as a PDF or a Word document; translating the profile translates the availability with the rest. See [Documents](/help/documents).
