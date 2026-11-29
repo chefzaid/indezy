@@ -70,6 +70,10 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Query("SELECT p.freelance.id FROM Project p WHERE p.id = :id")
     Optional<Long> findOwnerFreelanceIdById(@Param("id") Long id);
 
+    /** Each of {@code ids} with its owner workspace, for an access check of many at once. */
+    @Query("SELECT p.id, p.freelance.id FROM Project p WHERE p.id IN :ids")
+    java.util.List<Object[]> findOwnerFreelanceIds(@Param("ids") java.util.Collection<Long> ids);
+
     /** The workspace's first opportunity made from the posting at {@code link}, as the link field kept it. */
     @Query("SELECT p.id FROM Project p WHERE p.freelance.id = :freelanceId AND p.link = :link ORDER BY p.id")
     List<Long> findIdsByFreelanceIdAndLink(@Param("freelanceId") Long freelanceId, @Param("link") String link);

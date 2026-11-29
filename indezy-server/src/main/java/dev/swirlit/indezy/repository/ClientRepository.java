@@ -19,4 +19,8 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
     /** Owner workspace of the client, used by access checks without loading the entity graph. */
     @Query("SELECT c.freelance.id FROM Client c WHERE c.id = :id")
     Optional<Long> findOwnerFreelanceIdById(@Param("id") Long id);
+
+    /** Each of {@code ids} with its owner workspace, for an access check of many at once. */
+    @Query("SELECT c.id, c.freelance.id FROM Client c WHERE c.id IN :ids")
+    java.util.List<Object[]> findOwnerFreelanceIds(@Param("ids") java.util.Collection<Long> ids);
 }

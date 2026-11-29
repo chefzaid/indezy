@@ -101,7 +101,7 @@ public class ContactEmailController {
         description = "100 contacts at most; a contact without a profile to carry is left out")
     @GetMapping("/contacts/emails/cv-profiles")
     public List<TargetCv> cvProfiles(@RequestParam @Size(max = 100) List<Long> contactIds) {
-        contactIds.forEach(accessGuard::requireContact);
+        accessGuard.requireContacts(contactIds);
         return emails.cvProfilesFor(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), contactIds).entrySet().stream()
             .map(entry -> new TargetCv(entry.getKey(), entry.getValue().id(), entry.getValue().name())).toList();
     }

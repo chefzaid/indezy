@@ -82,6 +82,11 @@ public class AccessGuard {
         requireOwned(projectId, projectRepository::findOwnerFreelanceIdById, "Project");
     }
 
+    /** Checks many at once, in one query; any one missing or another workspace's refuses them all. */
+    public void requireProjects(java.util.Collection<Long> ids) {
+        requireAllOwned(ids, projectRepository::findOwnerFreelanceIds, "Project");
+    }
+
     /** Checks an optional opportunity reference (e.g. the one an exchange was about). */
     public void requireProjectIfPresent(Long projectId) {
         if (projectId != null) {
@@ -93,6 +98,11 @@ public class AccessGuard {
         requireOwned(clientId, clientRepository::findOwnerFreelanceIdById, "Client");
     }
 
+    /** Checks many at once, in one query; any one missing or another workspace's refuses them all. */
+    public void requireClients(java.util.Collection<Long> ids) {
+        requireAllOwned(ids, clientRepository::findOwnerFreelanceIds, "Client");
+    }
+
     /** Checks an optional client reference (e.g. a project's intermediary). */
     public void requireClientIfPresent(Long clientId) {
         if (clientId != null) {
@@ -102,6 +112,11 @@ public class AccessGuard {
 
     public void requireContact(Long contactId) {
         requireOwned(contactId, contactRepository::findOwnerFreelanceIdById, "Contact");
+    }
+
+    /** Checks many contacts at once, in one query; any one missing or another workspace's refuses them all. */
+    public void requireContacts(java.util.Collection<Long> contactIds) {
+        requireAllOwned(contactIds, contactRepository::findOwnerFreelanceIds, "Contact");
     }
 
     /** Checks an optional contact reference (e.g. whom a contact reports to). */
@@ -141,6 +156,26 @@ public class AccessGuard {
 
     public void requirePipelineTemplate(Long templateId) {
         requireOwned(templateId, pipelineTemplateRepository::findOwnerFreelanceIdById, "Pipeline template");
+    }
+
+    private void requireAllOwned(java.util.Collection<Long> ids, Function<java.util.Collection<Long>, java.util.List<Object[]>> ownersLookup,
+                                 String label) {
+        currentFreelanceId().ifPresent(current -> {
+            if (ids.stream().anyMatch(java.util.Objects::isNull)) {
+                throw new ResourceNotFoundException(label + " not found");
+            }
+            java.util.Set<Long> asked = java.util.Set.copyOf(ids);
+            java.util.Map<Long, Long> owners = new java.util.HashMap<>();
+            if (!asked.isEmpty()) {
+                ownersLookup.apply(asked).forEach(row -> owners.put((Long) row[0], (Long) row[1]));
+            }
+            for (Long id : ids) {
+                // Same answer as a missing resource so ids of other workspaces cannot be probed.
+                if (!current.equals(owners.get(id))) {
+                    throw new ResourceNotFoundException(label + " not found with id: " + id);
+                }
+            }
+        });
     }
 
     private void requireOwned(Long id, Function<Long, Optional<Long>> ownerLookup, String label) {

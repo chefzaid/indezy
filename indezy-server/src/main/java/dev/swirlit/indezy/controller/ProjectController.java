@@ -111,7 +111,7 @@ public class ProjectController {
     @Operation(summary = "Change the status, source or tags of several opportunities, or archive or delete them, at once")
     @PatchMapping("/bulk")
     public Map<String, Integer> bulkUpdate(@Valid @RequestBody ProjectBulkUpdateRequest request) {
-        request.projectIds().forEach(accessGuard::requireProject);
+        accessGuard.requireProjects(request.projectIds());
         if (request.action() == ProjectBulkUpdateRequest.Action.SOURCE) {
             accessGuard.requireSourceIfPresent(request.sourceId());
         }

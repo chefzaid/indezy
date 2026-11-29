@@ -98,7 +98,7 @@ public class ClientController {
     @Operation(summary = "Delete several clients, keeping those still linked to missions")
     @PostMapping("/bulk-delete")
     public BulkDeleteResult deleteAll(@Valid @RequestBody BulkDeleteRequest request) {
-        request.ids().forEach(accessGuard::requireClient);
+        accessGuard.requireClients(request.ids());
         return clientService.deleteAll(request.ids());
     }
 }

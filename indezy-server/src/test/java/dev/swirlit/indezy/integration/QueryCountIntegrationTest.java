@@ -129,7 +129,7 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/invoices/tax-calendar", "/search?q=Mission", "/sources/by-freelance/" + fid, "/seasons/by-freelance/" + fid, "/users/activity",
             "/users/dossier", "/invoices/export/2026", "/contacts/emails/scheduled", "/users/cv-profiles", "/trainings", "/testimonials",
             "/users/experiences", "/compliance-documents", "/users/webhooks", "/users/educations", "/email-templates", "/pipeline-templates",
-            "/users/cv-shares");
+            "/users/cv-shares", "/users/cv-profiles/results", "/users/sessions", "/users/api-tokens", "/compliance-packs", "/bookings");
         seed(0, 10);
         List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations");
         paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
@@ -137,8 +137,19 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         Map<String, Long> ten = new java.util.LinkedHashMap<>();
         paths.forEach(path -> ten.put(path, statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class))));
+        // The CV each contact's email would carry, asked for every contact at once (as the prospection list asks).
+        long fewContacts = statementsFor(() -> assertThat(call(alice, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + contactIds(),
+            null, String.class).getStatusCode().is2xxSuccessful()).isTrue());
         seed(10, 30);
         paths.forEach(path -> assertThat(statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class)))
             .as(path).isLessThanOrEqualTo(ten.get(path) + 1));
+        assertThat(statementsFor(() -> call(alice, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + contactIds(), null, String.class)))
+            .as("/contacts/emails/cv-profiles").isLessThanOrEqualTo(fewContacts + 1);
+    }
+
+    @SuppressWarnings("unchecked")
+    private String contactIds() {
+        List<Map<String, Object>> contacts = call(alice, HttpMethod.GET, "/contacts/by-freelance/" + alice.freelanceId(), null, List.class).getBody();
+        return contacts.stream().map(contact -> String.valueOf(contact.get("id"))).collect(java.util.stream.Collectors.joining(","));
     }
 }

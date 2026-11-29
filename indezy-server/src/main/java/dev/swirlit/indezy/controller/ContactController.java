@@ -96,7 +96,7 @@ public class ContactController {
     @Operation(summary = "Delete several contacts, with their exchanges")
     @PostMapping("/bulk-delete")
     public BulkDeleteResult deleteAll(@Valid @RequestBody BulkDeleteRequest request) {
-        request.ids().forEach(accessGuard::requireContact);
+        accessGuard.requireContacts(request.ids());
         return contactService.deleteAll(request.ids());
     }
 
