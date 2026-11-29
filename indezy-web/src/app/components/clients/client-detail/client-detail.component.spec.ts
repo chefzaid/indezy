@@ -88,7 +88,7 @@ describe('ClientDetailComponent', () => {
     expect(clients.getById).toHaveBeenCalledWith(9);
     expect(contacts.getByClientId).toHaveBeenCalledWith(9);
     // The browser tab named after the client.
-    expect((TestBed.inject(TranslatedTitleStrategy) as unknown as { record: { value?: string } }).record.value).toBe('Capgemini');
+    expect((TestBed.inject(TranslatedTitleStrategy) as unknown as { record: { value?: { text?: string } } }).record.value?.text).toBe('Capgemini');
     expect(projects.getByFreelanceId).toHaveBeenCalledWith(7);
     expect(component.projects.map(p => p.id)).toEqual([2, 1, 4]);
     expect(component.isLoading).toBeFalse();

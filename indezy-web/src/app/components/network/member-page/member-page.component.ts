@@ -28,6 +28,7 @@ import { NetworkMeCardComponent } from '../me-card/network-me-card.component';
 import { NetworkSideComponent } from '../side/network-side.component';
 import { NetworkViewersComponent } from '../viewers/network-viewers.component';
 import { CardStrengthComponent } from '../card-strength/card-strength.component';
+import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 
 /** Which list of the page is open: the member's followers or follows, or, on the reader's own page, their saved posts or drafts. */
 export type MemberList = 'followers' | 'following' | 'saved' | 'drafts' | 'recommendations' | 'viewers';
@@ -47,6 +48,8 @@ const OWN_LISTS: MemberList[] = ['saved', 'drafts', 'viewers'];
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class MemberPageComponent implements OnInit {
+  /** Names the browser tab after what the page shows. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   private readonly route = inject(ActivatedRoute);
   private readonly network = inject(NetworkService);
   private readonly dialog = inject(MatDialog);
@@ -104,6 +107,7 @@ export class MemberPageComponent implements OnInit {
     }), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.page = page;
+        this.pageTitle.nameCurrentPage(`${page.card.firstName} ${page.card.lastName}`);
         this.problem = null;
         this.loading = false;
         this.loadPosts(0);

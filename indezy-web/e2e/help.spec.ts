@@ -106,9 +106,11 @@ test('opens the help in the language of its address for a visitor', async ({ pag
   await page.goto('/en/help/offers');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('[data-help-read="offers"] h1')).toHaveText('The offer feed');
+  await expect(page).toHaveTitle('The offer feed – Indezy');
   await page.goto('/aide/offers');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
   await expect(page.locator('[data-help-read="offers"] h1')).toHaveText('Le flux d’offres');
+  await expect(page).toHaveTitle('Le flux d’offres – Indezy');
   await page.goto('/aide');
   await expect(page.locator('[data-help-article="invoices-quotes"]')).toBeVisible();
 });

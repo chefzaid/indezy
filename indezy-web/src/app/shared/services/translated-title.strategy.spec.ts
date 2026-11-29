@@ -31,8 +31,10 @@ describe('TranslatedTitleStrategy', () => {
       ]
     });
     translate = TestBed.inject(TranslateService);
-    translate.setTranslation('en', { invoices: { title: 'Invoices' }, clients: { title: 'Clients' } });
-    translate.setTranslation('fr', { invoices: { title: 'Factures' }, clients: { title: 'Clients' } });
+    translate.setTranslation('en', { invoices: { title: 'Invoices' }, clients: { title: 'Clients' },
+      help: { articles: { faq: { title: 'Questions' } } } });
+    translate.setTranslation('fr', { invoices: { title: 'Factures' }, clients: { title: 'Clients' },
+      help: { articles: { faq: { title: 'Questions fréquentes' } } } });
     translate.use('en');
     title = TestBed.inject(Title);
   });
@@ -66,6 +68,12 @@ describe('TranslatedTitleStrategy', () => {
     expect(title.getTitle()).toBe('Factures – Indezy');
     strategy.nameCurrentPage('', undefined);
     expect(title.getTitle()).toBe('Factures – Indezy');
+
+    // A record named by a translation key, a help article, follows the language.
+    strategy.nameCurrentPageAfter('help.articles.faq.title');
+    expect(title.getTitle()).toBe('Questions fréquentes – Indezy');
+    translate.use('en');
+    expect(title.getTitle()).toBe('Questions – Indezy');
   });
 
   it('names a page whose route names none after the app, never after the page before', async () => {

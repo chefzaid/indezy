@@ -21,6 +21,7 @@ import { NetworkMeCardComponent } from '../me-card/network-me-card.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
 import { PostCardComponent } from '../post-card/post-card.component';
 import { NetworkSideComponent } from '../side/network-side.component';
+import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 
 /**
  * A community (`/network/communities/<slug>`): its name and description, **Join** or **Leave**, its feed with a composer
@@ -36,6 +37,8 @@ import { NetworkSideComponent } from '../side/network-side.component';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class NetworkCommunityComponent implements OnInit {
+  /** Names the browser tab after what the page shows. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   private readonly communities = inject(NetworkCommunitiesService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
@@ -72,6 +75,7 @@ export class NetworkCommunityComponent implements OnInit {
     }), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.page = page;
+        this.pageTitle.nameCurrentPage(page.community.name);
         this.loadPosts(0);
         this.changes.markForCheck();
       },

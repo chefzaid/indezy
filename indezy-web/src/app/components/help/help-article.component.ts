@@ -12,6 +12,7 @@ import { MarkdownHeading } from '../../shared/components/markdown/markdown';
 import { MarkdownViewComponent } from '../../shared/components/markdown/markdown-view.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { HELP_ARTICLES, HelpArticle, helpArticle } from './help-articles';
+import { TranslatedTitleStrategy } from '../../shared/services/translated-title.strategy';
 
 /**
  * A help article (`/help/<slug>`): the articles listed on the left, the one read in the middle with its sections listed
@@ -25,6 +26,8 @@ import { HELP_ARTICLES, HelpArticle, helpArticle } from './help-articles';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class HelpArticleComponent implements OnInit {
+  /** Names the browser tab after what the page shows. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   private readonly route = inject(ActivatedRoute);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -47,6 +50,9 @@ export class HelpArticleComponent implements OnInit {
     useAddressLanguage(this.route, this.auth, this.translate);
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.article = helpArticle(params.get('slug'));
+      if (this.article) {
+        this.pageTitle.nameCurrentPageAfter(`help.articles.${this.article.slug}.title`);
+      }
       const at = this.article ? HELP_ARTICLES.indexOf(this.article) : -1;
       this.previous = at > 0 ? HELP_ARTICLES[at - 1] : undefined;
       this.next = at >= 0 && at < HELP_ARTICLES.length - 1 ? HELP_ARTICLES[at + 1] : undefined;

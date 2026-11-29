@@ -199,7 +199,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-directory-availability-option="LISTENING"]').click();
     await expect(page.locator('[data-directory-availability-option="LISTENING"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-directory-member="leo_m"]')).toHaveAttribute('href', '/m/leo_m');
-    expect(asked.at(-1)).toBe('page=0&skill=Kafka&availability=LISTENING');
+    // The filter's request goes after its button shows pressed: waited for, not read at once.
+    await expect.poll(() => asked.at(-1)).toBe('page=0&skill=Kafka&availability=LISTENING');
     const audit = await new AxeBuilder({ page }).include('app-member-directory').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

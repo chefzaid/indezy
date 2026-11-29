@@ -20,24 +20,27 @@ export class TranslatedTitleStrategy extends TitleStrategy {
   private readonly injector = inject(Injector);
   private translate?: TranslateService;
   private readonly keys = new Subject<string | undefined>();
-  /** The record the page shows, once loaded: "Développeur Java · Acme – Indezy"; forgotten on the next page. */
-  private readonly record = new BehaviorSubject<string | undefined>(undefined);
+  /** The record the page shows, once loaded, as text or a translation key; forgotten on the next page. */
+  private readonly record = new BehaviorSubject<{ text?: string; key?: string } | undefined>(undefined);
 
   private start(): TranslateService {
     const translate = this.injector.get(TranslateService);
     this.keys.pipe(
       // Named again once the translations arrive (the first page is often shown before) and when the language changes.
-      switchMap(key => combineLatest([key ? merge(of(key), translate.onLangChange, translate.onFallbackLangChange,
-        translate.onTranslationChange).pipe(map(() => this.named(translate, key))) : of(APP_NAME), this.record]).pipe(
-        map(([section, record]) => record ? `${record} – ${APP_NAME}` : section)))
+      switchMap(key => combineLatest([this.record, merge(of(key), translate.onLangChange, translate.onFallbackLangChange,
+        translate.onTranslationChange)]).pipe(map(([record]) => {
+        // The record's name, else the section's, else the app's alone.
+        const name = (record?.key ? this.translated(translate, record.key) : record?.text) ?? this.translated(translate, key);
+        return name ? `${name} – ${APP_NAME}` : APP_NAME;
+      })))
     ).subscribe(title => this.title.setTitle(title));
     return translate;
   }
 
-  /** The page's name, or the app's alone while its translation has not arrived. */
-  private named(translate: TranslateService, key: string): string {
-    const name: unknown = translate.instant(key);
-    return typeof name === 'string' && name !== key ? `${name} – ${APP_NAME}` : APP_NAME;
+  /** The text of a key, none while its translation has not arrived. */
+  private translated(translate: TranslateService, key: string | undefined): string | undefined {
+    const name: unknown = key ? translate.instant(key) : undefined;
+    return typeof name === 'string' && name !== key && name.trim() ? name : undefined;
   }
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
@@ -49,6 +52,11 @@ export class TranslatedTitleStrategy extends TitleStrategy {
   /** Names the page after the record it shows (blank parts left out), instead of its section, until the next page. */
   nameCurrentPage(...parts: (string | null | undefined)[]): void {
     const name = parts.map(part => part?.trim()).filter(part => !!part).join(' · ');
-    this.record.next(name || undefined);
+    this.record.next(name ? { text: name } : undefined);
+  }
+
+  /** Names the page after a record whose name is a translation key (a help article), in the language chosen. */
+  nameCurrentPageAfter(key: string): void {
+    this.record.next({ key });
   }
 }

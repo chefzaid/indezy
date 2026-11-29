@@ -18,6 +18,7 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
 import { NetworkSideComponent } from '../side/network-side.component';
 import { EventCardComponent } from './event-card.component';
 import { EventFormComponent } from './event-form.component';
+import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 
 /**
  * An event's page (`/network/events/:id`): its card, description and link, who goes and who is interested, **Add to my
@@ -32,6 +33,8 @@ import { EventFormComponent } from './event-form.component';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class NetworkEventComponent implements OnInit {
+  /** Names the browser tab after what the page shows. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   private readonly meetups = inject(NetworkMeetupsService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
@@ -53,6 +56,7 @@ export class NetworkEventComponent implements OnInit {
     this.meetups.get(id).subscribe({
       next: meetup => {
         this.meetup = meetup;
+        this.pageTitle.nameCurrentPage(meetup.title);
         this.missing = false;
         this.loadAttendees();
         this.changes.markForCheck();
