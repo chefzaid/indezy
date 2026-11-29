@@ -16,7 +16,6 @@ import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.util.CsvText;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -43,6 +42,7 @@ public class ProfessionalKilometresService {
 
     private final ActivityReportRepository reports;
     private final CommuteService commutes;
+    private final Transactions transactions;
 
     private FreelanceRepository freelances;
     private UserRepository users;
@@ -54,34 +54,43 @@ public class ProfessionalKilometresService {
         this.users = userRepository;
     }
 
-    @Transactional(readOnly = true)
+    /** A validated month of a mission, as the CSV writes it, with its way from home read beforehand. */
+    private record Row(int month, Long missionId, String client, String role, BigDecimal days, String origin, String destination) {
+    }
+
+    /** The reports and the car read in a transaction; the road distances asked of Google once it ended. */
     public String csv(Long freelanceId, int year, DocumentLanguage language) {
         boolean french = language != DocumentLanguage.EN;
-        List<ActivityReport> validated = reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
+        record Read(List<Row> rows, Optional<User> car) {
+        }
+        Read read = transactions.read(() -> new Read(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
             .filter(report -> report.getReportYear() == year && report.getStatus() == ActivityReportStatus.VALIDATED)
             .sorted(Comparator.comparingInt(ActivityReport::getReportMonth).thenComparing(report -> report.getProject().getId()))
-            .toList();
+            .map(report -> {
+                Project mission = report.getProject();
+                String[] route = CommuteService.route(mission);
+                return new Row(report.getReportMonth(), mission.getId(), mission.getClient() == null ? null : mission.getClient().getCompanyName(),
+                    mission.getRole(), BigDecimal.valueOf(ActivityDay.daysOf(report.getDays(), ActivityDayType.ONSITE)), route[0], route[1]);
+            }).toList(), car(freelanceId)));
         Map<Long, Optional<Integer>> metres = new HashMap<>();
         String[] headers = french ? FRENCH_HEADERS : ENGLISH_HEADERS;
         StringBuilder csv = new StringBuilder(CsvText.row(SEPARATOR, headers)).append("\r\n");
         BigDecimal total = BigDecimal.ZERO;
         // Per client, by name: its days on site and its kilometres (when some trip is known).
         Map<String, BigDecimal[]> byClient = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (ActivityReport report : validated) {
-            Project mission = report.getProject();
-            BigDecimal days = BigDecimal.valueOf(ActivityDay.daysOf(report.getDays(), ActivityDayType.ONSITE));
-            Optional<BigDecimal> roundTrip = metres.computeIfAbsent(mission.getId(), id -> commutes.drivingMeters(mission))
+        for (Row row : read.rows()) {
+            BigDecimal days = row.days();
+            Optional<BigDecimal> roundTrip = metres.computeIfAbsent(row.missionId(), id -> commutes.drivingMeters(row.origin(), row.destination()))
                 .map(oneWay -> BigDecimal.valueOf(2L * oneWay).divide(METRES_PER_KM, 1, RoundingMode.HALF_UP));
             BigDecimal kilometres = roundTrip.map(trip -> trip.multiply(days).setScale(1, RoundingMode.HALF_UP)).orElse(null);
             total = kilometres == null ? total : total.add(kilometres);
-            String client = mission.getClient() == null ? null : mission.getClient().getCompanyName();
+            String client = row.client();
             if (client != null && !client.isBlank() && kilometres != null) {
                 BigDecimal[] sums = byClient.computeIfAbsent(client.strip(), name -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
                 sums[0] = sums[0].add(days);
                 sums[1] = sums[1].add(kilometres);
             }
-            csv.append(CsvText.row(SEPARATOR, String.format("%d-%02d", year, report.getReportMonth()),
-                CsvText.text(mission.getClient() == null ? null : mission.getClient().getCompanyName()), CsvText.text(mission.getRole()),
+            csv.append(CsvText.row(SEPARATOR, String.format("%d-%02d", year, row.month()), CsvText.text(client), CsvText.text(row.role()),
                 number(days, french), roundTrip.map(trip -> number(trip, french)).orElse(""),
                 kilometres == null ? "" : number(kilometres, french))).append("\r\n");
         }
@@ -90,7 +99,7 @@ public class ProfessionalKilometresService {
         csv.append(CsvText.row(SEPARATOR, "Total", "", "", "", "", number(total.setScale(1, RoundingMode.HALF_UP), french))).append("\r\n");
         // With the car's horsepower given, the amount the kilometre scale gives for the year's distance.
         BigDecimal driven = total;
-        car(freelanceId).ifPresent(car -> {
+        read.car().ifPresent(car -> {
             BigDecimal amount = KilometreScale.amount(car.getVehicleHorsepower(), driven, Boolean.TRUE.equals(car.getVehicleElectric()));
             String label = (french ? "Barème kilométrique " : "Kilometre scale ") + horsepower(car.getVehicleHorsepower(), french) +
                 (Boolean.TRUE.equals(car.getVehicleElectric()) ? (french ? ", électrique (+20 %)" : ", electric (+20%)") : "") + " (€)";

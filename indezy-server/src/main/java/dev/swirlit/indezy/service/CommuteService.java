@@ -265,12 +265,24 @@ public class CommuteService {
     /** The one-way road distance to a mission by car, in metres; empty without both addresses or a route. */
     public Optional<Integer> drivingMeters(Project project) {
         Freelance freelance = project.getFreelance();
-        String origin = freelance == null ? "" : address(freelance.getAddress(), freelance.getCity());
-        String destination = destination(project);
+        return drivingMeters(freelance == null ? "" : address(freelance.getAddress(), freelance.getCity()), destination(project));
+    }
+
+    /**
+     * As above, from the addresses read beforehand: Google is asked here, so a caller reads them in its transaction and
+     * asks outside it.
+     */
+    public Optional<Integer> drivingMeters(String origin, String destination) {
         if (origin.isBlank() || destination.isBlank()) {
             return Optional.empty();
         }
         return Optional.ofNullable(lookUp(origin, List.of(destination), TravelMode.DRIVING).get(destination)).map(Trip::meters);
+    }
+
+    /** A mission's way from home and where to: the home's address and the mission's, blank when unknown. */
+    public static String[] route(Project project) {
+        Freelance freelance = project.getFreelance();
+        return new String[] {freelance == null ? "" : address(freelance.getAddress(), freelance.getCity()), destination(project)};
     }
 
     /** Days on site a month: none when remote, as the mission states them, else all of them or half when hybrid. */

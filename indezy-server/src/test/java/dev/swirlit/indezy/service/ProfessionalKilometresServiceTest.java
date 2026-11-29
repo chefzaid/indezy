@@ -25,7 +25,7 @@ class ProfessionalKilometresServiceTest {
 
     private final ActivityReportRepository reports = mock(ActivityReportRepository.class);
     private final CommuteService commutes = mock(CommuteService.class);
-    private final ProfessionalKilometresService service = new ProfessionalKilometresService(reports, commutes);
+    private final ProfessionalKilometresService service = new ProfessionalKilometresService(reports, commutes, Transactions.inline());
 
     private static Project mission(long id, String client, String role) {
         Project project = new Project();
@@ -63,9 +63,13 @@ class ProfessionalKilometresServiceTest {
     @Test
     void multipliesTheDaysOnSiteByTheRoundTripPerMonthAndMission() {
         Project bank = mission(1, "=Banque", "Lead Java");
+        bank.getClient().setCity("Paris");
         Project unknown = mission(2, null, "Audit");
-        when(commutes.drivingMeters(bank)).thenReturn(Optional.of(28_350));
-        when(commutes.drivingMeters(unknown)).thenReturn(Optional.empty());
+        // The distances asked from the addresses read in the transaction, once it ended.
+        String[] toBank = CommuteService.route(bank);
+        String[] toUnknown = CommuteService.route(unknown);
+        when(commutes.drivingMeters(toBank[0], toBank[1])).thenReturn(Optional.of(28_350));
+        when(commutes.drivingMeters(toUnknown[0], toUnknown[1])).thenReturn(Optional.empty());
         when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(
             report(bank, 2026, 3, ActivityReportStatus.VALIDATED, 10, 8, true),
             report(unknown, 2026, 2, ActivityReportStatus.VALIDATED, 4, 0, false),
@@ -82,7 +86,7 @@ class ProfessionalKilometresServiceTest {
                 "Total;'=Banque;;22,5;;1275,8\r\n" +
                 "Total;;;;;1275,8\r\n");
         // Each mission's distance is looked up once.
-        verify(commutes, times(1)).drivingMeters(bank);
+        verify(commutes, times(1)).drivingMeters(toBank[0], toBank[1]);
     }
 
     @Test
