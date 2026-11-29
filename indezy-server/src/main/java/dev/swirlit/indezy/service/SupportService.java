@@ -88,9 +88,13 @@ public class SupportService {
         admin.requireAdmin(adminId);
         List<SupportRequest> found = requests.findForAdministrators(PageRequest.of(0, ADMIN_PAGE));
         Map<Long, List<SupportDtos.Attachment>> files = filesOf(found);
+        // The authors' emails read together, not one request at a time.
+        Map<Long, String> emails = new java.util.HashMap<>();
+        users.findAllById(found.stream().map(SupportRequest::getUserId).distinct().toList())
+            .forEach(user -> emails.put(user.getId(), user.getEmail()));
         return found.stream()
             .map(request -> new SupportDtos.Received(toDto(request, files.getOrDefault(request.getId(), List.of())), request.getUserId(),
-                users.findById(request.getUserId()).map(User::getEmail).orElse(null)))
+                emails.get(request.getUserId())))
             .toList();
     }
 

@@ -34,7 +34,7 @@ class AdminQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         return count;
     }
 
-    /** Accounts that sign up and add a client and an opportunity, as members starting out do. */
+    /** Accounts that sign up, add a client and an opportunity, as members starting out do, and ask support a question. */
     private void accounts(int count) {
         for (int index = 0; index < count; index++) {
             Account account = register("counted" + UUID.randomUUID().toString().substring(0, 6));
@@ -42,6 +42,8 @@ class AdminQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
                 "freelanceId", account.freelanceId()), Map.class));
             call(account, HttpMethod.POST, "/projects", Map.of("role", "Mission " + index, "dailyRate", 600, "status", "CONTACT", "clientId", client),
                 Map.class);
+            call(account, HttpMethod.POST, "/support/requests", Map.of("kind", "QUESTION", "subject", "Question " + index,
+                "description", "Comment exporter mes factures ?"), Map.class);
         }
     }
 
