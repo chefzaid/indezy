@@ -20,8 +20,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * **Who viewed my page** (see docs/features.md#member-network): a member opening another's page is kept once a day per
@@ -88,17 +88,20 @@ public class NetworkPageViewService {
         List<NetworkDtos.PageViewer> named = new ArrayList<>();
         int anonymous = 0;
         int counted = 0;
+        // The viewers and their cards read together, not one viewer at a time.
+        Map<Long, NetworkMember> active = latest.isEmpty() ? Map.of() : members.findByUserIdInAndActiveTrue(latest.keySet()).stream()
+            .collect(Collectors.toMap(NetworkMember::getUserId, member -> member));
+        Map<Long, NetworkDtos.MemberCard> cards = active.isEmpty() ? Map.of() : network.liveCards(active.values());
         for (Map.Entry<Long, LocalDateTime> entry : latest.entrySet()) {
-            Optional<NetworkMember> viewer = members.findByUserId(entry.getKey()).filter(NetworkMember::isActive);
-            Optional<NetworkDtos.MemberCard> card = viewer.flatMap(network::liveCard);
-            if (card.isEmpty()) {
+            NetworkDtos.MemberCard card = cards.get(entry.getKey());
+            if (card == null) {
                 continue;
             }
             counted++;
-            if (reader.viewsPrivately() || viewer.get().viewsPrivately()) {
+            if (reader.viewsPrivately() || active.get(entry.getKey()).viewsPrivately()) {
                 anonymous++;
             } else if (named.size() < NAMED) {
-                named.add(new NetworkDtos.PageViewer(card.get(), entry.getValue()));
+                named.add(new NetworkDtos.PageViewer(card, entry.getValue()));
             }
         }
         return new NetworkDtos.PageViews(counted, thisWeek, named, anonymous, reader.viewsPrivately());
