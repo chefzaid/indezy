@@ -104,10 +104,14 @@ describe('PurchaseOrdersCardComponent', () => {
     closing(undefined);
     component.add();
     expect(service.create).toHaveBeenCalledTimes(2);
-    closing(write);
+    // Not saved, the dialog opens again with what was written, closed the second time.
+    let opened = 0;
+    dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? write : undefined) }) as never);
     service.create.and.returnValue(throwError(() => new Error('down')));
     component.add();
     expect(notifications.error).toHaveBeenCalledWith('purchaseOrders.saveError');
+    expect(opened).toBe(2);
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { draft: unknown } }).data.draft).toEqual(write);
   });
 
   it('deletes once confirmed, then reloads', () => {

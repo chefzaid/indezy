@@ -50,6 +50,14 @@ describe('PurchaseOrderDialogComponent', () => {
       amountCeiling: null, notes: 'Procurement' });
   });
 
+  it('opens again with what was written and not saved, a field emptied staying empty', () => {
+    const draft = { amendsId: null, number: 'BC-119', periodStart: '2026-10-01', periodEnd: null, dayCeiling: 20, amountCeiling: null, notes: null };
+    const component = create({ order, draft });
+    expect(component.form.value.notes).toBe('');
+    component.save();
+    expect(close).toHaveBeenCalledWith(draft);
+  });
+
   it('writes an amendment adding something, never ending before its order starts', () => {
     const component = create({ amends: order });
     expect(component.titleKey).toBe('purchaseOrders.amendTitle');

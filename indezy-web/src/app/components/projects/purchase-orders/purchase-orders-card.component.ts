@@ -108,7 +108,11 @@ export class PurchaseOrdersCardComponent implements OnChanges {
           this.orders = known ? this.orders.map(order => order.id === saved.id ? saved : order) : [...this.orders, saved];
           this.notifications.success(successKey);
         },
-        error: () => this.notifications.error('purchaseOrders.saveError')
+        error: () => {
+          this.notifications.error('purchaseOrders.saveError');
+          // Refused or not saved, the dialog opens again with what was written.
+          this.write({ ...data, draft: write }, request, successKey);
+        }
       });
     });
   }

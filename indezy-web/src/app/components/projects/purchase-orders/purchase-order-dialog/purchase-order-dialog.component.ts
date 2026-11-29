@@ -15,6 +15,8 @@ export interface PurchaseOrderDialogData {
   amendment?: PurchaseOrderAmendment;
   /** The order an amendment, new or changed, adds to, and when it starts. */
   amends?: { id: number; periodStart: string };
+  /** What was written and could not be saved: the dialog opens with it again. */
+  draft?: PurchaseOrderWrite;
 }
 
 /**
@@ -35,14 +37,16 @@ export class PurchaseOrderDialogComponent {
 
   readonly isAmendment = !!this.data.amends;
   private readonly existing = this.data.order ?? this.data.amendment;
+  /** What the form starts from: what was written and not saved, else the order or amendment changed. */
+  private readonly start = this.data.draft ?? { ...this.existing, periodStart: this.data.order?.periodStart };
 
   readonly form = this.fb.group({
-    number: [this.existing?.number ?? '', [Validators.required, Validators.maxLength(60)]],
-    periodStart: [this.data.order?.periodStart ?? '', this.isAmendment ? [] : [Validators.required]],
-    periodEnd: [this.existing?.periodEnd ?? ''],
-    dayCeiling: [this.existing?.dayCeiling ?? null as number | null, [Validators.min(0.5), Validators.max(9999)]],
-    amountCeiling: [this.existing?.amountCeiling ?? null as number | null, [Validators.min(1), Validators.max(9999999)]],
-    notes: [this.existing?.notes ?? '', Validators.maxLength(500)]
+    number: [this.start?.number ?? '', [Validators.required, Validators.maxLength(60)]],
+    periodStart: [this.start?.periodStart ?? '', this.isAmendment ? [] : [Validators.required]],
+    periodEnd: [this.start?.periodEnd ?? ''],
+    dayCeiling: [this.start?.dayCeiling ?? null as number | null, [Validators.min(0.5), Validators.max(9999)]],
+    amountCeiling: [this.start?.amountCeiling ?? null as number | null, [Validators.min(1), Validators.max(9999999)]],
+    notes: [this.start?.notes ?? '', Validators.maxLength(500)]
   }, { validators: control => this.check(control) });
 
   get titleKey(): string {
