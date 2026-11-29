@@ -9,6 +9,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { NetworkNavComponent } from '../nav/network-nav.component';
+import { finalize } from 'rxjs';
 
 /** The reader's drafts (`/network/drafts`): the scheduled ones first, each to publish now or delete. */
 @Component({
@@ -41,8 +42,15 @@ export class NetworkDraftsComponent implements OnInit {
     });
   }
 
+  /** The drafts being published: a second click on one publishes nothing more. */
+  readonly publishing = new Set<number>();
+
   publish(draft: NetworkDraft): void {
-    this.network.publishDraft(draft.id).subscribe({
+    if (this.publishing.has(draft.id)) {
+      return;
+    }
+    this.publishing.add(draft.id);
+    this.network.publishDraft(draft.id).pipe(finalize(() => this.publishing.delete(draft.id))).subscribe({
       next: answer => {
         this.drafts = this.drafts.filter(item => item.id !== draft.id);
         this.notifications.success(isHeld(answer) ? 'network.feed.held' : 'network.drafts.published');

@@ -21,7 +21,7 @@
         <p class="text">{{ draft.text }}</p>
         <div class="actions">
           <button mat-button type="button" (click)="remove(draft)" data-draft-delete>{{ 'common.delete' | translate }}</button>
-          <button mat-flat-button type="button" (click)="publish(draft)" data-draft-publish>{{ 'network.drafts.publish' | translate }}</button>
+          <button mat-flat-button type="button" (click)="publish(draft)" [disabled]="publishing.has(draft.id)" data-draft-publish>{{ 'network.drafts.publish' | translate }}</button>
         </div>
       </li>
     }

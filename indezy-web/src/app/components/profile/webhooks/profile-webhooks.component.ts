@@ -15,6 +15,7 @@ import { CreatedWebhook, WEBHOOK_EVENTS, Webhook, WebhookDelivery, WebhookEvent 
 import { NotificationService } from '../../../services/notification/notification.service';
 import { WebhookService } from '../../../services/webhook/webhook.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { finalize } from 'rxjs';
 
 /**
  * Webhooks: HTTPS addresses of the freelancer's own tools, told of the chosen events with a signature made with a secret
@@ -47,6 +48,8 @@ export class ProfileWebhooksComponent implements OnInit {
   created?: CreatedWebhook;
   deliveries = new Map<number, WebhookDelivery[]>();
   noEvent = false;
+  /** Whether a webhook is being added. */
+  creating = false;
 
   get full(): boolean {
     return this.list.length >= ProfileWebhooksComponent.MAX_WEBHOOKS;
@@ -68,13 +71,20 @@ export class ProfileWebhooksComponent implements OnInit {
     this.noEvent = this.chosen.size === 0;
   }
 
+  /** Adds the webhook, once: a second click or Enter while it is being added adds nothing more. */
   create(): void {
+    if (this.creating) {
+      return;
+    }
     this.noEvent = this.chosen.size === 0;
     if (this.form.invalid || this.noEvent) {
       this.form.markAllAsTouched();
       return;
     }
-    this.webhooks.create({ url: this.form.controls.url.value.trim(), events: [...this.chosen] }).subscribe({
+    this.creating = true;
+    this.webhooks.create({ url: this.form.controls.url.value.trim(), events: [...this.chosen] }).pipe(
+      finalize(() => this.creating = false)
+    ).subscribe({
       next: created => {
         this.created = created;
         this.list = [...this.list, created.webhook];

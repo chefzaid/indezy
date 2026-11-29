@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 
 import { Webhook, WebhookDelivery } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -85,6 +85,21 @@ describe('ProfileWebhooksComponent', () => {
     service.create.and.returnValue(failure(409));
     component.create();
     expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.saveError');
+  });
+
+  it('adds a webhook once when its form is sent twice while it is being added', () => {
+    const fixture = create(of([]));
+    const component = fixture.componentInstance;
+    component.form.controls.url.setValue('https://hooks.example.com/indezy');
+    const answer = new Subject<{ webhook: ReturnType<typeof webhook>; secret: string }>();
+    service.create.and.returnValue(answer);
+    component.create();
+    component.create();
+    expect(service.create).toHaveBeenCalledTimes(1);
+    expect(component.creating).toBeTrue();
+    answer.next({ webhook: webhook(4), secret: 'b'.repeat(64) });
+    answer.complete();
+    expect(component.creating).toBeFalse();
   });
 
   it('tests, turns off and on, shows the deliveries and deletes a webhook', () => {

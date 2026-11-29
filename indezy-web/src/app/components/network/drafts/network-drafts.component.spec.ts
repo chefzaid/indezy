@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 
 import { NetworkDraft, NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -60,6 +60,22 @@ describe('NetworkDraftsComponent', () => {
     network.deleteDraft.and.returnValue(throwError(() => new Error('down')));
     component.remove(drafts[0]);
     expect(notifications.error).toHaveBeenCalledWith('network.drafts.saveError');
+  });
+
+  it('publishes a draft once when it is clicked twice while it goes', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const answer = new Subject<NetworkPost | { held: true }>();
+    network.publishDraft.and.returnValue(answer);
+    component.publish(drafts[0]);
+    component.publish(drafts[0]);
+    expect(network.publishDraft).toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-draft="2"] [data-draft-publish]')!.disabled).toBeTrue();
+    answer.next({ id: 9 } as NetworkPost);
+    answer.complete();
+    expect(component.publishing.size).toBe(0);
+    expect(component.drafts.map(draft => draft.id)).toEqual([1]);
   });
 
   it('says when the drafts cannot be loaded', () => {
