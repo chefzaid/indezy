@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -52,17 +51,21 @@ public class NetworkSearchService {
             return Found.NOTHING;
         }
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        List<Hit> memberHits = members.findByActiveTrue().stream()
-            .filter(member -> !member.getUserId().equals(userId) && !blocked.contains(member.getUserId()))
-            .flatMap(member -> network.liveCard(member).map(card -> new Seen(member.getId(), card)).stream())
+        // The cards read together, not member by member: a search runs as one types, over every member.
+        List<NetworkMember> others = members.findByActiveTrue().stream()
+            .filter(member -> !member.getUserId().equals(userId) && !blocked.contains(member.getUserId())).toList();
+        Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(others);
+        List<Hit> memberHits = others.stream()
+            .flatMap(member -> Optional.ofNullable(cards.get(member.getUserId())).map(card -> new Seen(member.getId(), card)).stream())
             .sorted(Comparator.comparing((Seen seen) -> seen.card().lastName(), Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
             .map(seen -> memberHit(words, seen)).filter(Objects::nonNull).limit(max).toList();
         Set<Long> unread = new HashSet<>(blocked);
         unread.addAll(follows.locked(userId));
-        Map<Long, Optional<NetworkDtos.MemberCard>> authors = new HashMap<>();
-        List<Hit> postHits = postRepository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, POSTS_SEARCHED)).stream()
-            .filter(post -> !unread.contains(post.getAuthorId()) && GlobalSearchService.containsAll(post.getText(), words))
-            .map(post -> authors.computeIfAbsent(post.getAuthorId(), posts::authorCard).map(author -> postHit(words, post, author)))
+        List<NetworkPost> matching = postRepository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, POSTS_SEARCHED)).stream()
+            .filter(post -> !unread.contains(post.getAuthorId()) && GlobalSearchService.containsAll(post.getText(), words)).toList();
+        Map<Long, Optional<NetworkDtos.MemberCard>> authors = posts.authorCards(matching.stream().map(NetworkPost::getAuthorId).toList());
+        List<Hit> postHits = matching.stream()
+            .map(post -> authors.getOrDefault(post.getAuthorId(), Optional.empty()).map(author -> postHit(words, post, author)))
             .flatMap(Optional::stream).limit(max).toList();
         List<Hit> messageHits = messages.searchAll(userId, words, max).stream().map(found -> new Hit(found.conversationId(), found.title(),
             found.with() == null ? null : "@" + found.with().handle(), found.excerpt(), null, found.with() == null ? null : found.with().handle()))
