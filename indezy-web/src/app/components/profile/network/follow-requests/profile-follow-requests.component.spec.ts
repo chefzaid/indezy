@@ -20,7 +20,8 @@ describe('ProfileFollowRequestsComponent', () => {
     privateCard: true, esnSuggestions: false };
 
   function create(requests = of([card('leo_m', 'Léo'), card('ines_b', 'Inès')])) {
-    network = jasmine.createSpyObj('NetworkService', ['followRequests', 'answerFollowRequest', 'setPrivate', 'setEsnSuggestions']);
+    network = jasmine.createSpyObj('NetworkService', ['followRequests', 'answerFollowRequest', 'setPrivate', 'setEsnSuggestions',
+      'setContactSuggestions']);
     network.followRequests.and.returnValue(requests);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
@@ -91,6 +92,24 @@ describe('ProfileFollowRequestsComponent', () => {
     expect(notifications.success).toHaveBeenCalledWith('profile.network.esnOff');
     network.setEsnSuggestions.and.returnValue(throwError(() => new Error('down')));
     component.setEsnSuggestions(true);
+    expect(component.saving).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('profile.network.saveError');
+  });
+
+  it('suggests members found among the workspace\'s contacts, or no longer, telling the profile', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const changed = jasmine.createSpy('changed');
+    component.changed.subscribe(changed);
+    network.setContactSuggestions.and.returnValue(of({ ...membership, contactSuggestions: false }));
+    ((fixture.nativeElement as HTMLElement).querySelector('[data-contact-suggestions-toggle] button, [data-contact-suggestions-toggle] input') as HTMLElement)
+      .click();
+    expect(network.setContactSuggestions).toHaveBeenCalledWith(false);
+    expect(changed).toHaveBeenCalledWith(jasmine.objectContaining({ contactSuggestions: false }));
+    expect(notifications.success).toHaveBeenCalledWith('profile.privacy.saved');
+    expect(component.saving).toBeFalse();
+    network.setContactSuggestions.and.returnValue(throwError(() => new Error('down')));
+    component.setContactSuggestions(true);
     expect(component.saving).toBeFalse();
     expect(notifications.error).toHaveBeenCalledWith('profile.network.saveError');
   });

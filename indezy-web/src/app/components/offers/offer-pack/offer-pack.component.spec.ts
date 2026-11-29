@@ -161,4 +161,23 @@ describe('OfferPackComponent', () => {
     expect((attachments.upload.calls.mostRecent().args[1] as File).name).toBe('cv-backend-kafka.pdf');
     expect(notifications.success).toHaveBeenCalledWith('ai.pack.added');
   });
+
+  it('downloads the CV profile closest to the offer, and says when it cannot', () => {
+    const fixture = create({ id: 4, name: 'Backend Kafka' } as CvProfile);
+    fixture.detectChanges();
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:cv');
+    spyOn(URL, 'revokeObjectURL');
+    let downloaded = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      downloaded = this.download;
+    });
+    cvProfiles.dossier.and.returnValue(of(new Blob(['%PDF'])));
+    (fixture.nativeElement.querySelector('[data-offer-pack-cv-download]') as HTMLButtonElement).click();
+    expect(cvProfiles.dossier).toHaveBeenCalledWith(4, 'NAMED', 'PDF');
+    expect(downloaded).toBe('cv-backend-kafka.pdf');
+
+    cvProfiles.dossier.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentInstance.downloadClosest();
+    expect(notifications.error).toHaveBeenCalledWith('profile.dossier.error');
+  });
 });
