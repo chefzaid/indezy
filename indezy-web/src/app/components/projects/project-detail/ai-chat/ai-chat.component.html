@@ -1,7 +1,7 @@
 <mat-card class="ai-chat" data-ai-chat>
   <mat-card-content>
     <div class="head">
-      <h3 class="card-title"><mat-icon aria-hidden="true">forum</mat-icon>{{ 'ai.chat.title' | translate }}</h3>
+      <h2 class="card-title"><mat-icon aria-hidden="true">forum</mat-icon>{{ 'ai.chat.title' | translate }}</h2>
       @if (open) {
         @if (turns.length) {
           <button mat-button type="button" (click)="clear()" data-ai-chat-clear>{{ 'ai.chat.clear' | translate }}</button>

@@ -21,7 +21,7 @@ export type LegalDocument = typeof LEGAL_DOCUMENTS[number];
       <app-public-page-header></app-public-page-header>
     }
     <div class="legal-page">
-      <nav class="others" [attr.aria-label]="'legal.title' | translate">
+      <nav class="others" [attr.aria-label]="'legal.documents' | translate">
         @for (other of documents; track other) {
           <a [routerLink]="['/legal', other]" [class.active]="other === document()" [attr.aria-current]="other === document() ? 'page' : null"
             [attr.data-legal-link]="other">{{ 'legal.' + other | translate }}</a>

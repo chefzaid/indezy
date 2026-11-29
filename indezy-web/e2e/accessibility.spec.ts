@@ -9,9 +9,12 @@ const PAGES = ['/dashboard', '/projects', '/projects/42', '/projects/new', '/cli
   '/sources', '/calendar', '/archive', '/review', '/profile', '/offers', '/welcome', '/p/workspace-test', '/admin',
   '/invoices', '/quotes', '/expenses', '/documents', '/timeline', '/activity-reports', '/offers/sites'];
 
-/** The WCAG 2.1 A and AA rules a page breaks, one line each, empty when it breaks none. */
+/**
+ * The WCAG 2.1 A and AA rules a page breaks, and axe's best practices (one main landmark, everything in a landmark,
+ * heading levels without a gap), one line each, empty when it breaks none.
+ */
 async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   return results.violations.flatMap(violation => violation.nodes.map(node =>
     `${violation.id} (${violation.impact}): ${node.target.join(' ')}`));
 }

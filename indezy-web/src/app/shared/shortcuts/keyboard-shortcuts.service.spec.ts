@@ -6,6 +6,7 @@ import { AuthService } from '../../services/auth/auth.service';
 import { KeyboardShortcutsService } from './keyboard-shortcuts.service';
 import { ShortcutHelpComponent } from './shortcut-help.component';
 import { NotificationService } from '../../services/notification/notification.service';
+import { TranslateModule } from '@ngx-translate/core';
 
 describe('workspace keyboard shortcuts', () => {
   let service: KeyboardShortcutsService;
@@ -20,7 +21,7 @@ describe('workspace keyboard shortcuts', () => {
     auth = jasmine.createSpyObj('AuthService', ['isAuthenticated']);
     auth.isAuthenticated.and.returnValue(true);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()], providers: [
       { provide: Router, useValue: router }, { provide: AuthService, useValue: auth },
       { provide: MatDialog, useValue: dialog },
       { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['error']) }
@@ -57,7 +58,7 @@ describe('workspace keyboard shortcuts', () => {
 
     expect(press('KeyS').defaultPrevented).toBeTrue();
     await TestBed.inject(KeyboardShortcutsService).openSearch();
-    expect(dialog.open).toHaveBeenCalledWith(GlobalSearchDialogComponent, jasmine.objectContaining({ width: '640px' }));
+    expect(dialog.open).toHaveBeenCalledWith(GlobalSearchDialogComponent, jasmine.objectContaining({ width: '640px', ariaLabel: 'globalSearch.label' }));
     expect(press('KeyX').defaultPrevented).toBeFalse();
   });
 

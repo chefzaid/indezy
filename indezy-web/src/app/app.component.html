@@ -3,7 +3,8 @@
     <!-- The first stop of the keyboard: straight to the page, past the toolbar and the menu (WCAG 2.4.1). -->
     <a class="skip-link" href="#main-content" (click)="skipToContent($event)" data-skip-link>{{ 'nav.skipToContent' | translate }}</a>
     <!-- Top Navigation -->
-    <mat-toolbar class="app-toolbar">
+    <!-- The banner landmark: the logo, search and account menu, apart from the page. -->
+    <mat-toolbar class="app-toolbar" role="banner">
       <button mat-icon-button (click)="toggleMenu()" class="menu-button" data-menu-toggle
         [attr.aria-label]="'nav.toggleMenu' | translate" [attr.aria-expanded]="isCompactLayout ? sidenav.opened : !menuCollapsed">
         <mat-icon>menu</mat-icon>

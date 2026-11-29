@@ -1,7 +1,7 @@
 <section class="suggestions" data-search-suggestions aria-labelledby="search-suggestions-title">
-  <h3 id="search-suggestions-title">
+  <h2 id="search-suggestions-title">
     <mat-icon aria-hidden="true">tips_and_updates</mat-icon>{{ 'offers.suggestions.title' | translate }}
-  </h3>
+  </h2>
   @if (loading) {
     <mat-spinner diameter="24" [attr.aria-label]="'offers.suggestions.loading' | translate"></mat-spinner>
   } @else if (failed) {

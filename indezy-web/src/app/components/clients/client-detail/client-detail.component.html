@@ -66,7 +66,7 @@
         <div class="tab-content details-grid">
           <mat-card class="info-card">
             <mat-card-content>
-              <h3 class="card-title"><mat-icon>business</mat-icon>{{ 'clients.companyInfo' | translate }}</h3>
+              <h2 class="card-title"><mat-icon>business</mat-icon>{{ 'clients.companyInfo' | translate }}</h2>
               <div class="info-item">
                 <span class="info-label"><mat-icon>location_city</mat-icon>{{ 'clients.city' | translate }}</span>
                 <span class="info-value">{{ client.city }}</span>
@@ -92,7 +92,7 @@
 
           <mat-card class="info-card">
             <mat-card-content>
-              <h3 class="card-title"><mat-icon>insights</mat-icon>{{ 'clients.detail.activity' | translate }}</h3>
+              <h2 class="card-title"><mat-icon>insights</mat-icon>{{ 'clients.detail.activity' | translate }}</h2>
               <div class="info-item">
                 <span class="info-label"><mat-icon>work</mat-icon>{{ 'clients.missionsShort' | translate }}</span>
                 <span class="info-value">{{ projects.length }}</span>
@@ -115,7 +115,7 @@
           @if (client.notes || client.blacklistReason) {
             <mat-card class="info-card wide">
               <mat-card-content>
-                <h3 class="card-title"><mat-icon>note</mat-icon>{{ 'common.notes' | translate }}</h3>
+                <h2 class="card-title"><mat-icon>note</mat-icon>{{ 'common.notes' | translate }}</h2>
                 @if (client.isBlacklisted && client.blacklistReason) {
                   <p class="blacklist-reason"><mat-icon>block</mat-icon>{{ client.blacklistReason }}</p>
                 }
@@ -133,7 +133,7 @@
       <mat-tab [label]="('clients.detail.projectsTab' | translate) + ' (' + projects.length + ')'">
         <div class="tab-content">
           <div class="section-header">
-            <h3>{{ 'clients.detail.projectsTitle' | translate }}</h3>
+            <h2>{{ 'clients.detail.projectsTitle' | translate }}</h2>
             <button mat-flat-button color="primary" (click)="onNewProject()">
               <mat-icon>add</mat-icon>
               {{ 'projects.newProject' | translate }}
@@ -184,7 +184,7 @@
       <mat-tab [label]="('clients.contacts' | translate) + ' (' + contacts.length + ')'">
         <div class="tab-content">
           <div class="section-header">
-            <h3>{{ 'clients.associatedContacts' | translate }}</h3>
+            <h2>{{ 'clients.associatedContacts' | translate }}</h2>
             <div class="section-actions">
               <button mat-stroked-button (click)="onImportContacts()">
                 <mat-icon>upload_file</mat-icon>

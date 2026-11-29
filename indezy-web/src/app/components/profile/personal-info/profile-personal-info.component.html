@@ -25,7 +25,7 @@
           </div>
         </div>
         <div class="avatar-info">
-          <h3>{{ userProfile.firstName }} {{ userProfile.lastName }}</h3>
+          <h2>{{ userProfile.firstName }} {{ userProfile.lastName }}</h2>
           <p>{{ userProfile.position || 'Freelance' }}</p>
           <button mat-stroked-button type="button" (click)="importCv()" data-cv-import>
             <mat-icon>auto_awesome</mat-icon>{{ 'profile.cvImport.open' | translate }}
@@ -220,13 +220,13 @@
 
         <!-- Skills -->
         <div class="skills-section">
-          <h4>{{ 'profile.skills' | translate }}</h4>
+          <h3>{{ 'profile.skills' | translate }}</h3>
           <app-profile-skills-editor [form]="form"></app-profile-skills-editor>
         </div>
 
         <!-- Languages -->
         <div class="languages-section">
-          <h4>{{ 'profile.languages' | translate }}</h4>
+          <h3>{{ 'profile.languages' | translate }}</h3>
           <div class="chips-container">
             <mat-chip-set>
               @for (language of form.get('languages')?.value; track language) {

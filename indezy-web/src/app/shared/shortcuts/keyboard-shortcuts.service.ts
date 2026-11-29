@@ -6,6 +6,7 @@ import { BehaviorSubject, filter } from 'rxjs';
 import { AuthService } from '../../services/auth/auth.service';
 import { ShortcutHelpComponent } from './shortcut-help.component';
 import { NotificationService } from '../../services/notification/notification.service';
+import { TranslateService } from '@ngx-translate/core';
 
 /**
  * Open dialogs, menus and selection panels, which Material renders in the CDK overlay. A list of chips or options shown
@@ -20,6 +21,7 @@ export class KeyboardShortcutsService {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
   private readonly searchRequests = new BehaviorSubject(false);
   readonly focusProjectSearch$ = this.searchRequests.pipe(filter(Boolean));
 
@@ -70,7 +72,9 @@ export class KeyboardShortcutsService {
     // Loaded on first use: the dialog and what it needs stay out of the app's first download.
     return import('../../components/global-search/global-search-dialog.component').then(({ GlobalSearchDialogComponent }) => {
       this.dialog.open(GlobalSearchDialogComponent, {
-        width: '640px', maxWidth: '95vw', position: { top: '10vh' }, autoFocus: 'first-tabbable', panelClass: 'global-search-panel'
+        width: '640px', maxWidth: '95vw', position: { top: '10vh' }, autoFocus: 'first-tabbable', panelClass: 'global-search-panel',
+        // A dialog without a title of its own: named for screen readers by what it searches.
+        ariaLabel: this.translate.instant('globalSearch.label')
       });
     // Offline, or after a release whose files replaced this one's: said, rather than nothing happening.
     }, () => this.notifications.error('shortcuts.searchUnavailable'));

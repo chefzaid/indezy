@@ -25,7 +25,7 @@
         }
       </div>
     }
-    <h3>{{ 'booking.upcoming' | translate }}</h3>
+    <h2>{{ 'booking.upcoming' | translate }}</h2>
     @for (call of upcoming; track call.id) {
       <div class="call" [attr.data-booking]="call.id">
         <div class="text">

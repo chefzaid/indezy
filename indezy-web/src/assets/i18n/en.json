@@ -5281,6 +5281,7 @@
     }
   },
   "legal": {
+    "documents": "The legal documents",
     "title": "Legal information",
     "notice": "Legal notice",
     "terms": "Terms of use",

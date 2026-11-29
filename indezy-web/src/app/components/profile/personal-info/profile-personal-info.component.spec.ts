@@ -75,7 +75,7 @@ describe('ProfilePersonalInfoComponent', () => {
   it('shows the user name, the job title and the default avatar', () => {
     create();
 
-    expect(element().querySelector('.avatar-info h3')!.textContent!.trim()).toBe('Ada Lovelace');
+    expect(element().querySelector('.avatar-info h2')!.textContent!.trim()).toBe('Ada Lovelace');
     expect(element().querySelector('.avatar-info p')!.textContent!.trim()).toBe('Freelance');
     const avatar = element().querySelector<HTMLImageElement>('img.user-avatar')!;
     expect(avatar.getAttribute('src')).toBe('assets/images/default-avatar.svg');
