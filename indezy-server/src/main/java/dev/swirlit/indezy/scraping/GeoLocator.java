@@ -5,7 +5,11 @@ import dev.swirlit.indezy.repository.GeoPlaceRepository;
 import dev.swirlit.indezy.util.TextFolding;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -47,10 +51,14 @@ public class GeoLocator {
     private final HttpClient http;
     private final Clock clock;
     private final OfferMetrics metrics;
+    /** Keeps an answer in a transaction of its own: a read-only page asking would not keep it. None in the unit tests. */
+    private TransactionTemplate keeping;
 
     @Autowired
-    public GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics) {
+    public GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics, PlatformTransactionManager manager) {
         this(places, properties, HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), Clock.systemUTC(), metrics);
+        this.keeping = new TransactionTemplate(manager);
+        this.keeping.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     GeoLocator(GeoPlaceRepository places, OfferProperties properties, HttpClient http, Clock clock, OfferMetrics metrics) {
@@ -83,7 +91,7 @@ public class GeoLocator {
                 GeoPlace byName = lookUp(key, city, null);
                 place = byName.isFound() ? byName : place;
             }
-            places.save(place);
+            keep(place);
             return toPlace(place);
         } catch (IOException e) {
             log.warn("Geocoding unavailable: {}", e.getMessage());
@@ -130,6 +138,19 @@ public class GeoLocator {
             place.setLongitude(longitude);
         }
         return place;
+    }
+
+    /** Caches the answer, whatever transaction the caller reads in; one another request cached meanwhile is left as it is. */
+    private void keep(GeoPlace place) {
+        try {
+            if (keeping == null) {
+                places.save(place);
+            } else {
+                keeping.executeWithoutResult(status -> places.save(place));
+            }
+        } catch (DataIntegrityViolationException e) {
+            log.debug("Place {} cached meanwhile", place.getQueryKey());
+        }
     }
 
     /** Whether places are looked up at all on this server. */
@@ -182,7 +203,7 @@ public class GeoLocator {
                 place.setLatitude(latitude);
                 place.setLongitude(longitude);
             }
-            places.save(place);
+            keep(place);
             return toPlace(place);
         } catch (IOException e) {
             // The address is personal data: only the failure is logged.

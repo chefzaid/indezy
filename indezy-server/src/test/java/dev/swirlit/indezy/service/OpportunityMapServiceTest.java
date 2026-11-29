@@ -30,7 +30,7 @@ class OpportunityMapServiceTest {
     private final FreelanceRepository freelances = mock(FreelanceRepository.class);
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final GeoLocator geoLocator = mock(GeoLocator.class);
-    private final OpportunityMapService service = new OpportunityMapService(freelances, projects, geoLocator);
+    private final OpportunityMapService service = new OpportunityMapService(freelances, projects, geoLocator, Transactions.inline());
     private final Freelance freelance = new Freelance();
 
     private static Project project(long id, String clientCity, String workAddress, ProjectStatus status) {
