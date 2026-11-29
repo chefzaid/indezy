@@ -3,6 +3,7 @@ package dev.swirlit.indezy.dto;
 import dev.swirlit.indezy.model.enums.ContactLegalBasis;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.ToString;
 
@@ -17,13 +18,17 @@ public class ContactDto {
     private Long id;
 
     @NotBlank(message = "First name is required")
+    @Size(max = 255)
     private String firstName;
 
+    @Size(max = 255)
     private String lastName;
 
     @Email(message = "Email should be valid")
+    @Size(max = 255)
     private String email;
 
+    @Size(max = 255)
     private String phone;
     private String notes;
     /** Why the freelancer keeps the contact's data; omitted, legitimate interest (or unchanged). */

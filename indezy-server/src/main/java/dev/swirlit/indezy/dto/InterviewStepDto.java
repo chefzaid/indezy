@@ -16,6 +16,7 @@ public class InterviewStepDto {
     private Long id;
 
     @NotBlank(message = "Step title is required")
+    @Size(max = 255)
     private String title;
 
     private LocalDateTime date;

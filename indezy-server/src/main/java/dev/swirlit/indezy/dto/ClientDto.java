@@ -18,13 +18,17 @@ public class ClientDto {
     private Long id;
 
     @NotBlank(message = "Company name is required")
+    @Size(max = 255)
     private String companyName;
 
+    @Size(max = 255)
     private String address;
 
     @NotBlank(message = "City is required")
+    @Size(max = 255)
     private String city;
 
+    @Size(max = 255)
     private String domain;
 
     @NotNull(message = "Final client status is required")

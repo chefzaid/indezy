@@ -162,7 +162,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy {
 
   private createForm(): FormGroup {
     return this.fb.group({
-      role: ['', [Validators.required, Validators.minLength(2)]],
+      role: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       description: [''],
       techStack: [''],
       dailyRate: ['', [Validators.required, Validators.min(1)]],

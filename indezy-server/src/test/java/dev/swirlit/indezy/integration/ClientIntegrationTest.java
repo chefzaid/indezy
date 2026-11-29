@@ -71,6 +71,23 @@ class ClientIntegrationTest {
 
     @Test
     @WithMockUser
+    void createClient_WithANameLongerThanItsColumn_ShouldSayWhichField() throws Exception {
+        // Refused with the field named, not as a conflict with existing data once the database refuses it.
+        ClientDto tooLong = new ClientDto();
+        tooLong.setCompanyName("A".repeat(256));
+        tooLong.setCity("Lyon");
+        tooLong.setFreelanceId(1L);
+
+        mockMvc.perform(post("/clients")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(tooLong)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.companyName").exists());
+    }
+
+    @Test
+    @WithMockUser
     void getClientById_WithExistingId_ShouldReturnClient() throws Exception {
         // When & Then
         mockMvc.perform(get("/clients/1"))

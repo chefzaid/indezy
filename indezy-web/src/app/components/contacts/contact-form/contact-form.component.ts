@@ -101,8 +101,8 @@ export class ContactFormComponent implements OnInit, OnDestroy {
 
   private createForm(): FormGroup {
     return this.fb.group({
-      firstName: ['', [Validators.required, Validators.minLength(2)]],
-      lastName: ['', [Validators.required]],
+      firstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
+      lastName: ['', [Validators.required, Validators.maxLength(255)]],
       email: ['', [trimmedEmail]],
       phone: [''],
       clientId: [null, [Validators.required]],

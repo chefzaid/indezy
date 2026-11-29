@@ -90,6 +90,16 @@ describe('ClientFormComponent', () => {
     }));
   });
 
+  it('refuses a name or a city longer than the server keeps', () => {
+    const component = create(undefined, 'esn');
+    component.ngOnInit();
+    component.clientForm.patchValue({ companyName: 'A'.repeat(256), city: 'B'.repeat(256) });
+    expect(component.clientForm.get('companyName')?.hasError('maxlength')).toBeTrue();
+    expect(component.clientForm.get('city')?.hasError('maxlength')).toBeTrue();
+    component.onSubmit();
+    expect(clients.create).not.toHaveBeenCalled();
+  });
+
   it('creates an ESN with the default activity report template', () => {
     const component = create(undefined, 'esn');
     clients.create.and.returnValue(of({ id: 9 } as ClientDto));

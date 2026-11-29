@@ -27,25 +27,36 @@ public class UserDto {
     private Long id;
 
     @NotBlank(message = "First name is required")
+    @Size(max = 255)
     private String firstName;
 
     @NotBlank(message = "Last name is required")
+    @Size(max = 255)
     private String lastName;
 
     @NotBlank(message = "Email is required")
     @Email(message = "Email should be valid")
+    @Size(max = 255)
     private String email;
 
+    @Size(max = 255)
     private String phone;
     private LocalDate birthDate;
+    @Size(max = 255)
     private String address;
+    @Size(max = 255)
     private String city;
     private String avatar;
     private String bio;
+    @Size(max = 255)
     private String company;
+    @Size(max = 255)
     private String position;
+    @Size(max = 255)
     private String website;
+    @Size(max = 255)
     private String linkedin;
+    @Size(max = 255)
     private String github;
     @Size(max = 50)
     private List<@NotBlank @Size(max = 60) String> skills;

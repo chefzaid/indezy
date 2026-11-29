@@ -22,6 +22,7 @@ public class ProjectDto {
     private Long id;
 
     @NotBlank(message = "Role is required")
+    @Size(max = 255)
     private String role;
 
     private ProjectStatus status;
@@ -54,6 +55,7 @@ public class ProjectDto {
     private Integer nonSolicitationMonths;
     private Integer daysPerYear;
     private List<String> documents;
+    @Size(max = 255)
     private String link;
 
     @Min(value = 1, message = "Personal rating must be between 1 and 5")

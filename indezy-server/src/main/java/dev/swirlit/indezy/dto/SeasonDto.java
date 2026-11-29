@@ -4,6 +4,7 @@ import dev.swirlit.indezy.util.WholeNumberDeserializer;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
@@ -15,6 +16,7 @@ public class SeasonDto {
     private Long id;
 
     @NotBlank(message = "Season name is required")
+    @Size(max = 255)
     private String name;
 
     @NotNull(message = "Season start date is required")
