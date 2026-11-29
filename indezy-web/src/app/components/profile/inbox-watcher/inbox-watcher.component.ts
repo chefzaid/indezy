@@ -47,7 +47,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
             </button>
           }
           @if (watcher!.recent.length) {
-            <h4>{{ 'inboxWatcher.recent' | translate }}</h4>
+            <h2>{{ 'inboxWatcher.recent' | translate }}</h2>
             <ul class="recent">
               @for (email of watcher!.recent; track email.id) {
                 <li [attr.data-inbox-email]="email.kind">

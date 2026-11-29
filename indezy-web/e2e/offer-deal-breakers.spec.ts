@@ -21,7 +21,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect(breakers.locator('[data-deal-breaker]')).toHaveText(en ? ['On site every day', 'Rate under your target', 'Portage required']
       : ['Sur site tous les jours', 'TJM sous votre objectif', 'Portage obligatoire']);
     await expect(page.locator('[data-offer="2"] [data-offer-deal-breakers]')).toHaveCount(0);
-    const audit = await new AxeBuilder({ page }).include('[data-offer="1"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-offer="1"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

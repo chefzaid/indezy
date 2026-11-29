@@ -43,7 +43,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.clock.fastForward(60_000);
     const pill = page.locator('[data-feed-newer]');
     await expect(pill).toContainText(en ? '1 new post' : '1 nouvelle publication');
-    const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await pill.click();
     await expect(page.locator('[data-post="60"]')).toBeVisible();

@@ -119,9 +119,11 @@ describe('NetworkFeedComponent', () => {
     tick();
     const form = element.querySelector('[data-composer]')!;
     expect(form.classList).toContain('full');
-    expect(form.getAttribute('role')).toBe('dialog');
+    // The dialog's role on the form's wrapper: a form allows none.
+    expect(form.getAttribute('role')).toBeNull();
+    expect(element.querySelector('.composer-dialog')!.getAttribute('role')).toBe('dialog');
     expect(element.querySelector('[data-composer-fab]')).toBeNull();
-    form.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    form.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     tick();
     expect(component.composerOpen).toBeFalse();

@@ -5,7 +5,7 @@ import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 const REVIEW = { headline: { before: 'Développeur Java', after: 'Développeur Java' },
   summary: { before: 'Dix ans de Java.', after: 'Dix ans de Java et de Kafka.' }, skillsBefore: ['Java', 'Kafka'], skills: ['Kafka', 'Java'],
   missions: [{ number: 1, id: null, title: 'Lead Java', before: 'Migration vers Kafka.', after: 'Migration du SI vers Kafka.', stack: 'Java, Kafka' }],

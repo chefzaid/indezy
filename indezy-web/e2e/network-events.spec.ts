@@ -41,10 +41,10 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-event="4"] [data-event-going-button]').click();
     await expect(page.locator('[data-event="4"] [data-event-going-button]')).toHaveAttribute('aria-pressed', 'true');
     expect(answers).toEqual(['GOING']);
-    const audit = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
 
-    await page.locator('[data-event="4"] h3 a').click();
+    await page.locator('[data-event="4"] h2 a').click();
     await expect(page).toHaveURL(/\/network\/events\/4$/);
     await expect(page.locator('[data-event-about]')).toContainText('On parle Kafka');
     await expect(page.locator('[data-event-attendees]')).toContainText('Inès Bernard');
@@ -59,7 +59,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-event-starts]').fill('2026-12-10T18:00');
     await page.locator('[data-event-place]').fill('La Cordée, Lyon');
     await page.locator('[data-event-tags]').fill('#spark lyon');
-    const form = await new AxeBuilder({ page }).include('[data-event-form]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const form = await new AxeBuilder({ page }).include('[data-event-form]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(form.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-event-save]').click();
     await expect(page).toHaveURL(/\/network\/events\/9$/);

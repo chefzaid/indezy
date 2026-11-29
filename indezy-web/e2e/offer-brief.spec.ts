@@ -19,7 +19,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await dialog.locator('[data-offer-brief-text]').fill(en ? 'Kafka, 650 € at least, 2 remote days, Paris area, no banking' :
       'Kafka, 650 € minimum, 2 jours de télétravail, Île-de-France, pas de banque');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-offer-brief-read]').click();
     await expect(dialog).toHaveCount(0);

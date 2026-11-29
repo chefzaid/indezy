@@ -23,7 +23,7 @@
         <span>{{ (viewers === 1 ? 'network.me.viewersOne' : 'network.me.viewers') | translate: { count: viewers } }}</span>
       </a>
     }
-    <nav class="links" [attr.aria-label]="'network.nav.myPage' | translate">
+    <nav class="links" [attr.aria-label]="'network.me.links' | translate">
       <a [routerLink]="['/m', me.card.handle]" data-me-posts><mat-icon aria-hidden="true">article</mat-icon>{{ 'network.me.posts' | translate }}</a>
       <a [routerLink]="['/m', me.card.handle]" [queryParams]="{ tab: 'saved' }" data-me-saved>
         <mat-icon aria-hidden="true">bookmarks</mat-icon>{{ 'network.feed.saved' | translate }}

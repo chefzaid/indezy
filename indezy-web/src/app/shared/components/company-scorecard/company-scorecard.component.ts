@@ -14,7 +14,7 @@ import { ClientService } from '../../../services/client/client.service';
   template: `
     @if (scorecard && scorecard.opportunities) {
       <section class="scorecard" data-company-scorecard [attr.aria-label]="'clients.detail.scorecard.title' | translate">
-        <h3>{{ 'clients.detail.scorecard.title' | translate }}</h3>
+        <h2>{{ 'clients.detail.scorecard.title' | translate }}</h2>
         <p data-scorecard-opportunities>{{ 'clients.detail.scorecard.opportunities' | translate:scorecard }}</p>
         <dl>
           @if (scorecard.offerRate !== null) {
@@ -51,7 +51,7 @@ import { ClientService } from '../../../services/client/client.service';
     .scorecard {
       margin-top: 12px;
 
-      h3 {
+      h2 {
         margin: 0 0 4px;
         font-size: 1rem;
       }

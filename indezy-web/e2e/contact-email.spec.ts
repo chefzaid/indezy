@@ -4,7 +4,7 @@ import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
   test(`emails a contact from Indezy with open tracking and shows it opened (${language}, ${width}px)`, async ({ page }) => {

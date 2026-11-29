@@ -1,6 +1,6 @@
 <div class="member-page">
   <app-network-nav [back]="true"></app-network-nav>
-  <aside class="left">
+  <aside class="left" [attr.aria-label]="'network.layout.left' | translate">
     <app-network-me-card></app-network-me-card>
   </aside>
   <div class="main">
@@ -246,7 +246,7 @@
     }
   }
   </div>
-  <aside class="right">
+  <aside class="right" [attr.aria-label]="'network.layout.right' | translate">
     @if (page && !page.own) {
       <section class="side-card about-member" data-member-about>
         <h2>{{ 'network.page.aboutTitle' | translate: { name: page.card.firstName } }}</h2>

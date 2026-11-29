@@ -29,7 +29,7 @@ for (const width of [1280, 390]) {
     await expect(dialog.locator('[data-widget]')).toHaveCount(6);
     // Measured once it has faded in: halfway, its text is half transparent.
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.getByRole('checkbox', { name: 'Charts' }).uncheck();
     await dialog.getByRole('button', { name: 'Move Recent opportunities up' }).click();

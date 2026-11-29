@@ -1,4 +1,4 @@
-<form class="search" role="search" (submit)="search($event)" data-network-search>
+<form class="search" role="search" [attr.aria-label]="'network.search.title' | translate" (submit)="search($event)" data-network-search>
   <mat-icon aria-hidden="true">search</mat-icon>
   <input type="search" [formControl]="query" [matAutocomplete]="suggestions" (focus)="focused()" maxlength="60"
     [placeholder]="'network.search.placeholder' | translate" [attr.aria-label]="'network.search.label' | translate" data-network-search-field>

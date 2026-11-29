@@ -4,7 +4,7 @@ import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 const urssaf = { id: 4, type: 'URSSAF_VIGILANCE', label: null, fileName: 'attestation.pdf', contentType: 'application/pdf', sizeBytes: 4,
   issuedOn: '2026-05-16', expiresOn: '2026-11-16', validity: 'EXPIRING', createdAt: '2026-10-27T10:00:00' };
 const pack = { id: 9, recipient: 'Capgemini', documentIds: [4], createdAt: '2026-10-27T10:00:00', expiresAt: '2026-11-10T10:00:00Z',

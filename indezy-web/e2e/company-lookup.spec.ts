@@ -24,7 +24,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     const option = page.locator('[data-company="542051180"]');
     await expect(option).toContainText('542051180 · SA · COURBEVOIE · NAF 70.10Z');
     await expect(page.locator('[data-company="123456789"]')).toContainText(language === 'en' ? 'closed' : 'fermée');
-    const audit = await new AxeBuilder({ page }).include('.mat-mdc-autocomplete-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('.mat-mdc-autocomplete-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await option.click();
 

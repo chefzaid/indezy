@@ -45,14 +45,14 @@
   @if (shown; as day) {
     <section class="heatmap-card" [attr.role]="pinned ? 'dialog' : 'tooltip'" [attr.aria-label]="label(day)" data-heatmap-card
       [cdkTrapFocus]="pinned" [cdkTrapFocusAutoCapture]="pinned" (keydown.escape)="closeAndFocus()">
-      <header>
+      <div class="head">
         <span class="when">{{ parse(day.date) | date: 'fullDate' }}</span>
         @if (pinned) {
           <button type="button" class="close" (click)="closeAndFocus()" [attr.aria-label]="'common.close' | translate" data-heatmap-close>
             <mat-icon>close</mat-icon>
           </button>
         }
-      </header>
+      </div>
       @if (day.count === 0) {
         <p class="none">{{ 'dashboard.heatmap.none' | translate }}</p>
       } @else {

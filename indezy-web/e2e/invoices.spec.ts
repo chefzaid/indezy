@@ -38,7 +38,7 @@ for (const width of [1280, 390]) {
     await expect(month).toContainText('November 2026 · Draft');
     await expect(month).toContainText('2.5 days × 600 € = 1,500.00 € before VAT');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await month.locator('[data-invoice-this-report]').click();
 
@@ -108,7 +108,7 @@ for (const width of [1280, 390]) {
     await dialog.getByLabel('Unit price').fill('650');
     await expect(dialog.locator('[data-draft-totals]')).toContainText('1,300.00');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-save-draft]').click();
     await expect(page.locator('[data-invoice="2"]')).toContainText('Draft');
@@ -167,7 +167,7 @@ for (const width of [1280, 390]) {
     expect(calls[3]).toBe('credit');
     expect(calls[4]).toEqual(expect.objectContaining({ clientId: 3,
       lines: [{ description: 'Audit', quantity: 1, unitPrice: 200, vatRate: 0 }] }));
-    const pageAudit = await new AxeBuilder({ page }).include('.invoices-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const pageAudit = await new AxeBuilder({ page }).include('.invoices-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(pageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -206,7 +206,7 @@ for (const width of [1280, 390]) {
     await expect(dialog.locator('[data-bank-credit="0"]')).toContainText('Son numéro est dans le libellé');
     await expect(dialog.locator('[data-bank-credit="1"]')).toContainText('Aucune facture trouvée');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-bank-mark-paid]').click();
     await expect(dialog).toBeHidden();

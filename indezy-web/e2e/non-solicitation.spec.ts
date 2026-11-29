@@ -19,7 +19,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect(notice).toContainText('ESN Conseil');
     await expect(notice).toContainText(language === 'en' ? 'until March 31, 2027' : 'jusqu\'au 31 mars 2027');
     await expect(notice.getByRole('link', { name: 'Lead Java' })).toHaveAttribute('href', '/projects/7');
-    const audit = await new AxeBuilder({ page }).include('[data-non-solicitation]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-non-solicitation]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
 
     await page.goto('/dashboard');

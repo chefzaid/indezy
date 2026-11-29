@@ -15,7 +15,7 @@
     box-shadow: none;
   }
 
-  &.cancelled h3 a {
+  &.cancelled .title a {
     text-decoration: line-through;
   }
 }
@@ -50,7 +50,7 @@
   min-width: 0;
 }
 
-h3 {
+.title {
   margin: 0 0 4px;
   font-size: 1rem;
   line-height: 1.35;
@@ -66,7 +66,7 @@ h3 {
   }
 }
 
-.compact h3 {
+.compact .title {
   font-size: 0.875rem;
 }
 

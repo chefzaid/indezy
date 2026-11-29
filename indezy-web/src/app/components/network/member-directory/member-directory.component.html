@@ -1,6 +1,6 @@
 <div class="directory-page">
   <app-network-nav></app-network-nav>
-  <aside class="left">
+  <aside class="left" [attr.aria-label]="'network.layout.left' | translate">
     <app-network-me-card></app-network-me-card>
   </aside>
 
@@ -49,7 +49,7 @@
         </ul>
       }
     } @else {
-      <form [formGroup]="form" (ngSubmit)="search()" class="search card" role="search" data-directory-filters>
+      <form [formGroup]="form" (ngSubmit)="search()" class="search card" role="search" [attr.aria-label]="'network.directory.title' | translate" data-directory-filters>
         <label class="field">
           <mat-icon aria-hidden="true">search</mat-icon>
           <input formControlName="skill" data-directory-skill maxlength="60" [placeholder]="'network.directory.skillPlaceholder' | translate"
@@ -113,7 +113,7 @@
     }
   </div>
 
-  <aside class="right">
+  <aside class="right" [attr.aria-label]="'network.layout.right' | translate">
     <app-network-side></app-network-side>
   </aside>
 </div>

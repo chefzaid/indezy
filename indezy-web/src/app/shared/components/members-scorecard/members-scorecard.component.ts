@@ -15,7 +15,7 @@ import { EsnFiguresComponent } from './esn-figures.component';
   template: `
     @if (figures && figures.freelancers > 0) {
       <section class="members-scorecard" data-members-scorecard [attr.aria-label]="'esnScorecard.membersTitle' | translate">
-        <h3>{{ 'esnScorecard.membersTitle' | translate }}</h3>
+        <h2>{{ 'esnScorecard.membersTitle' | translate }}</h2>
         @if (figures.freelancers >= figures.threshold) {
           <p data-members-scorecard-count>{{ 'esnScorecard.backedBy' | translate:{ count: figures.freelancers } }}</p>
           <app-esn-figures [figures]="figures"></app-esn-figures>
@@ -31,7 +31,7 @@ import { EsnFiguresComponent } from './esn-figures.component';
     .members-scorecard {
       margin-top: 12px;
 
-      h3 {
+      h2 {
         margin: 0 0 4px;
         font-size: 1rem;
       }

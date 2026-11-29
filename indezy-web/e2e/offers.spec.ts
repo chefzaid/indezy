@@ -39,7 +39,7 @@ test('browses, filters, saves, hides and imports freelance offers (en)', async (
   const gap = snapshot.locator('[data-skills-gap]');
   await expect(gap).toContainText('Among the 42 open offers matching your skills');
   await expect(gap.locator('[data-skills-gap-item]').first()).toContainText(/Kubernetes\s*33 % · 14 offers/);
-  const gapAudit = await new AxeBuilder({ page }).include('[data-skills-gap]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const gapAudit = await new AxeBuilder({ page }).include('[data-skills-gap]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(gapAudit.violations.map(violation => violation.id)).toEqual([]);
   const skillSearch = page.waitForRequest(request => isSearch(request) && request.url().includes('skills=Kafka'));
   await snapshot.getByRole('button', { name: 'Filter on Kafka (5 offers)' }).click();

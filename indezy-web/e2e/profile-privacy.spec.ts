@@ -38,7 +38,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       'Suggestions par mes contacts');
     const toggle = privacy.locator('[data-privacy-switch="contactSuggestions"] button[role="switch"]');
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    const audit = await new AxeBuilder({ page }).include('[data-privacy]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-privacy]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');

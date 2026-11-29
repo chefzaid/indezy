@@ -43,7 +43,7 @@ for (const width of [1280, 390]) {
     await expect(dialog.locator('[data-order-error]')).toHaveText('Give a ceiling in days or in euros.');
     await dialog.getByLabel('Ceiling in days').fill('4');
     await settleDialog(page);
-    const dialogAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    const dialogAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
       .analyze();
     expect(dialogAudit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-save-order]').click();
@@ -52,7 +52,7 @@ for (const width of [1280, 390]) {
     await expect(saved).toContainText('3.5 of 4 days used');
     await expect(saved).toContainText('0.5 days left');
     await expect(saved.locator('[data-order-alert]')).toContainText('time to ask for an amendment');
-    const cardAudit = await new AxeBuilder({ page }).include('app-purchase-orders-card').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    const cardAudit = await new AxeBuilder({ page }).include('app-purchase-orders-card').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
       .analyze();
     expect(cardAudit.violations.map(violation => violation.id)).toEqual([]);
 

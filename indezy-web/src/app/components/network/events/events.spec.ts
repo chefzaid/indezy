@@ -96,7 +96,7 @@ describe('EventCardComponent', () => {
   it('shows when and where, its tags and counts, and answers Going, then takes it back', () => {
     const fixture = create(meetup(4));
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('h3 a')?.getAttribute('href')).toBe('/network/events/4');
+    expect(element.querySelector('h2 a')?.getAttribute('href')).toBe('/network/events/4');
     expect(element.textContent).toContain('Lyon');
     expect(element.textContent).toContain('#kafka');
     expect(element.querySelector('[data-event-going]')?.textContent).toContain('3 going');

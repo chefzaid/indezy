@@ -29,7 +29,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect(card.locator('[data-commute-mode="DRIVING"] [data-effective-rate]')).toContainText(language === 'en' ? '€291' : '291 €');
     await expect(card.locator('[data-commute-mode="TRANSIT"] [data-effective-rate]')).toContainText(language === 'en' ? '€340' : '340 €');
     await expect(card.locator('[data-remote-day-saving]')).toContainText(language === 'en' ? '13.3 h a month' : '13,3 h par mois');
-    const audit = await new AxeBuilder({ page }).include('[data-project-commute]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-project-commute]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -62,7 +62,7 @@ test('chips each Kanban card with its drive at rush hour', async ({ page }) => {
   await expect(chip).toContainText('≈ 50 min – 1 h 45');
   await expect(chip).toHaveClass(/beyond/);
   await expect(chip).toContainText('longer than your longest commute');
-  const audit = await new AxeBuilder({ page }).include('app-kanban-board').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-kanban-board').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -114,7 +114,7 @@ test('sums the pipeline commute up on the dashboard', async ({ page }) => {
   await expect(card.locator('[data-commute-won]')).toHaveText('12 h');
   await expect(card.locator('[data-commute-remote]')).toHaveText('33 %');
   await expect(card.locator('[data-commute-rates]')).toContainText('€700 a day on average, against €625');
-  const audit = await new AxeBuilder({ page }).include('[data-commute-stats]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('[data-commute-stats]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 

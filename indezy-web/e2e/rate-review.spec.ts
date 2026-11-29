@@ -14,7 +14,7 @@ for (const language of ['en', 'fr']) {
     await page.goto('/dashboard');
     const rate = page.locator('[data-renewal-rate="42"]');
     await expect(rate).toContainText(language === 'en' ? '€650 a day now · market median €700 for Java' : '650 € par jour actuellement · médiane du marché 700 € pour Java');
-    const audit = await new AxeBuilder({ page }).include('[data-renewal-rate="42"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-renewal-rate="42"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await rate.locator('[data-renewal-email]').click();
 

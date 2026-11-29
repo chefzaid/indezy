@@ -4626,7 +4626,8 @@
     "postPage": {
       "missing": "This post is gone, or you cannot read it.",
       "author": "The author",
-      "authorPage": "See their page"
+      "authorPage": "See their page",
+      "title": "{{name}}'s post"
     },
     "trending": {
       "title": "Trending this week",
@@ -4832,7 +4833,8 @@
       "followersOne": "follower",
       "followingOne": "following",
       "viewers": "{{count}} views of your page",
-      "viewersOne": "1 view of your page"
+      "viewersOne": "1 view of your page",
+      "links": "Parts of my page"
     },
     "side": {
       "allMembers": "See all members"
@@ -5123,6 +5125,10 @@
       "range": "Half between {{low}} € and {{high}} €, from {{count}} freelancers.",
       "tooFew": "{{count}} freelancer(s) for these choices: a figure shows from {{threshold}}.",
       "share": "Share your rates too (Profile → Privacy)"
+    },
+    "layout": {
+      "left": "On this page",
+      "right": "Suggestions"
     }
   },
   "networkInvitation": {

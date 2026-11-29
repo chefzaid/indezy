@@ -44,7 +44,7 @@ test('asks an external person by email for a testimonial, then shows it once wri
   await page.getByRole('tab', { name: 'Public profile' }).click();
   await section.locator('[data-testimonial="9"] [data-approve-testimonial]').click();
   await expect(section.locator('[data-testimonial="9"] [data-testimonial-status]')).toHaveText('Shown');
-  const audit = await new AxeBuilder({ page }).include('[data-testimonials]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('[data-testimonials]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -70,7 +70,7 @@ for (const { language, width } of [{ language: 'en', width: 1280 }, { language: 
     await page.locator('[data-send-testimonial]').click();
     expect(sent).toEqual([]);
     await page.locator('[data-testimonial-consent] input').check();
-    const audit = await new AxeBuilder({ page }).include('.testimonial-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('.testimonial-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-send-testimonial]').click();
     await expect(page.locator('[data-testimonial-thanks]')).toBeVisible();

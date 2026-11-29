@@ -4,7 +4,7 @@ import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 const wording = (headline: string | null) => ({ headline, summary: null, skills: [], missions: [], positions: [] });
 const versions = [
   { id: 2, projectId: 42, label: 'ESN Beta', language: 'EN', createdAt: '2026-11-28T11:00:00', wording: wording('Kafka streaming lead') },

@@ -32,7 +32,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
 
     await map.locator('path.pin-INTERVIEW').click();
     await expect(page.locator('.pin-popup')).toContainText('Acme · ');
-    const audit = await new AxeBuilder({ page }).include('.opportunity-map-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('.opportunity-map-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('.pin-popup a').click();
     await expect(page).toHaveURL(/\/projects\/42$/);

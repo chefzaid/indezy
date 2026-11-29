@@ -19,10 +19,11 @@
       }
       <span>{{ 'network.feed.teaser' | translate }}</span>
     </button>
-    <form class="composer card compose-area" [class.full]="composerOpen" (submit)="$event.preventDefault(); publish()" data-composer
-      [attr.role]="composerOpen ? 'dialog' : null" [attr.aria-modal]="composerOpen || null"
+    <!-- Full screen on a phone, the composer is a dialog: the role on this wrapper, a form allowing none. -->
+    <div class="composer-dialog" [attr.role]="composerOpen ? 'dialog' : null" [attr.aria-modal]="composerOpen || null"
       [attr.aria-label]="composerOpen ? ('network.feed.newPost' | translate) : null" [cdkTrapFocus]="composerOpen"
       (keydown.escape)="closeComposer()">
+    <form class="composer card compose-area" [class.full]="composerOpen" (submit)="$event.preventDefault(); publish()" data-composer>
       <div class="composer-top">
         <button mat-icon-button type="button" (click)="closeComposer()" [attr.aria-label]="'common.close' | translate" data-composer-close>
           <mat-icon>close</mat-icon>
@@ -68,6 +69,7 @@
         </button>
       </div>
     </form>
+    </div>
     @if (!composerOpen) {
       <button type="button" class="fab" (click)="openComposer()" [attr.aria-label]="'network.feed.newPost' | translate" data-composer-fab>
         <mat-icon>edit</mat-icon>
@@ -187,7 +189,7 @@
     }
   </div>
 
-  <aside class="me-area">
+  <aside class="me-area" [attr.aria-label]="'network.layout.left' | translate">
     <app-network-me-card></app-network-me-card>
   </aside>
 

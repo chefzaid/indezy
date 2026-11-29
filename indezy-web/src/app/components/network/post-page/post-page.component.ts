@@ -23,8 +23,11 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
     <app-network-nav [back]="true"></app-network-nav>
     @if (post) {
       <div class="post-layout">
+        <!-- The page's title for screen readers: the card shows the author and the post. -->
+        <h1 class="cdk-visually-hidden">{{ 'network.postPage.title' | translate: { name: post.author.firstName + ' ' + post.author.lastName } }}</h1>
         <app-post-card [post]="post" [commentsOpen]="true" (deleted)="remove($event)" data-post-page></app-post-card>
-        <aside class="author" [attr.aria-label]="'network.postPage.author' | translate" data-post-author>
+        <aside class="author" aria-labelledby="post-author-title" data-post-author>
+          <h2 class="cdk-visually-hidden" id="post-author-title">{{ 'network.postPage.author' | translate }}</h2>
           <app-member-card [card]="post.author"></app-member-card>
           <a mat-stroked-button [routerLink]="['/m', post.author.handle]" class="author-page" data-post-author-page>
             {{ 'network.postPage.authorPage' | translate }}

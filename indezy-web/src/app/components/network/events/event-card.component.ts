@@ -29,6 +29,8 @@ export class EventCardComponent {
   @Input({ required: true }) meetup!: NetworkMeetup;
   /** A smaller card, for a side column: no tags nor answers. */
   @Input() compact = false;
+  /** On the event's own page: the title is the page's h1. */
+  @Input() pageTitle = false;
   @Output() readonly changed = new EventEmitter<NetworkMeetup>();
   answering = false;
 

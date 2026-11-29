@@ -106,7 +106,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await thread.locator('[data-message="1"] [data-card-take]').click();
     await expect(thread.locator('[data-message="1"] [data-card-open]')).toHaveAttribute('href', '/projects/77');
 
-    const audit = await new AxeBuilder({ page }).include('[data-messages-page]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    const audit = await new AxeBuilder({ page }).include('[data-messages-page]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -142,7 +142,7 @@ test('creates a group among the members followed or following and writes in it, 
   await dialog.locator('[data-group-choice="leo_m"]').click();
   await dialog.locator('[data-group-choice="ines_b"]').click();
   await settleDialog(page);
-  const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await dialog.locator('[data-group-done]').click();
   await expect(page).toHaveURL(/\/network\/messages\/9$/);
@@ -186,7 +186,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(dialog.locator('[data-direct-choice]')).toHaveCount(2);
     await expect(dialog.locator('[data-group-done]')).toHaveCount(0);
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-direct-choice="ines_b"]').click();
     await expect(page).toHaveURL(/\/network\/messages\/4$/);
@@ -223,7 +223,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(thread.locator('[data-thread-request]')).toContainText(en ? 'Léo is not one of your connections' :
       'Léo ne fait pas partie de vos relations');
     await expect(thread.locator('[data-thread-composer]')).toHaveCount(0);
-    const audit = await new AxeBuilder({ page }).include('app-message-thread').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-message-thread').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await thread.locator('[data-request-accept]').click();
     await expect(thread.locator('[data-thread-request]')).toHaveCount(0);

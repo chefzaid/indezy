@@ -57,7 +57,7 @@ for (const language of ['en', 'fr']) {
       expect((await example).suggestedFilename()).toBe(language === 'en' ? 'quote-example.docx' : 'exemple-devis.docx');
       await section.locator('[data-billing-placeholders] summary').click();
       await expect(section.locator('[data-billing-placeholders] li')).toHaveCount(PLACEHOLDERS.length);
-      const audit = await new AxeBuilder({ page }).include('[data-billing-templates]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      const audit = await new AxeBuilder({ page }).include('[data-billing-templates]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
         .analyze();
       expect(audit.violations.map(violation => violation.id)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -70,7 +70,7 @@ for (const language of ['en', 'fr']) {
       await page.reload();
       await expect(page.locator('h1')).toContainText(language === 'en' ? 'Document templates' : 'Modèles de documents');
       await expect(page.locator('table').first()).toContainText('{{document.number}}');
-      const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
       expect(audit.violations.map(violation => violation.id)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });

@@ -17,7 +17,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect(warning).toContainText(language === 'en' ? 'Acme is under insolvency proceedings (receivership).'
       : 'Acme fait l\'objet d\'une procédure collective (redressement judiciaire).');
     await expect(warning).toContainText(language === 'en' ? 'May 3, 2026' : '3 mai 2026');
-    const audit = await new AxeBuilder({ page }).include('[data-company-health]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-company-health]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
 
     await page.goto('/projects/42');

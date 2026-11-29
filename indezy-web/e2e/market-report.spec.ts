@@ -20,7 +20,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.goto('/market-report');
     await expect(page.locator('[data-market-report-skill="Java"]')).toContainText('+3 %');
     await expect(page.locator('[data-market-report-regions]')).toContainText('Île-de-France');
-    const audit = await new AxeBuilder({ page }).include('[data-market-report]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-market-report]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.locator('[data-market-report-quarter]').click();

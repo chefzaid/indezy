@@ -1,7 +1,7 @@
 <div class="notices-page">
   <app-network-nav></app-network-nav>
 
-  <aside class="left">
+  <aside class="left" [attr.aria-label]="'network.layout.left' | translate">
     <ng-template #filterList let-chips="chips">
       @for (key of filters; track key) {
         <button type="button" [class.filter]="!chips" [class.chip]="chips" [class.active]="filter === key" [attr.aria-pressed]="filter === key"
@@ -125,7 +125,7 @@
   }
   </div>
 
-  <aside class="right">
+  <aside class="right" [attr.aria-label]="'network.layout.right' | translate">
     <app-network-side></app-network-side>
   </aside>
 </div>

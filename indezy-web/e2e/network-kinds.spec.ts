@@ -34,7 +34,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-fact="rateMax"]').fill('700');
     await page.locator('[data-fact="city"]').fill('Lyon');
     await page.locator('[data-fact="stack"]').fill('Java, Kafka');
-    const audit = await new AxeBuilder({ page }).include('[data-composer]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-composer]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.locator('[data-publish]').click();
@@ -81,7 +81,7 @@ test('asks a poll and votes in another member\'s', async ({ page }) => {
   await page.locator('[data-poll-choice="1"]').fill('Kotlin');
   await page.locator('[data-poll-add]').click();
   await page.locator('[data-poll-choice="2"]').fill('Scala');
-  const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-publish]').click();
   await expect(page.getByText('Held for review')).toBeVisible();
@@ -120,7 +120,7 @@ test('adds a mission from the Missions tab to the pipeline, letting its author k
   await expect(page.locator('[data-post="6"] [data-mission-taken]')).toContainText('In your pipeline');
   await expect(page.locator('[data-post="6"] [data-mission-open]')).toHaveAttribute('href', '/projects/42');
   expect(takes).toEqual(['true']);
-  const audit = await new AxeBuilder({ page }).include('[data-post="6"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('[data-post="6"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -188,7 +188,7 @@ test('shows the job boards\' offers matching the profile after the members\' mis
   await expect(board).toContainText('Sur les job boards, pour votre profil');
   await expect(board.locator('[data-feed-board-offer="42"]')).toContainText('Job board · Free-Work');
   expect(asked.some(url => url.includes('matchesProfile=true'))).toBe(true);
-  const audit = await new AxeBuilder({ page }).include('[data-feed-board]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('[data-feed-board]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await board.locator('[data-feed-board-offer="42"]').click();
   await expect(page).toHaveURL(/\/offers\/42$/);

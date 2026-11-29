@@ -63,7 +63,7 @@ for (const width of [1280, 390]) {
     await expect(page.locator('[data-commute="4"]')).toContainText('The client has no address.');
     // The cards show both ways there: the list asks for each mode.
     expect([...modes].sort()).toEqual(['DRIVING', 'TRANSIT']);
-    const audit = await new AxeBuilder({ page }).include('.project-list-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    const audit = await new AxeBuilder({ page }).include('.project-list-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

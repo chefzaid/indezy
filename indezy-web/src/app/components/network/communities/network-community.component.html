@@ -1,6 +1,6 @@
 <div class="community-page">
   <app-network-nav [back]="true"></app-network-nav>
-  <aside class="left">
+  <aside class="left" [attr.aria-label]="'network.layout.left' | translate">
     <app-network-me-card></app-network-me-card>
   </aside>
 
@@ -176,7 +176,7 @@
     }
   </div>
 
-  <aside class="right">
+  <aside class="right" [attr.aria-label]="'network.layout.right' | translate">
     <app-network-side></app-network-side>
   </aside>
 </div>

@@ -30,7 +30,7 @@ test('opens Indezy\'s form for the page or link chosen, at the address set in it
     await options.getByRole('button', { name: 'Save' }).click();
     await expect(options.getByRole('status')).toHaveText('Enter an https:// address without a path.');
     await expect(field).toHaveAttribute('aria-invalid', 'true');
-    const audit = await new AxeBuilder({ page: options }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page: options }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await field.fill(`${BASE}/`);
     await options.getByRole('button', { name: 'Save' }).click();

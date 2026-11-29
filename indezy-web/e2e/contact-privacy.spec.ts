@@ -25,7 +25,7 @@ for (const width of [1280, 390]) {
     const card = page.locator('[data-contact-privacy]');
     await expect(card.locator('[data-legal-basis]')).toHaveText('Consent');
     await expect(card.locator('[data-do-not-contact]')).toHaveText('Asked not to be contacted: left out of your announcements.');
-    const audit = await new AxeBuilder({ page }).include('[data-contact-privacy]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-contact-privacy]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     const download = page.waitForEvent('download');
     await card.getByRole('button', { name: 'Download their data' }).click();

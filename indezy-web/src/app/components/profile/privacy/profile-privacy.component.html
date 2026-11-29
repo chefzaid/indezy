@@ -3,7 +3,7 @@
 
   @if (networkOn) {
     <section class="group" aria-labelledby="privacy-network">
-      <h3 id="privacy-network"><mat-icon aria-hidden="true">diversity_3</mat-icon>{{ 'profile.privacy.network' | translate }}</h3>
+      <h2 id="privacy-network"><mat-icon aria-hidden="true">diversity_3</mat-icon>{{ 'profile.privacy.network' | translate }}</h2>
       @if (membership && !membership.joined) {
         <p class="note" data-privacy-not-member>{{ 'profile.privacy.notMember' | translate }}</p>
       } @else if (membership) {
@@ -30,7 +30,7 @@
   }
 
   <section class="group" aria-labelledby="privacy-emails">
-    <h3 id="privacy-emails"><mat-icon aria-hidden="true">mail</mat-icon>{{ 'profile.privacy.emails' | translate }}</h3>
+    <h2 id="privacy-emails"><mat-icon aria-hidden="true">mail</mat-icon>{{ 'profile.privacy.emails' | translate }}</h2>
     @if (emails) {
       <ng-container *ngTemplateOutlet="row; context: { key: 'weeklyReports' }"></ng-container>
       @if (networkOn) {
@@ -45,7 +45,7 @@
   </section>
 
   <section class="group" aria-labelledby="privacy-data">
-    <h3 id="privacy-data"><mat-icon aria-hidden="true">folder_managed</mat-icon>{{ 'profile.privacy.data' | translate }}</h3>
+    <h2 id="privacy-data"><mat-icon aria-hidden="true">folder_managed</mat-icon>{{ 'profile.privacy.data' | translate }}</h2>
     <ng-container *ngTemplateOutlet="elsewhere; context: { key: 'autoArchive', tab: 'preferences' }"></ng-container>
     <ng-container *ngTemplateOutlet="elsewhere; context: { key: 'contactRetention', tab: 'preferences' }"></ng-container>
     @if (publicProfiles) {

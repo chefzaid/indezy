@@ -37,7 +37,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('app-project-journal .journal-input textarea')).toHaveValue('Rappeler Léa lundi');
     expect(await page.evaluate(() => (window as unknown as { heard: string }).heard)).toBe(en ? 'en-US' : 'fr-FR');
     await expect(dictate).toHaveAttribute('aria-pressed', 'true');
-    const audit = await new AxeBuilder({ page }).include('app-project-journal').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-project-journal').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dictate.click();
     await expect(dictate).toHaveAttribute('aria-pressed', 'false');

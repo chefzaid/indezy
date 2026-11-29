@@ -33,7 +33,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('[data-confidential="Société Générale"]')).toContainText(en ? 'a client in Paris' : 'un client à Paris');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-confidential-anonymize]').click();

@@ -20,7 +20,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect(scorecard.locator('[data-scorecard-margin] dd')).toHaveText(en ? "20 to 29 % of the client's rate (2 missions)"
       : '20 à 29 % du tarif client (2 missions)');
     await expect(scorecard.locator('[data-scorecard-answer] dd')).toHaveText(en ? 'in 3 days usually' : 'en 3 jours d\'habitude');
-    const audit = await new AxeBuilder({ page }).include('[data-company-scorecard]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    const audit = await new AxeBuilder({ page }).include('[data-company-scorecard]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

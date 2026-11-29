@@ -47,7 +47,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-idea-title]').fill('Export');
     await expect(page.locator('[data-idea-similar-item="4"]')).toBeVisible();
     await expect(page.locator('[data-idea-similar]')).toContainText(en ? 'Similar ideas already exist' : 'Des idées proches existent déjà');
-    const audit = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-idea-title]').fill('Export des devis');
     await page.locator('[data-idea-create]').click();

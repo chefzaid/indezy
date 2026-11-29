@@ -4626,7 +4626,8 @@
     "postPage": {
       "missing": "Cette publication n’existe plus, ou vous ne pouvez pas la lire.",
       "author": "L'auteur",
-      "authorPage": "Voir sa page"
+      "authorPage": "Voir sa page",
+      "title": "Publication de {{name}}"
     },
     "trending": {
       "title": "Tendances de la semaine",
@@ -4832,7 +4833,8 @@
       "followersOne": "abonné",
       "followingOne": "abonnement",
       "viewers": "{{count}} vues de votre page",
-      "viewersOne": "1 vue de votre page"
+      "viewersOne": "1 vue de votre page",
+      "links": "Parties de ma page"
     },
     "side": {
       "allMembers": "Voir tous les membres"
@@ -5123,6 +5125,10 @@
       "range": "La moitié entre {{low}} € et {{high}} €, sur {{count}} freelances.",
       "tooFew": "{{count}} freelance(s) pour ces choix : un chiffre s'affiche dès {{threshold}}.",
       "share": "Partagez aussi vos tarifs (Profil → Confidentialité)"
+    },
+    "layout": {
+      "left": "Sur cette page",
+      "right": "Suggestions"
     }
   },
   "networkInvitation": {

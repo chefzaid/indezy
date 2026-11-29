@@ -4,7 +4,12 @@
     <span class="day">{{ meetup.startsAt | date:'d' }}</span>
   </span>
   <div class="body">
-    <h3><a [routerLink]="['/network/events', meetup.id]">{{ meetup.title }}</a></h3>
+    <!-- The event's own page names itself after the event: its title is that page's h1. -->
+    @if (pageTitle) {
+      <h1 class="title"><a [routerLink]="['/network/events', meetup.id]">{{ meetup.title }}</a></h1>
+    } @else {
+      <h2 class="title"><a [routerLink]="['/network/events', meetup.id]">{{ meetup.title }}</a></h2>
+    }
     <p class="when">
       <mat-icon aria-hidden="true">schedule</mat-icon>
       <time [attr.datetime]="meetup.startsAt">{{ meetup.startsAt | date:'EEEE d MMMM, HH:mm' }}</time>

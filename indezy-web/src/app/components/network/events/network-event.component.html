@@ -1,6 +1,6 @@
 <div class="event-page">
   <app-network-nav [back]="true"></app-network-nav>
-  <aside class="left">
+  <aside class="left" [attr.aria-label]="'network.layout.left' | translate">
     <app-network-me-card></app-network-me-card>
   </aside>
 
@@ -17,7 +17,7 @@
           <app-event-form [initial]="meetup" [saving]="saving" (saved)="save($event)" (closed)="editing = false"></app-event-form>
         </section>
       } @else {
-        <app-event-card [meetup]="meetup" (changed)="changed($event)"></app-event-card>
+        <app-event-card [meetup]="meetup" [pageTitle]="true" (changed)="changed($event)"></app-event-card>
       }
 
       <section class="card details" data-event-details>
@@ -76,7 +76,7 @@
     }
   </div>
 
-  <aside class="right">
+  <aside class="right" [attr.aria-label]="'network.layout.right' | translate">
     <app-network-side></app-network-side>
   </aside>
 </div>
