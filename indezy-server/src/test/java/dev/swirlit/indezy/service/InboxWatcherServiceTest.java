@@ -47,4 +47,18 @@ class InboxWatcherServiceTest {
         assertThat(InboxWatcherService.name("jdupont42.rh")).containsExactly("jdupont42.rh", null);
         assertThat(InboxWatcherService.name("jean..dupont")).containsExactly("jean..dupont", null);
     }
+
+    @Test
+    void namesANewContactAsTheHeaderDoesWhenItNamesTheirAddress() {
+        assertThat(InboxWatcherService.displayName("Léa Morel <lea.morel@kappa.example>", "lea.morel@kappa.example"))
+            .hasValueSatisfying(name -> assertThat(name).containsExactly("Léa", "Morel"));
+        assertThat(InboxWatcherService.displayName("\"Jean-Pierre de la Tour\" <JP@Kappa.example>", "jp@kappa.example"))
+            .hasValueSatisfying(name -> assertThat(name).containsExactly("Jean-Pierre", "de la Tour"));
+        // A role, a single word, someone else's address or none: the address's own name is taken instead.
+        assertThat(InboxWatcherService.displayName("Recrutement <jobs@kappa.example>", "jobs@kappa.example")).isEmpty();
+        assertThat(InboxWatcherService.displayName("Service RH 2 <rh@kappa.example>", "rh@kappa.example")).isEmpty();
+        assertThat(InboxWatcherService.displayName("Alice Martin <alice@me.example>", "lea.morel@kappa.example")).isEmpty();
+        assertThat(InboxWatcherService.displayName("lea.morel@kappa.example", "lea.morel@kappa.example")).isEmpty();
+        assertThat(InboxWatcherService.displayName(null, "lea.morel@kappa.example")).isEmpty();
+    }
 }

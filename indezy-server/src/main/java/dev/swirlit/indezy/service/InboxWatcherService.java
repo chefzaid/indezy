@@ -176,7 +176,7 @@ public class InboxWatcherService {
                 // In a transaction of its own: what fails there is undone alone, and the email is still recorded.
                 // Asked outside any transaction; what it calls for done in one of its own, undone alone when it fails.
                 InboxReadingAiService.Read read = reading.read(user.getId(), subject, received.text(), profile(user, workspace), today);
-                isolated().executeWithoutResult(status -> act(user, workspace, email, sender, subject, read, today));
+                isolated().executeWithoutResult(status -> act(user, workspace, email, new Sender(sender, header), subject, read, today));
             }
         } catch (RuntimeException e) {
             log.warn("A forwarded email of workspace {} could not be read: {}", workspace.getId(), e.getMessage());
@@ -193,12 +193,22 @@ public class InboxWatcherService {
         return template;
     }
 
-    private void act(User user, Freelance workspace, InboxEmail email, String sender, String subject, InboxReadingAiService.Read read, LocalDate today) {
+    /** Who wrote: their address, and the header that named them. */
+    private record Sender(String address, String header) {
+
+        @Override
+        public String toString() {
+            return "Sender[…]";
+        }
+    }
+
+    private void act(User user, Freelance workspace, InboxEmail email, Sender from, String subject, InboxReadingAiService.Read read, LocalDate today) {
+        String sender = from.address();
         email.setKind(read.kind());
         if (read.kind() == InboxEmailKind.OTHER || sender == null) {
             return;
         }
-        Contact contact = contact(workspace, sender, read.kind());
+        Contact contact = contact(workspace, sender, from.header(), read.kind());
         Project project = contact == null ? null : project(workspace, contact);
         email.setContactId(contact == null ? null : contact.getId());
         email.setProjectId(project == null ? null : project.getId());
@@ -237,7 +247,7 @@ public class InboxWatcherService {
      * company: the one whose domain is the email's, else that of a contact on the same domain, else one created from
      * the domain. From a public mailbox provider, whose domain says nothing of the company, none unless already known.
      */
-    private Contact contact(Freelance workspace, String sender, InboxEmailKind kind) {
+    private Contact contact(Freelance workspace, String sender, String header, InboxEmailKind kind) {
         List<Contact> all = contacts.findByFreelanceId(workspace.getId());
         Optional<Contact> known = all.stream().filter(contact -> contact.getEmail() != null && contact.getEmail().strip().equalsIgnoreCase(sender))
             .findFirst();
@@ -250,7 +260,7 @@ public class InboxWatcherService {
         }
         Contact contact = new Contact();
         contact.setFreelance(workspace);
-        String[] name = name(sender.substring(0, sender.indexOf('@')));
+        String[] name = displayName(header, sender).orElseGet(() -> name(sender.substring(0, sender.indexOf('@'))));
         contact.setFirstName(cut(name[0], InboxEmail.TEXT_MAX));
         contact.setLastName(name[1] == null ? null : cut(name[1], InboxEmail.TEXT_MAX));
         contact.setEmail(sender);
@@ -283,6 +293,22 @@ public class InboxWatcherService {
             client.setFreelance(workspace);
             return clients.save(client);
         });
+    }
+
+    /**
+     * The first and last names the header's display name gives the sender ("Léa Morel" of {@code Léa Morel <lea.morel@kappa.fr>},
+     * accents kept); none when the header names someone else's address, or no first and last name (a role, a single word).
+     */
+    static Optional<String[]> displayName(String header, String sender) {
+        int open = header == null || sender == null ? -1 : header.indexOf('<');
+        if (open <= 0 || !header.substring(open).toLowerCase(Locale.ROOT).contains("<" + sender + ">")) {
+            return Optional.empty();
+        }
+        String[] words = header.substring(0, open).strip().replaceAll("^\"|\"$", "").strip().split("\\s+");
+        if (words.length < 2 || java.util.Arrays.stream(words).anyMatch(word -> !word.matches("\\p{L}+(['-]\\p{L}+)*"))) {
+            return Optional.empty();
+        }
+        return Optional.of(new String[] {words[0], String.join(" ", java.util.Arrays.asList(words).subList(1, words.length))});
     }
 
     /**

@@ -256,6 +256,37 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void anInviteOfferingSeveralSlotsAddsAStepToPlanListingThemAndSomeoneNewGoesToTheCompanyOfTheirDomain() throws Exception {
+        long client = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Kappa Conseil", "city", "Lyon", "isFinal", false,
+            "domain", "kappa.example", "freelanceId", alice.freelanceId()), Map.class));
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 700, "status", "CONTACT",
+            "clientId", client, "freelanceId", alice.freelanceId()), Map.class));
+        java.time.LocalDateTime first = java.time.LocalDateTime.now().plusDays(3).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        forward("in-90", "Léa Morel <lea.morel@kappa.example>", "Entretien Lead Kafka", new dev.swirlit.indezy.ai.InboxReadingAiService.Read(
+            dev.swirlit.indezy.model.enums.InboxEmailKind.INTERVIEW_INVITE, List.of(first, first.plusDays(1).withHour(14)), null, null));
+
+        // Not a company named after the domain: the one whose domain it is.
+        Map<String, Object> added = jdbcTemplate.queryForMap("SELECT client_id, first_name, last_name FROM contacts WHERE email = 'lea.morel@kappa.example'");
+        assertThat(((Number) added.get("CLIENT_ID")).longValue()).isEqualTo(client);
+        assertThat(added).containsEntry("FIRST_NAME", "Léa").containsEntry("LAST_NAME", "Morel");
+        // Two slots: the step waits to be planned, the slots in its notes, in Alice's language.
+        Map<String, Object> step = jdbcTemplate.queryForMap("SELECT status, date, notes FROM interview_steps WHERE project_id = ?", project);
+        assertThat(step).containsEntry("STATUS", "TO_PLAN").containsEntry("DATE", null);
+        java.time.format.DateTimeFormatter slot = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        assertThat((String) step.get("NOTES")).isEqualTo("Proposed slots: " + first.format(slot) + ", " + first.plusDays(1).withHour(14).format(slot));
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM projects WHERE id = ?", String.class, project)).isEqualTo("INTERVIEW");
+    }
+
+    @Test
+    void keepsAForwardingConfirmationTheMailRelayRefusedAsNothingDone() throws Exception {
+        when(mailer.send(any())).thenThrow(new dev.swirlit.indezy.mail.MailException("relay down"));
+        forward("in-91", "forwarding-noreply@google.com", "Gmail Forwarding Confirmation", new dev.swirlit.indezy.ai.InboxReadingAiService.Read(
+            dev.swirlit.indezy.model.enums.InboxEmailKind.OTHER, List.of(), null, null));
+        assertThat(jdbcTemplate.queryForMap("SELECT kind, action FROM inbox_emails WHERE email_id = 'in-91'"))
+            .containsEntry("KIND", "FORWARDING_CONFIRMATION").containsEntry("ACTION", "NONE");
+    }
+
+    @Test
     void sendsGmailsForwardingConfirmationOnToTheMember() throws Exception {
         when(mailer.send(any())).thenReturn("e-50");
         forward("in-50", "forwarding-noreply@google.com", "Gmail Forwarding Confirmation", new dev.swirlit.indezy.ai.InboxReadingAiService.Read(
