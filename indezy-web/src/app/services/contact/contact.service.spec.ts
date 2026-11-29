@@ -17,4 +17,32 @@ describe('ContactService', () => {
     expect(targets).toEqual([{ contactId: 1, id: 4, name: 'Backend' }]);
     http.verify();
   });
+
+  it('reads the email status and recipients, starts campaigns and plans, lists and cancels emails to send later', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: {} }] });
+    const service = TestBed.inject(ContactService);
+    const http = TestBed.inject(HttpTestingController);
+    service.emailStatus().subscribe();
+    http.expectOne(call => call.url.endsWith('/contacts/emails/status')).flush({});
+    service.availabilityRecipients().subscribe();
+    http.expectOne(call => call.url.endsWith('/contacts/emails/availability-recipients')).flush([]);
+
+    service.startCampaign('Disponible en janvier').subscribe();
+    const started = http.expectOne(call => call.url.endsWith('/contacts/emails/campaigns') && call.method === 'POST');
+    expect(started.request.body).toEqual({ name: 'Disponible en janvier' });
+    service.campaigns().subscribe();
+    http.expectOne(call => call.url.endsWith('/contacts/emails/campaigns') && call.method === 'GET').flush([]);
+
+    service.scheduleEmails({ emails: [] } as never).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/contacts/emails/scheduled') && call.method === 'POST').request.body).toEqual({ emails: [] });
+    const reminder = { contactId: 2, subject: 'Relance', body: 'Bonjour' };
+    service.scheduleReminders(5, [reminder], 'FR').subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/contacts/emails/reminders')).request.body)
+      .toEqual({ campaignId: 5, emails: [reminder], language: 'FR' });
+    service.scheduledEmails().subscribe();
+    http.expectOne(call => call.url.endsWith('/contacts/emails/scheduled') && call.method === 'GET').flush([]);
+    service.cancelScheduledEmail(6).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/contacts/emails/scheduled/6')).request.method).toBe('DELETE');
+    http.verify();
+  });
 });

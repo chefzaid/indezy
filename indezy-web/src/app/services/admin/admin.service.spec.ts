@@ -1,0 +1,50 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { AdminService } from './admin.service';
+
+describe('AdminService', () => {
+  let service: AdminService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(AdminService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('turns an account off and on, and reads the help feedback', () => {
+    service.setDisabled(4, true).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/accounts/4/disable')).request.method).toBe('POST');
+    service.setDisabled(4, false).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/accounts/4/enable')).request.method).toBe('POST');
+    service.helpFeedback().subscribe();
+    http.expectOne(call => call.url.endsWith('/admin/help-feedback')).flush([]);
+  });
+
+  it('reads the reports and decides them, a held post, comment or review published or rejected', () => {
+    service.reportsDashboard().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/network/reports/dashboard')).request.params.get('days')).toBe('90');
+    service.reportsDashboard(30).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/network/reports/dashboard')).request.params.get('days')).toBe('30');
+    service.reports().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/network/reports')).request.method).toBe('GET');
+
+    service.decide(7, 'SUSPENDED' as never, 'Spam répété', 14).subscribe();
+    const decided = http.expectOne(call => call.url.endsWith('/admin/network/reports/7'));
+    expect(decided.request.method).toBe('PUT');
+    expect(decided.request.body).toEqual({ outcome: 'SUSPENDED', note: 'Spam répété', days: 14 });
+
+    service.release(8, false).subscribe();
+    const released = http.expectOne(call => call.url.endsWith('/admin/network/held/8'));
+    expect(released.request.params.get('publish')).toBe('false');
+
+    service.releaseReview(9, true).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/network/held-reviews/9')).request.body).toEqual({ publish: true, text: null });
+    service.releaseReview(9, true, 'Délais de paiement longs.').subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/network/held-reviews/9')).request.body)
+      .toEqual({ publish: true, text: 'Délais de paiement longs.' });
+  });
+});

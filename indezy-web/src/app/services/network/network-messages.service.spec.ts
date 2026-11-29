@@ -61,4 +61,35 @@ describe('NetworkMessagesService', () => {
     http.expectOne(call => call.method === 'DELETE' && call.url.endsWith('/network/messages/9/reaction'));
     http.verify();
   });
+
+  it('answers message requests, searches messages, tells the typing and downloads a conversation', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(NetworkMessagesService);
+    const http = TestBed.inject(HttpTestingController);
+    service.requests().subscribe();
+    http.expectOne(call => call.url.endsWith('/network/conversations/requests')).flush([]);
+
+    let accepted: unknown;
+    service.answerRequest(4, true).subscribe(conversation => accepted = conversation);
+    const accept = http.expectOne(call => call.url.endsWith('/network/conversations/4/request'));
+    expect(accept.request.method).toBe('PUT');
+    accept.flush({ id: 4 });
+    expect(accepted).toEqual({ id: 4 });
+    let declined: unknown = 'not yet';
+    service.answerRequest(4, false).subscribe(conversation => declined = conversation);
+    const decline = http.expectOne(call => call.url.endsWith('/network/conversations/4/request'));
+    expect(decline.request.method).toBe('DELETE');
+    decline.flush(null);
+    expect(declined).toBeNull();
+
+    service.search('Kafka').subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/conversations/search')).request.params.get('q')).toBe('Kafka');
+    service.typing(4).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/conversations/4/typing')).request.method).toBe('POST');
+    service.pdf(4, 'EN').subscribe();
+    const pdf = http.expectOne(call => call.url.endsWith('/network/conversations/4/pdf'));
+    expect(pdf.request.params.get('language')).toBe('EN');
+    expect(pdf.request.responseType).toBe('blob');
+    http.verify();
+  });
 });
