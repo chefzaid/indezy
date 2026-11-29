@@ -1,4 +1,5 @@
 import { Invoice } from '../../../models';
+import { toIsoDate } from '../../../shared/locale/app-locale';
 
 /** One client's part of the revenue invoiced over the period. */
 export interface ClientShare {
@@ -20,7 +21,8 @@ export const DEPENDENCE_PERCENT = 50;
 export function clientShares(invoices: Invoice[], today: Date = new Date()): ClientShare[] {
   const since = new Date(today);
   since.setFullYear(since.getFullYear() - 1);
-  const from = since.toISOString().slice(0, 10);
+  // The local day, not UTC's: from midnight to 1 or 2 a.m. in France, UTC's would be the day before.
+  const from = toIsoDate(since);
   const byClient = new Map<number, { name: string; revenue: number }>();
   for (const invoice of invoices) {
     if (invoice.status === 'DRAFT' || !invoice.issueDate || invoice.issueDate <= from) {
