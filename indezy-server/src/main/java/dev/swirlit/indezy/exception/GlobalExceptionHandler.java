@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -162,6 +163,13 @@ public class GlobalExceptionHandler {
         log.warn("Data integrity violation: {}", ExceptionLogDetails.describe(ex));
         return buildResponse(HttpStatus.CONFLICT, "Conflict",
             "The operation conflicts with existing data (missing or still-referenced record)");
+    }
+
+    /** Another request changed the same record meanwhile (two tabs saving it at once): the later one is told to read it again. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentChange(OptimisticLockingFailureException ex) {
+        log.warn("Concurrent change refused: {}", ex.getClass().getSimpleName());
+        return buildResponse(HttpStatus.CONFLICT, "Conflict", "This record changed meanwhile: reload it and try again");
     }
 
     @ExceptionHandler(FeatureDisabledException.class)

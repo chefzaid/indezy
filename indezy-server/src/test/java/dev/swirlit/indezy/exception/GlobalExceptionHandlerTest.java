@@ -231,6 +231,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void concurrentChange_ShouldAnswer409AskingToReloadAndLogAtWarn(CapturedOutput output) {
+        ResponseEntity<ErrorResponse> response = handler.handleConcurrentChange(
+            new org.springframework.orm.ObjectOptimisticLockingFailureException(Object.class, 7L));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().getMessage()).isEqualTo("This record changed meanwhile: reload it and try again");
+        assertThat(output).contains("WARN").contains("Concurrent change refused: ObjectOptimisticLockingFailureException").doesNotContain("ERROR");
+    }
+
+    @Test
     void unexpectedError_ShouldStayAtErrorWithStackTrace(CapturedOutput output) {
         ResponseEntity<ErrorResponse> response = handler.handleGenericException(new IllegalStateException("Mapper failed"));
 
