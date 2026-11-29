@@ -47,6 +47,18 @@ final class RecentAttempts {
         }
     }
 
+    /** Whether {@code allowed} attempts were already made within the window before {@code now}, without counting one. */
+    boolean full(String key, Instant now) {
+        Deque<Instant> times = byKey.get(key == null ? "" : key);
+        if (times == null) {
+            return false;
+        }
+        Instant since = now.minus(window);
+        synchronized (times) {
+            return times.stream().filter(time -> !time.isBefore(since)).count() >= allowed;
+        }
+    }
+
     int size() {
         return byKey.size();
     }

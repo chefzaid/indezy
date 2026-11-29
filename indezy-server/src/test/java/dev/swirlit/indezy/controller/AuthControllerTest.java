@@ -54,6 +54,9 @@ class AuthControllerTest {
     @org.mockito.Spy
     private dev.swirlit.indezy.service.AccountRequestLimiter limiter = new dev.swirlit.indezy.service.AccountRequestLimiter();
 
+    @org.mockito.Spy
+    private dev.swirlit.indezy.service.FailedLoginLimiter failedLogins = new dev.swirlit.indezy.service.FailedLoginLimiter(30);
+
     @InjectMocks
     private AuthController authController;
 
@@ -75,7 +78,7 @@ class AuthControllerTest {
         when(authService.login(any(LoginRequest.class))).thenReturn(loginResponse);
 
         // When
-        ResponseEntity<LoginResponse> response = authController.login(loginRequest);
+        ResponseEntity<LoginResponse> response = authController.login(loginRequest, new org.springframework.mock.web.MockHttpServletRequest());
 
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -94,7 +97,7 @@ class AuthControllerTest {
         when(authService.login(any(LoginRequest.class))).thenThrow(new ResourceNotFoundException("Invalid email or password"));
 
         // When
-        ResponseEntity<LoginResponse> response = authController.login(loginRequest("wrongpassword"));
+        ResponseEntity<LoginResponse> response = authController.login(loginRequest("wrongpassword"), new org.springframework.mock.web.MockHttpServletRequest());
 
         // Then the failure is recorded for brute-force tracking and logged as a client error.
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
@@ -105,10 +108,30 @@ class AuthControllerTest {
     }
 
     @Test
+    void login_FromAnAddressThatFailedThirtyTimesInTheHour_ShouldBeRefusedWhateverTheEmail() {
+        when(authService.login(any(LoginRequest.class))).thenThrow(new ResourceNotFoundException("Invalid email or password"));
+        org.springframework.mock.web.MockHttpServletRequest from = new org.springframework.mock.web.MockHttpServletRequest();
+        from.setRemoteAddr("203.0.113.9");
+        for (int attempt = 0; attempt < 30; attempt++) {
+            LoginRequest guess = loginRequest("guess" + attempt);
+            guess.setEmail("user" + attempt + "@example.com");
+            assertThat(authController.login(guess, from).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+        org.mockito.Mockito.clearInvocations(authService);
+
+        assertThat(authController.login(loginRequest("password123"), from).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        verify(authService, never()).login(any(LoginRequest.class));
+        // Another address goes on.
+        org.springframework.mock.web.MockHttpServletRequest other = new org.springframework.mock.web.MockHttpServletRequest();
+        other.setRemoteAddr("198.51.100.4");
+        assertThat(authController.login(loginRequest("password123"), other).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     void login_WhenTwoFactorCodeIsMissing_ShouldChallengeWithoutCountingAFailure(CapturedOutput output) {
         when(authService.login(any(LoginRequest.class))).thenThrow(new TwoFactorRequiredException());
 
-        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"));
+        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"), new org.springframework.mock.web.MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getBody().getTwoFactorRequired()).isTrue();
@@ -123,7 +146,7 @@ class AuthControllerTest {
         when(loginAttemptService.isBlocked(EMAIL)).thenReturn(true);
 
         // When
-        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"));
+        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"), new org.springframework.mock.web.MockHttpServletRequest());
 
         // Then authentication is never attempted, a 429 is returned and the lockout is logged without the email.
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
@@ -136,7 +159,7 @@ class AuthControllerTest {
     void login_WhenAnUnexpectedErrorOccurs_ShouldStillCountTheFailureAndLogItAtErrorWithoutTheEmail(CapturedOutput output) {
         when(authService.login(any(LoginRequest.class))).thenThrow(new IllegalStateException("Database unavailable"));
 
-        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"));
+        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"), new org.springframework.mock.web.MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(loginAttemptService).loginFailed(EMAIL);
@@ -149,7 +172,7 @@ class AuthControllerTest {
     void login_WhenAConcurrentRequestCreatesTheProfile_ShouldLogTheConstraintAtWarnWithoutTheDatabaseMessage(CapturedOutput output) {
         when(authService.login(any(LoginRequest.class))).thenThrow(new DataIntegrityViolationException(DUPLICATE_KEY_MESSAGE));
 
-        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"));
+        ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"), new org.springframework.mock.web.MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(loginAttemptService).loginFailed(EMAIL);
@@ -332,7 +355,7 @@ class AuthControllerTest {
         request.setEmail("held@example.com");
         request.setPassword("Password123!");
         when(authService.login(request)).thenThrow(new dev.swirlit.indezy.exception.AccountOnHoldException(java.time.LocalDate.of(2026, 12, 17)));
-        ResponseEntity<LoginResponse> response = authController.login(request);
+        ResponseEntity<LoginResponse> response = authController.login(request, new org.springframework.mock.web.MockHttpServletRequest());
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().getAccountOnHold()).isTrue();
         assertThat(response.getBody().getPurgeOn()).isEqualTo(java.time.LocalDate.of(2026, 12, 17));

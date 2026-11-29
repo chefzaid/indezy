@@ -46,11 +46,17 @@ public class AuthController {
     private final LoginAttemptService loginAttemptService;
     private final AccountEmailService accountEmails;
     private final AccountRequestLimiter limiter;
+    private final dev.swirlit.indezy.service.FailedLoginLimiter failedLogins;
 
     @PostMapping("/login")
     @Operation(summary = "User login", description = "Authenticate user and return JWT token")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         log.debug("POST /auth/login - Login attempt");
+        String address = ClientAddress.of(http);
+        if (failedLogins.blocked(address)) {
+            log.warn("Login blocked: too many failed sign-ins from one address");
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         if (loginAttemptService.isBlocked(request.getEmail())) {
             log.warn("Login blocked after too many failed attempts");
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
@@ -77,10 +83,12 @@ public class AuthController {
         } catch (ResourceNotFoundException e) {
             // AuthService reports an unknown email, a wrong password and a wrong two-factor code alike.
             loginAttemptService.loginFailed(request.getEmail());
+            failedLogins.failed(address);
             log.warn("Login rejected: invalid credentials");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         } catch (RuntimeException e) {
             loginAttemptService.loginFailed(request.getEmail());
+            failedLogins.failed(address);
             logFailure("Login", e);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

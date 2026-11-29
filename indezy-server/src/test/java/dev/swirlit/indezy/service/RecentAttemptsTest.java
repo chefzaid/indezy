@@ -36,4 +36,19 @@ class RecentAttemptsTest {
         // The four idle for an hour are gone; the recent one and the new one stay.
         assertThat(attempts.size()).isEqualTo(2);
     }
+
+    @Test
+    void saysWhenAKeyIsFullWithoutCountingAnAttempt() {
+        RecentAttempts attempts = new RecentAttempts(2, java.time.Duration.ofHours(1), 10);
+        java.time.Instant at = java.time.Instant.parse("2026-11-29T10:00:00Z");
+        assertThat(attempts.full("a", at)).isFalse();
+        attempts.tryAcquire("a", at);
+        assertThat(attempts.full("a", at)).isFalse();
+        attempts.tryAcquire("a", at.plusSeconds(60));
+        assertThat(attempts.full("a", at.plusSeconds(120))).isTrue();
+        assertThat(attempts.full("a", at.plusSeconds(120))).isTrue();
+        // Once the first leaves the hour, one more may go.
+        assertThat(attempts.full("a", at.plus(java.time.Duration.ofHours(1)).plusSeconds(1))).isFalse();
+        assertThat(attempts.full("b", at)).isFalse();
+    }
 }
