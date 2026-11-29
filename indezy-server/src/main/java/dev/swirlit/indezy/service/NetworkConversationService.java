@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkMessageDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.model.enums.NetworkMessageRequestStatus;
@@ -56,8 +57,10 @@ public class NetworkConversationService {
 
     /**
      * The conversation with the member holding the handle: the one already open, or a new one when either follows the
-     * other, else a message request when the member takes them; refused (409) with the reason otherwise.
+     * other, else a message request when the member takes them; refused (409) with the reason otherwise. Opened at the same
+     * moment by another of the reader's requests (a double click), it is tried once more and lands on the one opened.
      */
+    @RetriedOnRace
     @Transactional
     public NetworkMessageDtos.Conversation open(Long userId, String handle) {
         NetworkMember viewer = network.requireMember(userId);

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.NetworkFollow;
@@ -58,6 +59,7 @@ public class NetworkFollowRequestService {
     }
 
     /** Approves a member's request, who then follows and is told, or declines it, untold; answers the requests left. */
+    @RetriedOnRace
     @Transactional
     public List<NetworkDtos.MemberCard> answer(Long userId, String handle, boolean approve) {
         network.requireMember(userId);

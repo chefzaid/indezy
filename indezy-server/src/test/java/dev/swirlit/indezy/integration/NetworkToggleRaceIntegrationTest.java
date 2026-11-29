@@ -3,7 +3,11 @@ package dev.swirlit.indezy.integration;
 import dev.swirlit.indezy.model.enums.FeatureFlag;
 import dev.swirlit.indezy.model.enums.NetworkRestrictionKind;
 import dev.swirlit.indezy.repository.NetworkBookmarkRepository;
+import dev.swirlit.indezy.model.NetworkFollowRequest;
 import dev.swirlit.indezy.repository.NetworkCommentLikeRepository;
+import dev.swirlit.indezy.repository.NetworkConversationRepository;
+import dev.swirlit.indezy.repository.NetworkFollowRequestRepository;
+import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkFollowRepository;
 import dev.swirlit.indezy.repository.NetworkIdeaVoteRepository;
 import dev.swirlit.indezy.repository.NetworkLikeRepository;
@@ -30,13 +34,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 
 /**
- * The network's toggles (a like, a saved post, a follow, a mute, a followed tag, a post set aside, a vote for an idea)
- * turned on twice at the same moment (a double click, two tabs): the second, tried once more, finds the row the first
- * created and keeps it once, rather than answering 409.
+ * The network's toggles (a like, a saved post, a follow, a mute, a followed tag, a post set aside, a vote for an idea, a
+ * conversation opened, a follow request approved) turned on twice at the same moment (a double click, two tabs): the
+ * second, tried once more, finds the row the first created and keeps it once, rather than answering 409.
  */
 @MockitoSpyBean(types = {NetworkLikeRepository.class, NetworkBookmarkRepository.class, NetworkCommentLikeRepository.class,
     NetworkFollowRepository.class, NetworkRestrictionRepository.class, NetworkTagFollowRepository.class, NetworkPostDismissalRepository.class,
-    NetworkIdeaVoteRepository.class})
+    NetworkIdeaVoteRepository.class, NetworkConversationRepository.class})
 class NetworkToggleRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static final Map<String, Object> ALL_SHOWN = Map.of("photo", true, "headline", true, "stack", true, "location", true,
@@ -69,14 +73,24 @@ class NetworkToggleRaceIntegrationTest extends TwoAccountsIntegrationTest {
     @Autowired
     private NetworkIdeaVoteRepository ideaVotes;
 
+    @Autowired
+    private NetworkConversationRepository conversations;
+
+    @Autowired
+    private NetworkFollowRequestRepository followRequests;
+
+    @Autowired
+    private NetworkMemberRepository members;
+
     private String aliceHandle;
+    private String bobHandle;
     private Object post;
 
     @BeforeEach
     void joinTheNetworkAndPost() {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);
         aliceHandle = join(alice);
-        join(bob);
+        bobHandle = join(bob);
         post = call(alice, HttpMethod.POST, "/network/posts", Map.of("text", "Qui passe à Devoxx ?"), Map.class).getBody().get("id");
     }
 
@@ -182,5 +196,37 @@ class NetworkToggleRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(voted.getBody()).containsEntry("voted", true);
         assertThat(ideaVotes.findByIdeaId(((Number) idea).longValue())).filteredOn(vote -> !vote.getUserId().equals(alice.freelanceId()))
             .hasSizeLessThanOrEqualTo(1);
+    }
+
+    @Test
+    void opensAConversationOnce() {
+        call(bob, HttpMethod.PUT, "/network/members/" + aliceHandle + "/follow", null, Map.class);
+        Object opened = call(bob, HttpMethod.POST, "/network/conversations", Map.of("handle", aliceHandle), Map.class).getBody().get("id");
+        racedOnce(conversations).findByPairKey(any());
+
+        ResponseEntity<Map> again = call(bob, HttpMethod.POST, "/network/conversations", Map.of("handle", aliceHandle), Map.class);
+
+        assertThat(again.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(again.getBody()).containsEntry("id", opened);
+    }
+
+    @Test
+    void approvesAFollowRequestOnce() {
+        // Bob follows Alice, who turns private; a request of his, still waiting, is approved as another approval lands.
+        call(bob, HttpMethod.PUT, "/network/members/" + aliceHandle + "/follow", null, Map.class);
+        call(alice, HttpMethod.PUT, "/network/membership/private?private=true", null, Map.class);
+        NetworkFollowRequest request = new NetworkFollowRequest();
+        Long bobId = members.findByHandle(bobHandle).orElseThrow().getUserId();
+        Long aliceId = members.findByHandle(aliceHandle).orElseThrow().getUserId();
+        request.setRequesterId(bobId);
+        request.setMemberId(aliceId);
+        followRequests.save(request);
+        racedOnce(follows).findByFollowerIdAndFollowedId(any(), any());
+
+        ResponseEntity<List> approved = call(alice, HttpMethod.PUT, "/network/follow-requests/" + bobHandle, null, List.class);
+
+        assertThat(approved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(approved.getBody()).isEmpty();
+        assertThat(follows.findByFollowerId(bobId)).singleElement().satisfies(follow -> assertThat(follow.getFollowedId()).isEqualTo(aliceId));
     }
 }
