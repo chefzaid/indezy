@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Des contacts importés depuis Google, Outlook ou Excel
+
+**Importer des contacts** lit désormais les fichiers CSV exportés par Google Contacts et Outlook, e-mails et téléphones compris, et ceux qu'Excel enregistre en français, séparés par des points-virgules, avec des en-têtes en français (Prénom, Nom, Courriel, Téléphone). Voir [Clients, ESN et contacts](/help/clients-contacts).
+
 ### Votre photo sur un profil CV
 
 Cochez **Afficher ma photo** sur un profil CV pour placer la photo de votre profil en haut de son dossier nominatif, en PDF comme en Word ; le dossier anonymisé ne la montre jamais. Voir [Documents](/help/documents).

@@ -63,6 +63,48 @@ class ContactImportServiceTest {
         assertThat(parsed.get(1).lastName()).isEqualTo("Smith, Jr.");
     }
 
+    private static List<String> row(ContactImportService.ParsedContact contact) {
+        return java.util.Arrays.asList(contact.firstName(), contact.lastName(), contact.email(), contact.phone());
+    }
+
+    @Test
+    void readsAGoogleContactsExportTheValueColumnsRatherThanTheirLabels() {
+        String csv = """
+            First Name,Middle Name,Last Name,E-mail 1 - Label,E-mail 1 - Value,Phone 1 - Label,Phone 1 - Value
+            Léa,,Martin,* Work,lea@acme.fr,Mobile,+33 6 11 22 33 44
+            """;
+
+        assertThat(contactImportService.parse(csv)).singleElement().extracting(ContactImportServiceTest::row)
+            .isEqualTo(List.of("Léa", "Martin", "lea@acme.fr", "+33 6 11 22 33 44"));
+    }
+
+    @Test
+    void readsAnOutlookExportItsEmailHeaderHyphenated() {
+        String csv = """
+            First Name,Last Name,E-mail Address,Mobile Phone
+            Paul,Durand,paul@banque.fr,06 12 34 56 78
+            """;
+
+        assertThat(contactImportService.parse(csv)).singleElement().extracting(ContactImportServiceTest::row)
+            .isEqualTo(List.of("Paul", "Durand", "paul@banque.fr", "06 12 34 56 78"));
+    }
+
+    @Test
+    void readsAFrenchExcelExportSeparatedBySemicolonsWithFrenchHeaders() {
+        String csv = "\uFEFFPrénom;Nom;Courriel;Téléphone\n\"Inès\";\"Bernard; RH\";ines@esn.fr;01 23 45 67 89\nJean;;jean@esn.fr;\n";
+
+        assertThat(contactImportService.parse(csv)).extracting(ContactImportServiceTest::row).containsExactly(
+            List.of("Inès", "Bernard; RH", "ines@esn.fr", "01 23 45 67 89"), java.util.Arrays.asList("Jean", null, "jean@esn.fr", ""));
+    }
+
+    @Test
+    void splitsAWholeNameColumnWhenNoFirstNameIsGiven() {
+        String csv = "Name\tEmail Address\nMarie Curie\tmarie@lab.fr\n";
+
+        assertThat(contactImportService.parse(csv)).singleElement().extracting(ContactImportServiceTest::row)
+            .isEqualTo(List.of("Marie", "Curie", "marie@lab.fr", ""));
+    }
+
     @Test
     void parseReadsVcardEntries() {
         String vcard = """

@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Contacts imported from Google, Outlook or Excel
+
+**Import contacts** now reads the CSV files Google Contacts and Outlook export, emails and phone numbers included, and those Excel saves in French, separated by semicolons, with French headers (Prénom, Nom, Courriel, Téléphone). See [Clients, ESNs and contacts](/help/clients-contacts).
+
 ### Your photo on a CV profile
 
 Tick **Show my photo** on a CV profile to put your profile's photo at the top of its named dossier, in the PDF and the Word document; the anonymized dossier never shows it. See [Documents](/help/documents).

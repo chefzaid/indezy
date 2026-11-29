@@ -927,7 +927,7 @@
     "import": {
       "title": "Import contacts",
       "action": "Import",
-      "hint": "Paste a CSV (e.g. a LinkedIn export) or vCard content below.",
+      "hint": "Paste a CSV (a LinkedIn, Google Contacts or Outlook export, or an Excel sheet) or vCard content below.",
       "label": "CSV or vCard content",
       "placeholder": "First Name,Last Name,Email,Phone\nJane,Doe,jane@example.com,+33 6 12 34 56 78",
       "result": "{{imported}} contact(s) imported, {{skipped}} skipped",

@@ -1295,8 +1295,9 @@ default) and an objective.
 A **client** is a final client or an intermediary such as an ESN, with its address, domain, notes, a 1 to 5 rating, a
 blacklist flag with its reason, its SIREN and VAT number for invoices, and its
 [activity report template](#monthly-activity-reports-cra). A client still linked to missions cannot be deleted; deleting
-one deletes its contacts. **Import contacts** on a client's page adds the contacts of pasted CSV (a LinkedIn export, for
-example) or vCard content, skipping emails the workspace already has.
+one deletes its contacts. **Import contacts** on a client's page adds the contacts of pasted CSV (a LinkedIn, Google Contacts or Outlook export, or
+a sheet Excel saved, separated by commas, semicolons or tabs, its headers in English or French, a label column skipped for
+its value) or vCard content, skipping emails the workspace already has.
 
 A **contact** belongs to one client and holds a name, email, phone, notes and the legal basis for keeping their
 details. The list shows each contact's last exchange; emptying a field in the form clears it.

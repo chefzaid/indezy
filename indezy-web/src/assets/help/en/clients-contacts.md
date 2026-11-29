@@ -48,7 +48,7 @@ A contact belongs to one client. It has a name, email, phone, position, notes an
 2. Pick their client and fill in their details.
 3. Save.
 
-To add several at once, open the client's page, click **Import contacts**, paste CSV content (a LinkedIn export, for example) or vCard content, then click **Import**. Emails your workspace already has are skipped.
+To add several at once, open the client's page, click **Import contacts**, paste CSV content (an export from LinkedIn, Google Contacts or Outlook, or a sheet Excel saved, separated by commas or semicolons, its headers in English or French) or vCard content, then click **Import**. Emails your workspace already has are skipped.
 
 ![The contacts list with their client and last exchange](/assets/help/screens/contacts-en.jpg)
 

@@ -12,9 +12,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Parses CSV or vCard payloads and imports the contained contacts under a given client,
@@ -24,6 +27,9 @@ import java.util.Locale;
 @RequiredArgsConstructor
 @Slf4j
 public class ContactImportService {
+
+    /** The headers naming the whole name. */
+    private static final Set<String> FULL_NAME = Set.of("name", "fullname", "displayname", "nomcomplet", "nometprenom", "prenometnom");
 
     private final ClientRepository clientRepository;
     private final ContactRepository contactRepository;
@@ -80,18 +86,25 @@ public class ContactImportService {
         if (headerIndex < 0) {
             return contacts;
         }
-        List<String> headers = parseCsvLine(lines[headerIndex]);
-        int firstNameCol = columnIndex(headers, "first");
-        int lastNameCol = columnIndex(headers, "last");
-        int nameCol = columnIndex(headers, "name");
-        int emailCol = columnIndex(headers, "email");
-        int phoneCol = anyColumnIndex(headers, "phone", "mobile", "tel");
+        char separator = separator(lines[headerIndex]);
+        List<String> headers = parseCsvLine(lines[headerIndex], separator).stream().map(ContactImportService::header).toList();
+        int firstNameCol = column(headers, h -> h.contains("first") || h.startsWith("prenom") || h.equals("givenname"));
+        int lastNameCol = column(headers, h -> h.contains("last") || h.equals("nom") || h.equals("nomdefamille") || h.equals("surname") ||
+            h.equals("familyname"));
+        int nameCol = column(headers, h -> FULL_NAME.contains(h));
+        if (nameCol < 0) {
+            nameCol = column(headers, h -> h.contains("name") && !h.contains("first") && !h.contains("last") && !h.contains("middle"));
+        }
+        // A value column, not the label naming its kind (Google's "E-mail 1 - Label" before "E-mail 1 - Value").
+        int emailCol = column(headers, h -> (h.contains("email") || h.contains("courriel") || h.equals("mail")) && !label(h));
+        int phoneCol = column(headers, h -> (h.contains("phone") || h.contains("mobile") || h.contains("portable") || h.startsWith("tel")) &&
+            !label(h));
 
         for (int i = headerIndex + 1; i < lines.length; i++) {
             if (lines[i].isBlank()) {
                 continue;
             }
-            List<String> fields = parseCsvLine(lines[i]);
+            List<String> fields = parseCsvLine(lines[i], separator);
             String firstName = at(fields, firstNameCol);
             String lastName = at(fields, lastNameCol);
             if (firstName.isBlank() && nameCol >= 0) {
@@ -105,6 +118,35 @@ public class ContactImportService {
             }
         }
         return contacts;
+    }
+
+    /** A header as compared: accents, case, spaces and punctuation aside ("E-mail Address" is {@code emailaddress}, "Prénom" {@code prenom}). */
+    private static String header(String raw) {
+        return Normalizer.normalize(raw, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private static boolean label(String header) {
+        return header.contains("label") || header.contains("type");
+    }
+
+    /** The separator the header line uses: a semicolon (Excel in French) or a tab when more common there than a comma. */
+    private static char separator(String headerLine) {
+        long commas = headerLine.chars().filter(c -> c == ',').count();
+        long semicolons = headerLine.chars().filter(c -> c == ';').count();
+        long tabs = headerLine.chars().filter(c -> c == '\t').count();
+        if (semicolons > commas && semicolons >= tabs) {
+            return ';';
+        }
+        return tabs > commas ? '\t' : ',';
+    }
+
+    private static int column(List<String> headers, Predicate<String> matches) {
+        for (int i = 0; i < headers.size(); i++) {
+            if (matches.test(headers.get(i))) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private List<ParsedContact> parseVcard(String content) {
@@ -144,7 +186,7 @@ public class ContactImportService {
     }
 
     /** Splits a CSV line into fields, honouring double-quoted values and escaped quotes. */
-    private List<String> parseCsvLine(String line) {
+    private List<String> parseCsvLine(String line, char separator) {
         List<String> fields = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inQuotes = false;
@@ -158,7 +200,7 @@ public class ContactImportService {
                 } else {
                     inQuotes = !inQuotes;
                 }
-            } else if (character == ',' && !inQuotes) {
+            } else if (character == separator && !inQuotes) {
                 fields.add(current.toString().trim());
                 current.setLength(0);
             } else {
@@ -180,25 +222,6 @@ public class ContactImportService {
         for (int i = 0; i < lines.length; i++) {
             if (!lines[i].isBlank()) {
                 return i;
-            }
-        }
-        return -1;
-    }
-
-    private int columnIndex(List<String> headers, String keyword) {
-        for (int i = 0; i < headers.size(); i++) {
-            if (headers.get(i).toLowerCase(Locale.ROOT).contains(keyword)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private int anyColumnIndex(List<String> headers, String... keywords) {
-        for (String keyword : keywords) {
-            int index = columnIndex(headers, keyword);
-            if (index >= 0) {
-                return index;
             }
         }
         return -1;
