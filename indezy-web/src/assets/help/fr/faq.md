@@ -72,7 +72,7 @@ Oui, en lecture. Un jeton d'API permet à un script, un tableur ou un service d'
 
 ## Et si je quitte un formulaire sans enregistrer ?
 
-En ajoutant ou en modifiant une opportunité, un client, un contact ou une source, Indezy demande avant de quitter ce que vous avez saisi sans l'enregistrer, que ce soit par un lien, le menu, **Annuler** ou le retour du navigateur : **Rester sur la page** le garde, **Quitter** le perd. En fermant ou en rechargeant l'onglet, le navigateur le demande aussi. Une fois enregistré, ou inchangé, le formulaire se quitte aussitôt.
+En ajoutant ou en modifiant une opportunité, un client, un contact ou une source, ou en changeant votre profil ou vos préférences, Indezy demande avant de quitter ce que vous avez saisi sans l'enregistrer, que ce soit par un lien, le menu, **Annuler** ou le retour du navigateur : **Rester sur la page** le garde, **Quitter** le perd. En fermant ou en rechargeant l'onglet, le navigateur le demande aussi. Une fois enregistré, ou inchangé, le formulaire se quitte aussitôt.
 
 ## Comment contacter le support ?
 

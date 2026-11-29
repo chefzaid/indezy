@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject, HostListener } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AbstractControlOptions, FormBuilder, FormGroup, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -43,6 +43,7 @@ import { AiSettingsComponent } from './ai-settings/ai-settings.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { DossierButtonComponent } from './dossier-button/dossier-button.component';
 import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 
 /** The tabs before **Network** (personal information to billing), the public page aside when it shows. */
 const PROFILE_TABS_BEFORE_NETWORK = 7;
@@ -61,7 +62,17 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./profile.component.scss']
 })
-export class ProfileComponent implements OnInit {
+export class ProfileComponent implements OnInit, LeavesUnsaved {
+  /** Whether leaving would lose what was typed in the profile or the preferences and not saved (each saved by its button). */
+  hasUnsavedChanges(): boolean {
+    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
+
   @ViewChild('passwordFormDirective') private passwordFormDirective?: FormGroupDirective;
   @ViewChild('career') private career?: ProfileCareerComponent;
   /** The retention periods offered for contacts, in years; 0 for never. */
@@ -359,6 +370,7 @@ export class ProfileComponent implements OnInit {
         next: (profile: UserProfile) => {
           this.userProfile = profile;
           this.isUpdating = false;
+          this.profileForm.markAsPristine();
           if (suggestionInputsChanged(before, profile)) {
             // What the offer feed's searches are suggested from changed: offer to see them.
             this.notificationService.successWithAction('profile.updateSuccessSuggestions', 'profile.seeSuggestions', 8000)
@@ -417,6 +429,7 @@ export class ProfileComponent implements OnInit {
       this.userManagementService.updateUserPreferences(preferences).subscribe({
         next: () => {
           this.isUpdating = false;
+          this.preferencesForm.markAsPristine();
           this.notificationService.success('profile.preferencesUpdated');
           this.themeService.apply(preferences.theme);
           const language = preferences.language;

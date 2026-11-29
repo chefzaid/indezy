@@ -32,5 +32,13 @@ for (const language of ['en', 'fr'] as const) {
     await page.locator('a[href="/dashboard"]').first().click();
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Leave' : 'Quitter', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+
+    // The profile too: what was typed in it and not saved.
+    await page.goto('/profile');
+    await page.locator('input[formControlName="city"]').first().fill('Nantes');
+    await page.locator('a[href="/dashboard"]').first().click();
+    await expect(page.getByRole('dialog')).toContainText(en ? 'Leave without saving?' : 'Quitter sans enregistrer ?');
+    await page.getByRole('dialog').getByRole('button', { name: en ? 'Stay on the page' : 'Rester sur la page' }).click();
+    await expect(page).toHaveURL(/\/profile/);
   });
 }

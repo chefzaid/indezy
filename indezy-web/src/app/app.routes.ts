@@ -4,6 +4,7 @@ import { authGuard } from './guards/auth.guard';
 import { projectLinkGuard } from './guards/project-link.guard';
 import { onboardingGuard } from './guards/onboarding.guard';
 import { adminGuard, featureGuard } from './guards/capability.guards';
+import { unsavedChangesGuard } from './shared/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -178,6 +179,7 @@ export const routes: Routes = [
   {
     path: 'profile',
     title: 'profile.title',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./components/profile/profile.component').then(m => m.ProfileComponent),
     canActivate: [authGuard]
   },

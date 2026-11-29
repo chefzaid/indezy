@@ -113,8 +113,12 @@ describe('ProfileComponent', () => {
       bed.users.updateUserProfile.and.returnValue(of({ ...profile, skills: ['Angular', 'Java'], phone: '0700000000' }));
       // The datepicker gives local midnight, whatever the time zone.
       component.profileForm.patchValue({ phone: '0700000000', birthDate: new Date(1990, 4, 12), availabilityDate: new Date(2026, 11, 1) });
+      component.profileForm.markAsDirty();
+      // Changed and not saved, leaving would lose it; saved, the page is left without a question.
+      expect(component.hasUnsavedChanges()).toBeTrue();
 
       component.onUpdateProfile();
+      expect(component.hasUnsavedChanges()).toBeFalse();
 
       expect(bed.users.updateUserProfile).toHaveBeenCalledWith(jasmine.objectContaining({
         phone: '0700000000', birthDate: '1990-05-12', availabilityDate: '2026-12-01'

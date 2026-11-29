@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### A question before losing what you typed
 
-Adding or editing an opportunity, a client, a contact or a source, Indezy now asks before you leave what you typed without saving it, by a link, the menu, **Cancel** or Back, and the browser asks when the tab closes. See [Questions](/help/faq).
+Adding or editing an opportunity, a client, a contact or a source, or changing your profile, Indezy now asks before you leave what you typed without saving it, by a link, the menu, **Cancel** or Back, and the browser asks when the tab closes. See [Questions](/help/faq).
 
 ### Skip to content
 

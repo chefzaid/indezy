@@ -72,7 +72,7 @@ Yes, to read from it. An API token lets a script, a spreadsheet or an automation
 
 ## What if I leave a form before saving?
 
-Adding or editing an opportunity, a client, a contact or a source, Indezy asks before you leave what you typed and did not save, whether by a link, the menu, **Cancel** or the browser's Back: **Stay on the page** keeps it, **Leave** loses it. Closing or reloading the tab, the browser asks too. Once saved, or unchanged, the form is left at once.
+Adding or editing an opportunity, a client, a contact or a source, or changing your profile or preferences, Indezy asks before you leave what you typed and did not save, whether by a link, the menu, **Cancel** or the browser's Back: **Stay on the page** keeps it, **Leave** loses it. Closing or reloading the tab, the browser asks too. Once saved, or unchanged, the form is left at once.
 
 ## How do I contact support?
 
