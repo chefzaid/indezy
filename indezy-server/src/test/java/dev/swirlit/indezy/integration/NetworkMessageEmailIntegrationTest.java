@@ -133,4 +133,20 @@ class NetworkMessageEmailIntegrationTest extends TwoAccountsIntegrationTest {
         flags.set(FeatureFlag.SOCIAL_NETWORK, false);
         assertThat(emails.send(now.plus(Duration.ofHours(30)))).isZero();
     }
+
+    @Test
+    void sendsNothingWithoutResendOrTheNetworkAndKnowsNoOverlongLink() throws Exception {
+        Instant later = Instant.now().plus(Duration.ofDays(1));
+        when(mailer.configured()).thenReturn(false);
+        assertThat(emails.send(later)).isZero();
+        when(mailer.configured()).thenReturn(true);
+        flags.set(FeatureFlag.SOCIAL_NETWORK, false);
+        try {
+            assertThat(emails.send(later)).isZero();
+        } finally {
+            flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        }
+        org.mockito.Mockito.verify(mailer, org.mockito.Mockito.never()).send(any());
+        assertThat(post("/public/network-messages/unsubscribe/" + "a".repeat(65), null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
 }
