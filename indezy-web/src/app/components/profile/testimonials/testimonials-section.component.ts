@@ -17,6 +17,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { TestimonialService } from '../../../services/testimonial/testimonial.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { mailtoLink } from '../../../shared/utils/email-template';
+import { trimmed, trimmedEmail } from '../../../shared/utils/trimmed-email';
 
 /** The choice of someone outside the contacts, who is then asked by their names and email. */
 const EXTERNAL = 'EXTERNAL';
@@ -58,7 +59,7 @@ export class TestimonialsSectionComponent implements OnInit {
     firstName: ['', [Validators.required, Validators.maxLength(60)]],
     lastName: ['', [Validators.required, Validators.maxLength(60)]],
     // An address the link can reach: a domain with its extension, as the server asks.
-    email: ['', [Validators.required, Validators.email, Validators.pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/), Validators.maxLength(254)]]
+    email: ['', [Validators.required, trimmedEmail, trimmed(Validators.pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)), Validators.maxLength(254)]]
   });
 
   testimonials: Testimonial[] = [];
