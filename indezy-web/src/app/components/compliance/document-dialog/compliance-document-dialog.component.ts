@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   COMPLIANCE_DOCUMENT_TYPES, COMPLIANCE_VALIDITY_MONTHS, ComplianceDetails, ComplianceDocument, ComplianceDocumentType
 } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface ComplianceDocumentDialogData {
   /** The document to change; none to store a new one, which needs its file. */
@@ -37,6 +38,12 @@ const MAX_BYTES = 50 * 1024 * 1024;
 export class ComplianceDocumentDialogComponent {
   readonly data = inject<ComplianceDocumentDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ComplianceDocumentDialogComponent, ComplianceDocumentDialogResult>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   readonly types = COMPLIANCE_DOCUMENT_TYPES;
 
   file: File | null = this.data.written?.file ?? null;

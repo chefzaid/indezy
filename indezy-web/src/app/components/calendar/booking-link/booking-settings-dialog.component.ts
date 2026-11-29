@@ -10,6 +10,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { BookingSettings, WEEKDAYS, Weekday } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** The booking link's settings: on or off, its title, a call's length and buffer, notice, how far ahead, and weekly hours. */
 @Component({
@@ -23,6 +24,12 @@ import { BookingSettings, WEEKDAYS, Weekday } from '../../../models';
 export class BookingSettingsDialogComponent {
   private readonly settings = inject<BookingSettings>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<BookingSettingsDialogComponent, BookingSettings>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   private readonly fb = inject(FormBuilder);
   readonly durations = [15, 30, 45, 60];
   readonly buffers = [0, 10, 15, 30];

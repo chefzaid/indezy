@@ -14,6 +14,7 @@ import { ClientService } from '../../services/client/client.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ClientDto } from '../../models/client.models';
 import { CreateProjectDto, ProjectStatus } from '../../models/project.models';
+import { askBeforeClosing } from '../../shared/guards/ask-before-closing';
 
 export interface KanbanQuickAddDialogData {
   status: ProjectStatus;
@@ -57,6 +58,8 @@ export class KanbanQuickAddDialogComponent implements OnInit {
       clientId: ['', Validators.required],
       dailyRate: ['', [Validators.required, Validators.min(1)]]
     });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.quickAddForm.dirty);
   }
 
   ngOnInit(): void {

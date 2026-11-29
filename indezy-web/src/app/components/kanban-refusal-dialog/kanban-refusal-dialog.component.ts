@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { LostReason, LOST_REASONS, PROJECT_STATUS_ICONS, ProjectStatus, Refusal } from '../../models/project.models';
+import { askBeforeClosing } from '../../shared/guards/ask-before-closing';
 
 export interface KanbanRefusalDialogData {
   role: string;
@@ -53,6 +54,8 @@ export class KanbanRefusalDialogComponent {
     this.refusalForm = this.fb.group({
       lostReason: [null as LostReason | null]
     });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.refusalForm.dirty);
   }
 
   onConfirm(): void {

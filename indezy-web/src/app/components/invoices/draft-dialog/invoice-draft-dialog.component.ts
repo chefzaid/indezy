@@ -13,6 +13,7 @@ import {
   CURRENCY_SYMBOLS, ClientDto, DocumentLanguage, INVOICE_CURRENCIES, Invoice, InvoiceCurrency, InvoiceDraft, InvoiceLine, ProjectDto, Quote,
   QuoteDraft
 } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface InvoiceDraftDialogData {
   clients: ClientDto[];
@@ -53,6 +54,12 @@ function nonZero(control: AbstractControl): ValidationErrors | null {
 export class InvoiceDraftDialogComponent implements OnInit {
   readonly data = inject<InvoiceDraftDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<InvoiceDraftDialogComponent, InvoiceDraft | QuoteDraft>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   private readonly fb = inject(FormBuilder);
   readonly languages: DocumentLanguage[] = ['FR', 'EN'];
   readonly currencies = INVOICE_CURRENCIES;

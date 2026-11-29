@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { FUNDING_STATUSES, FundingStatus, TRAINING_FUNDS, Training, TrainingDetails, TrainingFund } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 const AMOUNT = Validators.pattern(/^\d+([.,]\d{1,2})?$/);
 
@@ -25,6 +26,12 @@ export class TrainingDialogComponent {
   /** The training to change; none to record a new one. */
   readonly training = inject<Training | null>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<TrainingDialogComponent, TrainingDetails>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   readonly funds = TRAINING_FUNDS;
   readonly statuses = FUNDING_STATUSES;
 

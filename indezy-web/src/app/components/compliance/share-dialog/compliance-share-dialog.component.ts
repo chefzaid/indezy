@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { ComplianceDocument, CompliancePackRequest } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface ComplianceShareDialogData {
   documents: ComplianceDocument[];
@@ -26,6 +27,12 @@ export interface ComplianceShareDialogData {
 export class ComplianceShareDialogComponent {
   readonly data = inject<ComplianceShareDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ComplianceShareDialogComponent, CompliancePackRequest>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   readonly durations = [7, 14, 30];
 
   readonly selected = new Set(this.data.documents.filter(document => document.validity !== 'EXPIRED').map(document => document.id));

@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 import { Education, EducationDetails } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 const YEAR = [Validators.min(1950), Validators.max(2100), Validators.pattern(/^\d{4}$/)];
 
@@ -59,6 +60,12 @@ export class EducationDialogComponent {
   /** The school to change; none to add one. */
   readonly education = inject<Education | null>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<EducationDialogComponent, EducationDetails>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
 
   readonly form = inject(FormBuilder).group({
     school: [this.education?.school ?? '', [Validators.required, Validators.maxLength(200)]],

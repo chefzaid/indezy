@@ -2152,6 +2152,8 @@ Adding or editing an opportunity, a client, a contact or a source, or the profil
 button), leaving the form changed and not saved (a link, the
 menu, **Cancel**, the browser's Back) asks first: **Stay on the page** keeps what was typed, **Leave** loses it
 (`unsavedChangesGuard`); closing or reloading the tab, the browser asks too. Saved, or unchanged, the form is left at once.
+The dialogs holding a form (an invoice, a quote, an expense, a training, a document, a step, an email…) ask the same before
+a click beside them or `Escape` closes them with something typed (`askBeforeClosing`); untouched, they close at once.
 
 ## Offline Use
 

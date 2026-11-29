@@ -11,6 +11,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { PipelineTemplate, ProjectDto } from '../../../models';
 import { PipelineTemplateService } from '../../../services/pipeline-template/pipeline-template.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** The client or ESN a template can be kept for: the opportunity's own ones, or anyone. */
 interface ClientChoice {
@@ -49,6 +50,8 @@ export class TemplateSaveDialogComponent {
       name: [project.middlemanName ?? project.clientName ?? '', [Validators.required, Validators.maxLength(100)]],
       clientId: [this.choices[0]?.id ?? null]
     });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
   }
 
   save(): void {

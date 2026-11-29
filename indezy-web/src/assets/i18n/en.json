@@ -6190,6 +6190,7 @@
     "title": "Leave without saving?",
     "message": "What you typed in this form is not saved yet: leaving loses it.",
     "leave": "Leave",
-    "stay": "Stay on the page"
+    "stay": "Stay on the page",
+    "dialogMessage": "What you typed in this window is not saved yet: closing it loses it."
   }
 }

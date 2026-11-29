@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { fromIsoDate, toIsoDate } from '../../../shared/locale/app-locale';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface MissionEndDialogData {
   role: string;
@@ -83,6 +84,8 @@ export class MissionEndDialogComponent {
       // A reason of spaces only says nothing.
       reason: [data.written?.reason ?? '', [Validators.required, Validators.pattern(/\S/)]]
     });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
   }
 
   confirm(): void {

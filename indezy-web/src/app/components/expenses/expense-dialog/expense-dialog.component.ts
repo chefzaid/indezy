@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ProjectDto } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface ExpenseDialogData {
   projects: ProjectDto[];
@@ -28,6 +29,12 @@ export interface ExpenseDialogData {
 export class ExpenseDialogComponent implements OnInit {
   readonly data = inject<ExpenseDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ExpenseDialogComponent, ExpenseDraft>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   private readonly fb = inject(FormBuilder);
   readonly categories = EXPENSE_CATEGORIES;
 

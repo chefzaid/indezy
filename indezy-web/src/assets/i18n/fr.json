@@ -6190,6 +6190,7 @@
     "title": "Quitter sans enregistrer ?",
     "message": "Ce que vous avez saisi dans ce formulaire n'est pas encore enregistré : en partant, vous le perdez.",
     "leave": "Quitter",
-    "stay": "Rester sur la page"
+    "stay": "Rester sur la page",
+    "dialogMessage": "Ce que vous avez saisi dans cette fenêtre n'est pas encore enregistré : en la fermant, vous le perdez."
   }
 }

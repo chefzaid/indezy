@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { PurchaseOrder, PurchaseOrderAmendment, PurchaseOrderWrite } from '../../../../models';
+import { askBeforeClosing } from '../../../../shared/guards/ask-before-closing';
 
 export interface PurchaseOrderDialogData {
   /** The order to change. */
@@ -33,6 +34,12 @@ export interface PurchaseOrderDialogData {
 export class PurchaseOrderDialogComponent {
   readonly data = inject<PurchaseOrderDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<PurchaseOrderDialogComponent, PurchaseOrderWrite>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   private readonly fb = inject(FormBuilder);
 
   readonly isAmendment = !!this.data.amends;

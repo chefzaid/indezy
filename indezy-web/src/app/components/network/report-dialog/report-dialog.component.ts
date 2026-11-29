@@ -12,6 +12,7 @@ import { Observable } from 'rxjs';
 import { REPORT_REASONS, ReportReason, ReportTarget } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** What is reported: a post or a comment by id, a member by handle. */
 export interface ReportSubject {
@@ -31,6 +32,12 @@ export class ReportDialogComponent {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
   private readonly dialogRef = inject<MatDialogRef<ReportDialogComponent, boolean>>(MatDialogRef);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   readonly subject = inject<ReportSubject>(MAT_DIALOG_DATA);
   readonly reasons = REPORT_REASONS;
   readonly form = inject(FormBuilder).nonNullable.group({

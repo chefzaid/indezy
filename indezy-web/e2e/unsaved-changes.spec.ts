@@ -25,6 +25,7 @@ for (const language of ['en', 'fr'] as const) {
 
     // Staying keeps the page and what was typed.
     await dialog.getByRole('button', { name: en ? 'Stay on the page' : 'Rester sur la page' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/\/projects\/new$/);
     await expect(page.locator('input[formControlName="role"]')).toHaveValue('Architecte Kafka');
 
@@ -40,5 +41,35 @@ for (const language of ['en', 'fr'] as const) {
     await expect(page.getByRole('dialog')).toContainText(en ? 'Leave without saving?' : 'Quitter sans enregistrer ?');
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Stay on the page' : 'Rester sur la page' }).click();
     await expect(page).toHaveURL(/\/profile/);
+  });
+
+  test(`asks before a click beside a dialog loses what was typed in it, and closes an untouched one at once (${language})`, async ({ page }) => {
+    const en = language === 'en';
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.goto('/expenses');
+    const expense = page.locator('mat-dialog-container').filter({ has: page.locator('[data-expense-label]') });
+
+    // Untouched, Escape closes it at once.
+    await page.locator('[data-new-expense]').click();
+    await settleDialog(page);
+    await page.keyboard.press('Escape');
+    await expect(expense).toHaveCount(0);
+
+    // Typed in, a click beside it asks first; staying keeps what was typed.
+    await page.locator('[data-new-expense]').click();
+    await settleDialog(page);
+    await page.locator('[data-expense-label]').fill('Train Paris-Lyon');
+    await page.locator('.cdk-overlay-backdrop').first().click({ position: { x: 5, y: 5 } });
+    const question = page.getByRole('dialog').filter({ hasText: en ? 'Leave without saving?' : 'Quitter sans enregistrer ?' });
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: en ? 'Stay on the page' : 'Rester sur la page' }).click();
+    await expect(page.locator('[data-expense-label]')).toHaveValue('Train Paris-Lyon');
+
+    await expect(question).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: en ? 'Leave' : 'Quitter', exact: true }).click();
+    await expect(expense).toHaveCount(0);
   });
 }

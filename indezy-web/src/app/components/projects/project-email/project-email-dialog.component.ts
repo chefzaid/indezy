@@ -23,6 +23,7 @@ import { EmailTemplateService } from '../../../services/email-template/email-tem
 import { NotificationService } from '../../../services/notification/notification.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { EMAIL_VARIABLES, EmailValues, fillTemplate, mailtoLink } from '../../../shared/utils/email-template';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** The templates always offered, in the interface language (translation keys under emails.builtIn). */
 export const BUILT_IN_EMAILS = ['followUp', 'rateProposal', 'availability', 'rateReview'];
@@ -91,6 +92,8 @@ export class ProjectEmailDialogComponent implements OnInit {
   ) {
     this.form = fb.group({ template: [project.draft ? DRAFT : BUILT_IN_EMAILS.includes(project.emailTemplate ?? '') ? project.emailTemplate : BUILT_IN_EMAILS[0]],
       recipient: [null], subject: [''], body: [''], track: [false], copy: [true] });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
   }
 
   ngOnInit(): void {

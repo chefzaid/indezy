@@ -17,6 +17,7 @@ import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { mailtoLink } from '../../utils/email-template';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 
 /** An email to one of a client's contacts, written by its caller for the contact chosen. */
 export interface ClientEmailDialogData {
@@ -87,6 +88,12 @@ export interface ClientEmailDialogData {
 export class ClientEmailDialogComponent implements OnInit {
   readonly data = inject<ClientEmailDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ClientEmailDialogComponent>, { optional: true });
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
   private readonly contactService = inject(ContactService);
   private readonly users = inject(UserManagementService);
   private readonly notifications = inject(NotificationService);

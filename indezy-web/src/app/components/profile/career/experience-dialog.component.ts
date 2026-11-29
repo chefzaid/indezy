@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 import { Experience, ExperienceDetails } from '../../../models';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** "2019-06" of a date, for a month field; empty without one. */
 const month = (date: string | null | undefined): string => date ? date.slice(0, 7) : '';
@@ -70,6 +71,12 @@ export class ExperienceDialogComponent {
   /** The position to change; none to add one. */
   readonly experience = inject<Experience | null>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ExperienceDialogComponent, ExperienceDetails>);
+
+  constructor() {
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+  }
+
 
   readonly form = inject(FormBuilder).nonNullable.group({
     title: [this.experience?.title ?? '', [Validators.required, Validators.maxLength(200)]],

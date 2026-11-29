@@ -394,6 +394,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/directives/enter-opens.directive',
   'shared/directives/in-view.directive',
   'shared/directives/swipe-reply.directive',
+  'shared/guards/ask-before-closing',
   'shared/guards/unsaved-changes.guard',
   'shared/i18n/translated-paginator-intl',
   'shared/locale/app-locale',

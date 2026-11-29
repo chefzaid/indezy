@@ -12,6 +12,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { TranslateModule } from '@ngx-translate/core';
 import { APPLICATION_CHANNELS, ApplicationChannel, Offer, OfferApplicationRequest } from '../../../models/offer.models';
 import { toIsoDate } from '../../../shared/locale/app-locale';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface OfferApplyDialogData {
   offer: Offer;
@@ -57,6 +58,8 @@ export class OfferApplyDialogComponent {
         days.disable();
       }
     });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty);
   }
 
   /** The day the follow-up is planned on, as the server plans it: tomorrow at the earliest. */

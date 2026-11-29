@@ -12,6 +12,7 @@ import { SeasonService } from '../../../services/season/season.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { Season } from '../../../models/season.models';
 import { fromIsoDate, toIsoDate } from '../../../shared/locale/app-locale';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface SeasonDialogData {
   freelanceId: number;
@@ -83,6 +84,8 @@ export class SeasonDialogComponent {
         [Validators.min(1), Validators.max(2147483647), Validators.pattern('^[0-9]+$')]],
       objective: [season?.objective ?? '']
     }, { validators: endAfterStartValidator });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.seasonForm.dirty);
   }
 
   onSubmit(): void {

@@ -15,6 +15,7 @@ import { InterviewStepService } from '../../../services/interview-step/interview
 import { NotificationService } from '../../../services/notification/notification.service';
 import { InterviewStepDto, STEP_STATUS_COLORS, StepChecklistItem, StepStatus } from '../../../models';
 import { toIsoDate } from '../../../shared/locale/app-locale';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface InterviewStepDialogData {
   projectId: number;
@@ -98,6 +99,8 @@ export class InterviewStepDialogComponent {
         this.stepForm.get('status')?.setValue(StepStatus.PLANNED);
       }
     });
+    // A click beside the window or Escape asks before losing what was typed.
+    askBeforeClosing(this.dialogRef, () => this.stepForm.dirty);
   }
 
   onSubmit(): void {
