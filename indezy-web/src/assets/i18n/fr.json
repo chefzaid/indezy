@@ -6095,6 +6095,7 @@
     "twelveMonths": "12 mois",
     "row": "{{sent}} envoyés · {{rate}} % de réponses · {{opportunities}} opportunités · {{interviews}} entretiens · {{won}} gagnées",
     "few": "Envoyé {{sent}} fois : trop peu pour comparer",
+    "wonRate": " · gagnées à {{rate}} €/j en moyenne",
     "hint": "Les profils de CV joints à vos e-mails envoyés depuis Indezy, et ce qui en est sorti."
   },
   "billingTemplates": {

@@ -7,7 +7,7 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
 import { CvResultsComponent } from './cv-results.component';
 
 const result = (profileId: number, enough: boolean): CvResult => ({ profileId, name: 'Profile ' + profileId, sent: enough ? 8 : 2, contacts: enough ? 8 : 2,
-  answered: enough ? 3 : 1, opportunities: 2, interviews: 1, won: 1, enough });
+  answered: enough ? 3 : 1, opportunities: 2, interviews: 1, won: 1, wonRate: enough ? 650 : null, enough });
 
 describe('CvResultsComponent', () => {
   function create(results: (months: number) => CvResult[] | null) {
@@ -33,6 +33,8 @@ describe('CvResultsComponent', () => {
     expect(element().querySelectorAll('[data-cv-result]').length).toBe(2);
     expect(element().querySelector('[data-cv-result="1"]')?.textContent).toContain('cvResults.row');
     expect(element().querySelector('[data-cv-result="2"]')?.textContent).toContain('cvResults.few');
+    // The rate the missions were won at, when there is one.
+    expect(element().querySelector('[data-cv-result="1"] [data-cv-result-rate]')?.textContent).toContain('cvResults.wonRate');
     expect(component.rate(result(1, true))).toBe(38);
     expect(component.rate({ ...result(1, true), contacts: 0 })).toBe(0);
     component.months = 12;

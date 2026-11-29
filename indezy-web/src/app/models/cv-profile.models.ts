@@ -131,6 +131,8 @@ export interface CvResult {
   opportunities: number;
   interviews: number;
   won: number;
+  /** The average daily rate of the missions won, none without any won at a known rate. */
+  wonRate?: number | null;
   /** Sent often enough for its rate to mean something. */
   enough: boolean;
 }

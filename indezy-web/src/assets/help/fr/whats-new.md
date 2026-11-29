@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Le TJM que chaque CV décroche
+
+**Quel CV marche le mieux** donne désormais, pour chaque profil de CV, le TJM moyen des missions gagnées après ses e-mails, à côté du nombre de contacts qui ont répondu. Voir [Tableau de bord](/help/dashboard).
+
 ### Des contacts importés depuis Google, Outlook ou Excel
 
 **Importer des contacts** lit désormais les fichiers CSV exportés par Google Contacts et Outlook, e-mails et téléphones compris, et ceux qu'Excel enregistre en français, séparés par des points-virgules, avec des en-têtes en français (Prénom, Nom, Courriel, Téléphone), et les vCards qu'exporte Contacts d'Apple. Voir [Clients, ESN et contacts](/help/clients-contacts).

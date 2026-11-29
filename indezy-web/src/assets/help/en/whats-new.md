@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### The rate each CV wins at
+
+**Which CV works best** now gives, for each CV profile, the average daily rate of the missions won after its emails, beside how many contacts answered. See [Dashboard](/help/dashboard).
+
 ### Contacts imported from Google, Outlook or Excel
 
 **Import contacts** now reads the CSV files Google Contacts and Outlook export, emails and phone numbers included, and those Excel saves in French, separated by semicolons, with French headers (Prénom, Nom, Courriel, Téléphone), and the vCards Apple Contacts exports. See [Clients, ESNs and contacts](/help/clients-contacts).

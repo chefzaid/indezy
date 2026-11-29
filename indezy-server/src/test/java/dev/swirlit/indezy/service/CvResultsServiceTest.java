@@ -79,19 +79,28 @@ class CvResultsServiceTest {
         won.setMiddleman(esn);
         won.setStatus(ProjectStatus.WON);
         won.setCreatedAt(LocalDateTime.of(2026, 11, 20, 10, 0));
+        won.setDailyRate(600);
+        Project wonToo = new Project();
+        wonToo.setClient(esn);
+        wonToo.setStatus(ProjectStatus.WON);
+        wonToo.setCreatedAt(LocalDateTime.of(2026, 11, 21, 10, 0));
+        wonToo.setDailyRate(701);
         Project before = new Project();
         before.setClient(esn);
         before.setCreatedAt(LocalDateTime.of(2026, 11, 1, 10, 0));
         Project undated = new Project();
-        when(projects.findByFreelanceId(any())).thenReturn(List.of(won, before, undated));
+        when(projects.findByFreelanceId(any())).thenReturn(List.of(won, wonToo, before, undated));
 
         List<CvResultsService.Result> results = service.results(1L, 6);
         assertThat(results).extracting(CvResultsService.Result::name).containsExactly("Front", "Backend", "Data");
         assertThat(results.get(0)).extracting(CvResultsService.Result::answered, CvResultsService.Result::enough).containsExactly(2, true);
         assertThat(results.get(0).replyRate()).isEqualTo(0.4);
-        assertThat(results.get(1)).extracting(CvResultsService.Result::opportunities, CvResultsService.Result::won).containsExactly(1, 1);
+        // The missions won since, at 650.5 a day on average, rounded.
+        assertThat(results.get(1)).extracting(CvResultsService.Result::opportunities, CvResultsService.Result::won, CvResultsService.Result::wonRate)
+            .containsExactly(2, 2, 651);
+        assertThat(results.get(0).wonRate()).isNull();
         assertThat(results.get(2).enough()).isFalse();
-        assertThat(new CvResultsService.Result(1L, "x", 0, 0, 0, 0, 0, 0, false).replyRate()).isZero();
+        assertThat(new CvResultsService.Result(1L, "x", 0, 0, 0, 0, 0, 0, null, false).replyRate()).isZero();
     }
 
     @Test

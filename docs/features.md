@@ -351,7 +351,8 @@ last) and says in `X-Preview-Pages` how many there are, a note telling when the 
 profile went out, a card listing over the last 6 or 12 months (`GET /api/users/cv-profiles/results?months`, 1 to 24, 6 by
 default; over 12 at first when nothing went in the last 6) each profile's emails, the share of the contacts written to
 who answered (marked replied, or wrote on or after the email's day, as for the campaigns), the opportunities opened with
-their companies after the email went, the calls booked on them and the missions won; the profiles sent at least 5 times
+their companies after the email went, the calls booked on them and the missions won, with the average daily rate they
+were won at (`wonRate`, none without a rate); the profiles sent at least 5 times
 come first, by reply rate, the others said too few to compare yet; a deleted profile is left out.
 
 **CV versions**: in the review of an opportunity's **Tailored dossier (AI)**, **Keep as a version**

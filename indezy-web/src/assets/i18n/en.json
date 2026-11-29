@@ -6095,6 +6095,7 @@
     "twelveMonths": "12 months",
     "row": "{{sent}} sent · {{rate}}% answered · {{opportunities}} opportunities · {{interviews}} calls · {{won}} won",
     "few": "Sent {{sent}} times: too few to compare yet",
+    "wonRate": " · won at {{rate}} €/day on average",
     "hint": "The CV profiles your emails from Indezy carried, and what came of them."
   },
   "billingTemplates": {

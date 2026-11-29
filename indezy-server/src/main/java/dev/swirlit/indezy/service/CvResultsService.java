@@ -28,7 +28,7 @@ import java.util.stream.Stream;
 /**
  * Which CV works best (see docs/features.md#cv-profiles): for each CV profile the emails from Indezy carried over the
  * months asked, the contacts written to, those who answered, and the opportunities opened since with their companies,
- * the calls booked on them and the missions won; ranked by reply rate once a profile was sent often enough to mean
+ * the calls booked on them and the missions won with their average daily rate; ranked by reply rate once a profile was sent often enough to mean
  * something.
  */
 @Service
@@ -43,9 +43,12 @@ public class CvResultsService {
     private final ProjectRepository projects;
     private final Clock clock;
 
-    /** What came of a CV profile's emails: the rates are over the contacts written to. */
+    /**
+     * What came of a CV profile's emails: the rates are over the contacts written to; {@code wonRate} is the average daily
+     * rate of the missions won, none without any won at a known rate.
+     */
     public record Result(Long profileId, String name, int sent, int contacts, int answered, int opportunities, int interviews, int won,
-                         boolean enough) {
+                         Integer wonRate, boolean enough) {
 
         /** The share of the contacts written to who answered, 0 without any. */
         public double replyRate() {
@@ -101,7 +104,9 @@ public class CvResultsService {
                 .forEach(opened::add);
         }
         int interviews = opened.stream().mapToInt(project -> project.getSteps().size()).sum();
-        int won = (int) opened.stream().filter(project -> project.getStatus() == ProjectStatus.WON).count();
-        return new Result(profileId, name, sent.size(), contacts.size(), answered.size(), opened.size(), interviews, won, sent.size() >= ENOUGH);
+        List<Project> wonMissions = opened.stream().filter(project -> project.getStatus() == ProjectStatus.WON).toList();
+        java.util.OptionalDouble rate = wonMissions.stream().map(Project::getDailyRate).filter(Objects::nonNull).mapToDouble(Number::doubleValue).average();
+        return new Result(profileId, name, sent.size(), contacts.size(), answered.size(), opened.size(), interviews, wonMissions.size(),
+            rate.isPresent() ? (Integer) (int) Math.round(rate.getAsDouble()) : null, sent.size() >= ENOUGH);
     }
 }
