@@ -16,6 +16,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { environment } from '../../../../environments/environment';
+import { trimmedEmail } from '../../../shared/utils/trimmed-email';
 
 @Component({
     selector: 'app-login',
@@ -71,7 +72,7 @@ export class LoginComponent implements OnInit {
     private readonly translateService: TranslateService
   ) {
     this.loginForm = this.fb.group({
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [Validators.required, trimmedEmail]],
       password: ['', [Validators.required, Validators.minLength(6)]],
       totpCode: ['']
     });
@@ -114,6 +115,8 @@ export class LoginComponent implements OnInit {
     if (this.loginForm.valid) {
       this.isLoading = true;
       const { totpCode, ...credentials } = this.loginForm.value;
+      // An address pasted with a stray space signs in as typed without it.
+      credentials.email = credentials.email?.trim();
       if (this.needsTotpCode) {
         credentials.totpCode = totpCode;
       }

@@ -39,6 +39,24 @@ describe('Email link pages', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-forgot-sent]')).not.toBeNull();
   });
 
+  it('asks nothing for an address that is not one, and says when the link could not be sent', () => {
+    configure(null);
+    const fixture = TestBed.createComponent(ForgotPasswordComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.form.setValue({ email: 'lea' });
+    fixture.componentInstance.send();
+    expect(auth.forgotPassword).not.toHaveBeenCalled();
+
+    auth.forgotPassword.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentInstance.form.setValue({ email: ' lea@example.com ' });
+    fixture.componentInstance.send();
+    fixture.detectChanges();
+    expect(auth.forgotPassword).toHaveBeenCalledWith('lea@example.com');
+    expect(notifications.error).toHaveBeenCalledWith('auth.reset.sendError');
+    expect(fixture.componentInstance.sending).toBeFalse();
+    expect(fixture.componentInstance.sent).toBeFalse();
+  });
+
   it('sets the new password typed twice, and says when the link expired', () => {
     configure('abc');
     auth.resetPassword.and.returnValue(of({ token: 't', user: { id: 1, email: 'lea@example.com', firstName: 'Léa', lastName: 'M' } }));

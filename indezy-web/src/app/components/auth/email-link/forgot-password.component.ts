@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { trimmedEmail } from '../../../shared/utils/trimmed-email';
 
 /** **Forgot your password?**: the email to send a reset link to; the page says the same whether an account exists or not. */
 @Component({
@@ -44,7 +45,7 @@ export class ForgotPasswordComponent {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
 
-  readonly form = inject(FormBuilder).nonNullable.group({ email: ['', [Validators.required, Validators.email]] });
+  readonly form = inject(FormBuilder).nonNullable.group({ email: ['', [Validators.required, trimmedEmail]] });
   sending = false;
   sent = false;
 

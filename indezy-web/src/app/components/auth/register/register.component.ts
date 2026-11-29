@@ -14,6 +14,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { passwordMaxBytes } from '../../../shared/utils/password-max-bytes';
+import { trimmedEmail } from '../../../shared/utils/trimmed-email';
 
 @Component({
     selector: 'app-register',
@@ -50,7 +51,7 @@ export class RegisterComponent implements OnInit {
     this.registerForm = this.fb.group({
       firstName: ['', [Validators.required, Validators.minLength(2)]],
       lastName: ['', [Validators.required, Validators.minLength(2)]],
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [Validators.required, trimmedEmail]],
       password: ['', [Validators.required, Validators.minLength(8), passwordMaxBytes]],
       confirmPassword: ['', [Validators.required]]
     }, { validators: this.passwordMatchValidator } as AbstractControlOptions);
@@ -94,7 +95,7 @@ export class RegisterComponent implements OnInit {
       const userData = {
         firstName: this.registerForm.value.firstName,
         lastName: this.registerForm.value.lastName,
-        email: this.registerForm.value.email,
+        email: this.registerForm.value.email?.trim(),
         password: this.registerForm.value.password
       };
 

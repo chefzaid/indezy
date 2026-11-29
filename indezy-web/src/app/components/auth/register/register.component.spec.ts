@@ -64,6 +64,17 @@ describe('RegisterComponent', () => {
     expect(component.getErrorMessage('lastName')).toBe('');
   });
 
+  it('registers an address pasted with stray spaces, sent without them', () => {
+    auth.register.and.returnValue(of({ token: 'jwt' } as LoginResponse));
+    fill('Password123!');
+    component.registerForm.patchValue({ email: ' jean.dupont@example.test  ' });
+    expect(component.registerForm.valid).toBeTrue();
+    component.onSubmit();
+    expect(auth.register).toHaveBeenCalledWith({
+      firstName: 'Jean', lastName: 'Dupont', email: 'jean.dupont@example.test', password: 'Password123!'
+    });
+  });
+
   it('registers the account without the confirmation and opens the dashboard', () => {
     auth.register.and.returnValue(of({ token: 'jwt' } as LoginResponse));
     fill('Password123!');

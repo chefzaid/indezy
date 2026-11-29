@@ -14,6 +14,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { BookingConfirmation, PublicBookingPage } from '../../models';
 import { BookingService } from '../../services/booking/booking.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { trimmedEmail } from '../../shared/utils/trimmed-email';
 
 /**
  * The page a recruiter opens from a freelancer's booking link, without an account: the free times day by day, in the
@@ -43,7 +44,7 @@ export class BookComponent implements OnInit {
 
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(200)]],
+    email: ['', [Validators.required, trimmedEmail, Validators.maxLength(200)]],
     company: ['', Validators.maxLength(100)],
     message: ['', Validators.maxLength(500)]
   });

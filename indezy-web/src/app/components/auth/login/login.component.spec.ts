@@ -66,6 +66,15 @@ describe('LoginComponent', () => {
     expect(component.isLoading).toBeFalse();
   });
 
+  it('signs in with an address pasted with stray spaces, sent without them', () => {
+    const component = create();
+    auth.login.and.returnValue(of({ token: 'jwt' } as LoginResponse));
+    fill(component, '  jean.dupont@example.test ');
+    expect(component.loginForm.valid).toBeTrue();
+    component.onSubmit();
+    expect(auth.login).toHaveBeenCalledWith({ email: 'jean.dupont@example.test', password: 'Password123!' });
+  });
+
   it('does not send an incomplete form', () => {
     const component = create();
     fill(component, 'not-an-email');

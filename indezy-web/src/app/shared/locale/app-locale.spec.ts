@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DATE_LOCALE } from '@angular/material/core';
-import { AppDateAdapter, fromIsoDate, toIsoDate } from './app-locale';
+import { AppDateAdapter, LANGUAGE_STORAGE_KEY, fromIsoDate, getAppLocale, getSavedLanguage, toIsoDate } from './app-locale';
 
 describe('app locale helpers', () => {
   it('serializes local calendar days without a UTC shift', () => {
@@ -13,6 +13,23 @@ describe('app locale helpers', () => {
     const date = fromIsoDate('2026-10-15')!;
     expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([2026, 9, 15]);
     expect(fromIsoDate(undefined)).toBeNull();
+  });
+
+  it('reads a date written another way as the browser does, and nothing from what is no date', () => {
+    expect(fromIsoDate('October 15, 2026')!.getDate()).toBe(15);
+    expect(fromIsoDate('not a date')).toBeNull();
+    expect(toIsoDate('2026-10')).toBe('2026-10');
+  });
+
+  it('speaks the language saved in the toolbar, French by default or when the browser keeps nothing', () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    expect(getSavedLanguage()).toBe('en');
+    expect(getAppLocale()).toBe('en-US');
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    expect(getSavedLanguage()).toBe('fr');
+    expect(getAppLocale('fr')).toBe('fr-FR');
+    spyOn(localStorage, 'getItem').and.throwError('storage blocked');
+    expect(getSavedLanguage()).toBe('fr');
   });
 });
 
