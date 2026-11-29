@@ -22,6 +22,14 @@ public interface NetworkFollowRepository extends JpaRepository<NetworkFollow, Lo
 
     long countByFollowerIdAndCreatedAtAfter(Long followerId, LocalDateTime since);
 
+    /** How many members, still in the network, follow the account. */
+    @Query("select count(f) from NetworkFollow f join NetworkMember m on m.userId = f.followerId where f.followedId = :userId and m.active = true")
+    long countFollowers(@Param("userId") Long userId);
+
+    /** How many members, still in the network, the account follows. */
+    @Query("select count(f) from NetworkFollow f join NetworkMember m on m.userId = f.followedId where f.followerId = :userId and m.active = true")
+    long countFollowing(@Param("userId") Long userId);
+
     /** The members, still in the network, who follow the account, the latest first. */
     @Query("select m from NetworkFollow f join NetworkMember m on m.userId = f.followerId " +
         "where f.followedId = :userId and m.active = true order by f.createdAt desc")

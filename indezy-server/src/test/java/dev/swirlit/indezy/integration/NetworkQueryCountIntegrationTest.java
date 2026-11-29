@@ -57,11 +57,16 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
      * Members who join, follow Alice, view her page, post about Kafka naming her (a post Alice saves), like and comment her post, write to her, join her
      * community and post in it, answer her event, and take the mission she passed on, telling her.
      */
+    /** A member each new one follows too, and Alice follows each new one: their mutual follows grow. */
+    private String carol;
+
     private void members(int count, String alice, Object post, String community, Object event, Object idea, Object mission) {
         for (int index = 0; index < count; index++) {
             Account member = register("member" + UUID.randomUUID().toString().substring(0, 6));
-            join(member);
+            String joined = join(member);
             call(member, HttpMethod.PUT, "/network/members/" + alice + "/follow", null, Map.class);
+            call(member, HttpMethod.PUT, "/network/members/" + carol + "/follow", null, Map.class);
+            call(this.alice, HttpMethod.PUT, "/network/members/" + joined + "/follow", null, Map.class);
             call(member, HttpMethod.POST, "/network/members/" + alice + "/views", null, String.class);
             Object theirs = call(member, HttpMethod.POST, "/network/posts", Map.of("text", "Retour d'expérience Kafka avec @" + alice + " #kafka #retex" + index),
                 Map.class).getBody().get("id");
@@ -92,6 +97,7 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     void costsTheSameQueriesWithFiveOrFifteenMembers() {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);
         String alice = join(this.alice);
+        carol = join(register("carol" + UUID.randomUUID().toString().substring(0, 6)));
         Object post = call(this.alice, HttpMethod.POST, "/network/posts", Map.of("text", "Qui travaille avec Kafka ? #kafka"), Map.class)
             .getBody().get("id");
         String community = (String) call(this.alice, HttpMethod.POST, "/network/communities", Map.of("name", "Kafka " + UUID.randomUUID(),
@@ -112,12 +118,13 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/network/members/" + alice + "/posts", "/network/notifications", "/network/search/members?q=member", "/network/search/posts?q=kafka",
             "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views", "/network/posts/" + mission + "/takers",
             "/network/posts/" + post + "/comments", "/network/posts/" + post + "/likes", "/network/posts/" + post, "/network/drafts",
-            "/network/follow-requests/sent");
+            "/network/follow-requests/sent", "/network/members/" + carol + "/mutual", "/network/members/" + carol + "/page");
         members(5, alice, post, community, event, idea, mission);
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(this.alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         assertThat(call(this.alice, HttpMethod.GET, "/network/follow-requests/sent", null, List.class).getBody()).hasSize(3);
         assertThat(call(this.alice, HttpMethod.GET, "/network/drafts", null, List.class).getBody()).hasSize(5);
+        assertThat(call(this.alice, HttpMethod.GET, "/network/members/" + carol + "/mutual", null, Map.class).getBody()).containsEntry("count", 5);
         Map<String, Long> five = new LinkedHashMap<>();
         paths.forEach(path -> five.put(path, statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class))));
         members(10, alice, post, community, event, idea, mission);

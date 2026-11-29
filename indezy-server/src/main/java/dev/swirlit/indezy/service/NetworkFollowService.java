@@ -214,7 +214,7 @@ public class NetworkFollowService {
         boolean followsYou = follows.findByFollowerIdAndFollowedId(member.getUserId(), viewer.getUserId()).isPresent();
         boolean blocked = restricted(viewer.getUserId(), member.getUserId(), NetworkRestrictionKind.BLOCK);
         boolean messageable = !own && !blocked && (followed || followsYou || member.acceptsMessageRequests());
-        return new NetworkDtos.MemberPage(card, follows.followers(member.getUserId()).size(), follows.following(member.getUserId()).size(),
+        return new NetworkDtos.MemberPage(card, (int) follows.countFollowers(member.getUserId()), (int) follows.countFollowing(member.getUserId()),
             shared, followed, followsYou, own, restricted(viewer.getUserId(), member.getUserId(), NetworkRestrictionKind.MUTE), blocked,
             member.isPrivate(), requests.findByRequesterIdAndMemberId(viewer.getUserId(), member.getUserId()).isPresent(), member.getPinnedPostId(),
             messageable);
