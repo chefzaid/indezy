@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Chaque téléchargement dans l'historique d'un profil de CV
+
+L'**Historique** d'un profil de CV garde désormais aussi le profil tel que chaque téléchargement l'a envoyé (**Tel que téléchargé**), le sien, celui d'un lien partagé ou la pièce jointe d'un e-mail : vous voyez ce qu'une société a reçu, le comparez avec l'actuel ou le restaurez. Voir [Documents](/help/documents).
+
 ### Le TJM que chaque CV décroche
 
 **Quel CV marche le mieux** donne désormais, pour chaque profil de CV, le TJM moyen des missions gagnées après ses e-mails, à côté du nombre de contacts qui ont répondu. Voir [Tableau de bord](/help/dashboard).

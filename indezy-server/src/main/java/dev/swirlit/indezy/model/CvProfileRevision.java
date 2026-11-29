@@ -17,8 +17,8 @@ import lombok.Setter;
 @Setter
 public class CvProfileRevision extends BaseEntity {
 
-    /** What replaced the profile as it was. */
-    public enum Kind { EDIT, TRANSLATION, RESTORE }
+    /** What replaced the profile as it was, or, for {@code EXPORT}, the download that sent it as it was. */
+    public enum Kind { EDIT, TRANSLATION, RESTORE, EXPORT }
 
     @Column(name = "freelance_id", nullable = false)
     private Long freelanceId;

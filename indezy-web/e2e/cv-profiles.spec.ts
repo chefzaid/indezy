@@ -170,7 +170,9 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.route(/\/api\/users\/cv-profiles$/, route => route.fulfill({ json: [profile] }));
     await page.route('**/api/users/cv-profiles/sources', route => route.fulfill({ json: { headline: null, summary: null, skills: [],
       missions: [{ id: 42, title: 'Lead Kafka', description: null }], positions: [] } }));
-    await page.route(/\/api\/users\/cv-profiles\/7\/history$/, route => route.fulfill({ json: [{ id: 9, profileId: 7, kind: 'EDIT',
+    await page.route(/\/api\/users\/cv-profiles\/7\/history$/, route => route.fulfill({ json: [{ id: 10, profileId: 7, kind: 'EXPORT',
+      createdAt: '2026-11-28T11:00:00', details: { name: 'Backend Kafka', language: 'FR', headline: 'Architecte Kafka', summary: null, skills: null,
+        missions: [{ id: 42, text: 'Flux temps réel critiques.' }], positions: null, style: 'MODERN', accent: '#1A73E8' } }, { id: 9, profileId: 7, kind: 'EDIT',
       createdAt: '2026-11-27T10:00:00', details: { name: 'Backend Kafka', language: 'FR', headline: 'Lead Kafka', summary: null, skills: null,
         missions: [{ id: 42, text: 'Flux temps réel.' }], positions: null, style: 'CLASSIC', accent: null } }] }));
     const restored: string[] = [];
@@ -184,6 +186,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await card.locator('[data-cv-profile-menu="7"]').click();
     await page.locator('[data-cv-profile-history]').click();
     const dialog = page.locator('mat-dialog-container');
+    // A download keeps the profile as it went out.
+    await expect(dialog).toContainText(language === 'en' ? 'As downloaded' : 'Tel que téléchargé');
     await dialog.locator('[data-cv-revision-compare="9"]').click();
     await expect(dialog.locator('[data-cv-revision-row="headline"] del')).toContainText('Lead');
     await expect(dialog.locator('[data-cv-revision-row="missions-42"]')).toContainText('Lead Kafka');

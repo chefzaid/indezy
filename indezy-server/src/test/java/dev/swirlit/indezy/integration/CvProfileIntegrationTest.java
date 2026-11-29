@@ -196,6 +196,28 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void keepsTheProfileAsItWentOutInADownloadOnce() {
+        long backend = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Kafka"), Map.class));
+        String history = "/users/cv-profiles/" + backend + "/history";
+
+        assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/" + backend + "/dossier", null, byte[].class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        // Downloaded again as it was: kept once.
+        call(alice, HttpMethod.GET, "/users/cv-profiles/" + backend + "/dossier?format=DOCX", null, byte[].class);
+        List<Map<String, Object>> revisions = call(alice, HttpMethod.GET, history, null, List.class).getBody();
+        assertThat(revisions).singleElement().satisfies(revision -> assertThat(revision).containsEntry("kind", "EXPORT")
+            .extractingByKey("details").asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsEntry("headline", "Lead Kafka"));
+
+        // Changed, then downloaded: the edit and the new download both kept; the profile by default, as the profile's own dossier draws it.
+        call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend, Map.of("name", "Backend", "headline", "Architecte Kafka"), Map.class);
+        call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend + "/default", null, Map.class);
+        call(alice, HttpMethod.GET, "/users/dossier", null, byte[].class);
+        revisions = call(alice, HttpMethod.GET, history, null, List.class).getBody();
+        assertThat(revisions).extracting(revision -> revision.get("kind")).containsExactly("EXPORT", "EDIT", "EXPORT");
+        assertThat((Map<String, Object>) revisions.getFirst().get("details")).containsEntry("headline", "Architecte Kafka");
+    }
+
+    @Test
     void picksTheProfileClosestToAFeedOffer() {
         call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",
             List.of("Java", "Kafka", "Angular")), Map.class);

@@ -141,7 +141,8 @@ export interface CvResult {
 export interface CvProfileRevision {
   id: number;
   profileId: number;
-  kind: 'EDIT' | 'TRANSLATION' | 'RESTORE';
+  /** What replaced the profile as it was; EXPORT, the download that sent it as it was. */
+  kind: 'EDIT' | 'TRANSLATION' | 'RESTORE' | 'EXPORT';
   createdAt: string;
   details: CvProfileDetails;
 }

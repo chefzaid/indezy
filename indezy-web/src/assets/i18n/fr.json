@@ -6061,12 +6061,13 @@
   "cvHistory": {
     "open": "Historique",
     "title": "Historique de {{name}}",
-    "hint": "Le profil tel qu'il était avant chaque changement, le plus récent d'abord : comparez-en un avec le profil actuel, ou restaurez-le.",
-    "none": "Aucun changement gardé pour l'instant : chaque enregistrement garde le profil tel qu'il était avant.",
+    "hint": "Le profil tel qu'il était avant chaque changement, et tel que chaque téléchargement l'a envoyé, le plus récent d'abord : comparez-en un avec le profil actuel, ou restaurez-le.",
+    "none": "Rien de gardé pour l'instant : chaque enregistrement garde le profil tel qu'il était avant, chaque téléchargement tel qu'il est parti.",
     "kinds": {
       "EDIT": "Avant une modification",
       "TRANSLATION": "Avant une traduction par-dessus",
-      "RESTORE": "Avant une restauration"
+      "RESTORE": "Avant une restauration",
+      "EXPORT": "Tel que téléchargé"
     },
     "compare": "Comparer avec l'actuel",
     "hide": "Masquer",

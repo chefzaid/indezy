@@ -289,21 +289,28 @@ public class CvProfileService {
         return profiles.findByIdAndFreelanceId(id, freelanceId).isPresent();
     }
 
-    /** The profile's dossier, a PDF or a Word document, in the profile's language unless another is asked. */
-    @Transactional(readOnly = true)
+    /**
+     * The profile's dossier, a PDF or a Word document, in the profile's language unless another is asked; the profile as it
+     * went out is kept in its history.
+     */
+    @Transactional
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long id, DossierLayout layout, DocumentLanguage language,
                                               DossierFormat format) {
         CvProfile profile = inLanguage(freelanceId, owned(freelanceId, id), language);
+        exported(profile);
         return dossiers.render(shaped(userId, freelanceId, profile, layout), language == null ? profile.getLanguage() : language, format,
             look(profile, userId, layout));
     }
 
-    /** The dossier as the default profile draws it, or as the profile says without one. */
-    @Transactional(readOnly = true)
+    /** The dossier as the default profile draws it, kept in its history, or as the profile says without one. */
+    @Transactional
     public ActivityReportService.PdfFile defaultFile(Long userId, Long freelanceId, DossierLayout layout, DocumentLanguage language,
                                                      DossierFormat format) {
         Optional<CvProfile> chosen = profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId);
         CvProfile drawn = chosen.map(profile -> inLanguage(freelanceId, profile, language)).orElse(null);
+        if (drawn != null) {
+            exported(drawn);
+        }
         return drawn != null ? dossiers.render(shaped(userId, freelanceId, drawn, layout), language, format, look(drawn, userId, layout)) :
             dossiers.file(userId, freelanceId, layout, language, format);
     }
@@ -512,11 +519,26 @@ public class CvProfileService {
                 return;
             }
         }
+        save(profile, kind, before);
+    }
+
+    /** Keeps the profile as it goes out in a download, unless the latest revision kept is that same download. */
+    private void exported(CvProfile profile) {
+        CvProfileDtos.Details now = details(profile);
+        List<CvProfileRevision> kept = revisions.findByProfileIdOrderByCreatedAtDescIdDesc(profile.getId());
+        if (!kept.isEmpty() && kept.getFirst().getKind() == CvProfileRevision.Kind.EXPORT &&
+            JSON.readValue(kept.getFirst().getDetails(), CvProfileDtos.Details.class).equals(now)) {
+            return;
+        }
+        save(profile, CvProfileRevision.Kind.EXPORT, now);
+    }
+
+    private void save(CvProfile profile, CvProfileRevision.Kind kind, CvProfileDtos.Details details) {
         CvProfileRevision revision = new CvProfileRevision();
         revision.setFreelanceId(profile.getFreelanceId());
         revision.setProfileId(profile.getId());
         revision.setKind(kind);
-        revision.setDetails(JSON.writeValueAsString(before));
+        revision.setDetails(JSON.writeValueAsString(details));
         revisions.save(revision);
         List<CvProfileRevision> kept = revisions.findByProfileIdOrderByCreatedAtDescIdDesc(profile.getId());
         if (kept.size() > REVISIONS_MAX) {

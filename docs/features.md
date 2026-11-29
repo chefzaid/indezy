@@ -300,7 +300,8 @@ returns it, within the limit, the default when there is none. A profile an email
 **History** (`GET /api/users/cv-profiles/{id}/history`, the latest first, 20 at most per profile, the oldest dropped):
 each save that changes a profile, each translation written over its twin and each restore first keeps the profile as it
 was (`cv_profile_revisions`: its settings as JSON, the kind of change, the date; a save leaving it as it was keeps
-nothing). **Compare with now** shows a revision beside the profile as it is, setting by setting (name, headline,
+nothing); each download of its dossier (the profile's own, the default one's at `/users/dossier`, a shared link's, an
+email's attachment) keeps it as it went out (`EXPORT`, **As downloaded**), once while it stays the same. **Compare with now** shows a revision beside the profile as it is, setting by setting (name, headline,
 summary, skills, layout and colour, each mission's and position's wording): the words only then struck through, the ones
 only now marked; **Restore** (`POST .../history/{revisionId}/restore`, once confirmed) sets the profile back as the
 revision has it, the profile as it was kept in turn. Revisions go with the profile, the data export and the account.

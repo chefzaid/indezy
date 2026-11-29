@@ -6061,12 +6061,13 @@
   "cvHistory": {
     "open": "History",
     "title": "History of {{name}}",
-    "hint": "How the profile was before each change, the latest first: compare one with the profile now, or restore it.",
-    "none": "No change kept yet: each save keeps the profile as it was before.",
+    "hint": "How the profile was before each change, and as each download sent it, the latest first: compare one with the profile now, or restore it.",
+    "none": "Nothing kept yet: each save keeps the profile as it was before, each download as it went out.",
     "kinds": {
       "EDIT": "Before an edit",
       "TRANSLATION": "Before a translation over it",
-      "RESTORE": "Before a restore"
+      "RESTORE": "Before a restore",
+      "EXPORT": "As downloaded"
     },
     "compare": "Compare with now",
     "hide": "Hide",

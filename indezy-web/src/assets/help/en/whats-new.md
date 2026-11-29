@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Each download in a CV profile's history
+
+A CV profile's **History** now also keeps it as each download sent it (**As downloaded**), its own, a shared link's or an email's attachment, so you can see what a company received, compare it with now or restore it. See [Documents](/help/documents).
+
 ### The rate each CV wins at
 
 **Which CV works best** now gives, for each CV profile, the average daily rate of the missions won after its emails, beside how many contacts answered. See [Dashboard](/help/dashboard).
