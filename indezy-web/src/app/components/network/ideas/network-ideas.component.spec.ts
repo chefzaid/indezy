@@ -175,6 +175,30 @@ describe('NetworkIdeasComponent', () => {
     expect(notifications.success).toHaveBeenCalledWith('network.ideas.merged', undefined, { title: 'Idée 1' });
   });
 
+  it('says why an idea could not be proposed or merged', () => {
+    const fixture = create(board([idea(1, { votes: 4 }), idea(2)], { administrator: true }));
+    const component = fixture.componentInstance;
+    component.title.setValue('Export des factures en CSV');
+    ideas.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.create();
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.tooMany');
+    expect(component.saving).toBeFalse();
+    ideas.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.create();
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.saveError');
+
+    component.startMerge(component.ideas![1]);
+    component.mergeInto.setValue(1);
+    ideas.merge.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    component.saveMerge(component.ideas![1]);
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.notFound');
+    // Neither merged into itself nor left out of the board when the merge fails.
+    component.mergeInto.setValue(2);
+    component.saveMerge(component.ideas![1]);
+    expect(ideas.merge).toHaveBeenCalledTimes(1);
+    expect(component.ideas!.map(item => item.id)).toEqual([1, 2]);
+  });
+
   it('shows the idea of its address first, and where a merged one went', () => {
     const fixture = create(board([idea(1)]), idea(2, { status: 'MERGED', mergedInto: { id: 1, title: 'Idée 1', status: 'OPEN' } }));
     expect(ideas.get).toHaveBeenCalledWith(2);
