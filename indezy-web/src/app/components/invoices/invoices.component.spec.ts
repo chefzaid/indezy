@@ -157,6 +157,22 @@ describe('InvoicesComponent', () => {
     expect(notifications.success).toHaveBeenCalledWith('invoices.created');
   });
 
+  it('opens the draft again with what was written when it cannot be saved', () => {
+    const component = create().componentInstance;
+    const written = { clientId: 3, language: 'FR', lines: [{ description: 'Audit', quantity: 1, unitPrice: 600, vatRate: 20 }] };
+    closing(written);
+    invoiceService.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    let opened = 0;
+    dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? written : undefined) }) as never);
+
+    component.write();
+
+    expect(notifications.error).toHaveBeenCalledWith('invoices.saveError');
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+    expect((dialog.open.calls.mostRecent().args[1]!.data as { draft: unknown }).draft).toEqual(written);
+    expect(invoiceService.create).toHaveBeenCalledTimes(1);
+  });
+
   it('changes a draft, and leaves it when the dialog is cancelled', () => {
     const component = create().componentInstance;
     closing(undefined);

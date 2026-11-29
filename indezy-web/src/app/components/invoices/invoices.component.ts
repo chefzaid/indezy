@@ -106,10 +106,10 @@ export class InvoicesComponent implements OnInit {
   }
 
   /** Writes a new draft, or changes one, among the workspace's clients and missions. */
-  write(invoice?: Invoice): void {
+  write(invoice?: Invoice, draft?: InvoiceDraft): void {
     forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projects() }).subscribe({
       next: ({ clients, projects }) => {
-        const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice,
+        const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '96vw', autoFocus: false })
           .afterClosed().subscribe((draft?: InvoiceDraft) => {
@@ -242,7 +242,8 @@ export class InvoicesComponent implements OnInit {
 
   private saveDraft(invoice: Invoice | undefined, draft: InvoiceDraft): void {
     const request = invoice ? this.invoiceService.update(invoice.id, draft) : this.invoiceService.create(draft);
-    this.apply(request, invoice ? 'invoices.saved' : 'invoices.created');
+    // Refused or not saved, the dialog opens again with what was written.
+    this.apply(request, invoice ? 'invoices.saved' : 'invoices.created', undefined, () => this.write(invoice, draft));
   }
 
   /** A deleted draft of a report frees the month, so the count is read again; it stays as it was when it cannot be. */
@@ -251,7 +252,7 @@ export class InvoicesComponent implements OnInit {
   }
 
   /** Shows the invoice as the server answered, first in the list when new; a refusal says why when the server does. */
-  private apply(request: Observable<Invoice>, successKey: string, saved?: () => void): void {
+  private apply(request: Observable<Invoice>, successKey: string, saved?: () => void, failed?: () => void): void {
     request.subscribe({
       next: invoice => {
         const known = this.invoices.some(item => item.id === invoice.id);
@@ -259,7 +260,10 @@ export class InvoicesComponent implements OnInit {
         this.notifications.success(successKey);
         saved?.();
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'))
+      error: (error: HttpErrorResponse) => {
+        this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
+        failed?.();
+      }
     });
   }
 

@@ -19,6 +19,8 @@ export interface InvoiceDraftDialogData {
   projects: ProjectDto[];
   /** The draft to change; none for a new one. */
   invoice?: Invoice;
+  /** What was written and could not be saved: the dialog opens with it again, so nothing typed is lost. */
+  draft?: InvoiceDraft;
   /** The VAT rate new lines start with: 0 when exempt. */
   vatRate: number;
   /** Writes a quote rather than an invoice: how long it holds and the deposit it asks, instead of a period. */
@@ -112,14 +114,18 @@ export class InvoiceDraftDialogComponent implements OnInit {
         validityDays: quote.validityDays, depositPercent: quote.depositPercent
       });
       quote.lines.forEach(line => this.addLine(line));
-    } else if (invoice) {
+    } else if (invoice || this.data.draft) {
+      const written: InvoiceDraft = this.data.draft ?? invoice!;
       this.form.patchValue({
-        clientId: invoice.clientId, projectId: invoice.projectId, periodStart: invoice.periodStart ?? '',
-        periodEnd: invoice.periodEnd ?? '', language: invoice.language, notes: invoice.notes ?? '',
-        currency: invoice.currency ?? 'EUR', exchangeRate: invoice.exchangeRate ?? null
+        clientId: written.clientId, projectId: written.projectId, periodStart: written.periodStart ?? '',
+        periodEnd: written.periodEnd ?? '', language: written.language, notes: written.notes ?? '',
+        currency: written.currency ?? 'EUR', exchangeRate: written.exchangeRate ?? null
       });
-      invoice.lines.forEach(line => this.addLine(line));
-      if (invoice.kind === 'CREDIT_NOTE') {
+      written.lines.forEach(line => this.addLine(line));
+      if (!written.lines.length) {
+        this.addLine();
+      }
+      if (invoice?.kind === 'CREDIT_NOTE') {
         // A credit note goes to the client of its invoice, in its currency and at its rate.
         this.form.controls.clientId.disable();
         this.form.controls.currency.disable();

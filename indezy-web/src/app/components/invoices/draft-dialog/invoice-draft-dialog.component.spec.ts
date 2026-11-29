@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { ClientDto, Invoice, ProjectDto, Quote } from '../../../models';
+import { ClientDto, Invoice, ProjectDto, Quote, InvoiceDraft } from '../../../models';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from './invoice-draft-dialog.component';
 
 describe('InvoiceDraftDialogComponent', () => {
@@ -63,6 +63,17 @@ describe('InvoiceDraftDialogComponent', () => {
 
     expect(close).toHaveBeenCalledWith({ clientId: 3, projectId: 9, periodStart: '2026-10-01', periodEnd: '2026-10-31', language: 'EN',
       notes: null, lines: [{ description: 'Audit SI', quantity: 2, unitPrice: 700, vatRate: 0 }], currency: 'EUR', exchangeRate: null });
+  });
+
+  it('opens again with what was written and not saved', () => {
+    const draft = { clientId: 3, projectId: 9, periodStart: '2026-11-01', periodEnd: '2026-11-30', language: 'FR', notes: 'Bon de commande 7',
+      lines: [{ description: 'Audit', quantity: 3, unitPrice: 650, vatRate: 20 }, { description: 'Atelier', quantity: 1, unitPrice: 400, vatRate: 20 }],
+      currency: 'EUR', exchangeRate: null } as InvoiceDraft;
+    const component = create({ draft });
+    expect(component.titleKey).toBe('invoices.newTitle');
+    expect(component.lines.length).toBe(2);
+    component.save();
+    expect(close).toHaveBeenCalledWith(draft);
   });
 
   it('writes an invoice in another currency with its rate to the euro, and shows its total in euros', () => {
