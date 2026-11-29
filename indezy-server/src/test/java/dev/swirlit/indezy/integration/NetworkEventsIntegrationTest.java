@@ -40,9 +40,10 @@ class NetworkEventsIntegrationTest extends TwoAccountsIntegrationTest {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);
     }
 
-    private void join(Account account) {
+    private String join(Account account) {
         String handle = "member_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         call(account, HttpMethod.PUT, "/network/membership", Map.of("handle", handle, "fields", ALL_SHOWN), Map.class);
+        return handle;
     }
 
     private static String in(long hours) {
@@ -122,5 +123,85 @@ class NetworkEventsIntegrationTest extends TwoAccountsIntegrationTest {
         call(bob, HttpMethod.DELETE, "/network/events/" + webinar + "/attendance", null, Map.class);
         assertThat(ids(bob, "?scope=ATTENDING&tag=" + tag)).isEmpty();
         assertThat(ids(alice, "?scope=ORGANIZED&tag=" + tag)).containsExactly(webinar, meetup);
+    }
+
+    /** The reminders sent for the event, to its organizer and those who answered: the list groups them, unread. */
+    private long reminders(Object meetup) {
+        return jdbcTemplate.queryForObject("select count(*) from network_notifications where type = 'MEETUP_REMINDER' and meetup_id = ?",
+            Long.class, ((Number) meetup).longValue());
+    }
+
+    private HttpStatus status(Account account, HttpMethod method, String path, Map<String, Object> body) {
+        return (HttpStatus) call(account, method, path, body, String.class).getStatusCode();
+    }
+
+    @Test
+    void readsEditsAndRemindsAgainAnEventAtItsNewTimeButNeverACancelledOne() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        String aliceHandle = join(alice);
+        join(bob);
+        // Broken links and an end before the start are refused.
+        Map<String, Object> badLink = event("Lien cassé", in(30), true, "javascript:alert(1)", List.of());
+        assertThat(status(alice, HttpMethod.POST, "/network/events", badLink)).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(status(alice, HttpMethod.POST, "/network/events", event("Lien cassé", in(30), true, "https://exa mple.org", List.of())))
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        Map<String, Object> backwards = event("À l'envers", in(30), false, "Lyon", List.of());
+        backwards.put("endsAt", in(29));
+        assertThat(status(alice, HttpMethod.POST, "/network/events", backwards)).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // A title of accented letters folds into lines of 75 bytes at most, never cutting a letter in two.
+        String title = "é".repeat(100);
+        Object meetup = call(alice, HttpMethod.POST, "/network/events", event(title, in(12), false, "Lyon", List.of()), Map.class).getBody().get("id");
+        call(bob, HttpMethod.PUT, "/network/events/" + meetup + "/attendance?status=GOING", null, Map.class);
+        assertThat(call(bob, HttpMethod.GET, "/network/events/" + meetup, null, Map.class).getBody()).containsEntry("title", title)
+            .containsEntry("mine", "GOING");
+        String ics = call(bob, HttpMethod.GET, "/network/events/" + meetup + "/ics", null, String.class).getBody();
+        assertThat(ics.split("\r\n")).allSatisfy(line -> assertThat(line.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).isLessThanOrEqualTo(75));
+        assertThat(ics.replace("\r\n ", "")).contains("SUMMARY:" + title);
+
+        // A cancelled event is never reminded.
+        Object cancelled = call(alice, HttpMethod.POST, "/network/events", event("Annulé", in(6), false, "Lyon", List.of()), Map.class).getBody().get("id");
+        call(bob, HttpMethod.PUT, "/network/events/" + cancelled + "/attendance?status=INTERESTED", null, Map.class);
+        call(alice, HttpMethod.DELETE, "/network/events/" + cancelled, null, Map.class);
+
+        meetups.remindDue();
+        // Alice, its organizer, and Bob.
+        assertThat(reminders(meetup)).isEqualTo(2);
+        assertThat(reminders(cancelled)).isZero();
+        assertThat(status(alice, HttpMethod.PUT, "/network/events/" + cancelled, event("Annulé", in(7), false, "Lyon", List.of())))
+            .isEqualTo(HttpStatus.CONFLICT);
+
+        // The same time again reminds no one; a new time reminds again.
+        assertThat(call(alice, HttpMethod.PUT, "/network/events/" + meetup, event("Apéro", in(12), false, "Lyon", List.of()), Map.class).getBody())
+            .containsEntry("title", "Apéro");
+        meetups.remindDue();
+        assertThat(reminders(meetup)).isEqualTo(2);
+        call(alice, HttpMethod.PUT, "/network/events/" + meetup, event("Apéro", in(14), false, "Lyon", List.of()), Map.class);
+        meetups.remindDue();
+        assertThat(reminders(meetup)).isEqualTo(4);
+
+        // A past event is not changed.
+        jdbcTemplate.update("update network_meetups set starts_at = ?, ends_at = ? where id = ?", LocalDateTime.now().minusHours(3),
+            LocalDateTime.now().minusHours(2), ((Number) meetup).longValue());
+        assertThat(status(alice, HttpMethod.PUT, "/network/events/" + meetup, event("Apéro", in(16), false, "Lyon", List.of())))
+            .isEqualTo(HttpStatus.CONFLICT);
+
+        // Blocking its organizer hides the event.
+        call(bob, HttpMethod.PUT, "/network/members/" + aliceHandle + "/block", null, Map.class);
+        assertThat(status(bob, HttpMethod.GET, "/network/events/" + meetup, null)).isEqualTo(HttpStatus.NOT_FOUND);
+        call(bob, HttpMethod.DELETE, "/network/members/" + aliceHandle + "/block", null, Map.class);
+        assertThat(status(bob, HttpMethod.GET, "/network/events/" + meetup, null)).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void aMemberOrganizesFiveEventsADayAtMost() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        join(alice);
+        for (int index = 0; index < 5; index++) {
+            assertThat(status(alice, HttpMethod.POST, "/network/events", event("Événement " + index, in(24 + index), false, "Lyon", List.of())))
+                .isEqualTo(HttpStatus.CREATED);
+        }
+        assertThat(status(alice, HttpMethod.POST, "/network/events", event("Un de trop", in(40), false, "Lyon", List.of())))
+            .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 }
