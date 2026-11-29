@@ -141,6 +141,22 @@ describe('ProjectJournalComponent', () => {
     expect(component.isSavingNote).toBe(false);
   });
 
+  it("keeps what is being written for the opportunity it is written for, not another one shown in its place", () => {
+    create();
+    component.newNoteContent = 'Relancer lundi';
+    component.startRecording();
+    // The same opportunity changed (its stage): what is written stays.
+    fixture.componentRef.setInput('project', { ...mission, status: 'INTERVIEW' as ProjectDto['status'] });
+    fixture.detectChanges();
+    expect(component.newNoteContent).toBe('Relancer lundi');
+    expect(component.recording).toBeTrue();
+
+    fixture.componentRef.setInput('project', { ...mission, id: mission.id! + 1 });
+    fixture.detectChanges();
+    expect(component.newNoteContent).toBe('');
+    expect(component.recording).toBeFalse();
+  });
+
   it('deletes a note once confirmed, keeps it otherwise, and reports a failed deletion', () => {
     create();
     projectService.deleteProjectNote.and.returnValues(of(undefined), throwError(() => new Error('down')));

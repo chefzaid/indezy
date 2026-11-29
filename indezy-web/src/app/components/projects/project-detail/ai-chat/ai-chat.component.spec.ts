@@ -44,6 +44,22 @@ describe('AiChatComponent', () => {
     expect(component.question.value).toBe('');
   });
 
+  it('starts afresh for another opportunity shown in its place, the question typed left out', () => {
+    const fixture = create(turns);
+    const component = fixture.componentInstance;
+    component.question.setValue('And the rate?');
+    component.ngOnChanges();
+    expect(component.question.value).toBe('And the rate?');
+
+    ai.chatHistory.and.returnValue(of([]));
+    component.projectId = 43;
+    component.ngOnChanges();
+    expect(component.question.value).toBe('');
+    expect(component.turns).toEqual([]);
+    expect(component.open).toBeFalse();
+    expect(ai.chatHistory).toHaveBeenCalledWith(43);
+  });
+
   it('starts closed, suggests questions, says why one failed and clears once confirmed', () => {
     const fixture = create();
     const component = fixture.componentInstance;

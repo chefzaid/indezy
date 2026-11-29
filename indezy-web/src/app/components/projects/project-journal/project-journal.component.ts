@@ -71,6 +71,8 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   /** The contacts of the client and its ESN, whom an exchange about the opportunity is with. */
   contacts: ContactDto[] = [];
   newNoteContent = '';
+  /** The opportunity the note and the exchange were being written for. */
+  private shownId?: number;
   /** What the dictation is still hearing, shown under the note until it is final. */
   hearing = '';
   private readonly dictation = inject(DictationService);
@@ -83,6 +85,13 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   today = toIsoDate(new Date());
 
   ngOnChanges(): void {
+    // Another opportunity shown (the page reused for it): what was being written belonged to the one before, and its
+    // contacts too, so neither is saved with this one.
+    if (this.shownId !== undefined && this.project.id !== this.shownId) {
+      this.newNoteContent = '';
+      this.recording = false;
+    }
+    this.shownId = this.project.id;
     this.loadNotes();
     this.loadExchanges();
     const companies = [this.project.clientId, this.project.middlemanId].filter((id): id is number => !!id);

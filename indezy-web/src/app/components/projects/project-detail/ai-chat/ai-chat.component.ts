@@ -42,8 +42,18 @@ export class AiChatComponent implements OnChanges {
   open = false;
   asking = false;
   errorKey: string | null = null;
+  /** The opportunity the conversation and the question are about. */
+  private shownId?: number;
 
   ngOnChanges(): void {
+    // Another opportunity: its own conversation, the question being typed for the one before left out.
+    if (this.shownId !== undefined && this.projectId !== this.shownId) {
+      this.question.reset('');
+      this.turns = [];
+      this.open = false;
+      this.errorKey = null;
+    }
+    this.shownId = this.projectId;
     this.ai.chatHistory(this.projectId).subscribe({
       next: turns => {
         this.turns = turns;
