@@ -54,7 +54,7 @@ describe('MissionEndActionComponent', () => {
     element(fixture, '[data-mission-end]')!.click();
 
     expect(dialog.open).toHaveBeenCalledWith(MissionEndDialogComponent, jasmine.objectContaining({
-      data: { role: 'Développeur Java', startDate: '2026-01-05' }
+      data: { role: 'Développeur Java', startDate: '2026-01-05', written: undefined }
     }));
     expect(projects.endMission).toHaveBeenCalledWith(12, '2026-10-31', 'The client cut the budget');
     expect(notifications.success).toHaveBeenCalledWith('missionEnd.endedSuccess');
@@ -67,11 +67,20 @@ describe('MissionEndActionComponent', () => {
     expect(projects.endMission).not.toHaveBeenCalled();
 
     TestBed.resetTestingModule();
-    const failing = create(mission, { endedOn: '2026-10-31', reason: 'Done' });
+    const failing = create(mission);
+    const written = { endedOn: '2026-10-31', reason: 'Done' };
+    let opened = 0;
+    dialog.open.and.callFake(() => ({ afterClosed: () => of(opened++ === 0 ? written : undefined) }) as ReturnType<MatDialog['open']>);
     projects.endMission.and.returnValue(throwError(() => new Error('down')));
     element(failing, '[data-mission-end]')!.click();
     expect(notifications.error).toHaveBeenCalledWith('missionEnd.endError');
     expect(failing.componentInstance.busy).toBeFalse();
+    // Opened again with what was written, to send once more; cancelled, nothing more is sent.
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+    expect(dialog.open.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({
+      data: { role: 'Développeur Java', startDate: '2026-01-05', written }
+    }));
+    expect(projects.endMission).toHaveBeenCalledTimes(1);
   });
 
   it('says when and why an ended mission ended, and resumes it', () => {

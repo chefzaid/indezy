@@ -13,6 +13,8 @@ export interface MissionEndDialogData {
   role: string;
   /** The mission's start (yyyy-MM-dd): it cannot end before. */
   startDate?: string;
+  /** What was written before a save that failed, shown again to send once more. */
+  written?: MissionEnd;
 }
 
 /** The day a mission ended, and why. */
@@ -77,9 +79,9 @@ export class MissionEndDialogComponent {
   ) {
     this.minDate = fromIsoDate(data.startDate);
     this.form = fb.group({
-      endedOn: [new Date(), Validators.required],
+      endedOn: [fromIsoDate(data.written?.endedOn) ?? new Date(), Validators.required],
       // A reason of spaces only says nothing.
-      reason: ['', [Validators.required, Validators.pattern(/\S/)]]
+      reason: [data.written?.reason ?? '', [Validators.required, Validators.pattern(/\S/)]]
     });
   }
 

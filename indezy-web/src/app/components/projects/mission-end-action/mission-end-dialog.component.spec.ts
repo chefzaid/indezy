@@ -6,7 +6,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MissionEndDialogComponent } from './mission-end-dialog.component';
 
 describe('MissionEndDialogComponent', () => {
-  function create(startDate?: string): { component: MissionEndDialogComponent; close: jasmine.Spy } {
+  function create(startDate?: string, written?: { endedOn: string; reason: string }): { component: MissionEndDialogComponent; close: jasmine.Spy } {
     const dialogRef = jasmine.createSpyObj<MatDialogRef<MissionEndDialogComponent>>('MatDialogRef', ['close']);
     TestBed.configureTestingModule({
       imports: [MissionEndDialogComponent, TranslateModule.forRoot()],
@@ -14,7 +14,7 @@ describe('MissionEndDialogComponent', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         provideNativeDateAdapter(),
         { provide: MatDialogRef, useValue: dialogRef },
-        { provide: MAT_DIALOG_DATA, useValue: { role: 'Développeur Java', startDate } }
+        { provide: MAT_DIALOG_DATA, useValue: { role: 'Développeur Java', startDate, written } }
       ]
     });
     const fixture = TestBed.createComponent(MissionEndDialogComponent);
@@ -31,6 +31,15 @@ describe('MissionEndDialogComponent', () => {
     expect(close).not.toHaveBeenCalled();
 
     component.form.patchValue({ endedOn: new Date(2026, 9, 31), reason: '  The client cut the budget ' });
+    component.confirm();
+    expect(close).toHaveBeenCalledWith({ endedOn: '2026-10-31', reason: 'The client cut the budget' });
+  });
+
+  it('shows again what was written before a save that failed', () => {
+    const { component, close } = create('2026-01-05', { endedOn: '2026-10-31', reason: 'The client cut the budget' });
+
+    expect(component.form.value.endedOn).toEqual(new Date(2026, 9, 31));
+    expect(component.form.value.reason).toBe('The client cut the budget');
     component.confirm();
     expect(close).toHaveBeenCalledWith({ endedOn: '2026-10-31', reason: 'The client cut the budget' });
   });

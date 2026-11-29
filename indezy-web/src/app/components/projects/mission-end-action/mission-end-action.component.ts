@@ -59,13 +59,14 @@ export class MissionEndActionComponent {
   private readonly projectService = inject(ProjectService);
   private readonly notificationService = inject(NotificationService);
 
-  end(): void {
+  /** Asks when and why, then ends the mission; a save that fails opens the dialog again with what was written. */
+  end(written?: MissionEnd): void {
     if (!this.project.id || this.busy) {
       return;
     }
     const projectId = this.project.id;
     this.dialog.open<MissionEndDialogComponent, unknown, MissionEnd>(MissionEndDialogComponent, {
-      data: { role: this.project.role, startDate: this.project.startDate }
+      data: { role: this.project.role, startDate: this.project.startDate, written }
     }).afterClosed().subscribe(missionEnd => {
       if (!missionEnd) {
         return;
@@ -73,7 +74,10 @@ export class MissionEndActionComponent {
       this.busy = true;
       this.projectService.endMission(projectId, missionEnd.endedOn, missionEnd.reason).subscribe({
         next: saved => this.saved(saved, 'missionEnd.endedSuccess'),
-        error: () => this.failed('missionEnd.endError')
+        error: () => {
+          this.failed('missionEnd.endError');
+          this.end(missionEnd);
+        }
       });
     });
   }
