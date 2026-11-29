@@ -1676,6 +1676,7 @@
       "lastDelivery": "last sent {{date}} ({{status}})",
       "failures": "{{count}} failure(s) in a row",
       "ping": "Send a test",
+      "tooManyTests": "Ten tests an hour at most for a webhook: try again later",
       "pinged": "Test queued: it is sent within a minute",
       "deliveries": "Latest deliveries",
       "noDelivery": "Nothing sent yet.",

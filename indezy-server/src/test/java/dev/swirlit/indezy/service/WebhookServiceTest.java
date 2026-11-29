@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.WebhookDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.model.ActivityReport;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.Project;
@@ -87,6 +88,21 @@ class WebhookServiceTest {
         doThrow(new IllegalArgumentException("private")).when(addresses).requireValid(any());
         assertThatThrownBy(() -> checked.create(7L, write)).isInstanceOf(IllegalArgumentException.class);
         verify(transactions, times(2)).write(any());
+    }
+
+    @Test
+    void testsAWebhookTenTimesAnHourAtMost() {
+        Webhook webhook = webhook();
+        when(webhooks.findByIdAndFreelanceId(3L, 7L)).thenReturn(Optional.of(webhook));
+        when(deliveries.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        for (int i = 0; i < WebhookService.TESTS_AN_HOUR; i++) {
+            service.ping(7L, 3L);
+        }
+
+        assertThatThrownBy(() -> service.ping(7L, 3L)).isInstanceOf(TooManyRequestsException.class)
+            .satisfies(error -> assertThat(((TooManyRequestsException) error).getHeaders().getFirst("Retry-After")).isEqualTo("3600"));
+        verify(deliveries, times(WebhookService.TESTS_AN_HOUR)).save(any());
     }
 
     @Test

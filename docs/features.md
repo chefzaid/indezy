@@ -168,7 +168,8 @@ a call booked. Up to 5 per workspace, each an HTTPS address on a public host; it
   with the timestamp in `X-Indezy-Timestamp`.
 - A 2xx answer within ten seconds counts; otherwise it is retried after 1, 5 and 30 minutes, 2 and 12 hours. Redirects
   are not followed. After 20 failures in a row the webhook turns off until **Turn on**.
-- **Send a test** posts a `PING`; **Latest deliveries** shows the last 20, kept 30 days.
+- **Send a test** posts a `PING`, ten times an hour at most per webhook (a 429 past them, so Indezy cannot be made to
+  post to an address without end); **Latest deliveries** shows the last 20, kept 30 days.
 
 ### Notifications
 

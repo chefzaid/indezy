@@ -139,6 +139,9 @@ describe('ProfileWebhooksComponent', () => {
     service.ping.and.returnValue(failure(500));
     component.ping(component.list[0]);
     expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.saveError');
+    service.ping.and.returnValue(failure(429));
+    component.ping(component.list[0]);
+    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.tooManyTests');
 
     service.update.and.returnValue(of(webhook(1, { active: false })));
     component.setActive(component.list[0], false);

@@ -69,7 +69,7 @@ Un webhook prévient vos outils (Zapier, Make, n8n, un script) des événements 
 2. Saisissez l'**Adresse HTTPS** et cochez les **Événements**.
 3. Cliquez sur **Ajouter le webhook**, puis **Copier le secret** : il signe chaque envoi et n'est affiché qu'une fois.
 
-**Envoyer un test** vérifie la réception ; **Derniers envois** montre les 20 derniers. Un envoi refusé est réessayé plusieurs fois ; après 20 échecs d'affilée, le webhook se désactive jusqu'à ce que vous cliquiez sur **Activer**. Un espace a 5 webhooks au plus.
+**Envoyer un test** vérifie la réception (dix tests par heure au plus par webhook) ; **Derniers envois** montre les 20 derniers. Un envoi refusé est réessayé plusieurs fois ; après 20 échecs d'affilée, le webhook se désactive jusqu'à ce que vous cliquiez sur **Activer**. Un espace a 5 webhooks au plus.
 
 ## Remplir votre profil depuis votre CV ou LinkedIn
 

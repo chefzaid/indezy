@@ -3,6 +3,7 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.dto.WebhookDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.model.Webhook;
 import dev.swirlit.indezy.model.WebhookDelivery;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
@@ -17,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -36,6 +38,9 @@ public class WebhookService implements WebhookPublisher {
     static final int MAX_WEBHOOKS = 5;
     private static final int SECRET_BYTES = 32;
     private static final int LISTED_DELIVERIES = 20;
+    /** A webhook is tested this many times an hour at most, so that Indezy cannot be made to post to an address without end. */
+    static final int TESTS_AN_HOUR = 10;
+    private static final Duration TEST_WINDOW = Duration.ofHours(1);
 
     private final WebhookRepository webhooks;
     private final WebhookDeliveryRepository deliveries;
@@ -44,6 +49,8 @@ public class WebhookService implements WebhookPublisher {
     private final JsonMapper jsonMapper;
     private final Transactions transactions;
     private final SecureRandom random = new SecureRandom();
+    /** The tests of each webhook in the last hour, in memory, per replica. */
+    private final RecentAttempts tests = new RecentAttempts(TESTS_AN_HOUR, TEST_WINDOW, 10_000);
 
     @Transactional(readOnly = true)
     public List<WebhookDtos.Webhook> list(Long freelanceId) {
@@ -94,10 +101,14 @@ public class WebhookService implements WebhookPublisher {
         webhooks.delete(webhook);
     }
 
-    /** Sends a test to the webhook, whatever events it listens to. */
+    /** Sends a test to the webhook, whatever events it listens to; {@value #TESTS_AN_HOUR} an hour at most. */
     @Transactional
     public WebhookDtos.Delivery ping(Long freelanceId, Long id) {
         Webhook webhook = webhook(freelanceId, id);
+        if (!tests.tryAcquire(String.valueOf(webhook.getId()), clock.instant())) {
+            throw new TooManyRequestsException("A webhook is tested " + TESTS_AN_HOUR + " times an hour at most: try again later",
+                TEST_WINDOW);
+        }
         return toDto(enqueue(webhook, WebhookEvent.PING, Map.of("webhookId", webhook.getId())));
     }
 

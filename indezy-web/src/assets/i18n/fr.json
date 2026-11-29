@@ -1676,6 +1676,7 @@
       "lastDelivery": "dernier envoi le {{date}} ({{status}})",
       "failures": "{{count}} échec(s) d'affilée",
       "ping": "Envoyer un test",
+      "tooManyTests": "Dix tests par heure au plus pour un webhook : réessayez plus tard",
       "pinged": "Test en file : il part dans la minute",
       "deliveries": "Derniers envois",
       "noDelivery": "Rien d'envoyé pour l'instant.",

@@ -69,7 +69,7 @@ A webhook tells your tools (Zapier, Make, n8n, a script) about your workspace's 
 2. Enter the **HTTPS address** and tick the **Events**.
 3. Click **Add the webhook**, then **Copy the secret**: it signs each delivery and is shown only once.
 
-**Send a test** checks it arrives; **Latest deliveries** shows the last 20. A delivery that fails is tried again several times; after 20 failures in a row the webhook turns off until you click **Turn on**. A workspace has 5 webhooks at most.
+**Send a test** checks it arrives (ten tests an hour at most per webhook); **Latest deliveries** shows the last 20. A delivery that fails is tried again several times; after 20 failures in a row the webhook turns off until you click **Turn on**. A workspace has 5 webhooks at most.
 
 ## Fill in your profile from your CV or LinkedIn
 

@@ -131,7 +131,8 @@ export class ProfileWebhooksComponent implements OnInit {
       finalize(() => this.busy.delete(webhook.id))
     ).subscribe({
       next: () => this.notifications.success('profile.webhooks.pinged'),
-      error: () => this.notifications.error('profile.webhooks.saveError')
+      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 429 ? 'profile.webhooks.tooManyTests' :
+        'profile.webhooks.saveError')
     });
   }
 
