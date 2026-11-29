@@ -257,6 +257,26 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void givesTheFormCoPilotTheProfileClosestToThePostingWhenNoCvIsKept() throws IOException {
+        call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",
+            List.of("Java", "Kafka", "Angular")), Map.class);
+        long backend = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Architecte Kafka",
+            "skills", List.of("Java", "Kafka")), Map.class));
+        long front = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Front", "headline", "Lead Angular",
+            "skills", List.of("Angular")), Map.class));
+
+        ResponseEntity<byte[]> forAngular = call(alice, HttpMethod.GET, "/application-profile/cv?posting=" +
+            java.net.URLEncoder.encode("Mission : développeur front, Angular et TypeScript, 3 jours de télétravail", java.nio.charset.StandardCharsets.UTF_8),
+            null, byte[].class);
+        assertThat(forAngular.getHeaders().getContentType()).hasToString("application/pdf");
+        assertThat(text(forAngular.getBody())).contains("Lead Angular");
+        // Without the posting, the default profile (the first); the download kept in its history.
+        assertThat(text(call(alice, HttpMethod.GET, "/application-profile/cv", null, byte[].class).getBody())).contains("Architecte Kafka");
+        assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/" + front + "/history", null, List.class).getBody()).hasSize(1);
+        assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/" + backend + "/history", null, List.class).getBody()).hasSize(1);
+    }
+
+    @Test
     void picksTheProfileClosestToAFeedOffer() {
         call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",
             List.of("Java", "Kafka", "Angular")), Map.class);

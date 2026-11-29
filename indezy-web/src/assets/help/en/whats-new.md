@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### The right CV in the forms the extension fills
+
+When no CV file is kept in your profile, the browser extension now attaches the CV profile closest to the posting on the page, read from the skills it names, instead of the dossier de compétences. See [Offers](/help/offers).
+
 ### Each download in a CV profile's history
 
 A CV profile's **History** now also keeps it as each download sent it (**As downloaded**), its own, a shared link's or an email's attachment, so you can see what a company received, compare it with now or restore it. See [Documents](/help/documents).

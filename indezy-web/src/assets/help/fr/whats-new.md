@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Le bon CV dans les formulaires que remplit l'extension
+
+Quand aucun fichier de CV n'est gardé dans votre profil, l'extension du navigateur joint désormais le profil de CV le plus proche de l'offre de la page, lu dans les compétences qu'elle cite, au lieu du dossier de compétences. Voir [Offres](/help/offers).
+
 ### Chaque téléchargement dans l'historique d'un profil de CV
 
 L'**Historique** d'un profil de CV garde désormais aussi le profil tel que chaque téléchargement l'a envoyé (**Tel que téléchargé**), le sien, celui d'un lien partagé ou la pièce jointe d'un e-mail : vous voyez ce qu'une société a reçu, le comparez avec l'actuel ou le restaurez. Voir [Documents](/help/documents).

@@ -55,7 +55,7 @@ test('opens Indezy\'s form for the page or link chosen, at the address set in it
 
 test('fills an application form with the Indezy profile read with its token, then opens Indezy\'s form for it', async () => {
   // A local Indezy answering the profile to its token, and a job board's application form.
-  const form = `<!doctype html><html lang="en"><title>Apply</title><form>
+  const form = `<!doctype html><html lang="en"><title>Apply</title><h1>Lead Angular</h1><form>
     <label for="fn">First name</label><input id="fn" name="first_name">
     <label for="ln">Last name</label><input id="ln" name="last_name">
     <input type="email" name="contact" aria-label="Your email">
@@ -68,8 +68,10 @@ test('fills an application form with the Indezy profile read with its token, the
     <label for="resume">Your CV (PDF)</label><input id="resume" type="file" name="resume">
     <label for="other">Other documents</label><input id="other" type="file" name="attachments">
     <button>Send</button></form></html>`;
+  const postings: string[] = [];
   const server = http.createServer((request, response) => {
-    if (request.url === '/api/application-profile/cv') {
+    if (request.url?.startsWith('/api/application-profile/cv')) {
+      postings.push(new URL(request.url, 'http://127.0.0.1').searchParams.get('posting') ?? '');
       response.writeHead(request.headers.authorization === 'Bearer idz_secret' ? 200 : 401,
         { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="CV Léa Martin.pdf"; filename*=UTF-8\'\'CV%20L%C3%A9a%20Martin.pdf' });
       response.end('%PDF-1.7 CV');
@@ -117,6 +119,8 @@ test('fills an application form with the Indezy profile read with its token, the
     expect(await board.locator('#resume').evaluate((input: HTMLInputElement) => [input.files?.[0]?.name, input.files?.[0]?.size]))
       .toEqual(['CV Léa Martin.pdf', 11]);
     expect(await board.locator('#other').evaluate((input: HTMLInputElement) => input.files?.length)).toBe(0);
+    // Asked with the page's text, so that the CV profile closest to the posting comes when no CV file is kept.
+    expect(postings.at(-1)).toContain('Lead Angular');
     await expect(board.getByRole('status')).toContainText('7 fields filled');
     const indezy = await opened;
     await indezy.waitForURL(`${local}/projects/new?from=link&url=${encodeURIComponent(`${local}/apply`)}`);

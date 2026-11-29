@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, addressOfForm, isWebPage } from './links.js';
+import { DEFAULT_BASE, addressOfForm, isWebPage, postingQuery } from './links.js';
 import { fillFields, valuesOf } from './fill.js';
 
 const MENU_ID = 'indezy-add-link';
@@ -53,7 +53,10 @@ async function fillForm(tab) {
     await say(chrome.i18n.getMessage('fillFailed'));
     return null;
   }
-  const cv = await readCv(token);
+  // The page's text, so that Indezy picks the CV profile closest to the posting when no CV file is kept.
+  const [page] = await chrome.scripting.executeScript({ target: { tabId: tab.id },
+    func: () => `${document.title}\n${document.body?.innerText ?? ''}`.slice(0, 20000) }).catch(() => []);
+  const cv = await readCv(token, page?.result ?? '');
   const [result] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fillFields, args: [valuesOf(profile), cv] });
   const filled = result?.result ?? 0;
   await say(filled ? chrome.i18n.getMessage('fillDone', [String(filled)]) : chrome.i18n.getMessage('fillNothing'));
@@ -63,10 +66,13 @@ async function fillForm(tab) {
   return filled;
 }
 
-/** The CV the form takes (the one kept in Indezy, else the dossier de compétences), Base64 for the page; null when it cannot be read. */
-async function readCv(token) {
+/**
+ * The CV the form takes (the one kept in Indezy, else the CV profile closest to the posting, else the dossier de
+ * compétences), Base64 for the page; null when it cannot be read.
+ */
+async function readCv(token, posting) {
   try {
-    const response = await fetch(`${await base()}/api/application-profile/cv`, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch(`${await base()}/api/application-profile/cv${postingQuery(posting)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (!response.ok) {
       return null;
     }

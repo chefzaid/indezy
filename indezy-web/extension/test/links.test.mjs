@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, isWebPage, normalizeBase } from '../links.js';
+import { DEFAULT_BASE, addressOfForm, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -25,4 +25,15 @@ test('opens the new-opportunity form to look the offer up', () => {
   assert.equal(addressOfForm('https://indezy.example.com/', 'https://jobs.example/offer?id=7&utm=x#apply'),
     'https://indezy.example.com/projects/new?from=link&url=https%3A%2F%2Fjobs.example%2Foffer%3Fid%3D7%26utm%3Dx%23apply');
   assert.equal(addressOfForm('ftp://bad', 'https://jobs.example/7'), `${DEFAULT_BASE}/projects/new?from=link&url=https%3A%2F%2Fjobs.example%2F7`);
+});
+
+test('sends the posting the form is on, spaces collapsed, cut to fit an address', () => {
+  assert.equal(postingQuery('  Lead   Angular\n\nTypeScript '), `?posting=${encodeURIComponent('Lead Angular TypeScript')}`);
+  assert.equal(postingQuery(''), '');
+  assert.equal(postingQuery(null), '');
+  // Accents take six characters each once encoded: cut by whole characters, never inside one.
+  const query = postingQuery('é'.repeat(3000) + '😀'.repeat(10));
+  assert.ok(query.length <= POSTING_ENCODED_MAX + '?posting='.length);
+  assert.doesNotThrow(() => decodeURIComponent(query.slice('?posting='.length)));
+  assert.ok(postingQuery('a'.repeat(5000)).length <= 2000 + '?posting='.length);
 });

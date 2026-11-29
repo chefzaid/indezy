@@ -36,3 +36,18 @@ export function isWebPage(address) {
 export function addressOfForm(base, address) {
   return `${normalizeBase(base) ?? DEFAULT_BASE}/projects/new?from=link&url=${encodeURIComponent(address)}`;
 }
+
+/** At most this many characters of the posting go in the CV's address, once encoded: the request stays within what a server reads. */
+export const POSTING_ENCODED_MAX = 6000;
+
+/**
+ * The query that asks Indezy for the CV closest to the posting the form is on: its text, spaces collapsed, cut by whole
+ * characters to fit {@link POSTING_ENCODED_MAX} once encoded; empty without any text.
+ */
+export function postingQuery(text) {
+  let characters = Array.from(String(text ?? '').replace(/\s+/g, ' ').trim()).slice(0, 2000);
+  while (characters.length && encodeURIComponent(characters.join('')).length > POSTING_ENCODED_MAX) {
+    characters = characters.slice(0, Math.floor(characters.length * 0.9));
+  }
+  return characters.length ? `?posting=${encodeURIComponent(characters.join(''))}` : '';
+}

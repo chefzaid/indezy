@@ -158,7 +158,7 @@ public final class CvTextReader {
     }
 
     /** The skills section's entries, then the known skills the rest of the CV names, each once. */
-    static List<String> skills(List<String> section, String text) {
+    public static List<String> skills(List<String> section, String text) {
         Set<String> skills = new LinkedHashSet<>();
         Set<String> keys = new java.util.HashSet<>();
         for (String line : section) {
