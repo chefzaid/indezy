@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { ClientDto, Invoice, ProjectDto, Quote, InvoiceDraft } from '../../../models';
+import { ClientDto, Invoice, ProjectDto, Quote, InvoiceDraft, QuoteDraft } from '../../../models';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from './invoice-draft-dialog.component';
 
 describe('InvoiceDraftDialogComponent', () => {
@@ -112,6 +112,15 @@ describe('InvoiceDraftDialogComponent', () => {
     expect(component.titleKey).toBe('invoices.editCreditNote');
     component.save();
     expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ clientId: 3 }));
+  });
+
+  it('opens again with the quote written and not saved', () => {
+    const quoteDraft = { clientId: 3, projectId: null, language: 'EN', validityDays: 15, depositPercent: 30, notes: null,
+      lines: [{ description: 'Audit', quantity: 1, unitPrice: 900, vatRate: 20 }] } as QuoteDraft;
+    const component = create({ forQuote: true, quoteDraft });
+    expect(component.titleKey).toBe('quotes.newTitle');
+    expect(component.form.value.validityDays).toBe(15);
+    expect(component.lines.length).toBe(1);
   });
 
   it('writes a quote with how long it holds and the deposit it asks, instead of a period', () => {

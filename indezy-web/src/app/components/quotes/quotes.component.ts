@@ -87,19 +87,21 @@ export class QuotesComponent implements OnInit {
   }
 
   /** Writes a new draft, or changes one, among the workspace's clients and missions. */
-  write(quote?: Quote): void {
+  write(quote?: Quote, written?: QuoteDraft): void {
     const freelanceId = this.auth.getUser()?.id;
     if (!freelanceId) {
       return;
     }
     forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projectService.getByFreelanceId(freelanceId) }).subscribe({
       next: ({ clients, projects }) => {
-        const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, quote, forQuote: true,
+        const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, quote, quoteDraft: written, forQuote: true,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '96vw', autoFocus: false })
           .afterClosed().subscribe((draft?: QuoteDraft) => {
             if (draft) {
-              this.apply(quote ? this.quoteService.update(quote.id, draft) : this.quoteService.create(draft), quote ? 'quotes.saved' : 'quotes.created');
+              // Refused or not saved, the dialog opens again with what was written.
+              this.apply(quote ? this.quoteService.update(quote.id, draft) : this.quoteService.create(draft), quote ? 'quotes.saved' : 'quotes.created',
+                () => this.write(quote, draft));
             }
           });
       },
@@ -173,14 +175,17 @@ export class QuotesComponent implements OnInit {
   }
 
   /** Shows the quote as the server answered, first in the list when new; a refusal says why when the server does. */
-  private apply(request: Observable<Quote>, successKey: string): void {
+  private apply(request: Observable<Quote>, successKey: string, failed?: () => void): void {
     request.subscribe({
       next: quote => {
         const known = this.quotes.some(item => item.id === quote.id);
         this.quotes = known ? this.quotes.map(item => item.id === quote.id ? quote : item) : [quote, ...this.quotes];
         this.notifications.success(successKey);
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(quoteErrorKey(error, 'quotes.saveError'))
+      error: (error: HttpErrorResponse) => {
+        this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
+        failed?.();
+      }
     });
   }
 

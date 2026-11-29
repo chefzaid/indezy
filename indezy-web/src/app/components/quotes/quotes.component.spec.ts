@@ -142,6 +142,21 @@ describe('QuotesComponent', () => {
     expect(dialog.open).toHaveBeenCalledTimes(3);
   });
 
+  it('opens the quote again with what was written when it cannot be saved', () => {
+    const component = create().componentInstance;
+    const written = { clientId: 3, language: 'FR', validityDays: 30, depositPercent: null,
+      lines: [{ description: 'Audit', quantity: 2, unitPrice: 650, vatRate: 20 }] } as QuoteDraft;
+    quoteService.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Refused' } })));
+    let opened = 0;
+    dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? written : undefined) }) as never);
+
+    component.write();
+
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+    expect((dialog.open.calls.mostRecent().args[1]!.data as { quoteDraft: unknown }).quoteDraft).toEqual(written);
+    expect(quoteService.create).toHaveBeenCalledTimes(1);
+  });
+
   it('sends a draft on the day picked, saying why the server refuses', () => {
     const fixture = create();
     const component = fixture.componentInstance;

@@ -27,6 +27,8 @@ export interface InvoiceDraftDialogData {
   forQuote?: boolean;
   /** The quote draft to change. */
   quote?: Quote;
+  /** The quote written and not saved: the dialog opens with it again. */
+  quoteDraft?: QuoteDraft;
 }
 
 const MAX_LINES = 50;
@@ -108,12 +110,16 @@ export class InvoiceDraftDialogComponent implements OnInit {
   ngOnInit(): void {
     const invoice = this.data.invoice;
     const quote = this.data.quote;
-    if (quote) {
+    if (quote || this.data.quoteDraft) {
+      const written: QuoteDraft = this.data.quoteDraft ?? quote!;
       this.form.patchValue({
-        clientId: quote.clientId, projectId: quote.projectId, language: quote.language, notes: quote.notes ?? '',
-        validityDays: quote.validityDays, depositPercent: quote.depositPercent
+        clientId: written.clientId, projectId: written.projectId, language: written.language, notes: written.notes ?? '',
+        validityDays: written.validityDays, depositPercent: written.depositPercent
       });
-      quote.lines.forEach(line => this.addLine(line));
+      written.lines.forEach(line => this.addLine(line));
+      if (!written.lines.length) {
+        this.addLine();
+      }
     } else if (invoice || this.data.draft) {
       const written: InvoiceDraft = this.data.draft ?? invoice!;
       this.form.patchValue({
