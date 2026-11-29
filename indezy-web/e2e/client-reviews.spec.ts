@@ -25,6 +25,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     });
 
     await page.goto('/clients/3');
+    // The browser tab is named after the client shown.
+    await expect(page).toHaveTitle('Acme – Indezy');
     const card = page.locator('[data-client-reviews]');
     await expect(card.locator('[data-review="5"]')).toContainText(en ? 'A member' : 'Un membre');
     await expect(card.locator('[data-reviews-averages]')).toContainText(en ? '2.0 / 5' : '2,0 / 5');

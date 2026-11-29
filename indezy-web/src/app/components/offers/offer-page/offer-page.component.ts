@@ -20,6 +20,7 @@ import { offerShare } from '../../network/share/network-shares';
 import { OfferActions, OfferActionsHost } from '../offer-feed/offer-actions';
 import { OfferPackComponent } from '../offer-pack/offer-pack.component';
 import { OfferVerdictComponent } from '../offer-verdict/offer-verdict.component';
+import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 
 /**
  * One offer's own page (`/offers/{id}`, see docs/features.md#offer-page): its full description, facts, copies and match,
@@ -34,6 +35,8 @@ import { OfferVerdictComponent } from '../offer-verdict/offer-verdict.component'
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OfferPageComponent implements OnInit, OfferActionsHost {
+  /** Names the browser tab after the record shown. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   offer?: Offer;
   loading = true;
   /** The offer is no longer collected (or never was). */
@@ -83,6 +86,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
     this.offerService.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: offer => {
         this.offer = offer;
+        this.pageTitle.nameCurrentPage(offer.title, offer.company);
         this.loading = false;
         this.actions.markSeen(offer);
         this.changes.markForCheck();

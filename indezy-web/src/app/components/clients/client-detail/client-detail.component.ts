@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -30,6 +30,7 @@ import { CompanyHealthComponent } from '../../../shared/components/company-healt
 import { CompanyScorecardComponent } from '../../../shared/components/company-scorecard/company-scorecard.component';
 import { MembersScorecardComponent } from '../../../shared/components/members-scorecard/members-scorecard.component';
 import { ClientReviewsComponent } from '../client-reviews/client-reviews.component';
+import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 
 @Component({
     selector: 'app-client-detail',
@@ -52,6 +53,8 @@ import { ClientReviewsComponent } from '../client-reviews/client-reviews.compone
     styleUrls: ['./client-detail.component.scss']
 })
 export class ClientDetailComponent implements OnInit, OnDestroy {
+  /** Names the browser tab after the record shown. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   client?: ClientDto;
   contacts: ContactDto[] = [];
   /** Missions delivered for this client or intermediated by it. */
@@ -114,6 +117,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
       .subscribe({
         next: ({ client, contacts, projects }) => {
           this.client = client;
+          this.pageTitle.nameCurrentPage(client.companyName);
           this.contacts = contacts;
           this.projects = projects
             .filter(project => project.clientId === clientId || project.middlemanId === clientId)

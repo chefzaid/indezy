@@ -27,7 +27,7 @@ describe('TranslatedTitleStrategy', () => {
           { path: 'clients', title: 'clients.title', children: [{ path: ':id', component: BlankComponent }] },
           { path: 'shared-cv', component: BlankComponent }
         ]),
-        { provide: TitleStrategy, useClass: TranslatedTitleStrategy }
+        { provide: TitleStrategy, useExisting: TranslatedTitleStrategy }
       ]
     });
     translate = TestBed.inject(TranslateService);
@@ -48,6 +48,24 @@ describe('TranslatedTitleStrategy', () => {
     // A page of a section takes the section's name.
     await harness.navigateByUrl('/clients/4');
     expect(title.getTitle()).toBe('Clients – Indezy');
+  });
+
+  it("names a record's page after the record until the next page", async () => {
+    const harness = await RouterTestingHarness.create();
+    const strategy = TestBed.inject(TranslatedTitleStrategy);
+    await harness.navigateByUrl('/clients/4');
+    strategy.nameCurrentPage('Acme', ' ', null);
+    expect(title.getTitle()).toBe('Acme – Indezy');
+    strategy.nameCurrentPage('Développeur Java', 'Acme');
+    expect(title.getTitle()).toBe('Développeur Java · Acme – Indezy');
+
+    translate.use('fr');
+    expect(title.getTitle()).toBe('Développeur Java · Acme – Indezy');
+
+    await harness.navigateByUrl('/invoices');
+    expect(title.getTitle()).toBe('Factures – Indezy');
+    strategy.nameCurrentPage('', undefined);
+    expect(title.getTitle()).toBe('Factures – Indezy');
   });
 
   it('names a page whose route names none after the app, never after the page before', async () => {

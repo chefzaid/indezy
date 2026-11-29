@@ -70,4 +70,4 @@ In **Prospection activity** (see [Dashboard](/help/dashboard)):
 
 ## Pages named in their tab
 
-Each page names itself in the browser tab, its history and for screen readers, in your language: **Invoices – Indezy**, **Calendar – Indezy**. A page of a section takes the section's name.
+Each page names itself in the browser tab, its history and for screen readers, in your language: **Invoices – Indezy**, **Calendar – Indezy**. An opportunity, a client, a contact or an offer names its page after itself (**Développeur Java · Acme – Indezy**); another page of a section takes the section's name.

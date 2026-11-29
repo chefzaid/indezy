@@ -70,4 +70,4 @@ Dans **Activité de prospection** (voir [Tableau de bord](/help/dashboard)) :
 
 ## Des pages nommées dans leur onglet
 
-Chaque page se nomme dans l'onglet du navigateur, son historique et pour les lecteurs d'écran, dans votre langue : **Factures – Indezy**, **Calendrier – Indezy**. Une page d'une rubrique prend le nom de la rubrique.
+Chaque page se nomme dans l'onglet du navigateur, son historique et pour les lecteurs d'écran, dans votre langue : **Factures – Indezy**, **Calendrier – Indezy**. Une opportunité, un client, un contact ou une offre nomme sa page d'après elle-même (**Développeur Java · Acme – Indezy**) ; une autre page d'une rubrique prend le nom de la rubrique.

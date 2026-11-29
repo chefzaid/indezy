@@ -2131,9 +2131,10 @@ Shortcuts never run in editable fields, menus or dialogs. Every page works from 
 
 Each page names itself in the browser tab, its history and for screen readers, in the language chosen and again when it
 changes: **Invoices – Indezy**, **Se connecter – Indezy** (`TranslatedTitleStrategy`, a route's `title` being a
-translation key). A page of a section takes the section's name (an opportunity's page is **Opportunities – Indezy**); a
-page without one, such as a shared CV, shows **Indezy**, never the name of the page before. The home page and a public
-profile name themselves.
+translation key). An opportunity's, a client's, a contact's and an offer's page are named after what they show once it
+has loaded (**Développeur Java · Acme – Indezy**, `nameCurrentPage`), in the section's name until then; another page of a
+section takes the section's name; a page without one, such as a shared CV, shows **Indezy**, never the name of the page
+before. The home page and a public profile name themselves.
 
 ## Offline Use
 

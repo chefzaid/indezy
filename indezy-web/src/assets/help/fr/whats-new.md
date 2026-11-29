@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Chaque page nommée dans son onglet
 
-Chaque page d'Indezy se nomme désormais dans l'onglet du navigateur, son historique et pour les lecteurs d'écran, dans votre langue : **Factures – Indezy**, **Calendrier – Indezy**. Plusieurs onglets ouverts se distinguent mieux. Voir [Raccourcis clavier](/help/shortcuts).
+Chaque page d'Indezy se nomme désormais dans l'onglet du navigateur, son historique et pour les lecteurs d'écran, dans votre langue : **Factures – Indezy**, **Calendrier – Indezy**, la page d'une opportunité d'après son poste et son client. Plusieurs onglets ouverts se distinguent mieux. Voir [Raccourcis clavier](/help/shortcuts).
 
 ### Des cotisations estimées dès janvier
 

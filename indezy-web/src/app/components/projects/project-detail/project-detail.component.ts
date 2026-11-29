@@ -72,6 +72,7 @@ import { AiNegotiationDialogComponent, AiNegotiationDialogData } from '../../../
 import { DossierButtonComponent } from '../../profile/dossier-button/dossier-button.component';
 import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
 import { AiChatComponent } from './ai-chat/ai-chat.component';
+import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 
 @Component({
     selector: 'app-project-detail',
@@ -103,6 +104,8 @@ import { AiChatComponent } from './ai-chat/ai-chat.component';
     styleUrls: ['./project-detail.component.scss']
 })
 export class ProjectDetailComponent implements OnInit, OnDestroy {
+  /** Names the browser tab after the record shown. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   @ViewChild('statusTrigger') private statusTrigger?: MatMenuTrigger;
   private readonly injector = inject(Injector);
   project?: ProjectDto;
@@ -260,6 +263,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
         next: (project) => {
           if (project) {
             this.project = project;
+            this.pageTitle.nameCurrentPage(project.role, project.clientName);
             this.loadSteps();
             if (this.route.snapshot.queryParamMap.get('focus') === 'status') {
               afterNextRender(() => this.statusTrigger?.openMenu(), { injector: this.injector });

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
 
 import { DatePipe } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
@@ -18,6 +18,7 @@ import { ContactInteractionsComponent } from '../contact-interactions/contact-in
 import { ContactNetworkComponent } from '../contact-network/contact-network.component';
 import { ContactInviteComponent } from '../../network/invite/contact-invite.component';
 import { saveBlob } from '../../../shared/utils/download-file';
+import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 
 @Component({
     selector: 'app-contact-detail',
@@ -39,6 +40,8 @@ import { saveBlob } from '../../../shared/utils/download-file';
     styleUrls: ['./contact-detail.component.scss']
 })
 export class ContactDetailComponent implements OnInit, OnDestroy {
+  /** Names the browser tab after the record shown. */
+  private readonly pageTitle = inject(TranslatedTitleStrategy);
   contact?: ContactDto;
   isLoading = false;
   contactId?: number;
@@ -78,6 +81,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
         next: (contact) => {
           if (contact) {
             this.contact = contact;
+            this.pageTitle.nameCurrentPage([contact.firstName, contact.lastName].filter(part => !!part).join(' '));
           } else {
             this.notificationService.error('errors.contactNotFound');
             this.router.navigate(['/contacts']);

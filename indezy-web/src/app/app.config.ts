@@ -26,7 +26,7 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions()
     ),
     // Each page named in the browser tab, in the language chosen.
-    { provide: TitleStrategy, useClass: TranslatedTitleStrategy },
+    { provide: TitleStrategy, useExisting: TranslatedTitleStrategy },
     provideHttpClient(
       withInterceptors([authInterceptor, errorInterceptor])
     ),
