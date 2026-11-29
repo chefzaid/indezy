@@ -116,4 +116,36 @@ public class LinkedInProfileImportTest {
         assertThat(LinkedInProfileImport.read(zip(Map.of("Skills.csv", "Name\nJava\n")), LocalDate.of(2026, 11, 22)).skills())
             .extracting(ProfileImportAiService.Skill::name).isEqualTo(List.of("Java"));
     }
+
+    @Test
+    void readsRowsEndedTheWindowsWay() {
+        assertThat(LinkedInProfileImport.rows("Name,Proficiency\r\nEnglish,Full professional\r\nFrançais,Native"))
+            .containsExactly(Map.of("name", "English", "proficiency", "Full professional"), Map.of("name", "Français", "proficiency", "Native"));
+    }
+
+    @Test
+    void refusesAnArchiveOfTooManyFilesOrAFileTooLargeToBeLinkedIns() throws IOException {
+        LocalDate today = LocalDate.of(2026, 11, 22);
+        ByteArrayOutputStream many = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(many)) {
+            for (int index = 0; index <= 2_000; index++) {
+                zip.putNextEntry(new ZipEntry("file" + index + ".txt"));
+                zip.closeEntry();
+            }
+        }
+        assertThatThrownBy(() -> LinkedInProfileImport.read(many.toByteArray(), today)).isInstanceOf(FieldRejectedException.class)
+            .hasMessageContaining("too many files");
+
+        assertThatThrownBy(() -> LinkedInProfileImport.read(zip(Map.of("Skills.csv", "Name\n" + "Java\n".repeat(1_100_000))), today))
+            .isInstanceOf(FieldRejectedException.class).hasMessageContaining("too large");
+    }
+
+    @Test
+    void refusesADamagedArchive() throws IOException {
+        byte[] archive = zip(Map.of("Skills.csv", "Name\n" + "Java\n".repeat(1_000)));
+        // The entry's data cut short and garbled after its header.
+        byte[] damaged = java.util.Arrays.copyOf(archive, 60);
+        java.util.Arrays.fill(damaged, 40, 60, (byte) 0x7f);
+        assertThatThrownBy(() -> LinkedInProfileImport.read(damaged, LocalDate.of(2026, 11, 22))).isInstanceOf(FieldRejectedException.class);
+    }
 }
