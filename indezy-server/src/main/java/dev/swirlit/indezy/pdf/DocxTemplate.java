@@ -20,7 +20,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
@@ -399,10 +398,9 @@ public final class DocxTemplate {
                 }
                 parts.put(entry.getName(), content);
             }
-        } catch (ZipException e) {
-            throw new IllegalArgumentException("This file is not a Word document (.docx)", e);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            // Read from memory: a failure is a damaged or truncated archive.
+            throw new IllegalArgumentException("This file is not a Word document (.docx)", e);
         }
         if (!parts.containsKey(DOCUMENT) || !parts.containsKey("[Content_Types].xml")) {
             throw new IllegalArgumentException("This file is not a Word document (.docx)");

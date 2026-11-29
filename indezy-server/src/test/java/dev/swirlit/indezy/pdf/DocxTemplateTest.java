@@ -8,6 +8,7 @@ import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -16,6 +17,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -128,5 +131,80 @@ public class DocxTemplateTest {
             "<w:p><w:r><w:t>Taux</w:t></w:r></w:p><w:p><w:r><w:t>20 %</w:t></w:r></w:p>");
         // A case left open loses its marker only.
         assertThat(DocxTemplate.cases("<w:t>{{#vatExempt}}seul</w:t>", Map.of())).isEqualTo("<w:t>seul</w:t>");
+    }
+
+    /** A package of these parts, a minimal content types part added when absent. */
+    static byte[] docx(Map<String, String> parts) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            if (!parts.containsKey("[Content_Types].xml")) {
+                zip.putNextEntry(new ZipEntry("[Content_Types].xml"));
+                zip.write(("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                    "<Default Extension=\"xml\" ContentType=\"application/xml\"/></Types>").getBytes(StandardCharsets.UTF_8));
+            }
+            for (Map.Entry<String, String> part : parts.entrySet()) {
+                zip.putNextEntry(new ZipEntry(part.getKey()));
+                zip.write(part.getValue().getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    static String document(String body) {
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
+            "<w:body>" + body + "<w:sectPr/></w:body></w:document>";
+    }
+
+    @Test
+    void addsEveryMentionATemplateLeavesOutBeforeItsSectionProperties() throws IOException {
+        byte[] template = docx(Map.of("word/document.xml", document("<w:p><w:r><w:t>Merci {{mentions}}</w:t></w:r></w:p>")));
+        assertThat(DocxTemplate.analyse(template).missing()).containsExactly("number", "date", "seller", "client", "lines", "totals");
+
+        Map<String, byte[]> parts = BillingDocxTest.parts(DocxTemplate.fill(template, new InvoicePage(null, invoice(), seller(), buyer()), null));
+        String text = BillingDocxTest.text(parts);
+        assertThat(text).contains("Facture F2026-0007", "1 décembre 2026", "Martin Conseil", "SIRET : 55210055400012", "Société Générale & Fils",
+            "29 boulevard Haussmann", "Développement Java — 18,5 × 650,00 €", "Frais <déplacement> — 1 × 120,00 €", "14 574,00 €");
+        assertThat(text.indexOf("Facture F2026-0007")).isGreaterThan(text.indexOf("Merci"));
+        String xml = new String(parts.get("word/document.xml"), StandardCharsets.UTF_8);
+        assertThat(xml.indexOf("Martin Conseil")).isLessThan(xml.indexOf("<w:sectPr/>"));
+    }
+
+    @Test
+    void drawsAJpegLogoDeclaringItsTypeAndLeavesOutAnUnreadableOne() throws IOException {
+        byte[] template = docx(Map.of("word/document.xml", document("<w:p><w:r><w:t>{{logo}} {{invoice.number}}</w:t></w:r></w:p>")));
+        java.awt.image.BufferedImage picture = new java.awt.image.BufferedImage(200, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(picture, "jpeg", jpeg);
+        InvoicePage page = new InvoicePage(null, invoice(), seller(), buyer());
+
+        Map<String, byte[]> parts = BillingDocxTest.parts(DocxTemplate.fill(template, page, jpeg.toByteArray()));
+        assertThat(parts).containsKey("word/media/indezy-logo.jpeg");
+        assertThat(new String(parts.get("[Content_Types].xml"), StandardCharsets.UTF_8)).contains("Extension=\"jpeg\" ContentType=\"image/jpeg\"");
+        assertThat(new String(parts.get("word/_rels/document.xml.rels"), StandardCharsets.UTF_8)).contains("media/indezy-logo.jpeg");
+
+        Map<String, byte[]> unreadable = BillingDocxTest.parts(DocxTemplate.fill(template, page, "not an image".getBytes(StandardCharsets.UTF_8)));
+        assertThat(new String(unreadable.get("word/document.xml"), StandardCharsets.UTF_8)).doesNotContain("<w:drawing>", "{{logo}}").contains("F2026-0007");
+    }
+
+    @Test
+    void refusesAnOversizedAMacroOrABrokenPackage() throws IOException {
+        String document = document("<w:p><w:r><w:t>{{invoice.number}}</w:t></w:r></w:p>");
+        assertThatThrownBy(() -> DocxTemplate.analyse(new byte[0])).hasMessageContaining("5 MB at most");
+        assertThatThrownBy(() -> DocxTemplate.analyse(new byte[5 * 1024 * 1024 + 1])).hasMessageContaining("5 MB at most");
+        assertThatThrownBy(() -> DocxTemplate.analyse(docx(Map.of("word/document.xml", document, "word/vbaProject.bin", "macro"))))
+            .hasMessageContaining("holds macros");
+        assertThatThrownBy(() -> DocxTemplate.analyse(docx(Map.of("word/styles.xml", "<w:styles/>")))).hasMessageContaining("not a Word document");
+        // Highly compressible parts that unpack beyond the limit.
+        String padding = " ".repeat(5 * 1024 * 1024 + 1);
+        assertThatThrownBy(() -> DocxTemplate.analyse(docx(Map.of("word/document.xml", document, "word/padding.xml", padding))))
+            .hasMessageContaining("too large once unpacked");
+        Map<String, String> many = new java.util.HashMap<>(Map.of("word/document.xml", document));
+        for (int part = 0; part < 1_000; part++) {
+            many.put("word/part" + part + ".xml", "<a/>");
+        }
+        assertThatThrownBy(() -> DocxTemplate.analyse(docx(many))).hasMessageContaining("too many parts");
+        // A truncated archive, as an upload cut short.
+        byte[] whole = docx(Map.of("word/document.xml", document));
+        assertThatThrownBy(() -> DocxTemplate.analyse(java.util.Arrays.copyOf(whole, whole.length / 2))).hasMessageContaining("not a Word document");
     }
 }
