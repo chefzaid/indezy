@@ -14,8 +14,6 @@ public interface NetworkHeldRepository extends JpaRepository<NetworkHeld, Long> 
 
     List<NetworkHeld> findByAuthorIdAndCreatedAtAfter(Long authorId, LocalDateTime since);
 
-    long countBy();
-
     /** For the account's data export. */
     List<NetworkHeld> findByAuthorIdOrderByCreatedAtAsc(Long authorId);
 }

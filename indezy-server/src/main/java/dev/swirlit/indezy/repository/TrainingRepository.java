@@ -13,6 +13,4 @@ public interface TrainingRepository extends JpaRepository<Training, Long> {
     List<Training> findByFreelanceIdOrderByStartsOnDescIdDesc(Long freelanceId);
 
     Optional<Training> findByIdAndFreelanceId(Long id, Long freelanceId);
-
-    void deleteByFreelanceId(Long freelanceId);
 }
