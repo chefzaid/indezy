@@ -16,7 +16,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 /**
@@ -70,8 +69,13 @@ class NetworkVerificationIntegrationTest extends TwoAccountsIntegrationTest {
             .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat((Map<String, Object>) card().get("card")).containsEntry("verified", false);
 
-        doReturn(Optional.of(new CompanyDirectory.Registration("552100554", true, true, List.of("Jean Dupont", "ALICE MARIE TEST"))))
-            .when(directory).registration(SIRET);
+        // The registry can take seconds: it is asked with no database connection held.
+        org.mockito.Mockito.doAnswer(invocation -> {
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw new AssertionError("The registry is asked inside a transaction");
+            }
+            return Optional.of(new CompanyDirectory.Registration("552100554", true, true, List.of("Jean Dupont", "ALICE MARIE TEST")));
+        }).when(directory).registration(SIRET);
         assertThat((Map<String, Object>) call(alice, HttpMethod.POST, "/network/membership/verification", null, Map.class).getBody()
             .get("card")).containsEntry("verified", true);
 

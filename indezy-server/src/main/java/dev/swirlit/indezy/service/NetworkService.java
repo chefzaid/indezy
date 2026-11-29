@@ -66,6 +66,7 @@ public class NetworkService {
     private final CompanyDirectory directory;
     private final Clock clock;
     private final ApplicationEventPublisher publisher;
+    private final Transactions transactions;
 
     @Transactional(readOnly = true)
     public NetworkDtos.Membership membership(Long userId) {
@@ -339,12 +340,16 @@ public class NetworkService {
     /**
      * Verifies the member against the public registry: their billing SIRET must be an active establishment whose legal
      * unit names them (the entrepreneur of an EI, an executive of a company), first and last name, accents and case aside.
+     * The registry is asked outside any transaction: it can take seconds.
      */
-    @Transactional
     public NetworkDtos.Membership verify(Long userId) {
-        NetworkMember member = requireMember(userId);
-        User user = user(userId);
-        String siret = siret(user).orElseThrow(() -> new InvalidStateException("Add your SIRET in Profile → Billing to be verified"));
+        Claim claim = transactions.read(() -> {
+            requireMember(userId);
+            User user = user(userId);
+            String siret = siret(user).orElseThrow(() -> new InvalidStateException("Add your SIRET in Profile → Billing to be verified"));
+            return new Claim(siret, upper(user.getFirstName()), upper(user.getLastName()));
+        });
+        String siret = claim.siret();
         CompanyDirectory.Registration registration;
         try {
             registration = directory.registration(siret)
@@ -353,16 +358,30 @@ public class NetworkService {
         } catch (CompanyDirectory.UnavailableException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), e);
         }
-        String first = upper(user.getFirstName());
-        String last = upper(user.getLastName());
+        String first = claim.first();
+        String last = claim.last();
         if (last.isEmpty() || registration.people().stream().map(NetworkService::upper)
                 .noneMatch(person -> person.contains(last) && (first.isEmpty() || person.contains(first)))) {
             throw new InvalidStateException("The registry names someone else for this SIRET");
         }
-        member.setVerifiedSiret(siret);
-        member.setVerifiedAt(clock.instant());
-        log.info("Account {} verified its SIRET for the network", userId);
-        return membership(member, user);
+        return transactions.write(() -> {
+            NetworkMember member = requireMember(userId);
+            User user = user(userId);
+            // The SIRET verified is the one the registry was asked about, though the billing may have changed meanwhile.
+            member.setVerifiedSiret(siret);
+            member.setVerifiedAt(clock.instant());
+            log.info("Account {} verified its SIRET for the network", userId);
+            return membership(member, user);
+        });
+    }
+
+    /** Who the member says they are: their billing SIRET and their names as the registry writes them. */
+    private record Claim(String siret, String first, String last) {
+
+        @Override
+        public String toString() {
+            return "Claim[" + siret + "]";
+        }
     }
 
     /** Upper-case letters and single spaces, accents dropped, to compare names as the registry writes them. */

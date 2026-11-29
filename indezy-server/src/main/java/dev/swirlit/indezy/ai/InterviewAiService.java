@@ -96,14 +96,22 @@ public class InterviewAiService {
     }
 
     public Preparation prepare(Long userId, Long projectId, DocumentLanguage language) {
-        String context = transactions.read(() -> preparationContext(projectId, language));
+        Context read = transactions.read(() -> preparationContext(projectId, language));
+        // The public registers are asked once the reading is over: they can take seconds.
+        StringBuilder mission = new StringBuilder(read.mission());
+        read.companies().forEach(company -> health(company, health.check(company.getSiren())).ifPresent(line -> mission.append(line).append('\n')));
+        String context = mission.append(read.rest()).toString();
         Preparation answer = ai.structured(userId, AiFeature.INTERVIEW, SYSTEM, context, Preparation.class, MAX_TOKENS,
             OutputConfig.Effort.MEDIUM);
         return new Preparation(questions(answer.technical()), questions(answer.behavioural()), Objects.toString(answer.pitch(), "").strip(),
             answer.toAsk().stream().filter(question -> !question.isBlank()).map(String::strip).limit(LIST_MAX).toList());
     }
 
-    private String preparationContext(Long projectId, DocumentLanguage language) {
+    /** The mission as read, the companies whose health the registers are asked about, and the rest of the context. */
+    private record Context(String mission, List<Client> companies, String rest) {
+    }
+
+    private Context preparationContext(Long projectId, DocumentLanguage language) {
         Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         Freelance freelance = project.getFreelance();
         User user = freelance == null ? null : users.findByEmail(freelance.getEmail()).orElse(null);
@@ -114,8 +122,10 @@ public class InterviewAiService {
             .append(project.getMiddleman() == null ? "" : ", through the ESN " + project.getMiddleman().getCompanyName()).append('\n')
             .append("Stack: ").append(Objects.toString(project.getTechStack(), "")).append('\n')
             .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append('\n');
-        Stream.of(project.getClient(), project.getMiddleman()).filter(Objects::nonNull)
-            .forEach(company -> health(company, health.check(company.getSiren())).ifPresent(line -> context.append(line).append('\n')));
+        // Loaded above by their names, they are read after the transaction too.
+        List<Client> companies = Stream.of(project.getClient(), project.getMiddleman()).filter(Objects::nonNull).toList();
+        String mission = context.toString();
+        context.setLength(0);
         context.append("</mission>\n<steps>\n");
         steps.findByProjectIdOrderByDate(projectId).stream().limit(STEPS_MAX).forEach(step -> context.append("- ").append(line(step)).append('\n'));
         context.append("</steps>\n");
@@ -127,7 +137,7 @@ public class InterviewAiService {
                     skill + " (" + details.get(skill).getYears() + " years)" : skill).collect(Collectors.joining(", "))).append('\n')
                 .append("About: ").append(bio, 0, Math.min(bio.length(), DESCRIPTION_MAX)).append("\n</profile>\n");
         }
-        return context.toString();
+        return new Context(mission, companies, context.toString());
     }
 
     /** What an interview's debrief most likely points to. */

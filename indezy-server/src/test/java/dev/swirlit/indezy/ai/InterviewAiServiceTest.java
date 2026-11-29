@@ -56,4 +56,61 @@ class InterviewAiServiceTest {
         assertThat(waiting.nextSteps()).hasSize(6);
         assertThat(waiting.reason()).isNull();
     }
+
+    /** A transaction manager that holds nothing, so that a transaction is actually active while the work runs. */
+    private static final class Bare extends org.springframework.transaction.support.AbstractPlatformTransactionManager {
+
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, org.springframework.transaction.TransactionDefinition definition) {
+        }
+
+        @Override
+        protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) {
+        }
+
+        @Override
+        protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) {
+        }
+    }
+
+    @Test
+    void asksTheRegistersAboutTheCompaniesOnceTheMissionIsRead() {
+        AiService ai = org.mockito.Mockito.mock(AiService.class);
+        dev.swirlit.indezy.repository.ProjectRepository projects = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        dev.swirlit.indezy.service.CompanyHealthService health = org.mockito.Mockito.mock(dev.swirlit.indezy.service.CompanyHealthService.class);
+        Client client = new Client();
+        client.setCompanyName("Banque Exemple");
+        client.setSiren("552100554");
+        dev.swirlit.indezy.model.Project project = new dev.swirlit.indezy.model.Project();
+        project.setRole("Lead Java");
+        project.setClient(client);
+        org.mockito.Mockito.when(projects.findById(4L)).thenReturn(java.util.Optional.of(project));
+        // The registers can take seconds: they are asked with no transaction open.
+        org.mockito.Mockito.when(health.check("552100554")).thenAnswer(invocation -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return new CompanyHealthDto(true, true, null, null);
+        });
+        org.mockito.Mockito.when(ai.structured(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(InterviewAiService.Preparation.class),
+            org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new InterviewAiService.Preparation(null, null, " Bonjour ", java.util.List.of(" Combien ? ", "")));
+        InterviewAiService service = new InterviewAiService(ai, new dev.swirlit.indezy.service.Transactions(new Bare()), projects,
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InterviewStepRepository.class),
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class), health);
+
+        InterviewAiService.Preparation preparation = service.prepare(1L, 4L, dev.swirlit.indezy.model.enums.DocumentLanguage.EN);
+
+        assertThat(preparation.pitch()).isEqualTo("Bonjour");
+        assertThat(preparation.toAsk()).containsExactly("Combien ?");
+        org.mockito.ArgumentCaptor<String> context = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(ai).structured(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(),
+            context.capture(), org.mockito.ArgumentMatchers.eq(InterviewAiService.Preparation.class), org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.any());
+        assertThat(context.getValue()).contains("Role: Lead Java", "Health of Banque Exemple: closed\n</mission>\n<steps>");
+    }
 }
