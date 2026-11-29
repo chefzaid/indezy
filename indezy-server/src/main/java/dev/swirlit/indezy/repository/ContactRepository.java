@@ -22,7 +22,8 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     @Query("SELECT c FROM Contact c JOIN FETCH c.client WHERE c.id IN :ids AND c.freelance.id = :freelanceId")
     List<Contact> findWithClientByIdInAndFreelanceId(@Param("ids") java.util.Collection<Long> ids, @Param("freelanceId") Long freelanceId);
 
-    boolean existsByEmailAndFreelanceId(String email, Long freelanceId);
+    /** Whether the workspace has a contact with this email, case aside: {@code Marie@Acme.fr} is {@code marie@acme.fr}. */
+    boolean existsByEmailIgnoreCaseAndFreelanceId(String email, Long freelanceId);
 
     /** Owner workspace of the contact, used by access checks without loading the entity graph. */
     @Query("SELECT c.freelance.id FROM Contact c WHERE c.id = :id")

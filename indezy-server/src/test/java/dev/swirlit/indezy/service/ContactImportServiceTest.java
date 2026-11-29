@@ -167,8 +167,8 @@ class ContactImportServiceTest {
             Pierre,Martin,pierre@y.com
             """;
         when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
-        when(contactRepository.existsByEmailAndFreelanceId("marie@x.com", 1L)).thenReturn(true);
-        when(contactRepository.existsByEmailAndFreelanceId("pierre@y.com", 1L)).thenReturn(false);
+        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId("marie@x.com", 1L)).thenReturn(true);
+        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId("pierre@y.com", 1L)).thenReturn(false);
 
         ContactImportResultDto result = contactImportService.importForClient(5L, csv);
 
@@ -177,5 +177,40 @@ class ContactImportServiceTest {
         assertThat(result.getSkipped()).isEqualTo(1);
 
         verify(contactRepository, times(1)).save(any(Contact.class));
+    }
+
+    @Test
+    void skipsAnEmailAlreadyThereOrTwiceInTheFileCaseAsideAndKeepsOnlyRealEmails() {
+        String csv = """
+            First Name,Last Name,Email
+            Marie,Dubois,Marie@X.com
+            Marie,Dubois,marie@x.COM
+            Jean,Petit,N/A
+            Léa,,lea@y.fr
+            """;
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId(any(), eq(1L))).thenReturn(false);
+        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId("lea@y.fr", 1L)).thenReturn(true);
+
+        ContactImportResultDto result = contactImportService.importForClient(5L, csv);
+
+        assertThat(result.getImported()).isEqualTo(2);
+        assertThat(result.getSkipped()).isEqualTo(2);
+        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
+        verify(contactRepository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(Contact::getFirstName, Contact::getEmail)
+            .containsExactly(org.assertj.core.groups.Tuple.tuple("Marie", "Marie@X.com"), org.assertj.core.groups.Tuple.tuple("Jean", null));
+    }
+
+    @Test
+    void cutsANameLongerThanAContactHolds() {
+        String csv = "First Name,Last Name\n" + "A".repeat(300) + ",Durand\n";
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+
+        contactImportService.importForClient(5L, csv);
+
+        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
+        verify(contactRepository).save(saved.capture());
+        assertThat(saved.getValue().getFirstName()).hasSize(ContactImportService.FIELD_MAX);
     }
 }

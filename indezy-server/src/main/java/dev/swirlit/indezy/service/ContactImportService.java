@@ -14,10 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * Parses CSV or vCard payloads and imports the contained contacts under a given client,
@@ -27,6 +29,10 @@ import java.util.function.Predicate;
 @RequiredArgsConstructor
 @Slf4j
 public class ContactImportService {
+
+    /** What a contact's name, email and phone hold at most, as their columns do. */
+    static final int FIELD_MAX = 255;
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
     /** The headers naming the whole name. */
     private static final Set<String> FULL_NAME = Set.of("name", "fullname", "displayname", "nomcomplet", "nometprenom", "prenometnom");
@@ -48,17 +54,20 @@ public class ContactImportService {
         List<ParsedContact> parsed = parse(content);
         int imported = 0;
         int skipped = 0;
+        // An email the workspace or the file already has, case aside, is a duplicate.
+        Set<String> seen = new HashSet<>();
         for (ParsedContact parsedContact : parsed) {
-            if (parsedContact.email() != null && !parsedContact.email().isBlank() &&
-                    contactRepository.existsByEmailAndFreelanceId(parsedContact.email(), freelanceId)) {
+            String email = email(parsedContact.email());
+            if (email != null && (!seen.add(email.toLowerCase(Locale.ROOT)) ||
+                    contactRepository.existsByEmailIgnoreCaseAndFreelanceId(email, freelanceId))) {
                 skipped++;
                 continue;
             }
             Contact contact = new Contact();
-            contact.setFirstName(parsedContact.firstName());
-            contact.setLastName(parsedContact.lastName());
-            contact.setEmail(emptyToNull(parsedContact.email()));
-            contact.setPhone(emptyToNull(parsedContact.phone()));
+            contact.setFirstName(cut(parsedContact.firstName()));
+            contact.setLastName(cut(emptyToNull(parsedContact.lastName())));
+            contact.setEmail(email);
+            contact.setPhone(cut(emptyToNull(parsedContact.phone())));
             contact.setClient(client);
             contact.setFreelance(freelance);
             contactRepository.save(contact);
@@ -271,6 +280,17 @@ public class ContactImportService {
 
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
+    }
+
+    /** The email as typed, or none when it is not one (a cell reading "N/A", say) or too long to keep. */
+    private static String email(String value) {
+        String email = value == null ? "" : value.strip();
+        return EMAIL.matcher(email).matches() && email.length() <= FIELD_MAX ? email : null;
+    }
+
+    /** A value cut to what a contact's field holds. */
+    private static String cut(String value) {
+        return value == null || value.length() <= FIELD_MAX ? value : value.substring(0, FIELD_MAX).strip();
     }
 
     private String emptyToNull(String value) {

@@ -48,7 +48,7 @@ Un contact appartient à un client. Il a un nom, un e-mail, un téléphone, un p
 2. Choisissez son client et remplissez ses coordonnées.
 3. Enregistrez.
 
-Pour en ajouter plusieurs d'un coup, ouvrez la page du client, cliquez sur **Importer des contacts**, collez un contenu CSV (un export de LinkedIn, Google Contacts ou Outlook, ou une feuille enregistrée par Excel, séparée par des virgules ou des points-virgules, ses en-têtes en français ou en anglais) ou vCard (de Contacts d'Apple ou de Google, par exemple), puis cliquez sur **Importer**. Les e-mails déjà présents dans votre espace sont ignorés.
+Pour en ajouter plusieurs d'un coup, ouvrez la page du client, cliquez sur **Importer des contacts**, collez un contenu CSV (un export de LinkedIn, Google Contacts ou Outlook, ou une feuille enregistrée par Excel, séparée par des virgules ou des points-virgules, ses en-têtes en français ou en anglais) ou vCard (de Contacts d'Apple ou de Google, par exemple), puis cliquez sur **Importer**. Les e-mails déjà présents dans votre espace, ou donnés deux fois par le contenu, sont ignorés, majuscules ou non ; une cellule qui n'est pas un e-mail est laissée de côté, le contact gardé.
 
 ![La liste des contacts avec leur client et leur dernier échange](/assets/help/screens/contacts-fr.jpg)
 

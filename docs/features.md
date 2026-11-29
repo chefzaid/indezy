@@ -1297,7 +1297,7 @@ blacklist flag with its reason, its SIREN and VAT number for invoices, and its
 [activity report template](#monthly-activity-reports-cra). A client still linked to missions cannot be deleted; deleting
 one deletes its contacts. **Import contacts** on a client's page adds the contacts of pasted CSV (a LinkedIn, Google Contacts or Outlook export, or
 a sheet Excel saved, separated by commas, semicolons or tabs, its headers in English or French, a label column skipped for
-its value) or vCard content (Apple's grouped, folded and escaped lines read), skipping emails the workspace already has.
+its value) or vCard content (Apple's grouped, folded and escaped lines read), skipping emails the workspace or the file already has, case aside; a cell that is no email (`N/A`) is left out, the contact kept.
 
 A **contact** belongs to one client and holds a name, email, phone, notes and the legal basis for keeping their
 details. The list shows each contact's last exchange; emptying a field in the form clears it.
