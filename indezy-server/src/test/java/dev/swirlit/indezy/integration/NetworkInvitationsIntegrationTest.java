@@ -110,14 +110,19 @@ class NetworkInvitationsIntegrationTest extends TwoAccountsIntegrationTest {
         String token = email.text().replaceAll("(?s).*/network-invitation#([A-Za-z0-9_-]+).*", "$1");
 
         // Carol reads it without an account, and declines every invitation.
-        assertThat(exchange("/public/network-invitations/" + token, HttpMethod.GET, null, Map.class).getBody()).containsEntry("declined", false);
+        // The page sends the link's token in a header, out of the URL the logs keep.
+        assertThat(exchange("/public/network-invitations", HttpMethod.GET, linked(token), Map.class).getBody()).containsEntry("declined", false);
+        assertThat(exchange("/public/network-invitations/decline", HttpMethod.POST, linked(token), Map.class).getBody())
+            .containsEntry("declined", true);
+        // The email's one-click unsubscribe, by the address the email gives, still declines.
         assertThat(post("/public/network-invitations/" + token + "/decline", null).getBody()).containsEntry("declined", true);
         assertThat(standing(alice, carol)).containsEntry("standing", "DECLINED");
         long bobsCarol = contact(bob, "Carol", carolEmail.toUpperCase());
         assertThat(standing(bob, bobsCarol)).containsEntry("standing", "DECLINED");
         assertThat(call(bob, HttpMethod.POST, "/network/invitations/contacts/" + bobsCarol, null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.CONFLICT);
-        assertThat(exchange("/public/network-invitations/unknown", HttpMethod.GET, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(exchange("/public/network-invitations", HttpMethod.GET, linked("unknown"), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
 
         // Erin, invited, creates her account and joins: Alice is told.
         String erinEmail = "erin." + UUID.randomUUID() + "@example.org";
@@ -149,5 +154,11 @@ class NetworkInvitationsIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(refused.getBody().toString()).doesNotContain("re_live_x", "quota");
         // Nothing kept: the contact can be invited again.
         assertThat(standing(alice, dana)).containsEntry("standing", "INVITABLE");
+    }
+
+    private static org.springframework.http.HttpEntity<Void> linked(String token) {
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.set("X-Invitation-Token", token);
+        return new org.springframework.http.HttpEntity<>(headers);
     }
 }

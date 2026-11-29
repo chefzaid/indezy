@@ -801,7 +801,8 @@ invited** for an address that declined. The email's link opens a page without an
 saying who invites, with **Create my account** and **Never invite me again**, also the email's one-click unsubscribe:
 no member invites that address again. The address is kept only as its SHA-256; when the person joins the network, each
 member who invited them is told (**joined the network from your invitation**), and they are suggested to each other as
-**In your contacts** (`/api/network/invitations/contacts/<id>`, `/api/public/network-invitations/<token>`).
+**In your contacts** (`/api/network/invitations/contacts/<id>`, `/api/public/network-invitations` with the link's token in the
+`X-Invitation-Token` header, never in an address; `/<token>/decline` stays for the email's one-click unsubscribe).
 
 **Ideas for Indezy** (`/network/ideas`, from **Ideas** on the reader's card) is the ideas board: members suggest what
 they miss in Indezy (a sentence of 5 to 120 characters and an optional detail, 5 a day at most), their own support

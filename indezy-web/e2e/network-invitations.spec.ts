@@ -25,8 +25,14 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 test('reads an invitation without an account and declines every invitation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let declined = false;
-  await page.route('**/api/public/network-invitations/tok', route => route.fulfill({ json: { inviter: 'Alice Martin', declined } }));
-  await page.route('**/api/public/network-invitations/tok/decline', route => {
+  const tokens: (string | null)[] = [];
+  // The link's token travels in a header, never in the URL the logs keep.
+  await page.route('**/api/public/network-invitations', route => {
+    tokens.push(route.request().headers()['x-invitation-token'] ?? null);
+    return route.fulfill({ json: { inviter: 'Alice Martin', declined } });
+  });
+  await page.route('**/api/public/network-invitations/decline', route => {
+    tokens.push(route.request().headers()['x-invitation-token'] ?? null);
     declined = true;
     return route.fulfill({ json: { inviter: 'Alice Martin', declined: true } });
   });
@@ -37,4 +43,5 @@ test('reads an invitation without an account and declines every invitation', asy
   await page.locator('[data-invitation-decline]').click();
   await expect(page.locator('[data-invitation-declined]')).toBeVisible();
   expect(declined).toBe(true);
+  expect(tokens).toEqual(['tok', 'tok']);
 });

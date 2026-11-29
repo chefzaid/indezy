@@ -1,10 +1,13 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ContactStanding, PublicNetworkInvitation } from '../../models';
+
+/** Header carrying an invitation link's token, so that it never appears in a URL the server logs. */
+export const INVITATION_TOKEN_HEADER = 'X-Invitation-Token';
 
 /** Invitations to the member network: a member emails one of their contacts, who reads it or declines from its link. */
 @Injectable({ providedIn: 'root' })
@@ -23,12 +26,14 @@ export class NetworkInvitationsService {
     return this.http.post<ContactStanding>(`${this.url}/contacts/${contactId}`, null);
   }
 
+  /** Who invites, from the link's token. */
   read(token: string): Observable<PublicNetworkInvitation> {
-    return this.http.get<PublicNetworkInvitation>(`${this.publicUrl}/${encodeURIComponent(token)}`);
+    return this.http.get<PublicNetworkInvitation>(this.publicUrl, { headers: new HttpHeaders({ [INVITATION_TOKEN_HEADER]: token }) });
   }
 
   /** Never to be invited again. */
   decline(token: string): Observable<PublicNetworkInvitation> {
-    return this.http.post<PublicNetworkInvitation>(`${this.publicUrl}/${encodeURIComponent(token)}/decline`, null);
+    return this.http.post<PublicNetworkInvitation>(`${this.publicUrl}/decline`, null,
+      { headers: new HttpHeaders({ [INVITATION_TOKEN_HEADER]: token }) });
   }
 }

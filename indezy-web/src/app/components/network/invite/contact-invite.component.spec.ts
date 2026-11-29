@@ -88,10 +88,11 @@ describe('NetworkInvitationsService', () => {
     at('GET', '/network/invitations/contacts/7');
     service.invite(7).subscribe();
     at('POST', '/network/invitations/contacts/7');
+    // The link's token goes in a header, never in the URL.
     service.read('a/b').subscribe();
-    at('GET', '/public/network-invitations/a%2Fb');
+    expect(at('GET', '/public/network-invitations').request.headers.get('X-Invitation-Token')).toBe('a/b');
     service.decline('tok').subscribe();
-    at('POST', '/public/network-invitations/tok/decline');
+    expect(at('POST', '/public/network-invitations/decline').request.headers.get('X-Invitation-Token')).toBe('tok');
     http.verify();
   });
 });
