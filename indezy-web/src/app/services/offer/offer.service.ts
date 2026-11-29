@@ -138,11 +138,11 @@ export class OfferService {
 
   /** The publishers the workspace keeps hiding offers from, offered to block. */
   blockSuggestions(): Observable<OfferPublisherSuggestion[]> {
-    return this.http.get<OfferPublisherSuggestion[]>(`${this.API_URL}/blocked-publishers/suggestions`);
+    return this.http.get<OfferPublisherSuggestion[]>(`${this.API_URL}/blocked-publishers/suggestions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   wordSuggestions(): Observable<OfferWordSuggestion[]> {
-    return this.http.get<OfferWordSuggestion[]>(`${this.API_URL}/hidden-words/suggestions`);
+    return this.http.get<OfferWordSuggestion[]>(`${this.API_URL}/hidden-words/suggestions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Keeps a publisher's offers out of the feed; blocking one already blocked answers that block. */

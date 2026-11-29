@@ -100,7 +100,7 @@ export class AiService {
 
   /** The verdict kept on an offer, null when none was asked yet. */
   offerVerdict(offerId: number): Observable<AiOfferVerdict | null> {
-    return this.http.get<AiOfferVerdict | null>(`${this.API_URL}/offers/${offerId}/verdict`);
+    return this.http.get<AiOfferVerdict | null>(`${this.API_URL}/offers/${offerId}/verdict`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   triageOffer(offerId: number, language: DocumentLanguage): Observable<AiOfferVerdict> {

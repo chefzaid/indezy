@@ -240,7 +240,7 @@ export class NetworkService {
 
   /** How the missions of these ids fit the reader's profile, by post id; empty without profile skills. */
   missionMatches(ids: number[]): Observable<Record<number, OfferMatch>> {
-    return this.http.get<Record<number, OfferMatch>>(`${this.API_URL}/feed/missions/matches`, { params: { ids: ids.join(',') } });
+    return this.http.get<Record<number, OfferMatch>>(`${this.API_URL}/feed/missions/matches`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true), params: { ids: ids.join(',') } });
   }
 
   /** For you: the recent posts of every member the reader can read, ranked by what they share with the reader. */
@@ -259,7 +259,7 @@ export class NetworkService {
   }
 
   followedTags(): Observable<string[]> {
-    return this.http.get<string[]>(`${this.API_URL}/tags`);
+    return this.http.get<string[]>(`${this.API_URL}/tags`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Follows a tag, or no longer; answers the tags the reader follows. */

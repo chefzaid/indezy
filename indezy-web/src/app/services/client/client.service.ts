@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ClientDto, CompanyHealth, CompanyScorecard, CreateClientDto, UpdateClientDto } from '../../models/client.models';
 import { AuthService } from '../auth/auth.service';
 import { BulkDeleteResult } from '../../models/bulk.models';
@@ -27,12 +28,12 @@ export class ClientService {
 
   /** Whether the client is still in business, from its SIREN. */
   getHealth(id: number): Observable<CompanyHealth> {
-    return this.http.get<CompanyHealth>(`${this.API_URL}/${id}/health`);
+    return this.http.get<CompanyHealth>(`${this.API_URL}/${id}/health`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** How the company dealt with the workspace, from its own opportunities and exchanges. */
   getScorecard(id: number): Observable<CompanyScorecard> {
-    return this.http.get<CompanyScorecard>(`${this.API_URL}/${id}/scorecard`);
+    return this.http.get<CompanyScorecard>(`${this.API_URL}/${id}/scorecard`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   getByFreelanceId(freelanceId: number): Observable<ClientDto[]> {

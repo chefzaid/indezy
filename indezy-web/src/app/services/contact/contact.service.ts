@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AvailabilityRecipient, ContactDto, ContactEmailRequest, ContactEmailStatus, ContactInteraction, ContactInteractions, ContactRelation,
   ProspectionCampaign, ReplyKind, ScheduledEmail, ScheduledEmailPlan, TargetCvProfile } from '../../models/contact.models';
 import { AuthService } from '../auth/auth.service';
@@ -157,7 +158,7 @@ export class ContactService {
 
   /** Whom the contacts of a client work with, for its org chart. */
   getClientRelations(clientId: number): Observable<ContactRelation[]> {
-    return this.http.get<ContactRelation[]>(`${environment.apiUrl}/clients/${clientId}/contact-relations`);
+    return this.http.get<ContactRelation[]>(`${environment.apiUrl}/clients/${clientId}/contact-relations`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Links two contacts who work together, or changes how. */

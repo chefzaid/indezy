@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { CommuteInfoDto, OpportunityMap, ProjectCommuteDto, TravelMode } from '../../models/commute.models';
 
 @Injectable({
@@ -29,7 +30,7 @@ export class CommuteService {
 
   /** One opportunity's trip by car, then by public transport. */
   getProjectCommute(projectId: number): Observable<CommuteInfoDto[]> {
-    return this.http.get<CommuteInfoDto[]>(`${this.API_URL}/project/${projectId}`);
+    return this.http.get<CommuteInfoDto[]>(`${this.API_URL}/project/${projectId}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
 }

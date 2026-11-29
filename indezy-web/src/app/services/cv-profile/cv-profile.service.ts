@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, Subject, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { PreviewPage } from '../billing/billing.service';
 import { CvAudit, CvProfile, CvProfileDetails, CvProfileRevision, CvProfileSources, CvResult, DocumentLanguage } from '../../models';
 
@@ -25,7 +26,7 @@ export class CvProfileService {
 
   /** Which CV works best: what came of each profile's emails over the last months, the profiles sent often enough first. */
   results(months: number): Observable<CvResult[]> {
-    return this.http.get<CvResult[]>(`${this.url}/results`, { params: { months } });
+    return this.http.get<CvResult[]>(`${this.url}/results`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true), params: { months } });
   }
 
   /** The profile's history: how it was before each edit, translation over it or restore, the latest first. */
