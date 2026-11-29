@@ -1,7 +1,9 @@
 package dev.swirlit.indezy.integration;
 
 import dev.swirlit.indezy.repository.ContactRelationRepository;
+import dev.swirlit.indezy.repository.InvoiceCounterRepository;
 import dev.swirlit.indezy.repository.ProjectReferralRepository;
+import dev.swirlit.indezy.repository.QuoteCounterRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -15,12 +17,15 @@ import java.util.Map;
 import static dev.swirlit.indezy.integration.RacedOnce.racedOnce;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 
 /**
  * A mission's co-optation or a link between two contacts saved twice at the same moment (a double click): the second
- * save, tried once more, lands on the row the first created, kept once.
+ * save, tried once more, lands on the row the first created, kept once. The year's first invoice or quote numbered at the
+ * same moment as another: tried once more, it takes the next number.
  */
-@MockitoSpyBean(types = {ProjectReferralRepository.class, ContactRelationRepository.class, dev.swirlit.indezy.repository.BookingPageRepository.class})
+@MockitoSpyBean(types = {ProjectReferralRepository.class, ContactRelationRepository.class, dev.swirlit.indezy.repository.BookingPageRepository.class,
+    InvoiceCounterRepository.class, QuoteCounterRepository.class})
 class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
@@ -79,5 +84,51 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(again.getBody()).containsEntry("slug", slug);
         assertThat(pages.findAll()).filteredOn(page -> page.getFreelanceId().equals(alice.freelanceId())).hasSize(1);
     }
-}
 
+    @Autowired
+    private InvoiceCounterRepository invoiceCounters;
+
+    @Autowired
+    private QuoteCounterRepository quoteCounters;
+
+    /** Alice's billing identity complete and her client's address there, so her invoices and quotes can go out. */
+    private void readyToBill() {
+        call(alice, HttpMethod.PUT, "/users/billing", Map.of("legalName", "Alice Martin", "legalForm", "EI", "siret", "55210055400012",
+            "vatExempt", true, "address", "Paris", "iban", "FR7630006000011234567890189"), Map.class);
+        Map<String, Object> client = call(alice, HttpMethod.GET, "/clients/" + aliceClientId, null, Map.class).getBody();
+        client.put("address", "1 place de la Bourse");
+        call(alice, HttpMethod.PUT, "/clients/" + aliceClientId, client, Map.class);
+    }
+
+    private static final Map<String, Object> LINE = Map.of("description", "Audit", "quantity", 1, "unitPrice", 1200, "vatRate", 0);
+
+    @Test
+    void issuesAnInvoiceAtTheNextNumberWhenTheYearsCounterWasCreatedAtTheSameMoment() {
+        readyToBill();
+        long first = idOf(call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", aliceClientId, "lines", List.of(LINE)), Map.class));
+        long second = idOf(call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", aliceClientId, "lines", List.of(LINE)), Map.class));
+        String number = (String) call(alice, HttpMethod.POST, "/invoices/" + first + "/issue", null, Map.class).getBody().get("number");
+        racedOnce(invoiceCounters).findByFreelanceIdAndYear(any(), anyInt());
+
+        ResponseEntity<Map> issued = call(alice, HttpMethod.POST, "/invoices/" + second + "/issue", null, Map.class);
+
+        assertThat(issued.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(number).endsWith("-0001");
+        assertThat(issued.getBody()).containsEntry("status", "ISSUED").containsEntry("number", number.replace("-0001", "-0002"));
+    }
+
+    @Test
+    void sendsAQuoteAtTheNextNumberWhenTheYearsCounterWasCreatedAtTheSameMoment() {
+        readyToBill();
+        long first = idOf(call(alice, HttpMethod.POST, "/quotes", Map.of("clientId", aliceClientId, "lines", List.of(LINE)), Map.class));
+        long second = idOf(call(alice, HttpMethod.POST, "/quotes", Map.of("clientId", aliceClientId, "lines", List.of(LINE)), Map.class));
+        String number = (String) call(alice, HttpMethod.POST, "/quotes/" + first + "/send", null, Map.class).getBody().get("number");
+        racedOnce(quoteCounters).findByFreelanceIdAndYear(any(), anyInt());
+
+        ResponseEntity<Map> sent = call(alice, HttpMethod.POST, "/quotes/" + second + "/send", null, Map.class);
+
+        assertThat(sent.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(number).endsWith("-0001");
+        assertThat(sent.getBody()).containsEntry("status", "SENT").containsEntry("number", number.replace("-0001", "-0002"));
+    }
+}

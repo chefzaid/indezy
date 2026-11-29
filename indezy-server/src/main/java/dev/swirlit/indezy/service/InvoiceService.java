@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.ActivityReportDto;
 import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.dto.DashboardStatsDto;
@@ -313,8 +314,10 @@ public class InvoiceService {
 
     /**
      * Issues a draft: the next number of the year (the workspace's counter locked meanwhile, so numbers neither skip nor
-     * repeat), the issue and due dates, and the seller and buyer frozen as they are now.
+     * repeat), the issue and due dates, and the seller and buyer frozen as they are now. The year's first invoice issued
+     * at the same moment as another (two tabs) creates the year's counter twice: tried once more, it takes the next number.
      */
+    @RetriedOnRace
     @Transactional
     public InvoiceDtos.Invoice issue(Long freelanceId, Long id, InvoiceDtos.Issue request) {
         Invoice invoice = draft(freelanceId, id);

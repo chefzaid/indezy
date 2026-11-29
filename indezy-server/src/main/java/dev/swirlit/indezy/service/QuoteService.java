@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.dto.InvoiceDtos;
 import dev.swirlit.indezy.dto.QuoteDtos;
@@ -118,8 +119,10 @@ public class QuoteService {
 
     /**
      * Sends a draft: the next quote number of the year (the workspace's counter locked meanwhile), the issue date and the
-     * day it holds until, the payment term, and the seller and buyer frozen as they are now.
+     * day it holds until, the payment term, and the seller and buyer frozen as they are now. The year's first quote sent at
+     * the same moment as another creates the year's counter twice: tried once more, it takes the next number.
      */
+    @RetriedOnRace
     @Transactional
     public QuoteDtos.Quote send(Long freelanceId, Long id, QuoteDtos.Send request) {
         Quote quote = draft(freelanceId, id);
