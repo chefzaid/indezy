@@ -52,6 +52,16 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         return jdbcTemplate.queryForMap("SELECT email_opens, email_opened_at FROM contact_interactions WHERE id = ?", exchangeId);
     }
 
+    /** Resend answers {@code id}, and fails an email sent inside a transaction: none holds a connection while it answers. */
+    private void sendsOutsideTransactions(String id) throws Exception {
+        when(mailer.send(any())).thenAnswer(invocation -> {
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw new IllegalStateException("Emailed inside a transaction");
+            }
+            return id;
+        });
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void emailsAContactAndTellsWhenItIsOpened() throws Exception {
@@ -70,7 +80,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             .isEqualTo(HttpStatus.CONFLICT);
 
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-1");
+        sendsOutsideTransactions("e-1");
         Map<String, Object> sent = call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", message, Map.class).getBody();
         assertThat(sent).containsEntry("channel", "EMAIL").containsEntry("direction", "OUTGOING").containsEntry("replied", null)
             .containsEntry("summary", "Mission Java Senior").containsEntry("projectId", ((Number) project).intValue());
@@ -122,7 +132,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         // Without tracking: no image and no word of it; nor a copy unless asked.
         reset(mailer);
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-2");
+        sendsOutsideTransactions("e-2");
         Map<String, Object> plain = call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Merci",
             "body", "Merci pour l'échange."), Map.class).getBody();
         assertThat((Map<String, Object>) plain.get("email")).containsEntry("tracked", false);
@@ -212,7 +222,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(bob, HttpMethod.GET, "/contacts/emails/availability-recipients", null, List.class).getBody()).isEmpty();
 
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-3");
+        sendsOutsideTransactions("e-3");
         call(alice, HttpMethod.POST, "/contacts/" + lea + "/emails", Map.of("subject", "Disponible en février", "body", "Bonjour Léa,",
             "dossier", true, "language", "FR"), Map.class);
         ArgumentCaptor<Email> emails = ArgumentCaptor.forClass(Email.class);
@@ -246,7 +256,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.GET, "/contacts/" + contact + "/emails/cv-profile", null, Map.class).getBody()).containsEntry("name", "Backend");
 
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-9");
+        sendsOutsideTransactions("e-9");
         call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Mission Angular", "body", "Bonjour Zoé,",
             "dossier", true, "language", "FR", "projectId", project), Map.class);
         call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Autre", "body", "Bonjour Zoé,",
@@ -385,7 +395,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         jdbcTemplate.update("UPDATE scheduled_contact_emails SET send_at = ? WHERE contact_id IN (?, ?)",
             java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)), lea, tom);
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-9");
+        sendsOutsideTransactions("e-9");
         schedule.sendDue();
 
         ArgumentCaptor<Email> sent = ArgumentCaptor.forClass(Email.class);
@@ -408,7 +418,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         long ana = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Ana", "lastName", "Relance", "email", "ana@relance.example",
             "clientId", aliceClientId), Map.class));
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-40");
+        sendsOutsideTransactions("e-40");
         Object campaign = call(alice, HttpMethod.POST, "/contacts/emails/campaigns", Map.of("name", "Relances"), Map.class).getBody().get("id");
         for (long contact : List.of(lea, tom)) {
             call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Disponible", "body", "Bonjour", "campaignId", campaign),
@@ -453,7 +463,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         Object campaign = started.get("id");
         assertThat(started).containsEntry("name", "Disponible en janvier");
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-10");
+        sendsOutsideTransactions("e-10");
         Map<String, Object> message = new java.util.HashMap<>(Map.of("subject", "Disponible", "body", "Bonjour Léa", "campaignId", campaign));
         assertThat(call(bob, HttpMethod.POST, "/contacts/emails/campaigns", Map.of("name", "x"), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(call(alice, HttpMethod.POST, "/contacts/" + lea + "/emails", message, Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -498,7 +508,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         long tom = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Tom", "lastName", "Objecte", "email", "tom@objection.example",
             "clientId", esn), Map.class));
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-30");
+        sendsOutsideTransactions("e-30");
         Object campaign = call(alice, HttpMethod.POST, "/contacts/emails/campaigns", Map.of("name", "Disponible"), Map.class).getBody().get("id");
         call(alice, HttpMethod.POST, "/contacts/" + tom + "/emails", Map.of("subject", "Disponible", "body", "Bonjour Tom", "campaignId", campaign),
             Map.class);
@@ -554,7 +564,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Neu", "lastName", "Rangé", "email", "neu@neutre.example", "clientId", plainEsn),
             Map.class);
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-20");
+        sendsOutsideTransactions("e-20");
         for (String name : List.of("Septembre", "Octobre")) {
             Object campaign = call(alice, HttpMethod.POST, "/contacts/emails/campaigns", Map.of("name", name), Map.class).getBody().get("id");
             call(alice, HttpMethod.POST, "/contacts/" + silent + "/emails", Map.of("subject", name, "body", "Bonjour", "campaignId", campaign), Map.class);

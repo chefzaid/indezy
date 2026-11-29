@@ -142,7 +142,12 @@ public class ContactEmailScheduleService {
                 continue;
             }
             try {
-                transaction.executeWithoutResult(status -> send(id));
+                // Read in a transaction, sent outside one (the email records its exchange in its own), then taken off the plan.
+                Due due = transaction.execute(status -> due(id));
+                if (due != null) {
+                    emails.send(due.userId(), due.freelanceId(), due.contactId(), due.message());
+                }
+                transaction.executeWithoutResult(status -> scheduled.findById(id).ifPresent(scheduled::delete));
             } catch (RuntimeException e) {
                 log.debug("Scheduled email {} not sent: {}", id, e.getClass().getSimpleName());
                 transaction.executeWithoutResult(status -> retry(id, e instanceof InvalidStateException));
@@ -150,10 +155,15 @@ public class ContactEmailScheduleService {
         }
     }
 
-    private void send(Long id) {
+    /** A planned email to send now. */
+    private record Due(Long userId, Long freelanceId, Long contactId, ContactEmailService.Message message) {
+    }
+
+    /** The planned email to send now; none when it is gone, or no longer goes (the contact in touch since, or opposed). */
+    private Due due(Long id) {
         ScheduledContactEmail email = scheduled.findById(id).orElse(null);
         if (email == null) {
-            return;
+            return null;
         }
         Contact contact = email.getContact();
         List<ContactInteraction> exchanges = interactions.findByContactIdOrderByOccurredOnDescIdDesc(contact.getId());
@@ -162,11 +172,11 @@ public class ContactEmailScheduleService {
         boolean inTouch = exchanges.stream().filter(exchange -> !reminder || !ofCampaign(exchange, email.getCampaignId()))
             .map(ContactInteraction::getCreatedAt).anyMatch(created -> created != null && created.isAfter(email.getCreatedAt()));
         boolean first = !reminder || exchanges.stream().anyMatch(exchange -> ofCampaign(exchange, email.getCampaignId()));
-        if (!Boolean.TRUE.equals(contact.getDoNotContact()) && !inTouch && first && contact.getAnonymizedAt() == null) {
-            emails.send(email.getUserId(), email.getFreelanceId(), contact.getId(), new ContactEmailService.Message(null, email.getSubject(),
-                email.getBody(), false, false, email.getLanguage(), email.isDossier(), email.getCampaignId(), email.getCvProfileId()));
+        if (Boolean.TRUE.equals(contact.getDoNotContact()) || inTouch || !first || contact.getAnonymizedAt() != null) {
+            return null;
         }
-        scheduled.delete(email);
+        return new Due(email.getUserId(), email.getFreelanceId(), contact.getId(), new ContactEmailService.Message(null, email.getSubject(),
+            email.getBody(), false, false, email.getLanguage(), email.isDossier(), email.getCampaignId(), email.getCvProfileId()));
     }
 
     private static boolean ofCampaign(ContactInteraction exchange, Long campaignId) {

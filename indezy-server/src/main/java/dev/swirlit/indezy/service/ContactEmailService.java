@@ -83,6 +83,7 @@ public class ContactEmailService {
     private final FreelanceRepository freelances;
     private final DossierService dossiers;
     private final Clock clock;
+    private final Transactions transactions;
 
     /**
      * What to send: about an opportunity or not, with open tracking or not, with a copy to the sender or not, with the
@@ -344,14 +345,43 @@ public class ContactEmailService {
         return skills;
     }
 
-    @Transactional
     public ContactInteractionDto send(Long freelanceId, Long contactId, Message message) {
         return send(null, freelanceId, contactId, message);
     }
 
-    /** Sends the message, with the dossier de compétences of {@code userId}'s profile attached when asked. */
-    @Transactional
+    /** An email ready to go, recorded in the contact's exchanges, with the copy its sender asked for. */
+    private record Prepared(Email email, Long interactionId, ContactInteractionDto dto, Email copy) {
+    }
+
+    /**
+     * Sends the message, with the dossier de compétences of {@code userId}'s profile attached when asked. The exchange is
+     * recorded, then the email goes outside any transaction, so Resend's answer time holds no connection; an email that
+     * cannot go is taken out of the exchanges again.
+     */
     public ContactInteractionDto send(Long userId, Long freelanceId, Long contactId, Message message) {
+        Prepared prepared = transactions.write(() -> prepare(userId, freelanceId, contactId, message));
+        try {
+            mailer.send(prepared.email());
+        } catch (MailException e) {
+            forget(prepared);
+            throw new ServiceUnavailableException("The email could not be sent: try again in a moment, or send it from your mail app", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            forget(prepared);
+            throw new ServiceUnavailableException("The email could not be sent: try again in a moment, or send it from your mail app", e);
+        }
+        log.info("Sent email {} of workspace {} through Indezy, tracked: {}", prepared.interactionId(), freelanceId, message.track());
+        if (prepared.copy() != null) {
+            sendCopy(prepared.copy());
+        }
+        return prepared.dto();
+    }
+
+    private void forget(Prepared prepared) {
+        transactions.run(() -> interactions.deleteById(prepared.interactionId()));
+    }
+
+    private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message) {
         if (!mailer.configured()) {
             throw new InvalidStateException("Email cannot be sent from Indezy yet");
         }
@@ -399,20 +429,9 @@ public class ContactEmailService {
             interaction.setCvProfileId(dossier.profileId());
             email = email.withAttachments(List.of(new Email.Attachment(dossier.file().fileName(), "application/pdf", dossier.file().content())));
         }
-        try {
-            mailer.send(email);
-        } catch (MailException e) {
-            // Nothing is recorded: the transaction rolls back with this exception.
-            throw new ServiceUnavailableException("The email could not be sent: try again in a moment, or send it from your mail app", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ServiceUnavailableException("The email could not be sent: try again in a moment, or send it from your mail app", e);
-        }
-        log.info("Sent email {} of workspace {} through Indezy, tracked: {}", interaction.getId(), freelanceId, message.track());
-        if (message.copy() && freelance.getEmail() != null) {
-            sendCopy(freelance.getEmail(), contact.getFullName(), subject, message.body(), language, key + "-copy");
-        }
-        return ContactInteractionService.toDto(interaction);
+        Email copy = message.copy() && freelance.getEmail() != null ?
+            composer.copy(freelance.getEmail(), contact.getFullName(), subject, message.body(), language, key + "-copy") : null;
+        return new Prepared(email, interaction.getId(), ContactInteractionService.toDto(interaction), copy);
     }
 
     /**
@@ -535,9 +554,9 @@ public class ContactEmailService {
         return name.isEmpty() ? "Indezy" : name;
     }
 
-    private void sendCopy(String to, String recipientName, String subject, String body, DocumentLanguage language, String key) {
+    private void sendCopy(Email copy) {
         try {
-            mailer.send(composer.copy(to, recipientName, subject, body, language, key));
+            mailer.send(copy);
         } catch (MailException e) {
             log.warn("The copy of an email sent through Indezy did not go: {}", e.getMessage());
         } catch (InterruptedException e) {

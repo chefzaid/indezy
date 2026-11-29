@@ -56,7 +56,7 @@ class ContactEmailServiceTest {
     @Test
     void sendsAtMostFiftyEmailsADayForAWorkspace() throws Exception {
         ContactEmailService service = new ContactEmailService(mailer, composer, contacts, interactions, projects, freelances, dossiers,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), Transactions.inline());
         Contact contact = new Contact();
         contact.setEmail("lea@acme.example");
         when(mailer.configured()).thenReturn(true);
@@ -71,7 +71,8 @@ class ContactEmailServiceTest {
     }
 
     private ContactEmailService service() {
-        return new ContactEmailService(mailer, composer, contacts, interactions, projects, freelances, dossiers, Clock.fixed(NOW, ZoneOffset.UTC));
+        return new ContactEmailService(mailer, composer, contacts, interactions, projects, freelances, dossiers, Clock.fixed(NOW, ZoneOffset.UTC),
+            Transactions.inline());
     }
 
     private static ContactEmailService.Message message(boolean copy) {
