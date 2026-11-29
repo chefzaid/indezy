@@ -74,11 +74,18 @@ export class ContactInteractionsComponent implements OnChanges {
 
   history?: ContactInteractions;
   formOpen = false;
+  /** The record the form was opened for. */
+  private shownId?: number;
   editingId: number | null = null;
   saving = false;
   today = toIsoDate(new Date());
 
   ngOnChanges(): void {
+    // Another record shown (the page reused for it): what was being written belonged to the one before.
+    if (this.shownId !== undefined && this.contactId !== this.shownId) {
+      this.formOpen = false;
+    }
+    this.shownId = this.contactId;
     this.load();
     const freelanceId = this.authService.getUser()?.id;
     if (freelanceId && !this.projects.length) {

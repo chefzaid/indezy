@@ -49,6 +49,16 @@ describe('ClientReviewsComponent', () => {
 
   beforeEach(() => network = true);
 
+  it('closes the review being written when the page shows another client', () => {
+    const component = create().componentInstance;
+    component.write();
+    component.ngOnChanges();
+    expect(component.writing).toBeTrue();
+    component.clientId = 4;
+    component.ngOnChanges();
+    expect(component.writing).toBeFalse();
+  });
+
   it('shows the averages and the reviews without their authors, each reportable', () => {
     const fixture = create();
     const element: HTMLElement = fixture.nativeElement;

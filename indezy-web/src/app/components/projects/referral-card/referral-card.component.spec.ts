@@ -39,6 +39,18 @@ describe('ReferralCardComponent', () => {
     return fixture;
   }
 
+  it('closes the co-optation being written when the page shows another opportunity, not when the same one changes', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.edit();
+    fixture.componentRef.setInput('project', { ...project });
+    fixture.detectChanges();
+    expect(component.editing).toBeTrue();
+    fixture.componentRef.setInput('project', { ...project, id: project.id! + 1 });
+    fixture.detectChanges();
+    expect(component.editing).toBeFalse();
+  });
+
   it('reads the member who referred an opportunity from its source', () => {
     expect(referrerFromSource('Indezy @leo_m')).toBe('@leo_m');
     expect(referrerFromSource('LinkedIn')).toBe('');

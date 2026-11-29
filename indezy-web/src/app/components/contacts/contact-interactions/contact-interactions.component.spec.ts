@@ -63,6 +63,14 @@ describe('ContactInteractionsComponent', () => {
     return element().textContent!.replace(/\s+/g, ' ');
   }
 
+  it('closes the exchange being recorded when the page shows another contact', () => {
+    create();
+    component.startAdd();
+    fixture.componentRef.setInput('contactId', 4);
+    fixture.detectChanges();
+    expect(component.formOpen).toBeFalse();
+  });
+
   it('shows the summary and each exchange with its answer', () => {
     create();
 

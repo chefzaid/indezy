@@ -59,9 +59,16 @@ export class ReferralCardComponent implements OnChanges {
   view: ProjectReferralView | null = null;
   loading = true;
   editing = false;
+  /** The record the form was opened for. */
+  private shownId?: number;
   saving = false;
 
   ngOnChanges(): void {
+    // Another record shown (the page reused for it): what was being written belonged to the one before.
+    if (this.shownId !== undefined && this.project.id !== this.shownId) {
+      this.editing = false;
+    }
+    this.shownId = this.project.id;
     this.loading = true;
     this.referrals.get(this.project.id!).subscribe({
       next: view => {

@@ -49,6 +49,8 @@ export class ClientReviewsComponent implements OnChanges {
   /** The reader is not a member of the network: it asks them to join. */
   notMember = false;
   writing = false;
+  /** The record the form was opened for. */
+  private shownId?: number;
   saving = false;
 
   readonly form = this.fb.group({
@@ -63,6 +65,11 @@ export class ClientReviewsComponent implements OnChanges {
   }
 
   ngOnChanges(): void {
+    // Another record shown (the page reused for it): what was being written belonged to the one before.
+    if (this.shownId !== undefined && this.clientId !== this.shownId) {
+      this.writing = false;
+    }
+    this.shownId = this.clientId;
     if (!this.enabled) {
       return;
     }
