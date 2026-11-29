@@ -73,7 +73,15 @@ class AccountEmailIntegrationTest {
     @Test
     void confirmsTheEmailBeforeSigningInAndResetsAForgottenPassword() throws Exception {
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-1");
+        // Each email goes once its link is committed: another connection already finds it.
+        when(mailer.send(any())).thenAnswer(invocation -> {
+            Integer saved = jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ? AND (email_verification_hash IS NOT NULL OR " +
+                "password_reset_hash IS NOT NULL)", Integer.class, invocation.getArgument(0, Email.class).to());
+            if (saved == null || saved != 1) {
+                throw new IllegalStateException("Emailed before its link was committed");
+            }
+            return "e-1";
+        });
         String email = "camille." + UUID.randomUUID() + "@example.com";
         Map<String, Object> registration = Map.of("firstName", "Camille", "lastName", "Test", "email", email, "password", "Password123!");
 

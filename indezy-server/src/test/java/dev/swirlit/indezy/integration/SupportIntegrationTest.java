@@ -53,7 +53,13 @@ class SupportIntegrationTest extends TwoAccountsIntegrationTest {
     @SuppressWarnings("unchecked")
     void answersAMembersRequestAndTellsThem() throws Exception {
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-1");
+        // Resend is called once the answer is saved, outside any transaction.
+        when(mailer.send(any())).thenAnswer(invocation -> {
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw new IllegalStateException("Emailed inside a transaction");
+            }
+            return "e-1";
+        });
         assertThat(call(alice, HttpMethod.POST, "/support/requests", Map.of("kind", "PROBLEM", "subject", " "), String.class).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
         ResponseEntity<Map> sent = call(alice, HttpMethod.POST, "/support/requests", Map.of("kind", "PROBLEM", "subject", " Invoice PDF empty ",

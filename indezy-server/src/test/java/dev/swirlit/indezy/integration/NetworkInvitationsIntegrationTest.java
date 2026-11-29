@@ -74,7 +74,13 @@ class NetworkInvitationsIntegrationTest extends TwoAccountsIntegrationTest {
     void invitesAContactOnceNeverOneWhoDeclinedAndTellsWhenOneJoins() throws Exception {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenReturn("e-1");
+        // Resend is called once the invitation is saved, outside any transaction.
+        when(mailer.send(any())).thenAnswer(invocation -> {
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw new IllegalStateException("Emailed inside a transaction");
+            }
+            return "e-1";
+        });
         join(alice);
         String carolEmail = "carol." + UUID.randomUUID() + "@example.org";
         long carol = contact(alice, "Carol", carolEmail);

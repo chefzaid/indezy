@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -50,6 +52,7 @@ public class AccountEmailService {
     private final AccountSessionService sessions;
     private final AccountEventService events;
     private final Clock clock;
+    private final Transactions transactions;
 
     /** In production, a new account confirms its email before signing in; off elsewhere. */
     @Value("${indezy.auth.email-verification:false}")
@@ -65,17 +68,33 @@ public class AccountEmailService {
         return Boolean.FALSE.equals(user.getEmailVerified());
     }
 
-    /** Marks a new account unverified and sends it the link confirming its address. */
+    /**
+     * Marks a new account unverified and sends it the link confirming its address: once the registration is committed, so
+     * an account that could not be saved is sent no link.
+     */
     @Transactional
     public void requireVerification(User user) {
         user.setEmailVerified(false);
-        sendVerification(user);
+        Pending pending = verification(user);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deliver(pending);
+                }
+            });
+        } else {
+            deliver(pending);
+        }
     }
 
-    /** Sends the confirmation link again to an unverified account, at most every two minutes; nothing for any other address. */
-    @Transactional
+    /**
+     * Sends the confirmation link again to an unverified account, at most every two minutes; nothing for any other address.
+     * The email goes once the link is saved, outside any transaction.
+     */
     public void resendVerification(String email) {
-        account(email).filter(AccountEmailService::unverified).filter(this::mayEmail).ifPresent(this::sendVerification);
+        transactions.write(() -> account(email).filter(AccountEmailService::unverified).filter(this::mayEmail).map(this::verification))
+            .ifPresent(this::deliver);
     }
 
     /** An account confirmed, with the session its link opened. */
@@ -93,15 +112,18 @@ public class AccountEmailService {
         return new Verified(user.getId(), sessions.open(user, dev.swirlit.indezy.model.enums.SignInMethod.EMAIL_LINK));
     }
 
-    /** Sends the link setting a new password to an account signed in with one, at most every two minutes; nothing otherwise. */
-    @Transactional
+    /**
+     * Sends the link setting a new password to an account signed in with one, at most every two minutes; nothing otherwise.
+     * The email goes once the link is saved, outside any transaction.
+     */
     public void requestReset(String email) {
-        account(email).filter(user -> user.getPasswordHash() != null && user.isActive()).filter(this::mayEmail).ifPresent(user -> {
-            String token = token();
-            user.setPasswordResetHash(hash(token));
-            user.setPasswordResetExpiresAt(clock.instant().plus(RESET_VALID));
-            send(composer.reset(user.getEmail(), user.getFirstName(), token, language(user)), user);
-        });
+        transactions.write(() -> account(email).filter(user -> user.getPasswordHash() != null && user.isActive()).filter(this::mayEmail)
+            .map(user -> {
+                String token = token();
+                user.setPasswordResetHash(hash(token));
+                user.setPasswordResetExpiresAt(clock.instant().plus(RESET_VALID));
+                return pending(composer.reset(user.getEmail(), user.getFirstName(), token, language(user)), user);
+            })).ifPresent(this::deliver);
     }
 
     /**
@@ -132,22 +154,30 @@ public class AccountEmailService {
         return response;
     }
 
-    private void sendVerification(User user) {
-        String token = token();
-        user.setEmailVerificationHash(hash(token));
-        send(composer.verification(user.getEmail(), user.getFirstName(), token, language(user)), user);
+    /** An account email to send, once what its link opens is saved. */
+    private record Pending(Email email, Long userId) {
     }
 
-    private void send(Email email, User user) {
+    private Pending verification(User user) {
+        String token = token();
+        user.setEmailVerificationHash(hash(token));
+        return pending(composer.verification(user.getEmail(), user.getFirstName(), token, language(user)), user);
+    }
+
+    private Pending pending(Email email, User user) {
         user.setAccountEmailSentAt(clock.instant());
+        return new Pending(email, user.getId());
+    }
+
+    private void deliver(Pending pending) {
         if (!mailer.configured()) {
-            log.warn("No Resend key: the account email of account {} was not sent", user.getId());
+            log.warn("No Resend key: the account email of account {} was not sent", pending.userId());
             return;
         }
         try {
-            mailer.send(email);
+            mailer.send(pending.email());
         } catch (MailException e) {
-            log.warn("The account email of account {} could not be sent: {}", user.getId(), e.getMessage());
+            log.warn("The account email of account {} could not be sent: {}", pending.userId(), e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

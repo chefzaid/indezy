@@ -193,16 +193,26 @@ public class SupportService {
         return (base.isEmpty() ? "file" : base) + "." + extension;
     }
 
-    /** Answers a request, closing it on request, and tells its author by email when email can go. */
-    @Transactional
+    /**
+     * Answers a request, closing it on request, and tells its author by email when email can go: once the answer is saved,
+     * so Resend's answer time holds no transaction.
+     */
     public SupportDtos.Request answer(Long adminId, Long requestId, SupportDtos.Answer answer) {
-        admin.requireAdmin(adminId);
-        SupportRequest request = requests.findById(requestId).orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
-        request.setAnswer(answer.answer().strip());
-        request.setAnsweredAt(clock.instant());
-        request.setStatus(answer.close() ? SupportRequest.Status.CLOSED : SupportRequest.Status.ANSWERED);
-        users.findById(request.getUserId()).ifPresent(user -> tell(user, request));
-        return toDto(request, filesOf(List.of(request)).getOrDefault(request.getId(), List.of()));
+        record Answered(SupportDtos.Request dto, SupportRequest request, User author) {
+        }
+        Answered answered = transactions.write(() -> {
+            admin.requireAdmin(adminId);
+            SupportRequest request = requests.findById(requestId).orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+            request.setAnswer(answer.answer().strip());
+            request.setAnsweredAt(clock.instant());
+            request.setStatus(answer.close() ? SupportRequest.Status.CLOSED : SupportRequest.Status.ANSWERED);
+            return new Answered(toDto(request, filesOf(List.of(request)).getOrDefault(request.getId(), List.of())), request,
+                users.findById(request.getUserId()).orElse(null));
+        });
+        if (answered.author() != null) {
+            tell(answered.author(), answered.request());
+        }
+        return answered.dto();
     }
 
     private void tell(User user, SupportRequest request) {

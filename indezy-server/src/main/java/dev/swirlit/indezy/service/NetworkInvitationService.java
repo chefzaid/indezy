@@ -66,6 +66,7 @@ public class NetworkInvitationService {
     private final NetworkInvitationEmailComposer composer;
     private final ResendMailer mailer;
     private final Clock clock;
+    private final Transactions transactions;
 
     /** Where one of the reader's contacts stands toward the network: a member, invited, declined, or invitable. */
     @Transactional(readOnly = true)
@@ -74,41 +75,50 @@ public class NetworkInvitationService {
         return standing(userId, contact(userId, contactId));
     }
 
-    /** Emails the contact an invitation to the network, once, if they are invitable; {@value #DAILY_MAX} a day at most. */
-    @Transactional
+    /**
+     * Emails the contact an invitation to the network, once, if they are invitable; {@value #DAILY_MAX} a day at most. The
+     * invitation is saved, then emailed outside any transaction, and dropped again when the email cannot go.
+     */
     public NetworkInvitationDtos.ContactStanding invite(Long userId, Long contactId) {
-        network.requireMember(userId);
-        Contact contact = contact(userId, contactId);
-        if (standing(userId, contact).standing() != NetworkInvitationDtos.Standing.INVITABLE) {
-            throw new InvalidStateException("This contact cannot be invited");
+        record Invitation(Long id, String token, String email, String firstName, String inviter, DocumentLanguage language) {
         }
-        if (invitations.countByInviterIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_MAX) {
-            throw new TooManyRequestsException("A member invites " + DAILY_MAX + " contacts a day at most", Duration.ofDays(1));
-        }
-        if (!mailer.configured()) {
-            throw new InvalidStateException("Email is not set up: no invitation can go");
-        }
-        NetworkInvitation invitation = new NetworkInvitation();
-        invitation.setInviterId(userId);
-        invitation.setContactId(contactId);
-        invitation.setEmailHash(hash(contact.getEmail()));
-        invitation.setToken(Tokens.random());
-        invitations.save(invitation);
-        User inviter = users.findById(userId).orElseThrow();
-        DocumentLanguage language = "en".equalsIgnoreCase(inviter.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        Invitation invitation = transactions.write(() -> {
+            network.requireMember(userId);
+            Contact contact = contact(userId, contactId);
+            if (standing(userId, contact).standing() != NetworkInvitationDtos.Standing.INVITABLE) {
+                throw new InvalidStateException("This contact cannot be invited");
+            }
+            if (invitations.countByInviterIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_MAX) {
+                throw new TooManyRequestsException("A member invites " + DAILY_MAX + " contacts a day at most", Duration.ofDays(1));
+            }
+            if (!mailer.configured()) {
+                throw new InvalidStateException("Email is not set up: no invitation can go");
+            }
+            NetworkInvitation saved = new NetworkInvitation();
+            saved.setInviterId(userId);
+            saved.setContactId(contactId);
+            saved.setEmailHash(hash(contact.getEmail()));
+            saved.setToken(Tokens.random());
+            invitations.save(saved);
+            User inviter = users.findById(userId).orElseThrow();
+            DocumentLanguage language = "en".equalsIgnoreCase(inviter.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+            return new Invitation(saved.getId(), saved.getToken(), contact.getEmail().strip(), contact.getFirstName(), name(inviter), language);
+        });
         try {
-            mailer.send(composer.compose(contact.getEmail().strip(), contact.getFirstName(), name(inviter), language, invitation.getToken(),
-                "network-invitation-" + invitation.getId()));
+            mailer.send(composer.compose(invitation.email(), invitation.firstName(), invitation.inviter(), invitation.language(),
+                invitation.token(), "network-invitation-" + invitation.id()));
         } catch (MailException e) {
             // The mail provider's own words stay in the log: they may name its account or its limits.
             log.warn("The invitation of contact {} could not be emailed: {}", contactId, e.getMessage());
+            transactions.run(() -> invitations.deleteById(invitation.id()));
             throw new InvalidStateException("The invitation could not be emailed: try again in a moment");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            transactions.run(() -> invitations.deleteById(invitation.id()));
             throw new InvalidStateException("The invitation could not be emailed");
         }
         log.info("Member {} invited contact {} to the network", userId, contactId);
-        return standing(userId, contact);
+        return transactions.read(() -> standing(userId, contact(userId, contactId)));
     }
 
     /** An invitation as the person invited reads it from its link. */

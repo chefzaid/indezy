@@ -37,7 +37,7 @@ class AccountEmailServiceTest {
     private final AccountSessionService sessions = mock(AccountSessionService.class);
     private final AccountEventService events = mock(AccountEventService.class);
     private final AccountEmailService service = new AccountEmailService(users, mailer, composer, passwords, sessions, events,
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock.fixed(NOW, ZoneOffset.UTC), Transactions.inline());
     private User user;
 
     @BeforeEach
