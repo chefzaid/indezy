@@ -323,6 +323,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'services/interview-step/interview-step.service',
   'services/invoice/invoice.service',
   'services/network-review/network-review.service',
+  'services/network/message-drafts.service',
   'services/network/network-communities.service',
   'services/network/network-files.service',
   'services/network/network-ideas.service',

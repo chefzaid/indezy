@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### A message stays in its conversation
+
+A message you start writing now stays with its conversation, on the Messages page and in the messenger corner: opening another conversation no longer carries it over, where Enter would have sent it to someone else. See [The member network](/help/network).
+
 ### A question before losing what you typed
 
 Adding or editing an opportunity, a client, a contact or a source, or changing your profile, Indezy now asks before you leave what you typed without saving it, by a link, the menu, **Cancel** or Back, and the browser asks when the tab closes; a window with a form asks before a click beside it or `Esc` closes it with something typed. See [Questions](/help/faq).

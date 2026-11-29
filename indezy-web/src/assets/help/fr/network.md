@@ -71,7 +71,7 @@ Ouvrez **Événements** depuis votre carte, à droite du fil.
 
 L'onglet **Messages** réunit vos conversations et vos groupes. Vous écrivez librement à un membre dès que l'un de vous suit l'autre : **Nouveau message**, ou **Message** sur sa page. Sinon, **Message** envoie une demande de message : un seul message, en attente de sa réponse. Les demandes reçues sont sous **Demandes**, à **Accepter** ou **Refuser**. **Nouveau groupe** réunit jusqu'à 19 membres.
 
-Entrée envoie, Maj+Entrée va à la ligne. Un message se modifie ou se supprime dans les 15 minutes. **Partager une opportunité** (la mallette) envoie une de vos opportunités sous forme de carte, sans le client ; son destinataire l'ajoute à son pipeline en un clic. Le menu d'une conversation propose **Mettre en sourdine**, **Archiver** et **Télécharger en PDF**. La **Messagerie**, en bas à droite de chaque page, permet de répondre sans quitter ce que vous faites.
+Entrée envoie, Maj+Entrée va à la ligne. Un message commencé reste dans sa conversation : ouvrez-en une autre et revenez, il est toujours là, jamais envoyé à quelqu'un d'autre. Un message se modifie ou se supprime dans les 15 minutes. **Partager une opportunité** (la mallette) envoie une de vos opportunités sous forme de carte, sans le client ; son destinataire l'ajoute à son pipeline en un clic. Le menu d'une conversation propose **Mettre en sourdine**, **Archiver** et **Télécharger en PDF**. La **Messagerie**, en bas à droite de chaque page, permet de répondre sans quitter ce que vous faites.
 
 ## Notifications et leurs réglages
 

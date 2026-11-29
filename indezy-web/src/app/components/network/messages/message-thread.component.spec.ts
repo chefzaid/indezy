@@ -10,6 +10,7 @@ import { NetworkMessagesService } from '../../../services/network/network-messag
 import { NetworkNoticesService } from '../../../services/network/network-notices.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { MessageDraftsService } from '../../../services/network/message-drafts.service';
 import { MessageThreadComponent, THREAD_REFRESH_MS, TYPING_EVERY_MS, TYPING_SHOWN_MS } from './message-thread.component';
 import { NetworkEvent, NetworkStreamService } from '../../../services/network/network-stream.service';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
@@ -166,6 +167,34 @@ describe('MessageThreadComponent', () => {
     api.typing.and.returnValue(throwError(() => new Error('down')));
     component.draft.setValue('Bonjour');
     expect(api.typing).toHaveBeenCalledTimes(2);
+    discardPeriodicTasks();
+  }));
+
+  it('keeps the message being written with its conversation, never sending it to the next one', fakeAsync(() => {
+    create();
+    const component = fixture.componentInstance;
+    component.draft.setValue('Pour Léa');
+    fixture.componentRef.setInput('conversationId', 5);
+    fixture.detectChanges();
+    expect(component.draft.value).toBe('');
+
+    // Coming back finds it; a message being edited is not kept.
+    component.draft.setValue('Pour Hugo');
+    fixture.componentRef.setInput('conversationId', 4);
+    fixture.detectChanges();
+    expect(component.draft.value).toBe('Pour Léa');
+    component.editing = message(3, { mine: true });
+    component.draft.setValue('Changé');
+    fixture.componentRef.setInput('conversationId', 5);
+    fixture.detectChanges();
+    expect(component.draft.value).toBe('Pour Hugo');
+    expect(TestBed.inject(MessageDraftsService).of(4)).toBe('Pour Léa');
+
+    // Closed, the thread keeps it for the next time it opens.
+    component.editing = null;
+    component.draft.setValue('Pour Hugo, à finir');
+    fixture.destroy();
+    expect(TestBed.inject(MessageDraftsService).of(5)).toBe('Pour Hugo, à finir');
     discardPeriodicTasks();
   }));
 

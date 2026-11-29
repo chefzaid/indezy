@@ -665,6 +665,9 @@ message is replied to (quoting it; on a touch screen, by swiping it to the right
 sender within 15 minutes. The briefcase beside the field shares one of the reader's opportunities as a card (role, daily
 rate, city, start, remote days, stack, never the client); its recipient **Adds it to their pipeline** in one click, at
 **Contact** with a confidential client and the sender as its source (who referred it), the card then linking to it.
+A message being written stays with its conversation while the app is open (`MessageDraftsService`): opening another one
+shows that one's, coming back finds it, and it is never sent to the other person.
+
 **The messenger corner**, as on LinkedIn or Facebook: on every page of the app but Messages itself, on a screen wide
 enough for the menu to stay (1,024 pixels), a **Messaging** bar rests at the bottom right with how many conversations are
 unread (the muted aside). It unfolds the conversations, the latest first, each with its last message and a green dot on

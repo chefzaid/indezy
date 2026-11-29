@@ -31,6 +31,7 @@ import { SwipeReplyDirective } from '../../../shared/directives/swipe-reply.dire
 import { ThreadDay, byDay, memberNames, reactionEmoji, seenMessageId, sharedPostId } from './message-thread.utils';
 import { FilePickerComponent } from '../files/file-picker.component';
 import { NetworkFilesComponent } from '../files/network-files.component';
+import { MessageDraftsService } from '../../../services/network/message-drafts.service';
 
 /** How often an open conversation asks for new messages, while the stream is closed. */
 export const THREAD_REFRESH_MS = 10_000;
@@ -96,6 +97,9 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** The reader's opportunities to share; none loaded yet while null. */
   opportunities: ProjectDto[] | null = null;
   readonly draft = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(MESSAGE_MAX)] });
+  private readonly drafts = inject(MessageDraftsService);
+  /** The conversation the draft was written in. */
+  private shownId?: number;
   conversation: Conversation | null = null;
   messages: Message[] = [];
   more = false;
@@ -117,7 +121,10 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       });
     this.draft.valueChanges.pipe(filter(text => text.trim() !== '' && this.editing === null), throttleTime(TYPING_EVERY_MS),
       takeUntilDestroyed(this.destroyRef)).subscribe(() => this.api.typing(this.conversationId).pipe(catchError(() => of(null))).subscribe());
-    this.destroyRef.onDestroy(() => this.showTyping(null));
+    this.destroyRef.onDestroy(() => {
+      this.showTyping(null);
+      this.keepDraft();
+    });
   }
 
   /** Shows who is typing for a few seconds, or stops showing it. */
@@ -139,6 +146,14 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   }
 
   ngOnChanges(): void {
+    // What was being written stays with its conversation: never sent to the next one, found again on coming back.
+    if (this.shownId !== undefined && this.shownId !== this.conversationId) {
+      this.keepDraft();
+      this.draft.reset(this.drafts.of(this.conversationId), { emitEvent: false });
+    } else if (this.shownId === undefined) {
+      this.draft.reset(this.drafts.of(this.conversationId), { emitEvent: false });
+    }
+    this.shownId = this.conversationId;
     this.showTyping(null);
     this.conversation = null;
     this.messages = [];
@@ -153,6 +168,13 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.load(false);
       }
     });
+  }
+
+  /** Keeps the message being written with its conversation; a message being edited is not one. */
+  private keepDraft(): void {
+    if (this.shownId !== undefined && this.editing === null) {
+      this.drafts.keep(this.shownId, this.draft.value);
+    }
   }
 
   ngAfterViewChecked(): void {

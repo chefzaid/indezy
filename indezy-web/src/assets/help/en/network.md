@@ -71,7 +71,7 @@ Open **Events** from your card, beside the feed.
 
 The **Messages** tab holds your conversations and groups. You can write freely to a member as soon as one of you follows the other: **New message**, or **Message** on their page. Otherwise **Message** sends a message request: one message, waiting for their answer. Requests you receive are under **Requests**, to **Accept** or **Decline**. **New group** gathers up to 19 members.
 
-Enter sends, Shift+Enter starts a new line. A message can be edited or deleted for 15 minutes. **Share an opportunity** (the briefcase) sends one of your opportunities as a card, without the client; its recipient adds it to their pipeline in one click. A conversation's menu offers **Mute**, **Archive** and **Download as PDF**. **Messaging**, at the bottom right of every page, lets you answer without leaving what you are doing.
+Enter sends, Shift+Enter starts a new line. A message you start stays with its conversation: open another one and come back, it is still there, never sent to someone else. A message can be edited or deleted for 15 minutes. **Share an opportunity** (the briefcase) sends one of your opportunities as a card, without the client; its recipient adds it to their pipeline in one click. A conversation's menu offers **Mute**, **Archive** and **Download as PDF**. **Messaging**, at the bottom right of every page, lets you answer without leaving what you are doing.
 
 ## Notifications and their settings
 

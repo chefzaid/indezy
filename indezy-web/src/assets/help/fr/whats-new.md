@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Un message reste dans sa conversation
+
+Un message commencé reste désormais dans sa conversation, sur la page Messages comme dans le coin messagerie : ouvrir une autre conversation ne l'y emporte plus, là où Entrée l'aurait envoyé à quelqu'un d'autre. Voir [Le réseau des membres](/help/network).
+
 ### Une question avant de perdre ce que vous avez saisi
 
 En ajoutant ou en modifiant une opportunité, un client, un contact ou une source, ou en changeant votre profil, Indezy demande désormais avant de quitter ce que vous avez saisi sans l'enregistrer, par un lien, le menu, **Annuler** ou le retour, et le navigateur le demande à la fermeture de l'onglet ; une fenêtre avec un formulaire demande avant qu'un clic à côté ou `Échap` ne la ferme avec quelque chose de saisi. Voir [Questions fréquentes](/help/faq).
