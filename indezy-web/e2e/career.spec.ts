@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
+import { settleDialog } from './helpers/dialog';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -42,6 +43,7 @@ for (const language of ['en', 'fr']) {
       await dialog.locator('[data-experience-start]').fill('2024-01');
       await expect(dialog.locator('[data-experience-start]')).toHaveValue('2024-01');
       await expect(dialog.locator('[data-experience-employer]')).toHaveValue('Alice Conseil');
+      await settleDialog(page);
       const dialogAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
       expect(dialogAudit.violations.map(violation => violation.id)).toEqual([]);
       await dialog.locator('[data-experience-save]').click();

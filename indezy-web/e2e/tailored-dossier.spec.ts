@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mockFeed } from './helpers/offer-feed';
 import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
+import { settleDialog } from './helpers/dialog';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const REVIEW = { headline: { before: 'Développeur Java', after: 'Développeur Java' },
@@ -103,6 +104,7 @@ for (const language of ['en', 'fr']) {
     await page.locator('[data-dossier-posting]').click();
     await page.locator('[data-posting-dossier-text]').fill('Mission Kafka chez un assureur, 12 mois.');
     await page.locator('[data-posting-dossier-language]').getByRole('radio', { name: 'English' }).click();
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-posting-dossier-make]').click();
@@ -135,6 +137,7 @@ for (const language of ['en', 'fr']) {
     await review.locator('[data-ai-cv-lock="summary"]').click();
     await expect(review.locator('[data-ai-cv-refine="summary"]')).toBeDisabled();
     await expect(review.locator('[data-ai-cv-text="summary"]')).not.toBeEditable();
+    await settleDialog(page);
     const reviewAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
     expect(reviewAudit.violations.map(violation => violation.id)).toEqual([]);
 

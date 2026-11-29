@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
+import { settleDialog } from './helpers/dialog';
 
 const author = (handle: string, firstName: string) => ({ handle, firstName, lastName: 'Durand', avatar: null, headline: null, stack: [],
   city: null, remote: false, availability: null, availabilityDate: null, languages: [], verified: false });
@@ -33,6 +34,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await dialog.locator('[data-report-reason]').click();
     await page.locator('[data-report-option="SPAM"]').click();
     await dialog.locator('[data-report-details]').fill('Publicité');
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);

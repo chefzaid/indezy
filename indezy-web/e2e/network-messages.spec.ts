@@ -141,6 +141,7 @@ test('creates a group among the members followed or following and writes in it, 
   await dialog.locator('[data-group-title]').fill('Mission Kafka');
   await dialog.locator('[data-group-choice="leo_m"]').click();
   await dialog.locator('[data-group-choice="ines_b"]').click();
+  await settleDialog(page);
   const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await dialog.locator('[data-group-done]').click();

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { mockWorkspaceSession, themeByWidth } from './helpers/workspace';
+import { settleDialog } from './helpers/dialog';
 
 const fields = { photo: true, headline: true, stack: true, location: true, availability: true, languages: true, remote: false };
 const card = (handle: string, firstName: string) => ({ handle, firstName, lastName: 'Durand', avatar: null, headline: 'Architecte Java',
@@ -327,6 +328,7 @@ test('sends a post in a message, read there as the post\'s card', async ({ page 
   await page.locator('[data-send-target="c4"] input').check();
   await page.locator('[data-send-target="mines_b"] input').check();
   await page.locator('[data-send-note]').fill('À lire');
+  await settleDialog(page);
   const audit = await new AxeBuilder({ page }).include('app-send-post-dialog').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-send-submit]').click();

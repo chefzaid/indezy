@@ -30,6 +30,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(dialog.locator('[data-cv-import-position="Développeuse · Banque X"] input')).toBeChecked();
     await expect(dialog.locator('[data-cv-import-keep]')).toHaveCount(0);
     expect(uploaded[0]).toContain('filename="cv-alice.pdf"');
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
   });

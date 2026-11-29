@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
+import { settleDialog } from './helpers/dialog';
 
 for (const width of [1280, 390]) {
   test(`withdraws from an opportunity in its own column, asked only why (${width}px)`, async ({ page }) => {
@@ -52,6 +53,7 @@ for (const width of [1280, 390]) {
     await expect(dialog.getByRole('radio')).toHaveCount(0);
     const confirm = dialog.getByRole('button', { name: 'Confirm' });
     await expect(confirm).toBeEnabled();
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(audit.violations).toEqual([]);
     expect(await page.evaluate(() => document.querySelector('mat-dialog-container')!.scrollWidth <= window.innerWidth)).toBe(true);

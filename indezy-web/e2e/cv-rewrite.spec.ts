@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
+import { settleDialog } from './helpers/dialog';
 
 for (const language of ['en', 'fr']) {
   test(`rewrites the whole CV with AI, then downloads and applies the blocks kept (${language})`, async ({ page }) => {
@@ -38,6 +39,7 @@ for (const language of ['en', 'fr']) {
     await page.locator('[data-ai-cv-rewrite]').click();
     await expect(page.locator('[data-ai-cv-review]')).toBeVisible();
     expect(asked).toEqual([{ positioning: 'Lead Java, Kafka', style: 'IMPACT', language: 'FR', fromFile: true }]);
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
 

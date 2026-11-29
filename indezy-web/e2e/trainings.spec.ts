@@ -34,6 +34,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await dialog.locator('[data-training-fund]').click();
     await page.getByRole('option', { name: 'FIF PL' }).click();
     await dialog.locator('[data-training-deadline]').fill('2026-11-26');
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-save-training]').click();

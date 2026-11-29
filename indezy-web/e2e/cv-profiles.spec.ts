@@ -148,6 +148,7 @@ for (const language of ['en', 'fr']) {
     await shareDialog.locator('[data-cv-share-create]').click();
     await expect(shareDialog.locator('[data-cv-share-url]')).toHaveValue(/\/shared-cv#e2e-cv-token$/);
     expect(shared).toEqual([{ profileId: 7, recipient: 'ESN Alpha', layout: 'ANONYMOUS', days: 7 }]);
+    await settleDialog(page);
     const shareAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
     expect(shareAudit.violations.map(violation => violation.id)).toEqual([]);
     await shareDialog.getByRole('button', { name: language === 'en' ? 'Close' : 'Fermer' }).click();

@@ -205,6 +205,7 @@ for (const width of [1280, 390]) {
     expect(statement).toContain('VIR SEPA FACT F2026 0001');
     await expect(dialog.locator('[data-bank-credit="0"]')).toContainText('Son numéro est dans le libellé');
     await expect(dialog.locator('[data-bank-credit="1"]')).toContainText('Aucune facture trouvée');
+    await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-bank-mark-paid]').click();
