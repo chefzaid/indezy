@@ -39,6 +39,8 @@ class AdminIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(accounts).isNotEmpty().allSatisfy(account -> assertThat(account.get("email").toString()).startsWith("bob."));
         long bobId = ((Number) accounts.stream().filter(account -> bobEmail.equals(account.get("email"))).findFirst()
             .orElseThrow().get("id")).longValue();
+        // Typed as it is: an underscore is no wildcard, so "bob_" finds no "bob." address.
+        assertThat((List<?>) call(chief, HttpMethod.GET, "/admin/accounts?query=bob_", null, Map.class).getBody().get("accounts")).isEmpty();
 
         // Disabled, Bob's sessions end and he cannot sign in again; enabled, he signs in again.
         assertThat(call(chief, HttpMethod.POST, "/admin/accounts/" + bobId + "/disable", null, Map.class).getBody().get("disabledAt"))

@@ -60,10 +60,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByEmailsIgnoringCase(@Param("emails") Collection<String> emails);
 
 
-    /** Accounts whose email or name holds the text, case aside, newest first. */
-    @Query("SELECT u FROM User u WHERE LOWER(u.email) LIKE LOWER(CONCAT('%', :text, '%')) " +
-        "OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE LOWER(CONCAT('%', :text, '%'))")
-    Page<User> search(@Param("text") String text, Pageable pageable);
+    /** Accounts whose email or name matches the LIKE pattern, case aside, newest first. */
+    @Query("SELECT u FROM User u WHERE LOWER(u.email) LIKE LOWER(:pattern) ESCAPE '\\' " +
+        "OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE LOWER(:pattern) ESCAPE '\\'")
+    Page<User> search(@Param("pattern") String pattern, Pageable pageable);
 
     long countByCreatedAtAfter(LocalDateTime after);
 

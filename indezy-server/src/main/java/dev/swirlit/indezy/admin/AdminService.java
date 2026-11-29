@@ -72,7 +72,8 @@ public class AdminService {
     public AdminDtos.AccountPage accounts(String query, int page) {
         PageRequest request = PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         String text = query == null ? "" : query.strip();
-        Page<User> found = users.search(text, request);
+        // The text as typed: an underscore or a percent sign in it is no wildcard.
+        Page<User> found = users.search("%" + dev.swirlit.indezy.repository.JobOfferSpecifications.escapeLike(text) + "%", request);
         return new AdminDtos.AccountPage(found.map(this::toDto).getContent(), found.getTotalElements(), request.getPageNumber(), PAGE_SIZE);
     }
 
