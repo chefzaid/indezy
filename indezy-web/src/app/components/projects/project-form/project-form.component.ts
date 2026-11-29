@@ -179,7 +179,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy {
       nonSolicitationMonths: ['', [Validators.min(1), Validators.max(36), Validators.pattern('^[0-9]+$')]],
       workAddress: ['', [Validators.maxLength(255)]],
       daysPerYear: [DEFAULT_DAYS_PER_YEAR, [Validators.min(1), Validators.max(365)]],
-      link: [''],
+      link: ['', Validators.maxLength(255)],
       personalRating: [''],
       notes: [''],
       isFavorite: [false],

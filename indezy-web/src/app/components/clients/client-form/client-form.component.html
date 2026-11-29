@@ -21,7 +21,7 @@
                 <mat-label>{{ 'clients.form.companyName' | translate }}</mat-label>
                 <input matInput formControlName="companyName" [matAutocomplete]="directory"
                   [attr.aria-label]="'clients.form.companyName' | translate"
-                  [placeholder]="'clients.form.companyNamePlaceholder' | translate">
+                  [placeholder]="'clients.form.companyNamePlaceholder' | translate" maxlength="255">
                 <mat-autocomplete #directory="matAutocomplete">
                   @for (company of companies; track company.siren) {
                     <mat-option [value]="company.name" [attr.data-company]="company.siren"
@@ -43,7 +43,7 @@
                 <mat-label>{{ 'clients.city' | translate }}</mat-label>
                 <input matInput formControlName="city"
                   [attr.aria-label]="'clients.city' | translate"
-                  [placeholder]="'clients.form.cityPlaceholder' | translate">
+                  [placeholder]="'clients.form.cityPlaceholder' | translate" maxlength="255">
                 <mat-error>{{ getFieldError('city') }}</mat-error>
               </mat-form-field>
             </div>
@@ -52,7 +52,7 @@
                 <mat-label>{{ 'clients.form.address' | translate }}</mat-label>
                 <textarea matInput formControlName="address" rows="2"
                   [attr.aria-label]="'clients.form.address' | translate"
-                  [placeholder]="'clients.form.addressPlaceholder' | translate"></textarea>
+                  [placeholder]="'clients.form.addressPlaceholder' | translate" maxlength="255"></textarea>
               </mat-form-field>
             </div>
             <div class="form-row">
@@ -60,7 +60,7 @@
                 <mat-label>{{ 'clients.form.website' | translate }}</mat-label>
                 <input matInput formControlName="domain"
                   [attr.aria-label]="'clients.form.website' | translate"
-                  [placeholder]="'clients.form.websitePlaceholder' | translate">
+                  [placeholder]="'clients.form.websitePlaceholder' | translate" maxlength="255">
                 <mat-icon matSuffix>link</mat-icon>
               </mat-form-field>
             </div>

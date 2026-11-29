@@ -22,7 +22,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'common.name' | translate }}</mat-label>
-                  <input aria-label="{{ 'common.name' | translate }}" matInput formControlName="name" [placeholder]="'sources.namePlaceholder' | translate">
+                  <input aria-label="{{ 'common.name' | translate }}" matInput formControlName="name" [placeholder]="'sources.namePlaceholder' | translate" maxlength="255">
                   <mat-error>{{ getFieldError('name') }}</mat-error>
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="half-width">
@@ -41,7 +41,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'sources.link' | translate }}</mat-label>
-                  <input aria-label="{{ 'sources.link' | translate }}" matInput formControlName="link" placeholder="https://...">
+                  <input aria-label="{{ 'sources.link' | translate }}" matInput formControlName="link" placeholder="https://..." maxlength="255">
                 </mat-form-field>
               </div>
               <div class="form-row">

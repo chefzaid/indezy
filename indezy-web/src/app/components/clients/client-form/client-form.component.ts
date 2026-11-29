@@ -111,8 +111,8 @@ export class ClientFormComponent implements OnInit, OnDestroy {
     return this.fb.group({
       companyName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       city: ['', [Validators.required, Validators.maxLength(255)]],
-      address: [''],
-      domain: [''],
+      address: ['', Validators.maxLength(255)],
+      domain: ['', Validators.maxLength(255)],
       notes: [''],
       isFinal: [true, [Validators.required]],
       rating: [null],

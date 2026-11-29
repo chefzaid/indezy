@@ -84,9 +84,9 @@ export class SourceFormComponent implements OnInit, OnDestroy {
 
   private createForm(): FormGroup {
     return this.fb.group({
-      name: ['', [Validators.required, Validators.minLength(2)]],
+      name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       type: ['JOB_BOARD', [Validators.required]],
-      link: [''],
+      link: ['', Validators.maxLength(255)],
       isListing: [false],
       popularityRating: [null, [Validators.min(1), Validators.max(5)]],
       usefulnessRating: [null, [Validators.min(1), Validators.max(5)]],

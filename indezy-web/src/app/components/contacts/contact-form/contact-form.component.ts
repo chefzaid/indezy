@@ -104,7 +104,7 @@ export class ContactFormComponent implements OnInit, OnDestroy {
       firstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       lastName: ['', [Validators.required, Validators.maxLength(255)]],
       email: ['', [trimmedEmail]],
-      phone: [''],
+      phone: ['', Validators.maxLength(255)],
       clientId: [null, [Validators.required]],
       managerId: [null],
       notes: [''],
