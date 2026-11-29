@@ -155,8 +155,9 @@ public class ContactImportService {
         String lastName = "";
         String email = "";
         String phone = "";
-        for (String rawLine : content.split("\\r?\\n")) {
-            String line = rawLine.trim();
+        for (String rawLine : unfolded(content)) {
+            // A group's prefix aside: Apple writes "item1.EMAIL;type=INTERNET:…".
+            String line = rawLine.trim().replaceFirst("^[A-Za-z0-9-]+\\.(?=[A-Za-z])", "");
             String upper = line.toUpperCase(Locale.ROOT);
             if (upper.equals("BEGIN:VCARD")) {
                 firstName = "";
@@ -168,12 +169,12 @@ public class ContactImportService {
                     contacts.add(new ParsedContact(firstName, blankToNull(lastName),
                         blankToNull(email), blankToNull(phone)));
                 }
-            } else if (upper.startsWith("N:")) {
-                String[] name = parseStructuredName(line.substring(2), firstName);
+            } else if (upper.startsWith("N:") || upper.startsWith("N;")) {
+                String[] name = parseStructuredName(rawAfterColon(line), firstName);
                 lastName = name[0];
                 firstName = name[1];
-            } else if (upper.startsWith("FN:") && firstName.isBlank()) {
-                String[] split = splitFullName(line.substring(3).trim());
+            } else if ((upper.startsWith("FN:") || upper.startsWith("FN;")) && firstName.isBlank()) {
+                String[] split = splitFullName(valueAfterColon(line));
                 firstName = split[0];
                 lastName = split[1];
             } else if (upper.startsWith("EMAIL") && email.isBlank()) {
@@ -212,10 +213,11 @@ public class ContactImportService {
         return fields;
     }
 
+    /** N's family and given names, split at its unescaped semicolons. */
     private String[] parseStructuredName(String value, String fallbackFirstName) {
-        String[] parts = value.split(";");
-        return new String[]{parts.length > 0 ? parts[0].trim() : "",
-            parts.length > 1 ? parts[1].trim() : fallbackFirstName};
+        String[] parts = value.split("(?<!\\\\);");
+        return new String[]{parts.length > 0 ? unescape(parts[0]).trim() : "",
+            parts.length > 1 ? unescape(parts[1]).trim() : fallbackFirstName};
     }
 
     private int firstNonBlankIndex(String[] lines) {
@@ -240,9 +242,31 @@ public class ContactImportService {
         return new String[]{trimmed.substring(0, lastSpace).trim(), trimmed.substring(lastSpace + 1).trim()};
     }
 
+    /** A property's value, its escaped commas, semicolons and backslashes read back ({@code \\,} is a comma). */
     private String valueAfterColon(String line) {
+        return unescape(rawAfterColon(line));
+    }
+
+    private static String rawAfterColon(String line) {
         int colon = line.indexOf(':');
         return colon >= 0 ? line.substring(colon + 1).trim() : "";
+    }
+
+    private static String unescape(String value) {
+        return value.replaceAll("\\\\([,;\\\\])", "$1");
+    }
+
+    /** The vCard's lines, each folded one (continued on the next line after a space or a tab) joined back. */
+    private static List<String> unfolded(String content) {
+        List<String> lines = new ArrayList<>();
+        for (String line : content.split("\\r?\\n")) {
+            if (!lines.isEmpty() && !line.isEmpty() && (line.charAt(0) == ' ' || line.charAt(0) == '\t')) {
+                lines.set(lines.size() - 1, lines.getLast() + line.substring(1));
+            } else {
+                lines.add(line);
+            }
+        }
+        return lines;
     }
 
     private String blankToNull(String value) {

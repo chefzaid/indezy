@@ -106,6 +106,16 @@ class ContactImportServiceTest {
     }
 
     @Test
+    void readsAnAppleVcardItsGroupedFoldedAndEscapedLines() {
+        String vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nN;CHARSET=UTF-8:Durand\\, fils;Jean-Pierre;;;\r\nFN:Jean-Pierre Durand\r\n" +
+            "item1.EMAIL;type=INTERNET;type=pref:jean-pierre.durand@une-tres-longue-\r\n adresse.fr\r\nitem2.TEL;type=CELL:+33 6 00 00 00 01\r\n" +
+            "END:VCARD\r\n";
+
+        assertThat(contactImportService.parse(vcard)).singleElement().extracting(ContactImportServiceTest::row)
+            .isEqualTo(List.of("Jean-Pierre", "Durand, fils", "jean-pierre.durand@une-tres-longue-adresse.fr", "+33 6 00 00 00 01"));
+    }
+
+    @Test
     void parseReadsVcardEntries() {
         String vcard = """
             BEGIN:VCARD

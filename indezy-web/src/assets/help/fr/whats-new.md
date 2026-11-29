@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Des contacts importés depuis Google, Outlook ou Excel
 
-**Importer des contacts** lit désormais les fichiers CSV exportés par Google Contacts et Outlook, e-mails et téléphones compris, et ceux qu'Excel enregistre en français, séparés par des points-virgules, avec des en-têtes en français (Prénom, Nom, Courriel, Téléphone). Voir [Clients, ESN et contacts](/help/clients-contacts).
+**Importer des contacts** lit désormais les fichiers CSV exportés par Google Contacts et Outlook, e-mails et téléphones compris, et ceux qu'Excel enregistre en français, séparés par des points-virgules, avec des en-têtes en français (Prénom, Nom, Courriel, Téléphone), et les vCards qu'exporte Contacts d'Apple. Voir [Clients, ESN et contacts](/help/clients-contacts).
 
 ### Votre photo sur un profil CV
 

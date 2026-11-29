@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### Contacts imported from Google, Outlook or Excel
 
-**Import contacts** now reads the CSV files Google Contacts and Outlook export, emails and phone numbers included, and those Excel saves in French, separated by semicolons, with French headers (Prénom, Nom, Courriel, Téléphone). See [Clients, ESNs and contacts](/help/clients-contacts).
+**Import contacts** now reads the CSV files Google Contacts and Outlook export, emails and phone numbers included, and those Excel saves in French, separated by semicolons, with French headers (Prénom, Nom, Courriel, Téléphone), and the vCards Apple Contacts exports. See [Clients, ESNs and contacts](/help/clients-contacts).
 
 ### Your photo on a CV profile
 
