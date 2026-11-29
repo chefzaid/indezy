@@ -101,6 +101,13 @@ cors:
     - "*"
   allow-credentials: true
 
+# The OpenAPI document and Swagger UI stay on: the ingress puts them behind the SSO (docs/deployment.md).
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
 management:
   endpoints:
     web:
