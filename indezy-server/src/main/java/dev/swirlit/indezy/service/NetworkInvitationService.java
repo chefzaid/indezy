@@ -100,7 +100,9 @@ public class NetworkInvitationService {
             mailer.send(composer.compose(contact.getEmail().strip(), contact.getFirstName(), name(inviter), language, invitation.getToken(),
                 "network-invitation-" + invitation.getId()));
         } catch (MailException e) {
-            throw new InvalidStateException("The invitation could not be emailed: " + e.getMessage());
+            // The mail provider's own words stay in the log: they may name its account or its limits.
+            log.warn("The invitation of contact {} could not be emailed: {}", contactId, e.getMessage());
+            throw new InvalidStateException("The invitation could not be emailed: try again in a moment");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InvalidStateException("The invitation could not be emailed");

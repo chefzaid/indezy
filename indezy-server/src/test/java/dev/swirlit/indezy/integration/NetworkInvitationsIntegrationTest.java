@@ -10,6 +10,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -125,5 +126,22 @@ class NetworkInvitationsIntegrationTest extends TwoAccountsIntegrationTest {
                 .satisfies(actor -> assertThat(actor).containsEntry("handle", erinHandle));
         });
         assertThat(standing(alice, erin)).containsEntry("standing", "MEMBER");
+    }
+
+    @Test
+    void saysAnInvitationThatCouldNotBeEmailedFailedWithoutTheMailProvidersWordsAndKeepsNone() throws Exception {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenThrow(new dev.swirlit.indezy.mail.MailException("Resend: account re_live_x over its daily quota"));
+        join(alice);
+        long dana = contact(alice, "Dana", "dana." + UUID.randomUUID() + "@example.org");
+
+        ResponseEntity<Map> refused = call(alice, HttpMethod.POST, "/network/invitations/contacts/" + dana, null, Map.class);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(refused.getBody()).containsEntry("message", "The invitation could not be emailed: try again in a moment");
+        assertThat(refused.getBody().toString()).doesNotContain("re_live_x", "quota");
+        // Nothing kept: the contact can be invited again.
+        assertThat(standing(alice, dana)).containsEntry("standing", "INVITABLE");
     }
 }
