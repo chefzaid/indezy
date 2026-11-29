@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ProjectDto, ProjectStatus, KanbanBoardDto, DashboardStatsDto, ProjectNote, Refusal, ProjectBulkUpdate, NonSolicitation, ContractCheck } from '../../models/project.models';
 
 @Injectable({
@@ -84,9 +85,13 @@ export class ProjectService {
     return this.http.put<ProjectDto>(`${this.API_URL}/${projectId}/contract-checks`, { checks });
   }
 
-  /** The opportunities a non-solicitation clause of a won mission still covers. */
+  /**
+   * The opportunities a non-solicitation clause of a won mission still covers; read beside a page or the board, a failure
+   * leaving them unmarked, untold.
+   */
   getNonSolicitations(freelanceId: number): Observable<NonSolicitation[]> {
-    return this.http.get<NonSolicitation[]>(`${this.API_URL}/non-solicitation/${freelanceId}`);
+    return this.http.get<NonSolicitation[]>(`${this.API_URL}/non-solicitation/${freelanceId}`,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Kanban board of the workspace, limited to one season when a season id is given. */

@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { BankMatch, ContributionEstimate, TaxDeadline, Invoice, InvoiceDraft, InvoiceableReport, PaymentDelay, RevenueCeilings } from '../../models';
 
 /** An accountant's export: the FEC journal entries, or the register of invoices and credit notes as CSV. */
@@ -34,9 +35,12 @@ export class InvoiceService {
     return this.http.post<Invoice>(this.API_URL, draft);
   }
 
-  /** How each client pays: its paid invoices, average days to payment and past the due date. */
+  /**
+   * How each client pays: its paid invoices, average days to payment and past the due date; read beside a client or an
+   * opportunity, a failure leaving the line empty, untold.
+   */
   paymentDelays(): Observable<PaymentDelay[]> {
-    return this.http.get<PaymentDelay[]>(`${this.API_URL}/payment-delays`);
+    return this.http.get<PaymentDelay[]>(`${this.API_URL}/payment-delays`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The year's revenue received against the micro-entreprise ceiling and the VAT franchise thresholds. */

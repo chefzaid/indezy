@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ProjectService } from './project.service';
 
 describe('ProjectService', () => {
@@ -44,6 +45,9 @@ describe('ProjectService', () => {
     expect(checks.request.method).toBe('PUT');
     expect(checks.request.body).toEqual({ checks: [{ label: 'Kbis', done: true }] });
     service.getNonSolicitations(1).subscribe();
-    http.expectOne(call => call.url.endsWith('/projects/non-solicitation/1')).flush([]);
+    // Read beside a page or the board: a failure leaves them unmarked, untold.
+    const clauses = http.expectOne(call => call.url.endsWith('/projects/non-solicitation/1'));
+    expect(clauses.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    clauses.flush([]);
   });
 });

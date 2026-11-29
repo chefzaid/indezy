@@ -46,6 +46,11 @@ export class NonSolicitationNoticeComponent implements OnChanges {
   clauses: NonSolicitation[] = [];
 
   ngOnChanges(): void {
+    // An opportunity not yet tied to a workspace has no clause to read.
+    if (!this.freelanceId) {
+      this.clauses = [];
+      return;
+    }
     this.projectService.getNonSolicitations(this.freelanceId).subscribe({
       next: clauses => {
         this.clauses = clauses.filter(clause => clause.projectId === this.projectId);

@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Observable, firstValueFrom } from 'rxjs';
 
 import { environment } from '../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../interceptors/error.interceptor';
 import { AuthService } from './auth/auth.service';
 import { ClientService } from './client/client.service';
 import { ContactService } from './contact/contact.service';
@@ -289,5 +290,10 @@ describe('API services', () => {
 
   it('knows every source type', () => {
     expect(source().getSourceTypes()).toEqual(['JOB_BOARD', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS']);
+  });
+
+  it('reads the payment delays silently: a line beside a client or an opportunity, left empty when they fail', () => {
+    invoices().paymentDelays().subscribe();
+    expect(http.expectOne(`${api}/invoices/payment-delays`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
 });

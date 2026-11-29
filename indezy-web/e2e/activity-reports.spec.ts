@@ -165,6 +165,9 @@ test('saves an ESN activity report template from the client form', async ({ page
   await page.route('**/api/clients/9', route => route.fulfill({ json: { id: 9, companyName: 'Capgemini', city: 'Paris', isFinal: false } }));
   await page.route('**/api/projects/by-freelance/1', route => route.fulfill({ json: [] }));
   await page.route('**/api/contacts/by-client/9', route => route.fulfill({ json: [] }));
+  // The ESN's figures across members, read on its page: none back it yet.
+  await page.route('**/api/clients/9/scorecard/members', route => route.fulfill({ json: { company: 'Capgemini', freelancers: 0,
+    threshold: 5, offerRate: null, processDays: null, marginLow: null, marginHigh: null, answerDays: null, paymentDays: null, sharing: true } }));
 
   await page.goto('/clients/new?type=esn');
   await page.getByLabel('Company name').fill('Capgemini');
