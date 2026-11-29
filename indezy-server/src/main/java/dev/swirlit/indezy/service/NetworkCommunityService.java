@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.admin.AdminService;
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkCommunityDtos;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
@@ -70,7 +71,11 @@ public class NetworkCommunityService {
             .toList();
     }
 
-    /** Creates a community, its creator in it as its moderator. */
+    /**
+     * Creates a community, its creator in it as its moderator; tried once more when another community took the same
+     * address at the same moment, the next free one then taken.
+     */
+    @RetriedOnRace
     @Transactional
     public NetworkCommunityDtos.Community create(Long userId, NetworkCommunityDtos.NewCommunity request) {
         network.requireMember(userId);
@@ -127,7 +132,11 @@ public class NetworkCommunityService {
         return page(userId, slug);
     }
 
-    /** Joins a community, or asks to join a private one; one its moderators removed the member from refuses them (409). */
+    /**
+     * Joins a community, or asks to join a private one; one its moderators removed the member from refuses them (409).
+     * Joined at the same moment by another of the member's requests (a double click), it is tried once more and kept once.
+     */
+    @RetriedOnRace
     @Transactional
     public NetworkCommunityDtos.Page join(Long userId, String slug) {
         network.requireMember(userId);

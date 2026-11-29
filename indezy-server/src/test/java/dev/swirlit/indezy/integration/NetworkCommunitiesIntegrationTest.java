@@ -123,4 +123,37 @@ class NetworkCommunitiesIntegrationTest extends TwoAccountsIntegrationTest {
         // Its posts stay as plain posts.
         assertThat(status(bob, HttpMethod.GET, "/network/posts/" + kept, null)).isEqualTo(HttpStatus.OK);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void opensAPrivateCommunityToItsRequestsAndHandsItOnWhenItsLastModeratorLeaves() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        join(alice);
+        join(bob);
+        Account carol = register("carol");
+        join(carol);
+        String name = "Rust à Nantes " + UUID.randomUUID().toString().substring(0, 4);
+        String slug = (String) call(alice, HttpMethod.POST, "/network/communities", Map.of("name", name, "privateCommunity", true), Map.class)
+            .getBody().get("slug");
+        String path = "/network/communities/" + slug;
+
+        // Bob asks and withdraws; Carol asks, and is let in once Alice opens it.
+        assertThat((Map<String, Object>) call(bob, HttpMethod.PUT, path + "/membership", null, Map.class).getBody().get("community"))
+            .containsEntry("requested", true).containsEntry("joined", false);
+        assertThat((Map<String, Object>) call(bob, HttpMethod.DELETE, path + "/membership", null, Map.class).getBody().get("community"))
+            .containsEntry("requested", false);
+        call(carol, HttpMethod.PUT, path + "/membership", null, Map.class);
+        call(alice, HttpMethod.PUT, path, Map.of("name", name, "privateCommunity", false), Map.class);
+        assertThat((Map<String, Object>) call(carol, HttpMethod.GET, path, null, Map.class).getBody().get("community"))
+            .containsEntry("joined", true).containsEntry("privateCommunity", false).containsEntry("members", 2);
+
+        // Bob joins after Carol; Alice, its only moderator, leaves: Carol, its earliest member, moderates it.
+        call(bob, HttpMethod.PUT, path + "/membership", null, Map.class);
+        assertThat((Map<String, Object>) call(alice, HttpMethod.DELETE, path + "/membership", null, Map.class).getBody().get("community"))
+            .containsEntry("joined", false).containsEntry("members", 2);
+        assertThat((Map<String, Object>) call(carol, HttpMethod.GET, path, null, Map.class).getBody().get("community"))
+            .containsEntry("moderator", true);
+        assertThat((Map<String, Object>) call(bob, HttpMethod.GET, path, null, Map.class).getBody().get("community"))
+            .containsEntry("moderator", false);
+    }
 }

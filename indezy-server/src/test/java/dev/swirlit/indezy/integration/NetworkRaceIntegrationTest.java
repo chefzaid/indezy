@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.integration;
 
 import dev.swirlit.indezy.model.enums.FeatureFlag;
+import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
+import dev.swirlit.indezy.repository.NetworkCommunityRepository;
 import dev.swirlit.indezy.repository.NetworkMeetupAttendeeRepository;
 import dev.swirlit.indezy.repository.NetworkMessageReactionRepository;
 import dev.swirlit.indezy.repository.NetworkPageViewRepository;
@@ -27,11 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
 /**
- * A member's view of a page, vote, reaction or answer to an event whose row another of their requests created at the
- * same moment (a double click, two tabs): tried once more, it lands on the row there, kept once.
+ * A member's view of a page, vote, reaction, answer to an event or joining of a community whose row another of their
+ * requests created at the same moment (a double click, two tabs): tried once more, it lands on the row there, kept once.
+ * A community named as another created at the same moment takes the next free address.
  */
 @MockitoSpyBean(types = {NetworkPageViewRepository.class, NetworkPollVoteRepository.class, NetworkMessageReactionRepository.class,
-    NetworkMeetupAttendeeRepository.class, dev.swirlit.indezy.repository.NetworkMemberRepository.class})
+    NetworkMeetupAttendeeRepository.class, dev.swirlit.indezy.repository.NetworkMemberRepository.class, NetworkCommunityRepository.class,
+    NetworkCommunityMemberRepository.class})
 class NetworkRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static final Map<String, Object> ALL_SHOWN = Map.of("photo", true, "headline", true, "stack", true, "location", true,
@@ -140,5 +144,36 @@ class NetworkRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(joined.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(joined.getBody()).containsEntry("message", "The handle @" + aliceHandle + " is already taken");
     }
-}
 
+    @Autowired
+    private NetworkCommunityRepository communities;
+
+    @Autowired
+    private NetworkCommunityMemberRepository communityMembers;
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void joinsACommunityOnce() {
+        String slug = (String) call(alice, HttpMethod.POST, "/network/communities", Map.of("name", "Kafka " + UUID.randomUUID().toString()
+            .substring(0, 6)), Map.class).getBody().get("slug");
+        call(bob, HttpMethod.PUT, "/network/communities/" + slug + "/membership", null, Map.class);
+        racedOnce(communityMembers).findByCommunityIdAndUserId(any(), any());
+
+        ResponseEntity<Map> joined = call(bob, HttpMethod.PUT, "/network/communities/" + slug + "/membership", null, Map.class);
+
+        assertThat(joined.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((Map<String, Object>) joined.getBody().get("community")).containsEntry("joined", true).containsEntry("members", 2);
+    }
+
+    @Test
+    void namesACommunityCreatedAtTheSameMomentAsAnotherOfTheSameNameAtTheNextFreeAddress() {
+        String name = "Flink " + UUID.randomUUID().toString().substring(0, 6);
+        String first = (String) call(alice, HttpMethod.POST, "/network/communities", Map.of("name", name), Map.class).getBody().get("slug");
+        racedOnce(communities).existsBySlug(first);
+
+        ResponseEntity<Map> second = call(bob, HttpMethod.POST, "/network/communities", Map.of("name", name), Map.class);
+
+        assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(second.getBody()).containsEntry("slug", first + "-2");
+    }
+}
