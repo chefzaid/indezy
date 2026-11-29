@@ -40,6 +40,7 @@ import dev.swirlit.indezy.repository.NetworkTagFollowRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -415,23 +416,28 @@ public class NetworkPostService {
     }
 
     /**
-     * The reader's saved posts they can still read, the latest saved first, 20 a page, those naming the tag only when one
-     * is given; with the tags of all of them, to filter by.
+     * The reader's saved posts they can still read (not those of a private community they left), the latest saved first,
+     * 20 a page, those naming the tag only when one is given; with the tags of all of them, to filter by.
      */
     @Transactional(readOnly = true)
     public NetworkDtos.SavedPosts saved(Long userId, String tag, int page) {
         network.requireMember(userId);
         Set<Long> blocked = new HashSet<>(restrictions.blockedEitherWay(userId));
         blocked.addAll(follows.locked(userId));
-        List<NetworkPost> readable = bookmarks.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
-            .map(bookmark -> posts.findById(bookmark.getPostId())).flatMap(Optional::stream)
-            .filter(post -> !blocked.contains(post.getAuthorId()) && authorCard(post.getAuthorId()).isPresent()).toList();
+        // The saved posts and their authors read together, then the page shown as the feed shows its posts.
+        List<Long> savedIds = bookmarks.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream().map(NetworkBookmark::getPostId).toList();
+        Map<Long, NetworkPost> found = posts.findAllById(savedIds).stream().collect(Collectors.toMap(NetworkPost::getId, post -> post));
+        Map<Long, Optional<NetworkDtos.MemberCard>> cards = authorCards(found.values().stream().map(NetworkPost::getAuthorId).toList());
+        Set<Long> closed = closedCommunities(userId);
+        List<NetworkPost> readable = savedIds.stream().map(found::get).filter(Objects::nonNull)
+            .filter(post -> !blocked.contains(post.getAuthorId()) && cards.get(post.getAuthorId()).isPresent())
+            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId())).toList();
         List<String> tags = readable.stream().flatMap(post -> post.getTags().stream()).distinct().sorted().toList();
         String wanted = tag == null || tag.isBlank() ? null : tag.strip().toLowerCase(Locale.ROOT).replaceFirst("^#", "");
         List<NetworkPost> chosen = readable.stream().filter(post -> wanted == null || post.getTags().contains(wanted)).toList();
-        int from = Math.max(0, page) * PAGE_SIZE;
-        List<NetworkDtos.Post> shown = chosen.stream().skip(from).limit(PAGE_SIZE).map(post -> reread(post, userId)).toList();
-        return new NetworkDtos.SavedPosts(new NetworkDtos.Posts(shown, Math.max(0, page), chosen.size() > from + PAGE_SIZE), tags);
+        PageRequest asked = PageRequest.of(Math.max(0, page), PAGE_SIZE);
+        List<NetworkPost> slice = chosen.stream().skip(asked.getOffset()).limit(PAGE_SIZE).toList();
+        return new NetworkDtos.SavedPosts(page(new PageImpl<>(slice, asked, chosen.size()), userId), tags);
     }
 
     /**

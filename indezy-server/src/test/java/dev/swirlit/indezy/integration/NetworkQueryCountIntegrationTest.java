@@ -54,15 +54,17 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     /**
-     * Members who join, follow Alice, post about Kafka and like her post, write to her, join her community and post in
-     * it, and answer her event.
+     * Members who join, follow Alice, post about Kafka (a post Alice saves) and like her post, write to her, join her
+     * community and post in it, and answer her event.
      */
     private void members(int count, String alice, Object post, String community, Object event, Object idea) {
         for (int index = 0; index < count; index++) {
             Account member = register("member" + UUID.randomUUID().toString().substring(0, 6));
             join(member);
             call(member, HttpMethod.PUT, "/network/members/" + alice + "/follow", null, Map.class);
-            call(member, HttpMethod.POST, "/network/posts", Map.of("text", "Retour d'expérience Kafka #kafka " + index), Map.class);
+            Object theirs = call(member, HttpMethod.POST, "/network/posts", Map.of("text", "Retour d'expérience Kafka #kafka #retex" + index),
+                Map.class).getBody().get("id");
+            call(this.alice, HttpMethod.PUT, "/network/posts/" + theirs + "/bookmark", null, Map.class);
             call(member, HttpMethod.PUT, "/network/posts/" + post + "/like", null, Map.class);
             Object conversation = call(member, HttpMethod.POST, "/network/conversations", Map.of("handle", alice), Map.class).getBody().get("id");
             call(member, HttpMethod.POST, "/network/conversations/" + conversation + "/messages", Map.of("text", "Bonjour Alice"), Map.class);

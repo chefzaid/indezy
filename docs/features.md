@@ -558,7 +558,8 @@ for later, and with a time (a minute to 30 days ahead) **Schedule** publishes it
 time; **Drafts**, a tab of the reader's own page, lists them, the scheduled first, each to publish now or delete (50 at
 most). A member's page shows their posts too. Its author **edits** a post in the 15 minutes after posting it; it then reads **edited**, which opens its earlier
 texts. **Save** keeps a post in the reader's private **Saved** list, a tab of their own page, the latest saved first and
-filtered by the tags of the posts saved; a post taken off, deleted or from a member blocked either way leaves it.
+filtered by the tags of the posts saved; a post taken off, deleted, from a member blocked either way or from a private
+community the reader left leaves it.
 **Send**, under a post, sends it in a message, as on LinkedIn: to up to ten of the reader's open conversations (with a
 member or a group) or members they can write to (a conversation opening with each), with a word if wanted; the message
 carries the post's link, which the conversation shows as the post's card (its author and first words, opening it; "This
