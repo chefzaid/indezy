@@ -2068,7 +2068,9 @@ transport: one trip from the profile's address to the client's, at rush hour, th
 mission without a time says why.
 
 Without a Google Maps key (production's choice: free), both addresses are located through the national address search
-(IGN's Géoplateforme, each address searched once and kept) and the trip is estimated from the straight line: roads 1.3
+(IGN's Géoplateforme, each address searched once and kept; after a failure the search is left alone for a minute, as
+the communes' service is, so a list of opportunities waits on one timeout, not one an address) and the trip is estimated
+from the straight line: roads 1.3
 times longer; a car at 30 km/h for the first 5 km, 70 up to 20 km and 100 beyond, plus 5 minutes; public transport at 18
 km/h for the first 10 km, 45 up to 40 km, 70 up to 150 km and 200 beyond (high-speed rail), plus 15 minutes (each speed
 covers only its own kilometres, so a longer trip never takes less time). At rush hour (a weekday at 8:30) a car's first

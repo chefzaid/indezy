@@ -25,6 +25,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -56,6 +57,8 @@ public class GeoLocator {
     private static final int MAX_KEY = 200;
     /** Below this confidence the search guessed (a street of another town, a lone city): the address is left unknown. */
     static final double MIN_ADDRESS_SCORE = 0.4;
+    /** After a failure, a service is left alone this long: a page or a run of many places waits on one timeout, not one each. */
+    static final Duration PAUSE_AFTER_FAILURE = Duration.ofMinutes(1);
 
     private final GeoPlaceRepository places;
     private final OfferProperties properties;
@@ -68,6 +71,9 @@ public class GeoLocator {
     private Executor background;
     /** The places being looked up in the background, each once at a time. */
     private final Set<String> lookingUp = ConcurrentHashMap.newKeySet();
+    /** Until when the communes' and the addresses' services are not asked, after one failed. */
+    private volatile Instant communesPausedUntil = Instant.MIN;
+    private volatile Instant addressesPausedUntil = Instant.MIN;
 
     @Autowired
     public GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics, PlatformTransactionManager manager,
@@ -103,7 +109,7 @@ public class GeoLocator {
         if (cached.isPresent()) {
             return toPlace(cached.get());
         }
-        if (!properties.geocodingEnabled()) {
+        if (!properties.geocodingEnabled() || clock.instant().isBefore(communesPausedUntil)) {
             return Optional.empty();
         }
         try {
@@ -116,8 +122,9 @@ public class GeoLocator {
             keep(place);
             return toPlace(place);
         } catch (IOException e) {
-            log.warn("Geocoding unavailable: {}", e.getMessage());
+            log.warn("Geocoding unavailable, left alone for {}: {}", PAUSE_AFTER_FAILURE, e.getMessage());
             metrics.geocodingTimedOut();
+            communesPausedUntil = clock.instant().plus(PAUSE_AFTER_FAILURE);
             return Optional.empty();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -248,7 +255,7 @@ public class GeoLocator {
         if (cached.isPresent()) {
             return toPlace(cached.get());
         }
-        if (!properties.geocodingEnabled()) {
+        if (!properties.geocodingEnabled() || clock.instant().isBefore(addressesPausedUntil)) {
             return Optional.empty();
         }
         try {
@@ -283,7 +290,8 @@ public class GeoLocator {
             return toPlace(place);
         } catch (IOException e) {
             // The address is personal data: only the failure is logged.
-            log.warn("Address search unavailable: {}", e.getClass().getSimpleName());
+            log.warn("Address search unavailable, left alone for {}: {}", PAUSE_AFTER_FAILURE, e.getClass().getSimpleName());
+            addressesPausedUntil = clock.instant().plus(PAUSE_AFTER_FAILURE);
             return Optional.empty();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

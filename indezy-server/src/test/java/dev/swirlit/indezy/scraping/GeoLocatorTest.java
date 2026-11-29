@@ -248,6 +248,45 @@ class GeoLocatorTest {
         assertThat(full.cachedCities(List.of("Lyon"))).isEmpty();
     }
 
+    @Test
+    void leavesAServiceThatFailedAloneForAMinute() {
+        java.util.concurrent.atomic.AtomicReference<Instant> now = new java.util.concurrent.atomic.AtomicReference<>(NOW);
+        Clock clock = new Clock() {
+            @Override
+            public java.time.ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(java.time.ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        OfferProperties properties = new OfferProperties(true, Duration.ofMinutes(5), Duration.ofSeconds(2), 10,
+            Duration.ofHours(1), 90, "IndezyBot/test", true, "http://127.0.0.1:" + server.getAddress().getPort(),
+            "http://127.0.0.1:" + server.getAddress().getPort() + "/geocodage");
+        GeoLocator locator = new GeoLocator(places, properties, HttpClient.newHttpClient(), clock, metrics);
+        status = 503;
+
+        assertThat(locator.locate("Lyon", null)).isEmpty();
+        assertThat(locator.locate("Rennes", null)).isEmpty();
+        assertThat(locator.locateAddress("10 rue de la Paix")).isEmpty();
+        assertThat(locator.locateAddress("2 place du Capitole")).isEmpty();
+        // One failure each: the other places waited on no second timeout.
+        assertThat(queries).hasSize(2);
+
+        status = 200;
+        now.set(NOW.plus(GeoLocator.PAUSE_AFTER_FAILURE).plusSeconds(1));
+        assertThat(locator.locate("Courbevoie", null)).isPresent();
+        assertThat(locator.locateAddress("10 rue de la Paix")).isPresent();
+        assertThat(queries).hasSize(4);
+    }
+
     private GeoLocator locator(boolean enabled) {
         OfferProperties properties = new OfferProperties(true, Duration.ofMinutes(5), Duration.ofSeconds(2), 10,
             Duration.ofHours(1), 90, "IndezyBot/test", enabled, "http://127.0.0.1:" + server.getAddress().getPort(),
