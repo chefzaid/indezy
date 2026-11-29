@@ -215,8 +215,10 @@ public class NetworkMessageService {
         }
         Map<Long, NetworkConversations.Seen> reachable = new HashMap<>();
         List<Long> mine = participants.findByUserId(userId).stream().map(NetworkConversationMember::getConversationId).toList();
-        conversations.findAllById(mine).forEach(conversation -> shared.seen(userId, conversation)
-            .ifPresent(seen -> reachable.put(conversation.getId(), seen)));
+        // Who is in each conversation, their cards and the blocks read together, as the list of conversations reads them.
+        List<NetworkConversation> found = conversations.findAllById(mine);
+        NetworkConversations.Listing listing = shared.listing(userId, found);
+        found.forEach(conversation -> shared.seen(listing, conversation).ifPresent(seen -> reachable.put(conversation.getId(), seen)));
         if (reachable.isEmpty()) {
             return List.of();
         }
@@ -226,7 +228,8 @@ public class NetworkMessageService {
             NetworkConversations.Seen seen = reachable.get(message.getConversationId());
             boolean own = message.getSenderId().equals(userId);
             NetworkDtos.MemberCard shown = seen.with() != null ? seen.with() : own ? null :
-                senders.computeIfAbsent(message.getSenderId(), shared::card).orElse(null);
+                senders.computeIfAbsent(message.getSenderId(), sender -> listing.cards().containsKey(sender) ?
+                    Optional.of(listing.cards().get(sender)) : shared.card(sender)).orElse(null);
             return new NetworkMessageDtos.Found(message.getConversationId(), seen.label(), shown, message.getId(), own,
                 NetworkConversations.excerpt(message.getText()), message.getCreatedAt());
         }).toList();
