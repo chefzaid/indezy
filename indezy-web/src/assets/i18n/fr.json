@@ -5968,6 +5968,11 @@
     "preview": "Aperçu",
     "photo": "Afficher ma photo",
     "photoHint": "Sur le dossier nominatif, la photo de votre profil ; jamais sur le dossier anonymisé",
+    "availability": "Disponibilité indiquée",
+    "availabilityPlaceholder": "Ex : Dès le 5 janvier, 4 jours par semaine",
+    "termsHint": "Indiquée sous le titre du dossier de ce profil, dans sa langue ; vide pour ne rien dire",
+    "dailyRate": "TJM (HT)",
+    "dailyRateRange": "Un nombre entier d'euros, de 1 à 10 000",
     "previewPageAlt": "Page {{page}} sur {{pages}} du dossier de {{name}}",
     "previewMore": "Les {{shown}} premières de ses {{pages}} pages sont montrées",
     "previewError": "L'aperçu n'a pas pu être créé"

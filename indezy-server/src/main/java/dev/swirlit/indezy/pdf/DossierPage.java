@@ -116,6 +116,10 @@ final class DossierPage {
         if (dossier.position() != null) {
             writer.paragraph(dossier.position(), false, 11, x, width);
         }
+        String terms = terms(dossier, language);
+        if (terms != null) {
+            writer.paragraph(terms, false, 10, x, width);
+        }
         writer.paragraph(DossierLabel.TITLE.in(language), false, small, x, width);
         writer.moveDown(8);
         writer.color(look.accent());
@@ -219,6 +223,10 @@ final class DossierPage {
         }
         if (!subtitle.isEmpty()) {
             writer.paragraph(String.join(" · ", subtitle), false, 11, writer.width() - beside);
+        }
+        String terms = terms(dossier, language);
+        if (terms != null) {
+            writer.paragraph(terms, false, 10, writer.width() - beside);
         }
         if (!dossier.contact().isEmpty()) {
             writer.paragraph(String.join(" · ", dossier.contact()), false, small, writer.width() - beside);
@@ -327,6 +335,18 @@ final class DossierPage {
 
     private String skill(DossierDto.Skill skill) {
         return skill(skill, language);
+    }
+
+    /** "Dès le 5 janvier · TJM : 650 € HT": the availability and the daily rate a CV profile states; none when it states neither. */
+    static String terms(DossierDto dossier, DocumentLanguage language) {
+        List<String> terms = new ArrayList<>();
+        if (dossier.availability() != null) {
+            terms.add(dossier.availability());
+        }
+        if (dossier.dailyRate() != null) {
+            terms.add(DossierLabel.RATE.format(language, String.valueOf(dossier.dailyRate())));
+        }
+        return terms.isEmpty() ? null : String.join(" · ", terms);
     }
 
     /** "Java (Expert, 8 ans)": the skill with its level and years. */

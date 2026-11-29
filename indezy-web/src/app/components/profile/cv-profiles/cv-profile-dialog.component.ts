@@ -87,6 +87,22 @@ export const PREVIEW_MAX_PAGES = 6;
           <mat-label>{{ 'ai.cv.headline' | translate }}</mat-label>
           <input matInput [(ngModel)]="headline" maxlength="120" [placeholder]="sources.headline ?? ''" data-cv-profile-headline>
         </mat-form-field>
+        <div class="terms">
+          <mat-form-field appearance="outline" class="grow">
+            <mat-label>{{ 'cvProfiles.availability' | translate }}</mat-label>
+            <input matInput [(ngModel)]="availability" maxlength="120" [placeholder]="'cvProfiles.availabilityPlaceholder' | translate"
+              data-cv-profile-availability>
+            <mat-hint>{{ 'cvProfiles.termsHint' | translate }}</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="rate">
+            <mat-label>{{ 'cvProfiles.dailyRate' | translate }}</mat-label>
+            <input matInput type="number" [(ngModel)]="dailyRate" min="1" max="10000" step="1" inputmode="numeric" data-cv-profile-rate>
+            <span matTextSuffix>€</span>
+            @if (rateInvalid) {
+              <mat-error>{{ 'cvProfiles.dailyRateRange' | translate }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
         <mat-form-field appearance="outline" class="wide">
           <mat-label>{{ 'ai.cv.summary' | translate }}</mat-label>
           <textarea matInput rows="4" [(ngModel)]="summary" maxlength="900" [placeholder]="sources.summary ?? ''" data-cv-profile-summary></textarea>
@@ -119,7 +135,7 @@ export const PREVIEW_MAX_PAGES = 6;
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>{{ 'common.cancel' | translate }}</button>
-      <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="!sources || !name.trim() || saving" data-cv-profile-save>
+      <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="!sources || !name.trim() || saving || rateInvalid" data-cv-profile-save>
         {{ 'common.save' | translate }}
       </button>
     </mat-dialog-actions>
@@ -129,6 +145,9 @@ export const PREVIEW_MAX_PAGES = 6;
     .hint { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); }
     .wide { width: 100%; }
     .gap { margin-top: 12px; }
+    .terms { display: flex; flex-wrap: wrap; gap: 12px; }
+    .terms .grow { flex: 1 1 260px; }
+    .terms .rate { flex: 0 1 180px; }
     .group { border-top: 1px solid var(--mat-sys-outline-variant); padding-top: 8px; margin-top: 8px; }
     .group h3 { margin: 0 0 4px; font-size: 1rem; }
     .row { display: flex; align-items: center; }
@@ -163,6 +182,9 @@ export class CvProfileDialogComponent implements OnDestroy {
   accent: string | null = this.profile?.accent ?? null;
   /** Whether the named dossier shows the profile's photo. */
   photo = this.profile?.photo ?? false;
+  /** The availability and daily rate the dossier states under the headline. */
+  availability = this.profile?.availability ?? '';
+  dailyRate: number | null = this.profile?.dailyRate ?? null;
   readonly accents: { name: string; value: string | null }[] = [{ name: 'none', value: null }, { name: 'blue', value: '#1A73E8' },
     { name: 'teal', value: '#00796B' }, { name: 'violet', value: '#6A1B9A' }, { name: 'red', value: '#C62828' }, { name: 'slate', value: '#455A64' }];
   previewing = false;
@@ -269,12 +291,19 @@ export class CvProfileDialogComponent implements OnDestroy {
       positions: items('position', sources.positions),
       style: this.style,
       accent: this.accent,
-      photo: this.photo
+      photo: this.photo,
+      availability: this.availability.trim() || null,
+      dailyRate: this.dailyRate
     };
   }
 
+  /** A daily rate stated is a whole number of euros from 1 to 10,000. */
+  get rateInvalid(): boolean {
+    return this.dailyRate !== null && (!Number.isInteger(this.dailyRate) || this.dailyRate < 1 || this.dailyRate > 10000);
+  }
+
   save(): void {
-    if (!this.sources || !this.name.trim() || this.saving) {
+    if (!this.sources || !this.name.trim() || this.saving || this.rateInvalid) {
       return;
     }
     this.saving = true;

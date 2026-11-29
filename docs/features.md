@@ -263,7 +263,9 @@ A few named positionings of the same profile ("Java / Cloud backend", "Tech Lead
 under **CV profiles** on the profile's personal information, 20 at most per workspace (`/api/users/cv-profiles`). A
 profile holds only wording and choices: a name, a language, a headline and a summary (the profile's when left empty),
 which skills show and in what order, which [won missions and past positions](#experience-and-education) show, in what
-order and with what wording of their own. The facts (dates, clients, roles, stacks, certifications, education) are
+order and with what wording of their own, and optionally the availability and the daily rate (excluding VAT, 1 to
+10,000 €) its dossier states in a line under the headline, named or anonymized (translated with the rest, the rate
+copied). The facts (dates, clients, roles, stacks, certifications, education) are
 always read from the profile when its [dossier](#dossier-de-competences) is drawn, so a fact fixed once is right in
 every profile; a skill, mission or position since removed from the profile is left out. Each downloads named or
 anonymized, as a PDF or a Word document, in its language (`GET /api/users/cv-profiles/{id}/dossier`). The first one

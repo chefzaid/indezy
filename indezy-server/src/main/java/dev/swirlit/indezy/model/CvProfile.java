@@ -25,6 +25,8 @@ import lombok.Setter;
 public class CvProfile extends BaseEntity {
 
     public static final int NAME_MAX = 80;
+    public static final int AVAILABILITY_MAX = 120;
+    public static final int DAILY_RATE_MAX = 10_000;
 
     @Column(name = "freelance_id", nullable = false)
     private Long freelanceId;
@@ -58,6 +60,14 @@ public class CvProfile extends BaseEntity {
 
     @Column(name = "headline", length = 120)
     private String headline;
+
+    /** The availability the dossier states under the headline ("Dès le 5 janvier, 4 jours par semaine"); none by default. */
+    @Column(name = "availability", length = AVAILABILITY_MAX)
+    private String availability;
+
+    /** The daily rate, excluding tax, in euros, the dossier states with it; none by default. */
+    @Column(name = "daily_rate")
+    private Integer dailyRate;
 
     @Column(name = "summary", columnDefinition = "TEXT")
     private String summary;

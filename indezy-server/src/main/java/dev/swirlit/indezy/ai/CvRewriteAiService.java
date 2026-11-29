@@ -469,7 +469,7 @@ public class CvRewriteAiService {
         skills.addAll(byName.values());
         return new DossierDto(dossier.name(), headline == null ? dossier.position() : headline, dossier.city(), dossier.contact(),
             summary == null ? dossier.summary() : summary, skills, dossier.languages(), dossier.certifications(),
-            texts(dossier.missions(), reviewed.missions()), texts(dossier.positions(), reviewed.positions()), dossier.education());
+            texts(dossier.missions(), reviewed.missions()), texts(dossier.positions(), reviewed.positions()), dossier.education(), dossier.availability(), dossier.dailyRate());
     }
 
     private static List<DossierDto.Mission> texts(List<DossierDto.Mission> items, List<Text> texts) {

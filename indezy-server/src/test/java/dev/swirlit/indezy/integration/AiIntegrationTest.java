@@ -84,7 +84,8 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
                     "\"regions\":[\"Île-de-France\",\"Atlantide\"],\"startBefore\":\"2027-03-01\",\"durationMin\":0,\"keywords\":\"\"," +
                     "\"avoid\":[\"banque\"]}", "end_turn");
             } else if (body.contains("You translate the blocks of a freelance")) {
-                answer = message("{\"blocks\":[{\"key\":\"headline\",\"text\":\"Kafka lead\"},{\"key\":\"summary\",\"text\":\"Ten years of Java.\"}]}",
+                answer = message("{\"blocks\":[{\"key\":\"headline\",\"text\":\"Kafka lead\"},{\"key\":\"summary\",\"text\":\"Ten years of Java.\"}," +
+                    "{\"key\":\"availability\",\"text\":\"From 5 January\"}]}",
                     "end_turn");
             } else if (body.contains("You read blocks of a French freelance")) {
                 answer = message("{\"questions\":[{\"key\":\"mission-1\",\"question\":\"Combien de flux migrés ?\"}]}", "end_turn");
@@ -541,9 +542,12 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
             "bio", "Dix ans de Java.", "skills", List.of("Java", "Kafka")), Map.class);
         long mission = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 650, "status", "WON",
             "clientId", aliceClientId, "startDate", "2025-03-01", "techStack", "Kafka", "description", "Flux de paie."), Map.class));
-        long profile = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Kafka"), Map.class));
+        long profile = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Kafka",
+            "availability", "Dès le 5 janvier", "dailyRate", 650), Map.class));
 
         Map<String, Object> twin = call(alice, HttpMethod.POST, "/users/cv-profiles/" + profile + "/translate", null, Map.class).getBody();
+        // The availability is translated with the rest; the rate stays.
+        assertThat(twin).containsEntry("availability", "From 5 January").containsEntry("dailyRate", 650);
         assertThat(twin).containsEntry("name", "Backend (EN)").containsEntry("language", "EN").containsEntry("headline", "Kafka lead")
             .containsEntry("summary", "Ten years of Java.").containsEntry("twinId", (int) profile).containsEntry("isDefault", false);
         // The mission the AI did not translate keeps its wording; no name, contact or client went to the AI.

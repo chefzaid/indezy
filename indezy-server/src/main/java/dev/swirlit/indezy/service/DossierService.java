@@ -74,7 +74,7 @@ public class DossierService {
                 named ? experience.employer() : null, experience.startsOn(), experience.endsOn(), experience.stack(),
                 excerpt(experience.description()))).toList(),
             career.educations(freelanceId).stream().map(school -> new DossierDto.Education(school.school(), school.degree(),
-                school.startYear(), school.endYear())).toList());
+                school.startYear(), school.endYear())).toList(), null, null);
     }
 
     /** The won missions' ids, in the dossier's order: the latest first. */
@@ -142,7 +142,7 @@ public class DossierService {
             dossier.skills().stream().sorted(Comparator.comparing((DossierDto.Skill skill) ->
                 !asked.contains(SkillNames.key(SkillNames.canonical(skill.name()))))).toList(),
             dossier.languages(), dossier.certifications(), dossier.missions().stream().sorted(byMatches).toList(),
-            dossier.positions().stream().sorted(byMatches).toList(), dossier.education());
+            dossier.positions().stream().sorted(byMatches).toList(), dossier.education(), dossier.availability(), dossier.dailyRate());
     }
 
     private static String fullName(UserDto profile) {

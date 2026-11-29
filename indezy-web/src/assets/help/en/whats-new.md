@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Availability and daily rate on a CV profile
+
+A CV profile can now state an availability and a daily rate, excluding VAT, shown in a line under the headline of its dossier, named or anonymized, as a PDF or a Word document; translating the profile translates the availability with the rest. See [Documents](/help/documents).
+
 ### The right CV in the forms the extension fills
 
 When no CV file is kept in your profile, the browser extension now attaches the CV profile closest to the posting on the page, read from the skills it names, instead of the dossier de compétences. See [Offers](/help/offers).

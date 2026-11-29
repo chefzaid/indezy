@@ -21,6 +21,10 @@ export interface CvProfileDetails {
   accent?: string | null;
   /** Whether its named dossier shows the profile's photo; the anonymized one never does. */
   photo?: boolean;
+  /** The availability its dossier states under the headline, such as "From 5 January, four days a week"; none by default. */
+  availability?: string | null;
+  /** The daily rate, excluding tax, in euros, its dossier states; none by default. */
+  dailyRate?: number | null;
 }
 
 /** How a CV profile's dossier is laid out. */

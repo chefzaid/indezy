@@ -17,11 +17,11 @@ class CvProfileServiceTest {
         List.of(), List.of(), List.of(new DossierDto.Mission("Lead Java", "Banque X", LocalDate.of(2025, 1, 6), null, "Java, Kafka", "Paie."),
             new DossierDto.Mission("Dev Angular", "Assureur", LocalDate.of(2023, 3, 1), LocalDate.of(2024, 12, 20), "Angular", "Front.")),
         List.of(new DossierDto.Mission("Développeuse", "Éditeur", LocalDate.of(2015, 9, 1), LocalDate.of(2022, 12, 31), "Java", "Paie en Java.")),
-        List.of());
+        List.of(), null, null);
 
     private static CvProfileDtos.Profile profile(String headline, List<String> skills, List<CvProfileDtos.Item> missions,
                                                  List<CvProfileDtos.Item> positions) {
-        return new CvProfileDtos.Profile(1L, "Backend", true, DocumentLanguage.FR, headline, null, skills, missions, positions, null, null, false, null, null, false, List.of());
+        return new CvProfileDtos.Profile(1L, "Backend", true, DocumentLanguage.FR, headline, null, skills, missions, positions, null, null, false, null, null, false, List.of(), null, null);
     }
 
     @Test

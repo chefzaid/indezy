@@ -16,7 +16,7 @@ class DossierAiServiceTest {
     private static DossierDto dossier(String summary, List<DossierDto.Mission> missions) {
         return new DossierDto("A. M.", "Développeuse Java", "Lyon", List.of(), summary,
             List.of(new DossierDto.Skill("Java", null, 8), new DossierDto.Skill("Kafka", null, 3), new DossierDto.Skill("Angular", null, null)),
-            List.of("Anglais"), List.of("AWS"), missions, List.of(), List.of());
+            List.of("Anglais"), List.of("AWS"), missions, List.of(), List.of(), null, null);
     }
 
     private static DossierDto.Mission mission(String role, String description) {
@@ -48,7 +48,7 @@ class DossierAiServiceTest {
         assertThat(blank.skills()).extracting(DossierDto.Skill::name).containsExactly("Java", "Kafka", "Angular");
         assertThat(blank.missions().getFirst().description()).isEqualTo("Paie.");
 
-        DossierDto empty = new DossierDto("A. M.", null, null, List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        DossierDto empty = new DossierDto("A. M.", null, null, List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
         assertThat(DossierAiService.apply(empty, new DossierAiService.Tailoring("Experte reconnue.", List.of("Java"), List.of())).summary())
             .isNull();
 
@@ -87,7 +87,7 @@ class DossierAiServiceTest {
         DossierDto base = new DossierDto("A. M.", null, null, List.of(), "Dix ans de Java.",
             List.of(new DossierDto.Skill("Java", null, 8), new DossierDto.Skill("Kubernetes", null, 2)), List.of(), List.of(),
             List.of(new DossierDto.Mission("Lead Java", null, LocalDate.of(2025, 1, 1), null, "Java, PostgreSQL", "Migration vers Kafka.")),
-            List.of(), List.of());
+            List.of(), List.of(), null, null);
 
         CvRewriteAiService.Coverage coverage = DossierAiService.coverage(base, new DossierAiService.Target("Lead", "K8s, Postgres / Rust", null),
             List.of("kafka", "Java", " ", "Kubernetes"));

@@ -41,6 +41,10 @@ for (const language of ['en', 'fr']) {
     await expect(dialog.locator('[data-cv-profile-name]')).toHaveValue('Backend Kafka');
     await dialog.locator('[data-cv-profile-headline]').fill('Lead Kafka');
     await expect(dialog.locator('[data-cv-profile-headline]')).toHaveValue('Lead Kafka');
+    // The availability and the daily rate the dossier states under the headline.
+    await dialog.locator('[data-cv-profile-availability]').fill('Dès le 5 janvier');
+    await dialog.locator('[data-cv-profile-rate]').fill('650');
+    await expect(dialog.locator('[data-cv-profile-rate]')).toHaveValue('650');
     await dialog.locator('[data-cv-profile-row="skill-Angular"] input').uncheck();
     await dialog.locator('[data-cv-profile-text="mission-42"]').fill('Real-time payroll flows.');
     // Modern, in two columns, in blue, previewed before saving.
@@ -64,7 +68,8 @@ for (const language of ['en', 'fr']) {
     await dialog.locator('[data-cv-profile-save]').click();
     await expect(dialog).toHaveCount(0);
     expect(created).toEqual([{ name: 'Backend Kafka', language: 'FR', headline: 'Lead Kafka', summary: null, skills: ['Java', 'Kafka'],
-      missions: [{ id: 42, text: 'Real-time payroll flows.' }], positions: null, style: 'MODERN', accent: '#1A73E8', photo: false }]);
+      missions: [{ id: 42, text: 'Real-time payroll flows.' }], positions: null, style: 'MODERN', accent: '#1A73E8', photo: false,
+      availability: 'Dès le 5 janvier', dailyRate: 650 }]);
 
     await expect(card.locator('[data-cv-profile="7"]')).toContainText('Backend Kafka');
     await card.locator('[data-cv-profile-menu="7"]').click();

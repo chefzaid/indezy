@@ -90,7 +90,7 @@ It holds your name and title, your city, your contact details (named version onl
 **CV profiles**, on the Profile page under your kept CV, are a few positionings of the same profile: Java backend, Tech Lead, English for international clients…
 
 1. Click **New CV profile** and name it.
-2. Choose its language, and write its headline and summary, or leave them empty to keep your profile's.
+2. Choose its language, and write its headline and summary, or leave them empty to keep your profile's. **Availability stated** and **Daily rate (excl. VAT)** add a line under the headline of its dossier, such as "From 5 January, four days a week · Daily rate: €650 excl. VAT"; leave them empty to say nothing.
 3. Untick the skills, missions and past positions it leaves out, order the rest with the arrows, and word a mission or position for this profile if you like.
 4. Choose its layout, **Classic**, **Compact (1-2 pages)** or **Modern (two columns)**, with your contact details, skills, languages, certifications and education in a tinted column on the left, and an accent colour for its headings; **Show my photo** puts your profile's photo at the top of its named dossier (never the anonymized one), and **Preview** shows its pages, up to six, before you save.
 5. Click **Save**.

@@ -129,7 +129,7 @@ class DossierServiceTest {
         DossierDto.Mission plain = new DossierDto.Mission("Dev Java", null, null, null, "Java", null);
         DossierDto dossier = new DossierDto("A. M.", null, null, List.of(), null, List.of(new DossierDto.Skill("PHP", null, null),
             new DossierDto.Skill("Spring Boot", null, null), new DossierDto.Skill("Java", null, null)), List.of(), List.of(),
-            List.of(php, kafka, plain), List.of(php, plain), List.of());
+            List.of(php, kafka, plain), List.of(php, plain), List.of(), null, null);
 
         DossierDto focused = DossierService.focused(dossier, java.util.Set.of("java", "springboot", "kafka"));
 

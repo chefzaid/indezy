@@ -260,7 +260,7 @@ public class DossierAiService {
         boolean empty = dossier.summary() == null && dossier.skills().isEmpty() && dossier.missions().isEmpty();
         return new DossierDto(dossier.name(), dossier.position(), dossier.city(), dossier.contact(),
             summary == null || empty ? dossier.summary() : summary, skills, dossier.languages(), dossier.certifications(), missions,
-            dossier.positions(), dossier.education());
+            dossier.positions(), dossier.education(), dossier.availability(), dossier.dailyRate());
     }
 
     private static String clean(String text) {

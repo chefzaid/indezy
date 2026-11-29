@@ -90,7 +90,7 @@ Il reprend votre nom et votre titre, votre ville, vos coordonnées (version nomi
 Les **Profils de CV**, sur la page Profil sous votre CV conservé, sont quelques positionnements du même profil : backend Java, Tech Lead, anglais pour les clients internationaux…
 
 1. Cliquez sur **Nouveau profil de CV** et nommez-le.
-2. Choisissez sa langue, et rédigez son titre et son résumé, ou laissez-les vides pour garder ceux de votre profil.
+2. Choisissez sa langue, et rédigez son titre et son résumé, ou laissez-les vides pour garder ceux de votre profil. **Disponibilité indiquée** et **TJM (HT)** ajoutent une ligne sous le titre de son dossier, par exemple « Dès le 5 janvier, 4 jours par semaine · TJM : 650 € HT » ; laissez-les vides pour ne rien dire.
 3. Décochez les compétences, missions et postes passés qu'il écarte, ordonnez le reste avec les flèches, et formulez une mission ou un poste pour ce profil si vous le souhaitez.
 4. Choisissez sa mise en page, **Classique**, **Compacte (1 à 2 pages)** ou **Moderne (deux colonnes)**, avec vos coordonnées, compétences, langues, certifications et formation dans une colonne teintée à gauche, et une couleur d'accent pour ses titres ; **Afficher ma photo** place la photo de votre profil en haut de son dossier nominatif (jamais du dossier anonymisé), et **Aperçu** montre ses pages, jusqu'à six, avant d'enregistrer.
 5. Cliquez sur **Enregistrer**.

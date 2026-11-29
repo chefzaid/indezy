@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Disponibilité et TJM sur un profil de CV
+
+Un profil de CV peut désormais indiquer une disponibilité et un TJM hors taxes, sur une ligne sous le titre de son dossier, nominatif ou anonymisé, en PDF ou en Word ; traduire le profil traduit la disponibilité avec le reste. Voir [Documents](/help/documents).
+
 ### Le bon CV dans les formulaires que remplit l'extension
 
 Quand aucun fichier de CV n'est gardé dans votre profil, l'extension du navigateur joint désormais le profil de CV le plus proche de l'offre de la page, lu dans les compétences qu'elle cite, au lieu du dossier de compétences. Voir [Offres](/help/offers).

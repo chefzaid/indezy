@@ -47,6 +47,10 @@ final class DossierDocx {
         if (!subtitle.isEmpty()) {
             docx.paragraph(String.join(" · ", subtitle), false, SUBTITLE, DocxDocument.Align.LEFT);
         }
+        String terms = DossierPage.terms(dossier, language);
+        if (terms != null) {
+            docx.paragraph(List.of(new DocxDocument.Run(terms, false, DocxDocument.BODY, null)), DocxDocument.Align.LEFT, 60);
+        }
         if (!dossier.contact().isEmpty()) {
             docx.paragraph(List.of(new DocxDocument.Run(String.join(" · ", dossier.contact()), false, DocxDocument.SMALL, GREY)),
                 DocxDocument.Align.LEFT, 60);
@@ -113,6 +117,10 @@ final class DossierDocx {
         main.add(List.of(new DocxDocument.Run(dossier.name(), true, DocxDocument.TITLE, accent)));
         if (dossier.position() != null) {
             main.add(List.of(new DocxDocument.Run(dossier.position(), false, SUBTITLE, null)));
+        }
+        String terms = DossierPage.terms(dossier, language);
+        if (terms != null) {
+            main.add(List.of(new DocxDocument.Run(terms, false, DocxDocument.BODY, null)));
         }
         main.add(List.of(new DocxDocument.Run(DossierLabel.TITLE.in(language), false, DocxDocument.SMALL, GREY)));
         if (dossier.summary() != null && !dossier.summary().isBlank()) {

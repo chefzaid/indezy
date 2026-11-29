@@ -9,11 +9,17 @@ import java.util.List;
  * What a dossier de compétences shows (see docs/features.md#dossier-de-competences): its author (initials only when
  * anonymized, {@code contact} then empty), their summary, skills, languages and valid certifications, and the missions
  * they won, the latest first, each without its client when anonymized, then their past positions (as missions, the employer
- * as the client) and their schools.
+ * as the client) and their schools; a CV profile may add the availability it states and its daily rate, excluding tax.
  */
 public record DossierDto(String name, String position, String city, List<String> contact, String summary, List<Skill> skills,
                          List<String> languages, List<String> certifications, List<Mission> missions, List<Mission> positions,
-                         List<Education> education) {
+                         List<Education> education, String availability, Integer dailyRate) {
+
+    /** The same dossier stating {@code stated} as its availability (a line, such as "From 5 January, four days a week") and {@code rate} as its daily rate. */
+    public DossierDto withTerms(String stated, Integer rate) {
+        return new DossierDto(name, position, city, contact, summary, skills, languages, certifications, missions, positions, education,
+            stated == null || stated.isBlank() ? null : stated.strip(), rate);
+    }
 
     public DossierDto {
         contact = List.copyOf(contact);

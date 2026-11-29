@@ -5968,6 +5968,11 @@
     "preview": "Preview",
     "photo": "Show my photo",
     "photoHint": "On the named dossier, the photo of your profile; never on the anonymized one",
+    "availability": "Availability stated",
+    "availabilityPlaceholder": "e.g.: From 5 January, four days a week",
+    "termsHint": "Shown under the headline of this profile's dossier, in its language; leave empty to say nothing",
+    "dailyRate": "Daily rate (excl. VAT)",
+    "dailyRateRange": "A whole number of euros, from 1 to 10,000",
     "previewPageAlt": "Page {{page}} of {{pages}} of the dossier of {{name}}",
     "previewMore": "The first {{shown}} of its {{pages}} pages are shown",
     "previewError": "The preview could not be made"

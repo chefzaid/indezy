@@ -15,7 +15,7 @@ class CvAuditServiceTest {
 
     private static DossierDto dossier(String summary, String city, List<DossierDto.Mission> missions) {
         return new DossierDto("A. M.", "Lead Java", city, List.of(), summary, List.of(new DossierDto.Skill("Java", null, 8)), List.of(), List.of(),
-            missions, List.of(), List.of());
+            missions, List.of(), List.of(), null, null);
     }
 
     private static DossierDto.Mission mission(String role, LocalDate start, LocalDate end, String description) {

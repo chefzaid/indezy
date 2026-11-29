@@ -306,6 +306,40 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void statesTheProfilesAvailabilityAndDailyRateUnderItsHeadline() throws IOException {
+        call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",
+            List.of("Java")), Map.class);
+        Map<String, Object> classic = call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Java",
+            "availability", " Dès le 5 janvier, 4 jours par semaine ", "dailyRate", 650), Map.class).getBody();
+        assertThat(classic).containsEntry("availability", "Dès le 5 janvier, 4 jours par semaine").containsEntry("dailyRate", 650);
+        String path = "/users/cv-profiles/" + classic.get("id") + "/dossier";
+        assertThat(text(call(alice, HttpMethod.GET, path, null, byte[].class).getBody()))
+            .contains("Lead Java", "Dès le 5 janvier, 4 jours par semaine · TJM : 650 € HT");
+        // Anonymized too, and in the Word copy and the modern layout.
+        assertThat(text(call(alice, HttpMethod.GET, path + "?layout=ANONYMOUS", null, byte[].class).getBody())).contains("TJM : 650 € HT");
+        assertThat(new String(dev.swirlit.indezy.pdf.BillingDocxTest.parts(call(alice, HttpMethod.GET, path + "?format=DOCX", null, byte[].class)
+            .getBody()).get("word/document.xml"), java.nio.charset.StandardCharsets.UTF_8)).contains("TJM : 650 € HT");
+        Map<String, Object> modern = call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "International", "language", "EN",
+            "style", "MODERN", "dailyRate", 700), Map.class).getBody();
+        assertThat(text(call(alice, HttpMethod.GET, "/users/cv-profiles/" + modern.get("id") + "/dossier", null, byte[].class).getBody()))
+            .contains("Daily rate: €700 excl. VAT");
+        // A copy states them as well; a profile stating neither shows no such line.
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-profiles/" + classic.get("id") + "/duplicate", null, Map.class).getBody())
+            .containsEntry("availability", "Dès le 5 janvier, 4 jours par semaine").containsEntry("dailyRate", 650);
+        Map<String, Object> plain = call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Sobre"), Map.class).getBody();
+        assertThat(text(call(alice, HttpMethod.GET, "/users/cv-profiles/" + plain.get("id") + "/dossier", null, byte[].class).getBody()))
+            .doesNotContain("TJM");
+        // A rate of nothing or past 10,000 €, or a line past 120 characters, is refused.
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Zéro", "dailyRate", 0), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Cher", "dailyRate", 10_001), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Long", "availability", "x".repeat(121)), String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void keepsAProfilesLayoutAndAccentAndPreviewsItUnsaved() throws IOException {
         call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",
             List.of("Java")), Map.class);

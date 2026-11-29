@@ -41,7 +41,27 @@ describe('CvProfileDialogComponent', () => {
     const component = create();
     component.name = ' Backend ';
     expect(component.details()).toEqual({ name: 'Backend', language: 'FR', headline: null, summary: null, skills: null, missions: null, positions: null,
-      style: 'CLASSIC', accent: null, photo: false });
+      style: 'CLASSIC', accent: null, photo: false, availability: null, dailyRate: null });
+  });
+
+  it('states the availability and the daily rate under the headline, a rate out of range not saved', () => {
+    const component = create({ id: 3, name: 'Backend', isDefault: false, language: 'FR', headline: null, summary: null, skills: null, missions: null,
+      positions: null, updatedAt: null, availability: 'Dès le 5 janvier', dailyRate: 650 } as CvProfile);
+    expect(component.details()).toEqual(jasmine.objectContaining({ availability: 'Dès le 5 janvier', dailyRate: 650 }));
+    component.availability = '  ';
+    component.dailyRate = null;
+    expect(component.details()).toEqual(jasmine.objectContaining({ availability: null, dailyRate: null }));
+    for (const wrong of [0, 10001, 650.5]) {
+      component.dailyRate = wrong;
+      expect(component.rateInvalid).withContext(String(wrong)).toBeTrue();
+    }
+    service.update.and.returnValue(of({} as CvProfile));
+    component.save();
+    expect(service.update).not.toHaveBeenCalled();
+    component.dailyRate = 700;
+    expect(component.rateInvalid).toBeFalse();
+    component.save();
+    expect(service.update).toHaveBeenCalledWith(3, jasmine.objectContaining({ dailyRate: 700, availability: null }));
   });
 
   it('shows the photo on the named dossier once ticked, kept as the profile had it', () => {

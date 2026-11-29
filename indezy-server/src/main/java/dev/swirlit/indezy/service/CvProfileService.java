@@ -230,6 +230,8 @@ public class CvProfileService {
         copy.setStyle(source.getStyle());
         copy.setAccent(source.getAccent());
         copy.setPhoto(source.getPhoto());
+        copy.setAvailability(source.getAvailability());
+        copy.setDailyRate(source.getDailyRate());
         stamp(copy, facts(userId, freelanceId));
         return dto(profiles.save(copy));
     }
@@ -373,6 +375,7 @@ public class CvProfileService {
         List<CvProfileDtos.Block> blocks = new ArrayList<>();
         add(blocks, "headline", Objects.requireNonNullElse(profile.headline(), Objects.toString(sources.headline(), "")));
         add(blocks, "summary", Objects.requireNonNullElse(profile.summary(), Objects.toString(sources.summary(), "")));
+        add(blocks, "availability", profile.availability());
         shown("mission", sources.missions(), profile.missions()).forEach(block -> add(blocks, block.key(), block.text()));
         shown("position", sources.positions(), profile.positions()).forEach(block -> add(blocks, block.key(), block.text()));
         return new CvProfileDtos.Wording(profile.id(), profile.language() == DocumentLanguage.EN ? DocumentLanguage.FR : DocumentLanguage.EN, blocks);
@@ -423,6 +426,9 @@ public class CvProfileService {
         twin.setStyle(source.getStyle());
         twin.setAccent(source.getAccent());
         twin.setPhoto(source.getPhoto());
+        // The availability line is wording, translated with the rest (kept as it is when the AI left it out); the rate is a fact.
+        twin.setAvailability(Objects.requireNonNullElse(cut(translated.get("availability"), CvProfile.AVAILABILITY_MAX), source.getAvailability()));
+        twin.setDailyRate(source.getDailyRate());
         CvProfileDtos.Profile from = dto(source);
         twin.setMissions(json(twinItems("mission", from.missions(), dossiers.missionIds(freelanceId), translated)));
         twin.setPositions(json(twinItems("position", from.positions(), career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(),
@@ -474,7 +480,7 @@ public class CvProfileService {
         return new DossierDto(dossier.name(), blank(profile.headline()) == null ? dossier.position() : profile.headline().strip(), dossier.city(),
             dossier.contact(), blank(profile.summary()) == null ? dossier.summary() : profile.summary().strip(), skills, dossier.languages(),
             dossier.certifications(), items(dossier.missions(), missionIds, profile.missions()),
-            items(dossier.positions(), positionIds, profile.positions()), dossier.education());
+            items(dossier.positions(), positionIds, profile.positions()), dossier.education(), null, null).withTerms(profile.availability(), profile.dailyRate());
     }
 
     private static List<DossierDto.Mission> items(List<DossierDto.Mission> items, List<Long> ids, List<CvProfileDtos.Item> chosen) {
@@ -504,7 +510,7 @@ public class CvProfileService {
     static CvProfileDtos.Details details(CvProfile profile) {
         CvProfileDtos.Profile dto = dto(profile);
         return new CvProfileDtos.Details(dto.name(), dto.language(), dto.headline(), dto.summary(), dto.skills(), dto.missions(), dto.positions(),
-            dto.style(), dto.accent(), dto.photo());
+            dto.style(), dto.accent(), dto.photo(), dto.availability(), dto.dailyRate());
     }
 
     /**
@@ -593,6 +599,8 @@ public class CvProfileService {
         profile.setStyle(details.style() == null ? DossierStyle.CLASSIC : details.style());
         profile.setAccent(details.accent() == null ? null : details.accent().toUpperCase(Locale.ROOT));
         profile.setPhoto(Boolean.TRUE.equals(details.photo()) ? Boolean.TRUE : null);
+        profile.setAvailability(blank(details.availability()));
+        profile.setDailyRate(details.dailyRate());
     }
 
     /** How the profile's dossier looks for the account: its layout, colour and, named and when the profile shows it, the account's photo. */
@@ -627,7 +635,8 @@ public class CvProfileService {
         return new CvProfileDtos.Profile(profile.getId(), profile.getName(), profile.isDefaultProfile(), profile.getLanguage(), profile.getHeadline(),
             profile.getSummary(), profile.getSkills() == null ? null : Arrays.asList(JSON.readValue(profile.getSkills(), String[].class)),
             read(profile.getMissions()), read(profile.getPositions()), profile.getUpdatedAt(), profile.getTwinId(), profile.isArchived(),
-            profile.getStyle() == null ? DossierStyle.CLASSIC : profile.getStyle(), profile.getAccent(), Boolean.TRUE.equals(profile.getPhoto()), List.of());
+            profile.getStyle() == null ? DossierStyle.CLASSIC : profile.getStyle(), profile.getAccent(), Boolean.TRUE.equals(profile.getPhoto()), List.of(),
+            profile.getAvailability(), profile.getDailyRate());
     }
 
     private static List<CvProfileDtos.Item> read(String json) {

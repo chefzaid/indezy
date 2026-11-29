@@ -35,7 +35,7 @@ class CvRewriteAiServiceTest {
             List.of(new DossierDto.Mission("Lead Java", null, LocalDate.of(2025, 1, 6), null, "Java, Kafka", "Migration vers Kafka."),
                 new DossierDto.Mission("Dev Java", null, LocalDate.of(2023, 3, 1), LocalDate.of(2024, 12, 20), "Java", null)),
             List.of(new DossierDto.Mission("Développeuse", null, LocalDate.of(2015, 9, 1), LocalDate.of(2022, 12, 31), "Java", "Paie en Java.")),
-            List.of());
+            List.of(), null, null);
     }
 
     private static final List<CareerDtos.Experience> EXPERIENCES = List.of(new CareerDtos.Experience(70L, "Banque X", "Développeuse",
@@ -74,7 +74,7 @@ class CvRewriteAiServiceTest {
 
     @Test
     void makesNothingUpForAnEmptyProfileAndKeepsAnUnwrittenSummaryEmpty() {
-        DossierDto empty = new DossierDto("A. M.", null, null, List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        DossierDto empty = new DossierDto("A. M.", null, null, List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
         CvRewriteAiService.CvRewrite rewrite = CvRewriteAiService.review(empty, List.of(),
             new CvRewriteAiService.Rewriting("Expert", "Un résumé inventé", List.of(), List.of(), List.of()));
 
@@ -176,7 +176,7 @@ class CvRewriteAiServiceTest {
     void takesWhatNamesTheAuthorOutOfTheirOwnCvFile() {
         DossierDto named = new DossierDto("Alice Martin", null, null, List.of("alice@example.com", "06 12 34 56 78"), null, List.of(), List.of(),
             List.of(), List.of(new DossierDto.Mission("Lead Java", "Banque X", null, null, null, null)),
-            List.of(new DossierDto.Mission("Développeuse", "Éditeur Paie", null, null, null, null)), List.of());
+            List.of(new DossierDto.Mission("Développeuse", "Éditeur Paie", null, null, null, null)), List.of(), null, null);
 
         String redacted = CvRewriteAiService.redact("""
             ALICE MARTIN – alice@example.com – +33 6 12 34 56 78 – linkedin.com/in/alice-martin
