@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.integration;
 
+import dev.swirlit.indezy.service.CvProfileService;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -75,6 +76,13 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             Map<String, Object> line = Map.of("description", "Audit " + index, "quantity", 2, "unitPrice", 600, "vatRate", 20);
             call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", client, "projectId", project, "language", "FR", "lines", List.of(line)), Map.class);
             call(alice, HttpMethod.POST, "/quotes", Map.of("clientId", client, "projectId", project, "validityDays", 30, "lines", List.of(line)), Map.class);
+            idOf(call(alice, HttpMethod.POST, "/trainings", Map.of("title", "Formation " + index, "hours", 21, "cost", 1800, "fund", "FIF_PL",
+                "certification", "CKA"), Map.class));
+            idOf(call(alice, HttpMethod.POST, "/users/experiences", Map.of("employer", "Employeur " + index, "title", "Développeuse",
+                "startsOn", "2015-09-01", "endsOn", "2016-08-31"), Map.class));
+            if (index < CvProfileService.PROFILES_MAX) {
+                idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Profil " + index, "headline", "Lead Java"), Map.class));
+            }
         }
     }
 
