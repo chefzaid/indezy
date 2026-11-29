@@ -8,13 +8,16 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -59,5 +62,32 @@ class NetworkEventRelayTest {
         relay.pump(connection);
         relay.pump(connection);
         verify(hub).deliver(List.of(2L, 3L), new NetworkEvent(NetworkEvent.TYPING, 4L, "Léo"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listensOnAConnectionOfItsOwnUntilTheApplicationStops() throws Exception {
+        when(jdbcTemplate.execute(any(ConnectionCallback.class))).thenReturn(true);
+        Connection connection = mock(Connection.class);
+        Statement statement = mock(Statement.class);
+        PGConnection notices = mock(PGConnection.class);
+        PGNotification heard = mock(PGNotification.class);
+        when(heard.getParameter()).thenReturn("{\"to\":[5],\"event\":{\"type\":\"message\",\"conversationId\":4}}");
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.createStatement()).thenReturn(statement);
+        when(connection.unwrap(PGConnection.class)).thenReturn(notices);
+        // The first wait hears an event; the next one, the application stops.
+        when(notices.getNotifications(10_000)).thenReturn(new PGNotification[] {heard}).thenAnswer(invocation -> {
+            relay.stop();
+            return null;
+        });
+
+        relay.start();
+
+        verify(hub, timeout(5_000)).deliver(List.of(5L), message);
+        verify(connection, timeout(5_000)).close();
+        verify(connection).setAutoCommit(true);
+        verify(statement).execute("LISTEN " + NetworkEventRelay.CHANNEL);
+        verify(statement).close();
     }
 }
