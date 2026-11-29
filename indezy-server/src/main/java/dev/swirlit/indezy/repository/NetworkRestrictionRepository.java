@@ -23,4 +23,7 @@ public interface NetworkRestrictionRepository extends JpaRepository<NetworkRestr
     @Query("select case when r.ownerId = :userId then r.targetId else r.ownerId end from NetworkRestriction r " +
         "where r.kind = dev.swirlit.indezy.model.enums.NetworkRestrictionKind.BLOCK and (r.ownerId = :userId or r.targetId = :userId)")
     List<Long> blockedEitherWay(@Param("userId") Long userId);
+
+    /** For the account's data export. */
+    List<NetworkRestriction> findByOwnerId(Long ownerId);
 }

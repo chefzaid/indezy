@@ -43,7 +43,17 @@ class UserDataExportTablesTest {
         entry("offer_publisher_blocks", "blockedOfferPublishers"), entry("pipeline_templates", "pipelineTemplates"),
         entry("pipeline_template_steps", "pipelineTemplates"), entry("project_attachments", "projectAttachments"),
         entry("email_templates", "emailTemplates"), entry("account_sessions", "sessions"), entry("account_events", "accountActivity"),
-        entry("support_requests", "supportRequests"));
+        entry("support_requests", "supportRequests"), entry("api_tokens", "apiTokens"), entry("api_token_scopes", "apiTokens"),
+        entry("webhooks", "webhooks"), entry("webhook_events", "webhooks"), entry("cv_shares", "cvShares"),
+        entry("network_meetups", "networkOtherActivity"), entry("network_meetup_attendees", "networkOtherActivity"),
+        entry("network_invitations", "networkOtherActivity"), entry("network_restrictions", "networkOtherActivity"),
+        entry("network_reports", "networkOtherActivity"), entry("network_follow_requests", "networkOtherActivity"),
+        entry("network_community_members", "networkOtherActivity"), entry("network_idea_votes", "networkOtherActivity"),
+        entry("network_poll_votes", "networkOtherActivity"), entry("network_mission_takes", "networkOtherActivity"),
+        entry("network_message_reactions", "networkOtherActivity"), entry("network_post_dismissals", "networkOtherActivity"),
+        entry("network_held", "networkOtherActivity"), entry("network_post_versions", "networkOtherActivity"),
+        entry("network_files", "networkOtherActivity"), entry("offer_ai_verdicts", "ai"), entry("autopilot_drafts", "ai"),
+        entry("autopilot_packs", "ai"), entry("inbox_emails", "ai"));
 
     /** The tables left out, each for its reason. */
     static final Map<String, String> LEFT_OUT = Map.ofEntries(
@@ -56,22 +66,19 @@ class UserDataExportTablesTest {
         entry("project_documents", "files: downloaded from their opportunity"), entry("document_logos", "files: downloaded from Billing"),
         entry("document_terms_files", "files: downloaded from Billing"), entry("document_font_files", "files: kept in Billing"),
         entry("document_letterheads", "files: downloaded from Billing"), entry("document_templates", "files: downloaded from Billing"),
-        entry("webhook_events", "technical: what a webhook subscribes to, with its webhook"),
-        entry("webhook_deliveries", "technical: the deliveries' log"), entry("api_token_scopes", "secret: with its token"));
+        entry("webhook_deliveries", "technical: the deliveries' log"));
 
     /** The tables the export does not carry yet: to add, then to move to {@link #EXPORTED}. */
-    static final Set<String> NOT_YET = Set.of("network_post_versions", "network_post_dismissals", "network_mission_takes", "network_poll_votes",
-        "network_files", "network_held", "network_follow_requests", "network_restrictions", "network_reports", "network_message_reactions",
-        "network_community_members", "network_idea_votes", "network_meetup_attendees", "network_meetups", "network_invitations", "webhooks",
-        "offer_ai_verdicts", "autopilot_drafts", "inbox_emails", "autopilot_packs", "cv_shares", "api_tokens");
+    static final Set<String> NOT_YET = Set.of();
 
     @Test
     void accountsForEveryTableHoldingAnAccountsData() {
         Set<String> named = new HashSet<>(EXPORTED.keySet());
         named.addAll(LEFT_OUT.keySet());
         named.addAll(NOT_YET);
-        assertThat(EXPORTED.keySet()).doesNotContainAnyElementsOf(LEFT_OUT.keySet()).doesNotContainAnyElementsOf(NOT_YET);
-        assertThat(LEFT_OUT.keySet()).doesNotContainAnyElementsOf(NOT_YET);
+        assertThat(java.util.Collections.disjoint(EXPORTED.keySet(), LEFT_OUT.keySet())).as("a table both exported and left out").isTrue();
+        assertThat(java.util.Collections.disjoint(EXPORTED.keySet(), NOT_YET)).as("a table both exported and not yet").isTrue();
+        assertThat(java.util.Collections.disjoint(LEFT_OUT.keySet(), NOT_YET)).as("a table both left out and not yet").isTrue();
         assertThat(named).as("tables named here the purge no longer has").isSubsetOf(AccountPurge.purgedTables());
         assertThat(AccountPurge.purgedTables()).as("tables holding an account's data the export does not account for").isSubsetOf(named);
     }

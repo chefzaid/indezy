@@ -1,0 +1,167 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.model.NetworkPost;
+import dev.swirlit.indezy.model.enums.NetworkMeetupAttendance;
+import dev.swirlit.indezy.model.enums.NetworkReaction;
+import dev.swirlit.indezy.model.enums.NetworkReportOutcome;
+import dev.swirlit.indezy.model.enums.NetworkReportReason;
+import dev.swirlit.indezy.model.enums.NetworkReportTarget;
+import dev.swirlit.indezy.model.enums.NetworkRestrictionKind;
+import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
+import dev.swirlit.indezy.repository.NetworkFileRepository;
+import dev.swirlit.indezy.repository.NetworkFollowRequestRepository;
+import dev.swirlit.indezy.repository.NetworkHeldRepository;
+import dev.swirlit.indezy.repository.NetworkIdeaVoteRepository;
+import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.NetworkMeetupAttendeeRepository;
+import dev.swirlit.indezy.repository.NetworkMeetupRepository;
+import dev.swirlit.indezy.repository.NetworkMemberRepository;
+import dev.swirlit.indezy.repository.NetworkMessageReactionRepository;
+import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
+import dev.swirlit.indezy.repository.NetworkPollVoteRepository;
+import dev.swirlit.indezy.repository.NetworkPostDismissalRepository;
+import dev.swirlit.indezy.repository.NetworkPostRepository;
+import dev.swirlit.indezy.repository.NetworkPostVersionRepository;
+import dev.swirlit.indezy.repository.NetworkReportRepository;
+import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * What the account did in the member network beyond its posts, comments, likes, follows and messages (see
+ * docs/features.md#account): the events it organized and answered, the invitations it sent, whom it blocks or mutes,
+ * what it reported, the follow requests it sent, its communities, its votes, the missions it took, its reactions to
+ * messages, the posts it set aside, held for moderation or edited, and its files; never a token nor another's data.
+ */
+@Service
+@RequiredArgsConstructor
+public class NetworkDataExport {
+
+    private final NetworkMemberRepository members;
+    private final NetworkMeetupRepository meetups;
+    private final NetworkMeetupAttendeeRepository attendees;
+    private final NetworkInvitationRepository invitations;
+    private final NetworkRestrictionRepository restrictions;
+    private final NetworkReportRepository reports;
+    private final NetworkFollowRequestRepository followRequests;
+    private final NetworkCommunityMemberRepository communities;
+    private final NetworkIdeaVoteRepository ideaVotes;
+    private final NetworkPollVoteRepository pollVotes;
+    private final NetworkMissionTakeRepository missionTakes;
+    private final NetworkMessageReactionRepository reactions;
+    private final NetworkPostDismissalRepository dismissals;
+    private final NetworkHeldRepository held;
+    private final NetworkPostRepository posts;
+    private final NetworkPostVersionRepository versions;
+    private final NetworkFileRepository files;
+
+    public record Event(String title, String description, LocalDateTime startsAt, LocalDateTime endsAt, Boolean online, String place, String link,
+                        String tags, Boolean cancelled) {
+    }
+
+    public record Answer(Long eventId, NetworkMeetupAttendance status) {
+    }
+
+    public record Invitation(Long contactId, LocalDateTime sentAt, LocalDateTime joinedAt) {
+    }
+
+    public record Restriction(String handle, NetworkRestrictionKind kind) {
+    }
+
+    public record Report(NetworkReportTarget targetType, Long targetId, NetworkReportReason reason, String details, NetworkReportOutcome outcome,
+                         LocalDateTime createdAt) {
+    }
+
+    public record Community(Long communityId, boolean moderator, boolean pending) {
+    }
+
+    public record PollVote(Long postId, int choice) {
+    }
+
+    public record MissionTaken(Long postId, Long projectId, boolean named) {
+    }
+
+    public record Reaction(Long messageId, NetworkReaction reaction) {
+    }
+
+    public record Held(String text, String reasons, LocalDateTime createdAt) {
+    }
+
+    public record Version(Long postId, String text, LocalDateTime createdAt) {
+    }
+
+    public record File(String fileName, String contentType, long sizeBytes, Long postId, Long messageId, LocalDateTime createdAt) {
+    }
+
+    /** All of it, in one block of the export. */
+    public record Export(List<Event> eventsOrganized, List<Answer> eventsAnswered, List<Invitation> invitationsSent,
+                         List<Restriction> blocksAndMutes, List<Report> reportsMade, List<String> followRequestsSent, List<Community> communities,
+                         List<Long> ideasVotedFor, List<PollVote> pollVotes, List<MissionTaken> missionsTaken, List<Reaction> messageReactions,
+                         List<Long> postsSetAside, List<Held> heldForModeration, List<Version> earlierPostVersions, List<File> files) {
+
+        public Export {
+            eventsOrganized = List.copyOf(eventsOrganized);
+            eventsAnswered = List.copyOf(eventsAnswered);
+            invitationsSent = List.copyOf(invitationsSent);
+            blocksAndMutes = List.copyOf(blocksAndMutes);
+            reportsMade = List.copyOf(reportsMade);
+            followRequestsSent = List.copyOf(followRequestsSent);
+            communities = List.copyOf(communities);
+            ideasVotedFor = List.copyOf(ideasVotedFor);
+            pollVotes = List.copyOf(pollVotes);
+            missionsTaken = List.copyOf(missionsTaken);
+            messageReactions = List.copyOf(messageReactions);
+            postsSetAside = List.copyOf(postsSetAside);
+            heldForModeration = List.copyOf(heldForModeration);
+            earlierPostVersions = List.copyOf(earlierPostVersions);
+            files = List.copyOf(files);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Export export(Long userId) {
+        Set<Long> others = new HashSet<>();
+        var restricted = restrictions.findByOwnerId(userId);
+        restricted.forEach(restriction -> others.add(restriction.getTargetId()));
+        var requested = followRequests.findByRequesterIdOrderByCreatedAtDescIdDesc(userId);
+        requested.forEach(request -> others.add(request.getMemberId()));
+        Map<Long, String> handles = new HashMap<>();
+        if (!others.isEmpty()) {
+            members.findByUserIdIn(others).forEach(member -> handles.put(member.getUserId(), member.getHandle()));
+        }
+        List<Long> ownPosts = posts.findByAuthorIdInOrderByCreatedAtDescIdDesc(List.of(userId), Pageable.unpaged()).stream()
+            .map(NetworkPost::getId).toList();
+        return new Export(
+            meetups.findByOrganizerIdOrderByStartsAtAsc(userId).stream().map(meetup -> new Event(meetup.getTitle(), meetup.getDescription(),
+                meetup.getStartsAt(), meetup.getEndsAt(), meetup.getOnline(), meetup.getPlace(), meetup.getLink(), meetup.getTags(),
+                meetup.getCancelled())).toList(),
+            attendees.findByUserId(userId).stream().map(answer -> new Answer(answer.getMeetupId(), answer.getStatus())).toList(),
+            invitations.findByInviterIdOrderByCreatedAtAsc(userId).stream().map(invitation -> new Invitation(invitation.getContactId(),
+                invitation.getCreatedAt(), invitation.getJoinedAt())).toList(),
+            restricted.stream().map(restriction -> new Restriction(handles.get(restriction.getTargetId()), restriction.getKind())).toList(),
+            reports.findByReporterIdOrderByCreatedAtAsc(userId).stream().map(report -> new Report(report.getTargetType(), report.getTargetId(),
+                report.getReason(), report.getDetails(), report.getOutcome(), report.getCreatedAt())).toList(),
+            requested.stream().map(request -> handles.get(request.getMemberId())).filter(java.util.Objects::nonNull).toList(),
+            communities.findByUserIdAndRemovedFalse(userId).stream().map(member -> new Community(member.getCommunityId(), member.isModerator(),
+                Boolean.TRUE.equals(member.getPending()))).toList(),
+            ideaVotes.findByUserId(userId).stream().map(vote -> vote.getIdeaId()).toList(),
+            pollVotes.findByUserId(userId).stream().map(vote -> new PollVote(vote.getPostId(), vote.getChoice())).toList(),
+            missionTakes.findByUserId(userId).stream().map(take -> new MissionTaken(take.getPostId(), take.getProjectId(), take.isNamed())).toList(),
+            reactions.findByUserId(userId).stream().map(reaction -> new Reaction(reaction.getMessageId(), reaction.getReaction())).toList(),
+            dismissals.findByUserId(userId).stream().map(dismissal -> dismissal.getPostId()).toList(),
+            held.findByAuthorIdOrderByCreatedAtAsc(userId).stream().map(post -> new Held(post.getText(), post.getReasons(), post.getCreatedAt())).toList(),
+            ownPosts.isEmpty() ? List.of() : versions.findByPostIdInOrderByCreatedAtAsc(ownPosts).stream()
+                .map(version -> new Version(version.getPostId(), version.getText(), version.getCreatedAt())).toList(),
+            files.findByOwnerIdOrderByCreatedAtAsc(userId).stream().map(file -> new File(file.getFileName(), file.getContentType(), file.getSizeBytes(),
+                file.getPostId(), file.getMessageId(), file.getCreatedAt())).toList());
+    }
+}

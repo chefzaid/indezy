@@ -65,6 +65,11 @@ public class UserDataExportService {
     private final ProjectReferralService projectReferralService;
     private final NetworkReviewService networkReviewService;
     private final NetworkDraftService networkDraftService;
+    private final ApiTokenService apiTokenService;
+    private final WebhookService webhookService;
+    private final CvShareService cvShareService;
+    private final NetworkDataExport networkDataExport;
+    private final AiDataExport aiDataExport;
     private final CvVersionService cvVersionService;
     private final TestimonialService testimonialService;
     private final BookingService bookingService;
@@ -85,6 +90,7 @@ public class UserDataExportService {
         export.put("networkMessagesSent", networkConversationService.export(userId));
         export.put("networkReviews", networkReviewService.export(userId));
         export.put("networkDrafts", networkDraftService.export(userId));
+        export.put("networkOtherActivity", networkDataExport.export(userId));
         // Employment status, notice period, reversion and tax rates: the workspace's own record.
         export.put("freelance", freelanceService.findById(freelanceId));
         export.put("billing", billingIdentityService.get(freelanceId));
@@ -129,6 +135,11 @@ public class UserDataExportService {
         export.put("projectAttachments", projectAttachmentService.export(freelanceId));
         export.put("emailTemplates", emailTemplateService.list(freelanceId));
         export.put("sessions", accountSessionService.list(userId, null));
+        // Their secrets are not: shown once, when each was made.
+        export.put("apiTokens", apiTokenService.list(userId));
+        export.put("webhooks", webhookService.list(freelanceId));
+        export.put("cvShares", cvShareService.list(freelanceId));
+        export.put("ai", aiDataExport.export(freelanceId));
         export.put("accountActivity", accountEventService.export(userId));
         export.put("supportRequests", supportService.mine(userId));
 

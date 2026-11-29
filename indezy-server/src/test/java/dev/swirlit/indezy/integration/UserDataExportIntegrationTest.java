@@ -65,6 +65,8 @@ class UserDataExportIntegrationTest {
         call(alice, HttpMethod.PUT, "/network/membership", Map.of("handle", "alice_export", "fields", Map.of("photo", true, "headline", true,
             "stack", true, "location", true, "availability", true, "languages", true, "remote", false)), Map.class);
         call(alice, HttpMethod.POST, "/network/drafts", Map.of("text", "Brouillon sur Kafka"), Map.class);
+        String secret = (String) call(alice, HttpMethod.POST, "/users/api-tokens", Map.of("name", "Zapier", "expiresInDays", 90), Map.class)
+            .getBody().get("secret");
 
         Map<String, Object> export = exportOf(alice);
         // Every key the export is said to carry a table under is there (the kept CV only once one is kept).
@@ -77,6 +79,12 @@ class UserDataExportIntegrationTest {
         assertThat((List<Map<String, Object>>) export.get("networkDrafts")).singleElement()
             .satisfies(draft -> assertThat(draft).containsEntry("text", "Brouillon sur Kafka"));
         assertThat((List<Object>) export.get("networkReviews")).isEmpty();
+        // The tokens by their name, never their secret; what else the member did in the network and the AI wrote, each block there.
+        assertThat((List<Map<String, Object>>) export.get("apiTokens")).singleElement()
+            .satisfies(token -> assertThat(token).containsEntry("name", "Zapier").doesNotContainKey("secret"));
+        assertThat(exportText(alice)).doesNotContain(secret);
+        assertThat((Map<String, Object>) export.get("networkOtherActivity")).containsKeys("eventsOrganized", "blocksAndMutes", "reportsMade", "files");
+        assertThat((Map<String, Object>) export.get("ai")).containsKeys("offerVerdicts", "autopilotDrafts", "autopilotPacks", "inboxEmails");
         assertThat((List<Map<String, Object>>) export.get("projectNotes")).singleElement()
             .satisfies(note -> assertThat(note).containsEntry("content", "Called Léa about the rate")
                 .containsEntry("projectId", (int) project));
@@ -112,6 +120,10 @@ class UserDataExportIntegrationTest {
     @SuppressWarnings("unchecked")
     private Map<String, Object> exportOf(String token) {
         return JsonMapper.builder().build().readValue(call(token, HttpMethod.GET, "/users/export", null, String.class).getBody(), Map.class);
+    }
+
+    private String exportText(String token) {
+        return call(token, HttpMethod.GET, "/users/export", null, String.class).getBody();
     }
 
     private <T> ResponseEntity<T> call(String token, HttpMethod method, String path, Object body, Class<T> type) {

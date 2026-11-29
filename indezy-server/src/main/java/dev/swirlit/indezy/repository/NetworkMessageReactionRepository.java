@@ -12,4 +12,7 @@ public interface NetworkMessageReactionRepository extends JpaRepository<NetworkM
     List<NetworkMessageReaction> findByMessageIdIn(Collection<Long> messageIds);
 
     Optional<NetworkMessageReaction> findByMessageIdAndUserId(Long messageId, Long userId);
+
+    /** For the account's data export. */
+    List<NetworkMessageReaction> findByUserId(Long userId);
 }

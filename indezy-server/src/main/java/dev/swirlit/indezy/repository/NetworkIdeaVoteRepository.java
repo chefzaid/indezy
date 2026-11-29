@@ -28,4 +28,7 @@ public interface NetworkIdeaVoteRepository extends JpaRepository<NetworkIdeaVote
     @Modifying
     @Query("delete from NetworkIdeaVote v where v.ideaId = :ideaId")
     void deleteByIdeaId(@Param("ideaId") Long ideaId);
+
+    /** For the account's data export. */
+    List<NetworkIdeaVote> findByUserId(Long userId);
 }

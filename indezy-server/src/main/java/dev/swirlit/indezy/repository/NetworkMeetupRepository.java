@@ -18,4 +18,7 @@ public interface NetworkMeetupRepository extends JpaRepository<NetworkMeetup, Lo
     List<NetworkMeetup> findByStartsAtBetween(LocalDateTime from, LocalDateTime to);
 
     long countByOrganizerIdAndCreatedAtAfter(Long organizerId, LocalDateTime since);
+
+    /** For the account's data export. */
+    List<NetworkMeetup> findByOrganizerIdOrderByStartsAtAsc(Long organizerId);
 }

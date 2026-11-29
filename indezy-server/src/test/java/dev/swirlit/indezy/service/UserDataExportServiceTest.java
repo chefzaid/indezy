@@ -183,6 +183,21 @@ class UserDataExportServiceTest {
     @Mock
     private NetworkDraftService networkDraftService;
 
+    @Mock
+    private ApiTokenService apiTokenService;
+
+    @Mock
+    private WebhookService webhookService;
+
+    @Mock
+    private CvShareService cvShareService;
+
+    @Mock
+    private NetworkDataExport networkDataExport;
+
+    @Mock
+    private AiDataExport aiDataExport;
+
     // As Spring Boot builds it, with no spring.jackson settings.
     @Spy
     private JsonMapper jsonMapper = JsonMapper.builder().build();

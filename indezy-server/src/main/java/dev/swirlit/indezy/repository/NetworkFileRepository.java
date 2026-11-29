@@ -27,4 +27,7 @@ public interface NetworkFileRepository extends JpaRepository<NetworkFile, Long> 
     @Modifying
     @Query("DELETE FROM NetworkFile f WHERE f.id IN :ids")
     void deleteByIdIn(@Param("ids") Collection<Long> ids);
+
+    /** For the account's data export. */
+    List<NetworkFile> findByOwnerIdOrderByCreatedAtAsc(Long ownerId);
 }

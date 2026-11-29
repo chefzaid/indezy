@@ -16,4 +16,7 @@ public interface NetworkPostVersionRepository extends JpaRepository<NetworkPostV
     @Modifying
     @Query("delete from NetworkPostVersion v where v.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
+
+    /** For the account's data export. */
+    List<NetworkPostVersion> findByPostIdInOrderByCreatedAtAsc(java.util.Collection<Long> postIds);
 }

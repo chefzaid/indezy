@@ -26,4 +26,7 @@ public interface NetworkReportRepository extends JpaRepository<NetworkReport, Lo
     List<NetworkReport> findByCreatedAtAfter(LocalDateTime since);
 
     long countByReporterIdAndCreatedAtAfter(Long reporterId, LocalDateTime since);
+
+    /** For the account's data export. */
+    List<NetworkReport> findByReporterIdOrderByCreatedAtAsc(Long reporterId);
 }

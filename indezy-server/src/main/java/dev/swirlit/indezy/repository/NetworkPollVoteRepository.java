@@ -19,4 +19,7 @@ public interface NetworkPollVoteRepository extends JpaRepository<NetworkPollVote
     @Modifying
     @Query("delete from NetworkPollVote v where v.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
+
+    /** For the account's data export. */
+    List<NetworkPollVote> findByUserId(Long userId);
 }
