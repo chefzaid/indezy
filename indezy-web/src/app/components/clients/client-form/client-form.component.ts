@@ -76,7 +76,7 @@ export class ClientFormComponent implements OnInit, OnDestroy {
       if (params['id']) {
         this.clientId = +params['id'];
         this.isEditMode = true;
-        this.loadClient();
+        this.loadClient(this.clientId);
       }
     });
 
@@ -128,13 +128,9 @@ export class ClientFormComponent implements OnInit, OnDestroy {
     });
   }
 
-  private loadClient(): void {
-    if (!this.clientId) {
-      return;
-    }
-
+  private loadClient(id: number): void {
     this.isLoading = true;
-    this.clientService.getById(this.clientId)
+    this.clientService.getById(id)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (client) => {

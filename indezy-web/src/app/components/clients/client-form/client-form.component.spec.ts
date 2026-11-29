@@ -205,6 +205,28 @@ describe('ClientFormComponent', () => {
     expect(component.isLoading).toBeFalse();
   });
 
+  it('returns to the list when the client asked for is not there', () => {
+    const component = create(9);
+    clients.getById.and.returnValue(of(null as unknown as ClientDto));
+    component.ngOnInit();
+
+    expect(notifications.error).toHaveBeenCalledWith('errors.clientNotFound');
+    expect(navigate).toHaveBeenCalledWith(['/clients']);
+    expect(component.isLoading).toBeFalse();
+  });
+
+  it('saves nothing without a workspace to save the client in', () => {
+    const component = create();
+    spyOn(TestBed.inject(AuthService), 'getUser').and.returnValue(null);
+    component.clientForm.patchValue({ companyName: 'Acme', city: 'Lyon' });
+
+    component.onSubmit();
+
+    expect(clients.create).not.toHaveBeenCalled();
+    expect(notifications.error).toHaveBeenCalledWith('errors.creatingClient');
+    expect(component.isSaving).toBeFalse();
+  });
+
   it('cancels back to the client being edited, or to the list', () => {
     const editing = create(9);
     clients.getById.and.returnValue(of({ id: 9, companyName: 'Acme', city: 'Lyon', isFinal: true } as ClientDto));
