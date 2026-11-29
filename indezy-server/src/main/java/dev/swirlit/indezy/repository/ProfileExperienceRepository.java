@@ -8,6 +8,8 @@ import java.util.Optional;
 
 public interface ProfileExperienceRepository extends JpaRepository<ProfileExperience, Long> {
 
+    long countByFreelanceId(Long freelanceId);
+
     List<ProfileExperience> findByFreelanceId(Long freelanceId);
 
     Optional<ProfileExperience> findByIdAndFreelanceId(Long id, Long freelanceId);

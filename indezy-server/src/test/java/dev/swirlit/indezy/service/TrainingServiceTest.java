@@ -37,6 +37,7 @@ class TrainingServiceTest {
     void setUp() {
         service.setClock(Clock.fixed(Instant.parse("2026-11-09T10:00:00Z"), ZoneOffset.UTC));
         when(repository.findByFreelanceIdOrderByStartsOnDescIdDesc(1L)).thenReturn(stored);
+        when(repository.countByFreelanceId(1L)).thenAnswer(invocation -> (long) stored.size());
         when(repository.save(any(Training.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 

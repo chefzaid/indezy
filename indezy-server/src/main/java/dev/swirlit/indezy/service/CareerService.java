@@ -41,7 +41,7 @@ public class CareerService {
 
     @Transactional
     public CareerDtos.Experience createExperience(Long freelanceId, CareerDtos.ExperienceDetails details) {
-        if (experiences.findByFreelanceId(freelanceId).size() >= MAX_ENTRIES) {
+        if (experiences.countByFreelanceId(freelanceId) >= MAX_ENTRIES) {
             throw new IllegalArgumentException("A profile holds " + MAX_ENTRIES + " positions at most");
         }
         ProfileExperience experience = new ProfileExperience();
@@ -66,7 +66,7 @@ public class CareerService {
 
     @Transactional
     public CareerDtos.Education createEducation(Long freelanceId, CareerDtos.EducationDetails details) {
-        if (educations.findByFreelanceId(freelanceId).size() >= MAX_ENTRIES) {
+        if (educations.countByFreelanceId(freelanceId) >= MAX_ENTRIES) {
             throw new IllegalArgumentException("A profile holds " + MAX_ENTRIES + " schools at most");
         }
         ProfileEducation education = new ProfileEducation();

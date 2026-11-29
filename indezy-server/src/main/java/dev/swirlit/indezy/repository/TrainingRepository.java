@@ -8,6 +8,8 @@ import java.util.Optional;
 
 public interface TrainingRepository extends JpaRepository<Training, Long> {
 
+    long countByFreelanceId(Long freelanceId);
+
     List<Training> findByFreelanceIdOrderByStartsOnDescIdDesc(Long freelanceId);
 
     Optional<Training> findByIdAndFreelanceId(Long id, Long freelanceId);

@@ -49,7 +49,7 @@ public class TrainingService {
 
     @Transactional
     public TrainingDtos.Training create(Long freelanceId, TrainingDtos.Details details) {
-        if (trainings.findByFreelanceIdOrderByStartsOnDescIdDesc(freelanceId).size() >= MAX_TRAININGS) {
+        if (trainings.countByFreelanceId(freelanceId) >= MAX_TRAININGS) {
             throw new IllegalArgumentException("A training record holds " + MAX_TRAININGS + " trainings at most");
         }
         Training training = new Training();
