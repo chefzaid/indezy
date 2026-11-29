@@ -125,6 +125,8 @@ for (const language of ['en', 'fr'] as const) {
     await expect(validator.getByRole('heading', { name: t.page })).toBeVisible();
     await expect(validator.locator('[data-total="worked"]')).toHaveText(language === 'en' ? '19.5' : '19,5');
     await expect(validator.locator('app-activity-calendar button')).toHaveCount(0);
+    // The page a client opens: read and decided by anyone, so audited too.
+    expect(await wcagViolations(validator), 'validation page').toEqual([]);
 
     await validator.getByLabel(t.name).fill('Jean Dupont');
     await validator.getByRole('button', { name: t.reject }).click();
@@ -132,6 +134,7 @@ for (const language of ['en', 'fr'] as const) {
     expect(decision).toBeUndefined();
     await validator.getByRole('button', { name: t.approve }).click();
     await expect(validator.getByRole('heading', { name: t.approved })).toBeVisible();
+    expect(await wcagViolations(validator), 'approved').toEqual([]);
     expect(decision).toEqual({ approved: true, validatorName: 'Jean Dupont' });
     await validator.screenshot({ path: test.info().outputPath(`activity-report-approved-${language}.png`), fullPage: true });
     await validatorContext.close();

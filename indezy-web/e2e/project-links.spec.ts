@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
+import { wcagViolations } from './helpers/axe';
 
 for (const language of ['en', 'fr']) {
   test(`copies and reopens project and Kanban links (${language})`, async ({ page, context }) => {
@@ -48,6 +49,8 @@ for (const language of ['en', 'fr']) {
 
     await page.goto('/projects?project=bad');
     await expect(page).toHaveURL(/\/404$/);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    expect(await wcagViolations(page), 'not found').toEqual([]);
     await page.route('**/api/projects/99', route => route.fulfill({ status: 404, json: {} }));
     await page.goto('/projects?project=99');
     await expect(page).toHaveURL(/\/projects$/);
