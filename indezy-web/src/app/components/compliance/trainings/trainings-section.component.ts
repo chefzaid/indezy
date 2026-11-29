@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, filter, switchMap } from 'rxjs';
+import { Observable, filter, switchMap, tap } from 'rxjs';
 
 import { Training, TrainingDetails } from '../../../models';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -42,16 +42,28 @@ export class TrainingsSectionComponent implements OnInit {
   }
 
   add(): void {
-    this.open(null).pipe(switchMap(details => this.trainingService.create(details))).subscribe({
-      next: created => this.show([created, ...this.trainings]),
-      error: () => this.notifications.error('trainings.saveError')
-    });
+    this.write(null);
   }
 
   edit(training: Training): void {
-    this.open(training).pipe(switchMap(details => this.trainingService.update(training.id, details))).subscribe({
-      next: saved => this.show(this.trainings.map(each => each.id === saved.id ? saved : each)),
-      error: () => this.notifications.error('trainings.saveError')
+    this.write(training);
+  }
+
+  /** Writes a training, new or changed; refused or not saved, the dialog opens again with what was written. */
+  private write(training: Training | null, written?: TrainingDetails): void {
+    let sent: TrainingDetails | undefined;
+    const shown = written ? { ...(training ?? {}), ...written } as Training : training;
+    this.open(shown).pipe(
+      tap(details => sent = details),
+      switchMap(details => training ? this.trainingService.update(training.id, details) : this.trainingService.create(details))
+    ).subscribe({
+      next: saved => this.show(training ? this.trainings.map(each => each.id === saved.id ? saved : each) : [saved, ...this.trainings]),
+      error: () => {
+        this.notifications.error('trainings.saveError');
+        if (sent) {
+          this.write(training, sent);
+        }
+      }
     });
   }
 

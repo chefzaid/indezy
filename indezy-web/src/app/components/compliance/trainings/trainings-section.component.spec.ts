@@ -76,12 +76,23 @@ describe('TrainingsSectionComponent', () => {
     answer(undefined);
     component.add();
     expect(trainings.create).not.toHaveBeenCalled();
-    answer({ title: 'X' });
+    // Not saved, the dialog opens again with what was written (closed the second time), on the training changed.
+    let opened = 0;
+    const once = (details: unknown) => {
+      opened = 0;
+      dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? details : undefined) }) as never);
+    };
+    once({ title: 'X' });
     trainings.create.and.returnValue(throwError(() => new Error('down')));
     component.add();
+    expect(opened).toBe(2);
+    expect(dialog.open.calls.mostRecent().args[1]!.data).toEqual(jasmine.objectContaining({ title: 'X' }));
+    once({ title: 'Y2', provider: null });
     trainings.update.and.returnValue(throwError(() => new Error('down')));
-    component.edit({ id: 9, title: 'Y', fundingDue: false });
+    component.edit({ id: 9, title: 'Y', provider: 'Orsys', fundingDue: false });
     expect(notifications.error).toHaveBeenCalledWith('trainings.saveError');
+    expect(dialog.open.calls.mostRecent().args[1]!.data).toEqual(jasmine.objectContaining({ id: 9, title: 'Y2', provider: null }));
+    expect(trainings.update).toHaveBeenCalledTimes(1);
     confirm.confirm.and.returnValue(of(true));
     trainings.delete.and.returnValue(throwError(() => new Error('down')));
     component.remove({ id: 9, title: 'Y', fundingDue: false });
