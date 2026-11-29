@@ -59,7 +59,7 @@ export class OfferActions {
         this.host.patch(offer.id, {});
         if (error.status === 409) {
           this.notifications.error('offers.errors.alreadyImported');
-          this.offers.get(offer.id).subscribe(full => this.host.patch(offer.id, { importedProjectId: full.importedProjectId }));
+          this.offers.getQuietly(offer.id).subscribe({ next: full => this.host.patch(offer.id, { importedProjectId: full.importedProjectId }), error: () => undefined });
         } else {
           this.notifications.error('offers.errors.import');
         }
@@ -84,8 +84,10 @@ export class OfferActions {
         error: (error: HttpErrorResponse) => {
           if (error.status === 409) {
             this.notifications.error('offers.errors.alreadyApplied');
-            this.offers.get(offer.id).subscribe(full =>
-              this.host.patch(offer.id, { application: full.application, importedProjectId: full.importedProjectId }));
+            this.offers.getQuietly(offer.id).subscribe({
+              next: full => this.host.patch(offer.id, { application: full.application, importedProjectId: full.importedProjectId }),
+              error: () => undefined
+            });
           } else {
             this.notifications.error('offers.errors.apply');
           }

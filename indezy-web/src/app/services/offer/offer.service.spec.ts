@@ -88,6 +88,13 @@ describe('OfferService', () => {
     unblock.flush(null);
   });
 
+  it('reads an offer again without the generic error message', () => {
+    service.getQuietly(7).subscribe();
+    const read = http.expectOne(`${api}/7`);
+    expect(read.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    read.flush({ id: 7 });
+  });
+
   it('describes the market of the offers a query finds', () => {
     service.market({ ...defaultOfferQuery(), q: 'java', workModes: ['REMOTE'] }).subscribe();
 

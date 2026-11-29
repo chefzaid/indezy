@@ -38,7 +38,7 @@ describe('OfferFeedComponent', () => {
   function create(query: Record<string, string> = {}, result: OfferPage = page([offer(1), offer(2)]),
                   before: () => void = () => undefined): ComponentFixture<OfferFeedComponent> {
     registerLocaleData(localeFr);
-    service = jasmine.createSpyObj('OfferService', ['blockSuggestions', 'wordSuggestions', 'search', 'get', 'updateState', 'importOffer', 'sites', 'regions', 'skills',
+    service = jasmine.createSpyObj('OfferService', ['blockSuggestions', 'wordSuggestions', 'search', 'get', 'getQuietly', 'updateState', 'importOffer', 'sites', 'regions', 'skills',
       'savedSearches', 'alerts', 'market', 'blockPublisher', 'apply', 'withdrawApplication', 'searchSuggestions', 'marketTrends', 'skillsGap']);
     service.marketTrends.and.returnValue(of({ skills: [] }));
     service.skillsGap.and.returnValue(of({ matchingOffers: 0, gaps: [] }));
@@ -285,11 +285,16 @@ describe('OfferFeedComponent', () => {
   it('explains an offer already in the pipeline and other import failures', () => {
     const component = create().componentInstance;
     service.importOffer.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-    service.get.and.returnValue(of(offer(1, { importedProjectId: 41 })));
+    service.getQuietly.and.returnValue(of(offer(1, { importedProjectId: 41 })));
 
     component.actions.importOffer(component.page!.content[0]);
     expect(notifications.error).toHaveBeenCalledWith('offers.errors.alreadyImported');
     expect(component.page!.content[0].importedProjectId).toBe(41);
+    // The offer read again failing too: nothing more is said.
+    notifications.error.calls.reset();
+    service.getQuietly.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.actions.importOffer(component.page!.content[0]);
+    expect(notifications.error).toHaveBeenCalledOnceWith('offers.errors.alreadyImported');
 
     service.importOffer.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     component.actions.importOffer(component.page!.content[1]);
@@ -381,7 +386,7 @@ describe('OfferFeedComponent', () => {
     spyOn(TestBed.inject(MatDialog), 'open').and.returnValue(
       { afterClosed: () => of({ appliedOn: '2026-10-20', via: 'PHONE' }) } as MatDialogRef<unknown>);
     service.apply.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-    service.get.and.returnValue(of(offer(1, { importedProjectId: 40, application: { appliedOn: '2026-10-18', via: 'EMAIL' } })));
+    service.getQuietly.and.returnValue(of(offer(1, { importedProjectId: 40, application: { appliedOn: '2026-10-18', via: 'EMAIL' } })));
 
     component.actions.applyToOffer(component.page!.content[0]);
     expect(notifications.error).toHaveBeenCalledWith('offers.errors.alreadyApplied');

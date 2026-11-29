@@ -69,6 +69,11 @@ export class OfferService {
     return this.http.get<Offer>(`${this.API_URL}/${id}`);
   }
 
+  /** The offer read again in the background, after a change was refused and told: a failure says nothing more. */
+  getQuietly(id: number): Observable<Offer> {
+    return this.http.get<Offer>(`${this.API_URL}/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
   updateState(id: number, update: OfferStateUpdate): Observable<OfferState> {
     return this.http.put<OfferState>(`${this.API_URL}/${id}/state`, update);
   }
