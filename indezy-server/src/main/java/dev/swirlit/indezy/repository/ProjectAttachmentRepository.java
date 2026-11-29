@@ -36,6 +36,13 @@ public interface ProjectAttachmentRepository extends JpaRepository<ProjectAttach
 
     long countByProjectId(Long projectId);
 
+    /** The CV profiles the workspace's opportunities were sent with since {@code since}: each row the profile's id and the opportunity's. */
+    @Query("SELECT a.cvProfileId, a.project.id FROM ProjectAttachment a WHERE a.project.freelance.id = :freelanceId AND a.cvProfileId IS NOT NULL " +
+        "AND a.createdAt >= :since")
+    List<Object[]> findCvProfileUses(@Param("freelanceId") Long freelanceId, @Param("since") LocalDateTime since);
+
+    boolean existsByCvProfileId(Long cvProfileId);
+
     @Query("SELECT a.project.freelance.id FROM ProjectAttachment a WHERE a.id = :id")
     Optional<Long> findOwnerFreelanceIdById(@Param("id") Long id);
 

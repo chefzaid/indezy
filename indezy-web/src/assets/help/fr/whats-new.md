@@ -8,7 +8,7 @@ L'**Historique** d'un profil de CV garde désormais aussi le profil tel que chaq
 
 ### Le TJM que chaque CV décroche
 
-**Quel CV marche le mieux** donne désormais, pour chaque profil de CV, le TJM moyen des missions gagnées après ses e-mails, à côté du nombre de contacts qui ont répondu. Voir [Tableau de bord](/help/dashboard).
+**Quel CV marche le mieux** donne désormais, pour chaque profil de CV, le TJM moyen des missions gagnées après ses e-mails, à côté du nombre de contacts qui ont répondu, et compte les candidatures envoyées avec son dossier (une offre ajoutée à votre pipeline avec son pack). Voir [Tableau de bord](/help/dashboard).
 
 ### Des contacts importés depuis Google, Outlook ou Excel
 

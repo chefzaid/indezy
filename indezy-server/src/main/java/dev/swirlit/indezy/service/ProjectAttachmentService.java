@@ -32,6 +32,7 @@ public class ProjectAttachmentService {
 
     private final ProjectAttachmentRepository attachments;
     private final ProjectRepository projects;
+    private final dev.swirlit.indezy.repository.CvProfileRepository cvProfiles;
 
     @Transactional(readOnly = true)
     public List<ProjectAttachmentDto> list(Long projectId) {
@@ -43,7 +44,8 @@ public class ProjectAttachmentService {
         return attachments.findSummariesByFreelanceId(freelanceId).stream().map(ProjectAttachmentService::toDto).toList();
     }
 
-    public ProjectAttachmentDto upload(Long projectId, MultipartFile file) throws IOException {
+    /** The file, kept as the dossier of {@code cvProfileId} when that is one of the workspace's CV profiles. */
+    public ProjectAttachmentDto upload(Long projectId, MultipartFile file, Long cvProfileId) throws IOException {
         Project project = projects.findById(projectId).orElseThrow(() ->
             new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, projectId)));
         if (file == null || file.isEmpty()) {
@@ -65,6 +67,10 @@ public class ProjectAttachmentService {
         attachment.setContentType(type.contentType());
         attachment.setSizeBytes(content.length);
         attachment.setContent(content);
+        if (cvProfileId != null && project.getFreelance() != null &&
+            cvProfiles.findByIdAndFreelanceId(cvProfileId, project.getFreelance().getId()).isPresent()) {
+            attachment.setCvProfileId(cvProfileId);
+        }
         ProjectAttachment saved = attachments.save(attachment);
         log.info("Attached a {} file of {} bytes to project {}", type.contentType(), content.length, projectId);
         return toDto(saved);

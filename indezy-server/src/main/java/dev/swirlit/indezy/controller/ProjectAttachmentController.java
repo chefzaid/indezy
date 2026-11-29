@@ -43,10 +43,10 @@ public class ProjectAttachmentController {
     @Operation(summary = "Attach a PDF, image, Word, OpenDocument or text file of up to 50 MB to an opportunity")
     @PostMapping(value = "/{projectId}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<ProjectAttachmentDto> upload(@PathVariable Long projectId, @RequestParam("file") MultipartFile file)
-        throws IOException {
+    public ResponseEntity<ProjectAttachmentDto> upload(@PathVariable Long projectId, @RequestParam("file") MultipartFile file,
+                                                       @RequestParam(required = false) Long cvProfileId) throws IOException {
         accessGuard.requireProject(projectId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(attachmentService.upload(projectId, file));
+        return ResponseEntity.status(HttpStatus.CREATED).body(attachmentService.upload(projectId, file, cvProfileId));
     }
 
     /**

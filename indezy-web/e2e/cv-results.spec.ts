@@ -17,7 +17,9 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       return route.fulfill({ json: months === '6' ? [
         { profileId: 4, name: 'Backend Kafka', sent: 8, contacts: 8, answered: 3, opportunities: 2, interviews: 1, won: 1, wonRate: 650,
           enough: true },
-        { profileId: 5, name: 'Front Angular', sent: 2, contacts: 2, answered: 0, opportunities: 0, interviews: 0, won: 0, enough: false }] : [] });
+        { profileId: 5, name: 'Front Angular', sent: 2, contacts: 2, answered: 0, opportunities: 0, interviews: 0, won: 0, enough: false },
+        { profileId: 6, name: 'Data', sent: 0, contacts: 0, answered: 0, applications: 2, opportunities: 2, interviews: 1, won: 1, wonRate: 700,
+          enough: false }] : [] });
     });
 
     await page.goto('/dashboard');
@@ -25,6 +27,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(card.locator('[data-cv-result="4"]')).toContainText(en(language) ? '8 sent · 38% answered' : '8 envoyés · 38 % de réponses');
     await expect(card.locator('[data-cv-result="4"] [data-cv-result-rate]')).toContainText(en(language) ? 'won at 650 €/day' : 'gagnées à 650 €/j');
     await expect(card.locator('[data-cv-result="5"]')).toContainText(en(language) ? 'too few to compare' : 'trop peu pour comparer');
+    // Sent with applications only: what they came to.
+    await expect(card.locator('[data-cv-result="6"]')).toContainText(en(language) ? '2 applications · 1 calls · 1 won' : '2 candidatures · 1 entretiens · 1 gagnées');
     await card.scrollIntoViewIfNeeded();
     const audit = await new AxeBuilder({ page }).include('[data-cv-results]').withTags(WCAG).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);

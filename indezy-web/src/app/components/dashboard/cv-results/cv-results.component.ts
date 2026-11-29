@@ -9,7 +9,7 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
 /**
  * Which CV works best (see docs/features.md#cv-profiles): the CV profiles the emails from Indezy carried over the last 6
  * or 12 months, those sent often enough ranked by the share of contacts who answered, with the opportunities, calls and
- * missions won since and their average daily rate; shown once a profile went out.
+ * missions won since and their average daily rate, and the applications that kept its dossier; shown once a profile went out.
  */
 @Component({
   selector: 'app-cv-results',
@@ -38,8 +38,17 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
                   @if (result.wonRate) {
                     <span class="won-rate" data-cv-result-rate>{{ 'cvResults.wonRate' | translate:{ rate: result.wonRate } }}</span>
                   }
+                } @else if (!result.sent) {
+                  <!-- Sent by no email: what its applications came to. -->
+                  {{ 'cvResults.applied' | translate:{ applications: result.applications ?? 0, interviews: result.interviews, won: result.won } }}
+                  @if (result.wonRate) {
+                    <span data-cv-result-rate>{{ 'cvResults.wonRate' | translate:{ rate: result.wonRate } }}</span>
+                  }
                 } @else {
                   {{ 'cvResults.few' | translate:{ sent: result.sent } }}
+                }
+                @if (result.sent && result.applications) {
+                  <span data-cv-result-applications>{{ 'cvResults.applications' | translate:{ count: result.applications } }}</span>
                 }
               </span>
             </li>

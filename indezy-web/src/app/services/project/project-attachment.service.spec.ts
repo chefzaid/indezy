@@ -26,6 +26,10 @@ describe('ProjectAttachmentService', () => {
     http.expectOne({ method: 'GET', url: `${api}/8/attachments` }).flush([]);
     const upload = http.expectOne({ method: 'POST', url: `${api}/8/attachments` });
     expect((upload.request.body as FormData).get('file')).toEqual(jasmine.any(File));
+    expect(upload.request.params.has('cvProfileId')).toBeFalse();
+    service.upload(8, new File(['%PDF'], 'cv.pdf'), 4).subscribe();
+    expect(http.expectOne(call => call.method === 'POST' && call.url === `${api}/8/attachments` && call.params.has('cvProfileId'))
+      .request.params.get('cvProfileId')).toBe('4');
     upload.flush({});
     const content = http.expectOne({ method: 'GET', url: `${api}/attachments/1/content` });
     expect(content.request.responseType).toBe('blob');

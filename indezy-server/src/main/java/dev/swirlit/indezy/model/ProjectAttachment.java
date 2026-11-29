@@ -38,6 +38,10 @@ public class ProjectAttachment extends BaseEntity {
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
 
+    /** The CV profile whose dossier this file is, when the application went with one: it counts in Which CV works best. */
+    @Column(name = "cv_profile_id")
+    private Long cvProfileId;
+
     @Basic(fetch = FetchType.LAZY)
     @JdbcTypeCode(SqlTypes.VARBINARY)
     @Column(name = "content", nullable = false, length = MAX_BYTES)

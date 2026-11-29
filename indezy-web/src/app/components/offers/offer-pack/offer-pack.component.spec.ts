@@ -108,7 +108,7 @@ describe('OfferPackComponent', () => {
     attachments.upload.and.returnValue(of({ id: 3 } as ProjectAttachment));
 
     component.addToPipeline();
-    expect(attachments.upload).toHaveBeenCalledWith(42, dossier);
+    expect(attachments.upload).toHaveBeenCalledWith(42, dossier, undefined);
     expect(notifications.success).toHaveBeenCalledWith('ai.pack.added');
 
     // The opportunity is added even when the dossier could not be attached; it says so.
@@ -159,6 +159,8 @@ describe('OfferPackComponent', () => {
     component.addToPipeline();
     expect(cvProfiles.dossier).toHaveBeenCalledWith(4, 'NAMED', 'PDF');
     expect((attachments.upload.calls.mostRecent().args[1] as File).name).toBe('cv-backend-kafka.pdf');
+    // Kept as the profile's dossier, so that the application counts for it.
+    expect(attachments.upload.calls.mostRecent().args[2]).toBe(4);
     expect(notifications.success).toHaveBeenCalledWith('ai.pack.added');
   });
 

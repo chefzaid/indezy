@@ -27,7 +27,8 @@ import java.util.stream.Stream;
 
 /**
  * Which CV works best (see docs/features.md#cv-profiles): for each CV profile the emails from Indezy carried over the
- * months asked, the contacts written to, those who answered, and the opportunities opened since with their companies,
+ * months asked, the contacts written to, those who answered, the opportunities whose application kept its dossier, and the
+ * opportunities opened since with their companies,
  * the calls booked on them and the missions won with their average daily rate; ranked by reply rate once a profile was sent often enough to mean
  * something.
  */
@@ -41,14 +42,16 @@ public class CvResultsService {
     private final ContactInteractionRepository interactions;
     private final CvProfileRepository profiles;
     private final ProjectRepository projects;
+    private final dev.swirlit.indezy.repository.ProjectAttachmentRepository attachments;
     private final Clock clock;
 
     /**
-     * What came of a CV profile's emails: the rates are over the contacts written to; {@code wonRate} is the average daily
-     * rate of the missions won, none without any won at a known rate.
+     * What came of a CV profile's emails and applications: the rates are over the contacts written to; {@code applications}
+     * the opportunities that kept its dossier as their CV, counted with those the emails opened; {@code wonRate} is the
+     * average daily rate of the missions won, none without any won at a known rate.
      */
-    public record Result(Long profileId, String name, int sent, int contacts, int answered, int opportunities, int interviews, int won,
-                         Integer wonRate, boolean enough) {
+    public record Result(Long profileId, String name, int sent, int contacts, int answered, int applications, int opportunities, int interviews,
+                         int won, Integer wonRate, boolean enough) {
 
         /** The share of the contacts written to who answered, 0 without any. */
         public double replyRate() {
@@ -60,7 +63,14 @@ public class CvResultsService {
     public List<Result> results(Long freelanceId, int months) {
         LocalDate since = LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)).minusMonths(months);
         List<ContactInteraction> emails = interactions.findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(freelanceId, since);
-        if (emails.isEmpty()) {
+        // The applications that went with a profile's dossier: by profile, the opportunities.
+        Map<Long, Set<Long>> applied = new LinkedHashMap<>();
+        if (attachments != null) {
+            for (Object[] use : attachments.findCvProfileUses(freelanceId, since.atStartOfDay())) {
+                applied.computeIfAbsent((Long) use[0], key -> new java.util.LinkedHashSet<>()).add((Long) use[1]);
+            }
+        }
+        if (emails.isEmpty() && applied.isEmpty()) {
             return List.of();
         }
         Map<Long, String> names = profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).stream()
@@ -69,8 +79,10 @@ public class CvResultsService {
         List<Project> pipeline = projects.findByFreelanceId(freelanceId);
         Map<Long, List<ContactInteraction>> byProfile = new LinkedHashMap<>();
         emails.forEach(email -> byProfile.computeIfAbsent(email.getCvProfileId(), key -> new java.util.ArrayList<>()).add(email));
+        applied.keySet().forEach(profile -> byProfile.computeIfAbsent(profile, key -> new java.util.ArrayList<>()));
         return byProfile.entrySet().stream().filter(entry -> names.containsKey(entry.getKey()))
-            .map(entry -> result(entry.getKey(), names.get(entry.getKey()), entry.getValue(), exchanges, pipeline))
+            .map(entry -> result(entry.getKey(), names.get(entry.getKey()), entry.getValue(), applied.getOrDefault(entry.getKey(), Set.of()), exchanges,
+                pipeline))
             .sorted(Comparator.comparing(Result::enough).reversed().thenComparing(Comparator.comparingDouble(Result::replyRate).reversed())
                 .thenComparing(Comparator.comparingInt(Result::sent).reversed()))
             .toList();
@@ -82,8 +94,8 @@ public class CvResultsService {
             !project.getCreatedAt().toLocalDate().isBefore(email.getOccurredOn());
     }
 
-    private Result result(Long profileId, String name, List<ContactInteraction> sent, Map<Long, List<ContactInteraction>> exchanges,
-                          List<Project> pipeline) {
+    private Result result(Long profileId, String name, List<ContactInteraction> sent, Set<Long> applications,
+                          Map<Long, List<ContactInteraction>> exchanges, List<Project> pipeline) {
         Set<Long> contacts = new HashSet<>();
         Set<Long> answered = new HashSet<>();
         Set<Project> opened = new HashSet<>();
@@ -103,10 +115,11 @@ public class CvResultsService {
                     .anyMatch(company.getId()::equals))
                 .forEach(opened::add);
         }
+        pipeline.stream().filter(project -> project.getId() != null && applications.contains(project.getId())).forEach(opened::add);
         int interviews = opened.stream().mapToInt(project -> project.getSteps().size()).sum();
         List<Project> wonMissions = opened.stream().filter(project -> project.getStatus() == ProjectStatus.WON).toList();
         java.util.OptionalDouble rate = wonMissions.stream().map(Project::getDailyRate).filter(Objects::nonNull).mapToDouble(Number::doubleValue).average();
-        return new Result(profileId, name, sent.size(), contacts.size(), answered.size(), opened.size(), interviews, wonMissions.size(),
+        return new Result(profileId, name, sent.size(), contacts.size(), answered.size(), applications.size(), opened.size(), interviews, wonMissions.size(),
             rate.isPresent() ? (Integer) (int) Math.round(rate.getAsDouble()) : null, sent.size() >= ENOUGH);
     }
 }

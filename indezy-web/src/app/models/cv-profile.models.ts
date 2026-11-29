@@ -128,6 +128,8 @@ export interface CvResult {
   sent: number;
   contacts: number;
   answered: number;
+  /** The opportunities whose application kept the profile's dossier. */
+  applications?: number;
   opportunities: number;
   interviews: number;
   won: number;

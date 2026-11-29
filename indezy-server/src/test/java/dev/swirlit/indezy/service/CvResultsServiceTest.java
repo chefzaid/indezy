@@ -32,7 +32,8 @@ class CvResultsServiceTest {
     private final ContactInteractionRepository interactions = mock(ContactInteractionRepository.class);
     private final CvProfileRepository profiles = mock(CvProfileRepository.class);
     private final ProjectRepository projects = mock(ProjectRepository.class);
-    private final CvResultsService service = new CvResultsService(interactions, profiles, projects,
+    private final dev.swirlit.indezy.repository.ProjectAttachmentRepository attachments = mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
+    private final CvResultsService service = new CvResultsService(interactions, profiles, projects, attachments,
         Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
 
     private static CvProfile profile(long id, String name) {
@@ -100,7 +101,30 @@ class CvResultsServiceTest {
             .containsExactly(2, 2, 651);
         assertThat(results.get(0).wonRate()).isNull();
         assertThat(results.get(2).enough()).isFalse();
-        assertThat(new CvResultsService.Result(1L, "x", 0, 0, 0, 0, 0, 0, null, false).replyRate()).isZero();
+        assertThat(new CvResultsService.Result(1L, "x", 0, 0, 0, 0, 0, 0, 0, null, false).replyRate()).isZero();
+    }
+
+    @Test
+    void countsTheApplicationsThatKeptAProfilesDossierWithWhatCameOfThem() {
+        when(interactions.findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(any(), any())).thenReturn(List.of());
+        when(profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(profile(1, "Backend")));
+        Project won = new Project();
+        won.setId(70L);
+        won.setStatus(ProjectStatus.WON);
+        won.setDailyRate(720);
+        won.setCreatedAt(LocalDateTime.of(2026, 11, 2, 10, 0));
+        Project open = new Project();
+        open.setId(71L);
+        open.setStatus(ProjectStatus.CONTACT);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(won, open));
+        when(attachments.findCvProfileUses(1L, TODAY.minusMonths(6).atStartOfDay())).thenReturn(List.of(new Object[] {1L, 70L},
+            new Object[] {1L, 71L}, new Object[] {1L, 70L}, new Object[] {9L, 71L}));
+
+        // Sent by no email, the profile is there for its applications; a deleted profile's are left out.
+        assertThat(service.results(1L, 6)).singleElement().satisfies(result -> {
+            assertThat(result).extracting(CvResultsService.Result::sent, CvResultsService.Result::applications, CvResultsService.Result::opportunities,
+                CvResultsService.Result::won, CvResultsService.Result::wonRate, CvResultsService.Result::enough).containsExactly(0, 2, 2, 1, 720, false);
+        });
     }
 
     @Test

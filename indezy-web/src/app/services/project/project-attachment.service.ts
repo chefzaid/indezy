@@ -19,10 +19,12 @@ export class ProjectAttachmentService {
     return this.http.get<ProjectAttachment[]>(`${this.API_URL}/${projectId}/attachments`);
   }
 
-  upload(projectId: number, file: File): Observable<ProjectAttachment> {
+  /** Keeps the file with the opportunity; {@code cvProfileId} when it is that CV profile's dossier, counted in Which CV works best. */
+  upload(projectId: number, file: File, cvProfileId?: number): Observable<ProjectAttachment> {
     const form = new FormData();
     form.append('file', file, file.name);
-    return this.http.post<ProjectAttachment>(`${this.API_URL}/${projectId}/attachments`, form);
+    return this.http.post<ProjectAttachment>(`${this.API_URL}/${projectId}/attachments`, form,
+      cvProfileId ? { params: { cvProfileId } } : {});
   }
 
   /** A file's content, read with the session's credentials so it can be shown or saved. */

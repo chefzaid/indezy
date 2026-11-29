@@ -158,14 +158,17 @@ export class OfferPackComponent implements OnInit {
     }
   }
 
-  /** What the opportunity keeps of the CV: the dossier tailored to the offer, else the closest CV profile's, else nothing. */
-  private attachment(): Observable<File | null> {
+  /**
+   * What the opportunity keeps of the CV: the dossier tailored to the offer, else the closest CV profile's (with its id,
+   * so that the application counts for it), else nothing.
+   */
+  private attachment(): Observable<{ file: File; profileId?: number } | null> {
     if (this.dossier) {
-      return of(this.dossier);
+      return of({ file: this.dossier });
     }
     const closest = this.closest;
     return !closest ? of(null) : this.cvProfiles.dossier(closest.id, 'NAMED', 'PDF').pipe(
-      map(blob => new File([blob], cvFileName(closest), { type: 'application/pdf' })), catchError(() => of(null)));
+      map(blob => ({ file: new File([blob], cvFileName(closest), { type: 'application/pdf' }), profileId: closest.id })), catchError(() => of(null)));
   }
   preparing = false;
   adding = false;
@@ -220,8 +223,9 @@ export class OfferPackComponent implements OnInit {
     this.offers.importOffer(this.offerId).pipe(
       switchMap(project => this.projects.addProjectNote(project.id!, note).pipe(switchMap(() => [project]))),
       // The opportunity is there either way: a dossier that could not be attached is said so, to attach by hand.
-      switchMap(project => this.attachment().pipe(switchMap(file => !file ? of({ project, attached: true }) :
-        this.attachments.upload(project.id!, file).pipe(map(() => ({ project, attached: true })), catchError(() => of({ project, attached: false })))))),
+      switchMap(project => this.attachment().pipe(switchMap(kept => !kept ? of({ project, attached: true }) :
+        this.attachments.upload(project.id!, kept.file, kept.profileId).pipe(map(() => ({ project, attached: true })),
+          catchError(() => of({ project, attached: false })))))),
       switchMap(({ project, attached }) => this.version(project.id!, t('channels.' + this.channel.value)).pipe(map(versioned => ({ project, attached, versioned }))))
     ).subscribe({
       next: ({ project, attached, versioned }) => {

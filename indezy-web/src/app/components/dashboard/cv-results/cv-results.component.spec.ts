@@ -33,6 +33,12 @@ describe('CvResultsComponent', () => {
     expect(element().querySelectorAll('[data-cv-result]').length).toBe(2);
     expect(element().querySelector('[data-cv-result="1"]')?.textContent).toContain('cvResults.row');
     expect(element().querySelector('[data-cv-result="2"]')?.textContent).toContain('cvResults.few');
+    // Applications only: what they came to; with emails too, their count beside.
+    component.results = [{ ...result(3, false), sent: 0, contacts: 0, answered: 0, applications: 2 }, { ...result(1, true), applications: 1 }];
+    expect(element().querySelector('[data-cv-result="3"]')?.textContent).toContain('cvResults.applied');
+    expect(element().querySelector('[data-cv-result="3"]')?.textContent).not.toContain('cvResults.few');
+    expect(element().querySelector('[data-cv-result="1"] [data-cv-result-applications]')).not.toBeNull();
+    component.results = [result(1, true), result(2, false)];
     // The rate the missions were won at, when there is one.
     expect(element().querySelector('[data-cv-result="1"] [data-cv-result-rate]')?.textContent).toContain('cvResults.wonRate');
     expect(component.rate(result(1, true))).toBe(38);

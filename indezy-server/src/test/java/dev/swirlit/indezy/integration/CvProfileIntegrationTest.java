@@ -217,6 +217,45 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat((Map<String, Object>) revisions.getFirst().get("details")).containsEntry("headline", "Architecte Kafka");
     }
 
+    /** Uploads a PDF to the opportunity as the account's, the dossier of {@code cvProfileId} when given. */
+    private ResponseEntity<Map> attach(Account account, long project, Long cvProfileId) {
+        org.springframework.util.MultiValueMap<String, Object> form = new org.springframework.util.LinkedMultiValueMap<>();
+        form.add("file", new org.springframework.core.io.ByteArrayResource("%PDF-1.7\n1 0 obj\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)) {
+            @Override
+            public String getFilename() {
+                return "cv-backend.pdf";
+            }
+        });
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setBearerAuth(account.token());
+        headers.setContentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA);
+        return exchange("/projects/" + project + "/attachments" + (cvProfileId == null ? "" : "?cvProfileId=" + cvProfileId), HttpMethod.POST,
+            new org.springframework.http.HttpEntity<>(form, headers), Map.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void countsTheApplicationsAProfilesDossierWentWith() {
+        long backend = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Kafka"), Map.class));
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 700, "status", "WON",
+            "clientId", aliceClientId, "freelanceId", alice.freelanceId(), "startDate", "2026-12-01", "durationInMonths", 6), Map.class));
+        assertThat(attach(alice, project, backend).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        List<Map<String, Object>> results = call(alice, HttpMethod.GET, "/users/cv-profiles/results?months=6", null, List.class).getBody();
+        assertThat(results).singleElement().satisfies(result -> assertThat(result).containsEntry("profileId", (int) backend)
+            .containsEntry("sent", 0).containsEntry("applications", 1).containsEntry("won", 1).containsEntry("wonRate", 700));
+        // Kept for what it was sent with: archived, not deleted.
+        assertThat(call(alice, HttpMethod.DELETE, "/users/cv-profiles/" + backend, null, String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // Another workspace's profile is not kept on Bob's file.
+        long bobsClient = idOf(call(bob, HttpMethod.POST, "/clients", Map.of("companyName", "Beta", "city", "Lyon", "isFinal", true,
+            "freelanceId", bob.freelanceId()), Map.class));
+        long bobs = idOf(call(bob, HttpMethod.POST, "/projects", Map.of("role", "Data", "dailyRate", 500, "status", "CONTACT",
+            "clientId", bobsClient, "freelanceId", bob.freelanceId()), Map.class));
+        assertThat(attach(bob, bobs, backend).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(jdbcTemplate.queryForObject("SELECT cv_profile_id FROM project_attachments WHERE project_id = ?", Long.class, bobs)).isNull();
+    }
+
     @Test
     void picksTheProfileClosestToAFeedOffer() {
         call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",

@@ -8,7 +8,7 @@ A CV profile's **History** now also keeps it as each download sent it (**As down
 
 ### The rate each CV wins at
 
-**Which CV works best** now gives, for each CV profile, the average daily rate of the missions won after its emails, beside how many contacts answered. See [Dashboard](/help/dashboard).
+**Which CV works best** now gives, for each CV profile, the average daily rate of the missions won after its emails, beside how many contacts answered, and counts the applications sent with its dossier (an offer added to your pipeline with its pack). See [Dashboard](/help/dashboard).
 
 ### Contacts imported from Google, Outlook or Excel
 
