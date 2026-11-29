@@ -46,7 +46,7 @@ session cookie. Revisit this choice if cookie-based API authentication is added.
 
 Successful auth returns a JWT. The frontend stores and attaches that token through `authInterceptor`.
 
-Brute-force protection: `LoginAttemptService` tracks failed logins per account (email, case-insensitive). After 5 failures within a 15-minute window the account is temporarily locked and `POST /api/auth/login` returns `429 Too Many Requests` until the window expires; a successful login clears the counter. Failed logins and lockouts are logged at `WARN` without the email (see [Logging](#logging)). State is in-memory per instance; IP-based and distributed (multi-instance) rate limiting remain future hardening.
+Brute-force protection: `LoginAttemptService` tracks failed logins per account (email, case-insensitive). After 5 failures within a 15-minute window the account is temporarily locked and `POST /api/auth/login` returns `429 Too Many Requests` until the window expires; a successful login clears the counter. Failed logins and lockouts are logged at `WARN` without the email (see [Logging](#logging)). The failures are counted in the database (`login_failures`, keyed by the SHA-256 of the normalized email, never the address itself), so every API replica (the `infra/overlays/ha` overlay runs two) counts the same ones and a restart keeps them; a window that ended is dropped every night at 4:25 Paris time. IP-based rate limiting remains future hardening.
 
 Backend JWT settings:
 
