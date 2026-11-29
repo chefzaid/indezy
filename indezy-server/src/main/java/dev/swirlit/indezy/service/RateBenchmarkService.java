@@ -33,7 +33,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * The network's rate benchmark (docs/adr/0014-aggregated-market-data.md): the daily rates of the won missions of the
@@ -112,8 +111,7 @@ public class RateBenchmarkService {
     /** One point per freelancer who opted in and skill: their latest won mission naming it in the last two years. */
     List<Point> points() {
         // Kept a while, but a member who stopped sharing or left is out at once.
-        Set<Long> sharing = users.findByShareRatesTrue().stream().filter(user -> user.getDeletedAt() == null).map(User::getId)
-            .collect(Collectors.toSet());
+        Set<Long> sharing = Set.copyOf(users.sharingRates());
         return snapshot.get(clock, figuresCache, () -> List.copyOf(readPoints())).stream().filter(point -> sharing.contains(point.userId())).toList();
     }
 

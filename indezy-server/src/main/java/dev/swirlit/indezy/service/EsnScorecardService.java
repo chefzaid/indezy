@@ -135,8 +135,7 @@ public class EsnScorecardService {
     /** One point per freelancer sharing and ESN of their workspace with an opportunity: their private scorecard of it. */
     List<Point> points() {
         // Kept a while, but a member who stopped sharing or left is out at once.
-        Set<Long> sharing = users.findByShareEsnRecordsIsNullOrShareEsnRecordsTrue().stream().filter(user -> user.getDeletedAt() == null)
-            .map(User::getId).collect(Collectors.toSet());
+        Set<Long> sharing = Set.copyOf(users.sharingEsnRecords());
         return snapshot.get(clock, figuresCache, () -> List.copyOf(readPoints())).stream().filter(point -> sharing.contains(point.userId())).toList();
     }
 

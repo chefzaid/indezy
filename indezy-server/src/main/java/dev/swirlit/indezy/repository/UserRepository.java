@@ -44,6 +44,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** The accounts whose ESN records count in the scorecards across members: all but those that turned it off. */
     List<User> findByShareEsnRecordsIsNullOrShareEsnRecordsTrue();
 
+    /** The ids of the accounts, not deleted, that share their rates: who counts in the benchmark right now. */
+    @Query("select u.id from User u where u.shareRates = true and u.deletedAt is null")
+    List<Long> sharingRates();
+
+    /** The ids of the accounts, not deleted, whose ESN records count in the scorecards right now. */
+    @Query("select u.id from User u where (u.shareEsnRecords is null or u.shareEsnRecords = true) and u.deletedAt is null")
+    List<Long> sharingEsnRecords();
+
     /** The accounts that turned the daily autopilot run on. */
     List<User> findByAutopilotTrue();
 

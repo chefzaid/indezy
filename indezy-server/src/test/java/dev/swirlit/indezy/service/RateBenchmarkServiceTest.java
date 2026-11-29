@@ -89,6 +89,7 @@ class RateBenchmarkServiceTest {
         User alice = sharing(1);
         User bob = sharing(2);
         when(users.findByShareRatesTrue()).thenReturn(List.of(alice, bob));
+        when(users.sharingRates()).thenReturn(List.of(1L, 2L));
         Freelance workspace = new Freelance();
         workspace.setId(10L);
         when(freelances.findByEmail(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.of(workspace));
@@ -101,7 +102,7 @@ class RateBenchmarkServiceTest {
 
         assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsExactlyInAnyOrder(1L, 1L, 2L, 2L);
         // Bob stops sharing: out at once, though the missions are not read again.
-        when(users.findByShareRatesTrue()).thenReturn(List.of(alice));
+        when(users.sharingRates()).thenReturn(List.of(1L));
         assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsOnly(1L);
         verify(projects, times(2)).findByFreelanceId(anyLong());
     }
