@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { BillingIdentity, DocumentTemplate, DocumentTemplateKind } from '../../models';
 
 /** A page of a style's preview, and how many pages the document has. */
@@ -132,6 +133,6 @@ export class BillingService {
 
   /** One of the workspace's logos, to show. */
   logo(id: number): Observable<Blob> {
-    return this.http.get(`${this.API_URL}/logos/${id}`, { responseType: 'blob' });
+    return this.http.get(`${this.API_URL}/logos/${id}`, { responseType: 'blob', context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 }

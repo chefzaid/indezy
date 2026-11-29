@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 import { SILENT_HTTP_ERRORS } from '../interceptors/error.interceptor';
 import { AiService } from './ai/ai.service';
 import { AuthService } from './auth/auth.service';
+import { BillingService } from './billing/billing.service';
 import { ClientService } from './client/client.service';
 import { CommuteService } from './commute/commute.service';
 import { ContactService } from './contact/contact.service';
@@ -35,6 +36,10 @@ describe('Reads beside a page', () => {
     ['a company\'s scorecard', () => TestBed.inject(ClientService).getScorecard(3), '/clients/3/scorecard'],
     ['a company\'s contacts chart', () => TestBed.inject(ContactService).getClientRelations(3), '/clients/3/contact-relations'],
     ['a mission\'s commutes', () => TestBed.inject(CommuteService).getProjectCommute(4), '/commute/project/4'],
+    ['every opportunity\'s commute, its sort telling a failure itself', () => TestBed.inject(CommuteService).getProjectsSortedByCommute(1),
+      '/commute/projects/1'],
+    ['an opportunity\'s AI chat', () => TestBed.inject(AiService).chatHistory(4), '/ai/chat/4'],
+    ['the billing logo', () => TestBed.inject(BillingService).logo(2), '/logos/2'],
     ['the publishers to block', () => TestBed.inject(OfferService).blockSuggestions(), '/offers/blocked-publishers/suggestions'],
     ['the words to hide', () => TestBed.inject(OfferService).wordSuggestions(), '/offers/hidden-words/suggestions'],
     ['an offer\'s verdict', () => TestBed.inject(AiService).offerVerdict(5), '/ai/offers/5/verdict'],

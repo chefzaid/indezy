@@ -87,7 +87,7 @@ export class AiService {
   }
 
   chatHistory(projectId: number): Observable<AiChatTurn[]> {
-    return this.http.get<AiChatTurn[]>(`${this.API_URL}/chat/${projectId}`);
+    return this.http.get<AiChatTurn[]>(`${this.API_URL}/chat/${projectId}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   ask(projectId: number, text: string): Observable<AiChatTurn[]> {

@@ -15,7 +15,7 @@ export class CommuteService {
 
   getProjectsSortedByCommute(freelanceId: number, travelMode: TravelMode = 'DRIVING'): Observable<ProjectCommuteDto[]> {
     const params = new HttpParams().set('travelMode', travelMode);
-    return this.http.get<ProjectCommuteDto[]>(`${this.API_URL}/projects/${freelanceId}`, { params });
+    return this.http.get<ProjectCommuteDto[]>(`${this.API_URL}/projects/${freelanceId}`, { params, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The year's professional kilometres as CSV: days on site of the validated reports times each round trip by car. */
