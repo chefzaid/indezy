@@ -21,8 +21,8 @@ import dev.swirlit.indezy.util.ExpiringCache;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -106,6 +106,7 @@ public class CommuteService {
     private final RestTemplate restTemplate;
     private final Clock clock;
     private final GeoLocator geoLocator;
+    private final Transactions transactions;
     private final ExpiringCache<Key, Trip> trips = new ExpiringCache<>(Duration.ofDays(7), 5_000);
 
     @Value("${google.maps.api-key:}")
@@ -113,35 +114,49 @@ public class CommuteService {
 
     @Autowired
     public CommuteService(FreelanceRepository freelanceRepository, ProjectRepository projectRepository, ProjectMapper projectMapper,
-                          Clock clock, GeoLocator geoLocator) {
-        this(freelanceRepository, projectRepository, projectMapper, new RestTemplate(), clock, geoLocator);
+                          Clock clock, GeoLocator geoLocator, Transactions transactions) {
+        this(freelanceRepository, projectRepository, projectMapper, timedRestTemplate(), clock, geoLocator, transactions);
     }
 
     CommuteService(FreelanceRepository freelanceRepository, ProjectRepository projectRepository, ProjectMapper projectMapper,
-                   RestTemplate restTemplate, Clock clock, GeoLocator geoLocator) {
+                   RestTemplate restTemplate, Clock clock, GeoLocator geoLocator, Transactions transactions) {
         this.freelanceRepository = freelanceRepository;
         this.projectRepository = projectRepository;
         this.projectMapper = projectMapper;
         this.restTemplate = restTemplate;
         this.clock = clock;
         this.geoLocator = geoLocator;
+        this.transactions = transactions;
     }
 
-    @Transactional(readOnly = true)
-    public List<ProjectCommuteDto> getProjectsSortedByCommute(Long freelanceId, TravelMode travelMode) {
-        Freelance freelance = freelanceRepository.findById(freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Freelance not found: " + freelanceId));
-        String origin = address(freelance.getAddress(), freelance.getCity());
-        List<Project> projects = projectRepository.findByFreelanceId(freelanceId);
-        Map<String, Trip> byDestination = origin.isBlank() ? Map.of() : lookUp(origin, projects.stream()
-            .map(CommuteService::destination).filter(destination -> !destination.isBlank()).toList(), travelMode);
+    /** Google's Distance Matrix given 5 seconds to answer the connection and 15 to send its trips: never a request held. */
+    private static RestTemplate timedRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(15));
+        return new RestTemplate(factory);
+    }
 
-        Integer maximum = maximumMinutes(freelanceId, travelMode);
+    /** An opportunity as its commute reads it, taken from the database before Google is asked. */
+    private record Stop(Long projectId, ProjectDto dto, String destination, int days) {
+    }
+
+    /** Every opportunity with its commute, the cheapest first; Google asked outside the transaction that reads them. */
+    public List<ProjectCommuteDto> getProjectsSortedByCommute(Long freelanceId, TravelMode travelMode) {
+        record Read(String origin, List<Stop> stops, Integer maximum) {
+        }
+        Read read = transactions.read(() -> {
+            Freelance freelance = freelanceRepository.findById(freelanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Freelance not found: " + freelanceId));
+            List<Stop> stops = projectRepository.findByFreelanceId(freelanceId).stream().map(this::stop).toList();
+            return new Read(address(freelance.getAddress(), freelance.getCity()), stops, maximumMinutes(freelanceId, travelMode));
+        });
+        Map<String, Trip> byDestination = read.origin().isBlank() ? Map.of() : lookUp(read.origin(), read.stops().stream()
+            .map(Stop::destination).filter(destination -> !destination.isBlank()).toList(), travelMode);
         List<ProjectCommuteDto> results = new ArrayList<>();
-        for (Project project : projects) {
-            ProjectDto dto = projectMapper.toDto(project);
-            results.add(ProjectCommuteDto.builder().project(dto)
-                .commute(commuteOf(project, dto, origin, byDestination, travelMode, maximum)).build());
+        for (Stop stop : read.stops()) {
+            results.add(ProjectCommuteDto.builder().project(stop.dto())
+                .commute(commuteOf(stop, read.origin(), byDestination, travelMode, read.maximum())).build());
         }
         // The cheapest commute first, a remote mission costing nothing; those without a time last.
         results.sort(Comparator.comparing(result -> result.getCommute().getMonthlySeconds(), Comparator.nullsLast(Comparator.naturalOrder())));
@@ -149,30 +164,40 @@ public class CommuteService {
     }
 
     /** One opportunity's commute by car, then by public transport (see docs/features.md#commute-time-sorting). */
-    @Transactional(readOnly = true)
     public List<CommuteInfoDto> getProjectCommute(Long projectId) {
-        Project project = projectRepository.findById(projectId)
-            .orElseThrow(() -> new ResourceNotFoundException("Project not found: " + projectId));
-        Freelance freelance = project.getFreelance();
-        String origin = address(freelance.getAddress(), freelance.getCity());
-        String destination = destination(project);
-        ProjectDto dto = projectMapper.toDto(project);
+        record Read(String origin, Stop stop, Map<TravelMode, Integer> maximum, Optional<BigDecimal> kmRate, Optional<BigDecimal> pass) {
+        }
+        Read read = transactions.read(() -> {
+            Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found: " + projectId));
+            Freelance freelance = project.getFreelance();
+            Map<TravelMode, Integer> maximum = new java.util.EnumMap<>(TravelMode.class);
+            for (TravelMode mode : TravelMode.values()) {
+                maximum.put(mode, maximumMinutes(freelance.getId(), mode));
+            }
+            return new Read(address(freelance.getAddress(), freelance.getCity()), stop(project), maximum,
+                freelanceRepository.findKmRate(freelance.getId()), freelanceRepository.findTransitPassMonthly(freelance.getId()));
+        });
         List<CommuteInfoDto> commutes = new ArrayList<>();
         for (TravelMode mode : TravelMode.values()) {
-            Map<String, Trip> byDestination = origin.isBlank() || destination.isBlank() ? Map.of() :
-                lookUp(origin, List.of(destination), mode);
-            CommuteInfoDto commute = commuteOf(project, dto, origin, byDestination, mode, maximumMinutes(freelance.getId(), mode));
-            commute.setDailyCost(dailyCost(commute, mode == TravelMode.DRIVING ? freelanceRepository.findKmRate(freelance.getId()) :
-                freelanceRepository.findTransitPassMonthly(freelance.getId())));
+            Map<String, Trip> byDestination = read.origin().isBlank() || read.stop().destination().isBlank() ? Map.of() :
+                lookUp(read.origin(), List.of(read.stop().destination()), mode);
+            CommuteInfoDto commute = commuteOf(read.stop(), read.origin(), byDestination, mode, read.maximum().get(mode));
+            commute.setDailyCost(dailyCost(commute, mode == TravelMode.DRIVING ? read.kmRate() : read.pass()));
             commutes.add(commute);
         }
         return commutes;
     }
 
-    private static CommuteInfoDto commuteOf(Project project, ProjectDto dto, String origin, Map<String, Trip> byDestination,
-                                            TravelMode travelMode, Integer maximumMinutes) {
-        String destination = destination(project);
-        int days = onSiteDays(project);
+    private Stop stop(Project project) {
+        return new Stop(project.getId(), projectMapper.toDto(project), destination(project), onSiteDays(project));
+    }
+
+    private static CommuteInfoDto commuteOf(Stop stop, String origin, Map<String, Trip> byDestination, TravelMode travelMode,
+                                            Integer maximumMinutes) {
+        String destination = stop.destination();
+        int days = stop.days();
+        ProjectDto dto = stop.dto();
         Trip trip;
         if (origin.isBlank()) {
             trip = Trip.none(CommuteUnavailable.NO_HOME_ADDRESS);
@@ -185,7 +210,7 @@ public class CommuteService {
             trip = Trip.none(CommuteUnavailable.LOOKUP_FAILED);
         }
         return CommuteInfoDto.builder()
-            .projectId(project.getId()).projectRole(dto.getRole()).clientName(dto.getClientName())
+            .projectId(stop.projectId()).projectRole(dto.getRole()).clientName(dto.getClientName())
             .origin(origin).destination(destination).travelMode(travelMode)
             .remote(days == 0).onsiteDaysPerMonth(days)
             .durationInSeconds(trip.seconds()).durationText(trip.durationText())

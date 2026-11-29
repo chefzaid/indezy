@@ -75,7 +75,7 @@ class CommuteServiceTest {
     void setUp() {
         // No API key configured by default: the service must degrade gracefully without calling Google.
         commuteService = new CommuteService(freelanceRepository, projectRepository, projectMapper, restTemplate,
-            Clock.fixed(Instant.parse("2026-10-27T10:00:00Z"), ZoneOffset.UTC), geoLocator);
+            Clock.fixed(Instant.parse("2026-10-27T10:00:00Z"), ZoneOffset.UTC), geoLocator, Transactions.inline());
         freelance = new Freelance();
         freelance.setId(1L);
         freelance.setAddress("10 rue de la Paix");
