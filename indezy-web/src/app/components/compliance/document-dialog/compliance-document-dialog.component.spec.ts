@@ -46,6 +46,16 @@ describe('ComplianceDocumentDialogComponent', () => {
     expect(close).toHaveBeenCalledWith({ file, details: { type: 'URSSAF_VIGILANCE', label: null, issuedOn: '2026-10-01', expiresOn: null } });
   });
 
+  it('opens again with what was written and the file chosen, when they could not be stored', () => {
+    const file = new File(['%PDF'], 'kbis.pdf', { type: 'application/pdf' });
+    const details = { type: 'COMPANY_REGISTRATION' as const, label: null, issuedOn: '2026-10-01', expiresOn: null };
+    const component = create({ written: { file, details } });
+    expect(component.file).toBe(file);
+    expect(component.form.value.issuedOn).toBe('2026-10-01');
+    component.save();
+    expect(close).toHaveBeenCalledWith({ file, details });
+  });
+
   it('asks a name for another document, and an end after the issue', () => {
     const component = create({});
     component.pick(picked(new File(['%PDF'], 'x.jpeg')));

@@ -67,8 +67,9 @@ export class ComplianceComponent implements OnInit {
     });
   }
 
-  add(): void {
-    this.openDocument({}).subscribe(result => {
+  /** Stores a new document; not stored, the dialog opens again with what was written (and the file, unless it was refused). */
+  add(written?: ComplianceDocumentDialogResult): void {
+    this.openDocument({ written }).subscribe(result => {
       if (!result?.file) {
         return;
       }
@@ -77,14 +78,18 @@ export class ComplianceComponent implements OnInit {
           this.documents = this.sorted([...this.documents, document]);
           this.notifications.success('compliance.added');
         },
-        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'compliance.full' :
-          error.status === 400 ? 'compliance.refused' : 'compliance.saveError')
+        error: (error: HttpErrorResponse) => {
+          this.notifications.error(error.status === 409 ? 'compliance.full' : error.status === 400 ? 'compliance.refused' : 'compliance.saveError');
+          if (error.status !== 409) {
+            this.add({ details: result.details, file: error.status === 400 ? null : result.file });
+          }
+        }
       });
     });
   }
 
-  edit(document: ComplianceDocument): void {
-    this.openDocument({ document }).subscribe(result => {
+  edit(document: ComplianceDocument, written?: ComplianceDocumentDialogResult): void {
+    this.openDocument({ document, written }).subscribe(result => {
       if (!result) {
         return;
       }
@@ -93,7 +98,10 @@ export class ComplianceComponent implements OnInit {
           this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
           this.notifications.success('compliance.saved');
         },
-        error: () => this.notifications.error('compliance.saveError')
+        error: () => {
+          this.notifications.error('compliance.saveError');
+          this.edit(document, result);
+        }
       });
     });
   }

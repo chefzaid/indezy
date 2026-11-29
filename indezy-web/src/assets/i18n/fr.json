@@ -3721,6 +3721,7 @@
     "issuedOn": "Délivré le",
     "expiresOn": "Expire le",
     "file": "Fichier PDF, PNG ou JPEG, 50 Mo au plus",
+    "chosenFile": "Choisi : {{name}}",
     "validityHint": "Vide : {{months}} mois après la délivrance",
     "labelRequired": "Nommez ce document.",
     "expiresBeforeIssue": "Il ne peut pas expirer avant d'être délivré.",

@@ -14,6 +14,8 @@ import {
 export interface ComplianceDocumentDialogData {
   /** The document to change; none to store a new one, which needs its file. */
   document?: ComplianceDocument;
+  /** What was written, and the file chosen, when it could not be stored: the dialog opens with them again. */
+  written?: ComplianceDocumentDialogResult;
 }
 
 export interface ComplianceDocumentDialogResult {
@@ -37,14 +39,14 @@ export class ComplianceDocumentDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<ComplianceDocumentDialogComponent, ComplianceDocumentDialogResult>);
   readonly types = COMPLIANCE_DOCUMENT_TYPES;
 
-  file: File | null = null;
+  file: File | null = this.data.written?.file ?? null;
   fileError: 'required' | 'tooLarge' | 'type' | null = null;
 
   readonly form = inject(FormBuilder).group({
-    type: [this.data.document?.type ?? 'URSSAF_VIGILANCE' as ComplianceDocumentType, Validators.required],
-    label: [this.data.document?.label ?? '', Validators.maxLength(100)],
-    issuedOn: [this.data.document?.issuedOn ?? ''],
-    expiresOn: [this.data.document?.expiresOn ?? '']
+    type: [(this.data.written?.details ?? this.data.document)?.type ?? 'URSSAF_VIGILANCE' as ComplianceDocumentType, Validators.required],
+    label: [(this.data.written?.details ?? this.data.document)?.label ?? '', Validators.maxLength(100)],
+    issuedOn: [(this.data.written?.details ?? this.data.document)?.issuedOn ?? ''],
+    expiresOn: [(this.data.written?.details ?? this.data.document)?.expiresOn ?? '']
   }, { validators: control => this.check(control) });
 
   /** Months the server counts from the issue date when no end is given, for the hint. */

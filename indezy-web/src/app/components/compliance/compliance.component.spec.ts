@@ -85,10 +85,23 @@ describe('ComplianceComponent', () => {
     expect(component.documents.map(item => item.id)).toEqual([1, 3, 2]);
     expect(notifications.success).toHaveBeenCalledWith('compliance.added');
 
-    for (const [status, key] of [[409, 'compliance.full'], [400, 'compliance.refused'], [500, 'compliance.saveError']] as const) {
+    // Not stored, the dialog opens again (closed the second time) with what was written: without the file when it was refused,
+    // not at all when the vault is full.
+    const reopened: unknown[] = [];
+    for (const [status, key, again] of [[409, 'compliance.full', undefined], [400, 'compliance.refused', { file: null, details }],
+      [500, 'compliance.saveError', { file, details }]] as const) {
+      let opened = 0;
+      reopened.length = 0;
+      dialog.open.and.callFake((_component: unknown, config?: { data?: { written?: unknown } }) => {
+        if (++opened > 1) {
+          reopened.push(config?.data?.written);
+        }
+        return { afterClosed: () => of(opened === 1 ? { file, details } : undefined) } as never;
+      });
       service.upload.and.returnValue(failure(status));
       component.add();
       expect(notifications.error).toHaveBeenCalledWith(key);
+      expect(reopened).toEqual(again ? [again] : []);
     }
     closing(undefined);
     component.add();
@@ -104,8 +117,12 @@ describe('ComplianceComponent', () => {
     expect(service.update).toHaveBeenCalledWith(1, details);
     expect(component.documents[0].label).toBe('Q4');
     service.update.and.returnValue(failure(500));
+    let opened = 0;
+    dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? { file: null, details } : undefined) }) as never);
     component.edit(component.documents[0]);
     expect(notifications.error).toHaveBeenCalledWith('compliance.saveError');
+    expect(opened).toBe(2);
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { written: unknown } }).data.written).toEqual({ file: null, details });
     closing(undefined);
     component.edit(component.documents[0]);
     expect(service.update).toHaveBeenCalledTimes(2);

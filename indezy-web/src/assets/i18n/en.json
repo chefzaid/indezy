@@ -3721,6 +3721,7 @@
     "issuedOn": "Issued on",
     "expiresOn": "Expires on",
     "file": "PDF, PNG or JPEG file, 50 MB at most",
+    "chosenFile": "Chosen: {{name}}",
     "validityHint": "Empty: {{months}} months after the issue date",
     "labelRequired": "Name this document.",
     "expiresBeforeIssue": "It cannot expire before it was issued.",
