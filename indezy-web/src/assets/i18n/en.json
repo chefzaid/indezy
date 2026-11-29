@@ -77,6 +77,7 @@
     "archive": "Archive",
     "profile": "Profile",
     "logout": "Sign out",
+    "skipToContent": "Skip to content",
     "toggleMenu": "Toggle navigation menu",
     "calendar": "Calendar",
     "accountMenu": "{{name}} – account menu",

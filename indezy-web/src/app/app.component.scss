@@ -199,3 +199,26 @@
     padding: 12px;
   }
 }
+
+// Hidden until the keyboard reaches it, first on the page: then shown at the top left, above the toolbar.
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1100;
+  padding: 8px 16px;
+  border-radius: 4px;
+  background: var(--app-surface, #fff);
+  color: var(--app-text, #1a1a1a);
+  font-weight: 600;
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+// The main landmark takes focus from the skip link only: no ring around the whole page.
+#main-content:focus {
+  outline: none;
+}

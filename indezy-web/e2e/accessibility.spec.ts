@@ -79,6 +79,21 @@ for (const { language, theme, phone } of [
   });
 }
 
+test("skips the toolbar and the menu from the keyboard, to the page's one main landmark (WCAG 2.4.1)", async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+  await page.goto('/invoices');
+  await expect(page.locator('main')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  const skip = page.locator('[data-skip-link]');
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveText('Skip to content');
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main#main-content')).toBeFocused();
+  await expect(page).toHaveURL(/\/invoices$/);
+});
+
 test('meets WCAG 2.1 AA on the sign-in page', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('button', { name: /Sign in|Se connecter/ }).first()).toBeVisible();

@@ -26,7 +26,7 @@
     </nav>
   </aside>
 
-  <main class="main">
+  <div class="main">
   <app-page-header icon="notifications" [title]="'network.notices.title' | translate" [subtitle]="'network.notices.subtitle' | translate">
   </app-page-header>
   @if (anyUnread) {
@@ -123,7 +123,7 @@
       </ul>
     </section>
   }
-  </main>
+  </div>
 
   <aside class="right">
     <app-network-side></app-network-side>

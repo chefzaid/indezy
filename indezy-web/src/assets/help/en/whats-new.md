@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Skip to content
+
+Signed in, the first press of `Tab` now shows **Skip to content**: `Enter` takes the keyboard straight to the page, past the toolbar and the menu, and screen readers find each page's main content as its one main landmark. See [Keyboard shortcuts](/help/shortcuts).
+
 ### Each page named in its browser tab
 
 Each page of Indezy now names itself in the browser tab, its history and for screen readers, in your language: **Invoices – Indezy**, **Calendar – Indezy**, an opportunity's page after its role and client. Several tabs open are easier to tell apart. See [Keyboard shortcuts](/help/shortcuts).

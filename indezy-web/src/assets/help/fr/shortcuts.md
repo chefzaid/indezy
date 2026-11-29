@@ -1,5 +1,9 @@
 Indezy se pilote entièrement au clavier. Quelques raccourcis vous font gagner du temps au quotidien : création d'opportunité, recherche, changement d'étape et tri du fil d'offres.
 
+## Aller au contenu
+
+Connecté, appuyez une fois sur `Tab` : **Aller au contenu** apparaît en haut à gauche. Appuyez sur `Entrée` pour aller directement à la page, sans passer par la barre d'outils ni le menu.
+
 ## Afficher l'aide des raccourcis
 
 Appuyez sur `Alt + Maj + H`, ou ouvrez le menu de votre compte (votre nom, en haut à droite) puis **Raccourcis clavier**.

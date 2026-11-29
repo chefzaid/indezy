@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Aller au contenu
+
+Connecté, le premier appui sur `Tab` affiche désormais **Aller au contenu** : `Entrée` mène le clavier directement à la page, sans passer par la barre d'outils ni le menu, et les lecteurs d'écran trouvent le contenu de chaque page comme son unique zone principale. Voir [Raccourcis clavier](/help/shortcuts).
+
 ### Chaque page nommée dans son onglet
 
 Chaque page d'Indezy se nomme désormais dans l'onglet du navigateur, son historique et pour les lecteurs d'écran, dans votre langue : **Factures – Indezy**, **Calendrier – Indezy**, la page d'une opportunité d'après son poste et son client. Plusieurs onglets ouverts se distinguent mieux. Voir [Raccourcis clavier](/help/shortcuts).

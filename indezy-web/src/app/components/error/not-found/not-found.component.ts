@@ -10,7 +10,7 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
     selector: 'app-not-found',
     imports: [MatButtonModule, MatCardModule, MatIconModule, RouterModule, TranslateModule, LogoComponent],
     template: `
-    <main class="not-found-container">
+    <div class="not-found-container">
       <div class="error-container">
         <mat-card class="error-card">
           <mat-card-content>
@@ -35,7 +35,7 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
           </mat-card-content>
         </mat-card>
       </div>
-    </main>
+    </div>
   `,
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./not-found.component.scss']

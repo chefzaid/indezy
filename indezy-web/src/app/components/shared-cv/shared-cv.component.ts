@@ -20,7 +20,7 @@ import { saveBlob } from '../../shared/utils/download-file';
   selector: 'app-shared-cv',
   imports: [DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent],
   template: `
-    <main class="shared-page">
+    <div class="shared-page">
       <app-public-page-header></app-public-page-header>
       <mat-card class="shared-card">
         <mat-card-content>
@@ -49,7 +49,7 @@ import { saveBlob } from '../../shared/utils/download-file';
           }
         </mat-card-content>
       </mat-card>
-    </main>
+    </div>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1 0 auto; }

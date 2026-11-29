@@ -12,7 +12,7 @@
     }
   </nav>
 
-  <main class="content">
+  <div class="content">
     @if (article; as current) {
       <article class="card" [attr.data-help-read]="current.slug">
         <header>
@@ -49,7 +49,7 @@
         <a routerLink="/help">{{ 'help.title' | translate }}</a>
       </section>
     }
-  </main>
+  </div>
 
   @if (headings.length > 1) {
     <nav class="toc" [attr.aria-label]="'help.onThisPage' | translate" data-help-toc>

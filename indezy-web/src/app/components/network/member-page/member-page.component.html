@@ -3,7 +3,7 @@
   <aside class="left">
     <app-network-me-card></app-network-me-card>
   </aside>
-  <main class="main">
+  <div class="main">
   @if (loading) {
     <section class="profile card skeleton" aria-hidden="true"><span class="cover"></span><span class="bone avatar"></span></section>
     <span class="cdk-visually-hidden" role="status">{{ 'common.loading' | translate }}</span>
@@ -245,7 +245,7 @@
       </section>
     }
   }
-  </main>
+  </div>
   <aside class="right">
     @if (page && !page.own) {
       <section class="side-card about-member" data-member-about>

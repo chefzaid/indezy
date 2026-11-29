@@ -1,5 +1,7 @@
 <div class="app-container" [class.app-shell]="authService.isAuthenticated() && !onHomePage()">
   @if (authService.isAuthenticated() && !onHomePage()) {
+    <!-- The first stop of the keyboard: straight to the page, past the toolbar and the menu (WCAG 2.4.1). -->
+    <a class="skip-link" href="#main-content" (click)="skipToContent($event)" data-skip-link>{{ 'nav.skipToContent' | translate }}</a>
     <!-- Top Navigation -->
     <mat-toolbar class="app-toolbar">
       <button mat-icon-button (click)="toggleMenu()" class="menu-button" data-menu-toggle
@@ -91,9 +93,10 @@
       <!-- Main Content -->
       <mat-sidenav-content class="app-main-content">
         <div class="app-main-layout">
-          <div class="app-content">
+          <!-- The page's one main landmark, which the skip link focuses. -->
+          <main class="app-content" id="main-content" tabindex="-1">
             <router-outlet></router-outlet>
-          </div>
+          </main>
           <app-site-footer [class.with-messenger]="messengerShown && !onMessagesPage()"></app-site-footer>
         </div>
       </mat-sidenav-content>
@@ -106,9 +109,9 @@
     }
   } @else {
     <div class="public-shell">
-      <div class="public-main">
+      <main class="public-main" id="main-content" tabindex="-1">
         <router-outlet></router-outlet>
-      </div>
+      </main>
       <app-site-footer [contained]="onHomePage()"></app-site-footer>
     </div>
   }

@@ -77,6 +77,7 @@
     "archive": "Archives",
     "profile": "Profil",
     "logout": "Déconnexion",
+    "skipToContent": "Aller au contenu",
     "toggleMenu": "Afficher ou masquer le menu",
     "calendar": "Calendrier",
     "accountMenu": "{{name}} – menu du compte",

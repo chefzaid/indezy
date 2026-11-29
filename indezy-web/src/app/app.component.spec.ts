@@ -87,6 +87,25 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.app-main-layout app-site-footer [data-site-footer]')).not.toBeNull();
   });
+
+  it('gives each shell one main landmark, and the signed-in one a skip link first that focuses it (WCAG 2.4.1)', () => {
+    mockAuthService.isAuthenticated.and.returnValue(false);
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelectorAll('main#main-content').length).toBe(1);
+    expect(element.querySelector('[data-skip-link]')).toBeNull();
+
+    mockAuthService.isAuthenticated.and.returnValue(true);
+    fixture.detectChanges();
+    expect(element.querySelectorAll('main').length).toBe(1);
+    const skip = element.querySelector<HTMLAnchorElement>('[data-skip-link]')!;
+    expect(element.querySelector('a, button')).toBe(skip);
+    document.body.appendChild(element);
+    skip.click();
+    expect(document.activeElement).toBe(element.querySelector('main#main-content'));
+    element.remove();
+  });
 });
 
 describe('AppComponent offer alerts', () => {

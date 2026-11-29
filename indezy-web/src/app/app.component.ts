@@ -185,6 +185,12 @@ export class AppComponent implements OnInit {
   }
 
   /** The burger: folds the side menu to its icons, or unfolds it; on a narrow screen, opens or closes the drawer. */
+  /** Moves the keyboard to the page itself, without changing the address (the router owns the fragment). */
+  skipToContent(event: Event): void {
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
+  }
+
   toggleMenu(): void {
     if (this.isCompactLayout) {
       void this.sidenav?.toggle();

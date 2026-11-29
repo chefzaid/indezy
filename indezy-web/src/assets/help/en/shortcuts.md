@@ -1,5 +1,9 @@
 Indezy works entirely from the keyboard. A few shortcuts save time every day: adding an opportunity, searching, changing a stage and sorting the offer feed.
 
+## Skip to content
+
+Signed in, press `Tab` once: **Skip to content** appears at the top left. Press `Enter` to go straight to the page, past the toolbar and the menu.
+
 ## Show the shortcut help
 
 Press `Alt + Shift + H`, or open your account menu (your name, at the top right) and choose **Keyboard shortcuts**.

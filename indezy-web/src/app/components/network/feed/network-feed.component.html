@@ -75,7 +75,7 @@
     }
   }
 
-  <main class="feed-column">
+  <div class="feed-column">
     @if (!notMember) {
       <div class="tabs" role="tablist" #feedTop [attr.aria-label]="'network.feed.tabs' | translate" data-feed-tabs>
         <button type="button" role="tab" class="tab" [class.active]="tab === 'following'" [attr.aria-selected]="tab === 'following'"
@@ -185,7 +185,7 @@
         }
       }
     }
-  </main>
+  </div>
 
   <aside class="me-area">
     <app-network-me-card></app-network-me-card>
