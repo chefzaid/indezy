@@ -86,8 +86,7 @@ public class CvShareService {
     @Transactional
     public CvShareDtos.PublicShare open(String token) {
         CvShare share = valid(token);
-        share.setOpenCount(share.getOpenCount() + 1);
-        share.setLastOpenedAt(clock.instant());
+        shares.opened(share.getId(), clock.instant());
         CvProfileDtos.Profile profile = profile(share);
         DossierDto dossier = profiles.shapedDossier(share.getUserId(), share.getFreelanceId(), profile.id(), share.getLayout());
         return new CvShareDtos.PublicShare(dossier.name(), dossier.position(), profile.language(), share.getLayout(), share.getExpiresAt());
@@ -97,7 +96,7 @@ public class CvShareService {
     @Transactional
     public ActivityReportService.PdfFile file(String token, DossierFormat format) {
         CvShare share = valid(token);
-        share.setDownloadCount(share.getDownloadCount() + 1);
+        shares.downloaded(share.getId());
         return profiles.file(share.getUserId(), share.getFreelanceId(), profile(share).id(), share.getLayout(), null, format);
     }
 

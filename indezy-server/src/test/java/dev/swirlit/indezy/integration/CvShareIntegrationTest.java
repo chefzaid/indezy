@@ -56,6 +56,24 @@ class CvShareIntegrationTest extends TwoAccountsIntegrationTest {
             .getContentDisposition().getFilename()).endsWith(".docx");
         assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).singleElement()
             .satisfies(share -> assertThat(share).containsEntry("openCount", 1).containsEntry("downloadCount", 2));
+        // Eight viewers opening the link at once: each one shown it, and counted.
+        java.util.concurrent.ExecutorService viewers = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<HttpStatus>> views = new java.util.ArrayList<>();
+            for (int viewer = 0; viewer < 8; viewer++) {
+                views.add(viewers.submit(() -> HttpStatus.valueOf(exchange("/public/cv-shares", HttpMethod.GET, linked(token), String.class)
+                    .getStatusCode().value())));
+            }
+            for (java.util.concurrent.Future<HttpStatus> view : views) {
+                assertThat(view.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(HttpStatus.OK);
+            }
+        } catch (InterruptedException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            throw new AssertionError(e);
+        } finally {
+            viewers.shutdownNow();
+        }
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).singleElement()
+            .satisfies(share -> assertThat(share).containsEntry("openCount", 9));
 
         // A wrong token, another workspace's profile, and a revoked link: not found.
         assertThat(exchange("/public/cv-shares", HttpMethod.GET, linked("nope"), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -65,7 +83,9 @@ class CvShareIntegrationTest extends TwoAccountsIntegrationTest {
             .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         long id = ((Number) ((Map<String, Object>) created.get("share")).get("id")).longValue();
         assertThat(call(bob, HttpMethod.PUT, "/users/cv-shares/" + id + "/revoke", null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(call(alice, HttpMethod.PUT, "/users/cv-shares/" + id + "/revoke", null, Map.class).getBody()).containsEntry("active", false);
+        // Revoking keeps what was counted.
+        assertThat(call(alice, HttpMethod.PUT, "/users/cv-shares/" + id + "/revoke", null, Map.class).getBody()).containsEntry("active", false)
+            .containsEntry("openCount", 9);
         assertThat(exchange("/public/cv-shares", HttpMethod.GET, linked(token), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
         // A profile deleted takes its links with it.

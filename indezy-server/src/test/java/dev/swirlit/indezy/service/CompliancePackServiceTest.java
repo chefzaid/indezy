@@ -28,6 +28,8 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CompliancePackServiceTest {
@@ -99,7 +101,7 @@ class CompliancePackServiceTest {
         assertThat(service.open("token").sharedBy()).isEqualTo("Alice");
         billing.setLegalName("Alice Martin Conseil");
         assertThat(service.open("token").sharedBy()).isEqualTo("Alice Martin Conseil");
-        assertThat(pack.getOpenCount()).isEqualTo(3);
+        verify(packs, times(3)).opened(eq(pack.getId()), any());
 
         when(freelances.findById(7L)).thenReturn(Optional.empty());
         assertThat(service.open("token").sharedBy()).isEmpty();

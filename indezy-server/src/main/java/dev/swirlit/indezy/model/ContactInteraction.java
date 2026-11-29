@@ -85,11 +85,12 @@ public class ContactInteraction extends BaseEntity {
     private Long cvProfileId;
 
     /** When the tracked email was first seen opened. */
-    @Column(name = "email_opened_at")
+    // Counted by ContactInteractionRepository.emailOpened alone: a save of the exchange never writes back an older count.
+    @Column(name = "email_opened_at", updatable = false)
     private Instant emailOpenedAt;
 
     /** How many times the tracked email was seen opened. */
-    @Column(name = "email_opens")
+    @Column(name = "email_opens", updatable = false)
     private Integer emailOpens;
 
     /**

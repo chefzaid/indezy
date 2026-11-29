@@ -76,8 +76,7 @@ public class CompliancePackService {
     @Transactional
     public ComplianceDtos.PublicPack open(String token) {
         CompliancePack pack = valid(token);
-        pack.setOpenCount(pack.getOpenCount() + 1);
-        pack.setLastOpenedAt(clock.instant());
+        packs.opened(pack.getId(), clock.instant());
         List<ComplianceDtos.PublicDocument> shared = documents.findSummaries(pack.getFreelanceId(), pack.getDocumentIds()).stream()
             .map(summary -> new ComplianceDtos.PublicDocument(summary.getId(), summary.getType(), summary.getLabel(), summary.getFileName(),
                 summary.getIssuedOn(), summary.getExpiresOn()))

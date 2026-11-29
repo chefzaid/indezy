@@ -40,10 +40,11 @@ public class CompliancePack extends BaseEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
-    @Column(name = "open_count", nullable = false)
+    // Counted by CompliancePackRepository alone: a save of the link never writes back an older count.
+    @Column(name = "open_count", nullable = false, updatable = false)
     private int openCount;
 
-    @Column(name = "last_opened_at")
+    @Column(name = "last_opened_at", updatable = false)
     private Instant lastOpenedAt;
 
     @ElementCollection(fetch = FetchType.EAGER)

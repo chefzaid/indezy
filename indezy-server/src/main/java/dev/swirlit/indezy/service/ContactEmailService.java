@@ -503,12 +503,8 @@ public class ContactEmailService {
         interactions.findByEmailToken(token).filter(interaction -> interaction.getEmailSentAt() != null)
             .filter(interaction -> !now.isBefore(interaction.getEmailSentAt().plus(SCAN_DELAY)))
             .filter(interaction -> now.isBefore(interaction.getEmailSentAt().plus(TRACKED_FOR)))
-            .ifPresent(interaction -> {
-                interaction.setEmailOpens((interaction.getEmailOpens() == null ? 0 : interaction.getEmailOpens()) + 1);
-                if (interaction.getEmailOpenedAt() == null) {
-                    interaction.setEmailOpenedAt(now);
-                }
-            });
+            // Counted in the database itself: a mail client fetching the image twice at once counts twice, neither failing.
+            .ifPresent(interaction -> interactions.emailOpened(interaction.getId(), now));
     }
 
     /** The contact an objection link names, null for none: whose email it was, and who sent it. */

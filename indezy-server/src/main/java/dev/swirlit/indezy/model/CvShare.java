@@ -49,12 +49,13 @@ public class CvShare extends BaseEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
-    @Column(name = "open_count", nullable = false)
+    // Counted by CvShareRepository alone: a save of the link never writes back an older count.
+    @Column(name = "open_count", nullable = false, updatable = false)
     private int openCount;
 
-    @Column(name = "download_count", nullable = false)
+    @Column(name = "download_count", nullable = false, updatable = false)
     private int downloadCount;
 
-    @Column(name = "last_opened_at")
+    @Column(name = "last_opened_at", updatable = false)
     private Instant lastOpenedAt;
 }
