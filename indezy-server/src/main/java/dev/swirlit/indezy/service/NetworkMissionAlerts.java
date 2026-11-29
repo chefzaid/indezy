@@ -38,9 +38,11 @@ public class NetworkMissionAlerts {
         }
         Set<String> asked = details.stack().stream().map(NetworkPost::fold).collect(Collectors.toSet());
         String city = details.remoteDays() != null && details.remoteDays() >= FULLY_REMOTE ? null : NetworkPost.fold(details.city());
-        List<NetworkMember> told = members.findByActiveTrue().stream()
-            .filter(member -> !member.getUserId().equals(post.getAuthorId()))
-            .filter(member -> network.liveCard(member).filter(card -> matches(card, asked, city)).isPresent())
+        // The members' cards read together, not one by one: the whole network is gone through for each mission passed on.
+        List<NetworkMember> others = members.findByActiveTrue().stream().filter(member -> !member.getUserId().equals(post.getAuthorId())).toList();
+        java.util.Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(others);
+        List<NetworkMember> told = others.stream()
+            .filter(member -> cards.containsKey(member.getUserId()) && matches(cards.get(member.getUserId()), asked, city))
             .limit(TOLD_MAX).toList();
         told.forEach(member -> notices.notify(member.getUserId(), post.getAuthorId(), NetworkNotificationType.MISSION_MATCH, post.getId()));
     }

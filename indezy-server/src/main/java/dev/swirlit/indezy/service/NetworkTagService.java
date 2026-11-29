@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -100,10 +99,11 @@ public class NetworkTagService {
         }
         Set<Long> blocked = new HashSet<>(restrictions.blockedEitherWay(userId));
         blocked.addAll(memberFollows.locked(userId));
-        Map<Long, Optional<NetworkDtos.MemberCard>> authors = new HashMap<>();
-        List<NetworkPost> found = postRepository.taggedSince(tags, since).stream()
-            .filter(post -> !post.getAuthorId().equals(userId) && !blocked.contains(post.getAuthorId()))
-            .filter(post -> authors.computeIfAbsent(post.getAuthorId(), posts::authorCard).isPresent()).toList();
+        List<NetworkPost> tagged = postRepository.taggedSince(tags, since).stream()
+            .filter(post -> !post.getAuthorId().equals(userId) && !blocked.contains(post.getAuthorId())).toList();
+        // The authors' cards read together, for every digest of the week.
+        Map<Long, Optional<NetworkDtos.MemberCard>> authors = posts.authorCards(tagged.stream().map(NetworkPost::getAuthorId).toList());
+        List<NetworkPost> found = tagged.stream().filter(post -> authors.getOrDefault(post.getAuthorId(), Optional.empty()).isPresent()).toList();
         Map<Long, Long> liked = likes.findByPostIdIn(found.stream().map(NetworkPost::getId).toList()).stream()
             .filter(like -> !blocked.contains(like.getUserId()))
             .collect(Collectors.groupingBy(NetworkLike::getPostId, Collectors.counting()));

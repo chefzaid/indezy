@@ -136,5 +136,17 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         members(10, alice, post, community, event, idea, mission);
         paths.forEach(path -> assertThat(statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class)))
             .as(path).isLessThanOrEqualTo(five.get(path) + 2));
+
+        // Passing a mission on goes through every member's card for those it suits: read together, whatever their number.
+        Map<String, Object> cobol = Map.of("text", "Mission Cobol", "kind", "MISSION", "details", Map.of("role", "Dev Cobol", "stack", List.of("Cobol")));
+        Account passer = register("passer" + UUID.randomUUID().toString().substring(0, 6));
+        join(passer);
+        long withFifteen = statementsFor(() -> assertThat(call(passer, HttpMethod.POST, "/network/posts", cobol, Map.class).getStatusCode()
+            .is2xxSuccessful()).isTrue());
+        members(10, alice, post, community, event, idea, mission);
+        // Another text: the same one again is taken for a repeat and tells no one.
+        Map<String, Object> again = Map.of("text", "Mission Cobol à Lyon", "kind", "MISSION", "details", Map.of("role", "Dev Cobol", "stack", List.of("Cobol")));
+        assertThat(statementsFor(() -> assertThat(call(passer, HttpMethod.POST, "/network/posts", again, Map.class).getStatusCode()
+            .is2xxSuccessful()).isTrue())).as("a mission passed on").isLessThanOrEqualTo(withFifteen + 2);
     }
 }
