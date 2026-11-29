@@ -114,7 +114,7 @@ export class OfferService {
   }
 
   sites(): Observable<OfferSiteInfo[]> {
-    return this.http.get<OfferSiteInfo[]>(`${this.API_URL}/sites`);
+    return this.http.get<OfferSiteInfo[]>(`${this.API_URL}/sites`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   skills(prefix: string): Observable<OfferFacet[]> {
@@ -171,7 +171,7 @@ export class OfferService {
   }
 
   regions(): Observable<OfferRegion[]> {
-    return this.http.get<OfferRegion[]>(`${this.API_URL}/regions`);
+    return this.http.get<OfferRegion[]>(`${this.API_URL}/regions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   savedSearches(): Observable<SavedOfferSearch[]> {

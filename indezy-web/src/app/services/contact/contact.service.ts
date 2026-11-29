@@ -77,7 +77,7 @@ export class ContactService {
 
   /** Whether email can go from Indezy, and how many went in the last 24 hours. */
   emailStatus(): Observable<ContactEmailStatus> {
-    return this.http.get<ContactEmailStatus>(`${this.API_URL}/emails/status`);
+    return this.http.get<ContactEmailStatus>(`${this.API_URL}/emails/status`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The contacts of the ESNs the workspace worked with who have an address: whom to tell of an availability. */

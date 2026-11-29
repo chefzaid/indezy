@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { environment } from '../../../environments/environment';
 import { AiService, aiBlobErrorKey, aiErrorKey } from './ai.service';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
 describe('AiService', () => {
   it('reads the status, sets and removes the own key, reads a posting and drafts a message', () => {
@@ -12,7 +13,9 @@ describe('AiService', () => {
     const http = TestBed.inject(HttpTestingController);
     const url = `${environment.apiUrl}/ai`;
     service.status().subscribe();
-    http.expectOne(`${url}/status`).flush({});
+    const status = http.expectOne(`${url}/status`);
+    expect(status.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    status.flush({});
     service.setKey('sk-ant-x', 'claude-haiku-5-5').subscribe();
     const key = http.expectOne(`${url}/key`);
     expect(key.request.method).toBe('PUT');

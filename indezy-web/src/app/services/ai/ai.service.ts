@@ -14,7 +14,7 @@ export class AiService {
   private readonly API_URL = `${environment.apiUrl}/ai`;
 
   status(): Observable<AiStatus> {
-    return this.http.get<AiStatus>(`${this.API_URL}/status`);
+    return this.http.get<AiStatus>(`${this.API_URL}/status`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The offers the daily autopilot run triaged in the last day, worth applying to first, and whether it is on. */

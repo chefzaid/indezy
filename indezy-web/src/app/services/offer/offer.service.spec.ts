@@ -195,13 +195,17 @@ describe('OfferService', () => {
 
   it('lists sites, skills and regions', () => {
     service.sites().subscribe();
-    http.expectOne(`${api}/sites`).flush([]);
+    const sites = http.expectOne(`${api}/sites`);
+    expect(sites.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    sites.flush([]);
     service.skills('ja').subscribe();
     const skills = http.expectOne(req => req.url === `${api}/skills`);
     expect(skills.request.params.get('q')).toBe('ja');
     skills.flush([]);
     service.regions().subscribe();
-    http.expectOne(`${api}/regions`).flush([]);
+    const regions = http.expectOne(`${api}/regions`);
+    expect(regions.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    regions.flush([]);
   });
 
   it('saves, lists, opens and deletes searches and counts what is new for them', () => {

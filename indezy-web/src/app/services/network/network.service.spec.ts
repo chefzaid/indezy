@@ -22,7 +22,9 @@ describe('NetworkService', () => {
     service.mentions('ca').subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/mentions')).request.params.get('q')).toBe('ca');
     service.suggestTags('ka').subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/network/tags/suggest')).request.params.get('q')).toBe('ka');
+    const tags = http.expectOne(call => call.url.endsWith('/network/tags/suggest'));
+    expect(tags.request.params.get('q')).toBe('ka');
+    expect(tags.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.trendingTags(true).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/tags/trending')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.suggestions(true).subscribe();
@@ -259,7 +261,9 @@ describe('NetworkService', () => {
     service.report('members', 'léa b', 'SPAM', null).subscribe();
     expect(one('POST', '/members/l%C3%A9a%20b/report').request.body).toEqual({ reason: 'SPAM', details: null });
     service.checkConfidentiality('Chez Acme').subscribe();
-    expect(one('POST', '/confidentiality').request.body).toEqual({ text: 'Chez Acme' });
+    const check = one('POST', '/confidentiality');
+    expect(check.request.body).toEqual({ text: 'Chez Acme' });
+    expect(check.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.setEsnSuggestions(true).subscribe();
     expect(one('PUT', '/membership/esn-suggestions').request.params.get('on')).toBe('true');
     service.setContactSuggestions(false).subscribe();

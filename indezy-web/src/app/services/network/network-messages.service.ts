@@ -84,7 +84,7 @@ export class NetworkMessagesService {
 
   /** Tells the conversation's other members the reader is typing. */
   typing(id: number): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/conversations/${id}/typing`, null);
+    return this.http.post<void>(`${this.API_URL}/conversations/${id}/typing`, null, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Whether the member shows and sees read receipts and who is typing. */

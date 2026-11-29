@@ -213,7 +213,7 @@ export class NetworkService {
 
   /** The tags in use starting with what was typed, the most used first. */
   suggestTags(typed: string): Observable<string[]> {
-    return this.http.get<string[]>(`${this.API_URL}/tags/suggest`, { params: { q: typed } });
+    return this.http.get<string[]>(`${this.API_URL}/tags/suggest`, { params: { q: typed }, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The missions members pass on, from every member the reader can read but themselves, the newest first. */
@@ -456,8 +456,9 @@ export class NetworkService {
   }
 
   /** The workspace's client, ESN and contact names found in a text before it goes out. */
+  /** What the text names of the workspace's confidential data, before it goes out; a failure is not told, the text going as it is. */
   checkConfidentiality(text: string): Observable<ConfidentialMatch[]> {
-    return this.http.post<ConfidentialMatch[]>(`${this.API_URL}/confidentiality`, { text });
+    return this.http.post<ConfidentialMatch[]>(`${this.API_URL}/confidentiality`, { text }, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Suggests members who went through the same ESNs, or no longer; only between members who both allow it. */

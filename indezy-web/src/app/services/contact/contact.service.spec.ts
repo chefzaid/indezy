@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from '../auth/auth.service';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ContactService } from './contact.service';
 
 describe('ContactService', () => {
@@ -23,7 +24,9 @@ describe('ContactService', () => {
     const service = TestBed.inject(ContactService);
     const http = TestBed.inject(HttpTestingController);
     service.emailStatus().subscribe();
-    http.expectOne(call => call.url.endsWith('/contacts/emails/status')).flush({});
+    const status = http.expectOne(call => call.url.endsWith('/contacts/emails/status'));
+    expect(status.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    status.flush({});
     service.availabilityRecipients().subscribe();
     http.expectOne(call => call.url.endsWith('/contacts/emails/availability-recipients')).flush([]);
 

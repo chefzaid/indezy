@@ -94,7 +94,9 @@ describe('NetworkMessagesService', () => {
     service.search('Kafka').subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/conversations/search')).request.params.get('q')).toBe('Kafka');
     service.typing(4).subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/network/conversations/4/typing')).request.method).toBe('POST');
+    const typing = http.expectOne(call => call.url.endsWith('/network/conversations/4/typing'));
+    expect(typing.request.method).toBe('POST');
+    expect(typing.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.pdf(4, 'EN').subscribe();
     const pdf = http.expectOne(call => call.url.endsWith('/network/conversations/4/pdf'));
     expect(pdf.request.params.get('language')).toBe('EN');
