@@ -33,7 +33,7 @@ class ProfileCvServiceTest {
 
     private final ProfileCvRepository cvs = mock(ProfileCvRepository.class);
     private final MalwareScanner scanner = mock(MalwareScanner.class);
-    private final ProfileCvService service = new ProfileCvService(cvs, scanner);
+    private final ProfileCvService service = new ProfileCvService(cvs, scanner, Transactions.inline());
 
     @BeforeEach
     void setUp() {

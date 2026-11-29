@@ -29,8 +29,9 @@ public class DocumentLetterheadService {
     private final FreelanceRepository freelances;
     private final DocumentLetterheadRepository letterheads;
     private final MalwareScanner scanner;
+    private final Transactions transactions;
 
-    @Transactional
+    /** Checks and scans the letterhead outside any transaction, then keeps it. */
     public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > DocumentLetterhead.MAX_BYTES) {
             throw new IllegalArgumentException("A letterhead holds 5 MB at most");
@@ -40,20 +41,22 @@ public class DocumentLetterheadService {
             log.warn("Workspace {} uploaded a letterhead holding {}: refused", freelanceId, signature);
             throw new IllegalArgumentException(MalwareScanner.refusal(signature));
         });
-        Freelance freelance = freelance(freelanceId);
-        DocumentLetterhead letterhead = new DocumentLetterhead();
-        letterhead.setFreelanceId(freelanceId);
         String name = originalName == null || originalName.isBlank() ? "papier-en-tete.pdf" :
             originalName.replace('\\', '/').substring(originalName.replace('\\', '/').lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"]", "");
-        letterhead.setFileName(name.isBlank() ? "papier-en-tete.pdf" : name.length() > 200 ? name.substring(name.length() - 200) : name);
-        letterhead.setPages(pages);
-        letterhead.setContent(bytes);
-        DocumentLetterhead saved = letterheads.save(letterhead);
-        BillingIdentity billing = Objects.requireNonNullElseGet(freelance.getBilling(), BillingIdentity::new);
-        billing.setLetterheadId(saved.getId());
-        freelance.setBilling(billing);
-        log.info("Workspace {} set letterhead {} ({} pages)", freelanceId, saved.getId(), pages);
-        return BillingIdentityService.toDto(freelance);
+        return transactions.write(() -> {
+            Freelance freelance = freelance(freelanceId);
+            DocumentLetterhead letterhead = new DocumentLetterhead();
+            letterhead.setFreelanceId(freelanceId);
+            letterhead.setFileName(name.isBlank() ? "papier-en-tete.pdf" : name.length() > 200 ? name.substring(name.length() - 200) : name);
+            letterhead.setPages(pages);
+            letterhead.setContent(bytes);
+            DocumentLetterhead saved = letterheads.save(letterhead);
+            BillingIdentity billing = Objects.requireNonNullElseGet(freelance.getBilling(), BillingIdentity::new);
+            billing.setLetterheadId(saved.getId());
+            freelance.setBilling(billing);
+            log.info("Workspace {} set letterhead {} ({} pages)", freelanceId, saved.getId(), pages);
+            return BillingIdentityService.toDto(freelance);
+        });
     }
 
     /** Stops drawing the letterhead under the documents to come; those issued with it keep it. */

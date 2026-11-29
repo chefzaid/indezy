@@ -60,6 +60,7 @@ public class NetworkFileService {
     private final NetworkConfidentialityService confidentiality;
     private final MalwareScanner scanner;
     private final Clock clock;
+    private final Transactions transactions;
 
     /** A file as served: its name, type, bytes, whether the browser shows it, and how long it may keep it. */
     public record Served(String name, String contentType, byte[] content, boolean inline, long maxAgeSeconds) {
@@ -74,13 +75,18 @@ public class NetworkFileService {
         }
     }
 
-    /** Uploads an image or a document, refused (400) with the reason, or (409) beyond 60 a day. */
-    @Transactional
+    /**
+     * Uploads an image or a document, refused (400) with the reason, or (409) beyond 60 a day. The file is drawn, scanned and
+     * read outside any transaction, so that a large one holds no connection meanwhile.
+     */
     public NetworkFileDtos.Uploaded upload(Long userId, MultipartFile upload) {
-        network.requireMember(userId);
-        if (files.countByOwnerIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_UPLOADS) {
-            throw new InvalidStateException("60 files a day at most: try again tomorrow");
-        }
+        transactions.read(() -> {
+            network.requireMember(userId);
+            if (files.countByOwnerIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_UPLOADS) {
+                throw new InvalidStateException("60 files a day at most: try again tomorrow");
+            }
+            return null;
+        });
         if (upload.isEmpty() || upload.getSize() > NetworkFile.MAX_BYTES) {
             throw new IllegalArgumentException("A file holds 50 MB at most");
         }
@@ -123,9 +129,11 @@ public class NetworkFileService {
         }
         file.setHasPreview(content.getPreview() != null);
         file.setSizeBytes(content.getContent().length);
-        files.save(file);
-        content.setFileId(file.getId());
-        contents.save(content);
+        transactions.run(() -> {
+            files.save(file);
+            content.setFileId(file.getId());
+            contents.save(content);
+        });
         log.info("Member {} uploaded network file {} ({}, {} bytes)", userId, file.getId(), file.getKind(), file.getSizeBytes());
         return new NetworkFileDtos.Uploaded(view(file, clock.instant()), found);
     }

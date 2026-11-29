@@ -29,9 +29,10 @@ public class ProfileCvService {
 
     private final ProfileCvRepository cvs;
     private final MalwareScanner scanner;
+    private final Transactions transactions;
 
+    /** Reads and scans the CV outside any transaction, then keeps it in place of the former one. */
     @dev.swirlit.indezy.config.RetriedOnRace
-    @Transactional
     public ProfileCvDto keep(Long freelanceId, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > ProfileCv.MAX_BYTES) {
             throw new FieldRejectedException("file", "A CV of 10 MB at most");
@@ -56,15 +57,18 @@ public class ProfileCvService {
             log.warn("Workspace {} kept a CV holding {}: refused", freelanceId, signature);
             throw new FieldRejectedException("file", MalwareScanner.refusal(signature));
         });
-        ProfileCv cv = cvs.findByFreelanceId(freelanceId).orElseGet(ProfileCv::new);
-        cv.setFreelanceId(freelanceId);
-        cv.setFileName(name.length() > 200 ? name.substring(name.length() - 200) : name);
-        cv.setContentType(type.contentType());
-        cv.setSizeBytes(bytes.length);
-        cv.setContent(bytes);
-        ProfileCv saved = cvs.saveAndFlush(cv);
-        log.info("Workspace {} kept a CV of {} bytes", freelanceId, bytes.length);
-        return dto(saved);
+        String contentType = type.contentType();
+        return transactions.write(() -> {
+            ProfileCv cv = cvs.findByFreelanceId(freelanceId).orElseGet(ProfileCv::new);
+            cv.setFreelanceId(freelanceId);
+            cv.setFileName(name.length() > 200 ? name.substring(name.length() - 200) : name);
+            cv.setContentType(contentType);
+            cv.setSizeBytes(bytes.length);
+            cv.setContent(bytes);
+            ProfileCv saved = cvs.saveAndFlush(cv);
+            log.info("Workspace {} kept a CV of {} bytes", freelanceId, bytes.length);
+            return dto(saved);
+        });
     }
 
     @Transactional(readOnly = true)

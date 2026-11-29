@@ -59,6 +59,7 @@ public class SupportService {
     private final ResendMailer mailer;
     private final SupportAnswerEmailComposer composer;
     private final Clock clock;
+    private final Transactions transactions;
 
     @Transactional
     public SupportDtos.Request create(Long userId, SupportDtos.NewRequest request) {
@@ -100,19 +101,14 @@ public class SupportService {
 
     /**
      * Adds a screenshot or a PDF to the member's request just sent: an image drawn anew, a PDF checked for malware;
-     * anything else, one over {@value SupportAttachment#MAX_BYTES} bytes or beyond the request's limit is refused.
+     * anything else, one over {@value SupportAttachment#MAX_BYTES} bytes or beyond the request's limit is refused. The file is
+     * drawn or scanned outside any transaction.
      */
-    @Transactional
     public SupportDtos.Attachment attach(Long userId, Long requestId, String originalName, byte[] bytes) {
-        SupportRequest request = requests.findById(requestId).filter(found -> found.getUserId().equals(userId))
-            .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
-        if (request.getStatus() != SupportRequest.Status.OPEN ||
-            request.getCreatedAt().isBefore(LocalDateTime.now(clock).minus(ATTACH_WITHIN))) {
-            throw new InvalidStateException("Files go with a request when it is sent: send a new request to add more");
-        }
-        if (attachments.countByRequestId(requestId) >= SupportAttachment.PER_REQUEST) {
-            throw new InvalidStateException("Up to " + SupportAttachment.PER_REQUEST + " files go with a request");
-        }
+        transactions.read(() -> {
+            open(userId, requestId);
+            return null;
+        });
         if (bytes.length == 0 || bytes.length > SupportAttachment.MAX_BYTES) {
             throw new IllegalArgumentException("A file holds 5 MB at most");
         }
@@ -143,9 +139,26 @@ public class SupportService {
             attachment.setContent(bytes);
         }
         attachment.setSizeBytes(attachment.getContent().length);
-        SupportAttachment saved = attachments.save(attachment);
+        SupportAttachment saved = transactions.write(() -> {
+            // Checked again: the request may have been closed, or filled by another upload, meanwhile.
+            open(userId, requestId);
+            return attachments.save(attachment);
+        });
         log.info("Account {} added file {} to support request {}", userId, saved.getId(), requestId);
         return new SupportDtos.Attachment(saved.getId(), requestId, saved.getFileName(), saved.getContentType(), saved.getSizeBytes());
+    }
+
+    /** Refuses a file for a request not the member's, no longer open to files, or holding its share already. */
+    private void open(Long userId, Long requestId) {
+        SupportRequest request = requests.findById(requestId).filter(found -> found.getUserId().equals(userId))
+            .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        if (request.getStatus() != SupportRequest.Status.OPEN ||
+            request.getCreatedAt().isBefore(LocalDateTime.now(clock).minus(ATTACH_WITHIN))) {
+            throw new InvalidStateException("Files go with a request when it is sent: send a new request to add more");
+        }
+        if (attachments.countByRequestId(requestId) >= SupportAttachment.PER_REQUEST) {
+            throw new InvalidStateException("Up to " + SupportAttachment.PER_REQUEST + " files go with a request");
+        }
     }
 
     /** A request's file, for its author or an administrator; anyone else finds none. */

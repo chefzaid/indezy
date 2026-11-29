@@ -37,7 +37,7 @@ class DocumentTermsServiceTest {
     private final FreelanceRepository freelances = mock(FreelanceRepository.class);
     private final DocumentTermsFileRepository files = mock(DocumentTermsFileRepository.class);
     private final MalwareScanner scanner = mock(MalwareScanner.class);
-    private final DocumentTermsService service = new DocumentTermsService(freelances, files, scanner);
+    private final DocumentTermsService service = new DocumentTermsService(freelances, files, scanner, Transactions.inline());
     private final Freelance freelance = new Freelance();
 
     @BeforeEach

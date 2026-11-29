@@ -33,8 +33,9 @@ public class DocumentTermsService {
     private final FreelanceRepository freelances;
     private final DocumentTermsFileRepository files;
     private final MalwareScanner scanner;
+    private final Transactions transactions;
 
-    @Transactional
+    /** Checks and scans the terms outside any transaction, then keeps them. */
     public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > DocumentTermsFile.MAX_BYTES) {
             throw new IllegalArgumentException("Terms and conditions hold 5 MB at most");
@@ -62,18 +63,21 @@ public class DocumentTermsService {
         if (pages == 0 || pages > DocumentTermsFile.MAX_PAGES) {
             throw new IllegalArgumentException("Terms and conditions run " + DocumentTermsFile.MAX_PAGES + " pages at most");
         }
-        Freelance freelance = freelance(freelanceId);
-        DocumentTermsFile file = new DocumentTermsFile();
-        file.setFreelanceId(freelanceId);
-        file.setFileName(name.isBlank() ? "cgv.pdf" : name.length() > 200 ? name.substring(name.length() - 200) : name);
-        file.setPages(pages);
-        file.setContent(bytes);
-        DocumentTermsFile saved = files.save(file);
-        BillingIdentity billing = Objects.requireNonNullElseGet(freelance.getBilling(), BillingIdentity::new);
-        billing.setQuoteTermsFileId(saved.getId());
-        freelance.setBilling(billing);
-        log.info("Workspace {} set terms file {} ({} pages)", freelanceId, saved.getId(), pages);
-        return BillingIdentityService.toDto(freelance);
+        int counted = pages;
+        return transactions.write(() -> {
+            Freelance freelance = freelance(freelanceId);
+            DocumentTermsFile file = new DocumentTermsFile();
+            file.setFreelanceId(freelanceId);
+            file.setFileName(name.isBlank() ? "cgv.pdf" : name.length() > 200 ? name.substring(name.length() - 200) : name);
+            file.setPages(counted);
+            file.setContent(bytes);
+            DocumentTermsFile saved = files.save(file);
+            BillingIdentity billing = Objects.requireNonNullElseGet(freelance.getBilling(), BillingIdentity::new);
+            billing.setQuoteTermsFileId(saved.getId());
+            freelance.setBilling(billing);
+            log.info("Workspace {} set terms file {} ({} pages)", freelanceId, saved.getId(), counted);
+            return BillingIdentityService.toDto(freelance);
+        });
     }
 
     /** Stops appending the file to the quotes to come; those sent with it keep it. */

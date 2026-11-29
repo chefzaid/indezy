@@ -29,9 +29,10 @@ public class DocumentTemplateService {
 
     private final DocumentTemplateRepository templates;
     private final MalwareScanner scanner;
+    private final Transactions transactions;
 
+    /** Reads and scans the template outside any transaction, then keeps it in place of the kind's former one. */
     @RetriedOnRace
-    @Transactional
     public DocumentTemplateDto upload(Long freelanceId, DocumentTemplateKind kind, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > DocumentTemplate.MAX_BYTES) {
             throw new FieldRejectedException("file", "A template holds 5 MB at most");
@@ -46,15 +47,17 @@ public class DocumentTemplateService {
             log.warn("Workspace {} uploaded a template holding {}: refused", freelanceId, signature);
             throw new FieldRejectedException("file", MalwareScanner.refusal(signature));
         });
-        DocumentTemplate template = templates.findByFreelanceIdAndKind(freelanceId, kind).orElseGet(DocumentTemplate::new);
-        template.setFreelanceId(freelanceId);
-        template.setKind(kind);
-        template.setFileName(fileName(originalName));
-        template.setContent(bytes);
-        DocumentTemplate saved = templates.saveAndFlush(template);
-        log.info("Workspace {} set its {} template ({} placeholders, {} unknown)", freelanceId, kind, analysis.found().size(),
-            analysis.unknown().size());
-        return dto(saved, analysis);
+        return transactions.write(() -> {
+            DocumentTemplate template = templates.findByFreelanceIdAndKind(freelanceId, kind).orElseGet(DocumentTemplate::new);
+            template.setFreelanceId(freelanceId);
+            template.setKind(kind);
+            template.setFileName(fileName(originalName));
+            template.setContent(bytes);
+            DocumentTemplate saved = templates.saveAndFlush(template);
+            log.info("Workspace {} set its {} template ({} placeholders, {} unknown)", freelanceId, kind, analysis.found().size(),
+                analysis.unknown().size());
+            return dto(saved, analysis);
+        });
     }
 
     @Transactional(readOnly = true)
