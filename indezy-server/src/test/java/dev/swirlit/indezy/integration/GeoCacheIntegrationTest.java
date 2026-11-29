@@ -89,4 +89,19 @@ class GeoCacheIntegrationTest {
         assertThat(ASKED.get() - before).as("asked once each, then read from the cache").isEqualTo(2);
         assertThat(places.count()).isGreaterThanOrEqualTo(2);
     }
+
+    @Test
+    void readsACityFromTheCacheAloneAndLocatesANewOneInTheBackground() throws InterruptedException {
+        String city = "Lyon " + UUID.randomUUID().toString().substring(0, 8);
+        int before = ASKED.get();
+
+        // As the offer feed reads the profile's city: nothing waited for, the city located behind.
+        assertThat(transactions.read(() -> geoLocator.cachedCity(city))).isEmpty();
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (transactions.read(() -> geoLocator.cachedCity(city)).isEmpty() && System.nanoTime() < until) {
+            Thread.sleep(50);
+        }
+        assertThat(transactions.read(() -> geoLocator.cachedCity(city))).hasValueSatisfying(place -> assertThat(place.city()).isEqualTo("Lyon"));
+        assertThat(ASKED.get() - before).as("asked once, in the background").isEqualTo(1);
+    }
 }

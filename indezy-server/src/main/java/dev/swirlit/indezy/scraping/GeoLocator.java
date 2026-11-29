@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -152,6 +153,11 @@ public class GeoLocator {
             }
         });
         return found;
+    }
+
+    /** The commune of this name from the cache alone, as {@link #cachedCities}; looked up in the background when never asked. */
+    public Optional<Place> cachedCity(String city) {
+        return Optional.ofNullable(cachedCities(List.of(city)).get(city));
     }
 
     private void lookUpLater(String city, String key) {

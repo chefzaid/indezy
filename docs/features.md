@@ -1435,7 +1435,9 @@ again for 30 days; a link's quotes or spaces are percent-encoded first, so they 
 read are listed on the [Job boards](#site-health) page; the next ones are planned in
 [TODO.md](../TODO.md#freelance-offer-feed-added-2026-10-19).
 
-A card shows the site, title, publisher, daily rate, place with its distance from the profile's city, the trip there by
+A card shows the site, title, publisher, daily rate, place with its distance from the profile's city (read from the places
+already located, so the feed waits on no geocoding: a city just entered is located in the background and measured from
+the next page), the trip there by
 car and by public transport from off-peak to rush hour (`≈ 18 min – 26 min by car · ≈ 42 min – 48 min by transit`,
 estimated from the straight line as described under [Commute-Time Sorting](#commute-time-sorting), none for a fully
 remote mission), work mode (read from the text when the site gives none), duration, start, seniority, skills, an excerpt

@@ -282,12 +282,15 @@ public class OfferSearchService {
         return new Origin(place.latitude(), place.longitude());
     }
 
-    /** The place of the profile's city, or of the workspace's. */
+    /**
+     * The place of the profile's city, or of the workspace's, as already located: a page measuring distances waits on no
+     * geocoding, nor on its timeouts when the service is down; a city never located is located in the background.
+     */
     Optional<GeoLocator.Place> home(Long freelanceId) {
         return freelances.findProfileCity(freelanceId)
             .filter(city -> !city.isBlank())
             .or(() -> freelances.findById(freelanceId).map(Freelance::getCity).filter(city -> city != null && !city.isBlank()))
-            .flatMap(city -> geoLocator.locate(city, null));
+            .flatMap(geoLocator::cachedCity);
     }
 
     private Set<OfferSite> excludedSites(Long freelanceId) {

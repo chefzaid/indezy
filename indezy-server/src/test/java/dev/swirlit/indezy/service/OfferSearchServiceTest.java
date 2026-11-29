@@ -89,7 +89,7 @@ class OfferSearchServiceTest {
     @Test
     void measuresNearAndReachableByTheProfilesLongestCommute() {
         when(freelances.findProfileCity(3L)).thenReturn(Optional.of("Paris"));
-        when(geoLocator.locate("Paris", null)).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
+        when(geoLocator.cachedCity("Paris")).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
         assertThat(service.profile(3L).nearKm()).isEqualTo(30);
 
         when(freelances.findMaxDriveMinutes(3L)).thenReturn(Optional.of(45));
@@ -113,7 +113,7 @@ class OfferSearchServiceTest {
             .thenReturn(new PageImpl<>(List.of(offer), PageRequest.of(0, 20), 1));
         when(offers.findSkillsOf(List.of(7L))).thenReturn(List.of());
         when(freelances.findProfileCity(3L)).thenReturn(Optional.of("Paris"));
-        when(geoLocator.locate("Paris", null)).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
+        when(geoLocator.cachedCity("Paris")).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
 
         OfferDto dto = service.search(3L, new OfferSearchRequest()).content().get(0);
 
@@ -130,7 +130,7 @@ class OfferSearchServiceTest {
         when(offers.findSkillsOf(List.of(7L))).thenReturn(List.<Object[]>of(new Object[] {7L, "Java"}, new Object[] {7L, "Kafka"}));
         when(states.findStates(3L, List.of(7L))).thenReturn(List.of(new OfferStateDto(7L, true, false, true, 12L)));
         when(freelances.findProfileCity(3L)).thenReturn(Optional.of("Paris"));
-        when(geoLocator.locate("Paris", null)).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
+        when(geoLocator.cachedCity("Paris")).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
 
         OfferPageDto page = service.search(3L, new OfferSearchRequest());
 
@@ -286,7 +286,7 @@ class OfferSearchServiceTest {
         freelance.setCity("Lyon");
         when(freelances.findProfileCity(3L)).thenReturn(Optional.empty());
         when(freelances.findById(3L)).thenReturn(Optional.of(freelance));
-        when(geoLocator.locate("Lyon", null)).thenReturn(Optional.of(new GeoLocator.Place("Lyon", "69", "84", 45.76, 4.83)));
+        when(geoLocator.cachedCity("Lyon")).thenReturn(Optional.of(new GeoLocator.Place("Lyon", "69", "84", 45.76, 4.83)));
 
         assertThat(service.origin(3L)).isPresent();
     }
