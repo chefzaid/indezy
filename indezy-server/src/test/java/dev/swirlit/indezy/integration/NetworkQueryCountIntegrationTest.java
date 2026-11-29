@@ -54,7 +54,7 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     /**
-     * Members who join, follow Alice, view her page, post about Kafka naming her (a post Alice saves) and like her post, write to her, join her
+     * Members who join, follow Alice, view her page, post about Kafka naming her (a post Alice saves), like and comment her post, write to her, join her
      * community and post in it, answer her event, and take the mission she passed on, telling her.
      */
     private void members(int count, String alice, Object post, String community, Object event, Object idea, Object mission) {
@@ -67,6 +67,7 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
                 Map.class).getBody().get("id");
             call(this.alice, HttpMethod.PUT, "/network/posts/" + theirs + "/bookmark", null, Map.class);
             call(member, HttpMethod.PUT, "/network/posts/" + post + "/like", null, Map.class);
+            call(member, HttpMethod.POST, "/network/posts/" + post + "/comments", Map.of("text", "Moi, depuis 2019 " + index), Map.class);
             Object conversation = call(member, HttpMethod.POST, "/network/conversations", Map.of("handle", alice), Map.class).getBody().get("id");
             call(member, HttpMethod.POST, "/network/conversations/" + conversation + "/messages", Map.of("text", "Bonjour Alice"), Map.class);
             call(member, HttpMethod.PUT, "/network/communities/" + community + "/membership", null, Map.class);
@@ -100,7 +101,8 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/network/conversations/requests", "/network/tags/trending", "/network/bookmarks", "/network/mentions",
 "/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers",
             "/network/members/" + alice + "/posts", "/network/notifications", "/network/search/members?q=member", "/network/search/posts?q=kafka",
-            "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views", "/network/posts/" + mission + "/takers");
+            "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views", "/network/posts/" + mission + "/takers",
+            "/network/posts/" + post + "/comments", "/network/posts/" + post + "/likes", "/network/posts/" + post);
         members(5, alice, post, community, event, idea, mission);
         Map<String, Long> five = new LinkedHashMap<>();
         paths.forEach(path -> five.put(path, statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class))));
