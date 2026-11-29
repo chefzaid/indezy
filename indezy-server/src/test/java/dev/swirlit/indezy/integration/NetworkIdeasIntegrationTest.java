@@ -119,4 +119,44 @@ class NetworkIdeasIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(status(admin, HttpMethod.DELETE, "/network/ideas/" + darkId, null)).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(status(alice, HttpMethod.GET, "/network/ideas/" + darkId, null)).isEqualTo(HttpStatus.NOT_FOUND);
     }
+
+    @Test
+    void letsItsAuthorEditAnOpenIdeaAndRefusesWhatTheBoardDoesNotDo() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        join(alice);
+        join(bob);
+        Account admin = chief();
+        join(admin);
+        String word = "zq" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        Object idea = call(alice, HttpMethod.POST, "/network/ideas", Map.of("title", "Relances " + word), Map.class).getBody().get("id");
+        Object other = call(alice, HttpMethod.POST, "/network/ideas", Map.of("title", "Rappels " + word), Map.class).getBody().get("id");
+
+        // Its author edits it while it is open; a member who did not write it does not delete it.
+        assertThat(call(alice, HttpMethod.PUT, "/network/ideas/" + idea, Map.of("title", "Relances automatiques " + word, "description", "  "),
+            Map.class).getBody()).containsEntry("title", "Relances automatiques " + word).containsEntry("description", null);
+        assertThat(status(bob, HttpMethod.DELETE, "/network/ideas/" + idea, null)).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // Answered, it is no longer edited; merging is not a status, and an idea is not merged into itself.
+        call(admin, HttpMethod.PUT, "/network/ideas/" + idea + "/status", Map.of("status", "PLANNED"), Map.class);
+        assertThat(status(alice, HttpMethod.PUT, "/network/ideas/" + idea, Map.of("title", "Autre titre " + word))).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(status(admin, HttpMethod.PUT, "/network/ideas/" + idea + "/status", Map.of("status", "MERGED"))).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(status(admin, HttpMethod.PUT, "/network/ideas/" + idea + "/merge?into=" + idea, null)).isEqualTo(HttpStatus.CONFLICT);
+
+        // Once merged, an idea is answered through the one it went into, and neither is merged again.
+        assertThat(status(admin, HttpMethod.PUT, "/network/ideas/" + other + "/merge?into=" + idea, null)).isEqualTo(HttpStatus.OK);
+        assertThat(status(admin, HttpMethod.PUT, "/network/ideas/" + other + "/status", Map.of("status", "DONE"))).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(status(admin, HttpMethod.PUT, "/network/ideas/" + other + "/merge?into=" + idea, null)).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void aMemberProposesFiveIdeasADayAtMost() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        join(alice);
+        String word = "zq" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        for (int index = 0; index < 5; index++) {
+            assertThat(status(alice, HttpMethod.POST, "/network/ideas", Map.of("title", "Idée numéro " + index + " " + word)))
+                .isEqualTo(HttpStatus.CREATED);
+        }
+        assertThat(status(alice, HttpMethod.POST, "/network/ideas", Map.of("title", "Une de trop " + word))).isEqualTo(HttpStatus.CONFLICT);
+    }
 }
