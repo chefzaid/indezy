@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Each page named in its browser tab
+
+Each page of Indezy now names itself in the browser tab, its history and for screen readers, in your language: **Invoices – Indezy**, **Calendar – Indezy**. Several tabs open are easier to tell apart. See [Keyboard shortcuts](/help/shortcuts).
+
 ### Contributions estimated in January too
 
 From January, until the new year's contribution rates are added to Indezy, **URSSAF declarations** estimates the new year at the previous year's official rates and says so, instead of showing no estimate. See [Invoices and quotes](/help/invoices-quotes).

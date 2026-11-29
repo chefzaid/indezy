@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Chaque page nommée dans son onglet
+
+Chaque page d'Indezy se nomme désormais dans l'onglet du navigateur, son historique et pour les lecteurs d'écran, dans votre langue : **Factures – Indezy**, **Calendrier – Indezy**. Plusieurs onglets ouverts se distinguent mieux. Voir [Raccourcis clavier](/help/shortcuts).
+
 ### Des cotisations estimées dès janvier
 
 Dès janvier, tant que les taux de cotisations de la nouvelle année ne sont pas dans Indezy, **Déclarations URSSAF** estime la nouvelle année aux taux officiels de l'année précédente et l'indique, au lieu de n'afficher aucune estimation. Voir [Factures et devis](/help/invoices-quotes).

@@ -31,13 +31,15 @@ const text = {
 
 test('presents the public authentication routes', async ({ page }) => {
   await page.goto('/login');
-  await expect(page).toHaveTitle(/Indezy/);
+  // Each page is named in the browser tab, in the app's language (French by default).
+  await expect(page).toHaveTitle('Se connecter – Indezy');
   await expect(page.locator('form.login-form')).toBeVisible();
   await expect(page.locator('input[autocomplete="email"]')).toBeVisible();
   await expect(page.locator('a[href="/register"]')).toBeVisible();
 
   await page.locator('a[href="/register"]').click();
   await expect(page).toHaveURL(/\/register$/);
+  await expect(page).toHaveTitle('Créer un compte – Indezy');
   await expect(page.locator('form.register-form')).toBeVisible();
   await expect(page.locator('input[autocomplete="given-name"]')).toBeVisible();
 });

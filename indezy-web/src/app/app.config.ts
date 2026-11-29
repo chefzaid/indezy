@@ -1,5 +1,5 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
+import { TitleStrategy, provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideTranslateService } from '@ngx-translate/core';
@@ -11,6 +11,7 @@ import { errorInterceptor } from './interceptors/error.interceptor';
 import { AuthService } from './services/auth/auth.service';
 import { provideAppLocale } from './shared/locale/app-locale';
 import { ThemeService } from './shared/theme/theme.service';
+import { TranslatedTitleStrategy } from './shared/services/translated-title.strategy';
 import { environment } from '../environments/environment';
 
 export const appConfig: ApplicationConfig = {
@@ -24,6 +25,8 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withViewTransitions()
     ),
+    // Each page named in the browser tab, in the language chosen.
+    { provide: TitleStrategy, useClass: TranslatedTitleStrategy },
     provideHttpClient(
       withInterceptors([authInterceptor, errorInterceptor])
     ),

@@ -2127,6 +2127,14 @@ members blocked either way, each opening the member's page, the post's or the co
 offers, `O` opens, `S` saves, `H` hides, `A` adds to the pipeline, `D` shows details, `N` opens the note and `X` selects.
 Shortcuts never run in editable fields, menus or dialogs. Every page works from the keyboard alone.
 
+## Page Titles
+
+Each page names itself in the browser tab, its history and for screen readers, in the language chosen and again when it
+changes: **Invoices – Indezy**, **Se connecter – Indezy** (`TranslatedTitleStrategy`, a route's `title` being a
+translation key). A page of a section takes the section's name (an opportunity's page is **Opportunities – Indezy**); a
+page without one, such as a shared CV, shows **Indezy**, never the name of the page before. The home page and a public
+profile name themselves.
+
 ## Offline Use
 
 In production the app installs as a progressive web app and shows, without a connection, what it last loaded of the

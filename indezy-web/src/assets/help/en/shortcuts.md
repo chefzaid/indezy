@@ -67,3 +67,7 @@ In **Prospection activity** (see [Dashboard](/help/dashboard)):
 | `Home` / `End` | First or last day |
 | `Enter` | Keep the day's card open |
 | `Escape` | Close the day's card |
+
+## Pages named in their tab
+
+Each page names itself in the browser tab, its history and for screen readers, in your language: **Invoices – Indezy**, **Calendar – Indezy**. A page of a section takes the section's name.

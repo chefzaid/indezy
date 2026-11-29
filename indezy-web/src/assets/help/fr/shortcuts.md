@@ -67,3 +67,7 @@ Dans **Activité de prospection** (voir [Tableau de bord](/help/dashboard)) :
 | `Début` / `Fin` | Premier ou dernier jour |
 | `Entrée` | Garder la fiche du jour ouverte |
 | `Échap` | Fermer la fiche du jour |
+
+## Des pages nommées dans leur onglet
+
+Chaque page se nomme dans l'onglet du navigateur, son historique et pour les lecteurs d'écran, dans votre langue : **Factures – Indezy**, **Calendrier – Indezy**. Une page d'une rubrique prend le nom de la rubrique.

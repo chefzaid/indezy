@@ -399,6 +399,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/services/connectivity.service',
   'shared/services/dictation.service',
   'shared/services/markdown.service',
+  'shared/services/translated-title.strategy',
   'shared/shortcuts/keyboard-shortcuts.service',
   'shared/shortcuts/shortcut-help.component',
   'shared/theme/theme.service',
