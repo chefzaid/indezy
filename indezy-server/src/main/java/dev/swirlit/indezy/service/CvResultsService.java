@@ -58,7 +58,7 @@ public class CvResultsService {
 
     @Transactional(readOnly = true)
     public List<Result> results(Long freelanceId, int months) {
-        LocalDate since = LocalDate.now(clock).minusMonths(months);
+        LocalDate since = LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)).minusMonths(months);
         List<ContactInteraction> emails = interactions.findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(freelanceId, since);
         if (emails.isEmpty()) {
             return List.of();

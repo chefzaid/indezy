@@ -435,7 +435,7 @@ public class InvoiceService {
             .map(InvoiceService::buyer).orElseGet(InvoiceService::sampleBuyer) : invoice.getBuyer()).orElseGet(InvoiceService::sampleBuyer);
         sample.setLines(latest.map(invoice -> List.copyOf(invoice.getLines())).filter(lines -> !lines.isEmpty())
             .orElse(List.of(new InvoiceLine("Prestation de conseil (exemple)", BigDecimal.valueOf(5), BigDecimal.valueOf(600), BigDecimal.valueOf(20)))));
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = LocalDate.now(clock.withZone(PARIS));
         sample.setNumber(Objects.requireNonNullElse(identity.invoicePrefix(), "F") + today.getYear() + "-0042");
         sample.setIssueDate(today);
         sample.setDueDate(today.plusDays(Objects.requireNonNullElse(identity.paymentTermDays(), 30)));

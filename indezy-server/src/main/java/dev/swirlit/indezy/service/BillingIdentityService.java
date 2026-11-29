@@ -158,7 +158,7 @@ public class BillingIdentityService {
         boolean english = language == DocumentLanguage.EN;
         List<InvoiceLine> lines = List.of(new InvoiceLine(english ? "Consulting (example)" : "Prestation de conseil (exemple)",
             BigDecimal.valueOf(5), BigDecimal.valueOf(600), BigDecimal.valueOf(20)));
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
         if (kind == DocumentTemplateKind.QUOTE) {
             Quote quote = new Quote();
             quote.setLanguage(language);

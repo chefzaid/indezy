@@ -31,7 +31,7 @@ public class ProfileImportController {
         if (file.getSize() > LinkedInProfileImport.MAX_BYTES) {
             throw new IllegalArgumentException("A CV of 10 MB at most");
         }
-        return CvTextReader.read(ProfileImportAiService.text(file.getOriginalFilename(), file.getBytes()), LocalDate.now(clock));
+        return CvTextReader.read(ProfileImportAiService.text(file.getOriginalFilename(), file.getBytes()), today());
     }
 
     @Operation(summary = "Read LinkedIn's data archive or profile PDF into the profile's fields",
@@ -43,6 +43,11 @@ public class ProfileImportController {
         }
         byte[] content = file.getBytes();
         boolean pdf = content.length > 4 && content[0] == '%' && content[1] == 'P' && content[2] == 'D' && content[3] == 'F';
-        return pdf ? LinkedInProfilePdf.read(content, LocalDate.now(clock)) : LinkedInProfileImport.read(content, LocalDate.now(clock));
+        return pdf ? LinkedInProfilePdf.read(content, today()) : LinkedInProfileImport.read(content, today());
+    }
+
+    /** The day in France, which the dates read are compared with. */
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
     }
 }
