@@ -102,6 +102,34 @@ describe('ProfileWebhooksComponent', () => {
     expect(component.creating).toBeFalse();
   });
 
+  it('sends one test and one change at a time per webhook, its buttons off until answered', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const element = fixture.nativeElement as HTMLElement;
+    const pinged = new Subject<WebhookDelivery>();
+    service.ping.and.returnValue(pinged);
+    component.ping(component.list[0]);
+    component.ping(component.list[0]);
+    service.update.and.returnValue(of(webhook(1, { active: false })));
+    component.setActive(component.list[0], false);
+    expect(service.ping).toHaveBeenCalledTimes(1);
+    expect(service.update).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect((element.querySelector('[data-webhook="1"] [data-ping]') as HTMLButtonElement).disabled).toBeTrue();
+    expect((element.querySelector('[data-webhook="1"] [data-toggle-webhook]') as HTMLButtonElement).disabled).toBeTrue();
+
+    pinged.next({ id: 1 } as WebhookDelivery);
+    pinged.complete();
+    expect(component.busy.has(1)).toBeFalse();
+    const updated = new Subject<Webhook>();
+    service.update.and.returnValue(updated);
+    component.setActive(component.list[0], false);
+    component.setActive(component.list[0], false);
+    expect(service.update).toHaveBeenCalledTimes(1);
+    updated.error(new HttpErrorResponse({ status: 500 }));
+    expect(component.busy.has(1)).toBeFalse();
+  });
+
   it('tests, turns off and on, shows the deliveries and deletes a webhook', () => {
     const fixture = create();
     const component = fixture.componentInstance;

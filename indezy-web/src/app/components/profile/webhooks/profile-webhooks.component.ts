@@ -50,6 +50,8 @@ export class ProfileWebhooksComponent implements OnInit {
   noEvent = false;
   /** Whether a webhook is being added. */
   creating = false;
+  /** The webhooks being tested or turned off or on: a second click sends nothing more until the first is answered. */
+  readonly busy = new Set<number>();
 
   get full(): boolean {
     return this.list.length >= ProfileWebhooksComponent.MAX_WEBHOOKS;
@@ -107,14 +109,27 @@ export class ProfileWebhooksComponent implements OnInit {
   }
 
   setActive(webhook: Webhook, active: boolean): void {
-    this.webhooks.update(webhook.id, { url: webhook.url, events: webhook.events, active }).subscribe({
+    if (this.busy.has(webhook.id)) {
+      return;
+    }
+    this.busy.add(webhook.id);
+    this.webhooks.update(webhook.id, { url: webhook.url, events: webhook.events, active }).pipe(
+      finalize(() => this.busy.delete(webhook.id))
+    ).subscribe({
       next: saved => this.list = this.list.map(item => item.id === saved.id ? saved : item),
       error: () => this.notifications.error('profile.webhooks.saveError')
     });
   }
 
+  /** Sends one test: a second click while it is being sent sends no second test. */
   ping(webhook: Webhook): void {
-    this.webhooks.ping(webhook.id).subscribe({
+    if (this.busy.has(webhook.id)) {
+      return;
+    }
+    this.busy.add(webhook.id);
+    this.webhooks.ping(webhook.id).pipe(
+      finalize(() => this.busy.delete(webhook.id))
+    ).subscribe({
       next: () => this.notifications.success('profile.webhooks.pinged'),
       error: () => this.notifications.error('profile.webhooks.saveError')
     });

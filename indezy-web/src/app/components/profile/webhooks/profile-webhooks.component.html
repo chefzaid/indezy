@@ -40,13 +40,14 @@
           }
         </p>
         <div class="form-actions">
-          <button mat-stroked-button type="button" (click)="ping(webhook)" [disabled]="!webhook.active" data-ping>
+          <button mat-stroked-button type="button" (click)="ping(webhook)" [disabled]="!webhook.active || busy.has(webhook.id)" data-ping>
             {{ 'profile.webhooks.ping' | translate }}
           </button>
           <button mat-button type="button" (click)="showDeliveries(webhook)" [attr.aria-expanded]="deliveries.has(webhook.id)" data-show-deliveries>
             {{ 'profile.webhooks.deliveries' | translate }}
           </button>
-          <button mat-button type="button" (click)="setActive(webhook, !webhook.active)" data-toggle-webhook>
+          <button mat-button type="button" (click)="setActive(webhook, !webhook.active)" [disabled]="busy.has(webhook.id)"
+            data-toggle-webhook>
             {{ (webhook.active ? 'profile.webhooks.turnOff' : 'profile.webhooks.turnOn') | translate }}
           </button>
           <button mat-button color="warn" type="button" (click)="remove(webhook)"

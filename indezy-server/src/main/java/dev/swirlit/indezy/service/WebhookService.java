@@ -42,6 +42,7 @@ public class WebhookService implements WebhookPublisher {
     private final WebhookAddresses addresses;
     private final Clock clock;
     private final JsonMapper jsonMapper;
+    private final Transactions transactions;
     private final SecureRandom random = new SecureRandom();
 
     @Transactional(readOnly = true)
@@ -49,33 +50,41 @@ public class WebhookService implements WebhookPublisher {
         return webhooks.findByFreelanceIdOrderByIdAsc(freelanceId).stream().map(WebhookService::toDto).toList();
     }
 
-    @Transactional
+    /** Adds a webhook; its address is checked, its host resolved, before the transaction, which waits on no lookup. */
     public WebhookDtos.Created create(Long freelanceId, WebhookDtos.Write write) {
-        if (webhooks.countByFreelanceId(freelanceId) >= MAX_WEBHOOKS) {
-            throw new InvalidStateException("A workspace has " + MAX_WEBHOOKS + " webhooks at most: delete one first");
-        }
-        byte[] bytes = new byte[SECRET_BYTES];
-        random.nextBytes(bytes);
-        Webhook webhook = new Webhook();
-        webhook.setFreelanceId(freelanceId);
-        webhook.setSecret(HexFormat.of().formatHex(bytes));
-        apply(webhook, write);
-        Webhook saved = webhooks.save(webhook);
-        return new WebhookDtos.Created(toDto(saved), saved.getSecret());
+        Target target = target(write);
+        return transactions.write(() -> {
+            if (webhooks.countByFreelanceId(freelanceId) >= MAX_WEBHOOKS) {
+                throw new InvalidStateException("A workspace has " + MAX_WEBHOOKS + " webhooks at most: delete one first");
+            }
+            byte[] bytes = new byte[SECRET_BYTES];
+            random.nextBytes(bytes);
+            Webhook webhook = new Webhook();
+            webhook.setFreelanceId(freelanceId);
+            webhook.setSecret(HexFormat.of().formatHex(bytes));
+            target.applyTo(webhook);
+            Webhook saved = webhooks.save(webhook);
+            return new WebhookDtos.Created(toDto(saved), saved.getSecret());
+        });
     }
 
-    /** Changes the address or the events, or turns the webhook back on (its failures forgotten) or off. */
-    @Transactional
+    /**
+     * Changes the address or the events, or turns the webhook back on (its failures forgotten) or off; the address is
+     * checked before the transaction, as on {@link #create}.
+     */
     public WebhookDtos.Webhook update(Long freelanceId, Long id, WebhookDtos.Write write) {
-        Webhook webhook = webhook(freelanceId, id);
-        apply(webhook, write);
-        if (write.active() != null) {
-            if (write.active() && !webhook.isActive()) {
-                webhook.setConsecutiveFailures(0);
+        Target target = target(write);
+        return transactions.write(() -> {
+            Webhook webhook = webhook(freelanceId, id);
+            target.applyTo(webhook);
+            if (write.active() != null) {
+                if (write.active() && !webhook.isActive()) {
+                    webhook.setConsecutiveFailures(0);
+                }
+                webhook.setActive(write.active());
             }
-            webhook.setActive(write.active());
-        }
-        return toDto(webhook);
+            return toDto(webhook);
+        });
     }
 
     @Transactional
@@ -132,14 +141,23 @@ public class WebhookService implements WebhookPublisher {
         return saved;
     }
 
-    private void apply(Webhook webhook, WebhookDtos.Write write) {
-        webhook.setUrl(addresses.requireValid(write.url().strip()).toString());
+    /** The address and the events written, checked: the address resolves to public hosts only, an event is chosen. */
+    private Target target(WebhookDtos.Write write) {
+        String url = addresses.requireValid(write.url().strip()).toString();
         Set<WebhookEvent> events = EnumSet.copyOf(write.events());
         events.remove(WebhookEvent.PING);
         if (events.isEmpty()) {
             throw new IllegalArgumentException("Choose at least one event");
         }
-        webhook.setEvents(events);
+        return new Target(url, events);
+    }
+
+    private record Target(String url, Set<WebhookEvent> events) {
+
+        void applyTo(Webhook webhook) {
+            webhook.setUrl(url);
+            webhook.setEvents(events);
+        }
     }
 
     private Webhook webhook(Long freelanceId, Long id) {

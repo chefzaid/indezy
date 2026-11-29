@@ -13,17 +13,22 @@ import dev.swirlit.indezy.repository.WebhookRepository;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -35,7 +40,8 @@ class WebhookServiceTest {
     private final WebhookRepository webhooks = mock(WebhookRepository.class);
     private final WebhookDeliveryRepository deliveries = mock(WebhookDeliveryRepository.class);
     private final WebhookService service = new WebhookService(webhooks, deliveries, new WebhookAddresses(true),
-        Clock.fixed(Instant.parse("2026-10-27T10:00:00Z"), ZoneOffset.UTC), JsonMapper.builder().build());
+        Clock.fixed(Instant.parse("2026-10-27T10:00:00Z"), ZoneOffset.UTC), JsonMapper.builder().build(),
+        Transactions.inline());
 
     @Test
     void keepsFiveWebhooksAtMostAndOneEventAtLeast() {
@@ -45,6 +51,42 @@ class WebhookServiceTest {
         when(webhooks.countByFreelanceId(7L)).thenReturn(0L);
         assertThatThrownBy(() -> service.create(7L, new WebhookDtos.Write("https://h.example/x", Set.of(WebhookEvent.PING), null)))
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void resolvesTheAddressBeforeTheTransactionWhichWaitsOnNoLookup() {
+        AtomicBoolean inTransaction = new AtomicBoolean();
+        Transactions transactions = mock(Transactions.class);
+        when(transactions.write(any())).thenAnswer(call -> {
+            inTransaction.set(true);
+            try {
+                return ((Supplier<Object>) call.getArgument(0)).get();
+            } finally {
+                inTransaction.set(false);
+            }
+        });
+        WebhookAddresses addresses = mock(WebhookAddresses.class);
+        List<Boolean> lookedUpInTransaction = new ArrayList<>();
+        when(addresses.requireValid(any())).thenAnswer(call -> {
+            lookedUpInTransaction.add(inTransaction.get());
+            return URI.create(call.getArgument(0));
+        });
+        WebhookService checked = new WebhookService(webhooks, deliveries, addresses, Clock.systemUTC(), JsonMapper.builder().build(),
+            transactions);
+        when(webhooks.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(webhooks.findByIdAndFreelanceId(3L, 7L)).thenReturn(Optional.of(webhook()));
+        WebhookDtos.Write write = new WebhookDtos.Write("https://h.example/x", Set.of(WebhookEvent.INVOICE_PAID), null);
+
+        checked.create(7L, write);
+        checked.update(7L, 3L, write);
+
+        assertThat(lookedUpInTransaction).containsExactly(false, false);
+        verify(transactions, times(2)).write(any());
+
+        doThrow(new IllegalArgumentException("private")).when(addresses).requireValid(any());
+        assertThatThrownBy(() -> checked.create(7L, write)).isInstanceOf(IllegalArgumentException.class);
+        verify(transactions, times(2)).write(any());
     }
 
     @Test
