@@ -50,7 +50,11 @@ test('asks for a reset link from the login page and sets the new password from i
     sent.push(route.request().postDataJSON());
     return route.fulfill({ status: 204 });
   });
-  await page.route('**/api/auth/password/reset', route => route.fulfill({ status: 400, json: {} }));
+  const resets: unknown[] = [];
+  await page.route('**/api/auth/password/reset', route => {
+    resets.push(route.request().postDataJSON());
+    return route.fulfill({ status: 400, json: {} });
+  });
   await page.goto('/login');
   await page.locator('[data-login-forgot]').click();
   await expect(page).toHaveURL(/\/forgot-password$/);
@@ -59,11 +63,13 @@ test('asks for a reset link from the login page and sets the new password from i
   await expect(page.locator('[data-forgot-sent]')).toBeVisible();
   expect(sent).toEqual([{ email: 'lea@example.com' }]);
 
-  await page.goto('/reset-password?token=abc');
+  await page.goto('/reset-password#abc');
   await page.locator('[data-reset-password]').fill('NewPassword1');
   await page.locator('[data-reset-confirm]').fill('NewPassword1');
   await page.locator('[data-reset-save]').click();
   await expect(page.locator('[data-reset-expired]')).toBeVisible();
+  // The link's token, after `#`, reached the server only in the request's body.
+  expect(resets).toEqual([expect.objectContaining({ token: 'abc' })]);
 });
 
 for (const language of ['en', 'fr'] as const) {

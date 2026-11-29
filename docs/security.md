@@ -607,8 +607,8 @@ The public booking page (`/api/public/booking/{link}`) needs no account, so:
 
 The web image's nginx (`indezy-web/nginx.conf`) sends on every response, files included: `X-Frame-Options:
 SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (another site
-is told the origin only, never a page's path or query, where a password reset or email confirmation link carries its
-token) and this
+is told the origin only, never a page's path or query; the emailed links carry their token after `#`, which no request
+sends) and this
 Content-Security-Policy:
 
 - scripts only from the app's own origin (`script-src 'self'`): no inline script, no `eval`, no other host. The

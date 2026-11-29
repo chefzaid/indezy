@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { emailLinkToken } from './email-link-token';
 
 /** The reset link's page: a new password, typed twice, set and signed in; an expired link says so and offers another. */
 @Component({
@@ -52,7 +53,8 @@ export class ResetPasswordComponent {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
 
-  readonly token = inject(ActivatedRoute).snapshot.queryParamMap.get('token');
+  /** The link's token after `#`, never sent to the server or another site; `?token=` from the links emailed before. */
+  readonly token = emailLinkToken(inject(ActivatedRoute));
   readonly form = inject(FormBuilder).nonNullable.group({
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
     confirm: ['', Validators.required]

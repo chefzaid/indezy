@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { emailLinkToken } from './email-link-token';
 
 /** The confirmation link's page: confirms the email and opens the account, or says the link no longer works. */
 @Component({
@@ -35,7 +36,8 @@ export class VerifyEmailComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
-  private readonly token = inject(ActivatedRoute).snapshot.queryParamMap.get('token');
+  /** The link's token after `#`, never sent to the server or another site; `?token=` from the links emailed before. */
+  private readonly token = emailLinkToken(inject(ActivatedRoute));
 
   failed = false;
 

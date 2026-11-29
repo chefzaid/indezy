@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 class AccountEmailIntegrationTest {
 
-    private static final Pattern TOKEN = Pattern.compile("token=([A-Za-z0-9%_-]+)");
+    private static final Pattern TOKEN = Pattern.compile("/(?:verify-email|reset-password)#([A-Za-z0-9%_-]+)");
 
     @LocalServerPort
     private int port;

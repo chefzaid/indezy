@@ -115,7 +115,8 @@ an hour and once, ends every session of the account and signs in, and asking for
 Where `indezy.auth.email-verification` is on (production), registering opens nothing: a link confirming the address is
 sent (`/verify-email`, `POST /api/auth/verify-email`), signing in before it says so and offers to send it again
 (`/api/auth/verify-email/resend`), and the link signs in; accounts from before, and those of the SSO, count as confirmed.
-Each link holds a 256-bit secret of which only the SHA-256 is kept, and one email goes every two minutes at most
+Each link holds a 256-bit secret of which only the SHA-256 is kept, after `#` (`/reset-password#…`) so that it reaches
+neither the web server's access logs nor another site (a link emailed before, with `?token=`, still works), and one email goes every two minutes at most
 (`AccountEmailService`, from `noreply@swirlit.dev`). In production the login screen offers both: the email and password,
 and **Continue with SSO** for the platform's Keycloak accounts; a browser holding a Keycloak session is signed in quietly
 on load, a visitor without one stays on the login screen, and signing out of a session opened through Keycloak ends the

@@ -38,7 +38,7 @@ public class AccountEmailComposer {
                 "If you did not create an account, ignore this email: nothing will be opened.") :
             new Texts("Confirmez votre e-mail pour Indezy", "Confirmez cette adresse pour ouvrir votre compte Indezy :", "Confirmer mon e-mail",
                 "Si vous n'avez pas créé de compte, ignorez cet e-mail : rien ne sera ouvert.");
-        return compose(to, firstName, english, texts, properties.appUrl() + "/verify-email?token=" + encode(token), "account-verify-" + key(token));
+        return compose(to, firstName, english, texts, properties.appUrl() + "/verify-email#" + encode(token), "account-verify-" + key(token));
     }
 
     /** The email whose link sets a new password, valid an hour. */
@@ -50,9 +50,10 @@ public class AccountEmailComposer {
             new Texts("Réinitialisez votre mot de passe Indezy",
                 "Choisissez un nouveau mot de passe pour votre compte Indezy ; le lien fonctionne pendant une heure :",
                 "Choisir un nouveau mot de passe", "Si vous ne l'avez pas demandé, ignorez cet e-mail : votre mot de passe reste inchangé.");
-        return compose(to, firstName, english, texts, properties.appUrl() + "/reset-password?token=" + encode(token), "account-reset-" + key(token));
+        return compose(to, firstName, english, texts, properties.appUrl() + "/reset-password#" + encode(token), "account-reset-" + key(token));
     }
 
+    /** The token after {@code #}, as the other emailed links carry theirs: it reaches neither access logs nor Referer headers. */
     private static String encode(String token) {
         return URLEncoder.encode(token, StandardCharsets.UTF_8);
     }

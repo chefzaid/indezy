@@ -14,7 +14,8 @@ describe('Email link pages', () => {
   let auth: jasmine.SpyObj<AuthService>;
   let notifications: jasmine.SpyObj<NotificationService>;
 
-  function configure(token: string | null): void {
+  /** A link's token after `#` as emailed now, or in `?token=` as emailed before (`inQuery`). */
+  function configure(token: string | null, inQuery = false): void {
     TestBed.resetTestingModule();
     auth = jasmine.createSpyObj('AuthService', ['forgotPassword', 'resetPassword', 'verifyEmail']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
@@ -22,7 +23,8 @@ describe('Email link pages', () => {
       imports: [TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: AuthService, useValue: auth },
         { provide: NotificationService, useValue: notifications },
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(token ? { token } : {}) } } }]
+        { provide: ActivatedRoute, useValue: { snapshot: { fragment: inQuery ? null : token,
+          queryParamMap: convertToParamMap(token && inQuery ? { token } : {}) } } }]
     });
     spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
   }
@@ -81,6 +83,12 @@ describe('Email link pages', () => {
     TestBed.createComponent(VerifyEmailComponent).detectChanges();
     expect(auth.verifyEmail).toHaveBeenCalledWith('xyz');
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/dashboard');
+
+    // A link emailed before, its token in the query, still works.
+    configure('old', true);
+    auth.verifyEmail.and.returnValue(of({ token: 't', user: { id: 1, email: 'lea@example.com', firstName: 'Léa', lastName: 'M' } }));
+    TestBed.createComponent(VerifyEmailComponent).detectChanges();
+    expect(auth.verifyEmail).toHaveBeenCalledWith('old');
 
     configure('used');
     auth.verifyEmail.and.returnValue(throwError(() => ({ status: 400 })));
