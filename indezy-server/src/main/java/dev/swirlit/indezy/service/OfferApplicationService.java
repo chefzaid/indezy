@@ -70,6 +70,7 @@ public class OfferApplicationService {
         this.clock = clock;
     }
 
+    @dev.swirlit.indezy.config.RetriedOnRace
     public OfferStateDto apply(Long freelanceId, Long offerId, OfferApplicationRequest request) {
         LocalDate today = LocalDate.now(clock.withZone(ZONE));
         if (request.appliedOn().isAfter(today)) {
@@ -106,6 +107,7 @@ public class OfferApplicationService {
     }
 
     /** Forgets the application; the opportunity and its steps stay in the pipeline. */
+    @dev.swirlit.indezy.config.RetriedOnRace
     public OfferStateDto withdraw(Long freelanceId, Long offerId) {
         List<JobOfferState> group = offerStates.groupStates(freelanceId, offerId);
         group.forEach(state -> state.setApplication(null));

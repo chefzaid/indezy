@@ -66,4 +66,20 @@ class OfferRaceIntegrationTest extends OfferIntegrationTestSupport {
         assertThat(again.getBody()).containsEntry("id", first);
         assertThat(blocks.findAll()).hasSize(1);
     }
+
+    @Test
+    void importsAnOfferOrForgetsAnApplicationWhoseStateWasCreatedAtTheSameMoment() {
+        call(alice, HttpMethod.PUT, "/offers/" + paris.getId() + "/state", Map.of("seen", true));
+        racedOnce(states).findByFreelanceIdAndOfferId(alice.freelanceId(), paris.getId());
+
+        ResponseEntity<Map> imported = call(alice, HttpMethod.POST, "/offers/" + paris.getId() + "/import", null);
+
+        assertThat(imported.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(states.findAll()).filteredOn(state -> state.getOffer().getId().equals(paris.getId())).hasSize(1)
+            .allSatisfy(state -> assertThat(state.getImportedProject()).isNotNull());
+
+        racedOnce(states).findByFreelanceIdAndOfferId(alice.freelanceId(), paris.getId());
+        assertThat(call(alice, HttpMethod.DELETE, "/offers/" + paris.getId() + "/application", null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(states.findAll()).filteredOn(state -> state.getOffer().getId().equals(paris.getId())).hasSize(1);
+    }
 }

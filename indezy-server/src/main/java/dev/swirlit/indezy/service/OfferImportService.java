@@ -63,8 +63,10 @@ public class OfferImportService {
     /**
      * Adds the mission to the pipeline as {@link #draft} fills it in or, when given, as {@code edits} (that draft
      * corrected in the project form) says: an unset client is the publisher and an unset source the site, each
-     * created when the workspace has none of that name, and an unset stage is Contact.
+     * created when the workspace has none of that name, and an unset stage is Contact. Called by the offer page, it is tried
+     * once more when the offer's state was created at the same moment.
      */
+    @dev.swirlit.indezy.config.RetriedOnRace
     public ProjectDto importOffer(Long freelanceId, Long offerId, ProjectDto edits) {
         List<JobOfferState> group = offerStates.groupStates(freelanceId, offerId);
         // Its copies on other sites are the same mission: importing one of them imports it.
