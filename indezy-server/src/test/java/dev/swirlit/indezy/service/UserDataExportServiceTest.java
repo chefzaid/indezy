@@ -172,9 +172,6 @@ class UserDataExportServiceTest {
     private SupportService supportService;
 
     @Mock
-    private InterviewStepService interviewStepService;
-
-    @Mock
     private ProjectReferralService projectReferralService;
 
     @Mock

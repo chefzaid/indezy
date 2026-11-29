@@ -61,7 +61,6 @@ public class UserDataExportService {
     private final CareerService careerService;
     private final ProfileCvService profileCvService;
     private final CvProfileService cvProfileService;
-    private final InterviewStepService interviewStepService;
     private final ProjectReferralService projectReferralService;
     private final NetworkReviewService networkReviewService;
     private final NetworkDraftService networkDraftService;
@@ -99,7 +98,6 @@ public class UserDataExportService {
         export.put("expenses", expenseService.list(freelanceId, null));
         export.put("projects", projectService.findByFreelanceId(freelanceId));
         export.put("projectNotes", projectNoteService.export(freelanceId));
-        export.put("interviewSteps", interviewStepService.findByFreelanceIdAndStatus(freelanceId, null));
         export.put("projectReferrals", projectReferralService.summary(freelanceId).referrals());
         export.put("aiConversations", chatAiService.export(freelanceId));
         export.put("seasons", seasonService.findByFreelanceId(freelanceId));

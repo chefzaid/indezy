@@ -71,8 +71,9 @@ class UserDataExportIntegrationTest {
         Map<String, Object> export = exportOf(alice);
         // Every key the export is said to carry a table under is there (the kept CV only once one is kept).
         assertThat(export.keySet()).containsAll(UserDataExportTablesTest.EXPORTED.values().stream().filter(key -> !key.equals("cv")).toList());
-        // The interview steps, the co-optations and the network's drafts, which the export once left out.
-        assertThat((List<Map<String, Object>>) export.get("interviewSteps")).singleElement()
+        // The co-optations and the network's drafts, which the export once left out.
+        // The interview steps go with their opportunity.
+        assertThat((List<Map<String, Object>>) ((List<Map<String, Object>>) export.get("projects")).getFirst().get("steps")).singleElement()
             .satisfies(step -> assertThat(step).containsEntry("title", "Entretien technique").containsEntry("notes", "Questions Kafka"));
         assertThat((List<Map<String, Object>>) export.get("projectReferrals")).singleElement()
             .satisfies(referral -> assertThat((Map<String, Object>) referral.get("referral")).containsEntry("referrer", "@leo_m"));
