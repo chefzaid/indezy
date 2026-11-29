@@ -87,6 +87,9 @@ describe('MessagesPageComponent', () => {
 
     tick(CONVERSATIONS_REFRESH_MS);
     expect(api.conversations).toHaveBeenCalledTimes(2);
+    // Read again in the background: a failure is not told, the list kept.
+    expect(api.conversations).toHaveBeenCalledWith(false, true);
+    expect(api.requests).toHaveBeenCalledWith(true);
     // While the stream is open, the list waits for its events, read once a burst of them ended.
     stream.connected = true;
     tick(CONVERSATIONS_REFRESH_MS);
@@ -102,7 +105,7 @@ describe('MessagesPageComponent', () => {
     component.showArchived(true);
     component.showArchived(true);
     fixture.detectChanges();
-    expect(api.conversations).toHaveBeenCalledWith(true);
+    expect(api.conversations).toHaveBeenCalledWith(true, false);
     expect(api.conversations).toHaveBeenCalledTimes(1);
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-messages-empty]')?.textContent).toContain('No archived conversation.');
     discardPeriodicTasks();

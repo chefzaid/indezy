@@ -195,9 +195,14 @@ export class NetworkService {
   feed(page = 0): Observable<NetworkPosts> {
     return this.http.get<NetworkPosts>(`${this.API_URL}/feed`, { params: { page } });
   }
-  /** How many posts by others reached the home feed after the given time (a post's `createdAt`). */
+
+  /**
+   * How many posts by others reached the home feed after the given time (a post's `createdAt`); asked again and again
+   * while the feed is seen, its failures untold.
+   */
   newerCount(since: string): Observable<number> {
-    return this.http.get<{ count: number }>(`${this.API_URL}/feed/newer`, { params: { since } }).pipe(map(found => found.count));
+    return this.http.get<{ count: number }>(`${this.API_URL}/feed/newer`, { params: { since }, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+      .pipe(map(found => found.count));
   }
 
   /** The tags most named in the last seven days by the posts the reader can read. */

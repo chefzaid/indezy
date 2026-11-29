@@ -232,6 +232,9 @@ describe('MessageThreadComponent', () => {
     api.thread.and.returnValue(of(thread([message(2, { edited: true }), message(3, { mine: true }), message(4)],
       { conversation: { ...conversation, unread: 1 } })));
     tick(THREAD_REFRESH_MS);
+    // Opened loudly, read again silently: a failure of the poll is not told.
+    expect(api.thread.calls.first().args[2]).toBeFalse();
+    expect(api.thread.calls.mostRecent().args[2]).toBeTrue();
     expect(fixture.componentInstance.messages.map(item => item.id)).toEqual([1, 2, 3, 4]);
     expect(fixture.componentInstance.messages[1].edited).toBeTrue();
     expect(api.read).toHaveBeenCalledTimes(2);

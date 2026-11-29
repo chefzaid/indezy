@@ -82,10 +82,10 @@ export class MessagesPageComponent implements OnInit {
     });
     // The list follows the stream; it polls only while the stream is closed.
     this.stream.events.pipe(filter(event => event.type === 'message' || event.type === 'read'), debounceTime(STREAM_SETTLE_MS),
-      takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+      takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
     interval(CONVERSATIONS_REFRESH_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (!document.hidden && !this.stream.connected) {
-        this.load();
+        this.load(true);
       }
     });
   }
@@ -94,8 +94,9 @@ export class MessagesPageComponent implements OnInit {
     return this.box === 'archived';
   }
 
-  load(): void {
-    this.api.requests().subscribe({
+  /** The box shown and the requests' count; {@code background} when read again by an event or the poll, its failures untold. */
+  load(background = false): void {
+    this.api.requests(background || this.box !== 'requests').subscribe({
       next: requests => {
         this.requestCount = requests.length;
         if (this.box === 'requests') {
@@ -109,7 +110,7 @@ export class MessagesPageComponent implements OnInit {
     if (this.box === 'requests') {
       return;
     }
-    this.api.conversations(this.archived).subscribe({
+    this.api.conversations(this.archived, background).subscribe({
       next: conversations => {
         this.conversations = conversations;
         this.loading = false;
@@ -118,7 +119,7 @@ export class MessagesPageComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.loading = false;
         this.notMember = error.status === 409;
-        if (!this.notMember) {
+        if (!this.notMember && !background) {
           this.notifications.error('network.messages.loadError');
         }
         this.changes.markForCheck();

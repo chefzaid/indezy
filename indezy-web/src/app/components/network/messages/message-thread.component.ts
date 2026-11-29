@@ -165,7 +165,8 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** The latest messages: on opening, scrolled to the end; later, merged with those shown, read when new ones came. */
   load(opening: boolean): void {
     const id = this.conversationId;
-    this.api.thread(id).subscribe({
+    // Read again in the background (the poll, an event, a closed conversation), a failure is not told.
+    this.api.thread(id, null, !opening).subscribe({
       next: thread => {
         if (id !== this.conversationId) {
           return;

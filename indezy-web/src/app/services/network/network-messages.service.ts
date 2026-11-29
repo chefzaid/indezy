@@ -45,9 +45,9 @@ export class NetworkMessagesService {
     return this.http.delete<void>(`${this.API_URL}/groups/${id}/members/me`);
   }
 
-  /** The message requests waiting for the reader's answer, the latest first. */
-  requests(): Observable<Conversation[]> {
-    return this.http.get<Conversation[]>(`${this.API_URL}/conversations/requests`);
+  /** The message requests waiting for the reader's answer, the latest first; silent when counted or read again in the background. */
+  requests(silent = false): Observable<Conversation[]> {
+    return this.http.get<Conversation[]>(`${this.API_URL}/conversations/requests`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   /** Accepts a message request, answering the conversation opened to both, or declines it. */
@@ -67,9 +67,10 @@ export class NetworkMessagesService {
       { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).pipe(map(found => found.conversations));
   }
 
-  /** The conversation with its latest messages, or those before one already shown. */
-  thread(id: number, before: number | null = null): Observable<MessageThread> {
-    return this.http.get<MessageThread>(`${this.API_URL}/conversations/${id}`, before === null ? {} : { params: { before } });
+  /** The conversation with its latest messages, or those before one already shown; silent when read again in the background. */
+  thread(id: number, before: number | null = null, silent = false): Observable<MessageThread> {
+    const context = new HttpContext().set(SILENT_HTTP_ERRORS, silent);
+    return this.http.get<MessageThread>(`${this.API_URL}/conversations/${id}`, before === null ? { context } : { params: { before }, context });
   }
 
   /** The whole conversation as a PDF, in the language asked. */

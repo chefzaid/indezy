@@ -13,6 +13,8 @@ describe('NetworkService', () => {
     service.newerCount('2026-11-16T10:00:00').subscribe(found => count = found);
     const newer = http.expectOne(call => call.url.endsWith('/network/feed/newer'));
     expect(newer.request.params.get('since')).toBe('2026-11-16T10:00:00');
+    // Asked again and again while the feed is seen: a failure is not told.
+    expect(newer.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     newer.flush({ count: 3 });
     expect(count).toBe(3);
     service.trendingTags().subscribe();

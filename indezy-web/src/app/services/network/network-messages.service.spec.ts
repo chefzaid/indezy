@@ -22,9 +22,14 @@ describe('NetworkMessagesService', () => {
     counted.flush({ conversations: 2 });
     expect(unread).toBe(2);
     service.thread(4).subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/network/conversations/4')).request.params.has('before')).toBeFalse();
+    const opened = http.expectOne(call => call.url.endsWith('/network/conversations/4'));
+    expect(opened.request.params.has('before')).toBeFalse();
+    expect(opened.request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
     service.thread(4, 30).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/conversations/4')).request.params.get('before')).toBe('30');
+    // Read again in the background: a failure is not told.
+    service.thread(4, null, true).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/conversations/4')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.createGroup('Mission Kafka', ['leo_m']).subscribe();
     expect(http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/groups')).request.body)
       .toEqual({ title: 'Mission Kafka', handles: ['leo_m'] });
@@ -67,7 +72,11 @@ describe('NetworkMessagesService', () => {
     const service = TestBed.inject(NetworkMessagesService);
     const http = TestBed.inject(HttpTestingController);
     service.requests().subscribe();
-    http.expectOne(call => call.url.endsWith('/network/conversations/requests')).flush([]);
+    const requests = http.expectOne(call => call.url.endsWith('/network/conversations/requests'));
+    expect(requests.request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    requests.flush([]);
+    service.requests(true).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/conversations/requests')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
 
     let accepted: unknown;
     service.answerRequest(4, true).subscribe(conversation => accepted = conversation);
