@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.integration;
 
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.ResendMailer;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
@@ -175,5 +177,17 @@ class WeeklyDigestIntegrationTest extends OfferIntegrationTestSupport {
         } finally {
             flags.set(FeatureFlag.SOCIAL_NETWORK, true);
         }
+    }
+
+    @Test
+    void sendsNothingWithoutResendAndKnowsNoBlankOrOverlongLink() throws Exception {
+        when(mailer.configured()).thenReturn(false);
+        assertThat(digests.send(LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))).isZero();
+        verify(mailer, never()).send(any());
+
+        assertThatThrownBy(() -> digests.unsubscribe(null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> digests.unsubscribe("  ")).isInstanceOf(ResourceNotFoundException.class);
+        assertThat(restTemplate.postForEntity(url("/public/weekly-digest/unsubscribe/" + "a".repeat(65)), null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

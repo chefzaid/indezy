@@ -266,6 +266,23 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
     }
 
     @Test
+    void renameTag_ShouldSkipOpportunitiesWithoutSkillsAndDropEmptyTags() {
+        Project none = new Project();
+        Project blank = new Project();
+        blank.setTechStack("  ");
+        Project gaps = new Project();
+        gaps.setTechStack("Vue, , Java,");
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(none, blank, gaps));
+
+        assertThat(projectService.renameTag(1L, "Vue", "Vue.js")).isEqualTo(1);
+
+        assertThat(none.getTechStack()).isNull();
+        assertThat(blank.getTechStack()).isEqualTo("  ");
+        assertThat(gaps.getTechStack()).isEqualTo("Vue.js, Java");
+        verify(projectRepository).save(gaps);
+    }
+
+    @Test
     void renameTag_ShouldRejectBlankTagNames() {
         assertThatThrownBy(() -> projectService.renameTag(1L, "  ", "Angular"))
                 .isInstanceOf(IllegalArgumentException.class);

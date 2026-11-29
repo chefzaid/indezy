@@ -309,6 +309,52 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
     }
 
     @Test
+    void update_ToAnotherClientAndSeason_ShouldMoveTheOpportunity() {
+        Client other = new Client();
+        other.setId(4L);
+        Season season = new Season();
+        season.setId(6L);
+        testProjectDto.setClientId(4L);
+        testProjectDto.setSeasonId(6L);
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        when(clientRepository.findById(4L)).thenReturn(Optional.of(other));
+        when(seasonService.getSeasonOfFreelance(6L, 1L)).thenReturn(season);
+        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
+
+        projectService.update(1L, testProjectDto);
+
+        assertThat(testProject.getClient()).isSameAs(other);
+        assertThat(testProject.getSeason()).isSameAs(season);
+
+        // The same season again is kept without looking it up; none takes the opportunity out of it.
+        clearInvocations(seasonService);
+        projectService.update(1L, testProjectDto);
+        verifyNoInteractions(seasonService);
+        testProjectDto.setSeasonId(null);
+        projectService.update(1L, testProjectDto);
+        assertThat(testProject.getSeason()).isNull();
+    }
+
+    @Test
+    void update_ToAMissingClientOrSource_ShouldBeNotFound() {
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        testProjectDto.setClientId(4L);
+        when(clientRepository.findById(4L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.update(1L, testProjectDto))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("4");
+
+        testProjectDto.setClientId(1L);
+        testProjectDto.setSourceId(5L);
+        when(sourceRepository.findById(5L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.update(1L, testProjectDto))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("5");
+        verify(projectRepository, never()).save(any());
+    }
+
+    @Test
     void updateStatus_WhenProjectExists_ShouldUpdateStatus() {
         // Given
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
