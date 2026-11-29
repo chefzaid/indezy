@@ -27,6 +27,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       injector.get(NotificationService).error(messageKey, 5000);
     }
   };
+  // A background request's failure is expected now and then (offline, a deploy): kept out of the console's errors, a warning.
+  const report = (what: string, error: HttpErrorResponse): void => (silent ? console.warn : console.error)(what, error);
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
@@ -41,18 +43,18 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       } else if (error.status === 404) {
         // Resource-level misses belong to the requesting component. Redirecting
         // globally would replace an otherwise healthy authenticated page.
-        console.error('Resource not found:', error);
+        report('Resource not found:', error);
       } else if (error.status === 0) {
         // Keep the user on the current screen; the requesting component decides how to recover.
-        console.error('Network error occurred:', error);
+        report('Network error occurred:', error);
         // Offline, reads come from what the app kept; anything else waits for the connection.
         notify(globalThis.navigator?.onLine === false ? 'errors.offline' : 'errors.networkError');
       } else if (error.status >= 500) {
-        console.error('Server error occurred:', error);
+        report('Server error occurred:', error);
         notify('errors.serverError');
       } else {
         // Other HTTP errors
-        console.error('HTTP error occurred:', error);
+        report('HTTP error occurred:', error);
       }
 
       return throwError(() => error);

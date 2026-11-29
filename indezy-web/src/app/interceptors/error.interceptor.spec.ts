@@ -341,6 +341,8 @@ describe('errorInterceptor', () => {
   });
 
   it('reports nothing for a background request, and still signs out when the session expired', () => {
+    spyOn(console, 'error');
+    spyOn(console, 'warn');
     const silent = { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
     httpClient.get('/api/offers/searches/alerts', silent).subscribe({ error: () => undefined });
     httpMock.expectOne('/api/offers/searches/alerts').flush('Down', { status: 503, statusText: 'Unavailable' });
@@ -348,6 +350,9 @@ describe('errorInterceptor', () => {
     httpMock.expectOne('/api/offers/searches/alerts').error(new ProgressEvent('offline'));
 
     expect(notificationService.error).not.toHaveBeenCalled();
+    // Kept out of the console's errors too, as a warning.
+    expect(console.error).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledWith('Server error occurred:', jasmine.any(HttpErrorResponse));
 
     httpClient.get('/api/offers/searches/alerts', silent).subscribe({ error: () => undefined });
     httpMock.expectOne('/api/offers/searches/alerts').flush('Expired', { status: 401, statusText: 'Unauthorized' });
