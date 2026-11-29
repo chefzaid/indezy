@@ -104,6 +104,8 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views", "/network/posts/" + mission + "/takers",
             "/network/posts/" + post + "/comments", "/network/posts/" + post + "/likes", "/network/posts/" + post);
         members(5, alice, post, community, event, idea, mission);
+        // Each path read as a page reads it: a refusal would count nothing.
+        paths.forEach(path -> assertThat(call(this.alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         Map<String, Long> five = new LinkedHashMap<>();
         paths.forEach(path -> five.put(path, statementsFor(() -> call(this.alice, HttpMethod.GET, path, null, String.class))));
         members(10, alice, post, community, event, idea, mission);

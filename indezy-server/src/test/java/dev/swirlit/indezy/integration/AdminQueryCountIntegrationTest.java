@@ -53,6 +53,8 @@ class AdminQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         List<String> paths = List.of("/admin/overview", "/admin/accounts", "/admin/accounts?query=counted", "/admin/features",
             "/admin/help-feedback", "/admin/support/requests", "/admin/network/reports", "/admin/network/reports/dashboard");
         accounts(5);
+        // Each path read as a page reads it: a refusal would count nothing.
+        paths.forEach(path -> assertThat(call(chief, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         Map<String, Long> five = new LinkedHashMap<>();
         paths.forEach(path -> five.put(path, statementsFor(() -> call(chief, HttpMethod.GET, path, null, String.class))));
         accounts(10);
