@@ -60,6 +60,20 @@ class AccountDeletionServiceTest {
         User camille = user(1L);
         when(users.findById(1L)).thenReturn(Optional.of(camille));
         when(mailer.configured()).thenReturn(true);
+        // The email goes once the hold is saved, outside the transaction.
+        java.util.concurrent.atomic.AtomicBoolean inside = new java.util.concurrent.atomic.AtomicBoolean();
+        when(transactions.execute(any())).thenAnswer(call -> {
+            inside.set(true);
+            try {
+                return ((TransactionCallback<Object>) call.getArgument(0)).doInTransaction(null);
+            } finally {
+                inside.set(false);
+            }
+        });
+        when(mailer.send(any())).thenAnswer(call -> {
+            assertThat(inside).isFalse();
+            return "e-1";
+        });
         Email email = new Email("camille@example.test", "s", "h", "t", Map.of(), "k");
         when(composer.compose(eq("Camille"), eq("camille@example.test"), any(), eq(LocalDate.of(2026, 12, 17)), anyString())).thenReturn(email);
         assertThat(service.request(1L, "CAMILLE@example.test")).isEqualTo(LocalDate.of(2026, 12, 17));

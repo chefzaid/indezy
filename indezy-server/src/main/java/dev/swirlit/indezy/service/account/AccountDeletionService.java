@@ -57,21 +57,28 @@ public class AccountDeletionService {
             user.getDeletedAt().plus(HOLD).isAfter(LocalDateTime.now(clock));
     }
 
-    /** Puts the account on hold, once its email is typed to confirm; answers the day it will be deleted. */
-    @Transactional
+    /**
+     * Puts the account on hold, once its email is typed to confirm; answers the day it will be deleted. The email saying so
+     * goes once the hold is saved, outside the transaction.
+     */
     public LocalDate request(Long userId, String confirmation) {
-        User user = users.findById(userId).filter(User::isActive).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        if (confirmation == null || !confirmation.strip().equalsIgnoreCase(user.getEmail())) {
-            throw new IllegalArgumentException("Type the account's email address to confirm");
+        record Held(User user, LocalDate purgeOn) {
         }
-        user.setDeletedAt(LocalDateTime.now(clock));
-        users.save(user);
-        int ended = sessions.endAll(userId);
-        LocalDate purgeOn = purgeOn(user);
-        events.record(userId, AccountEventType.ACCOUNT_DELETION_REQUESTED, purgeOn.toString());
-        log.info("Account {} asked for its deletion: on hold until {}, {} sessions ended", userId, purgeOn, ended);
-        notify(user, purgeOn);
-        return purgeOn;
+        Held held = transactions.execute(status -> {
+            User user = users.findById(userId).filter(User::isActive).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            if (confirmation == null || !confirmation.strip().equalsIgnoreCase(user.getEmail())) {
+                throw new IllegalArgumentException("Type the account's email address to confirm");
+            }
+            user.setDeletedAt(LocalDateTime.now(clock));
+            users.save(user);
+            int ended = sessions.endAll(userId);
+            LocalDate purgeOn = purgeOn(user);
+            events.record(userId, AccountEventType.ACCOUNT_DELETION_REQUESTED, purgeOn.toString());
+            log.info("Account {} asked for its deletion: on hold until {}, {} sessions ended", userId, purgeOn, ended);
+            return new Held(user, purgeOn);
+        });
+        notify(held.user(), held.purgeOn());
+        return held.purgeOn();
     }
 
     /** Takes the account off hold, as it was. */
