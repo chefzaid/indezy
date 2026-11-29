@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.util.List;
 import java.util.Map;
 
 import static dev.swirlit.indezy.integration.RacedOnce.racedOnce;
@@ -38,6 +39,29 @@ class OfferRaceIntegrationTest extends OfferIntegrationTestSupport {
         assertThat(saved.getBody()).containsEntry("saved", true).containsEntry("seen", true);
         assertThat(states.findAll()).filteredOn(state -> state.getOffer().getId().equals(paris.getId())).hasSize(1);
         verify(states, atLeast(2)).findByFreelanceIdAndOfferId(alice.freelanceId(), paris.getId());
+    }
+
+    @Test
+    void savesAndMarksSeenAnOfferChangedAtTheSameMoment() throws Exception {
+        call(alice, HttpMethod.PUT, "/offers/" + paris.getId() + "/state", Map.of("hidden", false));
+        // Opening the offer marks it seen while it is saved and noted, from several tabs at once: each change is kept.
+        java.util.concurrent.ExecutorService tabs = java.util.concurrent.Executors.newFixedThreadPool(6);
+        try {
+            List<Map<String, Object>> changes = List.of(Map.of("seen", true), Map.of("saved", true), Map.of("note", "Rappeler lundi"),
+                Map.of("seen", true), Map.of("saved", true), Map.of("seen", true));
+            List<java.util.concurrent.Future<HttpStatus>> sent = new java.util.ArrayList<>();
+            for (Map<String, Object> change : changes) {
+                sent.add(tabs.submit(() -> HttpStatus.valueOf(call(alice, HttpMethod.PUT, "/offers/" + paris.getId() + "/state", change)
+                    .getStatusCode().value())));
+            }
+            for (java.util.concurrent.Future<HttpStatus> answer : sent) {
+                assertThat(answer.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(HttpStatus.OK);
+            }
+        } finally {
+            tabs.shutdownNow();
+        }
+        assertThat(call(alice, HttpMethod.PUT, "/offers/" + paris.getId() + "/state", Map.of()).getBody())
+            .containsEntry("saved", true).containsEntry("seen", true).containsEntry("note", "Rappeler lundi");
     }
 
     @Test
