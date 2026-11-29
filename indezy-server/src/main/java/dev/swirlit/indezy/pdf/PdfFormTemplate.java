@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.pdf;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -9,6 +11,8 @@ import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
@@ -62,7 +66,7 @@ public final class PdfFormTemplate {
             if (form == null || !form.getFieldIterator().hasNext()) {
                 throw new IllegalArgumentException("This PDF has no form field: name its fields after the placeholders, such as invoice.number");
             }
-            if (document.getDocumentCatalog().getNames() != null && document.getDocumentCatalog().getNames().getJavaScript() != null) {
+            if (scripted(document)) {
                 throw new IllegalArgumentException("This PDF holds scripts: save it without them");
             }
             Set<String> found = new LinkedHashSet<>();
@@ -84,6 +88,40 @@ public final class PdfFormTemplate {
         } catch (IOException e) {
             throw new IllegalArgumentException("This file is not a PDF that can be read", e);
         }
+    }
+
+    /**
+     * Whether the form runs something that would stay in the documents it fills: document scripts, an action on opening other than
+     * going to a page, triggers of the document or a page, or an annotation's action other than a link. The fields' own scripts go
+     * with them when the form is flattened.
+     */
+    private static boolean scripted(PDDocument document) throws IOException {
+        COSDictionary catalog = document.getDocumentCatalog().getCOSObject();
+        if (document.getDocumentCatalog().getNames() != null && document.getDocumentCatalog().getNames().getJavaScript() != null ||
+            catalog.containsKey(COSName.AA) || running(catalog.getDictionaryObject(COSName.OPEN_ACTION))) {
+            return true;
+        }
+        for (PDPage page : document.getPages()) {
+            if (page.getCOSObject().containsKey(COSName.AA)) {
+                return true;
+            }
+            for (PDAnnotation annotation : page.getAnnotations()) {
+                if (!(annotation instanceof PDAnnotationWidget) &&
+                    (annotation.getCOSObject().containsKey(COSName.AA) || running(annotation.getCOSObject().getDictionaryObject(COSName.A)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether an action does more than go to a page or open a web address; a destination alone is none. */
+    private static boolean running(COSBase action) {
+        if (!(action instanceof COSDictionary dictionary)) {
+            return false;
+        }
+        String type = dictionary.getNameAsString(COSName.S);
+        return (!"GoTo".equals(type) && !"URI".equals(type)) || dictionary.containsKey(COSName.NEXT);
     }
 
     /** The form filled for one invoice or quote, flattened. */
@@ -145,10 +183,13 @@ public final class PdfFormTemplate {
                     line.get("line.amount"));
             }
         }
+        // A party is told by its name and its details, as the Word template adds it.
         if (missing.contains("seller")) {
+            lines.add(values.fields().getOrDefault("seller.name", ""));
             lines.addAll(values.fields().getOrDefault("seller.details", "").lines().toList());
         }
         if (missing.contains("client")) {
+            lines.add(values.fields().getOrDefault("client.name", ""));
             lines.addAll(values.fields().getOrDefault("client.details", "").lines().toList());
         }
         if (missing.contains("totals")) {

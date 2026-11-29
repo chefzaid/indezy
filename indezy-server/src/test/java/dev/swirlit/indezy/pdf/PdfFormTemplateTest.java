@@ -114,4 +114,92 @@ public class PdfFormTemplateTest {
         assertThat(PdfFormTemplate.key("line.vatRate.12")).isEqualTo("line.vatRate");
         assertThat(PdfFormTemplate.key("client.name.2")).isNull();
     }
+
+    /** The form changed by {@code change}, saved again. */
+    private static byte[] changed(byte[] pdf, java.util.function.Consumer<PDDocument> change) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            change.accept(document);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static org.apache.pdfbox.cos.COSDictionary action(String type) {
+        org.apache.pdfbox.cos.COSDictionary action = new org.apache.pdfbox.cos.COSDictionary();
+        action.setName(COSName.S, type);
+        if ("JavaScript".equals(type)) {
+            action.setString(COSName.JS, "app.alert('hi')");
+        }
+        return action;
+    }
+
+    private static void link(PDDocument document, org.apache.pdfbox.cos.COSDictionary action) {
+        try {
+            org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink link = new org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink();
+            link.setRectangle(new PDRectangle(50, 50, 100, 20));
+            link.getCOSObject().setItem(COSName.A, action);
+            document.getPage(0).getAnnotations().add(link);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    @Test
+    void refusesAFormWhoseScriptsWouldStayInTheDocumentsItFills() throws IOException {
+        byte[] form = form(List.of("invoice.number"));
+        List<byte[]> scripted = List.of(
+            changed(form, document -> document.getDocumentCatalog().getCOSObject().setItem(COSName.OPEN_ACTION, action("JavaScript"))),
+            changed(form, document -> document.getDocumentCatalog().getCOSObject().setItem(COSName.AA, new org.apache.pdfbox.cos.COSDictionary())),
+            changed(form, document -> document.getPage(0).getCOSObject().setItem(COSName.AA, new org.apache.pdfbox.cos.COSDictionary())),
+            changed(form, document -> link(document, action("Launch"))),
+            changed(form, document -> {
+                org.apache.pdfbox.cos.COSDictionary goTo = action("GoTo");
+                goTo.setItem(COSName.NEXT, action("JavaScript"));
+                document.getDocumentCatalog().getCOSObject().setItem(COSName.OPEN_ACTION, goTo);
+            }));
+        for (byte[] pdf : scripted) {
+            assertThatThrownBy(() -> PdfFormTemplate.analyse(pdf)).hasMessageContaining("holds scripts");
+        }
+        // Opening on a page, a web link and a field's own script, gone once flattened, are kept.
+        byte[] kept = changed(form, document -> {
+            org.apache.pdfbox.cos.COSArray destination = new org.apache.pdfbox.cos.COSArray();
+            destination.add(document.getPage(0).getCOSObject());
+            destination.add(COSName.getPDFName("Fit"));
+            document.getDocumentCatalog().getCOSObject().setItem(COSName.OPEN_ACTION, destination);
+            link(document, action("URI"));
+            try {
+                document.getPage(0).getAnnotations().getFirst().getCOSObject().setItem(COSName.AA, new org.apache.pdfbox.cos.COSDictionary());
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        assertThat(PdfFormTemplate.analyse(kept).found()).containsExactly("invoice.number");
+    }
+
+    @Test
+    void refusesAProtectedForm() throws IOException {
+        byte[] form = form(List.of("invoice.number"));
+        byte[] protectedForm = changed(form, document -> {
+            try {
+                document.protect(new org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy("owner", "",
+                    new org.apache.pdfbox.pdmodel.encryption.AccessPermission()));
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        assertThatThrownBy(() -> PdfFormTemplate.analyse(protectedForm)).hasMessageContaining("protected");
+    }
+
+    @Test
+    void addsTheClientAndTheTotalAFormHasNoFieldForWithTheClientsName() throws IOException {
+        InvoicePage page = new InvoicePage(null, DocxTemplateTest.invoice(), DocxTemplateTest.seller(), DocxTemplateTest.buyer());
+        String text = text(PdfFormTemplate.fill(form(List.of("invoice.number", "document_issueDate", "seller_details", "line_description_1",
+            "mentions")), page));
+        assertThat(text.substring(text.indexOf("Développement Java"))).contains("Société Générale & Fils", "29 boulevard Haussmann", "14 574,00 €");
+        // Without a field for the seller either, its name comes with its details.
+        String noSeller = text(PdfFormTemplate.fill(form(List.of("invoice.number", "document_issueDate", "client.name", "line_description_1",
+            "totals_toPay", "mentions")), page));
+        assertThat(noSeller.substring(noSeller.indexOf("Développement Java"))).contains("Martin Conseil", "SIRET : 55210055400012");
+    }
 }
