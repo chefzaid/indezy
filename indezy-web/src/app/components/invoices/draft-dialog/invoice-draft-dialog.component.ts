@@ -57,7 +57,8 @@ export class InvoiceDraftDialogComponent implements OnInit {
 
   constructor() {
     // A click beside the window or Escape asks before losing what was typed.
-    askBeforeClosing(this.dialogRef, () => this.form.dirty);
+    // Opened again after a save that failed, it holds what was written: asked about as if typed.
+    askBeforeClosing(this.dialogRef, () => this.form.dirty || !!this.data.draft || !!this.data.quoteDraft);
   }
 
   private readonly fb = inject(FormBuilder);

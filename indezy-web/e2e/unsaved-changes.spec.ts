@@ -71,5 +71,19 @@ for (const language of ['en', 'fr'] as const) {
     await expect(question).toBeVisible();
     await question.getByRole('button', { name: en ? 'Leave' : 'Quitter', exact: true }).click();
     await expect(expense).toHaveCount(0);
+    await expect(question).toHaveCount(0);
+
+    // A save that failed opens it again with what was written: a click beside it asks too.
+    await page.route(/\/api\/expenses(\?year=\d+)?$/, route => route.request().method() === 'POST'
+      ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback());
+    await page.locator('[data-new-expense]').click();
+    await settleDialog(page);
+    await page.locator('[data-expense-label]').fill('Train Paris-Lyon');
+    await page.locator('[data-expense-amount]').fill('120');
+    await page.locator('[data-save-expense]').click();
+    await expect(page.locator('[data-expense-label]')).toHaveValue('Train Paris-Lyon');
+    await settleDialog(page);
+    await page.locator('.cdk-overlay-backdrop').first().click({ position: { x: 5, y: 5 } });
+    await expect(question).toBeVisible();
   });
 }
