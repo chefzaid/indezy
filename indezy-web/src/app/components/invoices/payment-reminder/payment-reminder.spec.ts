@@ -46,6 +46,14 @@ describe('paymentReminder', () => {
     expect(secondEn.body).toContain('my reminder of 10 November 2026');
   });
 
+  it('falls back on the total, the euro and the €40 indemnity when the invoice states no late fees', () => {
+    const plain = (text: string) => text.replace(/[\u202f\u00a0]/g, ' ');
+    const bare = plain(reminderText({ ...invoice, currency: undefined, lateFees: undefined } as unknown as Invoice, 'Léa', 'Ada').body);
+    expect(bare).toContain("d'un montant de 7 800,00 €");
+    expect(bare).toContain("l'indemnité forfaitaire de 40,00 € pour frais de recouvrement");
+    expect(bare).not.toContain('pénalités au taux');
+  });
+
   it('writes to the invoice\'s client, in its language, and records the day once sent', () => {
     const translate = jasmine.createSpyObj<TranslateService>('TranslateService', ['instant']);
     translate.instant.and.returnValue('Relance de paiement de F2026-0007');
