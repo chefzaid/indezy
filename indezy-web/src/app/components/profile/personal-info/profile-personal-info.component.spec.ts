@@ -145,6 +145,14 @@ describe('ProfilePersonalInfoComponent', () => {
     expect(form.value).toEqual(jasmine.objectContaining({ matchWeightSkills: 1, matchWeightRate: 2, matchWeightPlace: 0, matchWeightStart: 1 }));
   });
 
+  it('names the purpose of the fields about the freelancer, for autofill and assistive tools (WCAG 1.3.5)', () => {
+    create();
+    const purposes = Object.fromEntries([...element().querySelectorAll('input[formControlName]')]
+      .map(input => [input.getAttribute('formControlName'), input.getAttribute('autocomplete')]));
+    expect(purposes).toEqual(jasmine.objectContaining({ firstName: 'given-name', lastName: 'family-name', email: 'email', phone: 'tel',
+      city: 'address-level2', address: 'street-address', position: 'organization-title', website: 'url' }));
+  });
+
   it('counts the characters of the bio', () => {
     create({}, { bio: 'Hello' });
 

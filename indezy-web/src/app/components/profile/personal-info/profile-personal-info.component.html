@@ -43,7 +43,7 @@
         <div class="form-row">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'contacts.firstName' | translate }}</mat-label>
-            <input aria-label="{{ 'contacts.firstName' | translate }}" matInput formControlName="firstName" required maxlength="255">
+            <input aria-label="{{ 'contacts.firstName' | translate }}" matInput formControlName="firstName" required maxlength="255" autocomplete="given-name">
             @if (form.get('firstName')?.hasError('required')) {
               <mat-error>
                 {{ 'profile.errors.firstNameRequired' | translate }}
@@ -53,7 +53,7 @@
 
           <mat-form-field appearance="outline">
             <mat-label>{{ 'common.name' | translate }}</mat-label>
-            <input aria-label="{{ 'common.name' | translate }}" matInput formControlName="lastName" required maxlength="255">
+            <input aria-label="{{ 'common.name' | translate }}" matInput formControlName="lastName" required maxlength="255" autocomplete="family-name">
             @if (form.get('lastName')?.hasError('required')) {
               <mat-error>
                 {{ 'profile.errors.lastNameRequired' | translate }}
@@ -65,7 +65,7 @@
         <div class="form-row">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'common.email' | translate }}</mat-label>
-            <input aria-label="{{ 'common.email' | translate }}" matInput formControlName="email" type="email" required>
+            <input aria-label="{{ 'common.email' | translate }}" matInput formControlName="email" type="email" required autocomplete="email">
             @if (form.get('email')?.hasError('required')) {
               <mat-error>
                 {{ 'profile.errors.emailRequired' | translate }}
@@ -80,7 +80,7 @@
 
           <mat-form-field appearance="outline">
             <mat-label>{{ 'contacts.phone' | translate }}</mat-label>
-            <input aria-label="{{ 'contacts.phone' | translate }}" matInput formControlName="phone" type="tel" maxlength="255">
+            <input aria-label="{{ 'contacts.phone' | translate }}" matInput formControlName="phone" type="tel" maxlength="255" autocomplete="tel">
           </mat-form-field>
         </div>
 
@@ -94,13 +94,13 @@
 
           <mat-form-field appearance="outline">
             <mat-label>{{ 'clients.city' | translate }}</mat-label>
-            <input aria-label="{{ 'clients.city' | translate }}" matInput formControlName="city" maxlength="255">
+            <input aria-label="{{ 'clients.city' | translate }}" matInput formControlName="city" maxlength="255" autocomplete="address-level2">
           </mat-form-field>
         </div>
 
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>{{ 'common.address' | translate }}</mat-label>
-          <input aria-label="{{ 'common.address' | translate }}" matInput formControlName="address" maxlength="255">
+          <input aria-label="{{ 'common.address' | translate }}" matInput formControlName="address" maxlength="255" autocomplete="street-address">
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="full-width">
@@ -125,14 +125,14 @@
 
           <mat-form-field appearance="outline">
             <mat-label>{{ 'contacts.position' | translate }}</mat-label>
-            <input aria-label="{{ 'contacts.position' | translate }}" matInput formControlName="position" maxlength="255">
+            <input aria-label="{{ 'contacts.position' | translate }}" matInput formControlName="position" maxlength="255" autocomplete="organization-title">
           </mat-form-field>
         </div>
 
         <div class="form-row">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'common.website' | translate }}</mat-label>
-            <input aria-label="{{ 'common.website' | translate }}" matInput formControlName="website" type="url" maxlength="255">
+            <input aria-label="{{ 'common.website' | translate }}" matInput formControlName="website" type="url" maxlength="255" autocomplete="url">
           </mat-form-field>
 
           <mat-form-field appearance="outline">
