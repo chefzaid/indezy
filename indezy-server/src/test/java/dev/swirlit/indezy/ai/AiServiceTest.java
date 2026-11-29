@@ -16,7 +16,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -110,20 +113,20 @@ class AiServiceTest {
         when(client.chat(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
             org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any()))
             .thenReturn(new AiClient.Answer<>("Bonjour", 100, 20));
-        dev.swirlit.indezy.model.AiUsage existing = new dev.swirlit.indezy.model.AiUsage();
-        existing.setRequests(3);
-        when(usage.findByUserIdAndMonthAndFeatureAndOwnKey(7L, "2026-11", AiFeature.CHAT, false))
-            .thenReturn(Optional.empty(), Optional.of(existing));
+        // No row yet: the insert loses to the other request's, and this one is then added to that row.
+        when(usage.add(eq(7L), eq("2026-11"), eq(AiFeature.CHAT), eq(false), eq(100L), eq(20L), org.mockito.ArgumentMatchers.anyLong()))
+            .thenReturn(0, 1);
         when(usage.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_ai_usage"))
             .thenAnswer(invocation -> invocation.getArgument(0));
 
-        // The other request's row is there on the second try: this one is counted into it.
         assertThat(service.chat(7L, AiFeature.CHAT, "s", List.of(), 10, OutputConfig.Effort.LOW)).isEqualTo("Bonjour");
-        assertThat(existing.getRequests()).isEqualTo(4);
-        assertThat(existing.getInputTokens()).isEqualTo(100);
+        verify(usage, times(2)).add(eq(7L), eq("2026-11"), eq(AiFeature.CHAT), eq(false), eq(100L), eq(20L),
+            org.mockito.ArgumentMatchers.anyLong());
+        verify(usage, times(1)).saveAndFlush(org.mockito.ArgumentMatchers.any());
 
         // Failing twice, it is only logged: the answer still comes back.
-        when(usage.findByUserIdAndMonthAndFeatureAndOwnKey(7L, "2026-11", AiFeature.CHAT, false)).thenReturn(Optional.empty());
+        when(usage.add(eq(7L), eq("2026-11"), eq(AiFeature.CHAT), eq(false), eq(100L), eq(20L), org.mockito.ArgumentMatchers.anyLong()))
+            .thenReturn(0);
         when(usage.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_ai_usage"));
         assertThat(service.chat(7L, AiFeature.CHAT, "s", List.of(), 10, OutputConfig.Effort.LOW)).isEqualTo("Bonjour");
     }

@@ -730,4 +730,35 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         multipart.setContentType(MediaType.MULTIPART_FORM_DATA);
         assertThat(exchange("/users/cv", HttpMethod.POST, new HttpEntity<>(form, multipart), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
+
+    @Autowired
+    private dev.swirlit.indezy.ai.AiUsageRecorder usageRecorder;
+
+    @Test
+    void countsEveryRequestWhenSeveralAreCountedAtOnce() throws Exception {
+        Long userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, aliceEmail);
+        dev.swirlit.indezy.ai.AiUsageRecorder.Request request = new dev.swirlit.indezy.ai.AiUsageRecorder.Request(userId, "2099-01",
+            dev.swirlit.indezy.ai.AiFeature.FIT, false, 10, 2, 7);
+        usageRecorder.count(request);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<?>> runs = new java.util.ArrayList<>();
+            for (int thread = 0; thread < 8; thread++) {
+                runs.add(pool.submit(() -> {
+                    for (int count = 0; count < 10; count++) {
+                        usageRecorder.count(request);
+                    }
+                }));
+            }
+            for (java.util.concurrent.Future<?> run : runs) {
+                run.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        // None lost to another counted at the same moment.
+        assertThat(jdbcTemplate.queryForMap("SELECT requests, input_tokens, output_tokens, cost_micros FROM ai_usage WHERE user_id = ? AND " +
+            "usage_month = '2099-01'", userId)).containsEntry("REQUESTS", 81L).containsEntry("INPUT_TOKENS", 810L)
+            .containsEntry("OUTPUT_TOKENS", 162L).containsEntry("COST_MICROS", 567L);
+    }
 }
