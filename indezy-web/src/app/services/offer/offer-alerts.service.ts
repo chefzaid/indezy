@@ -15,17 +15,32 @@ export class OfferAlertsService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly count$ = new BehaviorSubject(0);
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** A count skipped while the tab was hidden, made once it shows again. */
+  private missed = false;
+  private readonly onShown = (): void => {
+    if (!document.hidden && this.missed) {
+      this.missed = false;
+      this.refresh();
+    }
+  };
   readonly newOffers$: Observable<number> = this.count$.asObservable();
 
   constructor() {
     this.destroyRef.onDestroy(() => this.stop());
   }
 
-  /** Counts now, then every few minutes, until {@link stop}. */
+  /** Counts now, then every few minutes, until {@link stop}; not while the tab is hidden, but once it shows again. */
   start(): void {
     this.refresh();
     if (this.timer === null) {
-      this.timer = setInterval(() => this.refresh(), OFFER_ALERTS_REFRESH_MS);
+      this.timer = setInterval(() => {
+        if (document.hidden) {
+          this.missed = true;
+        } else {
+          this.refresh();
+        }
+      }, OFFER_ALERTS_REFRESH_MS);
+      document.addEventListener('visibilitychange', this.onShown);
     }
   }
 
@@ -33,7 +48,9 @@ export class OfferAlertsService {
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
+      document.removeEventListener('visibilitychange', this.onShown);
     }
+    this.missed = false;
     this.count$.next(0);
   }
 

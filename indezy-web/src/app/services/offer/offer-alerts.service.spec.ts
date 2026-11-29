@@ -30,6 +30,22 @@ describe('OfferAlertsService', () => {
     discardPeriodicTasks();
   }));
 
+  it('counts nothing while the tab is hidden, and once when it shows again', fakeAsync(() => {
+    offers.alerts.and.returnValue(of({ newOffers: 4 }));
+    const hidden = spyOnProperty(document, 'hidden').and.returnValue(true);
+
+    alerts.start();
+    tick(OFFER_ALERTS_REFRESH_MS * 3);
+    expect(offers.alerts).toHaveBeenCalledTimes(1);
+
+    hidden.and.returnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(offers.alerts).toHaveBeenCalledTimes(2);
+    alerts.stop();
+    discardPeriodicTasks();
+  }));
+
   it('keeps the count when counting fails', () => {
     offers.alerts.and.returnValues(of({ newOffers: 2 }), throwError(() => new Error('offline')));
 

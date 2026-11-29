@@ -40,6 +40,21 @@ describe('NetworkNoticesService', () => {
     expect(network.unreadNotifications).toHaveBeenCalledTimes(3);
   }));
 
+  it('counts nothing while the tab is hidden, and once when it shows again', fakeAsync(() => {
+    const service = create();
+    const hidden = spyOnProperty(document, 'hidden').and.returnValue(true);
+    service.start();
+    tick(NETWORK_NOTICES_REFRESH_MS * 3);
+    expect(network.unreadNotifications).toHaveBeenCalledTimes(1);
+
+    hidden.and.returnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(network.unreadNotifications).toHaveBeenCalledTimes(2);
+    expect(messages.unread).toHaveBeenCalledTimes(2);
+    service.stop();
+  }));
+
   it('counts the conversations with unread messages too, both together for the menu', fakeAsync(() => {
     const service = create();
     const totals: number[] = [];

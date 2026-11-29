@@ -23,6 +23,14 @@ export class NetworkNoticesService {
   private readonly count$ = new BehaviorSubject(0);
   private readonly messageCount$ = new BehaviorSubject(0);
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** A count skipped while the tab was hidden, made once it shows again. */
+  private missed = false;
+  private readonly onShown = (): void => {
+    if (!document.hidden && this.missed) {
+      this.missed = false;
+      this.refresh();
+    }
+  };
   readonly unread$: Observable<number> = this.count$.asObservable();
   /** The conversations with unread messages. */
   readonly messages$: Observable<number> = this.messageCount$.asObservable();
@@ -40,16 +48,25 @@ export class NetworkNoticesService {
     });
   }
 
-  /** Counts now, then as the stream tells, or every minute while it is closed, until {@link stop}. */
+  /**
+   * Counts now, then as the stream tells, or every minute while it is closed, until {@link stop}; not while the tab is
+   * hidden, but once it shows again.
+   */
   start(): void {
     this.refresh();
     this.stream.start();
     if (this.timer === null) {
       this.timer = setInterval(() => {
-        if (!this.stream.connected) {
+        if (this.stream.connected) {
+          return;
+        }
+        if (document.hidden) {
+          this.missed = true;
+        } else {
           this.refresh();
         }
       }, NETWORK_NOTICES_REFRESH_MS);
+      document.addEventListener('visibilitychange', this.onShown);
     }
   }
 
@@ -57,7 +74,9 @@ export class NetworkNoticesService {
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
+      document.removeEventListener('visibilitychange', this.onShown);
     }
+    this.missed = false;
     this.stream.stop();
     this.count$.next(0);
     this.messageCount$.next(0);
