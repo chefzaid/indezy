@@ -130,7 +130,6 @@ export interface Offer {
   publisherSpread?: { publishers: number; rateMin?: number; rateMax?: number };
   /** What its site changed on it and how often the mission came back; absent without either. */
   history?: OfferHistory;
-  /** The workspace's relation to the publisher: worked with, or covered by a non-solicitation clause. */
   /** What the workspace has to do with the publisher; {@code unanswered}: messages its contacts never answered, when they answered none; {@code endClient}: one of the workspace's end clients the offer names. */
   relation?: { workedWith: boolean; clauseEsn?: string; clauseUntil?: string; unanswered?: number; endClient?: string } | null;
   /** What can rule the offer out, read from it and its match without AI; empty when nothing does. */
@@ -461,7 +460,6 @@ export interface OfferTrendNight {
   offers: number;
 }
 
-/** How a skill's market moved (see docs/features.md#market-trends). */
 /** The skills the open offers matching the profile ask for that it lacks: none below 10 matching offers. */
 export interface OfferSkillsGap {
   matchingOffers: number;
@@ -480,6 +478,7 @@ export interface CatalogTraining {
   regions: string[];
 }
 
+/** How a skill's market moved (see docs/features.md#market-trends). */
 export interface OfferTrend {
   /** The profile's skills, to choose from. */
   skills: string[];

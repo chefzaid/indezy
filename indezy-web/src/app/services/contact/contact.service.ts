@@ -74,7 +74,6 @@ export class ContactService {
     return this.http.post<ContactImportResult>(`${this.API_URL}/import/by-client/${clientId}`, { content });
   }
 
-  /** The contact's exchanges, newest first, with its last contact, response rate and preferred channel. */
   /** Whether email can go from Indezy, and how many went in the last 24 hours. */
   emailStatus(): Observable<ContactEmailStatus> {
     return this.http.get<ContactEmailStatus>(`${this.API_URL}/emails/status`);
@@ -124,6 +123,7 @@ export class ContactService {
     return this.http.post<ContactInteraction>(`${this.API_URL}/${contactId}/emails`, email);
   }
 
+  /** The contact's exchanges, newest first, with its last contact, response rate and preferred channel. */
   getInteractions(contactId: number): Observable<ContactInteractions> {
     return this.http.get<ContactInteractions>(`${this.API_URL}/${contactId}/interactions`);
   }

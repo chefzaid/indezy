@@ -135,7 +135,6 @@ export class MessagesPageComponent implements OnInit {
     void this.router.navigate(['/network/messages']);
   }
 
-  /** Names a group and picks its members among the reader's followers, then opens it. */
   /** Writes to one member the reader follows or is followed by: their conversation opens, a new one if none. */
   newMessage(): void {
     GroupDialogComponent.open(this.dialog, { title: null, present: [], room: 1, direct: true }).subscribe(choice => {
@@ -153,6 +152,7 @@ export class MessagesPageComponent implements OnInit {
     });
   }
 
+  /** Names a group and picks its members among the reader's followers, then opens it. */
   newGroup(): void {
     GroupDialogComponent.open(this.dialog, { title: null, present: [], room: GROUP_ROOM }).subscribe(choice => {
       if (!choice) {

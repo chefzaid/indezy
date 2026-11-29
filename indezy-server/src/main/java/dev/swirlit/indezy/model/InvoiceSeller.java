@@ -74,12 +74,12 @@ public class InvoiceSeller {
     @Column(name = "seller_page_header_right", length = 200)
     private String pageHeaderRight;
 
-    /** Where the logo sits and how large, kept at issue; null for left and medium. */
     /** The font of the document; null for the sans-serif one. */
     @Enumerated(EnumType.STRING)
     @Column(name = "seller_font", length = 10)
     private DocumentFont font;
 
+    /** Where the logo sits and how large, kept at issue; null for left and medium. */
     @Enumerated(EnumType.STRING)
     @Column(name = "seller_logo_placement", length = 10)
     private LogoPlacement logoPlacement;

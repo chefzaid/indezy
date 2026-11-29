@@ -13,7 +13,6 @@ export type DeclarationFrequency = 'MONTHLY' | 'QUARTERLY';
 /** How the VAT is declared: the simplified regime, or the normal one with a monthly or quarterly return. */
 export type VatRegime = 'SIMPLIFIED' | 'NORMAL_MONTHLY' | 'NORMAL_QUARTERLY';
 
-/** What the workspace's invoices say of the seller. */
 /** What a Word template lays out. */
 export type DocumentTemplateKind = 'INVOICE' | 'QUOTE';
 
@@ -51,6 +50,7 @@ export const USUAL_BLOCK_STYLE: BlockStyle = { size: 'SMALL', align: 'LEFT', fra
 /** The order the documents print in when none was chosen. */
 export const USUAL_BODY_BLOCKS: BodyBlock[] = ['LINES', 'MENTIONS', 'NOTES', 'SIGNATURE'];
 
+/** What the workspace's invoices say of the seller. */
 export interface BillingIdentity {
   legalName: string | null;
   legalForm: LegalForm | null;

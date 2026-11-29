@@ -34,12 +34,12 @@ export interface AccountEventPage {
   size: number;
 }
 
-/** A personal API token, as listed: the token itself is shown only when created. */
 /** A part of the workspace a token may read; a token without any reads all of it. */
 export type ApiTokenScope = 'OPPORTUNITIES' | 'MISSIONS' | 'CONTACTS' | 'INVOICES' | 'DOCUMENTS' | 'OFFERS';
 
 export const API_TOKEN_SCOPES: ApiTokenScope[] = ['OPPORTUNITIES', 'MISSIONS', 'CONTACTS', 'INVOICES', 'DOCUMENTS', 'OFFERS'];
 
+/** A personal API token, as listed: the token itself is shown only when created. */
 export interface ApiToken {
   id: number;
   name: string;

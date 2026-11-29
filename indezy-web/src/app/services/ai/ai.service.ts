@@ -124,12 +124,12 @@ export class AiService {
     return this.http.post<AiNegotiation>(`${this.API_URL}/negotiation/${projectId}`, null, { params: { language } });
   }
 
-  /** The announcement of the next availability, drafted: nothing is posted. */
   /** Each contact's own prospection message from the shared one, 20 contacts at most; nothing sent. */
   prospectionMessages(subject: string, body: string, contactIds: number[], language: DocumentLanguage): Observable<AiProspectionMessage[]> {
     return this.http.post<AiProspectionMessage[]>(`${this.API_URL}/prospection/messages`, { subject, body, contactIds, language });
   }
 
+  /** The announcement of the next availability, drafted: nothing is posted. */
   availability(language: DocumentLanguage): Observable<AiAvailability> {
     return this.http.post<AiAvailability>(`${this.API_URL}/availability`, null, { params: { language } });
   }
@@ -143,13 +143,11 @@ export class AiService {
     return this.http.post<AiRateSuggestion>(`${this.API_URL}/rate`, request);
   }
 
-  /** The whole CV rewritten for a positioning and a style, tied to no opportunity. */
   /** The whole CV rewritten; {@code fromFile}: the details the kept CV file states may be brought in. */
   rewriteCv(positioning: string, style: AiCvStyle, language: DocumentLanguage, fromFile = false): Observable<AiCvRewrite> {
     return this.http.post<AiCvRewrite>(`${this.API_URL}/cv/rewrite`, { positioning, style, language, ...(fromFile ? { fromFile } : {}) });
   }
 
-  /** The dossier de compétences with the reviewed wording, as a PDF; no AI is asked. */
   /** The dossier with the reviewed wording, as a PDF or, for {@code DOCX}, an editable Word document; no AI is asked. */
   rewrittenCv(reviewed: AiCvReviewed, layout: 'NAMED' | 'ANONYMOUS', language: DocumentLanguage, format: 'PDF' | 'DOCX' = 'PDF'): Observable<Blob> {
     return this.http.post(`${this.API_URL}/cv/pdf`, reviewed, { params: { layout, language, ...(format === 'DOCX' ? { format } : {}) },

@@ -463,7 +463,6 @@ public final class NetworkDtos {
         }
     }
 
-    /** A followed tag's most liked post of the week, as the weekly digest tells it: the author's name and its first words. */
     /** A post as the weekly digest names it: its author, its first words and how many reacted to it. */
     public record DigestLine(Long postId, String author, String excerpt, long reactions) {
 

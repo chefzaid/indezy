@@ -49,7 +49,6 @@ export class UserManagementService {
     return this.http.post(`${this.API_URL}/avatar`, formData, { responseType: 'text' });
   }
 
-  /** LinkedIn's data archive (the ZIP of Get a copy of your data) read into the profile's fields, nothing saved. */
   /** A CV read without AI, by its headings and patterns. */
   cvImport(file: File): Observable<AiProfileImport> {
     const form = new FormData();
@@ -57,6 +56,7 @@ export class UserManagementService {
     return this.http.post<AiProfileImport>(`${this.API_URL}/profile-import/cv`, form);
   }
 
+  /** LinkedIn's data archive (the ZIP of Get a copy of your data) read into the profile's fields, nothing saved. */
   linkedInImport(file: File): Observable<AiProfileImport> {
     const form = new FormData();
     form.append('file', file);
@@ -105,7 +105,6 @@ export class UserManagementService {
     return this.http.post<boolean>(`${this.API_URL}/security/2fa/disable`, { code });
   }
 
-  /** The dossier de compétences as a PDF: named or anonymized, in French or English. */
   /** The dossier de compétences as a PDF, or as an editable Word document for {@code DOCX}. */
   downloadDossier(layout: 'NAMED' | 'ANONYMOUS', language: 'FR' | 'EN', format: DossierFormat = 'PDF'): Observable<Blob> {
     return this.http.get(`${this.API_URL}/dossier`, { params: { layout, language, ...(format === 'DOCX' ? { format } : {}) }, responseType: 'blob' });

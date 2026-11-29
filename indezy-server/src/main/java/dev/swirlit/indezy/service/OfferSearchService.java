@@ -342,7 +342,6 @@ public class OfferSearchService {
         return copies;
     }
 
-    /** Where else the mission is open: one copy per other site the workspace keeps, the earliest, by site name. */
     /**
      * What an offer shows beside itself: the open copies of its mission on other sites (one per site), how its
      * intermediaries' rates spread, and its history.

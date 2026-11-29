@@ -60,7 +60,6 @@ public class ContactEmailScheduleService {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    /** One email to write: to whom, its subject and its message, written for that contact. */
     /** An email to plan: its contact, subject and body, and the CV profile it carries in place of the plan's (none for the plan's). */
     public record Draft(Long contactId, String subject, String body, Long cvProfileId) {
 

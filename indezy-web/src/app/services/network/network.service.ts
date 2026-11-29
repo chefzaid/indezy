@@ -12,13 +12,13 @@ import {
   ReportReason, ReportTarget, SavedPosts, TagPage, TrendingTag
 } from '../../models';
 
-/** The member network: the account's membership, handles and the members' cards. */
 /** The kinds of notification turned off, and those also emailed. */
 export interface NoticeSettings {
   off: NetworkNotificationType[];
   emailed: NetworkNotificationType[];
 }
 
+/** The member network: the account's membership, handles and the members' cards. */
 @Injectable({
   providedIn: 'root'
 })
@@ -71,7 +71,6 @@ export class NetworkService {
     return this.http.put<NetworkPost>(`${this.API_URL}/posts/${postId}/vote`, null, { params: new HttpParams().set('choice', choice) });
   }
 
-  /** One post, as the reader may read it. */
   /** **Not interested** in a post of For you: hidden there, counting against its author and tags; or interested again. */
   notInterested(id: number, dismissed: boolean): Observable<void> {
     const url = `${this.API_URL}/posts/${id}/not-interested`;
@@ -83,6 +82,7 @@ export class NetworkService {
     return pinned ? this.http.put<void>(`${this.API_URL}/posts/${id}/pin`, null) : this.http.delete<void>(`${this.API_URL}/posts/${id}/pin`);
   }
 
+  /** One post, as the reader may read it. */
   onePost(id: number, silent = false): Observable<NetworkPost> {
     return this.http.get<NetworkPost>(`${this.API_URL}/posts/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
@@ -149,7 +149,6 @@ export class NetworkService {
     return this.http.delete<void>(`${this.API_URL}/posts/${id}`);
   }
 
-  /** Likes a post, or no longer; answers the post as the reader now reads it. */
   /** Reacts to a post (a like by default), or takes the reaction back (null). */
   react(id: number, reaction: Reaction | null): Observable<NetworkPost> {
     const url = `${this.API_URL}/posts/${id}/like`;
@@ -216,7 +215,6 @@ export class NetworkService {
     return this.http.get<string[]>(`${this.API_URL}/tags/suggest`, { params: { q: typed } });
   }
 
-  /** For you: the recent posts of every member the reader can read, ranked by what they share with the reader. */
   /** The missions members pass on, from every member the reader can read but themselves, the newest first. */
   missions(page = 0, filters: MissionFilters = {}, silent = false): Observable<NetworkPosts> {
     let params = new HttpParams().set('page', page);
@@ -240,6 +238,7 @@ export class NetworkService {
     return this.http.get<Record<number, OfferMatch>>(`${this.API_URL}/feed/missions/matches`, { params: { ids: ids.join(',') } });
   }
 
+  /** For you: the recent posts of every member the reader can read, ranked by what they share with the reader. */
   forYou(page = 0): Observable<NetworkPosts> {
     return this.http.get<NetworkPosts>(`${this.API_URL}/feed/for-you`, { params: { page } });
   }
@@ -264,7 +263,6 @@ export class NetworkService {
     return followed ? this.http.put<string[]>(url, null) : this.http.delete<string[]>(url);
   }
 
-  /** The members found by a skill, a city, an availability or remote work, 20 a page. */
   /** A member's About section and the missions they list. */
   memberAbout(handle: string): Observable<MemberAbout> {
     return this.http.get<MemberAbout>(`${this.API_URL}/members/${encodeURIComponent(handle)}/about`,
@@ -354,6 +352,7 @@ export class NetworkService {
     return this.http.get<NetworkPosts>(`${this.API_URL}/search/posts`, { params });
   }
 
+  /** The members found by a skill, a city, an availability or remote work, 20 a page. */
   directory(search: DirectorySearch): Observable<MemberDirectory> {
     let params = new HttpParams().set('page', search.page ?? 0);
     for (const key of ['skill', 'city', 'availability', 'remote'] as const) {
@@ -390,7 +389,6 @@ export class NetworkService {
     return this.http.post<void>(`${this.API_URL}/notifications/read`, null);
   }
 
-  /** The kinds of notification the reader turned off. */
   /** The kinds of notification turned off, and those also emailed. */
   notificationSettings(): Observable<NoticeSettings> {
     return this.http.get<NoticeSettings>(`${this.API_URL}/notifications/settings`);

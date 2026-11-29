@@ -38,12 +38,12 @@ export class AdminService {
     return this.http.put<FeatureState[]>(`${this.API_URL}/features/${flag}`, { enabled });
   }
 
-  /** The open reports of the member network, the oldest first, and the latest decisions. */
   /** The reports of the last days at a glance. */
   reportsDashboard(days = 90): Observable<ReportsDashboard> {
     return this.http.get<ReportsDashboard>(`${this.API_URL}/network/reports/dashboard`, { params: new HttpParams().set('days', days) });
   }
 
+  /** The open reports of the member network, the oldest first, and the latest decisions. */
   reports(): Observable<ModerationQueue> {
     return this.http.get<ModerationQueue>(`${this.API_URL}/network/reports`);
   }

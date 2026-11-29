@@ -196,7 +196,6 @@ export interface NetworkPosts {
   more: boolean;
 }
 
-/** A member to follow, and why: one of the reader's contacts, followed by members the reader follows, the same skills or city. */
 /** A tag trending in the last seven days, and how many posts named it. */
 export interface TrendingTag {
   tag: string;
@@ -289,6 +288,7 @@ export interface PageViews {
   privateViewing: boolean;
 }
 
+/** A member to follow, and why: one of the reader's contacts, followed by members the reader follows, the same skills or city. */
 export interface MemberSuggestion {
   card: MemberCard;
   reason: 'CONTACT' | 'FOLLOWED_BY' | 'SAME_ESN' | 'SAME_STACK' | 'SAME_CITY';

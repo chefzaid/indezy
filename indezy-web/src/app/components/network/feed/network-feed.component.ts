@@ -42,12 +42,12 @@ export const NEWER_EVERY_MS = 60_000;
 /** Where the composer opens full screen. */
 const PHONE = '(max-width: 599.98px)';
 
-/** The home feed (`/network`): writing a post, then the reader's posts and those of the members they follow, newest first. */
 /** The feed's tabs: the members and tags followed, For you, and the missions members pass on (each to add to the pipeline). */
 export type FeedTab = 'following' | 'forYou' | 'missions';
 /** How many job-board offers the Missions tab shows after the members' missions. */
 const BOARD_OFFERS = 5;
 
+/** The home feed (`/network`): writing a post, then the reader's posts and those of the members they follow, newest first. */
 @Component({
   selector: 'app-network-feed',
   imports: [NetworkNavComponent, NetworkMeCardComponent, RateBenchmarkCardComponent, EsnScorecardsCardComponent, PageHeaderComponent, A11yModule, MentionsDirective, InViewDirective, MatTooltipModule, MemberAvatarComponent, PostKindFieldsComponent, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,

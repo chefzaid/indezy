@@ -193,7 +193,6 @@ export class OfferCardComponent {
     return parts.join(' · ');
   }
 
-  /** Why the offer looks like a fake or spam listing, one reason after the other. */
   /** Why taking this offer may breach a non-solicitation clause, and until when. */
   clauseDetails(relation: { clauseEsn?: string; clauseUntil?: string }): string {
     return relation.clauseUntil ?
@@ -201,6 +200,7 @@ export class OfferCardComponent {
       this.translate.instant('offers.card.clauseOpen', { esn: relation.clauseEsn });
   }
 
+  /** Why the offer looks like a fake or spam listing, one reason after the other. */
   get suspicionDetails(): string {
     return (this.offer.suspicion ?? []).map(reason => this.translate.instant(`offers.suspicion.${reason}`)).join(' · ');
   }

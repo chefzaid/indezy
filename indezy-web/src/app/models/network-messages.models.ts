@@ -1,7 +1,6 @@
 import { LinkPreview, MemberCard, Reaction, ReactionCount } from './network.models';
 import { NetworkFile } from './network-files.models';
 
-/** Why no message can go in a conversation: the other member does not follow the reader, either blocks the other, or left. */
 /** Why the reader cannot write: no follow either way, a block, a member gone, or a message request waiting (sent or received). */
 export type ConversationClosed = 'NOT_FOLLOWED' | 'BLOCKED' | 'LEFT' | 'REQUEST_SENT' | 'REQUEST_RECEIVED';
 

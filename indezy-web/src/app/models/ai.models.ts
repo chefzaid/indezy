@@ -149,7 +149,6 @@ export interface AiDebrief {
   thankYouBody: string;
 }
 
-/** What the freelancer looks for, read into the feed's filters; null for what was not said. */
 /** A CV read into the profile's fields; what it does not say is null. */
 export interface AiProfileImport {
   firstName: string | null;
@@ -283,7 +282,6 @@ export interface AiChatTurn {
   createdAt: string;
 }
 
-/** What the AI made of a feed offer for the workspace. */
 /** An offer the daily autopilot run (or the member) triaged in the last day. */
 export interface AiPreparedOffer {
   offerId: number;
@@ -309,7 +307,6 @@ export interface AiDraftedFollowUp {
   answer?: boolean;
 }
 
-/** Whether the daily autopilot run is on, the offers triaged in the last day (worth applying to first) and the follow-ups drafted this week. */
 /** The member's inbox watcher: whether Indezy can receive emails, their forwarding address (null until asked for) and what came through it. */
 export interface InboxWatcher {
   available: boolean;
@@ -329,6 +326,7 @@ export interface InboxHandled {
   receivedAt: string;
 }
 
+/** Whether the daily autopilot run is on, the offers triaged in the last day (worth applying to first) and the follow-ups drafted this week. */
 export interface AiAutopilotQueue {
   on: boolean;
   offers: AiPreparedOffer[];
@@ -350,6 +348,7 @@ export interface AiPreparedPack {
   at: string;
 }
 
+/** What the AI made of a feed offer for the workspace. */
 export interface AiOfferVerdict {
   offerId: number;
   goodFit: boolean;

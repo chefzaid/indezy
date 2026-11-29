@@ -173,13 +173,13 @@ export class ProfileCvProfilesComponent implements OnInit {
     this.dialog.open(CvAuditDialogComponent, { data: { profile }, width: '600px', maxWidth: '95vw' });
   }
 
-  /** Shares the profile through a link of its own, or revokes one of its links. */
   /** The profile's history, to compare a revision with it now and restore one. */
   history(profile: CvProfile): void {
     this.dialog.open(CvHistoryDialogComponent, { data: { profile }, width: '760px', maxWidth: '95vw' }).afterClosed()
       .pipe(filter(restored => restored === true)).subscribe(() => this.load());
   }
 
+  /** Shares the profile through a link of its own, or revokes one of its links. */
   share(profile: CvProfile): void {
     this.dialog.open(CvShareDialogComponent, { data: { profile }, width: '600px', maxWidth: '95vw' });
   }

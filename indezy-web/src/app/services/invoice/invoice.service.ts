@@ -34,7 +34,6 @@ export class InvoiceService {
     return this.http.post<Invoice>(this.API_URL, draft);
   }
 
-  /** The months of activity reports with days worked, not rejected and not invoiced yet, latest first. */
   /** How each client pays: its paid invoices, average days to payment and past the due date. */
   paymentDelays(): Observable<PaymentDelay[]> {
     return this.http.get<PaymentDelay[]>(`${this.API_URL}/payment-delays`);
@@ -55,6 +54,7 @@ export class InvoiceService {
     return this.http.get<TaxDeadline[]>(`${this.API_URL}/tax-calendar`);
   }
 
+  /** The months of activity reports with days worked, not rejected and not invoiced yet, latest first. */
   invoiceableReports(): Observable<InvoiceableReport[]> {
     return this.http.get<InvoiceableReport[]>(`${this.API_URL}/invoiceable-reports`);
   }

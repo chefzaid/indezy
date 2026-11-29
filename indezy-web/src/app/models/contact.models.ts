@@ -113,7 +113,6 @@ export interface ProspectionCampaign {
   contactIds: number[];
 }
 
-/** Emails to send later from Indezy, spread over working days (9:00 to 17:00 in Paris, Monday to Friday). */
 /** The CV profile an email to a contact would carry. */
 export interface TargetCvProfile {
   contactId: number;
@@ -121,6 +120,7 @@ export interface TargetCvProfile {
   name: string;
 }
 
+/** Emails to send later from Indezy, spread over working days (9:00 to 17:00 in Paris, Monday to Friday). */
 export interface ScheduledEmailPlan {
   /** Each email, with the CV profile it carries in place of the plan's when chosen for its contact. */
   emails: { contactId: number; subject: string; body: string; cvProfileId?: number | null }[];

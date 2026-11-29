@@ -136,7 +136,6 @@ export class OfferService {
     return this.http.get<OfferPublisherBlock[]>(`${this.API_URL}/blocked-publishers`);
   }
 
-  /** Keeps a publisher's offers out of the feed; blocking one already blocked answers that block. */
   /** The publishers the workspace keeps hiding offers from, offered to block. */
   blockSuggestions(): Observable<OfferPublisherSuggestion[]> {
     return this.http.get<OfferPublisherSuggestion[]>(`${this.API_URL}/blocked-publishers/suggestions`);
@@ -146,6 +145,7 @@ export class OfferService {
     return this.http.get<OfferWordSuggestion[]>(`${this.API_URL}/hidden-words/suggestions`);
   }
 
+  /** Keeps a publisher's offers out of the feed; blocking one already blocked answers that block. */
   blockPublisher(name: string): Observable<OfferPublisherBlock> {
     return this.http.post<OfferPublisherBlock>(`${this.API_URL}/blocked-publishers`, { name });
   }
@@ -209,7 +209,6 @@ export class OfferService {
       { headers: emailTokenHeaders(token), context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
-  /** How a skill's market moved (the profile's first skill without one, all of France without a region). Errors are the caller's to tell. */
   /** The skills the open offers matching the profile ask for that it lacks, the most asked first. */
   skillsGap(): Observable<OfferSkillsGap> {
     return this.http.get<OfferSkillsGap>(`${this.API_URL}/skills-gap`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
@@ -221,6 +220,7 @@ export class OfferService {
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
+  /** How a skill's market moved (the profile's first skill without one, all of France without a region). Errors are the caller's to tell. */
   marketTrends(skill?: string, region?: string): Observable<OfferTrend> {
     let params = new HttpParams();
     if (skill) {

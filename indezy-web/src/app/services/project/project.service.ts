@@ -79,7 +79,6 @@ export class ProjectService {
     return this.http.patch<ProjectDto>(`${this.API_URL}/${id}/restore`, null);
   }
 
-  /** Kanban board of the workspace, limited to one season when a season id is given. */
   /** Replaces a mission's contract checklist, answering the mission. */
   replaceContractChecks(projectId: number, checks: ContractCheck[]): Observable<ProjectDto> {
     return this.http.put<ProjectDto>(`${this.API_URL}/${projectId}/contract-checks`, { checks });
@@ -90,6 +89,7 @@ export class ProjectService {
     return this.http.get<NonSolicitation[]>(`${this.API_URL}/non-solicitation/${freelanceId}`);
   }
 
+  /** Kanban board of the workspace, limited to one season when a season id is given. */
   getKanbanBoard(freelanceId: number, seasonId?: number | null): Observable<KanbanBoardDto> {
     return this.http.get<KanbanBoardDto>(`${this.API_URL}/kanban/${freelanceId}`, { params: seasonParams(seasonId) });
   }

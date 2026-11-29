@@ -237,7 +237,6 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     return 'tag' in part ? part.tag : null;
   }
 
-  /** Reports another member's post to the moderators. */
   /** Copies the address of the post's own page, to share it. */
   copyLink(): void {
     const link = `${window.location.origin}/network/posts/${this.post.id}`;
@@ -245,6 +244,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       () => this.notifications.error('network.post.linkCopyError'));
   }
 
+  /** Reports another member's post to the moderators. */
   report(): void {
     ReportDialogComponent.open(this.dialog, { target: 'posts', id: this.post.id }).subscribe();
   }
