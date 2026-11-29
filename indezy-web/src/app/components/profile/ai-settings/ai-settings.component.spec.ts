@@ -2,10 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import en from '../../../../assets/i18n/en.json';
-import { AiStatus } from '../../../models';
+import { AiStatus, UserPreferences } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -18,12 +18,13 @@ describe('AiSettingsComponent', () => {
   const indezy: AiStatus = { available: true, reason: null, ownKey: false, model: null, spentUsd: 0.5, limitUsd: 2,
     models: { POSTING: 'claude-haiku-5-5', FIT: 'claude-opus-5-5' } };
 
-  function create(status: AiStatus = indezy): ComponentFixture<AiSettingsComponent> {
+  function create(status: AiStatus = indezy,
+                  preferences: Observable<UserPreferences> = of({ theme: 'auto', language: 'en', inactivityDays: 14 })): ComponentFixture<AiSettingsComponent> {
     ai = jasmine.createSpyObj('AiService', ['status', 'setKey', 'removeKey', 'setTaskModels']);
     ai.status.and.returnValue(of(status));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     users = jasmine.createSpyObj('UserManagementService', ['getUserPreferences', 'updateUserPreferences']);
-    users.getUserPreferences.and.returnValue(of({ theme: 'auto', language: 'en', inactivityDays: 14 }));
+    users.getUserPreferences.and.returnValue(preferences);
     TestBed.configureTestingModule({
       imports: [AiSettingsComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: AiService, useValue: ai },
@@ -118,5 +119,30 @@ describe('AiSettingsComponent', () => {
     users.updateUserPreferences.and.returnValue(throwError(() => new Error('down')));
     toggle().click();
     expect(notifications.error).toHaveBeenCalledWith('ai.settings.autopilotError');
+  });
+
+  it('turns the overnight triage off, and leaves the switch unread when the preferences cannot be read', () => {
+    let fixture = create(indezy, of({ theme: 'auto', language: 'en', inactivityDays: 14, autopilot: true }));
+    expect(fixture.componentInstance.autopilot).toBeTrue();
+    users.updateUserPreferences.and.returnValue(of({ theme: 'auto', language: 'en', inactivityDays: 14, autopilot: false }));
+    (fixture.nativeElement.querySelector('[data-ai-autopilot-toggle] button') as HTMLButtonElement).click();
+    expect(users.updateUserPreferences).toHaveBeenCalledWith({ autopilot: false });
+    expect(notifications.success).toHaveBeenCalledWith('ai.settings.autopilotOff');
+    expect(fixture.componentInstance.autopilot).toBeFalse();
+
+    TestBed.resetTestingModule();
+    fixture = create(indezy, throwError(() => new Error('down')));
+    expect(fixture.componentInstance.autopilot).toBeNull();
+    expect(notifications.error).not.toHaveBeenCalled();
+  });
+
+  it('says why the own key could not be removed, and keeps the form usable', () => {
+    const fixture = create({ ...indezy, ownKey: true });
+    const component = fixture.componentInstance;
+    ai.removeKey.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.removeKey();
+    expect(notifications.error).toHaveBeenCalled();
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(component.saving).toBeFalse();
   });
 });
