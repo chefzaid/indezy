@@ -1598,7 +1598,6 @@
         "hint_CLASSIC": "A serif font, the logo centred, thin rules, shaded rows and your bank details framed."
       },
       "preview": "Preview",
-      "previewAlt": "The first page of an invoice in this style",
       "previewError": "The preview could not be drawn: check the form.",
       "fonts": {
         "SANS": "Sans-serif (Liberation Sans)",
