@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
@@ -51,6 +52,7 @@ public class NetworkFollowService {
         return page(viewer, visible(viewer, handle));
     }
 
+    @RetriedOnRace
     @Transactional
     public NetworkDtos.MemberPage follow(Long viewerId, String handle) {
         NetworkMember viewer = network.requireMember(viewerId);
@@ -128,6 +130,7 @@ public class NetworkFollowService {
     }
 
     /** Mutes a member, or no longer: their posts are hidden from the viewer, who still follows them. */
+    @RetriedOnRace
     @Transactional
     public NetworkDtos.MemberPage mute(Long viewerId, String handle, boolean muted) {
         return restrict(viewerId, handle, NetworkRestrictionKind.MUTE, muted);
@@ -137,6 +140,7 @@ public class NetworkFollowService {
      * Blocks a member, or no longer: neither follows the other any more, nor can, and the blocked member no longer finds
      * the viewer's page. The blocked member is not told.
      */
+    @RetriedOnRace
     @Transactional
     public NetworkDtos.MemberPage block(Long viewerId, String handle, boolean blocked) {
         NetworkDtos.MemberPage page = restrict(viewerId, handle, NetworkRestrictionKind.BLOCK, blocked);

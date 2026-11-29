@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkInvitationDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
@@ -117,6 +118,7 @@ public class NetworkInvitationService {
     }
 
     /** The person invited declines every invitation to the network: no member invites the address again. */
+    @RetriedOnRace
     @Transactional
     public NetworkInvitationDtos.PublicInvitation decline(String token) {
         NetworkInvitation invitation = invitations.findByToken(token).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));

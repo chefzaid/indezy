@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
@@ -110,6 +111,7 @@ public class NetworkCommentService {
     }
 
     /** Likes a comment the reader sees, once, telling its writer; or no longer. */
+    @RetriedOnRace
     @Transactional
     public NetworkDtos.Comment like(Long readerId, Long commentId, boolean liked) {
         NetworkComment comment = comments.findById(commentId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));

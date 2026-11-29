@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.admin.AdminService;
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.NetworkFileDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
@@ -397,6 +398,7 @@ public class NetworkPostService {
     }
 
     /** Saves a post the reader can read to their private list, or takes it off. */
+    @RetriedOnRace
     @Transactional
     public NetworkDtos.Post bookmark(Long userId, Long postId, boolean saved) {
         NetworkPost post = readable(userId, postId);
@@ -466,6 +468,7 @@ public class NetworkPostService {
     }
 
     /** Likes a post the reader can read, or no longer; returns it as the reader now reads it. */
+    @RetriedOnRace
     @Transactional
     public NetworkDtos.Post like(Long userId, Long postId, NetworkReaction reaction) {
         NetworkPost post = readable(userId, postId);

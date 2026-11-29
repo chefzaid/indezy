@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.model.NetworkLike;
 import dev.swirlit.indezy.model.NetworkMember;
@@ -96,6 +97,7 @@ public class NetworkForYouService {
     }
 
     /** **Not interested** in a post: hidden from For you, counting against its author and tags; or no longer. */
+    @RetriedOnRace
     @Transactional
     public void dismiss(Long userId, Long postId, boolean dismissed) {
         NetworkPost post = postService.readable(userId, postId);

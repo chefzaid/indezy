@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.admin.AdminService;
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.NetworkIdeaDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
@@ -142,6 +143,7 @@ public class NetworkIdeaService {
     }
 
     /** Votes for an idea, or takes the vote back; one done, declined or merged takes no more votes. */
+    @RetriedOnRace
     @Transactional
     public NetworkIdeaDtos.Idea vote(Long userId, Long id, boolean on) {
         network.requireMember(userId);

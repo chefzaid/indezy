@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.model.NetworkLike;
 import dev.swirlit.indezy.model.NetworkMember;
@@ -60,6 +61,7 @@ public class NetworkTagService {
     }
 
     /** Follows a tag, or no longer; answers the tags the member follows, in order. */
+    @RetriedOnRace
     @Transactional
     public List<String> follow(Long userId, String tag, boolean followed) {
         network.requireMember(userId);

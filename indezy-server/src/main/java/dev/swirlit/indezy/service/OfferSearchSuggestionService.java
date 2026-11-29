@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.OfferSearchRequest;
 import dev.swirlit.indezy.dto.OfferSearchSuggestionDto;
 import dev.swirlit.indezy.dto.OfferSearchSuggestionsDto;
@@ -128,6 +129,7 @@ public class OfferSearchSuggestionService {
     }
 
     /** Dismisses a suggested search: searches with the same filters are not suggested again. */
+    @RetriedOnRace
     public void dismiss(Long freelanceId, OfferSearchRequest filters) {
         String key = keyOf(filters);
         if (dismissals.existsByFreelanceIdAndSuggestionKey(freelanceId, key)) {

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.NetworkPost;
@@ -44,6 +45,7 @@ public class NetworkAnalyticsService {
     private final Clock clock;
 
     /** The posts a page showed the reader; their own and unknown ones count nothing. */
+    @RetriedOnRace
     @Transactional
     public void shown(Long viewerId, List<Long> postIds) {
         network.requireMember(viewerId);
