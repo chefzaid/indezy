@@ -29,6 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -148,9 +150,10 @@ public class NetworkPipelineService {
         if (!post.getAuthorId().equals(userId)) {
             throw new ResourceNotFoundException(NetworkPostService.NOT_FOUND);
         }
-        return takes.findByPostIdAndNamedTrueOrderByCreatedAtAsc(postId).stream()
-            .map(take -> members.findByUserId(take.getUserId()).filter(NetworkMember::isActive).flatMap(network::liveCard))
-            .flatMap(Optional::stream).toList();
+        // The takers and their cards read together, in the order they took it.
+        List<Long> takers = takes.findByPostIdAndNamedTrueOrderByCreatedAtAsc(postId).stream().map(NetworkMissionTake::getUserId).toList();
+        Map<Long, NetworkDtos.MemberCard> cards = takers.isEmpty() ? Map.of() : network.liveCards(members.findByUserIdInAndActiveTrue(takers));
+        return takers.stream().map(cards::get).filter(Objects::nonNull).toList();
     }
 
     private Freelance workspace(Long userId) {
