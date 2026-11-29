@@ -85,10 +85,13 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/projects/export/csv/" + fid, "/contacts/by-freelance/" + fid, "/clients/by-freelance/" + fid, "/interview-steps/by-freelance/" + fid,
             "/contacts/emails/availability-recipients", "/invoices/by-freelance/" + fid, "/invoices/payment-delays", "/invoices/invoiceable-reports",
             "/quotes", "/expenses", "/expenses/summary/2026", "/projects/non-solicitation/" + fid, "/projects/referrals/" + fid,
-            "/projects/review/" + fid, "/commute/projects/" + fid, "/contacts/emails/campaigns", "/invoices/ceilings", "/invoices/contributions",
+            "/projects/review/" + fid + "?year=2026", "/commute/projects/" + fid, "/contacts/emails/campaigns", "/invoices/ceilings", "/invoices/contributions",
             "/invoices/tax-calendar", "/search?q=Mission", "/sources/by-freelance/" + fid, "/seasons/by-freelance/" + fid, "/users/activity",
-            "/users/dossier");
+            "/users/dossier", "/invoices/export/2026", "/contacts/emails/scheduled", "/users/cv-profiles", "/trainings", "/testimonials",
+            "/users/experiences", "/compliance-documents", "/users/webhooks");
         seed(0, 10);
+        // Each path read as a page reads it: a refusal would count nothing.
+        paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         Map<String, Long> ten = new java.util.LinkedHashMap<>();
         paths.forEach(path -> ten.put(path, statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class))));
         seed(10, 30);
