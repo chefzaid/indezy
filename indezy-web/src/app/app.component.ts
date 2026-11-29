@@ -141,6 +141,31 @@ export class AppComponent implements OnInit {
   ) {
     this.currentLang = getSavedLanguage();
     this.translate.use(this.currentLang);
+    this.focusEachNewPage();
+  }
+
+  /**
+   * Moves the keyboard to the page shown after a link took it to another one (its path, not only its query or fragment):
+   * focus would stay on the link, or fall back to the top of the document, and a screen reader would announce nothing.
+   * Not on the first page, nor away from a field the page focused itself.
+   */
+  private focusEachNewPage(): void {
+    let shown: string | undefined;
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const path = (event as NavigationEnd).urlAfterRedirects.split(/[?#]/)[0];
+      const moved = shown !== undefined && path !== shown;
+      shown = path;
+      if (moved) {
+        setTimeout(() => {
+          const main = document.getElementById('main-content');
+          const focused = document.activeElement;
+          const typing = focused instanceof HTMLElement && main?.contains(focused) && focused.matches('input, textarea, select, [contenteditable]');
+          if (main && !typing && !focused?.closest('.cdk-overlay-container')) {
+            main.focus({ preventScroll: true });
+          }
+        });
+      }
+    });
   }
 
   /** Counts new offers in the menu unless the account turned the badge off; on when its settings cannot be read. */

@@ -1,5 +1,5 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 import { AuthService } from './services/auth/auth.service';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -106,6 +106,30 @@ describe('AppComponent', () => {
     expect(document.activeElement).toBe(element.querySelector('main#main-content'));
     element.remove();
   });
+
+  it('moves the keyboard to the page shown after a link took it to another one, not on the first page', fakeAsync(() => {
+    mockAuthService.isAuthenticated.and.returnValue(true);
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'invoices', children: [] }, { path: 'quotes', children: [] }]);
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(element);
+    const main = element.querySelector<HTMLElement>('main#main-content')!;
+
+    router.navigateByUrl('/invoices');
+    tick();
+    expect(document.activeElement).not.toBe(main);
+
+    router.navigateByUrl('/invoices?tab=paid');
+    tick();
+    expect(document.activeElement).not.toBe(main);
+
+    router.navigateByUrl('/quotes');
+    tick();
+    expect(document.activeElement).toBe(main);
+    element.remove();
+  }));
 });
 
 describe('AppComponent offer alerts', () => {

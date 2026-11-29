@@ -92,6 +92,11 @@ test("skips the toolbar and the menu from the keyboard, to the page's one main l
   await page.keyboard.press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
   await expect(page).toHaveURL(/\/invoices$/);
+
+  // A menu link leaves the keyboard on the page it opens, not on the link.
+  await page.locator('a[href="/quotes"]').first().click();
+  await expect(page).toHaveURL(/\/quotes$/);
+  await expect(page.locator('main#main-content')).toBeFocused();
 });
 
 test('meets WCAG 2.1 AA on the sign-in page', async ({ page }) => {

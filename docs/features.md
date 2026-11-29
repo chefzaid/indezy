@@ -2133,7 +2133,8 @@ members blocked either way, each opening the member's page, the post's or the co
 offers, `O` opens, `S` saves, `H` hides, `A` adds to the pipeline, `D` shows details, `N` opens the note and `X` selects.
 Shortcuts never run in editable fields, menus or dialogs. Every page works from the keyboard alone: signed in, the
 first `Tab` reaches **Skip to content**, which moves the keyboard past the toolbar and the menu to the page, the one
-`main` landmark of each page (the shell's, `#main-content`).
+`main` landmark of each page (the shell's, `#main-content`). A link to another page leaves the keyboard on that page,
+not on the link, so a screen reader announces it (a field the page focuses itself keeps the focus).
 
 ## Page Titles
 
