@@ -9,15 +9,19 @@ import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -43,6 +47,12 @@ public class EsnScorecardService {
     private final ClientRepository clients;
     private final CompanyScorecardService scorecards;
     private final InvoicePaymentDelays paymentDelays;
+    private final Clock clock;
+
+    /** The points are read again at most this often: every sharing workspace is read to make them. */
+    @Value("${indezy.network.figures-cache:PT10M}")
+    private Duration figuresCache = Duration.ofMinutes(10);
+    private final TimedSnapshot<List<Point>> snapshot = new TimedSnapshot<>();
 
     /** One freelancer's record of one ESN, each figure null when their records do not give it. */
     record Point(Long userId, String key, String name, int opportunities, Integer offerRate, Integer processDays, Integer margin,
@@ -124,6 +134,13 @@ public class EsnScorecardService {
 
     /** One point per freelancer sharing and ESN of their workspace with an opportunity: their private scorecard of it. */
     List<Point> points() {
+        // Kept a while, but a member who stopped sharing or left is out at once.
+        Set<Long> sharing = users.findByShareEsnRecordsIsNullOrShareEsnRecordsTrue().stream().filter(user -> user.getDeletedAt() == null)
+            .map(User::getId).collect(Collectors.toSet());
+        return snapshot.get(clock, figuresCache, () -> List.copyOf(readPoints())).stream().filter(point -> sharing.contains(point.userId())).toList();
+    }
+
+    private List<Point> readPoints() {
         List<Point> points = new ArrayList<>();
         // The sharing accounts' workspaces and companies read together; a workspace without an ESN asks nothing more.
         Map<String, User> byEmail = new HashMap<>();

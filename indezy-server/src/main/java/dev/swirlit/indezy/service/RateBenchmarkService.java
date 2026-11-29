@@ -13,10 +13,12 @@ import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -31,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The network's rate benchmark (docs/adr/0014-aggregated-market-data.md): the daily rates of the won missions of the
@@ -60,6 +63,11 @@ public class RateBenchmarkService {
     private final FreelanceRepository freelances;
     private final ProjectRepository projects;
     private final Clock clock;
+
+    /** The points are read again at most this often: every sharing workspace is read to make them. */
+    @Value("${indezy.network.figures-cache:PT10M}")
+    private Duration figuresCache = Duration.ofMinutes(10);
+    private final TimedSnapshot<List<Point>> snapshot = new TimedSnapshot<>();
 
     /** One freelancer's latest rate for a skill: its seniority on it (null when unknown) and where the mission was worked. */
     record Point(Long userId, String skill, Seniority seniority, RateRegion region, int rate, LocalDate on) {
@@ -103,6 +111,13 @@ public class RateBenchmarkService {
 
     /** One point per freelancer who opted in and skill: their latest won mission naming it in the last two years. */
     List<Point> points() {
+        // Kept a while, but a member who stopped sharing or left is out at once.
+        Set<Long> sharing = users.findByShareRatesTrue().stream().filter(user -> user.getDeletedAt() == null).map(User::getId)
+            .collect(Collectors.toSet());
+        return snapshot.get(clock, figuresCache, () -> List.copyOf(readPoints())).stream().filter(point -> sharing.contains(point.userId())).toList();
+    }
+
+    private List<Point> readPoints() {
         LocalDate since = LocalDate.now(clock.withZone(PARIS)).minusMonths(MONTHS);
         List<Point> points = new ArrayList<>();
         for (User user : users.findByShareRatesTrue()) {

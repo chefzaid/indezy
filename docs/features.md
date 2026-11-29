@@ -846,7 +846,8 @@ percentile), for a seniority and a region or all of them, from the won missions 
 (**Profile → Privacy → Share my rates with the benchmark**, off by default). Each freelancer counts once per skill (their
 latest won mission naming it in the last two years); a figure shows only when five freelancers or more back it, otherwise
 the card says how many do. Seniority comes from the years the profile gives for the skill, the region from the mission
-(remote, Île-de-France or the other regions). See [ADR 0014](./adr/0014-aggregated-market-data.md).
+(remote, Île-de-France or the other regions). The figures are worked out again every 10 minutes at most (a mission just won
+shows within 10 minutes); turning sharing off takes the member's rates out at once. See [ADR 0014](./adr/0014-aggregated-market-data.md).
 
 ### Web Push
 
@@ -1336,7 +1337,8 @@ the median offer rate, process, answer time and payment delay and the margin's m
 it, else how many freelancers dealt with it so far. Beside the network's feed, **ESN scorecards**
 (`GET /api/network/esn-scorecards`) lists the ESNs 5 freelancers or more back, the most backed first (three, then
 **Show all**). A member's records count unless **Count my records in the ESN scorecards** is turned off in Profile →
-Privacy (`shareEsnRecords`), which takes them out at once; the ESN is named, never a freelancer, a client or a contact.
+Privacy (`shareEsnRecords`), which takes them out at once; the figures are otherwise worked out again every 10 minutes at
+most. The ESN is named, never a freelancer, a client or a contact.
 
 ### Contact Interaction History
 

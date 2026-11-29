@@ -1,18 +1,33 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.SkillDetail;
 import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.RateRegion;
 import dev.swirlit.indezy.model.enums.Seniority;
 import dev.swirlit.indezy.model.enums.WorkMode;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class RateBenchmarkServiceTest {
 
@@ -55,5 +70,39 @@ class RateBenchmarkServiceTest {
         assertThat(RateBenchmarkService.percentile(rates, 0.5)).isEqualTo(650);
         assertThat(RateBenchmarkService.percentile(rates, 0.25)).isEqualTo(600);
         assertThat(RateBenchmarkService.percentile(rates, 0.75)).isEqualTo(700);
+    }
+
+    private static User sharing(long id) {
+        User user = new User();
+        user.setId(id);
+        user.setEmail("member" + id + "@example.com");
+        return user;
+    }
+
+    @Test
+    void keepsTheMembersRatesAWhileButLeavesOutAtOnceOneWhoStoppedSharing() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        RateBenchmarkService service = new RateBenchmarkService(mock(NetworkService.class), users, freelances, projects,
+            Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC));
+        User alice = sharing(1);
+        User bob = sharing(2);
+        when(users.findByShareRatesTrue()).thenReturn(List.of(alice, bob));
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(freelances.findByEmail(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.of(workspace));
+        Project won = new Project();
+        won.setStatus(ProjectStatus.WON);
+        won.setDailyRate(650);
+        won.setStartDate(LocalDate.of(2026, 3, 1));
+        won.setTechStack("Java, Kafka");
+        when(projects.findByFreelanceId(anyLong())).thenReturn(List.of(won));
+
+        assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsExactlyInAnyOrder(1L, 1L, 2L, 2L);
+        // Bob stops sharing: out at once, though the missions are not read again.
+        when(users.findByShareRatesTrue()).thenReturn(List.of(alice));
+        assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsOnly(1L);
+        verify(projects, times(2)).findByFreelanceId(anyLong());
     }
 }
