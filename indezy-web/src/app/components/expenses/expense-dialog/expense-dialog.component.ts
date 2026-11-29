@@ -13,6 +13,8 @@ export interface ExpenseDialogData {
   projects: ProjectDto[];
   /** The expense to change; none for a new one. */
   expense?: Expense;
+  /** What was written and could not be saved: the dialog opens with it again. */
+  draft?: ExpenseDraft;
 }
 
 /** Writes an expense: when, what for, how much VAT included, its VAT, optionally its mission and notes. */
@@ -40,7 +42,7 @@ export class ExpenseDialogComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    const expense = this.data.expense;
+    const expense: ExpenseDraft | undefined = this.data.draft ?? this.data.expense;
     if (expense) {
       this.form.patchValue({ spentOn: expense.spentOn, label: expense.label, category: expense.category, amount: expense.amount,
         vat: expense.vat || null, projectId: expense.projectId, notes: expense.notes ?? '' });

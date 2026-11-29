@@ -77,7 +77,7 @@ export class ExpensesComponent implements OnInit {
     this.load();
   }
 
-  write(expense?: Expense): void {
+  write(expense?: Expense, written?: ExpenseDraft): void {
     const freelanceId = this.auth.getUser()?.id;
     if (!freelanceId) {
       return;
@@ -85,12 +85,13 @@ export class ExpensesComponent implements OnInit {
     this.projectService.getByFreelanceId(freelanceId).subscribe({
       next: projects => {
         const data: ExpenseDialogData = { projects: projects.filter(project => project.status === ProjectStatus.WON || project.id === expense?.projectId),
-          expense };
+          expense, draft: written };
         this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '96vw', autoFocus: false })
           .afterClosed().subscribe((draft?: ExpenseDraft) => {
             if (draft) {
+              // Refused or not saved, the dialog opens again with what was written.
               this.apply(expense ? this.expenseService.update(expense.id, draft) : this.expenseService.create(draft),
-                expense ? 'expenses.saved' : 'expenses.created');
+                expense ? 'expenses.saved' : 'expenses.created', () => this.write(expense, draft));
             }
           });
       },
@@ -106,13 +107,16 @@ export class ExpensesComponent implements OnInit {
     });
   }
 
-  private apply(request: Observable<unknown>, successKey: string): void {
+  private apply(request: Observable<unknown>, successKey: string, failed?: () => void): void {
     request.subscribe({
       next: () => {
         this.notifications.success(successKey);
         this.load();
       },
-      error: () => this.notifications.error('expenses.saveError')
+      error: () => {
+        this.notifications.error('expenses.saveError');
+        failed?.();
+      }
     });
   }
 

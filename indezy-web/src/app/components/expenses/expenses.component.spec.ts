@@ -116,10 +116,15 @@ describe('ExpensesComponent', () => {
     component.changeYear(-1);
     expect(notifications.error).toHaveBeenCalledWith('expenses.loadError');
     expect(component.loading).toBeFalse();
-    dialog.open.and.returnValue({ afterClosed: () => of({ label: 'x' }) } as MatDialogRef<unknown>);
+    // The dialog opens again with what was written, closed the second time.
+    let opened = 0;
+    dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? { label: 'x' } : undefined) }) as never);
     expenses.create.and.returnValue(throwError(() => new Error('down')));
     component.write();
     expect(notifications.error).toHaveBeenCalledWith('expenses.saveError');
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { draft: unknown } }).data.draft).toEqual({ label: 'x' });
+    expect(expenses.create).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the legal status while none is set', () => {

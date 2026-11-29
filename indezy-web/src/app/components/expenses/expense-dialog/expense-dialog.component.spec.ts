@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { Expense, ProjectDto } from '../../../models';
+import { Expense, ProjectDto, ExpenseDraft } from '../../../models';
 import { ExpenseDialogComponent, ExpenseDialogData } from './expense-dialog.component';
 
 describe('ExpenseDialogComponent', () => {
@@ -51,5 +51,13 @@ describe('ExpenseDialogComponent', () => {
     expect(component.form.value.vat).toBeNull();
     component.save();
     expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ label: 'Coworking', category: 'OFFICE', notes: 'February' }));
+  });
+
+  it('opens again with what was written and not saved', () => {
+    const draft: ExpenseDraft = { spentOn: '2026-03-04', label: 'Train Lyon', category: 'TRAVEL', amount: 84, vat: 7.64, projectId: null,
+      notes: 'Client meeting' };
+    const component = create({ draft });
+    component.save();
+    expect(close).toHaveBeenCalledWith(draft);
   });
 });
