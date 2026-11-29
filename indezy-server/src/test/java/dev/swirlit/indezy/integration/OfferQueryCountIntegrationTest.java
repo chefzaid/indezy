@@ -34,11 +34,16 @@ class OfferQueryCountIntegrationTest extends OfferIntegrationTestSupport {
         return count;
     }
 
+    private Long first;
+
     private void seed(int from, int to) {
         Instant now = Instant.now();
         for (int index = from; index < to; index++) {
-            long id = offers.save(offer("count-" + index, "Développeur Java " + index, "Conseil " + index, now.minus(Duration.ofMinutes(index)),
+            // Every third offer from the same publisher, whose page then lists more of them.
+            String publisher = index % 3 == 0 ? "Conseil Partagé" : "Conseil " + index;
+            long id = offers.save(offer("count-" + index, "Développeur Java " + index, publisher, now.minus(Duration.ofMinutes(index)),
                 45.76, 4.83)).getId();
+            first = first == null ? id : first;
             call(alice, HttpMethod.PUT, "/offers/" + id + "/state", Map.of("saved", true, "note", "Rappeler " + index));
         }
     }
@@ -49,6 +54,11 @@ class OfferQueryCountIntegrationTest extends OfferIntegrationTestSupport {
             "/offers/regions", "/offers/sites", "/offers/sites/health", "/offers/searches", "/offers/blocked-publishers/suggestions",
             "/offers/skills-gap");
         seed(0, 10);
+        paths = new java.util.ArrayList<>(paths);
+        paths.addAll(List.of("/offers/market/trends", "/offers/publishers/Conseil Partagé", "/offers/" + first, "/offers/blocked-publishers",
+            "/offers/hidden-words/suggestions", "/offers/searches/suggestions", "/offers/searches/alerts"));
+        // Each path read as a page reads it: a refusal would count nothing.
+        paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         Map<String, Long> ten = new LinkedHashMap<>();
         paths.forEach(path -> ten.put(path, statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class))));
         seed(10, 30);
