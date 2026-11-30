@@ -70,6 +70,13 @@ describe('KanbanQuickAddDialogComponent', () => {
     expect(component.clients.map(client => client.companyName)).toEqual(['Acme', 'Zenith']);
   });
 
+  it('takes a role as long as the server does', () => {
+    component.quickAddForm.setValue({ role: 'R'.repeat(256), clientId: 1, dailyRate: 550 });
+    expect(component.quickAddForm.valid).toBeFalse();
+    component.quickAddForm.patchValue({ role: 'R'.repeat(255) });
+    expect(component.quickAddForm.valid).toBeTrue();
+  });
+
   it('should not submit while the form is invalid', () => {
     component.onSubmit();
     expect(mockProjectService.create).not.toHaveBeenCalled();

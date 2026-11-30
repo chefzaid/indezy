@@ -8,7 +8,7 @@
     <form [formGroup]="quickAddForm" (ngSubmit)="onSubmit()">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'projects.form.role' | translate }}</mat-label>
-        <input aria-label="{{ 'projects.form.role' | translate }}" matInput formControlName="role" [placeholder]="'projects.form.rolePlaceholder' | translate">
+        <input aria-label="{{ 'projects.form.role' | translate }}" matInput formControlName="role" maxlength="255" [placeholder]="'projects.form.rolePlaceholder' | translate">
         <mat-icon matSuffix>work</mat-icon>
         @if (quickAddForm.get('role')?.hasError('required')) {
           <mat-error>

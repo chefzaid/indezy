@@ -54,7 +54,8 @@ export class KanbanQuickAddDialogComponent implements OnInit {
     private readonly notificationService: NotificationService
   ) {
     this.quickAddForm = this.fb.group({
-      role: ['', [Validators.required, Validators.minLength(2)]],
+      // As long as the server takes an opportunity's role.
+      role: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       clientId: ['', Validators.required],
       dailyRate: ['', [Validators.required, Validators.min(1)]]
     });
