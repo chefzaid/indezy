@@ -107,6 +107,9 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             }
             idOf(call(alice, HttpMethod.POST, "/users/educations", Map.of("school", "École " + index, "degree", "Master"), Map.class));
             idOf(call(alice, HttpMethod.POST, "/email-templates", Map.of("name", "Relance " + index, "subject", "Point", "body", "Bonjour"), Map.class));
+            // Past seasons, so that the opportunities keep joining none.
+            idOf(call(alice, HttpMethod.POST, "/seasons", Map.of("name", "Saison " + index, "startDate", (2000 + index) + "-01-01",
+                "endDate", (2000 + index) + "-06-30", "freelanceId", alice.freelanceId()), Map.class));
             idOf(call(alice, HttpMethod.POST, "/pipeline-templates", Map.of("name", "Parcours " + index, "projectId", project, "clientId", client),
                 Map.class));
             // One in three, so that the workspace keeps fewer than 50 opportunities (the batches the lists are read by).

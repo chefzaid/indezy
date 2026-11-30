@@ -104,6 +104,23 @@ class SeasonServiceTest {
     }
 
     @Test
+    void findByFreelanceId_ShouldCountEachSeasonsOpportunitiesInOneQuery() {
+        Season running = season(3L, today.minusDays(10), null);
+        Season closed = season(1L, today.minusDays(200), today.minusDays(100));
+        when(seasonRepository.findByFreelanceIdOrderByStartDateDesc(1L)).thenReturn(List.of(running, closed));
+        when(projectRepository.countBySeasonIds(List.of(3L, 1L))).thenReturn(List.<Object[]>of(new Object[] {3L, 4L}));
+
+        List<SeasonDto> seasons = seasonService.findByFreelanceId(1L);
+
+        assertThat(seasons).extracting(SeasonDto::getProjectCount).containsExactly(4, 0);
+        assertThat(seasons).extracting(SeasonDto::getActive).containsExactly(true, false);
+        verify(projectRepository, never()).countBySeasonId(any());
+
+        when(seasonRepository.findByFreelanceIdOrderByStartDateDesc(2L)).thenReturn(List.of());
+        assertThat(seasonService.findByFreelanceId(2L)).isEmpty();
+    }
+
+    @Test
     void findCurrentSeason_WithoutRunningSeason_ShouldBeEmpty() {
         when(seasonRepository.findByFreelanceIdOrderByStartDateDesc(1L))
             .thenReturn(List.of(season(1L, today.minusDays(200), today.minusDays(100))));

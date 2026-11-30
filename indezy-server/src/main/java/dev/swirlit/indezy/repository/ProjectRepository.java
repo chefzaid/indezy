@@ -52,6 +52,10 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     long countBySeasonId(Long seasonId);
 
+    /** The opportunities of each of the given seasons, as pairs of the season's id and its count; a season without any is absent. */
+    @Query("select p.season.id, count(p) from Project p where p.season.id in :seasonIds group by p.season.id")
+    List<Object[]> countBySeasonIds(@Param("seasonIds") Collection<Long> seasonIds);
+
     /** Opportunities of a workspace not yet attached to a season, created within the given window. */
     @Query("SELECT p FROM Project p WHERE p.freelance.id = :freelanceId AND p.season IS NULL " +
         "AND p.createdAt >= :from AND p.createdAt < :to")

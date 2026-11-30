@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -43,8 +45,16 @@ public class SeasonService {
     @Transactional(readOnly = true)
     public List<SeasonDto> findByFreelanceId(Long freelanceId) {
         LocalDate today = today();
-        return seasonRepository.findByFreelanceIdOrderByStartDateDesc(freelanceId).stream()
-            .map(season -> toDto(season, today))
+        List<Season> seasons = seasonRepository.findByFreelanceIdOrderByStartDateDesc(freelanceId);
+        if (seasons.isEmpty()) {
+            return List.of();
+        }
+        // Their opportunities counted at once, not one query a season.
+        Map<Long, Long> counts = new HashMap<>();
+        projectRepository.countBySeasonIds(seasons.stream().map(Season::getId).toList())
+            .forEach(row -> counts.put((Long) row[0], (Long) row[1]));
+        return seasons.stream()
+            .map(season -> toDto(season, today, counts.getOrDefault(season.getId(), 0L)))
             .toList();
     }
 
@@ -120,9 +130,13 @@ public class SeasonService {
     }
 
     private SeasonDto toDto(Season season, LocalDate today) {
+        return toDto(season, today, projectRepository.countBySeasonId(season.getId()));
+    }
+
+    private SeasonDto toDto(Season season, LocalDate today, long projectCount) {
         SeasonDto dto = seasonMapper.toDto(season);
         dto.setActive(season.isActiveOn(today));
-        dto.setProjectCount((int) projectRepository.countBySeasonId(season.getId()));
+        dto.setProjectCount((int) projectCount);
         return dto;
     }
 
