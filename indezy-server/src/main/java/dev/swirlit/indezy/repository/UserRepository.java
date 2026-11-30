@@ -31,6 +31,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
      */
     Optional<User> findByEmail(String email);
 
+    /** An account by its address whatever its case: the first one, should two older accounts differ only by it. */
+    Optional<User> findFirstByEmailIgnoreCaseOrderByIdAsc(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
+
     Optional<User> findByEmailVerificationHash(String hash);
 
     /** The member whose inbox watcher address holds {@code token}. */

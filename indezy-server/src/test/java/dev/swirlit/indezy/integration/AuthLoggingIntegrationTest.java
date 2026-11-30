@@ -89,6 +89,23 @@ class AuthLoggingIntegrationTest {
         }
     }
 
+    /** An address is the same whatever its case: one account for it, signed in to however it is typed. */
+    @Test
+    void anEmailIsTheSameAccountWhateverItsCase() {
+        String key = UUID.randomUUID().toString().substring(0, 8);
+        RegisterRequest account = new RegisterRequest();
+        account.setFirstName("Jane");
+        account.setLastName("Case");
+        account.setEmail("Jane.Case." + key + "@Mail.Example");
+        account.setPassword(PASSWORD);
+        assertThat(post("/auth/register", account).value()).isEqualTo(200);
+
+        account.setEmail("jane.case." + key + "@mail.example");
+        assertThat(post("/auth/register", account).value()).isEqualTo(409);
+        assertThat(post("/auth/login", login("JANE.CASE." + key + "@MAIL.EXAMPLE", PASSWORD)).value()).isEqualTo(200);
+        assertThat(post("/auth/login", login("jane.case." + key + "@mail.example", PASSWORD)).value()).isEqualTo(200);
+    }
+
     private HttpStatusCode post(String path, Object body) {
         return restTemplate.postForEntity("http://localhost:" + port + "/api" + path, body, String.class).getStatusCode();
     }

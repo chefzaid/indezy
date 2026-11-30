@@ -25,7 +25,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -179,8 +178,7 @@ public class AccountEmailService {
     }
 
     private Optional<User> account(String email) {
-        return email == null || email.isBlank() ? Optional.empty() : users.findByEmail(email.strip().toLowerCase(Locale.ROOT))
-            .or(() -> users.findByEmail(email.strip()));
+        return AccountLookup.byTypedEmail(users, email);
     }
 
     private static DocumentLanguage language(User user) {

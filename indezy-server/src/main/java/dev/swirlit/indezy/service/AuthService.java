@@ -58,7 +58,7 @@ public class AuthService {
     public LoginResponse login(LoginRequest request) {
         log.debug("Attempting login");
         
-        User user = userRepository.findByEmail(request.getEmail())
+        User user = AccountLookup.byTypedEmail(userRepository, request.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("Invalid email or password"));
 
         // Disabled accounts, and deleted ones past their hold, cannot log in; report the same generic error to avoid
@@ -110,13 +110,15 @@ public class AuthService {
         }
         String passwordHash = passwordEncoder.encode(request.getPassword());
         Registered registered = transactions.write(() -> {
-            if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            // An address is kept in lower case, and is the same account whatever its case.
+            String email = request.getEmail().strip().toLowerCase(Locale.ROOT);
+            if (userRepository.findByEmail(email).isPresent() || userRepository.existsByEmailIgnoreCase(email)) {
                 throw new AccountAlreadyExistsException("User with this email already exists");
             }
             User user = new User();
             user.setFirstName(request.getFirstName());
             user.setLastName(request.getLastName());
-            user.setEmail(request.getEmail());
+            user.setEmail(email);
             user.setPasswordHash(passwordHash);
             user.applyNewAccountDefaults();
             user = userRepository.save(user);
