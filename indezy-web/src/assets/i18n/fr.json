@@ -3454,6 +3454,7 @@
     },
     "none": "Aucune facture pour l'instant. Créez-en une, ou facturez un CRA avec « Depuis un CRA ».",
     "noneForFilter": "Aucune facture ici.",
+    "resultsCount": "{{count}} facture(s)",
     "draft": "Brouillon",
     "statuses": {
       "DRAFT": "Brouillon",
@@ -4142,6 +4143,7 @@
     },
     "none": "Aucun devis pour l'instant. Rédigez-en un pour une prestation au forfait : un audit, une formation, un développement.",
     "noneForFilter": "Aucun devis ici.",
+    "resultsCount": "{{count}} devis",
     "validUntil": "valable jusqu'au {{date}}",
     "validity": "valable {{days}} jours après envoi",
     "acceptedOn": "accepté le {{date}}",
@@ -4819,6 +4821,7 @@
       "seeAll": "Voir tous les résultats pour « {{query}} »",
       "title": "Rechercher dans le réseau",
       "resultsFor": "Résultats pour « {{query}} »",
+      "found": "Trouvé : {{members}} membre(s), {{posts}} publication(s), {{tags}} tag(s).",
       "tabs": "Que montrer",
       "tab": {
         "all": "Tout",

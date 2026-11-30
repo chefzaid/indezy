@@ -3454,6 +3454,7 @@
     },
     "none": "No invoice yet. Create one, or invoice an activity report with “From an activity report”.",
     "noneForFilter": "No invoice here.",
+    "resultsCount": "{{count}} invoice(s)",
     "draft": "Draft",
     "statuses": {
       "DRAFT": "Draft",
@@ -4142,6 +4143,7 @@
     },
     "none": "No quote yet. Write one for fixed-price work: an audit, a training, a development.",
     "noneForFilter": "No quote here.",
+    "resultsCount": "{{count}} quote(s)",
     "validUntil": "valid until {{date}}",
     "validity": "valid {{days}} days once sent",
     "acceptedOn": "accepted {{date}}",
@@ -4819,6 +4821,7 @@
       "seeAll": "See all results for “{{query}}”",
       "title": "Search the network",
       "resultsFor": "Results for “{{query}}”",
+      "found": "Found: {{members}} member(s), {{posts}} post(s), {{tags}} tag(s).",
       "tabs": "What to show",
       "tab": {
         "all": "All",

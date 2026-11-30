@@ -59,8 +59,20 @@
       }
     </header>
 
+    <!-- One region tells a screen reader what each search found, as its results replace the loading line. -->
+    <p class="cdk-visually-hidden" role="status" data-search-status>
+      @if (loading) {
+        {{ 'common.loading' | translate }}
+      } @else if (query.length >= 2) {
+        @if (nothing) {
+          {{ 'network.search.none' | translate: { query: query } }}
+        } @else {
+          {{ 'network.search.found' | translate: { members: membersTotal, posts: posts.length + (morePosts ? '+' : ''), tags: tags.length } }}
+        }
+      }
+    </p>
     @if (loading) {
-      <p class="status" role="status">{{ 'common.loading' | translate }}</p>
+      <p class="status" aria-hidden="true">{{ 'common.loading' | translate }}</p>
     } @else if (query.length < 2) {
       <section class="empty card" data-search-short>
         <mat-icon aria-hidden="true">search</mat-icon>

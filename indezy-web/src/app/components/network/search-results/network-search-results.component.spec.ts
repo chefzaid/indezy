@@ -66,6 +66,8 @@ describe('NetworkSearchResultsComponent', () => {
     expect(element.querySelector('[data-search-mutual="ines_b"]')?.textContent).toContain('Followed by 1 member you follow');
     expect(element.querySelector('[data-search-mutual="paul_d"]')).toBeNull();
     expect(element.querySelector('[data-search-follow="paul_d"]')?.textContent).toContain('Ask to follow');
+    // A screen reader hears what the search found, more posts coming.
+    expect(element.querySelector('[data-search-status]')?.textContent?.trim()).toBe('Found: 24 member(s), 4+ post(s), 2 tag(s).');
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     (element.querySelector('[data-search-all-members]') as HTMLButtonElement).click();
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { tab: 'members' }, queryParamsHandling: 'merge' }));
@@ -99,6 +101,7 @@ describe('NetworkSearchResultsComponent', () => {
     fixture.detectChanges();
     expect(network.suggestTags).toHaveBeenCalledTimes(1);
     expect(element.querySelector('[data-search-none]')?.textContent).toContain('nothing at all');
+    expect(element.querySelector('[data-search-status]')?.textContent?.trim()).toBe('Nothing found for “nothing at all”.');
   });
 
   it('narrows the members and the posts with filters kept in the address, read again as they change', () => {

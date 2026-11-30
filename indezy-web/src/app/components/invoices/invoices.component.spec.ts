@@ -126,6 +126,10 @@ describe('InvoicesComponent', () => {
     expect(shown('ISSUED')).toEqual([2]);
     expect(shown('OVERDUE')).toEqual([3]);
     expect(shown('PAID')).toEqual([4]);
+    expect(shown('PAID')).toEqual([4]);
+    fixture.detectChanges();
+    // A screen reader hears how many invoices the filter leaves.
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 invoice(s)');
     expect(shown('ALL')).toEqual([1, 2, 3, 4]);
     fixture.detectChanges();
     // An overdue invoice's payment reminder, for one of its client's contacts.

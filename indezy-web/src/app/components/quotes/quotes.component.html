@@ -36,6 +36,7 @@
       <mat-button-toggle [value]="option">{{ 'quotes.filters.' + option | translate }}</mat-button-toggle>
     }
   </mat-button-toggle-group>
+  <span class="cdk-visually-hidden" role="status">@if (!loading) {{{ 'quotes.resultsCount' | translate:{ count: shown.length } }}}</span>
 
   @if (loading) {
     <div class="loading"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
