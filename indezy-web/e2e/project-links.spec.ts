@@ -115,3 +115,12 @@ test('keeps saying the session ended when the page reports its own error for the
   await expect(page.locator('mat-snack-bar-container')).toHaveCount(1);
   await expect(page.locator('mat-snack-bar-container')).toContainText('Your session ended: sign in again to go on.');
 });
+
+test('opens the login page when the session ended before the app opened, back to the page asked once signed in', async ({ page }) => {
+  // Signed out from another device while the browser was closed: every request needing the session answers 401.
+  await mockWorkspaceSession(page, 'en');
+  await page.route('**/api/**', route => route.fulfill({ status: 401, json: { message: 'Session ended' } }));
+
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/login\?returnUrl=%2Fdashboard$/);
+});

@@ -25,6 +25,9 @@ function onSignedInPage(router: Router): boolean {
   return false;
 }
 
+/** The pages where a session is opened: reaching one, an ended session needs nothing more. */
+const LOGIN_PAGE = /^\/(login|register)([/?#;]|$)/;
+
 /** Authentication endpoints report bad credentials themselves; a 401 there is not an expired session. */
 const AUTH_ENDPOINT = /\/auth\/(login|register|sso)(\?|$)/;
 
@@ -46,22 +49,27 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
       if (error.status === 401) {
-        // Expired or invalid session: sign out and go to the login page, back to the page left once signed in again.
-        // Several requests failing together, the first one does it: it signs out, so the others find no session left.
         const left = router.url ?? '';
-        if (!AUTH_ENDPOINT.test(req.url) && authService.getToken() && !/^\/(login|register)([/?#;]|$)/.test(left)) {
-          if (!onSignedInPage(router)) {
-            // A public page (or the app still starting): the ended session is forgotten, the visitor stays.
-            authService.forgetSession();
-            return throwError(() => error);
-          }
+        const going = router.getCurrentNavigation?.()?.extractedUrl?.toString() ?? '';
+        if (AUTH_ENDPOINT.test(req.url) || LOGIN_PAGE.test(left) || LOGIN_PAGE.test(going)) {
+          // Bad credentials say so themselves; already on the login page, or going there for another request: nothing more.
+          return throwError(() => error);
+        }
+        if (!onSignedInPage(router)) {
+          // A public page, or the app still starting: the ended session is forgotten, the visitor stays (a page needing an
+          // account sends to the login page itself, its guard finding no session).
+          authService.forgetSession();
+          return throwError(() => error);
+        }
+        // On a page needing an account: sign out, say so, and go to the login page, back to this page once signed in again.
+        if (authService.getToken()) {
           authService.logout();
-          injector.get(NotificationService).sessionEnded();
-          if (left && left !== '/') {
-            router.navigate(['/login'], { queryParams: { returnUrl: left } });
-          } else {
-            router.navigate(['/login']);
-          }
+        }
+        injector.get(NotificationService).sessionEnded();
+        if (left && left !== '/') {
+          router.navigate(['/login'], { queryParams: { returnUrl: left } });
+        } else {
+          router.navigate(['/login']);
         }
       } else if (error.status === 403) {
         notify('errors.forbidden');

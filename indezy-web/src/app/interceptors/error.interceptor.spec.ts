@@ -19,7 +19,13 @@ describe('errorInterceptor', () => {
   beforeEach(() => {
     const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken', 'forgetSession']);
     authServiceSpy.getToken.and.returnValue('header.payload.signature');
-    const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    const routerSpy = jasmine.createSpyObj('Router', ['navigate', 'getCurrentNavigation']);
+    // Navigating to the login page, the router is on its way there until the next request fails.
+    routerSpy.navigate.and.callFake((commands: string[]) => {
+      routerSpy.getCurrentNavigation.and.returnValue({ extractedUrl: { toString: () => commands.join('/') } });
+      return Promise.resolve(true);
+    });
+    routerSpy.getCurrentNavigation.and.returnValue(null);
     // On a page that needs an account, unless a test opens a public one.
     routerSpy.routerState = signedInPage;
     const notificationServiceSpy = jasmine.createSpyObj('NotificationService', ['error', 'sessionEnded']);
@@ -132,6 +138,16 @@ describe('errorInterceptor', () => {
       expect(authService.logout).not.toHaveBeenCalled();
       expect(router.navigate).not.toHaveBeenCalled();
       expect(notificationService.sessionEnded).not.toHaveBeenCalled();
+    });
+
+    it('still goes to the login page when the session was already forgotten while the app started', () => {
+      (router as unknown as { url: string }).url = '/dashboard';
+      authService.getToken.and.returnValue(null);
+      expire('/api/projects/stats/dashboard/1');
+
+      expect(authService.logout).not.toHaveBeenCalled();
+      expect(notificationService.sessionEnded).toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/dashboard' } });
     });
 
     it('does nothing more once on the login page, several requests failing together', () => {
@@ -347,8 +363,9 @@ describe('errorInterceptor', () => {
         req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
       });
 
-      expect(authService.logout).toHaveBeenCalledTimes(2);
-      expect(router.navigate).toHaveBeenCalledTimes(2);
+      // The first signs out and heads for the login page; the second finds it on its way there.
+      expect(authService.logout).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledTimes(1);
     });
   });
 
