@@ -156,6 +156,30 @@ class NetworkInvitationsIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(standing(alice, dana)).containsEntry("standing", "INVITABLE");
     }
 
+    @Test
+    void invitesNoOneWithoutEmailSetUpAndTwentyContactsADayAtMost() throws Exception {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        join(alice);
+        long first = contact(alice, "Eve", "eve." + UUID.randomUUID() + "@example.org");
+        when(mailer.configured()).thenReturn(false);
+        ResponseEntity<Map> unset = call(alice, HttpMethod.POST, "/network/invitations/contacts/" + first, null, Map.class);
+        assertThat(unset.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(unset.getBody()).containsEntry("message", "Email is not set up: no invitation can go");
+        assertThat(standing(alice, first)).containsEntry("standing", "INVITABLE");
+
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenReturn("e-1");
+        for (int index = 0; index < 20; index++) {
+            long invited = index == 0 ? first : contact(alice, "Guest" + index, "guest" + index + "." + UUID.randomUUID() + "@example.org");
+            assertThat(call(alice, HttpMethod.POST, "/network/invitations/contacts/" + invited, null, Map.class).getBody())
+                .containsEntry("standing", "INVITED");
+        }
+        long late = contact(alice, "Late", "late." + UUID.randomUUID() + "@example.org");
+        ResponseEntity<String> refused = call(alice, HttpMethod.POST, "/network/invitations/contacts/" + late, null, String.class);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(refused.getHeaders().getFirst("Retry-After")).isNotBlank();
+    }
+
     private static org.springframework.http.HttpEntity<Void> linked(String token) {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.set("X-Invitation-Token", token);
