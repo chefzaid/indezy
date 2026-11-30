@@ -488,7 +488,7 @@
       </div>
       @if (previewUrls.length) {
         <figure class="style-preview" data-billing-preview [attr.aria-busy]="previewing">
-          @for (url of previewUrls; track url; let index = $index) {
+          @for (url of previewUrls; track $index; let index = $index) {
             <img [src]="url" [alt]="'profile.billing.previewPageAlt' | translate:{ page: index + 1, pages: previewPages }" [attr.data-billing-preview-page]="index + 1">
           }
           <figcaption class="hint">

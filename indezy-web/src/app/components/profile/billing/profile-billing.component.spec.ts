@@ -431,6 +431,9 @@ describe('ProfileBillingComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-billing-preview-page="2"]')!.getAttribute('alt'))
       .toBe('Page 2 of 2 of the preview');
 
+    const firstPage = (fixture.nativeElement as HTMLElement).querySelector('[data-billing-preview-page="1"]') as HTMLImageElement;
+    const firstSource = firstPage.src;
+
     // A change to the form or to the blocks draws the quote again once things settle.
     component.form.patchValue({ footer: 'alice.dev' });
     component.setStyle('NOTES', { bold: true });
@@ -439,6 +442,11 @@ describe('ProfileBillingComponent', () => {
     tick(1);
     expect(billing.stylePreview).toHaveBeenCalledTimes(4);
     expect(billing.stylePreview).toHaveBeenCalledWith(jasmine.objectContaining({ footer: 'alice.dev' }), true, 1);
+    // Drawn again, the pages keep their images, the new drawing replacing the old one in place (no page rebuilt, no jump).
+    fixture.detectChanges();
+    const redrawn = (fixture.nativeElement as HTMLElement).querySelector('[data-billing-preview-page="1"]') as HTMLImageElement;
+    expect(redrawn).toBe(firstPage);
+    expect(redrawn.src).not.toBe(firstSource);
     fixture.destroy();
     discardPeriodicTasks();
   }));
