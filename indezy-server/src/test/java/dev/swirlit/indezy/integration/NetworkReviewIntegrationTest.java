@@ -63,6 +63,14 @@ class NetworkReviewIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.PUT, path, review(fair), String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(call(bob, HttpMethod.GET, path, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         won(alice, aliceEsn);
+        // The mission's final client can be reviewed too, as well as its ESN.
+        assertThat(call(alice, HttpMethod.GET, "/network/reviews/client/" + aliceClientId, null, Map.class).getBody())
+            .containsEntry("canReview", true).containsEntry("kind", "CLIENT");
+        assertThat(call(alice, HttpMethod.GET, path, null, Map.class).getBody()).containsEntry("canReview", true);
+        long direct = client(alice, "Société Directe", "552100554", true);
+        call(alice, HttpMethod.POST, "/projects", Map.of("role", "Architecte", "dailyRate", 700, "status", "WON", "clientId", direct,
+            "freelanceId", alice.freelanceId()), Map.class);
+        assertThat(call(alice, HttpMethod.GET, "/network/reviews/client/" + direct, null, Map.class).getBody()).containsEntry("canReview", true);
 
         // Naming a contact, or accusing, holds it; the author and the administrator are told.
         Map<String, Object> held = call(alice, HttpMethod.PUT, path, review("Mr Dupontel is a crook who never paid on time, avoid."), Map.class)

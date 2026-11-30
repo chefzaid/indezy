@@ -15,7 +15,6 @@ import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.model.enums.NetworkReportOutcome;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
-import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.NetworkReviewRepository;
@@ -198,9 +197,7 @@ public class NetworkReviewService {
 
     /** Whether the workspace won a mission with the client, as its final client or as its ESN. */
     private boolean worked(Long freelanceId, Long clientId) {
-        return projects.findByFreelanceId(freelanceId).stream().anyMatch(project -> project.getStatus() == ProjectStatus.WON &&
-            (project.getClient() != null && clientId.equals(project.getClient().getId()) ||
-                project.getMiddleman() != null && clientId.equals(project.getMiddleman().getId())));
+        return projects.wonWith(freelanceId, clientId);
     }
 
     /** The names a review must not give: the full name and the last name. */

@@ -52,6 +52,11 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     long countBySeasonId(Long seasonId);
 
+    /** Whether the workspace won a mission with the company, as its final client or as its ESN. */
+    @Query("select case when count(p) > 0 then true else false end from Project p where p.freelance.id = :freelanceId " +
+        "and p.status = dev.swirlit.indezy.model.enums.ProjectStatus.WON and (p.client.id = :clientId or p.middleman.id = :clientId)")
+    boolean wonWith(@Param("freelanceId") Long freelanceId, @Param("clientId") Long clientId);
+
     /** The opportunities of each of the given seasons, as pairs of the season's id and its count; a season without any is absent. */
     @Query("select p.season.id, count(p) from Project p where p.season.id in :seasonIds group by p.season.id")
     List<Object[]> countBySeasonIds(@Param("seasonIds") Collection<Long> seasonIds);
