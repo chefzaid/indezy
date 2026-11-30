@@ -34,7 +34,7 @@ for (const [language, width] of [['en', 1440], ['fr', 1100]] as const) {
 
     await page.goto('/dashboard');
     const dock = page.locator('[data-messenger-dock]');
-    await expect(dock.locator('[data-dock-unread]')).toHaveText('1');
+    await expect(dock.locator('[data-dock-unread] [aria-hidden="true"]')).toHaveText('1');
     await dock.getByRole('button', { name: en ? 'Messaging' : 'Messagerie' }).click();
     await expect(dock.locator('[data-dock-toggle]')).toHaveAttribute('aria-expanded', 'true');
     const list = dock.locator('[data-dock-list]');

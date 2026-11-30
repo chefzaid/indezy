@@ -188,10 +188,12 @@ describe('AppComponent offer alerts', () => {
 
     count$.next(3);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-nav-badge]').textContent.trim()).toBe('3');
+    expect(fixture.nativeElement.querySelector('[data-nav-badge] [aria-hidden="true"]').textContent.trim()).toBe('3');
+    // A screen reader hears what the number counts.
+    expect(fixture.nativeElement.querySelector('[data-nav-badge] .cdk-visually-hidden').textContent.trim()).toBe('nav.newOffers');
     count$.next(240);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-nav-badge]').textContent.trim()).toBe('99+');
+    expect(fixture.nativeElement.querySelector('[data-nav-badge] [aria-hidden="true"]').textContent.trim()).toBe('99+');
   });
 
   function menuRoutes(fixture: { nativeElement: HTMLElement }): (string | null)[] {

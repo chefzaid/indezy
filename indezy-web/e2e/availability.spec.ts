@@ -45,7 +45,7 @@ for (const language of ['en', 'fr'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await page.goto('/offers');
-    await expect(page.locator('[data-match]').first()).toHaveAttribute('aria-label', new RegExp(t.soon));
+    await expect(page.locator('[data-match]').first()).toHaveAccessibleDescription(new RegExp(t.soon));
 
     // Left empty, the date stops counting.
     await page.goto('/profile');

@@ -40,9 +40,7 @@
                   </ul>
                 }
               </div>
-              <span class="score" [attr.aria-label]="'offers.match.aria' | translate: { score: item.match.score }">
-                {{ 'offers.match.score' | translate: { score: item.match.score } }}
-              </span>
+              <span class="score"><span aria-hidden="true">{{ 'offers.match.score' | translate: { score: item.match.score } }}</span><span class="cdk-visually-hidden">{{ 'offers.match.aria' | translate: { score: item.match.score } }}</span></span>
             </li>
           } @else {
           @let offer = item.offer;
@@ -86,9 +84,7 @@
               }
             </div>
             @if (offer.match; as match) {
-              <span class="score" [attr.aria-label]="'offers.match.aria' | translate: { score: match.score }">
-                {{ 'offers.match.score' | translate: { score: match.score } }}
-              </span>
+              <span class="score"><span aria-hidden="true">{{ 'offers.match.score' | translate: { score: match.score } }}</span><span class="cdk-visually-hidden">{{ 'offers.match.aria' | translate: { score: match.score } }}</span></span>
             }
           </li>
           }

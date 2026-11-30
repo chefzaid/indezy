@@ -19,7 +19,7 @@ test('browses, filters, saves, hides and imports freelance offers (en)', async (
   await expect(first.locator('[data-also-on]')).toContainText('Also on');
   await expect(first.locator('[data-also-on]').getByRole('link', { name: 'Collective' })).toHaveAttribute('href', copy.url);
   await expect(first.locator('[data-match]')).toHaveText(/80%/);
-  await expect(first.locator('[data-match]')).toHaveAttribute('aria-label', /Your skills: Java, Kafka · Pays your target daily rate · Near you/);
+  await expect(first.locator('[data-match]')).toHaveAccessibleDescription(/Your skills: Java, Kafka · Pays your target daily rate · Near you/);
   await expect(first.locator('.skill.matched')).toHaveText(['Java', 'Kafka']);
   await expect(page.locator('[data-match-hint]')).toHaveCount(0);
 
@@ -64,7 +64,7 @@ test('browses, filters, saves, hides and imports freelance offers (en)', async (
   await page.getByLabel('Minimum', { exact: true }).fill('600');
   await rateSearch;
 
-  await expect(page.locator('[data-nav-badge]')).toHaveText('4');
+  await expect(page.locator('[data-nav-badge] [aria-hidden="true"]')).toHaveText('4');
   await expect(page.locator('[data-saved-search="5"] [data-new-count]')).toHaveText('4 new');
   await page.getByRole('button', { name: 'Save this search' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Kafka 600+');

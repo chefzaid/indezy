@@ -49,7 +49,7 @@
         <mat-icon aria-hidden="true">chat</mat-icon>
         <span class="bar-title">{{ 'network.dock.title' | translate }}</span>
         @if (unread) {
-          <span class="count" [attr.aria-label]="'network.dock.unread' | translate: { count: unread }" data-dock-unread>{{ unread }}</span>
+          <span class="count" data-dock-unread><span aria-hidden="true">{{ unread }}</span><span class="cdk-visually-hidden">{{ 'network.dock.unread' | translate: { count: unread } }}</span></span>
         }
         <mat-icon class="chevron" aria-hidden="true">{{ listOpen ? 'expand_more' : 'expand_less' }}</mat-icon>
       </button>

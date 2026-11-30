@@ -23,7 +23,7 @@ for (const width of [1280, 390]) {
 
     await page.goto('/profile');
     if (width === 1280) {
-      await expect(page.locator('[data-nav-badge]')).toHaveText('4');
+      await expect(page.locator('[data-nav-badge] [aria-hidden="true"]')).toHaveText('4');
     }
     await page.getByRole('tab', { name: 'Notifications' }).click();
     const card = page.locator('[data-notifications]');

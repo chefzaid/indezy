@@ -85,8 +85,9 @@
               <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
               <span matListItemTitle>{{ item.labelKey | translate }}</span>
               @if (item.badge$ | async; as count) {
-                <span matListItemMeta class="nav-badge" data-nav-badge [attr.aria-label]="'nav.newOffers' | translate: { count }">
-                  {{ count > 99 ? '99+' : count }}
+                <span matListItemMeta class="nav-badge" data-nav-badge>
+                  <span aria-hidden="true">{{ count > 99 ? '99+' : count }}</span>
+                  <span class="cdk-visually-hidden">{{ 'nav.newOffers' | translate: { count } }}</span>
                 </span>
               }
             </a>

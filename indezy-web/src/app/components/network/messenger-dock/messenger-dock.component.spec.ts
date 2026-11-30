@@ -53,7 +53,8 @@ describe('MessengerDockComponent', () => {
   it('counts the unread conversations, the muted aside, and lists them with who is online', fakeAsync(() => {
     const element = create();
     expect(api.conversations).toHaveBeenCalledWith(false, true);
-    expect(element.querySelector('[data-dock-unread]')?.textContent?.trim()).toBe('1');
+    expect(element.querySelector('[data-dock-unread] [aria-hidden="true"]')?.textContent?.trim()).toBe('1');
+    expect(element.querySelector('[data-dock-unread] .cdk-visually-hidden')?.textContent?.trim()).toBe('network.dock.unread');
     expect(element.querySelector('[data-dock-list]')).toBeNull();
     (element.querySelector('[data-dock-toggle]') as HTMLButtonElement).click();
     fixture.detectChanges();

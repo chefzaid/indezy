@@ -148,8 +148,14 @@ describe('MemberDirectoryComponent', () => {
     const element: HTMLElement = fixture.nativeElement;
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     const tab = (name: string) => element.querySelector(`[data-members-tab="${name}"]`) as HTMLButtonElement;
-    expect(Array.from(element.querySelectorAll('[data-members-tab]')).map(item => item.textContent?.trim()))
-      .toEqual(['All members', 'Following', 'Followers', 'Requests received 1', 'Requests sent']);
+    // Each tab as a screen reader names it: the count of requests is said with what it counts.
+    const spoken = (item: Element) => {
+      const clone = item.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+      return clone.textContent?.replace(/\s+/g, ' ').trim();
+    };
+    expect(Array.from(element.querySelectorAll('[data-members-tab]')).map(spoken))
+      .toEqual(['All members', 'Following', 'Followers', 'Requests received 1 waiting', 'Requests sent']);
     expect(tab('all').getAttribute('aria-selected')).toBe('true');
     // The reader follows Ines: she can be written to from the directory; Léo cannot, yet.
     expect(element.querySelector('[data-directory-message="ines_b"]')).not.toBeNull();

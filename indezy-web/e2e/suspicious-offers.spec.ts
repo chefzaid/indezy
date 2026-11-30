@@ -15,8 +15,7 @@ test('warns about suspicious offers and hides them on request (en)', async ({ pa
   await page.goto('/offers');
   const badge = page.locator('[data-offer="2"] [data-suspicious]');
   await expect(badge).toHaveText(/Looks suspicious/);
-  await expect(badge).toHaveAttribute('aria-label',
-    'Looks suspicious. No publisher and no description · A daily rate far from the market for its skill');
+  await expect(badge).toHaveAccessibleDescription('No publisher and no description · A daily rate far from the market for its skill');
   await expect(page.locator('[data-offer="1"] [data-suspicious]')).toHaveCount(0);
 
   const filtered = page.waitForRequest(request => isSearch(request) && new URL(request.url()).searchParams.get('hideSuspicious') === 'true');

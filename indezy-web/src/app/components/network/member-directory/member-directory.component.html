@@ -15,7 +15,7 @@
             [attr.data-members-tab]="item">
             {{ 'network.members.tab.' + item | translate }}
             @if (item === 'received' && received) {
-              <span class="badge" [attr.aria-label]="'network.members.waiting' | translate: { count: received }">{{ received }}</span>
+              <span class="badge"><span aria-hidden="true">{{ received }}</span><span class="cdk-visually-hidden">{{ 'network.members.waiting' | translate: { count: received } }}</span></span>
             }
           </button>
         }

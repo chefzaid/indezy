@@ -37,8 +37,13 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       // The network's sections stay one click away, Members marked as the one open.
       await expect(page.locator('[data-network-nav] [data-feed-members]')).toHaveAttribute('aria-current', 'page');
       const tab = (name: string) => page.getByRole('tab', { name, exact: false });
-      await expect(page.getByRole('tab')).toHaveText(en ? ['All members', 'Following', 'Followers', 'Requests received 1', 'Requests sent']
-        : ['Tous les membres', 'Abonnements', 'Abonnés', 'Demandes reçues 1', 'Demandes envoyées']);
+      // The tabs as a screen reader names them: the count of requests said with what it counts.
+      const names = en ? ['All members', 'Following', 'Followers', 'Requests received 1 waiting', 'Requests sent']
+        : ['Tous les membres', 'Abonnements', 'Abonnés', 'Demandes reçues 1 en attente', 'Demandes envoyées'];
+      await expect(page.getByRole('tab')).toHaveCount(names.length);
+      for (const [index, name] of names.entries()) {
+        await expect(page.getByRole('tab').nth(index)).toHaveAccessibleName(name);
+      }
       await expect(page.locator('[data-directory-message="leo_m"]')).toBeVisible();
       await expect(page.locator('[data-directory-message="ines_b"]')).toHaveCount(0);
 

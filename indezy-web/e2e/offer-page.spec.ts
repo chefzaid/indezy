@@ -34,8 +34,7 @@ test('opens an offer\'s own page from the feed and the dashboard, and shares it 
   await page.goto('/offers/3');
   const chip = page.locator('[data-rate-market]');
   await expect(chip).toHaveText('+12% vs. Java in Île-de-France');
-  await expect(chip).toHaveAttribute('aria-label',
-    '+12% vs. Java in Île-de-France. Median daily rate of the 34 open offers naming Java first in Île-de-France: €600');
+  await expect(chip).toHaveAccessibleDescription('Median daily rate of the 34 open offers naming Java first in Île-de-France: €600');
 
   await expect(page.locator('[data-offer-history]')).toHaveText(/Rate raised from €500 to €550 · Published 3 times in 60 days/);
   await expect(page.locator('[data-offer-history-list] li')).toHaveText([/^Rate raised from €500 to €550, /]);

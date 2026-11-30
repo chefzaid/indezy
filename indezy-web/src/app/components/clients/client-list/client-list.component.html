@@ -126,7 +126,7 @@
                     <span class="cdk-visually-hidden" data-client-blacklisted>{{ 'clients.blacklisted' | translate }}@if (client.blacklistReason) {: {{ client.blacklistReason }}}</span>
                   }
                   @if (client.rating) {
-                    <span class="client-rating" [attr.aria-label]="client.rating + '/5'">
+                    <span class="client-rating">
                       <mat-icon>star</mat-icon>{{ client.rating }}/5
                     </span>
                   }

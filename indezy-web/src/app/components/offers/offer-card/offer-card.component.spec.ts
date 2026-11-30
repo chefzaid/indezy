@@ -1,5 +1,7 @@
 import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { MatTooltip } from '@angular/material/tooltip';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { provideRouter } from '@angular/router';
@@ -52,6 +54,18 @@ describe('OfferCardComponent', () => {
     return value.replace(/\s+/g, ' ');
   }
 
+  /** What a badge's tooltip says, which screen readers hear as its description. */
+  function tooltip(fixture: ComponentFixture<OfferCardComponent>, selector: string): string {
+    return fixture.debugElement.query(By.css(selector)).injector.get(MatTooltip).message;
+  }
+
+  /** What a screen reader names an element: its text, the parts hidden from it left out. */
+  function spoken(node: HTMLElement): string {
+    const clone = node.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+    return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
   function element(fixture: ComponentFixture<OfferCardComponent>, selector: string): HTMLElement {
     return (fixture.nativeElement as HTMLElement).querySelector(selector) as HTMLElement;
   }
@@ -102,8 +116,9 @@ describe('OfferCardComponent', () => {
     const badge = element(fixture, '[data-match]');
     expect(spaced(badge.innerText)).toContain('80 %');
     expect(badge.classList).toContain('good');
-    expect(badge.getAttribute('aria-label'))
-      .toBe('Correspond à votre profil à 80 %. Vos compétences : Java, Spring · Atteint votre TJM cible · Près de chez vous');
+    expect(spaced(spoken(badge))).toBe('Correspond à votre profil à 80 %');
+    expect(badge.hasAttribute('aria-label')).toBeFalse();
+    expect(tooltip(fixture, '[data-match]')).toBe('Vos compétences : Java, Spring · Atteint votre TJM cible · Près de chez vous');
     const skills = Array.from(fixture.nativeElement.querySelectorAll('.skill') as NodeListOf<HTMLElement>);
     expect(skills.map(skill => skill.innerText.trim())).toEqual(['java', 'Kafka', 'AWS']);
     expect(skills.map(skill => skill.classList.contains('matched'))).toEqual([true, false, false]);
@@ -262,8 +277,8 @@ describe('OfferCardComponent', () => {
     const badge = element(fixture, '[data-suspicious]');
 
     expect(spaced(badge.innerText)).toContain('Douteuse');
-    expect(badge.getAttribute('aria-label'))
-      .toBe('Douteuse. Ni éditeur ni description · Un éditeur connu pour ses fausses annonces');
+    expect(spoken(badge)).toBe('Douteuse');
+    expect(tooltip(fixture, '[data-suspicious]')).toBe('Ni éditeur ni description · Un éditeur connu pour ses fausses annonces');
     fixture.componentRef.setInput('offer', offer());
     fixture.detectChanges();
     expect(element(fixture, '[data-suspicious]')).toBeNull();
@@ -276,8 +291,9 @@ describe('OfferCardComponent', () => {
 
     expect(spaced(chip.innerText)).toBe('+12 % vs Java en Île-de-France');
     expect(chip.classList).toContain('above');
-    expect(spaced(chip.getAttribute('aria-label')!))
-      .toBe('+12 % vs Java en Île-de-France. TJM médian des 34 offres ouvertes qui citent d\'abord Java en Île-de-France : 600 €');
+    expect(chip.hasAttribute('aria-label')).toBeFalse();
+    expect(spaced(tooltip(fixture, '[data-rate-market]')))
+      .toBe('TJM médian des 34 offres ouvertes qui citent d\'abord Java en Île-de-France : 600 €');
     const component = fixture.componentInstance;
     component.offer = offer({ rateMarket: { percent: -8, median: 650, offers: 120, skill: 'Java' } });
     expect(spaced(component.marketLabel)).toBe('−8 % vs Java en France');
@@ -374,7 +390,7 @@ describe('OfferCardComponent', () => {
     fixture.detectChanges();
     const badge = element(fixture, '[data-applied]');
     expect(badge.textContent).toContain('Candidature il y a 3 jours');
-    expect(badge.getAttribute('aria-label')).toContain('Candidature par e-mail le');
+    expect(tooltip(fixture, '[data-applied]')).toContain('Candidature par e-mail le');
     expect(text(fixture)).not.toContain('Nouvelle');
     element(fixture, '.more-button').click();
     fixture.detectChanges();
@@ -449,8 +465,8 @@ describe('OfferCardComponent', () => {
     const badge = element(clause, '[data-offer-clause]');
     expect(badge).not.toBeNull();
     expect(element(clause, '[data-offer-worked-with]')).toBeNull();
-    expect(badge.getAttribute('aria-label')).toContain('Conseil X');
-    expect(badge.getAttribute('aria-label')).toContain('2027');
+    expect(tooltip(clause, '[data-offer-clause]')).toContain('Conseil X');
+    expect(tooltip(clause, '[data-offer-clause]')).toContain('2027');
     expect(clause.componentInstance.clauseDetails({ clauseEsn: 'Conseil X' })).toContain('Conseil X');
   });
 
@@ -458,7 +474,7 @@ describe('OfferCardComponent', () => {
     const silent = create({ ...offer(), relation: { workedWith: false, unanswered: 4 } });
     const badge = element(silent, '[data-offer-unanswered]');
     expect(badge).not.toBeNull();
-    expect(badge.getAttribute('aria-label')).toContain('4 messages');
+    expect(tooltip(silent, '[data-offer-unanswered]')).toContain('4 messages');
     expect(element(silent, '[data-offer-worked-with]')).toBeNull();
   });
 
