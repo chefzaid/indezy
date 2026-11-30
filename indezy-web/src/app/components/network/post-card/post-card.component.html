@@ -284,7 +284,7 @@
       </mat-form-field>
       <div class="actions">
         <button mat-button type="button" (click)="reposting = null">{{ 'network.post.cancel' | translate }}</button>
-        <button mat-flat-button type="submit" data-repost-send>{{ 'network.post.repostSend' | translate }}</button>
+        <button mat-flat-button type="submit" [disabled]="sendingRepost" data-repost-send>{{ 'network.post.repostSend' | translate }}</button>
       </div>
     </form>
   }

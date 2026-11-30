@@ -25,6 +25,7 @@ import { MissionTakeComponent } from '../mission-take/mission-take.component';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
 import { POST_KIND_ICONS } from '../post-kind/post-kind-fields.component';
+import { finalize } from 'rxjs';
 
 /** A piece of a post's text: plain text, a member mentioned, or a #tag. */
 export type PostSegment = { text: string } | { handle: string } | { tag: string };
@@ -194,6 +195,8 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   @Output() readonly reposted = new EventEmitter<NetworkPost>();
   /** The comment being written while the reader reposts the post; none otherwise. */
   reposting: FormControl<string> | null = null;
+  /** A repost is on its way: a second click would post it twice. */
+  sendingRepost = false;
 
   startReposting(): void {
     this.reposting = new FormControl('', { nonNullable: true, validators: [Validators.maxLength(3000)] });
@@ -201,7 +204,11 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Reposts the post with the comment written, if any. */
   repost(): void {
-    this.network.repost(this.post.id, this.reposting?.value.trim() ?? '').subscribe({
+    if (this.sendingRepost) {
+      return;
+    }
+    this.sendingRepost = true;
+    this.network.repost(this.post.id, this.reposting?.value.trim() ?? '').pipe(finalize(() => this.sendingRepost = false)).subscribe({
       next: repost => {
         this.reposting = null;
         this.post = { ...this.post, reposts: this.post.reposts + 1 };

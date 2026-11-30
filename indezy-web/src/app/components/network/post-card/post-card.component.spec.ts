@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { NetworkPost } from '../../../models';
@@ -271,6 +271,17 @@ describe('PostCardComponent', () => {
     expect(reposted).toHaveBeenCalledWith(jasmine.objectContaining({ id: 8 }));
     expect(component.post.reposts).toBe(1);
     expect(component.reposting).toBeNull();
+    // A second click while the repost is on its way posts nothing more.
+    const pending = new Subject<NetworkPost>();
+    network.repost.calls.reset();
+    network.repost.and.returnValue(pending);
+    component.startReposting();
+    component.repost();
+    component.repost();
+    expect(network.repost).toHaveBeenCalledTimes(1);
+    pending.next({ ...post, id: 9 });
+    pending.complete();
+    expect(component.sendingRepost).toBeFalse();
     for (const [status, key] of [[409, 'network.post.repostsOffError'], [429, 'network.feed.tooManyPosts'], [500, 'network.post.editError']] as const) {
       network.repost.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
       component.repost();
