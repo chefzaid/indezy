@@ -3,7 +3,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { Community } from '../../../models';
 import { NetworkCommunitiesService } from '../../../services/network/network-communities.service';
@@ -54,6 +54,23 @@ describe('NetworkCommunitiesComponent', () => {
     communities.join.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     fixture.componentInstance.join(community('lyon'));
     expect(notifications.error).toHaveBeenCalledWith('network.communities.removedFrom');
+  }));
+
+  it('keeps the communities of what is typed now, an answer for what was typed before coming after it dropped', fakeAsync(() => {
+    const fixture = create();
+    const before = new Subject<Community[]>();
+    const now = new Subject<Community[]>();
+    communities.list.and.returnValues(before, now);
+
+    fixture.componentInstance.filter.setValue('ka');
+    tick(250);
+    fixture.componentInstance.filter.setValue('kafka');
+    tick(250);
+    now.next([community('kafka')]);
+    before.next([community('kanban'), community('kafka')]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.list!.map(found => found.slug)).toEqual(['kafka']);
   }));
 
   it('creates a community and opens it, saying when a member made too many', () => {

@@ -8,7 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { NetworkMeetup, NewMeetup } from '../../../models';
 import { MeetupScope, NetworkMeetupsService } from '../../../services/network/network-meetups.service';
@@ -59,8 +59,15 @@ export class NetworkEventsComponent implements OnInit {
     this.filter.valueChanges.pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
   }
 
+  /** The first page being read, and the next one: an answer for the filter, scope or tag before is dropped. */
+  private loading?: Subscription;
+  private loadingNext?: Subscription;
+
   load(): void {
-    this.meetups.list(this.scope, this.tag, this.filter.value.trim()).subscribe({
+    this.loading?.unsubscribe();
+    this.loadingNext?.unsubscribe();
+    this.loadingMore = false;
+    this.loading = this.meetups.list(this.scope, this.tag, this.filter.value.trim()).subscribe({
       next: found => {
         this.list = found.meetups;
         this.page = 0;
@@ -76,7 +83,7 @@ export class NetworkEventsComponent implements OnInit {
       return;
     }
     this.loadingMore = true;
-    this.meetups.list(this.scope, this.tag, this.filter.value.trim(), this.page + 1).subscribe({
+    this.loadingNext = this.meetups.list(this.scope, this.tag, this.filter.value.trim(), this.page + 1).subscribe({
       next: found => {
         this.loadingMore = false;
         this.list = [...(this.list ?? []), ...found.meetups.filter(meetup => !(this.list ?? []).some(known => known.id === meetup.id))];

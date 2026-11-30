@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { Community } from '../../../models';
 import { NetworkCommunitiesService } from '../../../services/network/network-communities.service';
@@ -47,6 +47,9 @@ export class NetworkCommunitiesComponent implements OnInit {
   saving = false;
   readonly pending = new Set<string>();
 
+  /** The list being read, for what is typed now. */
+  private loading?: Subscription;
+
   ngOnInit(): void {
     this.load('');
     this.filter.valueChanges.pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
@@ -54,7 +57,9 @@ export class NetworkCommunitiesComponent implements OnInit {
   }
 
   private load(typed: string): void {
-    this.communities.list(typed).subscribe({
+    // The list asked for last only: an answer for what was typed before, coming after it, is dropped.
+    this.loading?.unsubscribe();
+    this.loading = this.communities.list(typed).subscribe({
       next: list => {
         this.list = list;
         this.changes.markForCheck();

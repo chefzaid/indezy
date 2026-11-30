@@ -169,6 +169,27 @@ describe('NetworkEventsComponent', () => {
     expect(fixture.componentInstance.list![0].mine).toBe('GOING');
   }));
 
+  it('keeps the events of the last filter, scope or tag asked, an earlier answer coming after it dropped', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    type Page = { meetups: NetworkMeetup[]; page: number; more: boolean };
+    const before = new Subject<Page>();
+    const next = new Subject<Page>();
+    const now = new Subject<Page>();
+    meetups.list.and.returnValues(before, next, now);
+
+    component.load();
+    component.loadMore();
+    component.show('ATTENDING');
+    now.next({ meetups: [meetup(5)], page: 0, more: false });
+    before.next({ meetups: [meetup(1), meetup(2)], page: 0, more: true });
+    next.next({ meetups: [meetup(3)], page: 1, more: false });
+
+    expect(component.list!.map(item => item.id)).toEqual([5]);
+    expect(component.more).toBeFalse();
+    expect(component.loadingMore).toBeFalse();
+  });
+
   it('organizes an event and opens its page, saying why it cannot', () => {
     const fixture = create([]);
     expect(fixture.nativeElement.querySelector('[data-events-none]').textContent).toContain('No upcoming events');
