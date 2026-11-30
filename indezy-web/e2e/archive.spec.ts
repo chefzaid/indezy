@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 
 test('archives an opportunity from its page and restores it from the archive', async ({ page }) => {

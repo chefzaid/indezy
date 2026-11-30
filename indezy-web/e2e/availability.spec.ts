@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockFeed, offer } from './helpers/offer-feed';
 
 const texts = {

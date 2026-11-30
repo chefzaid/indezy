@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const report = {
   quarter: '2026-Q3', from: '2026-07-01', to: '2026-09-30', offers: 120, threshold: 10, overall: { offers: 120, median: 600, low: 520, high: 680 },

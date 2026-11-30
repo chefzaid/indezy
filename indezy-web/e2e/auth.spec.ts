@@ -1,4 +1,5 @@
-import { Page, expect, test } from '@playwright/test';
+import { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockWorkspaceSession } from './helpers/workspace';
 
 /** BCrypt hashes at most 72 bytes: 36 accented letters fit, 37 (74 bytes) do not, although far under 72 characters. */

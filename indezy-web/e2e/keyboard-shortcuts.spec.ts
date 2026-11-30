@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 
 for (const language of ['en', 'fr']) {

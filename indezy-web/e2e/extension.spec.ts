@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { BrowserContext, Worker, chromium, expect, test } from '@playwright/test';
+import { BrowserContext, Worker, chromium } from '@playwright/test';
+import { expect, test } from './fixtures';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import path from 'node:path';

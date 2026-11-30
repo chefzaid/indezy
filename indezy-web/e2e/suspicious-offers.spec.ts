@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { isSearch, mockFeed, offer } from './helpers/offer-feed';
 
 test('warns about suspicious offers and hides them on request (en)', async ({ page }) => {

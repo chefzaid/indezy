@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { settleDialog } from './helpers/dialog';
 import type { Season } from '../src/app/models/season.models';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';

@@ -1,4 +1,5 @@
-import { expect, Page, test } from '@playwright/test';
+import { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockWorkspaceData } from './helpers/workspace-data';
 
 const profile = { id: 1, firstName: 'Jean', lastName: 'Dupont', email: 'jean@example.test', skills: [], languages: [] };

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import type { ContactRelation } from '../src/app/models/contact.models';
 import { mockWorkspaceSession } from './helpers/workspace';
 

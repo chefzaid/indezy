@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { emptyDashboardStats, mockWorkspaceSession, themeByWidth } from './helpers/workspace';
 
 /** A local ISO day, so many days before today. */

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockWorkspaceSession } from './helpers/workspace';
 
 const post = (myReaction: string | null, reactions: { reaction: string; count: number }[]) => ({ id: 3, text: 'Mission signée !', tags: [],

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockWorkspaceSession } from './helpers/workspace';
 
 test('writes a rate proposal to the ESN\'s contact from a template, and keeps an own template', async ({ page, context }) => {

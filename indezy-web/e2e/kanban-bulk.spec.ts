@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 
 test('moves, sources and archives several Kanban cards at once', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockFeed, savedSearch, searchEmails } from './helpers/offer-feed';
 import { wcagViolations } from './helpers/axe';
 

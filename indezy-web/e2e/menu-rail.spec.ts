@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 
 test('the burger folds the side menu to its icons, each name on hover, and unfolds it', async ({ page }) => {

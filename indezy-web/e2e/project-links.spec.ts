@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 import { wcagViolations } from './helpers/axe';
 import { mockWorkspaceData } from './helpers/workspace-data';

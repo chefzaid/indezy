@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { wcagViolations } from './helpers/axe';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockWorkspaceSession, themeByWidth } from './helpers/workspace';
 
 const fields = { photo: true, headline: true, stack: true, location: true, availability: true, languages: true, remote: false };

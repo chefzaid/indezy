@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockFeed, offer, settle } from './helpers/offer-feed';
 
 test('hides a publisher from an offer and shows it again from the profile (en)', async ({ page }) => {
