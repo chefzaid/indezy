@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ProfileImportAiService {
 
-    static final int FILE_MAX_BYTES = 10 * 1024 * 1024;
+    public static final int FILE_MAX_BYTES = 10 * 1024 * 1024;
     private static final int TEXT_MAX = 20_000;
     private static final int SKILLS_MAX = 50;
     private static final int YEARS_MAX = 50;

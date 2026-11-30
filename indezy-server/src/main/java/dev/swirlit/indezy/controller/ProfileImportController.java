@@ -28,7 +28,7 @@ public class ProfileImportController {
     @Operation(summary = "Read a CV into the profile's fields without AI", description = "A PDF, docx, doc or odt of 10 MB at most")
     @PostMapping(value = "/users/profile-import/cv", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ProfileImportAiService.Reading cv(@RequestParam("file") MultipartFile file) throws IOException {
-        if (file.getSize() > LinkedInProfileImport.MAX_BYTES) {
+        if (file.getSize() > ProfileImportAiService.FILE_MAX_BYTES) {
             throw new IllegalArgumentException("A CV of 10 MB at most");
         }
         return CvTextReader.read(ProfileImportAiService.text(file.getOriginalFilename(), file.getBytes()), today());
