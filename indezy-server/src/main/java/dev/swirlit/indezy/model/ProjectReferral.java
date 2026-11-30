@@ -3,6 +3,7 @@ package dev.swirlit.indezy.model;
 import dev.swirlit.indezy.model.enums.ReferralBonusKind;
 import dev.swirlit.indezy.model.enums.ReferralDirection;
 import dev.swirlit.indezy.model.enums.ReferralStatus;
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,7 +17,9 @@ import java.time.LocalDate;
 
 /** A mission's co-optation: who referred it, and the bonus paid for it (see docs/features.md#co-optation). */
 @Entity
-@Table(name = "project_referrals")
+@Table(name = "project_referrals", indexes = {
+    @Index(name = "idx_project_referrals_project", columnList = "project_id")
+})
 @Getter
 @Setter
 public class ProjectReferral extends BaseEntity {

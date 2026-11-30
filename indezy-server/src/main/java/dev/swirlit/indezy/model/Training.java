@@ -2,6 +2,7 @@ package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.FundingStatus;
 import dev.swirlit.indezy.model.enums.TrainingFund;
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,7 +19,9 @@ import java.time.LocalDate;
  * certification it leads to and when that expires, and the funding asked to the training fund of their status.
  */
 @Entity
-@Table(name = "trainings")
+@Table(name = "trainings", indexes = {
+    @Index(name = "idx_trainings_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class Training extends BaseEntity {

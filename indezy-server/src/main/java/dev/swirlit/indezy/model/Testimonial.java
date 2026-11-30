@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.TestimonialStatus;
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,7 +17,10 @@ import java.time.Instant;
  * by the freelancer, written once by its author who agrees to be named, then shown on the public profile once approved.
  */
 @Entity
-@Table(name = "testimonials")
+@Table(name = "testimonials", indexes = {
+    @Index(name = "idx_testimonials_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_testimonials_contact", columnList = "contact_id")
+})
 @Getter
 @Setter
 public class Testimonial extends BaseEntity {

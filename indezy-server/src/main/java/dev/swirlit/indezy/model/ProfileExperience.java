@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -13,7 +14,9 @@ import java.time.LocalDate;
  * the dossier de compétences after the won missions, and on the public profile when chosen.
  */
 @Entity
-@Table(name = "profile_experiences")
+@Table(name = "profile_experiences", indexes = {
+    @Index(name = "idx_profile_experiences_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class ProfileExperience extends BaseEntity {

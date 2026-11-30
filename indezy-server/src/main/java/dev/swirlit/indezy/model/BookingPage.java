@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -48,7 +49,8 @@ public class BookingPage extends BaseEntity {
     private int maxDaysAhead = 21;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "booking_windows", joinColumns = @JoinColumn(name = "page_id"))
+    @CollectionTable(name = "booking_windows", joinColumns = @JoinColumn(name = "page_id"),
+        indexes = @Index(name = "idx_booking_windows_page", columnList = "page_id"))
     private List<BookingWindow> windows = new ArrayList<>();
 
     public List<BookingWindow> getWindows() {

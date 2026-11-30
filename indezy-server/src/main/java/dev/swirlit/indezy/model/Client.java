@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "clients")
+@Table(name = "clients", indexes = {
+    @Index(name = "idx_clients_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class Client extends BaseEntity {

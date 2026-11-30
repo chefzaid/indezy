@@ -15,7 +15,10 @@ import java.time.LocalDate;
 
 /** A business expense of a workspace: when, what for, how much (VAT included) and its VAT, optionally for a mission. */
 @Entity
-@Table(name = "expenses", indexes = @Index(name = "idx_expenses_freelance_date", columnList = "freelance_id, spent_on"))
+@Table(name = "expenses", indexes = {
+    @Index(name = "idx_expenses_freelance_date", columnList = "freelance_id, spent_on"),
+    @Index(name = "idx_expenses_project", columnList = "project_id")
+})
 @Getter
 @Setter
 public class Expense extends BaseEntity {

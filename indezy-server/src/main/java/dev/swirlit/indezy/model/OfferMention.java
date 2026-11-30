@@ -24,7 +24,10 @@ import java.io.Serializable;
  * these rows instead of reading every offer's text.
  */
 @Entity
-@Table(name = "offer_mentions", indexes = @Index(name = "idx_offer_mentions_term", columnList = "term, offer_id"))
+@Table(name = "offer_mentions", indexes = {
+    @Index(name = "idx_offer_mentions_term", columnList = "term, offer_id"),
+    @Index(name = "idx_offer_mentions_offer", columnList = "offer_id")
+})
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor

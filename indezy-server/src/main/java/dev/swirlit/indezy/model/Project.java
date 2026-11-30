@@ -19,7 +19,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "projects")
+@Table(name = "projects", indexes = {
+    @Index(name = "idx_projects_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_projects_client", columnList = "client_id"),
+    @Index(name = "idx_projects_middleman", columnList = "middleman_id"),
+    @Index(name = "idx_projects_season", columnList = "season_id"),
+    @Index(name = "idx_projects_source", columnList = "source_id")
+})
 @Getter
 @Setter
 public class Project extends BaseEntity {
@@ -105,7 +111,8 @@ public class Project extends BaseEntity {
     private List<ContractCheck> contractChecks = new ArrayList<>();
 
     @ElementCollection
-    @CollectionTable(name = "project_documents", joinColumns = @JoinColumn(name = "project_id"))
+    @CollectionTable(name = "project_documents", joinColumns = @JoinColumn(name = "project_id"),
+        indexes = @Index(name = "idx_project_documents_project", columnList = "project_id"))
     @Column(name = "document_path")
     private List<String> documents = new ArrayList<>();
 

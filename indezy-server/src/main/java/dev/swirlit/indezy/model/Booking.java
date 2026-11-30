@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -10,7 +11,9 @@ import java.time.Instant;
 
 /** A call a recruiter booked through the workspace's booking link, until the freelancer cancels it. */
 @Entity
-@Table(name = "bookings")
+@Table(name = "bookings", indexes = {
+    @Index(name = "idx_bookings_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class Booking extends BaseEntity {

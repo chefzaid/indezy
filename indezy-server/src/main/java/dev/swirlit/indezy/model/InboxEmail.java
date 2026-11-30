@@ -17,7 +17,11 @@ import lombok.Setter;
  * Its text is not kept.
  */
 @Entity
-@Table(name = "inbox_emails", indexes = @Index(name = "idx_inbox_emails_freelance", columnList = "freelance_id"))
+@Table(name = "inbox_emails", indexes = {
+    @Index(name = "idx_inbox_emails_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_inbox_emails_project", columnList = "project_id"),
+    @Index(name = "idx_inbox_emails_contact", columnList = "contact_id")
+})
 @Getter
 @Setter
 public class InboxEmail extends BaseEntity {

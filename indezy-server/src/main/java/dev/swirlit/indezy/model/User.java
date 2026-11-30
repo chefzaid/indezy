@@ -81,7 +81,8 @@ public class User extends BaseEntity {
 
     @ElementCollection
     @org.hibernate.annotations.BatchSize(size = 100)
-    @CollectionTable(name = "user_skills", joinColumns = @JoinColumn(name = "user_id"))
+    @CollectionTable(name = "user_skills", joinColumns = @JoinColumn(name = "user_id"),
+        indexes = @Index(name = "idx_user_skills_user", columnList = "user_id"))
     @Column(name = "skill")
     private List<String> skills = new ArrayList<>();
 
@@ -93,7 +94,8 @@ public class User extends BaseEntity {
 
     @ElementCollection
     @org.hibernate.annotations.BatchSize(size = 100)
-    @CollectionTable(name = "user_languages", joinColumns = @JoinColumn(name = "user_id"))
+    @CollectionTable(name = "user_languages", joinColumns = @JoinColumn(name = "user_id"),
+        indexes = @Index(name = "idx_user_languages_user", columnList = "user_id"))
     @Column(name = "language")
     private List<String> languages = new ArrayList<>();
 

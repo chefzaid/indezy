@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -13,7 +14,9 @@ import java.time.LocalDateTime;
  * as its hash, matched when that person joins.
  */
 @Entity
-@Table(name = "network_invitations")
+@Table(name = "network_invitations", indexes = {
+    @Index(name = "idx_network_invitations_contact", columnList = "contact_id")
+})
 @Getter
 @Setter
 public class NetworkInvitation extends BaseEntity {

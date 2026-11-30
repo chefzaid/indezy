@@ -25,7 +25,10 @@ import java.time.Instant;
 @Entity
 @Table(name = "scheduled_contact_emails", indexes = {
     @Index(name = "idx_scheduled_contact_emails_send", columnList = "send_at"),
-    @Index(name = "idx_scheduled_contact_emails_freelance", columnList = "freelance_id")})
+    @Index(name = "idx_scheduled_contact_emails_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_scheduled_contact_emails_user", columnList = "user_id"),
+    @Index(name = "idx_scheduled_contact_emails_contact", columnList = "contact_id")
+})
 @Getter
 @Setter
 public class ScheduledContactEmail extends BaseEntity {

@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.WebhookEvent;
+import jakarta.persistence.Index;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -22,7 +23,9 @@ import java.util.Set;
  * It turns itself off after too many failures in a row.
  */
 @Entity
-@Table(name = "webhooks")
+@Table(name = "webhooks", indexes = {
+    @Index(name = "idx_webhooks_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class Webhook extends BaseEntity {

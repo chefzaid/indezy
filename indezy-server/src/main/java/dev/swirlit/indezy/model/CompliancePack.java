@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -19,7 +20,9 @@ import java.util.Set;
  * freelancer can revoke the link, and each opening is counted.
  */
 @Entity
-@Table(name = "compliance_packs")
+@Table(name = "compliance_packs", indexes = {
+    @Index(name = "idx_compliance_packs_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class CompliancePack extends BaseEntity {

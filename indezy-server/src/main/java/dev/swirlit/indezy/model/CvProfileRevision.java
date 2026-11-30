@@ -12,7 +12,10 @@ import lombok.Setter;
  * twin, or a restore; its settings kept as JSON, to look back at, compare with the profile now, and restore.
  */
 @Entity
-@Table(name = "cv_profile_revisions", indexes = @Index(name = "idx_cv_profile_revisions_profile", columnList = "profile_id"))
+@Table(name = "cv_profile_revisions", indexes = {
+    @Index(name = "idx_cv_profile_revisions_profile", columnList = "profile_id"),
+    @Index(name = "idx_cv_profile_revisions_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class CvProfileRevision extends BaseEntity {

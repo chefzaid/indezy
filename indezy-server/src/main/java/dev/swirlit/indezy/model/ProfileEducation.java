@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -11,7 +12,9 @@ import lombok.Setter;
  * compétences, and on the public profile when chosen.
  */
 @Entity
-@Table(name = "profile_educations")
+@Table(name = "profile_educations", indexes = {
+    @Index(name = "idx_profile_educations_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class ProfileEducation extends BaseEntity {

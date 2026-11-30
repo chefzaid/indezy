@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -18,7 +19,9 @@ import org.hibernate.annotations.OnDeleteAction;
  */
 @Entity
 @Table(name = "contact_relations", uniqueConstraints = @UniqueConstraint(name = "uk_contact_relation",
-    columnNames = {"first_contact_id", "second_contact_id"}))
+    columnNames = {"first_contact_id", "second_contact_id"}), indexes = {
+    @Index(name = "idx_contact_relations_second_contact", columnList = "second_contact_id")
+})
 @Getter
 @Setter
 public class ContactRelation extends BaseEntity {

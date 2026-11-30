@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -14,7 +15,9 @@ import lombok.Setter;
  * variables such as {@code {{firstName}}} that the interface fills from the opportunity and the recipient.
  */
 @Entity
-@Table(name = "email_templates")
+@Table(name = "email_templates", indexes = {
+    @Index(name = "idx_email_templates_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class EmailTemplate extends BaseEntity {

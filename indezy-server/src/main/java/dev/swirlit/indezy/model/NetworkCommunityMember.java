@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -10,7 +11,9 @@ import lombok.Setter;
 /** A member in a community: a moderator or not; a member its moderators removed stays listed, kept from joining again. */
 @Entity
 @Table(name = "network_community_members",
-    uniqueConstraints = @UniqueConstraint(name = "uk_network_community_members", columnNames = {"community_id", "user_id"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_network_community_members", columnNames = {"community_id", "user_id"}), indexes = {
+    @Index(name = "idx_network_community_members_user", columnList = "user_id")
+})
 @Getter
 @Setter
 public class NetworkCommunityMember extends BaseEntity {

@@ -13,7 +13,11 @@ import lombok.Setter;
  * week for the member to copy and send, or dismiss.
  */
 @Entity
-@Table(name = "autopilot_drafts", indexes = @Index(name = "idx_autopilot_drafts_freelance", columnList = "freelance_id"))
+@Table(name = "autopilot_drafts", indexes = {
+    @Index(name = "idx_autopilot_drafts_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_autopilot_drafts_project", columnList = "project_id"),
+    @Index(name = "idx_autopilot_drafts_contact", columnList = "contact_id")
+})
 @Getter
 @Setter
 public class AutopilotDraft extends BaseEntity {

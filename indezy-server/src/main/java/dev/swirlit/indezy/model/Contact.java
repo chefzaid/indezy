@@ -12,7 +12,11 @@ import org.hibernate.annotations.OnDeleteAction;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "contacts")
+@Table(name = "contacts", indexes = {
+    @Index(name = "idx_contacts_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_contacts_client", columnList = "client_id"),
+    @Index(name = "idx_contacts_manager", columnList = "manager_id")
+})
 @Getter
 @Setter
 public class Contact extends BaseEntity {

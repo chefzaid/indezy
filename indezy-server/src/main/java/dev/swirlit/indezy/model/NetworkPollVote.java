@@ -11,7 +11,10 @@ import lombok.Setter;
 /** A member's vote in a poll: one choice, which they may change while the poll is open. */
 @Entity
 @Table(name = "network_poll_votes",
-    indexes = @Index(name = "idx_network_poll_votes_post", columnList = "post_id"),
+    indexes = {
+        @Index(name = "idx_network_poll_votes_post", columnList = "post_id"),
+        @Index(name = "idx_network_poll_votes_user", columnList = "user_id")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_poll_votes", columnNames = {"post_id", "user_id"}))
 @Getter
 @Setter

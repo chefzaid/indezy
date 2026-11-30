@@ -14,7 +14,10 @@ import lombok.Setter;
 /** A member reacting to a post, once: a like, or another reaction. */
 @Entity
 @Table(name = "network_likes",
-    indexes = @Index(name = "idx_network_likes_post", columnList = "post_id"),
+    indexes = {
+        @Index(name = "idx_network_likes_post", columnList = "post_id"),
+        @Index(name = "idx_network_likes_user", columnList = "user_id")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_likes", columnNames = {"post_id", "user_id"}))
 @Getter
 @Setter

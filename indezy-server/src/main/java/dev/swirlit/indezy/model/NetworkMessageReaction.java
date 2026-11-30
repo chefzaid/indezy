@@ -14,7 +14,10 @@ import lombok.Setter;
 /** A member's reaction to a message, one each. */
 @Entity
 @Table(name = "network_message_reactions",
-    indexes = @Index(name = "idx_network_message_reactions_message", columnList = "message_id"),
+    indexes = {
+        @Index(name = "idx_network_message_reactions_message", columnList = "message_id"),
+        @Index(name = "idx_network_message_reactions_user", columnList = "user_id")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_message_reactions", columnNames = {"message_id", "user_id"}))
 @Getter
 @Setter

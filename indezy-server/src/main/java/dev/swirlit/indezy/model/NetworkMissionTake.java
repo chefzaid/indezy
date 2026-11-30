@@ -11,7 +11,11 @@ import lombok.Setter;
 /** A member adding a mission passed on in the network to their pipeline, once, and whether its author may know who. */
 @Entity
 @Table(name = "network_mission_takes",
-    indexes = @Index(name = "idx_network_mission_takes_post", columnList = "post_id"),
+    indexes = {
+        @Index(name = "idx_network_mission_takes_post", columnList = "post_id"),
+        @Index(name = "idx_network_mission_takes_project", columnList = "project_id"),
+        @Index(name = "idx_network_mission_takes_user", columnList = "user_id")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_mission_takes", columnNames = {"post_id", "user_id"}))
 @Getter
 @Setter

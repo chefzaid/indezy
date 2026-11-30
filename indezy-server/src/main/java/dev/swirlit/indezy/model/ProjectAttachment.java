@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,7 +18,9 @@ import org.hibernate.type.SqlTypes;
  * type as read from its content. Listing reads only its name, type and size (see {@code ProjectAttachmentRepository}).
  */
 @Entity
-@Table(name = "project_attachments")
+@Table(name = "project_attachments", indexes = {
+    @Index(name = "idx_project_attachments_project", columnList = "project_id")
+})
 @Getter
 @Setter
 public class ProjectAttachment extends BaseEntity {

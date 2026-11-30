@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.NetworkMeetupAttendance;
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,7 +14,9 @@ import lombok.Setter;
 /** A member's answer to an event: going or interested, and whether they were reminded the day before. */
 @Entity
 @Table(name = "network_meetup_attendees",
-    uniqueConstraints = @UniqueConstraint(name = "uk_network_meetup_attendees", columnNames = {"meetup_id", "user_id"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_network_meetup_attendees", columnNames = {"meetup_id", "user_id"}), indexes = {
+    @Index(name = "idx_network_meetup_attendees_user", columnList = "user_id")
+})
 @Getter
 @Setter
 public class NetworkMeetupAttendee extends BaseEntity {

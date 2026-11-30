@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -18,7 +19,10 @@ import java.time.Instant;
 /** What one workspace did with a job offer: saved it, hid it, saw it, noted it, applied to it or imported it into its pipeline. */
 @Entity
 @Table(name = "job_offer_states",
-    uniqueConstraints = @UniqueConstraint(name = "uk_job_offer_states_freelance_offer", columnNames = {"freelance_id", "offer_id"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_job_offer_states_freelance_offer", columnNames = {"freelance_id", "offer_id"}), indexes = {
+    @Index(name = "idx_job_offer_states_offer", columnList = "offer_id"),
+    @Index(name = "idx_job_offer_states_imported_project", columnList = "imported_project_id")
+})
 @Getter
 @Setter
 public class JobOfferState extends BaseEntity {

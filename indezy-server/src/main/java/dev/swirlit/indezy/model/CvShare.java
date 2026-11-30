@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.DossierLayout;
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -17,7 +18,10 @@ import java.time.Instant;
  * link's token is kept; the freelancer can revoke the link, and each opening and download is counted.
  */
 @Entity
-@Table(name = "cv_shares")
+@Table(name = "cv_shares", indexes = {
+    @Index(name = "idx_cv_shares_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_cv_shares_user", columnList = "user_id")
+})
 @Getter
 @Setter
 public class CvShare extends BaseEntity {

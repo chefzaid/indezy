@@ -14,7 +14,9 @@ import java.time.LocalDate;
  * running.
  */
 @Entity
-@Table(name = "seasons")
+@Table(name = "seasons", indexes = {
+    @Index(name = "idx_seasons_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class Season extends BaseEntity {

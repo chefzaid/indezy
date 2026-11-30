@@ -25,7 +25,10 @@ import java.time.LocalDate;
  * rate and preferred channel are read from them. They go with their contact, whichever way it is deleted.
  */
 @Entity
-@Table(name = "contact_interactions", indexes = @Index(name = "idx_contact_interactions_contact", columnList = "contact_id, occurred_on"))
+@Table(name = "contact_interactions", indexes = {
+    @Index(name = "idx_contact_interactions_contact", columnList = "contact_id, occurred_on"),
+    @Index(name = "idx_contact_interactions_project", columnList = "project_id")
+})
 @Getter
 @Setter
 public class ContactInteraction extends BaseEntity {

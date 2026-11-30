@@ -19,7 +19,10 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "network_reviews",
-    indexes = @Index(name = "idx_network_reviews_company", columnList = "company_key, status"),
+    indexes = {
+        @Index(name = "idx_network_reviews_company", columnList = "company_key, status"),
+        @Index(name = "idx_network_reviews_client", columnList = "client_id")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_reviews_author_company", columnNames = {"author_id", "company_key"}))
 @Getter
 @Setter

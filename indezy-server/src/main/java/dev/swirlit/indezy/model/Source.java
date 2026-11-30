@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "sources")
+@Table(name = "sources", indexes = {
+    @Index(name = "idx_sources_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class Source extends BaseEntity {

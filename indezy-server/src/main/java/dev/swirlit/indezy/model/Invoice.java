@@ -32,7 +32,11 @@ import java.util.List;
  */
 @Entity
 @Table(name = "invoices",
-    indexes = @Index(name = "idx_invoices_freelance", columnList = "freelance_id"),
+    indexes = {
+        @Index(name = "idx_invoices_freelance", columnList = "freelance_id"),
+        @Index(name = "idx_invoices_client", columnList = "client_id"),
+        @Index(name = "idx_invoices_project", columnList = "project_id")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_invoices_number", columnNames = {"freelance_id", "number"}))
 @Getter
 @Setter

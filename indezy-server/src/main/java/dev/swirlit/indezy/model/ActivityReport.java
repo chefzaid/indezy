@@ -43,7 +43,8 @@ public class ActivityReport extends BaseEntity {
     private String comment;
 
     @ElementCollection
-    @CollectionTable(name = "activity_report_days", joinColumns = @JoinColumn(name = "report_id"))
+    @CollectionTable(name = "activity_report_days", joinColumns = @JoinColumn(name = "report_id"),
+        indexes = @Index(name = "idx_activity_report_days_report", columnList = "report_id"))
     @OrderBy("date")
     private List<ActivityDay> days = new ArrayList<>();
 

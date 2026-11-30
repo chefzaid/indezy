@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.ComplianceDocumentType;
+import jakarta.persistence.Index;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -21,7 +22,9 @@ import java.time.LocalDate;
  * from its content. Listing reads everything but the content (see {@code ComplianceDocumentRepository}).
  */
 @Entity
-@Table(name = "compliance_documents")
+@Table(name = "compliance_documents", indexes = {
+    @Index(name = "idx_compliance_documents_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class ComplianceDocument extends BaseEntity {

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -17,7 +18,9 @@ import java.time.LocalDate;
  * An amendment adds its days and euros to its order and may push its end back.
  */
 @Entity
-@Table(name = "purchase_orders")
+@Table(name = "purchase_orders", indexes = {
+    @Index(name = "idx_purchase_orders_project", columnList = "project_id")
+})
 @Getter
 @Setter
 public class PurchaseOrder extends BaseEntity {

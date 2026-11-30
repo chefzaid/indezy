@@ -10,7 +10,9 @@ import lombok.Setter;
  * chronological timeline per opportunity; ordering relies on {@link BaseEntity#getCreatedAt()}.
  */
 @Entity
-@Table(name = "project_notes")
+@Table(name = "project_notes", indexes = {
+    @Index(name = "idx_project_notes_project", columnList = "project_id")
+})
 @Getter
 @Setter
 public class ProjectNote extends BaseEntity {

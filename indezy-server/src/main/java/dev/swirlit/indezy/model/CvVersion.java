@@ -16,7 +16,10 @@ import lombok.Setter;
  * missions' and positions' texts, as JSON); the facts are the profile's, read when it is drawn.
  */
 @Entity
-@Table(name = "cv_versions", indexes = @Index(name = "idx_cv_versions_project", columnList = "project_id"))
+@Table(name = "cv_versions", indexes = {
+    @Index(name = "idx_cv_versions_project", columnList = "project_id"),
+    @Index(name = "idx_cv_versions_freelance", columnList = "freelance_id")
+})
 @Getter
 @Setter
 public class CvVersion extends BaseEntity {

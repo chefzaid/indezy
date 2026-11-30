@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -20,7 +21,10 @@ import java.util.List;
  * preparation checklist, and the client or ESN it is usual for, if any.
  */
 @Entity
-@Table(name = "pipeline_templates")
+@Table(name = "pipeline_templates", indexes = {
+    @Index(name = "idx_pipeline_templates_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_pipeline_templates_client", columnList = "client_id")
+})
 @Getter
 @Setter
 public class PipelineTemplate extends BaseEntity {
