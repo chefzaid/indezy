@@ -31,7 +31,8 @@
         <div class="week" role="row">
           @for (day of week; track day.key) {
             <button type="button" role="gridcell" class="day" [attr.data-calendar-day]="day.key" [class.out]="!day.inMonth" [class.today]="day.key === todayKey"
-              [class.selected]="day.key === selected?.key" (click)="select(day)">
+              [class.selected]="day.key === selected?.key" [attr.aria-selected]="day.key === selected?.key"
+              [attr.aria-current]="day.key === todayKey ? 'date' : null" (click)="select(day)">
               <!-- The name is this text: the previews only repeat it in short, so none is read on its own. -->
               <span class="cdk-visually-hidden">{{ 'calendar.dayLabel' | translate:{ date: (day.date | date:'fullDate'), count: day.steps.length + day.bookings.length } }}</span>
               <span class="day-number" aria-hidden="true">{{ day.date | date:'d' }}</span>

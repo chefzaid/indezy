@@ -113,11 +113,18 @@ describe('CalendarComponent', () => {
   });
 
   it('opens on the current month and today, and goes back to it', () => {
-    const component = create(null).componentInstance;
+    const fixture = create(null);
+    const component = fixture.componentInstance;
     const today = new Date();
 
     expect(component.month.getMonth()).toBe(today.getMonth());
     expect(component.selected!.key).toBe(component.todayKey);
+    // Said, not only coloured: the day chosen is selected, today is the current date.
+    fixture.detectChanges();
+    const cell = (fixture.nativeElement as HTMLElement).querySelector(`[data-calendar-day="${component.todayKey}"]`)!;
+    expect(cell.getAttribute('aria-selected')).toBe('true');
+    expect(cell.getAttribute('aria-current')).toBe('date');
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[aria-current="date"]').length).toBe(1);
     component.go();
     expect(navigate.calls.mostRecent().args[1].queryParams.month).toBe(component.todayKey.substring(0, 7));
   });
