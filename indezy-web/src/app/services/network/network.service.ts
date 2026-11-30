@@ -414,7 +414,8 @@ export class NetworkService {
   }
 
   page(handle: string): Observable<MemberPage> {
-    return this.http.get<MemberPage>(`${this.member$(handle)}/page`);
+    // The member's page and the cards showing the reader beside it ask at once: one request.
+    return this.sharedReads.share(`page:${handle}`, () => this.http.get<MemberPage>(`${this.member$(handle)}/page`));
   }
 
   follow(handle: string): Observable<MemberPage> {
