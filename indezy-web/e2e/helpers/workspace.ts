@@ -3,6 +3,10 @@ import { Page } from '@playwright/test';
 /** Browser-only session for tests whose API responses are intercepted. */
 export async function mockWorkspaceSession(page: Page, language: string): Promise<void> {
   await page.addInitScript(lang => {
+    // The page only: a frame inside it (a PDF shown in its viewer) has no storage of its own.
+    if (window !== window.top) {
+      return;
+    }
     const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }));
     localStorage.setItem('indezy_token', `header.${payload}.browser-test`);
     localStorage.setItem('indezy_user', JSON.stringify({
