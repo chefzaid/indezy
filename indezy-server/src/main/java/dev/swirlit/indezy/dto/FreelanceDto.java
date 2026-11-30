@@ -1,7 +1,11 @@
 package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.enums.EmploymentStatus;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -41,9 +45,17 @@ public class FreelanceDto {
     @NotNull(message = "Employment status is required")
     private EmploymentStatus status;
 
+    @Min(0)
+    @Max(365)
     private Integer noticePeriodInDays;
     private LocalDate availabilityDate;
+    /** A share of the revenue, in percent. */
+    @DecimalMin("0")
+    @DecimalMax("100")
     private Double reversionRate;
+    /** In percent. */
+    @DecimalMin("0")
+    @DecimalMax("100")
     private Double incomeTaxRate;
     private String cvFilePath;
 

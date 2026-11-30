@@ -30,6 +30,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
 
+    /** A month no calendar has is refused as such, not as an error of the server reckoning it. */
+    @Test
+    void refusesToInvoiceAMonthNoCalendarHas() {
+        for (Map<String, Object> month : List.<Map<String, Object>>of(Map.of("projectId", 1, "year", 2026, "month", 13),
+                Map.of("projectId", 1, "year", 2_000_000_000, "month", 1))) {
+            assertThat(call(alice, HttpMethod.POST, "/invoices/from-report", month, String.class).getStatusCode())
+                .as(month.toString()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void invoicesAMonthThenNumbersFreezesAndSettlesIt() throws IOException {

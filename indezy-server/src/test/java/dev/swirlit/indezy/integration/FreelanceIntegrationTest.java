@@ -77,6 +77,20 @@ class FreelanceIntegrationTest {
     }
 
     @Test
+    void updateFreelance_ShouldRefuseARateOrANoticeNoOneHas() throws Exception {
+        String current = mockMvc.perform(get("/freelances/{id}", 2L)).andReturn().getResponse().getContentAsString();
+        for (java.util.function.Consumer<FreelanceDto> unlikely : java.util.List.<java.util.function.Consumer<FreelanceDto>>of(
+                dto -> dto.setReversionRate(500.0), dto -> dto.setIncomeTaxRate(-5.0), dto -> dto.setNoticePeriodInDays(2_000_000_000))) {
+            FreelanceDto freelance = objectMapper.readValue(current, FreelanceDto.class);
+            unlikely.accept(freelance);
+            mockMvc.perform(put("/freelances/{id}", 2L)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(freelance)))
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void updateFreelance_WithInvalidData_ShouldReturnValidationError() throws Exception {
         mockMvc.perform(put("/freelances/{id}", 1L)
                 .contentType(MediaType.APPLICATION_JSON)

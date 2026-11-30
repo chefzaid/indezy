@@ -9,6 +9,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -89,7 +91,7 @@ public final class InvoiceDtos {
     }
 
     /** A draft made of a month's activity report: the mission and the month. */
-    public record FromReport(@NotNull Long projectId, @NotNull Integer year, @NotNull Integer month) {
+    public record FromReport(@NotNull Long projectId, @NotNull @Min(2000) @Max(2100) Integer year, @NotNull @Min(1) @Max(12) Integer month) {
     }
 
     /** The day an invoice is issued (today when absent). */
