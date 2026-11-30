@@ -49,6 +49,12 @@ public class AuthService {
     private final AccountEmailService accountEmails;
     private final Transactions transactions;
 
+    /**
+     * Signs in with a password. The password is checked outside any transaction: hashing it takes a moment, and sign-ins
+     * coming fast (a burst of attempts) would otherwise hold the pool's connections meanwhile; the session opens in a short
+     * transaction once it is right.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse login(LoginRequest request) {
         log.debug("Attempting login");
         
@@ -69,13 +75,13 @@ public class AuthService {
         if (AccountEmailService.unverified(user)) {
             throw new EmailUnverifiedException();
         }
-        offHold(user, request.getRestore());
-
-        Freelance freelance = ensureFreelanceProfile(user);
-        String token = sessions.open(user, SignInMethod.PASSWORD);
-        
-        log.debug("Login successful for user ID: {}", user.getId());
-        return toLoginResponse(user, freelance.getId(), token);
+        return transactions.write(() -> {
+            offHold(user, request.getRestore());
+            Freelance freelance = ensureFreelanceProfile(user);
+            String token = sessions.open(user, SignInMethod.PASSWORD);
+            log.debug("Login successful for user ID: {}", user.getId());
+            return toLoginResponse(user, freelance.getId(), token);
+        });
     }
 
     /** Accounts with two-factor authentication enabled must also present a valid TOTP code. */

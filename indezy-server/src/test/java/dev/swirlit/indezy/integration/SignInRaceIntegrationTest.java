@@ -19,6 +19,8 @@ import java.util.UUID;
 
 import static dev.swirlit.indezy.integration.RacedOnce.racedOnce;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 /**
@@ -26,7 +28,7 @@ import static org.mockito.Mockito.when;
  * the second breaking the unique email; tried once more, it signs in to the account the first created. A registration
  * sent twice at once: the second is told the account exists.
  */
-@MockitoSpyBean(types = {UserRepository.class, FreelanceRepository.class})
+@MockitoSpyBean(types = {UserRepository.class, FreelanceRepository.class, org.springframework.security.crypto.password.PasswordEncoder.class})
 class SignInRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     @MockitoBean
@@ -89,5 +91,33 @@ class SignInRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
         assertThat(post("/auth/register", form).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(users.findAll()).filteredOn(user -> user.getEmail().equals(email)).hasSize(1);
+    }
+
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwords;
+
+    /** Hashing a password takes a moment: registering and signing in hash it with no transaction open, so no connection is held. */
+    @Test
+    void hashesAndChecksPasswordsOutsideAnyTransaction() {
+        java.util.List<Boolean> inTransaction = new java.util.concurrent.CopyOnWriteArrayList<>();
+        doAnswer(invocation -> {
+            inTransaction.add(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            return invocation.callRealMethod();
+        }).when(passwords).encode(any());
+        doAnswer(invocation -> {
+            inTransaction.add(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            return invocation.callRealMethod();
+        }).when(passwords).matches(any(), any());
+
+        String email = "hash." + UUID.randomUUID() + "@example.com";
+        registerAs(email);
+        dev.swirlit.indezy.dto.LoginRequest login = new dev.swirlit.indezy.dto.LoginRequest();
+        login.setEmail(email);
+        login.setPassword(PASSWORD);
+        ResponseEntity<Map> signedIn = post("/auth/login", login);
+
+        assertThat(signedIn.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(signedIn.getBody().get("token")).isNotNull();
+        assertThat(inTransaction).hasSize(2).containsOnly(false);
     }
 }
