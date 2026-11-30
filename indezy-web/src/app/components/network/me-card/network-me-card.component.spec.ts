@@ -30,7 +30,7 @@ describe('NetworkMeCardComponent', () => {
 
   it('shows the reader\'s page with its counts and its tabs, each one click away', () => {
     const { fixture, network, element } = create();
-    expect(network.membership).toHaveBeenCalledWith(true);
+    expect(network.membership).toHaveBeenCalledWith();
     expect(network.page).toHaveBeenCalledWith('camille');
     expect(element.querySelector('[data-me-page]')?.getAttribute('href')).toBe('/m/camille');
     expect(element.querySelector('[data-me-page]')?.textContent).toContain('Camille Durand');

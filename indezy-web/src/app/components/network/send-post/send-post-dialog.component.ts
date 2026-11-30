@@ -64,7 +64,7 @@ export class SendPostDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const members = this.network.membership(true).pipe(
+    const members = this.network.membership().pipe(
       switchMap(membership => forkJoin([this.network.followers(membership.handle), this.network.following(membership.handle)])),
       map(([followers, following]) => [...new Map([...followers, ...following].map(member => [member.handle, member])).values()]),
       catchError(() => of([] as MemberCard[])));

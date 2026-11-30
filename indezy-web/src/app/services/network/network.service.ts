@@ -28,11 +28,11 @@ export class NetworkService {
   private readonly sharedReads = inject(SharedReads);
   private readonly API_URL = `${environment.apiUrl}/network`;
 
-  /** The account's membership; silent, its failure told by the caller, when read in the background (the network's tabs). */
-  membership(silent = false): Observable<NetworkMembership> {
+  /** The account's membership, read quietly: each caller says itself what failed, or falls back. */
+  membership(): Observable<NetworkMembership> {
     // Read by the page, its columns and its guard at once: one request (any change made forgets it).
-    return this.sharedReads.share(`membership:${silent}`, () =>
-      this.http.get<NetworkMembership>(`${this.API_URL}/membership`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) }));
+    return this.sharedReads.share('membership', () =>
+      this.http.get<NetworkMembership>(`${this.API_URL}/membership`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }));
   }
 
   /** Joins, or changes the handle and the card. */

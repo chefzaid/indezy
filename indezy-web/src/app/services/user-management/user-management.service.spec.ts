@@ -18,15 +18,13 @@ describe('UserManagementService', () => {
 
   afterEach(() => http.verify());
 
-  it('reads the preferences and the notification settings silently only when read in the background', () => {
-    service.getUserPreferences(true).subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/users/preferences')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  it('reads the preferences and the notification settings quietly, once for the shell and the page together', () => {
     service.getUserPreferences().subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/users/preferences')).request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
-    service.getNotificationSettings(true).subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/users/notifications')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.getUserPreferences().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/preferences')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.getNotificationSettings().subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/users/notifications')).request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    service.getNotificationSettings().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/notifications')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
 
   it('shares the preferences read at once by the parts of a page, read again once saved or failed', () => {

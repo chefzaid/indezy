@@ -170,7 +170,7 @@ export class AppComponent implements OnInit {
 
   /** Counts new offers in the menu unless the account turned the badge off; on when its settings cannot be read. */
   private startOfferAlertsIfWanted(): void {
-    this.userManagementService.getNotificationSettings(true).subscribe({
+    this.userManagementService.getNotificationSettings().subscribe({
       next: settings => {
         if (settings.newOffersBadge !== false) {
           this.offerAlerts.start();
@@ -259,7 +259,7 @@ export class AppComponent implements OnInit {
       return;
     }
     this.themeSyncedFor = accountId;
-    this.userManagementService.getUserPreferences(true).subscribe({
+    this.userManagementService.getUserPreferences().subscribe({
       next: preferences => this.themeService.apply(preferences.theme),
       error: () => { /* keep the theme stored in this browser */ }
     });

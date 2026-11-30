@@ -103,7 +103,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.currentUser = this.authService.getUser();
     this.viewMode = DashboardComponent.readSavedViewMode();
-    this.users.getUserPreferences(true).subscribe({
+    this.users.getUserPreferences().subscribe({
       next: preferences => {
         this.preferences = preferences;
         this.widgets = preferences.dashboardWidgets?.length ? preferences.dashboardWidgets : USUAL_LAYOUT;

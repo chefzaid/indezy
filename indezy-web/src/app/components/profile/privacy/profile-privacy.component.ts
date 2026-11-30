@@ -59,7 +59,7 @@ export class ProfilePrivacyComponent implements OnInit {
       return;
     }
     this.users.getUserPreferences().subscribe({ next: preferences => this.show(() => this.preferences = preferences), error: () => undefined });
-    this.network.membership(true).subscribe({
+    this.network.membership().subscribe({
       next: membership => {
         this.show(() => this.membership = membership);
         if (membership.joined) {

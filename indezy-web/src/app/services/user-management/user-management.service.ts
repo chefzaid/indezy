@@ -71,12 +71,12 @@ export class UserManagementService {
 
   // Preferences Management
   /**
-   * The account's preferences; {@code silent} when read in the background with a fallback, its failures untold. The
-   * page's parts reading them at once (the profile's tabs, the shell) share one request.
+   * The account's preferences. The page's parts reading them at once (the shell, the dashboard, the profile's tabs) share
+   * one request, read quietly: each caller says itself what failed, or falls back.
    */
-  getUserPreferences(silent = false): Observable<UserPreferences> {
-    return this.sharedReads.share(`preferences:${silent}`, () =>
-      this.http.get<UserPreferences>(`${this.API_URL}/preferences`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) }));
+  getUserPreferences(): Observable<UserPreferences> {
+    return this.sharedReads.share('preferences', () =>
+      this.http.get<UserPreferences>(`${this.API_URL}/preferences`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }));
   }
 
   updateUserPreferences(preferences: Partial<UserPreferences>): Observable<UserPreferences> {
@@ -84,10 +84,10 @@ export class UserManagementService {
   }
 
   // Notification Settings
-  /** The account's notification settings; {@code silent} when read in the background, its failures untold. Shared as the preferences. */
-  getNotificationSettings(silent = false): Observable<UserNotificationSettings> {
-    return this.sharedReads.share(`notifications:${silent}`, () =>
-      this.http.get<UserNotificationSettings>(`${this.API_URL}/notifications`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) }));
+  /** The account's notification settings, shared and read quietly as the preferences. */
+  getNotificationSettings(): Observable<UserNotificationSettings> {
+    return this.sharedReads.share('notifications', () =>
+      this.http.get<UserNotificationSettings>(`${this.API_URL}/notifications`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }));
   }
 
   updateNotificationSettings(settings: Partial<UserNotificationSettings>): Observable<UserNotificationSettings> {

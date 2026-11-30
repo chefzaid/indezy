@@ -32,7 +32,7 @@ export class NetworkMeCardComponent implements OnInit {
   viewers: number | null = null;
 
   ngOnInit(): void {
-    this.network.membership(true).pipe(switchMap(membership => this.network.page(membership.handle))).subscribe({
+    this.network.membership().pipe(switchMap(membership => this.network.page(membership.handle))).subscribe({
       next: page => {
         this.page = page.own ? page : null;
         this.changes.markForCheck();

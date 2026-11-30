@@ -11,7 +11,7 @@ import { NetworkService } from '../services/network/network.service';
 export function ownNetworkTab(tab: 'saved' | 'drafts'): CanActivateFn {
   return (): Observable<UrlTree> => {
     const router = inject(Router);
-    return inject(NetworkService).membership(true).pipe(
+    return inject(NetworkService).membership().pipe(
       map(membership => membership.joined ? router.createUrlTree(['/m', membership.handle], { queryParams: { tab } }) :
         router.createUrlTree(['/network'])),
       catchError(() => of(router.createUrlTree(['/network']))));
