@@ -31,7 +31,7 @@ describe('InvoicesComponent', () => {
     activityReportId: null, issueDate: null, dueDate: null, periodStart: '2026-10-01', periodEnd: '2026-10-31', language: 'FR',
     notes: null, lines: [], totalExcludingVat: 1000, vat: 0, total: 1000, paidOn: null, createdAt: '2026-10-27T10:00:00', ...changes
   });
-  const draft = invoice(1);
+  const draft = invoice(1, { version: 2 });
   const issued = invoice(2, { number: 'F2026-0001', status: 'ISSUED', dueDate: '2026-11-30', total: 2000 });
   const late = invoice(3, { number: 'F2026-0002', status: 'ISSUED', overdue: true, total: 500,
     lateFees: { daysLate: 12, amountDue: 500, rate: 12.15, interest: 2, indemnity: 40 } });
@@ -182,8 +182,27 @@ describe('InvoicesComponent', () => {
     closing({ clientId: 3 });
     invoiceService.update.and.returnValue(of({ ...draft, total: 1500 }));
     component.write(draft);
+    expect(invoiceService.update).toHaveBeenCalledWith(1, jasmine.objectContaining({ clientId: 3, version: 2 }));
     expect(component.invoices.find(item => item.id === 1)?.total).toBe(1500);
     expect(notifications.success).toHaveBeenCalledWith('invoices.saved');
+  });
+
+  it('reads the invoices again, without opening the draft, when another tab saved it meanwhile', () => {
+    const component = create().componentInstance;
+    invoiceService.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,
+      error: { message: 'This record changed meanwhile: reload it and try again' } })));
+    invoiceService.list.and.returnValue(of([{ ...draft, notes: 'From the other tab', version: 3 }]));
+    dialog.open.and.callFake(() => ({ afterClosed: () => of({ clientId: 3, language: 'FR', lines: [] }) }) as never);
+
+    component.write(draft);
+
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(component.invoices).toEqual([{ ...draft, notes: 'From the other tab', version: 3 }]);
+
+    invoiceService.list.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.write(draft);
+    expect(component.invoices).toEqual([{ ...draft, notes: 'From the other tab', version: 3 }]);
   });
 
   it('shows the invoices marked paid from a bank statement', () => {

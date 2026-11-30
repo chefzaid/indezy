@@ -71,6 +71,8 @@ export interface Invoice {
   totalExcludingVatInEuros?: number | null;
   totalInEuros?: number | null;
   createdAt: string;
+  /** The version read, refused on save when another tab saved it meanwhile. */
+  version?: number;
 }
 
 /** A draft written by hand. */
@@ -84,6 +86,8 @@ export interface InvoiceDraft {
   lines: InvoiceLine[];
   currency?: InvoiceCurrency;
   exchangeRate?: number | null;
+  /** The version read, refused on save when another tab saved it meanwhile. */
+  version?: number;
 }
 
 /** A month's activity report that can be invoiced: days worked, not rejected, not invoiced yet. */

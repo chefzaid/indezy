@@ -31,6 +31,8 @@ export interface Quote {
   invoiceId: number | null;
   depositInvoiceId: number | null;
   createdAt: string;
+  /** The version read, refused on save when another tab saved it meanwhile. */
+  version?: number;
 }
 
 /** A draft: the client, optionally its mission, the language, how long it holds, the deposit asked, notes and lines. */
@@ -42,4 +44,6 @@ export interface QuoteDraft {
   depositPercent?: number | null;
   notes?: string | null;
   lines: InvoiceLine[];
+  /** The version read, refused on save when another tab saved it meanwhile. */
+  version?: number;
 }

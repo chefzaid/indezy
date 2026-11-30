@@ -30,6 +30,7 @@ import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -303,8 +304,11 @@ public class InvoiceService {
     @Transactional
     public InvoiceDtos.Invoice update(Long freelanceId, Long id, InvoiceDtos.Draft draft) {
         Invoice invoice = draft(freelanceId, id);
+        if (draft.version() != null && !draft.version().equals(invoice.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Invoice.class, id);
+        }
         write(invoice, draft);
-        return toDto(invoice);
+        return toDto(invoices.saveAndFlush(invoice));
     }
 
     @Transactional
@@ -665,7 +669,8 @@ public class InvoiceService {
             .map(line -> new InvoiceDtos.Line(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate())).toList(),
             totals.excludingVat(), totals.vat(), totals.total(), invoice.getPaidOn(), invoice.getCreatedAt(),
             overdue ? lateFees(invoice, totals.total().subtract(creditedTotal(invoice)), today) : null, invoice.getCurrency(),
-            invoice.getExchangeRate(), euros == null ? null : euros.excludingVat(), euros == null ? null : euros.total(), invoice.getRemindedOn());
+            invoice.getExchangeRate(), euros == null ? null : euros.excludingVat(), euros == null ? null : euros.total(), invoice.getRemindedOn(),
+            invoice.getVersion());
     }
 
     /** An amount of the invoice's currency in euros, at its rate. */

@@ -24,6 +24,7 @@ import { ConfirmDialogService } from '../../shared/services/confirm-dialog.servi
 import { copyExtension, saveBlob } from '../../shared/utils/download-file';
 import { InvoiceDateDialogComponent, InvoiceDateDialogData } from '../invoices/date-dialog/invoice-date-dialog.component';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from '../invoices/draft-dialog/invoice-draft-dialog.component';
+import { changedMeanwhile } from '../invoices/invoice-errors';
 import { quoteErrorKey } from './quote-errors';
 import { ClientEmailDialogComponent } from '../../shared/components/client-email-dialog/client-email-dialog.component';
 import { quoteFollowUp } from './quote-follow-up';
@@ -99,9 +100,9 @@ export class QuotesComponent implements OnInit {
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '96vw', autoFocus: false })
           .afterClosed().subscribe((draft?: QuoteDraft) => {
             if (draft) {
-              // Refused or not saved, the dialog opens again with what was written.
-              this.apply(quote ? this.quoteService.update(quote.id, draft) : this.quoteService.create(draft), quote ? 'quotes.saved' : 'quotes.created',
-                () => this.write(quote, draft));
+              // Refused or not saved, the dialog opens again with what was written; saved meanwhile elsewhere, the list is read again.
+              this.apply(quote ? this.quoteService.update(quote.id, { ...draft, version: quote.version }) : this.quoteService.create(draft),
+                quote ? 'quotes.saved' : 'quotes.created', error => changedMeanwhile(error) ? this.reload() : this.write(quote, draft));
             }
           });
       },
@@ -175,7 +176,12 @@ export class QuotesComponent implements OnInit {
   }
 
   /** Shows the quote as the server answered, first in the list when new; a refusal says why when the server does. */
-  private apply(request: Observable<Quote>, successKey: string, failed?: () => void): void {
+  /** The quotes read again, as another tab left them; they stay as they were when they cannot be. */
+  private reload(): void {
+    this.quoteService.list().subscribe({ next: quotes => this.quotes = quotes, error: () => undefined });
+  }
+
+  private apply(request: Observable<Quote>, successKey: string, failed?: (error: HttpErrorResponse) => void): void {
     request.subscribe({
       next: quote => {
         const known = this.quotes.some(item => item.id === quote.id);
@@ -184,7 +190,7 @@ export class QuotesComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
-        failed?.();
+        failed?.(error);
       }
     });
   }

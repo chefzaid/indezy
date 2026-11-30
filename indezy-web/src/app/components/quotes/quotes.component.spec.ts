@@ -32,7 +32,7 @@ describe('QuotesComponent', () => {
     totalExcludingVat: 4000, vat: 0, total: 4000, decidedOn: null, invoiceId: null,
     depositInvoiceId: null, createdAt: '2026-11-14T10:00:00', ...changes
   });
-  const draft = quote(1, { depositPercent: 30 });
+  const draft = quote(1, { depositPercent: 30, version: 4 });
   const sent = quote(2, { number: 'D2026-0001', status: 'SENT', issueDate: '2026-11-01', validUntil: '2026-12-01', totalExcludingVat: 2000 });
   const expired = quote(3, { number: 'D2026-0002', status: 'SENT', expired: true, validUntil: '2026-10-01' });
   const accepted = quote(4, { number: 'D2026-0003', status: 'ACCEPTED', decidedOn: '2026-11-10', language: 'EN' });
@@ -131,7 +131,7 @@ describe('QuotesComponent', () => {
 
     quoteService.update.and.returnValue(of({ ...draft, notes: 'Changed' }));
     component.write(draft);
-    expect(quoteService.update).toHaveBeenCalledWith(1, written);
+    expect(quoteService.update).toHaveBeenCalledWith(1, { ...written, version: 4 });
     expect(component.quotes.find(item => item.id === 1)?.notes).toBe('Changed');
 
     closing(undefined);
@@ -155,6 +155,24 @@ describe('QuotesComponent', () => {
     expect(dialog.open).toHaveBeenCalledTimes(2);
     expect((dialog.open.calls.mostRecent().args[1]!.data as { quoteDraft: unknown }).quoteDraft).toEqual(written);
     expect(quoteService.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the quotes again, without opening the draft, when another tab saved it meanwhile', () => {
+    const component = create().componentInstance;
+    quoteService.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,
+      error: { message: 'This record changed meanwhile: reload it and try again' } })));
+    quoteService.list.and.returnValue(of([{ ...draft, notes: 'From the other tab', version: 5 }]));
+    dialog.open.and.callFake(() => ({ afterClosed: () => of({ clientId: 3, language: 'FR', lines: [] }) }) as never);
+
+    component.write(draft);
+
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(component.quotes).toEqual([{ ...draft, notes: 'From the other tab', version: 5 }]);
+
+    quoteService.list.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.write(draft);
+    expect(component.quotes).toEqual([{ ...draft, notes: 'From the other tab', version: 5 }]);
   });
 
   it('sends a draft on the day picked, saying why the server refuses', () => {

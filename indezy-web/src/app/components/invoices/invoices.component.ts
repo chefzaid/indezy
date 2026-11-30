@@ -21,7 +21,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { ProjectService } from '../../services/project/project.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { copyExtension, saveBlob } from '../../shared/utils/download-file';
-import { invoiceErrorKey } from './invoice-errors';
+import { changedMeanwhile, invoiceErrorKey } from './invoice-errors';
 import { ClientSharesComponent } from './client-shares/client-shares.component';
 import { RevenueCeilingsComponent } from './revenue-ceilings/revenue-ceilings.component';
 import { ContributionsComponent } from './contributions/contributions.component';
@@ -241,9 +241,18 @@ export class InvoicesComponent implements OnInit {
   }
 
   private saveDraft(invoice: Invoice | undefined, draft: InvoiceDraft): void {
-    const request = invoice ? this.invoiceService.update(invoice.id, draft) : this.invoiceService.create(draft);
-    // Refused or not saved, the dialog opens again with what was written.
-    this.apply(request, invoice ? 'invoices.saved' : 'invoices.created', undefined, () => this.write(invoice, draft));
+    const request = invoice ? this.invoiceService.update(invoice.id, { ...draft, version: invoice.version }) : this.invoiceService.create(draft);
+    // Refused or not saved, the dialog opens again with what was written; saved meanwhile elsewhere, the list is read again.
+    this.apply(request, invoice ? 'invoices.saved' : 'invoices.created', undefined,
+      error => changedMeanwhile(error) ? this.reload() : this.write(invoice, draft));
+  }
+
+  /** The invoices read again, as another tab left them; they stay as they were when they cannot be. */
+  private reload(): void {
+    const freelanceId = this.auth.getUser()?.id;
+    if (freelanceId) {
+      this.invoiceService.list(freelanceId).subscribe({ next: invoices => this.invoices = invoices, error: () => undefined });
+    }
   }
 
   /** A deleted draft of a report frees the month, so the count is read again; it stays as it was when it cannot be. */
@@ -252,7 +261,7 @@ export class InvoicesComponent implements OnInit {
   }
 
   /** Shows the invoice as the server answered, first in the list when new; a refusal says why when the server does. */
-  private apply(request: Observable<Invoice>, successKey: string, saved?: () => void, failed?: () => void): void {
+  private apply(request: Observable<Invoice>, successKey: string, saved?: () => void, failed?: (error: HttpErrorResponse) => void): void {
     request.subscribe({
       next: invoice => {
         const known = this.invoices.some(item => item.id === invoice.id);
@@ -262,7 +271,7 @@ export class InvoicesComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
-        failed?.();
+        failed?.(error);
       }
     });
   }

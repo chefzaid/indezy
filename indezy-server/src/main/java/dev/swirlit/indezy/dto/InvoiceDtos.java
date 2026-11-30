@@ -43,7 +43,7 @@ public final class InvoiceDtos {
         String projectRole, Long activityReportId, LocalDate issueDate, LocalDate dueDate, LocalDate periodStart, LocalDate periodEnd,
         DocumentLanguage language, String notes, List<Line> lines, BigDecimal totalExcludingVat, BigDecimal vat, BigDecimal total,
         LocalDate paidOn, LocalDateTime createdAt, LateFees lateFees, InvoiceCurrency currency, BigDecimal exchangeRate,
-        BigDecimal totalExcludingVatInEuros, BigDecimal totalInEuros, LocalDate remindedOn) {
+        BigDecimal totalExcludingVatInEuros, BigDecimal totalInEuros, LocalDate remindedOn, Long version) {
 
         public Invoice {
             lines = List.copyOf(lines);
@@ -60,7 +60,8 @@ public final class InvoiceDtos {
 
     /**
      * A draft written by hand: the client, optionally its mission, the period, the language, notes and lines; its
-     * currency (the euro when absent) and, in another currency, the euros one unit is worth at the issue date.
+     * currency (the euro when absent) and, in another currency, the euros one unit is worth at the issue date. Saving a
+     * draft over again sends the {@code version} it was read at, refused when it changed meanwhile (another tab).
      */
     public record Draft(
         @NotNull Long clientId,
@@ -71,7 +72,8 @@ public final class InvoiceDtos {
         @Size(max = 1000) String notes,
         @NotEmpty @Size(max = 50) List<@Valid Line> lines,
         InvoiceCurrency currency,
-        @DecimalMin(value = "0", inclusive = false) @Digits(integer = 8, fraction = 6) BigDecimal exchangeRate) {
+        @DecimalMin(value = "0", inclusive = false) @Digits(integer = 8, fraction = 6) BigDecimal exchangeRate,
+        Long version) {
 
         public Draft {
             lines = lines == null ? null : List.copyOf(lines);

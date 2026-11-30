@@ -26,7 +26,7 @@ public final class QuoteDtos {
         LocalDate issueDate, int validityDays, LocalDate validUntil, Integer depositPercent, DocumentLanguage language, String notes,
         List<InvoiceDtos.Line> lines, BigDecimal totalExcludingVat, BigDecimal vat, BigDecimal total, LocalDate decidedOn, Long invoiceId,
         Long depositInvoiceId,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt, Long version) {
 
         public Quote {
             lines = List.copyOf(lines);
@@ -41,7 +41,8 @@ public final class QuoteDtos {
         @Min(1) @Max(365) Integer validityDays,
         @Min(1) @Max(100) Integer depositPercent,
         @Size(max = 1000) String notes,
-        @NotEmpty @Size(max = 50) List<InvoiceDtos.@Valid Line> lines) {
+        @NotEmpty @Size(max = 50) List<InvoiceDtos.@Valid Line> lines,
+        Long version) {
 
         public Draft {
             lines = lines == null ? null : List.copyOf(lines);

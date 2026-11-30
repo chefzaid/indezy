@@ -125,6 +125,32 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
         }
     }
 
+    /** A draft invoice or quote saved in two tabs: the second save, from the version both read, is refused. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void refusesADraftInvoiceOrQuoteSavedFromAVersionChangedMeanwhile() {
+        Map<String, Object> draft = Map.of("clientId", aliceClientId, "lines",
+            List.of(Map.of("description", "Audit", "quantity", 2, "unitPrice", 600, "vatRate", 20)));
+        for (String kind : List.of("/invoices", "/quotes")) {
+            Map<String, Object> read = call(alice, HttpMethod.POST, kind, draft, Map.class).getBody();
+            String path = kind + "/" + read.get("id");
+            assertThat(read.get("version")).as(path).isNotNull();
+            Map<String, Object> first = new java.util.HashMap<>(read);
+            first.put("notes", "First tab");
+            ResponseEntity<Map> saved = call(alice, HttpMethod.PUT, path, first, Map.class);
+            assertThat(saved.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+            assertThat(saved.getBody().get("version")).as(path).isNotEqualTo(read.get("version"));
+
+            Map<String, Object> second = new java.util.HashMap<>(read);
+            second.put("notes", "Second tab");
+            assertThat(call(alice, HttpMethod.PUT, path, second, Map.class).getStatusCode()).as(path).isEqualTo(HttpStatus.CONFLICT);
+
+            Map<String, Object> next = new java.util.HashMap<>(saved.getBody());
+            next.put("notes", "Second tab, read again");
+            assertThat(call(alice, HttpMethod.PUT, path, next, Map.class).getBody()).as(path).containsEntry("notes", "Second tab, read again");
+        }
+    }
+
     @Autowired
     private ActivityReportRepository reports;
 

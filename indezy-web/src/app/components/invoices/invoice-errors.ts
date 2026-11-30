@@ -14,8 +14,15 @@ const REFUSALS: [RegExp, string][] = [
   [/^The invoice's client no longer exists/, 'invoices.errors.clientGone'],
   [/^A credit note cannot credit more than what is left/, 'invoices.errors.creditTooHigh'],
   [/^A credit note goes to the client of its invoice/, 'invoices.errors.creditClient'],
-  [/^An invoice cannot total less than zero/, 'invoices.errors.negative']
+  [/^An invoice cannot total less than zero/, 'invoices.errors.negative'],
+  [/^This record changed meanwhile/, 'errors.recordChangedMeanwhile']
 ];
+
+/** Whether the server refused a save made from a version changed meanwhile (another tab saved it first). */
+export function changedMeanwhile(error: HttpErrorResponse | null | undefined): boolean {
+  const message: unknown = error?.error?.message;
+  return error?.status === 409 && typeof message === 'string' && /^This record changed meanwhile/.test(message);
+}
 
 /** The translation key telling why the server refused, or the given fallback. */
 export function invoiceErrorKey(error: HttpErrorResponse | null | undefined, fallback: string): string {

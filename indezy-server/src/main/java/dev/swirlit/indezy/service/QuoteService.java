@@ -31,6 +31,7 @@ import dev.swirlit.indezy.repository.QuoteRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -108,8 +109,11 @@ public class QuoteService {
     @Transactional
     public QuoteDtos.Quote update(Long freelanceId, Long id, QuoteDtos.Draft draft) {
         Quote quote = draft(freelanceId, id);
+        if (draft.version() != null && !draft.version().equals(quote.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Quote.class, id);
+        }
         write(quote, draft);
-        return toDto(quote);
+        return toDto(quotes.saveAndFlush(quote));
     }
 
     @Transactional
@@ -327,6 +331,7 @@ public class QuoteService {
             quote.getProjectId(), quote.getProjectRole(), quote.getIssueDate(), quote.getValidityDays(), quote.getValidUntil(),
             quote.getDepositPercent(), quote.getLanguage(), quote.getNotes(), quote.getLines().stream()
             .map(line -> new InvoiceDtos.Line(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate())).toList(),
-            totals.excludingVat(), totals.vat(), totals.total(), quote.getDecidedOn(), invoiceId, depositInvoiceId, quote.getCreatedAt());
+            totals.excludingVat(), totals.vat(), totals.total(), quote.getDecidedOn(), invoiceId, depositInvoiceId, quote.getCreatedAt(),
+            quote.getVersion());
     }
 }

@@ -2162,6 +2162,8 @@ The dialogs holding a form (an invoice, a quote, an expense, a training, a docum
 a click beside them or `Escape` closes them with something typed (`askBeforeClosing`); untouched, they close at once.
 An opportunity, a client, a contact or a source changed elsewhere since its form opened (in another tab, on another device) is not saved over: the form
 says so, and the page reloaded shows those changes to make one's own again (the version read goes back with the change).
+A draft invoice or quote changed elsewhere since its dialog opened is not saved over either: the list says so and is read
+again, showing the draft as it was saved, to open it and make one's change again.
 
 ## Offline Use
 

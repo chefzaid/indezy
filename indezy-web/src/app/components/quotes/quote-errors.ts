@@ -12,7 +12,8 @@ const REFUSALS: [RegExp, string][] = [
   [/^The quote asks no deposit/, 'quotes.errors.noDeposit'],
   [/^The deposit of this quote is already invoiced/, 'quotes.errors.depositInvoiced'],
   [/^Issue the deposit invoice before invoicing the balance/, 'quotes.errors.depositDraft'],
-  [/^A quote cannot total less than zero/, 'quotes.errors.negative']
+  [/^A quote cannot total less than zero/, 'quotes.errors.negative'],
+  [/^This record changed meanwhile/, 'errors.recordChangedMeanwhile']
 ];
 
 /** The translation key telling why the server refused, or the given fallback. */
