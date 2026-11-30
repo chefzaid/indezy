@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 import { wcagViolations } from './helpers/axe';
+import { mockWorkspaceData } from './helpers/workspace-data';
 
 for (const language of ['en', 'fr']) {
   test(`copies and reopens project and Kanban links (${language})`, async ({ page, context }) => {
@@ -75,4 +76,31 @@ test('returns to a shared project after sign-in', async ({ page }) => {
   await page.getByLabel('Password', { exact: true }).fill('browser-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Shared mission' })).toBeVisible();
+});
+
+test('says a session ended on an open page and goes back to it once signed in again', async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+  // Signed out from another device: the page's next request answers 401, until the member signs in again.
+  let ended = true;
+  await page.route('**/api/auth/login', route => {
+    ended = false;
+    return route.fulfill({ json: {
+      token: `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.browser-test`,
+      user: { id: 1, email: 'workspace@example.test', firstName: 'Workspace', lastName: 'Test' }
+    } });
+  });
+  await page.route('**/api/projects/42', route => ended ? route.fulfill({ status: 401, json: { message: 'Session ended' } })
+    : route.fulfill({ json: { id: 42, role: 'Kafka architect', status: 'CONTACT' } }));
+  await page.route('**/api/projects/42/notes', route => route.fulfill({ json: [] }));
+  await page.route('**/api/interview-steps/**', route => route.fulfill({ json: [] }));
+
+  await page.goto('/projects/42');
+  await expect(page).toHaveURL(/\/login\?returnUrl=%2Fprojects%2F42$/);
+  await expect(page.getByText('Your session ended: sign in again to go on.')).toBeVisible();
+  await page.getByRole('textbox', { name: /Email/ }).fill('workspace@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('browser-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/42$/);
+  await expect(page.getByRole('heading', { name: 'Kafka architect' })).toBeVisible();
 });

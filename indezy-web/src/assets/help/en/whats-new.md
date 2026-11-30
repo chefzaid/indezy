@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### Back where you were after signing in again
+
+When your session ends while a page is open (signed out from another device, or expired), Indezy now says so, and once you sign in again it takes you back to that page instead of the dashboard. See [Account, security and data](/help/account).
+
 ### A message stays in its conversation
 
 A message you start writing now stays with its conversation, on the Messages page and in the messenger corner: opening another conversation no longer carries it over, where Enter would have sent it to someone else. See [The member network](/help/network).

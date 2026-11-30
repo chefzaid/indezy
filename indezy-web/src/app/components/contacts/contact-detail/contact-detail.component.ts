@@ -92,6 +92,11 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
           this.isLoading = false;
         },
         error: (error) => {
+          // The session ended: the login page opens, back to this page once signed in again.
+          if (error?.status === 401) {
+            this.isLoading = false;
+            return;
+          }
           console.error('Error loading contact:', error);
           this.notificationService.error(error?.status === 404 ? 'errors.contactNotFound' : 'errors.loadingContact');
           this.isLoading = false;

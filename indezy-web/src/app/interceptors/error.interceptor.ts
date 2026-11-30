@@ -33,10 +33,17 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
       if (error.status === 401) {
-        if (!AUTH_ENDPOINT.test(req.url)) {
-          // Expired or invalid session - sign out and return to the login page.
+        // Expired or invalid session: sign out and go to the login page, back to the page left once signed in again.
+        // Several requests failing together, the first one does it: it signs out, so the others find no session left.
+        const left = router.url ?? '';
+        if (!AUTH_ENDPOINT.test(req.url) && authService.getToken() && !/^\/(login|register)([/?#;]|$)/.test(left)) {
           authService.logout();
-          router.navigate(['/login']);
+          injector.get(NotificationService).error('errors.sessionExpired', 5000);
+          if (left && left !== '/') {
+            router.navigate(['/login'], { queryParams: { returnUrl: left } });
+          } else {
+            router.navigate(['/login']);
+          }
         }
       } else if (error.status === 403) {
         notify('errors.forbidden');

@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### De retour où vous étiez après vous être reconnecté
+
+Quand votre session prend fin alors qu'une page est ouverte (déconnectée depuis un autre appareil, ou expirée), Indezy vous le dit désormais, et une fois reconnecté vous ramène sur cette page plutôt que sur le tableau de bord. Voir [Compte, sécurité et données](/help/account).
+
 ### Un message reste dans sa conversation
 
 Un message commencé reste désormais dans sa conversation, sur la page Messages comme dans le coin messagerie : ouvrir une autre conversation ne l'y emporte plus, là où Entrée l'aurait envoyé à quelqu'un d'autre. Voir [Le réseau des membres](/help/network).

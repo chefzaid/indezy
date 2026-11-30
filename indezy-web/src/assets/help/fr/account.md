@@ -26,6 +26,8 @@ Un nouveau mot de passe déconnecte toutes vos autres sessions. Oublié ? **Mot 
 - **Déconnecter** ferme une session.
 - **Déconnecter partout ailleurs** ferme toutes les autres.
 
+Une page ouverte quand sa session prend fin (déconnectée depuis un autre appareil, ou expirée) vous prévient et ouvre la page de connexion : une fois reconnecté, vous revenez sur cette page.
+
 **Activité du compte** liste les connexions (et celles refusées), les déconnexions, les changements de mot de passe et de double authentification, les exports et imports, et les actions des administrateurs, sur 12 mois.
 
 > **Astuce :** une session que vous ne reconnaissez pas ? Déconnectez-la, puis changez votre mot de passe.

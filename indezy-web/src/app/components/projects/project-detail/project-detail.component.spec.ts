@@ -210,6 +210,15 @@ describe('ProjectDetailComponent', () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
+  it('leaves an ended session to the login page, which comes back to the opportunity', () => {
+    const fixture = create(mission, {},
+      () => projectService.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 }))));
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(notifications.error).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.isLoading).toBeFalse();
+  });
+
   it('loads nothing without a project id', () => {
     const fixture = create(mission, {}, () => params.next({}));
 

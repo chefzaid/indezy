@@ -128,6 +128,11 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.isLoading = false;
         },
         error: (error) => {
+          // The session ended: the login page opens, back to this page once signed in again.
+          if (error?.status === 401) {
+            this.isLoading = false;
+            return;
+          }
           console.error('Error loading source:', error);
           this.notificationService.error('errors.loadingSource');
           this.isLoading = false;

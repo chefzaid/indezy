@@ -26,6 +26,8 @@ Each time you sign in, your app gives you the code asked for. Recovery codes do 
 - **Sign out** ends one session.
 - **Sign out everywhere else** ends all the others.
 
+A page open when its session ends (signed out from another device, or expired) tells you, and opens the login page: once you sign in again, you are back on that page.
+
 **Account activity** lists sign-ins (and refused ones), sign-outs, password and two-factor changes, exports and imports, and administrator actions, over 12 months.
 
 > **Tip:** a session you don't recognize? Sign it out, then change your password.

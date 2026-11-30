@@ -14,7 +14,8 @@ describe('errorInterceptor', () => {
   let notificationService: jasmine.SpyObj<NotificationService>;
 
   beforeEach(() => {
-    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout']);
+    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken']);
+    authServiceSpy.getToken.and.returnValue('header.payload.signature');
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     const notificationServiceSpy = jasmine.createSpyObj('NotificationService', ['error']);
 
@@ -88,6 +89,40 @@ describe('errorInterceptor', () => {
 
       const req = httpMock.expectOne(testUrl);
       req.flush('Token expired', { status: 401, statusText: 'Unauthorized' });
+    });
+  });
+
+  describe('an expired session', () => {
+    const expire = (url: string): void => {
+      httpClient.get(url).subscribe({ error: () => undefined });
+      httpMock.expectOne(url).flush('Token expired', { status: 401, statusText: 'Unauthorized' });
+    };
+
+    it('goes back to the page left once signed in again, saying why', () => {
+      (router as unknown as { url: string }).url = '/projects/7?tab=steps';
+      expire('/api/projects/7');
+
+      expect(authService.logout).toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/projects/7?tab=steps' } });
+      expect(notificationService.error).toHaveBeenCalledWith('errors.sessionExpired', 5000);
+    });
+
+    it('signs out once when several requests fail together, the first one ending the session', () => {
+      (router as unknown as { url: string }).url = '/projects/7';
+      authService.logout.and.callFake(() => authService.getToken.and.returnValue(null));
+      expire('/api/projects/7');
+      expire('/api/projects/7/notes');
+
+      expect(authService.logout).toHaveBeenCalledTimes(1);
+      expect(notificationService.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing more once on the login page, several requests failing together', () => {
+      (router as unknown as { url: string }).url = '/login?returnUrl=%2Fprojects%2F7';
+      expire('/api/network/notifications/unread');
+
+      expect(authService.logout).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
     });
   });
 

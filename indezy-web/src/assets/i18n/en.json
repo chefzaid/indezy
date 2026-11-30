@@ -2118,7 +2118,8 @@
       "bic": "A BIC has 8 or 11 letters and digits",
       "iban": "This IBAN is not valid"
     },
-    "offline": "You are offline: this needs a connection."
+    "offline": "You are offline: this needs a connection.",
+    "sessionExpired": "Your session ended: sign in again to go on."
   },
   "steps": {
     "notesOptional": "Notes (optional)",

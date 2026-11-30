@@ -287,6 +287,11 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
           this.isLoading = false;
         },
         error: (error) => {
+          // The session ended: the login page opens, back to this page once signed in again.
+          if (error?.status === 401) {
+            this.isLoading = false;
+            return;
+          }
           console.error('Error loading project:', error);
           this.notificationService.error(error?.status === 404 ? 'errors.projectNotFound' : 'errors.loadingProject');
           this.isLoading = false;
