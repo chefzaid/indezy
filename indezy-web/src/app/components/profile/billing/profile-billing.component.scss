@@ -239,3 +239,8 @@ li.cdk-drag-preview {
 .body-blocks li.cdk-drag-placeholder {
   opacity: 0.4;
 }
+
+.unread {
+  margin: 0 0 16px;
+  color: var(--mat-sys-error);
+}

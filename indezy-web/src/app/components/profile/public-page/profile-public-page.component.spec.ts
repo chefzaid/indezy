@@ -108,6 +108,12 @@ describe('ProfilePublicPageComponent', () => {
     profiles.settings.and.returnValue(throwError(() => new Error('down')));
     create();
     expect(notifications.error).toHaveBeenCalledWith('profile.publicPage.loadError');
+    // Saved from its defaults, the page would be turned off: the form stays locked.
+    expect(component.form.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('[data-public-unread]')).not.toBeNull();
+    expect((fixture.nativeElement.querySelector('[data-public-save]') as HTMLButtonElement).disabled).toBeTrue();
+    component.save();
+    expect(profiles.save).not.toHaveBeenCalled();
     component.copyLink();
     expect(clipboard.copy).not.toHaveBeenCalled();
   });

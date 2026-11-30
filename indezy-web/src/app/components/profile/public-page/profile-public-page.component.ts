@@ -44,15 +44,22 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   savedSlug: string | null = null;
   savedEnabled = false;
   isSaving = false;
+  /** Whether the settings could not be read: their form stays locked, saved from its defaults it would turn the page off. */
+  unread = false;
 
   ngOnInit(): void {
+    this.form.disable();
     this.profiles.settings().pipe(takeUntil(this.destroy$)).subscribe({
       next: settings => {
         this.savedSlug = settings.slug;
         this.savedEnabled = settings.enabled;
         this.form.setValue({ enabled: settings.enabled, slug: settings.slug ?? slugFrom(this.name) });
+        this.form.enable();
       },
-      error: () => this.notifications.error('profile.publicPage.loadError')
+      error: () => {
+        this.unread = true;
+        this.notifications.error('profile.publicPage.loadError');
+      }
     });
   }
 
@@ -66,6 +73,9 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
+    if (this.form.disabled) {
+      return;
+    }
     const { enabled, slug } = this.form.getRawValue();
     const chosen = slug.trim().toLowerCase();
     if (enabled && !chosen) {

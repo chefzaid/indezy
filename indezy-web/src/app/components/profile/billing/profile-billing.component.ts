@@ -95,6 +95,8 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   });
   complete = false;
   saving = false;
+  /** Whether the billing identity could not be read: its form stays locked, saved empty it would clear it. */
+  unread = false;
 
   get company(): boolean {
     return COMPANIES.includes(this.form.controls.legalForm.value as LegalForm);
@@ -337,9 +339,17 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
         this.preview(this.previewQuote);
       }
     });
+    // Kept from being changed until read: saved from the empty form, it would clear the identity.
+    this.form.disable({ emitEvent: false });
     this.billing.identity().subscribe({
-      next: identity => this.show(identity),
-      error: () => this.notifications.error('profile.billing.loadError')
+      next: identity => {
+        this.show(identity);
+        this.form.enable({ emitEvent: false });
+      },
+      error: () => {
+        this.unread = true;
+        this.notifications.error('profile.billing.loadError');
+      }
     });
   }
 
@@ -470,6 +480,9 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
+    if (this.form.disabled) {
+      return;
+    }
     if (this.form.invalid || this.saving || this.accentTooPale || this.quoteAccentTooPale) {
       this.form.markAllAsTouched();
       return;

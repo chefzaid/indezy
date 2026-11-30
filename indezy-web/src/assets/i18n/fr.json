@@ -1354,7 +1354,8 @@
       "hidden": "Votre profil public est masqué",
       "hiddenNote": "Le profil est masqué : son lien n'affiche rien tant que vous ne l'activez pas.",
       "loadError": "Impossible de charger les réglages du profil public",
-      "saveError": "Impossible d'enregistrer les réglages du profil public"
+      "saveError": "Impossible d'enregistrer les réglages du profil public",
+      "unread": "Les réglages du profil public n'ont pas pu être lus : rechargez la page pour les modifier."
     },
     "sessions": {
       "title": "Où vous êtes connecté",
@@ -1663,7 +1664,8 @@
       "previewPageAlt": "Page {{page}} sur {{pages}} de l'aperçu",
       "previewOfInvoice": "Une facture exemple avec ces réglages, {{pages}} page(s), redessinée à chaque changement.",
       "previewOfQuote": "Un devis exemple avec ces réglages, {{pages}} page(s), redessiné à chaque changement.",
-      "dragBlock": "Glisser {{block}} pour le déplacer"
+      "dragBlock": "Glisser {{block}} pour le déplacer",
+      "unread": "L'identité de facturation n'a pas pu être lue : rechargez la page pour la modifier."
     },
     "webhooks": {
       "title": "Webhooks",

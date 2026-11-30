@@ -1354,7 +1354,8 @@
       "hidden": "Your public profile is hidden",
       "hiddenNote": "The profile is hidden: its link shows nothing until you turn it on.",
       "loadError": "Could not load the public profile settings",
-      "saveError": "Could not save the public profile settings"
+      "saveError": "Could not save the public profile settings",
+      "unread": "The public profile settings could not be read: reload the page to change them."
     },
     "sessions": {
       "title": "Where you're signed in",
@@ -1663,7 +1664,8 @@
       "previewPageAlt": "Page {{page}} of {{pages}} of the preview",
       "previewOfInvoice": "A sample invoice in these settings, {{pages}} page(s), drawn again as you change them.",
       "previewOfQuote": "A sample quote in these settings, {{pages}} page(s), drawn again as you change them.",
-      "dragBlock": "Drag {{block}} to move it"
+      "dragBlock": "Drag {{block}} to move it",
+      "unread": "The billing identity could not be read: reload the page to change it."
     },
     "webhooks": {
       "title": "Webhooks",

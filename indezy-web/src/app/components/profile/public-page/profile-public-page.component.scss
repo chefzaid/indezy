@@ -36,3 +36,8 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.unread {
+  margin: 0 0 16px;
+  color: var(--mat-sys-error);
+}

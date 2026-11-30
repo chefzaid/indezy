@@ -163,8 +163,15 @@ describe('ProfileBillingComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('profile.billing.saveError');
 
     TestBed.resetTestingModule();
-    create(throwError(() => new Error('500')));
+    billing.saveIdentity.calls.reset();
+    const unread = create(throwError(() => new Error('500')));
     expect(notifications.error).toHaveBeenCalledWith('profile.billing.loadError');
+    // Saved from the empty form, the identity would be cleared: the form stays locked.
+    expect(unread.componentInstance.form.disabled).toBeTrue();
+    expect(unread.nativeElement.querySelector('[data-billing-unread]')).not.toBeNull();
+    expect((unread.nativeElement.querySelector('[data-billing-save]') as HTMLButtonElement).disabled).toBeTrue();
+    unread.componentInstance.save();
+    expect(billing.saveIdentity).not.toHaveBeenCalled();
   });
 
   it('orders the body\'s blocks and leaves out the quotes\' signature box', () => {

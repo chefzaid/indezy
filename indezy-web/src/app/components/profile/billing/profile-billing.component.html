@@ -9,6 +9,9 @@
       {{ (complete ? 'profile.billing.complete' : 'profile.billing.incomplete') | translate }}
     </p>
     <form [formGroup]="form" (ngSubmit)="save()">
+      @if (unread) {
+        <p class="unread" role="alert" data-billing-unread>{{ 'profile.billing.unread' | translate }}</p>
+      }
       <div class="row">
         <mat-form-field appearance="outline" class="grow">
           <mat-label>{{ 'profile.billing.legalName' | translate }}</mat-label>
@@ -500,7 +503,7 @@
         <button mat-stroked-button type="button" (click)="preview(true)" [disabled]="previewing" data-billing-preview-quote>
           <mat-icon>preview</mat-icon>{{ 'profile.billing.previewQuote' | translate }}
         </button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="saving" data-billing-save>{{ 'common.save' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="saving || form.disabled" data-billing-save>{{ 'common.save' | translate }}</button>
       </div>
     </form>
   </mat-card-content>

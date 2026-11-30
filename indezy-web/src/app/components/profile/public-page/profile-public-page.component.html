@@ -1,4 +1,7 @@
 <form [formGroup]="form" (ngSubmit)="save()" class="public-page-form">
+  @if (unread) {
+    <p class="unread" role="alert" data-public-unread>{{ 'profile.publicPage.unread' | translate }}</p>
+  }
   <p class="intro">{{ 'profile.publicPage.intro' | translate }}</p>
   <mat-slide-toggle formControlName="enabled" data-public-enabled>{{ 'profile.publicPage.enabled' | translate }}</mat-slide-toggle>
 
@@ -29,7 +32,7 @@
   }
 
   <div class="actions">
-    <button mat-flat-button type="submit" [disabled]="isSaving" data-public-save>{{ 'common.save' | translate }}</button>
+    <button mat-flat-button type="submit" [disabled]="isSaving || form.disabled" data-public-save>{{ 'common.save' | translate }}</button>
   </div>
 </form>
 
