@@ -6,7 +6,7 @@ import { NetworkService } from '../../services/network/network.service';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { NEVER, Observable, of } from 'rxjs';
+import { NEVER, Observable, isObservable, of } from 'rxjs';
 
 import { SkillNamesService } from '../../services/skill/skill-names.service';
 import { SkillNames } from '../../shared/utils/skill-names';
@@ -41,7 +41,7 @@ export interface ProfileTestBed {
   theme: jasmine.SpyObj<ThemeService>;
   navigate: jasmine.Spy;
   consoleError: jasmine.Spy;
-  create(loaded?: Observable<UserProfile>, prefs?: UserPreferences): ComponentFixture<ProfileComponent>;
+  create(loaded?: Observable<UserProfile>, prefs?: UserPreferences | Observable<UserPreferences>): ComponentFixture<ProfileComponent>;
   text(fixture: ComponentFixture<ProfileComponent>): string;
 }
 
@@ -49,12 +49,12 @@ export interface ProfileTestBed {
 export function profileTestBed(): ProfileTestBed {
   let savedLanguage: string | null;
   const bed = {
-    create(loaded: Observable<UserProfile> = of(profile), prefs: UserPreferences = preferences): ComponentFixture<ProfileComponent> {
+    create(loaded: Observable<UserProfile> = of(profile), prefs: UserPreferences | Observable<UserPreferences> = preferences): ComponentFixture<ProfileComponent> {
       bed.users = jasmine.createSpyObj('UserManagementService', ['getUserProfile', 'updateUserProfile', 'uploadAvatar',
         'changePassword', 'getUserPreferences', 'updateUserPreferences', 'getNotificationSettings', 'updateNotificationSettings',
         'getSecuritySettings', 'enableTwoFactor', 'verifyTwoFactor', 'disableTwoFactor', 'exportUserData']);
       bed.users.getUserProfile.and.returnValue(loaded);
-      bed.users.getUserPreferences.and.returnValue(of(prefs));
+      bed.users.getUserPreferences.and.returnValue(isObservable(prefs) ? prefs : of(prefs));
       bed.users.getNotificationSettings.and.returnValue(of(notificationSettings));
       bed.users.getSecuritySettings.and.returnValue(of({ twoFactorEnabled: false, lastPasswordChange: new Date() }));
       bed.notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'successWithAction']);

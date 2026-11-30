@@ -164,6 +164,9 @@
         <mat-tab [label]="'profile.tabs.preferences' | translate">
           <div class="tab-content">
             <form [formGroup]="preferencesForm" (ngSubmit)="onUpdatePreferences()">
+              @if (preferencesUnread) {
+                <p class="preferences-unread" role="alert" data-preferences-unread>{{ 'profile.errors.loadingPreferences' | translate }}</p>
+              }
               <mat-card class="form-section">
                 <mat-card-header>
                   <mat-card-title>{{ 'profile.displayPreferences' | translate }}</mat-card-title>

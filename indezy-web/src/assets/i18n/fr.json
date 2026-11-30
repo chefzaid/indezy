@@ -1251,6 +1251,7 @@
       "loadingProfile": "Erreur lors du chargement du profil",
       "updatingProfile": "Erreur lors de la mise à jour du profil",
       "changingPassword": "Erreur lors du changement de mot de passe",
+      "loadingPreferences": "Vos préférences n'ont pas pu être lues : rechargez la page pour les modifier.",
       "updatingPreferences": "Erreur lors de la mise à jour des préférences",
       "updatingNotifications": "Erreur lors de la mise à jour des notifications",
       "selectImage": "Veuillez sélectionner une image",

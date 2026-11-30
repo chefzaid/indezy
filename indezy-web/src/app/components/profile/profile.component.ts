@@ -89,6 +89,8 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   profileForm!: FormGroup;
   passwordForm!: FormGroup;
   preferencesForm!: FormGroup;
+  /** Whether the preferences could not be read: their form stays locked. */
+  preferencesUnread = false;
 
   isLoading = false;
   isUpdating = false;
@@ -348,9 +350,18 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       languages: profile.languages || []
     });
 
-    // Load preferences
-    this.userManagementService.getUserPreferences().subscribe((preferences: UserPreferences) => {
-      this.preferencesForm.patchValue(preferences);
+    // The preferences, kept from being changed until read: saved from the form's defaults, they would replace the account's.
+    this.preferencesForm.disable();
+    this.userManagementService.getUserPreferences().subscribe({
+      next: (preferences: UserPreferences) => {
+        this.preferencesUnread = false;
+        this.preferencesForm.patchValue(preferences);
+        this.preferencesForm.enable();
+      },
+      error: () => {
+        this.preferencesUnread = true;
+        this.notificationService.error('profile.errors.loadingPreferences');
+      }
     });
   }
 

@@ -1251,6 +1251,7 @@
       "loadingProfile": "Error loading profile",
       "updatingProfile": "Error updating profile",
       "changingPassword": "Error changing password",
+      "loadingPreferences": "Your preferences could not be read: reload the page to change them.",
       "updatingPreferences": "Error updating preferences",
       "updatingNotifications": "Error updating notifications",
       "selectImage": "Please select an image",

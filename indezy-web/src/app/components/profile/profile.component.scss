@@ -285,3 +285,8 @@
     word-break: break-all;
   }
 }
+
+.preferences-unread {
+  margin: 0 0 16px;
+  color: var(--mat-sys-error);
+}

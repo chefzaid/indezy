@@ -1,5 +1,5 @@
 import { fakeAsync, tick } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
 import { profileTestBed, preferences } from './profile-test-bed.spec';
 
@@ -7,6 +7,28 @@ describe('ProfileComponent settings', () => {
   const bed = profileTestBed();
 
   describe('preferences', () => {
+    it('keeps the preferences from being changed until they are read, saying when they cannot be', () => {
+      const read = new Subject<typeof preferences>();
+      const fixture = bed.create(undefined, read);
+      const component = fixture.componentInstance;
+      expect(component.preferencesForm.disabled).toBeTrue();
+      component.onUpdatePreferences();
+      expect(bed.users.updateUserPreferences).not.toHaveBeenCalled();
+
+      read.error(new Error('down'));
+      fixture.detectChanges();
+
+      expect(bed.notifications.error).toHaveBeenCalledWith('profile.errors.loadingPreferences');
+      expect(component.preferencesForm.disabled).toBeTrue();
+      expect(component.preferencesUnread).toBeTrue();
+    });
+
+    it('lets the preferences be changed once read', () => {
+      const component = bed.create().componentInstance;
+      expect(component.preferencesForm.enabled).toBeTrue();
+      expect(component.preferencesUnread).toBeFalse();
+    });
+
     it('saves the preferences and applies the theme', () => {
       localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
       const component = bed.create().componentInstance;
