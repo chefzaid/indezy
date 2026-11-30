@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SharedReads } from '../shared-reads/shared-reads.service';
 import { Booking, BookingConfirmation, BookingPage, BookingRequest, BookingSettings, PublicBookingPage } from '../../models';
 
 /** The booking link: its settings and calls for the freelancer, its free times and booking for a recruiter. */
@@ -11,7 +12,7 @@ import { Booking, BookingConfirmation, BookingPage, BookingRequest, BookingSetti
 export class BookingService {
   private readonly API_URL = environment.apiUrl;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient, private readonly sharedReads: SharedReads) {}
 
   page(): Observable<BookingPage> {
     return this.http.get<BookingPage>(`${this.API_URL}/users/booking-page`);
@@ -26,7 +27,8 @@ export class BookingService {
   }
 
   list(): Observable<Booking[]> {
-    return this.http.get<Booking[]>(`${this.API_URL}/bookings`);
+    // The calendar and its booking card ask at once: one request (a booking cancelled forgets it).
+    return this.sharedReads.share('bookings', () => this.http.get<Booking[]>(`${this.API_URL}/bookings`));
   }
 
   cancel(id: number): Observable<Booking> {
