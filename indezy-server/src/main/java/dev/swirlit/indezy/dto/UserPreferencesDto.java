@@ -5,6 +5,7 @@ import lombok.Data;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
@@ -12,7 +13,11 @@ import java.util.List;
 
 @Data
 public class UserPreferencesDto {
+    /** The themes the app has; null keeps the one chosen. */
+    @Pattern(regexp = "light|dark|auto", message = "Unknown theme")
     private String theme;
+    /** The languages the app speaks; null keeps the one chosen. */
+    @Pattern(regexp = "en|fr", message = "Unknown language")
     private String language;
     @Min(1)
     @Max(365)

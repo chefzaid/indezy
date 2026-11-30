@@ -27,6 +27,20 @@ class WorkspacePreferencesIntegrationTest extends TwoAccountsIntegrationTest {
             .containsEntry("shareRates", false);
     }
 
+    /** A theme or a language the app does not have is refused naming it, rather than kept (or refused by its column). */
+    @Test
+    void preferences_ShouldRefuseAThemeOrALanguageTheAppDoesNotHave() {
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("theme", "auto", "language", "fr"), Map.class);
+        for (Map<String, Object> unknown : List.<Map<String, Object>>of(Map.of("theme", "neon"), Map.of("theme", "d".repeat(300)),
+                Map.of("language", "de"), Map.of("language", "e".repeat(300)))) {
+            ResponseEntity<Map> refused = call(alice, HttpMethod.PUT, "/users/preferences", unknown, Map.class);
+            assertThat(refused.getStatusCode()).as(unknown.toString()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(String.valueOf(refused.getBody().get("validationErrors"))).contains(unknown.keySet().iterator().next() + "=");
+        }
+        assertThat(call(alice, HttpMethod.GET, "/users/preferences", null, Map.class).getBody())
+            .containsEntry("theme", "auto").containsEntry("language", "fr");
+    }
+
     @Test
     void billedDaysTarget_ShouldReachOnlyItsOwnersDashboard() {
         Map profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
