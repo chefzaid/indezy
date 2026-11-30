@@ -54,6 +54,8 @@ for (const { language, theme, phone } of [
       await page.goto(path);
       await settled(page);
       expect(await violations(page), path).toEqual([]);
+      // Spoken in the language shown (WCAG 3.1.1): the page does not stay marked French in English.
+      await expect(page.locator('html'), path).toHaveAttribute('lang', language);
       if (phone) {
         // Nothing wider than the phone: the page never scrolls sideways.
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} overflows`).toBeLessThanOrEqual(0);

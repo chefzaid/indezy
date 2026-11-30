@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject, of, throwError } from 'rxjs';
@@ -321,6 +321,15 @@ describe('AppComponent toolbar', () => {
 
     component.logout();
     expect(auth.logout).toHaveBeenCalled();
+  });
+
+  it('says the language its pages are read in, and follows the language shown', () => {
+    const component = TestBed.createComponent(AppComponent).componentInstance;
+    expect(document.documentElement.lang).toBe(component.currentLang);
+    const other = component.currentLang === 'fr' ? 'en' : 'fr';
+    TestBed.inject(TranslateService).use(other);
+    expect(document.documentElement.lang).toBe(other);
+    TestBed.inject(TranslateService).use(component.currentLang);
   });
 
   it('reloads in another language only, remembering it', () => {

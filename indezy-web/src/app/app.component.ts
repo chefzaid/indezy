@@ -1,5 +1,5 @@
 import { Component, DestroyRef, OnInit, ChangeDetectionStrategy, HostListener, ViewChild, inject } from '@angular/core';
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, DOCUMENT } from '@angular/common';
 import { Observable, filter, map } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -80,6 +80,7 @@ export class AppComponent implements OnInit {
   menuCollapsed = AppComponent.savedCollapsed();
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly userManagementService = inject(UserManagementService);
   private readonly offerAlerts = inject(OfferAlertsService);
@@ -141,6 +142,10 @@ export class AppComponent implements OnInit {
   ) {
     this.currentLang = getSavedLanguage();
     this.translate.use(this.currentLang);
+    // The page says the language it is read in (index.html says French), so a screen reader speaks English as English;
+    // and follows it when a page shows another (the presentation page and the help at their English address).
+    this.document.documentElement.lang = this.currentLang;
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe(change => this.document.documentElement.lang = change.lang);
     this.focusEachNewPage();
   }
 
