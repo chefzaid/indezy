@@ -17,6 +17,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -85,7 +86,7 @@ public class NetworkController {
     @Operation(summary = "The member directory: members found by a skill, a city, an availability or remote work",
         description = "On what each card shows only; 20 a page, by last name")
     @GetMapping("/members")
-    public NetworkDtos.Directory directory(@RequestParam(required = false) String skill, @RequestParam(required = false) String city,
+    public NetworkDtos.Directory directory(@RequestParam(required = false) @Size(max = 60) String skill, @RequestParam(required = false) @Size(max = 100) String city,
                                            @RequestParam(required = false) NetworkAvailability availability,
                                            @RequestParam(required = false) Boolean remote, @RequestParam(defaultValue = "0") int page,
                                            @RequestParam(defaultValue = "false") boolean now) {
@@ -94,7 +95,7 @@ public class NetworkController {
 
     @Operation(summary = "Members to mention: handle, first or last name starting with what was typed, those followed first, 5 at most")
     @GetMapping("/mentions")
-    public List<NetworkDtos.MemberCard> mentions(@RequestParam(defaultValue = "") String q) {
+    public List<NetworkDtos.MemberCard> mentions(@RequestParam(defaultValue = "") @Size(max = 100) String q) {
         return directory.mentions(SecurityUtils.getCurrentUserId(), q);
     }
 
@@ -154,8 +155,8 @@ public class NetworkController {
         description = "Every word typed names the member by the start of their handle, first or last name, a skill or their city, or within " +
             "their headline, on what their cards show; by name first, then those followed; 20 a page")
     @GetMapping("/search/members")
-    public NetworkDtos.Directory searchMembers(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page,
-                                               @RequestParam(required = false) String city,
+    public NetworkDtos.Directory searchMembers(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(required = false) @Size(max = 100) String city,
                                                @RequestParam(required = false) NetworkAvailability availability,
                                                @RequestParam(required = false) Boolean remote,
                                                @RequestParam(defaultValue = "false") boolean now) {

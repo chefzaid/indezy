@@ -8,6 +8,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -40,7 +41,7 @@ public class NetworkMeetupController {
         "ORGANIZED (the reader's, past ones too); tag to those naming it; q to those whose words hold it")
     @GetMapping
     public NetworkMeetupDtos.Meetups list(@RequestParam(defaultValue = "UPCOMING") NetworkMeetupService.Scope scope,
-                                          @RequestParam(required = false) String tag, @RequestParam(defaultValue = "") String q,
+                                          @RequestParam(required = false) @Size(max = 60) String tag, @RequestParam(defaultValue = "") @Size(max = 100) String q,
                                           @RequestParam(defaultValue = "0") int page) {
         return meetups.list(SecurityUtils.getCurrentUserId(), scope, tag, q, page);
     }

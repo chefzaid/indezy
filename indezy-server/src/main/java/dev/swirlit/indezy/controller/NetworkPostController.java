@@ -2,8 +2,8 @@ package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.ProjectDto;
-import dev.swirlit.indezy.model.enums.NetworkReaction;
 import dev.swirlit.indezy.model.enums.NetworkPostKind;
+import dev.swirlit.indezy.model.enums.NetworkReaction;
 import dev.swirlit.indezy.service.NetworkAnalyticsService;
 import dev.swirlit.indezy.service.NetworkCommentService;
 import dev.swirlit.indezy.service.NetworkConfidentialityService;
@@ -18,6 +18,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -262,7 +263,7 @@ public class NetworkPostController {
 
     @Operation(summary = "One's saved posts, the latest saved first, 20 a page, those naming a tag when one is given")
     @GetMapping("/bookmarks")
-    public NetworkDtos.SavedPosts bookmarks(@RequestParam(required = false) String tag, @RequestParam(defaultValue = "0") int page) {
+    public NetworkDtos.SavedPosts bookmarks(@RequestParam(required = false) @Size(max = 60) String tag, @RequestParam(defaultValue = "0") int page) {
         return posts.saved(SecurityUtils.getCurrentUserId(), tag, page);
     }
 
@@ -348,7 +349,7 @@ public class NetworkPostController {
 
     @Operation(summary = "The tags in use starting with what was typed, the most used first, 5 at most")
     @GetMapping("/tags/suggest")
-    public List<String> suggestTags(@RequestParam(defaultValue = "") String q) {
+    public List<String> suggestTags(@RequestParam(defaultValue = "") @Size(max = 60) String q) {
         return feed.suggestTags(SecurityUtils.getCurrentUserId(), q);
     }
 
@@ -389,7 +390,7 @@ public class NetworkPostController {
     @Operation(summary = "The network's search for posts", description = "The posts the reader can read holding what was typed, case aside, " +
         "the newest first, 20 a page; nothing under two characters")
     @GetMapping("/search/posts")
-    public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page,
+    public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(required = false) List<NetworkPostKind> kind, @RequestParam(required = false) Integer days,
                                          @RequestParam(defaultValue = "false") boolean followed) {
         return feed.search(SecurityUtils.getCurrentUserId(), q, page, new NetworkFeedService.PostFilters(kind, days, followed));

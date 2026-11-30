@@ -7,6 +7,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,7 +35,7 @@ public class NetworkCommunityController {
 
     @Operation(summary = "The communities, those the reader is in first, then the largest", description = "q narrows them by name")
     @GetMapping
-    public List<NetworkCommunityDtos.Community> list(@RequestParam(defaultValue = "") String q) {
+    public List<NetworkCommunityDtos.Community> list(@RequestParam(defaultValue = "") @Size(max = 100) String q) {
         return communities.list(SecurityUtils.getCurrentUserId(), q);
     }
 

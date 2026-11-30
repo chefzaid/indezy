@@ -11,6 +11,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -73,7 +74,7 @@ public class NetworkMessageController {
 
     @Operation(summary = "The messages of the reader's conversations holding what was typed (2 characters or more), 20 at most")
     @GetMapping("/conversations/search")
-    public List<NetworkMessageDtos.Found> search(@RequestParam(defaultValue = "") String q) {
+    public List<NetworkMessageDtos.Found> search(@RequestParam(defaultValue = "") @Size(max = 100) String q) {
         return messages.search(SecurityUtils.getCurrentUserId(), q);
     }
 

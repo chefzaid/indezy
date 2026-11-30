@@ -46,8 +46,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -110,7 +110,7 @@ public class OfferController {
     @Operation(summary = "CPF-eligible trainings for a skill, from the Mon Compte Formation catalogue (open data), remote ones first",
         description = "503 when the catalogue cannot be read")
     @GetMapping("/skills-gap/trainings")
-    public List<dev.swirlit.indezy.service.TrainingCatalog.Training> trainings(@RequestParam String skill,
+    public List<dev.swirlit.indezy.service.TrainingCatalog.Training> trainings(@RequestParam @Size(max = 60) String skill,
                                                                               @RequestParam(required = false) Long freelanceId) {
         accessGuard.requireWorkspace(freelanceId);
         return trainingCatalog.forSkill(skill);

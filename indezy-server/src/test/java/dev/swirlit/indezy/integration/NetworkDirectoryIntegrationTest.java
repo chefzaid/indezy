@@ -48,6 +48,23 @@ class NetworkDirectoryIntegrationTest extends TwoAccountsIntegrationTest {
         return ((List<Map<String, Object>>) directory.get("members")).stream().map(card -> (String) card.get("handle")).toList();
     }
 
+    /** A search's words past their limit are refused, before the members, the posts or the messages are read against them. */
+    @Test
+    void refusesASearchTooLongToMean() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        join(alice, "Lyon", List.of("Java"), ALL_SHOWN, Map.of("mode", "AUTO"));
+        String words = "kafka+".repeat(20);
+        String tag = "k".repeat(61);
+        for (String path : List.of("/network/search/members?q=" + words, "/network/search/posts?q=" + words, "/network/mentions?q=" + words,
+                "/network/conversations/search?q=" + words, "/network/communities?q=" + words, "/network/ideas?q=" + words,
+                "/network/events?q=" + words, "/network/members?city=" + words, "/network/members?skill=" + tag,
+                "/network/tags/suggest?q=" + tag, "/network/bookmarks?tag=" + tag)) {
+            assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(call(alice, HttpMethod.GET, "/network/search/members?q=" + "kafka+".repeat(16), null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.OK);
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void tellsWhoIsOpenToWork() {

@@ -7,6 +7,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,7 +35,7 @@ public class NetworkIdeaController {
     @GetMapping
     public NetworkIdeaDtos.Ideas list(@RequestParam(defaultValue = "TOP") NetworkIdeaService.Order sort,
                                       @RequestParam(required = false) NetworkIdeaStatus status,
-                                      @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page) {
+                                      @RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") int page) {
         return ideas.list(SecurityUtils.getCurrentUserId(), sort, status, q, page);
     }
 

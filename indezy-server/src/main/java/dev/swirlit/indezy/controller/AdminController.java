@@ -6,6 +6,7 @@ import dev.swirlit.indezy.model.enums.FeatureFlag;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,7 +44,7 @@ public class AdminController {
 
     @Operation(summary = "Accounts whose email or name holds the text, newest first, 20 a page")
     @GetMapping("/accounts")
-    public AdminDtos.AccountPage accounts(@RequestParam(required = false) String query, @RequestParam(defaultValue = "0") int page) {
+    public AdminDtos.AccountPage accounts(@RequestParam(required = false) @Size(max = 120) String query, @RequestParam(defaultValue = "0") int page) {
         admin.requireAdmin(SecurityUtils.getCurrentUserId());
         return admin.accounts(query, page);
     }

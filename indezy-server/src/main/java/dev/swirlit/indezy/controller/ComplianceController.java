@@ -8,6 +8,7 @@ import dev.swirlit.indezy.service.CompliancePackService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -49,7 +50,7 @@ public class ComplianceController {
     @PostMapping(value = "/compliance-documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ComplianceDtos.Document upload(@RequestParam("file") MultipartFile file, @RequestParam ComplianceDocumentType type,
-                                          @RequestParam(required = false) String label,
+                                          @RequestParam(required = false) @Size(max = 100) String label,
                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate issuedOn,
                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate expiresOn)
         throws IOException {
