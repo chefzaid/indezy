@@ -8,6 +8,8 @@ const DEFAULT_DURATION = 3000;
 /** An error shown with **Report** stays this long, to leave time to choose it. */
 const REPORTABLE_DURATION = 6000;
 /** Pages open without an account, where **Report** would lead to the sign-in page. */
+/** After a session ended, the pages' own errors for the requests it refused are held back this long: its message stays. */
+const SESSION_ENDED_QUIET_MS = 5000;
 const PUBLIC_PAGES = /^\/($|en\/?$|login|register|help|legal|p\/|book\/|testimonial|activity-report|network-invitation|emails\/|documents-pack|shared-cv)/;
 
 /**
@@ -16,6 +18,9 @@ const PUBLIC_PAGES = /^\/($|en\/?$|login|register|help|legal|p\/|book\/|testimon
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
+  /** Until when the errors are held back, after a session ended. */
+  private quietUntil = 0;
+
   constructor(
     private readonly snackBar: MatSnackBar,
     private readonly translate: TranslateService,
@@ -29,6 +34,15 @@ export class NotificationService {
   /** An error, with **Report** opening a request to support about it once signed in. */
   error(messageKey: string, duration: number = DEFAULT_DURATION, params?: Record<string, unknown>): void {
     this.reportable(this.translate.instant(messageKey, params), duration);
+  }
+
+  /**
+   * Tells that the session ended, without **Report** (support needs a session), and holds back the errors the pages
+   * report for the requests it refused, which would otherwise replace it at once.
+   */
+  sessionEnded(): void {
+    this.quietUntil = Date.now() + SESSION_ENDED_QUIET_MS;
+    this.open('errors.sessionExpired', SESSION_ENDED_QUIET_MS, 'error-snackbar');
   }
 
   info(messageKey: string, duration: number = DEFAULT_DURATION, params?: Record<string, unknown>): void {
@@ -53,6 +67,9 @@ export class NotificationService {
   }
 
   private reportable(message: string, duration: number): void {
+    if (Date.now() < this.quietUntil) {
+      return;
+    }
     const page = globalThis.location?.pathname ?? '/';
     if (PUBLIC_PAGES.test(page)) {
       this.openText(message, duration, 'error-snackbar');

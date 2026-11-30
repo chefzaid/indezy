@@ -104,3 +104,14 @@ test('says a session ended on an open page and goes back to it once signed in ag
   await expect(page).toHaveURL(/\/projects\/42$/);
   await expect(page.getByRole('heading', { name: 'Kafka architect' })).toBeVisible();
 });
+
+test('keeps saying the session ended when the page reports its own error for the same request', async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+  await page.route('**/api/clients/3', route => route.fulfill({ status: 401, json: { message: 'Session ended' } }));
+
+  await page.goto('/clients/3');
+  await expect(page).toHaveURL(/\/login\?returnUrl=%2Fclients%2F3$/);
+  await expect(page.locator('mat-snack-bar-container')).toHaveCount(1);
+  await expect(page.locator('mat-snack-bar-container')).toContainText('Your session ended: sign in again to go on.');
+});

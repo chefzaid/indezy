@@ -17,7 +17,7 @@ describe('errorInterceptor', () => {
     const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken']);
     authServiceSpy.getToken.and.returnValue('header.payload.signature');
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    const notificationServiceSpy = jasmine.createSpyObj('NotificationService', ['error']);
+    const notificationServiceSpy = jasmine.createSpyObj('NotificationService', ['error', 'sessionEnded']);
 
     TestBed.configureTestingModule({
       providers: [
@@ -104,7 +104,7 @@ describe('errorInterceptor', () => {
 
       expect(authService.logout).toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/projects/7?tab=steps' } });
-      expect(notificationService.error).toHaveBeenCalledWith('errors.sessionExpired', 5000);
+      expect(notificationService.sessionEnded).toHaveBeenCalled();
     });
 
     it('signs out once when several requests fail together, the first one ending the session', () => {
@@ -114,7 +114,7 @@ describe('errorInterceptor', () => {
       expire('/api/projects/7/notes');
 
       expect(authService.logout).toHaveBeenCalledTimes(1);
-      expect(notificationService.error).toHaveBeenCalledTimes(1);
+      expect(notificationService.sessionEnded).toHaveBeenCalledTimes(1);
     });
 
     it('does nothing more once on the login page, several requests failing together', () => {

@@ -38,7 +38,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         const left = router.url ?? '';
         if (!AUTH_ENDPOINT.test(req.url) && authService.getToken() && !/^\/(login|register)([/?#;]|$)/.test(left)) {
           authService.logout();
-          injector.get(NotificationService).error('errors.sessionExpired', 5000);
+          injector.get(NotificationService).sessionEnded();
           if (left && left !== '/') {
             router.navigate(['/login'], { queryParams: { returnUrl: left } });
           } else {

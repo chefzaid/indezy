@@ -34,6 +34,24 @@ describe('NotificationService', () => {
     expect(snackBar.open.calls.argsFor(3)[0]).toBe('Server text');
   });
 
+  it('tells a session ended, holding back the errors of the requests it refused for a moment', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 10, 30, 4, 0, 0));
+    try {
+      service.sessionEnded();
+      service.error('errors.loadingClient');
+      service.errorText('Server text');
+      expect(snackBar.open).toHaveBeenCalledTimes(1);
+      expect(snackBar.open.calls.argsFor(0)[2]).toEqual({ duration: 5000, panelClass: ['error-snackbar'] });
+
+      jasmine.clock().tick(5001);
+      service.error('errors.loadingClient');
+      expect(snackBar.open).toHaveBeenCalledTimes(2);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('offers an action and tells when it is chosen', () => {
     let chosen = 0;
     service.successWithAction('saved', 'undo', 8000, { count: 3 }).subscribe(() => chosen++);
