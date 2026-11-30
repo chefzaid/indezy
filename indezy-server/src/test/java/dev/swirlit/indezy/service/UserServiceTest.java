@@ -55,6 +55,9 @@ class UserServiceTest {
     @Mock
     private ResendMailer mailer;
 
+    @Spy
+    private Transactions transactions = Transactions.inline();
+
     @InjectMocks
     private UserService userService;
 

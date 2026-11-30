@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -37,6 +38,7 @@ public class UserService {
     private final TotpService totpService;
     private final FreelanceRepository freelances;
     private final ResendMailer mailer;
+    private final Transactions transactions;
 
     private static final String TWO_FACTOR_ISSUER = "Indezy";
 
@@ -112,8 +114,10 @@ public class UserService {
     }
 
     /**
-     * Change user password
+     * Changes the password, once the current one is right. Both are hashed with no transaction open (it takes a moment);
+     * the new hash is saved in a short transaction of its own, on the account as it is then.
      */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public boolean changePassword(Long userId, PasswordChangeRequestDto request) {
         log.debug("Changing password for user ID: {}", userId);
         
@@ -129,11 +133,14 @@ public class UserService {
             throw new FieldRejectedException("currentPassword", "Current password is incorrect");
         }
 
-        // Update password
-        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
-        user.setLastPasswordChange(LocalDateTime.now(ZoneId.systemDefault()));
-        userRepository.save(user);
-
+        String passwordHash = passwordEncoder.encode(request.getNewPassword());
+        transactions.run(() -> {
+            User current = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+            current.setPasswordHash(passwordHash);
+            current.setLastPasswordChange(LocalDateTime.now(ZoneId.systemDefault()));
+            userRepository.save(current);
+        });
         return true;
     }
 

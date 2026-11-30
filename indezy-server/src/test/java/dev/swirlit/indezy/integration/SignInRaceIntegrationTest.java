@@ -96,7 +96,10 @@ class SignInRaceIntegrationTest extends TwoAccountsIntegrationTest {
     @Autowired
     private org.springframework.security.crypto.password.PasswordEncoder passwords;
 
-    /** Hashing a password takes a moment: registering and signing in hash it with no transaction open, so no connection is held. */
+    /**
+     * Hashing a password takes a moment: registering, signing in and changing the password hash it with no transaction
+     * open, so no connection is held.
+     */
     @Test
     void hashesAndChecksPasswordsOutsideAnyTransaction() {
         java.util.List<Boolean> inTransaction = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -110,7 +113,7 @@ class SignInRaceIntegrationTest extends TwoAccountsIntegrationTest {
         }).when(passwords).matches(any(), any());
 
         String email = "hash." + UUID.randomUUID() + "@example.com";
-        registerAs(email);
+        Account account = registerAs(email);
         dev.swirlit.indezy.dto.LoginRequest login = new dev.swirlit.indezy.dto.LoginRequest();
         login.setEmail(email);
         login.setPassword(PASSWORD);
@@ -118,6 +121,12 @@ class SignInRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
         assertThat(signedIn.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(signedIn.getBody().get("token")).isNotNull();
-        assertThat(inTransaction).hasSize(2).containsOnly(false);
+        ResponseEntity<String> changed = call(account, HttpMethod.POST, "/users/change-password",
+            Map.of("currentPassword", PASSWORD, "newPassword", "N3w-Password!", "confirmPassword", "N3w-Password!"), String.class);
+
+        assertThat(changed.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(inTransaction).hasSize(4).containsOnly(false);
+        login.setPassword("N3w-Password!");
+        assertThat(post("/auth/login", login).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 }
