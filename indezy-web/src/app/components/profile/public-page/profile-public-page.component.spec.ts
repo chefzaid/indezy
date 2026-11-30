@@ -57,7 +57,7 @@ describe('ProfilePublicPageComponent', () => {
 
     expect(profiles.save).toHaveBeenCalledWith({ enabled: true, slug: 'helene-dupont-martin' });
     // Saved, leaving the profile asks nothing.
-    expect(component.form.dirty).toBeFalse();
+    expect(component.hasUnsavedChanges()).toBeFalse();
     expect(component.link).toBe(`${location.origin}/p/helene-dupont-martin`);
     expect(notifications.success).toHaveBeenCalledWith('profile.publicPage.shown');
     fixture.detectChanges();

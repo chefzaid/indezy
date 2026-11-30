@@ -64,11 +64,13 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
 })
 export class ProfileComponent implements OnInit, LeavesUnsaved {
   /**
-   * Whether leaving would lose what was typed and not saved, each saved by its button: the profile, the preferences, the
-   * billing identity and the public page's settings (those two once their tab was opened).
+   * Whether leaving would lose what was typed and not saved, each saved by its button: the profile and the preferences,
+   * and in the tabs opened, the billing identity, the public page's settings, a template being written, the network's
+   * About section and an AI key.
    */
   hasUnsavedChanges(): boolean {
-    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty || !!this.billing?.form.dirty || !!this.publicPage?.form.dirty;
+    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty
+      || [this.billing, this.publicPage, this.emailTemplates, this.networkTab, this.aiSettings].some(tab => tab?.hasUnsavedChanges());
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -80,6 +82,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   @ViewChild('career') private career?: ProfileCareerComponent;
   @ViewChild(ProfileBillingComponent) private billing?: ProfileBillingComponent;
   @ViewChild(ProfilePublicPageComponent) private publicPage?: ProfilePublicPageComponent;
+  @ViewChild(EmailTemplatesSettingsComponent) private emailTemplates?: EmailTemplatesSettingsComponent;
+  @ViewChild(ProfileNetworkComponent) private networkTab?: ProfileNetworkComponent;
+  @ViewChild(AiSettingsComponent) private aiSettings?: AiSettingsComponent;
   /** The retention periods offered for contacts, in years; 0 for never. */
   readonly retentionYears = [0, 1, 2, 3, 5];
   /** Avatars are stored inline, so photos are cropped to a small square before upload. */

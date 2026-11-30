@@ -92,6 +92,11 @@ export class AiSettingsComponent implements OnInit {
     return this.status && this.status.limitUsd > 0 ? Math.min(100, Math.round(this.status.spentUsd * 100 / this.status.limitUsd)) : 0;
   }
 
+  /** Whether leaving would lose a key typed and not saved. */
+  hasUnsavedChanges(): boolean {
+    return this.form.controls.apiKey.value.trim() !== '';
+  }
+
   saveKey(): void {
     if (this.form.invalid || this.saving) {
       this.form.markAllAsTouched();

@@ -107,18 +107,21 @@ describe('ProfileComponent', () => {
     });
   });
 
-  it('asks before leaving a billing identity or public page settings changed and not saved, once their tab was opened', () => {
+  it('asks before leaving a tab changed and not saved, once it was opened', () => {
     const component = bed.create().componentInstance;
     expect(component.hasUnsavedChanges()).toBeFalse();
-    const opened = { form: { dirty: false } };
-    component['billing'] = opened as unknown as typeof component['billing'];
-    component['publicPage'] = { form: { dirty: false } } as unknown as typeof component['publicPage'];
+    const tab = (unsaved: boolean) => ({ hasUnsavedChanges: () => unsaved });
+    component['billing'] = tab(false) as unknown as typeof component['billing'];
+    component['publicPage'] = tab(false) as unknown as typeof component['publicPage'];
+    component['emailTemplates'] = tab(false) as unknown as typeof component['emailTemplates'];
+    component['networkTab'] = tab(false) as unknown as typeof component['networkTab'];
+    component['aiSettings'] = tab(false) as unknown as typeof component['aiSettings'];
     expect(component.hasUnsavedChanges()).toBeFalse();
-    opened.form.dirty = true;
-    expect(component.hasUnsavedChanges()).toBeTrue();
-    opened.form.dirty = false;
-    component['publicPage'] = { form: { dirty: true } } as unknown as typeof component['publicPage'];
-    expect(component.hasUnsavedChanges()).toBeTrue();
+    for (const name of ['billing', 'publicPage', 'emailTemplates', 'networkTab', 'aiSettings'] as const) {
+      component[name] = tab(true) as never;
+      expect(component.hasUnsavedChanges()).withContext(name).toBeTrue();
+      component[name] = tab(false) as never;
+    }
   });
 
   describe('personal information', () => {

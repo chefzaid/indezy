@@ -72,6 +72,11 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
     return this.savedSlug ? `${globalThis.location.origin}/p/${this.savedSlug}` : null;
   }
 
+  /** Whether leaving would lose a change to the page's settings, not saved. */
+  hasUnsavedChanges(): boolean {
+    return this.form.dirty;
+  }
+
   save(): void {
     if (this.form.disabled) {
       return;

@@ -57,10 +57,15 @@ describe('EmailTemplatesSettingsComponent', () => {
 
     component.add();
     fixture.detectChanges();
+    expect(component.hasUnsavedChanges()).toBeFalse();
     component.form.patchValue({ name: 'Proposition', subject: 'TJM', body: 'Mon TJM : ' });
+    component.form.markAsDirty();
+    // Written and not saved, leaving the profile asks first.
+    expect(component.hasUnsavedChanges()).toBeTrue();
     (fixture.nativeElement.querySelectorAll('button.variable')[4] as HTMLElement).click();
     expect(component.form.value.body).toBe('Mon TJM : {{rate}}');
     component.save();
+    expect(component.hasUnsavedChanges()).toBeFalse();
 
     expect(templates.create).toHaveBeenCalledWith({ name: 'Proposition', subject: 'TJM', body: 'Mon TJM : {{rate}}' });
     expect(component.editing).toBeNull();

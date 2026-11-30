@@ -262,8 +262,10 @@ describe('ProfileNetworkComponent', () => {
     expect((element.querySelector('[data-network-about-save]') as HTMLButtonElement).disabled).toBeTrue();
     component.aboutForm.setValue({ about: 'Architecte Java, 12 ans', showMissions: true });
     component.aboutForm.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBeTrue();
     network.saveAbout.and.returnValue(of({ about: 'Architecte Java, 12 ans', showMissions: true }));
     component.saveAbout();
+    expect(component.hasUnsavedChanges()).toBeFalse();
     expect(network.saveAbout).toHaveBeenCalledWith({ about: 'Architecte Java, 12 ans', showMissions: true });
     expect(notifications.success).toHaveBeenCalledWith('profile.network.aboutSaved');
     expect(component.aboutForm.pristine).toBeTrue();

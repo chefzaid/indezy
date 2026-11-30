@@ -479,6 +479,11 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     this.designChanges.next();
   }
 
+  /** Whether leaving would lose a change to the identity or to how the documents look, not saved. */
+  hasUnsavedChanges(): boolean {
+    return this.form.dirty;
+  }
+
   save(): void {
     if (this.form.disabled) {
       return;

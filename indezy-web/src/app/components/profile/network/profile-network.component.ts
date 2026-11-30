@@ -79,6 +79,11 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   isSavingAbout = false;
 
   /** Saves the About section and whether the won missions show. */
+  /** Whether leaving would lose a change to the About section, not saved. */
+  hasUnsavedChanges(): boolean {
+    return this.aboutForm.dirty;
+  }
+
   saveAbout(): void {
     if (this.aboutForm.invalid || this.isSavingAbout) {
       return;

@@ -44,7 +44,10 @@ describe('AiSettingsComponent', () => {
     expect(element.querySelector('[data-ai-allowance]')?.textContent).toContain('This month: $0.50 of $2.00');
     expect(fixture.componentInstance.used).toBe(25);
     const component = fixture.componentInstance;
+    expect(component.hasUnsavedChanges()).toBeFalse();
     component.form.patchValue({ apiKey: 'not-a-key' });
+    // A key typed and not saved: leaving the profile asks first.
+    expect(component.hasUnsavedChanges()).toBeTrue();
     component.saveKey();
     expect(ai.setKey).not.toHaveBeenCalled();
     ai.setKey.and.returnValue(of({ ...indezy, ownKey: true, model: 'claude-haiku-5-5' }));
@@ -56,6 +59,7 @@ describe('AiSettingsComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('[data-ai-state="available"]')?.textContent).toContain('your own Anthropic key, with Claude Haiku 5.5');
     expect(component.form.value.apiKey).toBe('');
+    expect(component.hasUnsavedChanges()).toBeFalse();
   });
 
   it('removes the own key, and says why AI is not available', () => {

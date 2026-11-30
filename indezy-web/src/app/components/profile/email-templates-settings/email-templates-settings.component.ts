@@ -76,6 +76,11 @@ export class EmailTemplatesSettingsComponent implements OnInit {
     body.setValue(`${body.value ?? ''}${this.placeholder(variable)}`);
   }
 
+  /** Whether leaving would lose a template being written, changed and not saved. */
+  hasUnsavedChanges(): boolean {
+    return this.editing !== null && this.form.dirty;
+  }
+
   save(): void {
     if (this.form.invalid || this.saving || this.editing === null) {
       this.form.markAllAsTouched();
