@@ -2,6 +2,7 @@ package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.WebhookDeliveryStatus;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,7 +15,9 @@ import java.time.Instant;
 
 /** One event to post to one webhook, written with the change it tells of, then sent and retried by the delivery job. */
 @Entity
-@Table(name = "webhook_deliveries")
+@Table(name = "webhook_deliveries", indexes = {
+    @Index(name = "idx_webhook_deliveries_webhook", columnList = "webhook_id")
+})
 @Getter
 @Setter
 public class WebhookDelivery extends BaseEntity {

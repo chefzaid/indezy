@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -10,7 +11,9 @@ import lombok.Setter;
 /** A post a member marked **Not interested** in For you: hidden there, and counting against its author and tags. */
 @Entity
 @Table(name = "network_post_dismissals",
-    uniqueConstraints = @UniqueConstraint(name = "uk_network_post_dismissals", columnNames = {"user_id", "post_id"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_network_post_dismissals", columnNames = {"user_id", "post_id"}), indexes = {
+    @Index(name = "idx_network_post_dismissals_post", columnList = "post_id")
+})
 @Getter
 @Setter
 public class NetworkPostDismissal extends BaseEntity {

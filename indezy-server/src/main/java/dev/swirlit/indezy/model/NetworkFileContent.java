@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -11,7 +12,9 @@ import org.hibernate.type.SqlTypes;
 
 /** The bytes of a {@link NetworkFile}: the file as served, and a document's picture of its first page. */
 @Entity
-@Table(name = "network_file_contents")
+@Table(name = "network_file_contents", indexes = {
+    @Index(name = "idx_network_file_contents_file", columnList = "file_id")
+})
 @Getter
 @Setter
 public class NetworkFileContent {

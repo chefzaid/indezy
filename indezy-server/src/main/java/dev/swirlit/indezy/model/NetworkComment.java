@@ -12,7 +12,11 @@ import lombok.Setter;
  * marked hidden.
  */
 @Entity
-@Table(name = "network_comments", indexes = @Index(name = "idx_network_comments_post", columnList = "post_id"))
+@Table(name = "network_comments", indexes = {
+    @Index(name = "idx_network_comments_post", columnList = "post_id"),
+    @Index(name = "idx_network_comments_author", columnList = "author_id"),
+    @Index(name = "idx_network_comments_parent", columnList = "parent_id")
+})
 @Getter
 @Setter
 public class NetworkComment extends BaseEntity {

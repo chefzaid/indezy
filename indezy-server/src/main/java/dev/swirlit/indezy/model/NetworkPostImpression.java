@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -12,7 +13,9 @@ import java.time.LocalDateTime;
 /** How often a member was shown a post (in a feed, a page or the search), for its author's analytics; one row per pair. */
 @Entity
 @Table(name = "network_post_impressions",
-    uniqueConstraints = @UniqueConstraint(name = "uk_network_post_impressions", columnNames = {"post_id", "viewer_id"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_network_post_impressions", columnNames = {"post_id", "viewer_id"}), indexes = {
+    @Index(name = "idx_network_post_impressions_viewer", columnList = "viewer_id")
+})
 @Getter
 @Setter
 public class NetworkPostImpression extends BaseEntity {

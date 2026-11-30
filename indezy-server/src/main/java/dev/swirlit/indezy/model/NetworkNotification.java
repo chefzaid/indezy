@@ -12,7 +12,13 @@ import lombok.Setter;
 
 /** Something a member did that concerns another: a follow, a like, a comment, a reply, a mention or a repost. */
 @Entity
-@Table(name = "network_notifications", indexes = @Index(name = "idx_network_notifications_recipient", columnList = "recipient_id"))
+@Table(name = "network_notifications", indexes = {
+    @Index(name = "idx_network_notifications_recipient", columnList = "recipient_id"),
+    @Index(name = "idx_network_notifications_post", columnList = "post_id"),
+    @Index(name = "idx_network_notifications_community", columnList = "community_id"),
+    @Index(name = "idx_network_notifications_idea", columnList = "idea_id"),
+    @Index(name = "idx_network_notifications_meetup", columnList = "meetup_id")
+})
 @Getter
 @Setter
 public class NetworkNotification extends BaseEntity {

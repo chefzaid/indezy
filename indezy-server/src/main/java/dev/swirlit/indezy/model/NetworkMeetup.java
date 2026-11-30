@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -15,7 +16,9 @@ import java.util.List;
  * Going or Interested; its times are Paris times.
  */
 @Entity
-@Table(name = "network_meetups")
+@Table(name = "network_meetups", indexes = {
+    @Index(name = "idx_network_meetups_organizer", columnList = "organizer_id")
+})
 @Getter
 @Setter
 public class NetworkMeetup extends BaseEntity {

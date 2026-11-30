@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.NetworkIdeaStatus;
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,7 +14,9 @@ import java.time.LocalDateTime;
 
 /** An idea for Indezy a member proposed on the ideas board, which members vote for and the administrators answer. */
 @Entity
-@Table(name = "network_ideas")
+@Table(name = "network_ideas", indexes = {
+    @Index(name = "idx_network_ideas_author", columnList = "author_id")
+})
 @Getter
 @Setter
 public class NetworkIdea extends BaseEntity {

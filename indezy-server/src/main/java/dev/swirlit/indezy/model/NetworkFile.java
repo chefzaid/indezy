@@ -19,7 +19,8 @@ import lombok.Setter;
 @Table(name = "network_files", indexes = {
     @Index(name = "idx_network_files_post", columnList = "post_id"),
     @Index(name = "idx_network_files_message", columnList = "message_id"),
-    @Index(name = "idx_network_files_owner", columnList = "owner_id")
+    @Index(name = "idx_network_files_owner", columnList = "owner_id"),
+    @Index(name = "idx_network_files_held", columnList = "held_id")
 })
 @Getter
 @Setter

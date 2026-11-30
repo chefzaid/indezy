@@ -19,7 +19,8 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "purchase_orders", indexes = {
-    @Index(name = "idx_purchase_orders_project", columnList = "project_id")
+    @Index(name = "idx_purchase_orders_project", columnList = "project_id"),
+    @Index(name = "idx_purchase_orders_amends", columnList = "amends_id")
 })
 @Getter
 @Setter

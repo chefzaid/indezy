@@ -19,7 +19,8 @@ import org.hibernate.type.SqlTypes;
  */
 @Entity
 @Table(name = "project_attachments", indexes = {
-    @Index(name = "idx_project_attachments_project", columnList = "project_id")
+    @Index(name = "idx_project_attachments_project", columnList = "project_id"),
+    @Index(name = "idx_project_attachments_cv_profile", columnList = "cv_profile_id")
 })
 @Getter
 @Setter

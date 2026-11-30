@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -8,7 +9,9 @@ import lombok.Setter;
 
 /** A community of the member network (Kafka, Lyon...): joined at will, with its own feed, moderated by its creator and co-moderators. */
 @Entity
-@Table(name = "network_communities")
+@Table(name = "network_communities", indexes = {
+    @Index(name = "idx_network_communities_creator", columnList = "creator_id")
+})
 @Getter
 @Setter
 public class NetworkCommunity extends BaseEntity {

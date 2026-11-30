@@ -35,7 +35,10 @@ import java.util.List;
     indexes = {
         @Index(name = "idx_invoices_freelance", columnList = "freelance_id"),
         @Index(name = "idx_invoices_client", columnList = "client_id"),
-        @Index(name = "idx_invoices_project", columnList = "project_id")
+        @Index(name = "idx_invoices_project", columnList = "project_id"),
+        @Index(name = "idx_invoices_activity_report", columnList = "activity_report_id"),
+        @Index(name = "idx_invoices_credited_invoice", columnList = "credited_invoice_id"),
+        @Index(name = "idx_invoices_quote", columnList = "quote_id")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_invoices_number", columnNames = {"freelance_id", "number"}))
 @Getter

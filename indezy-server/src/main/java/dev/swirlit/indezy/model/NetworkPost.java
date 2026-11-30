@@ -25,7 +25,11 @@ import java.util.Set;
 
 /** A member's post to the network: its text and the #tags it names, kept lower-case. */
 @Entity
-@Table(name = "network_posts", indexes = @Index(name = "idx_network_posts_author", columnList = "author_id"))
+@Table(name = "network_posts", indexes = {
+    @Index(name = "idx_network_posts_author", columnList = "author_id"),
+    @Index(name = "idx_network_posts_community", columnList = "community_id"),
+    @Index(name = "idx_network_posts_repost_of", columnList = "repost_of_id")
+})
 @Getter
 @Setter
 public class NetworkPost extends BaseEntity {

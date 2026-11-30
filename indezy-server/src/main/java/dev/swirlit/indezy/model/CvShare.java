@@ -20,7 +20,8 @@ import java.time.Instant;
 @Entity
 @Table(name = "cv_shares", indexes = {
     @Index(name = "idx_cv_shares_freelance", columnList = "freelance_id"),
-    @Index(name = "idx_cv_shares_user", columnList = "user_id")
+    @Index(name = "idx_cv_shares_user", columnList = "user_id"),
+    @Index(name = "idx_cv_shares_profile", columnList = "profile_id")
 })
 @Getter
 @Setter
