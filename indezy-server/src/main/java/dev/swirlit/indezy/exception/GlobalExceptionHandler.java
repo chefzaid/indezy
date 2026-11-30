@@ -158,9 +158,17 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "Payload Too Large", "The uploaded file is too large");
     }
 
+    /**
+     * A broken key or reference conflicts with the data there (409); a value the column cannot take (too long, out of
+     * range: SQL state class 22) is the request's fault (400), never told as a conflict, which pages read as a name taken.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ExceptionLogDetails.describe(ex));
+        if (ex.getMostSpecificCause() instanceof java.sql.SQLException sqlException &&
+            sqlException.getSQLState() != null && sqlException.getSQLState().startsWith("22")) {
+            return buildResponse(HttpStatus.BAD_REQUEST, "Bad Request", "A value is too long or not valid for its field");
+        }
         return buildResponse(HttpStatus.CONFLICT, "Conflict",
             "The operation conflicts with existing data (missing or still-referenced record)");
     }

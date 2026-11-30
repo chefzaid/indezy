@@ -139,6 +139,20 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void dataIntegrityViolation_OfAValueTooLong_ShouldBeTheRequestsFaultNotAConflict(CapturedOutput output) {
+        SQLException tooLong = new SQLException("value too long for type character varying(255): " + REJECTED_EMAIL, "22001");
+        DataIntegrityViolationException ex = new DataIntegrityViolationException("could not execute statement",
+            new org.hibernate.exception.DataException("could not execute statement", tooLong));
+
+        ResponseEntity<ErrorResponse> response = handler.handleDataIntegrityViolation(ex);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().getMessage()).isEqualTo("A value is too long or not valid for its field");
+        assertThat(logLine(output, "Data integrity violation")).contains("SQL state 22001");
+        assertThat(output).doesNotContain(REJECTED_EMAIL);
+    }
+
+    @Test
     void dataIntegrityViolation_WithoutDatabaseDetails_ShouldLogUnknownConstraintAndSqlState(CapturedOutput output) {
         DataIntegrityViolationException ex = new DataIntegrityViolationException(
             "not-null property references a null or transient value: " + REJECTED_EMAIL);
