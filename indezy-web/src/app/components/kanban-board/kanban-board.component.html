@@ -121,10 +121,11 @@
                       </div>
                     }
                     @if (card.personalRating) {
-                      <div class="card-rating">
+                      <div class="card-rating" data-card-rating>
                         @for (s of getRatingStars(card.personalRating); track $index) {
-                          <mat-icon class="star-icon">star</mat-icon>
+                          <mat-icon class="star-icon" aria-hidden="true">star</mat-icon>
                         }
+                        <span class="cdk-visually-hidden">{{ 'projects.form.personalRating' | translate }}: {{ card.personalRating }}/5</span>
                       </div>
                     }
                     @if (card.lostReason) {

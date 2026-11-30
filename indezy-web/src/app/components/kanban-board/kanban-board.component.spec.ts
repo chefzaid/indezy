@@ -204,6 +204,14 @@ describe('KanbanBoardComponent', () => {
     } as unknown as CdkDragDrop<KanbanProjectCardDto[]>;
   }
 
+  it('says a card\'s rating to a screen reader, its stars hidden', () => {
+    mockProjectService.getKanbanBoard.and.returnValue(of(mockBoard));
+    fixture.detectChanges();
+    const rating = fixture.nativeElement.querySelector('[data-project-id="42"] [data-card-rating]') as HTMLElement;
+    expect(rating.querySelectorAll('mat-icon[aria-hidden="true"]').length).toBe(4);
+    expect(rating.querySelector('.cdk-visually-hidden')?.textContent?.trim()).toBe('projects.form.personalRating: 4/5');
+  });
+
   it('shows why a card was refused, with no badge, and tells on hover who refuses in each refused column', () => {
     mockProjectService.getKanbanBoard.and.returnValue(of({
       ...mockBoard,
