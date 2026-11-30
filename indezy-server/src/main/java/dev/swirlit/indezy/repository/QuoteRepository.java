@@ -10,5 +10,8 @@ public interface QuoteRepository extends JpaRepository<Quote, Long> {
 
     List<Quote> findByFreelanceIdOrderByCreatedAtDesc(Long freelanceId);
 
+    /** The workspace's latest quote, read alone (a preview draws it, not the whole list). */
+    Optional<Quote> findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(Long freelanceId);
+
     Optional<Quote> findByIdAndFreelanceId(Long id, Long freelanceId);
 }

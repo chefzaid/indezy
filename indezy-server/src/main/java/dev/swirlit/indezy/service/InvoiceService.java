@@ -434,7 +434,7 @@ public class InvoiceService {
         Invoice sample = new Invoice();
         sample.setStatus(InvoiceStatus.ISSUED);
         sample.setLanguage(DocumentLanguage.FR);
-        java.util.Optional<Invoice> latest = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream().findFirst();
+        java.util.Optional<Invoice> latest = invoices.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
         InvoiceBuyer buyer = latest.map(invoice -> invoice.getStatus() == InvoiceStatus.DRAFT ? clients.findById(invoice.getClientId())
             .map(InvoiceService::buyer).orElseGet(InvoiceService::sampleBuyer) : invoice.getBuyer()).orElseGet(InvoiceService::sampleBuyer);
         sample.setLines(latest.map(invoice -> List.copyOf(invoice.getLines())).filter(lines -> !lines.isEmpty())
@@ -471,7 +471,7 @@ public class InvoiceService {
     public ActivityReportService.PdfFile previewTemplate(Long freelanceId) {
         byte[] template = (templates == null ? java.util.Optional.<byte[]>empty() : templates.content(freelanceId, DocumentTemplateKind.INVOICE))
             .orElseThrow(() -> new ResourceNotFoundException("No Word template for the invoices"));
-        java.util.Optional<Invoice> latest = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream().findFirst();
+        java.util.Optional<Invoice> latest = invoices.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
         if (latest.isPresent()) {
             return new ActivityReportService.PdfFile("apercu-modele-facture.docx", render(freelanceId, latest.get().getId(), true).content());
         }

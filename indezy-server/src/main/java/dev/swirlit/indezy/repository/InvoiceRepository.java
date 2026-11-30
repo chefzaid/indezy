@@ -15,6 +15,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     List<Invoice> findByFreelanceIdOrderByCreatedAtDesc(Long freelanceId);
 
+    /** The workspace's latest invoice, read alone (a preview draws it, not the whole list). */
+    Optional<Invoice> findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(Long freelanceId);
+
     List<Invoice> findByFreelanceIdAndStatus(Long freelanceId, InvoiceStatus status);
 
     Optional<Invoice> findByIdAndFreelanceId(Long id, Long freelanceId);

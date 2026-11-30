@@ -49,6 +49,11 @@ class DocumentTemplateIntegrationTest extends TwoAccountsIntegrationTest {
         // Then with the latest one.
         assertThat(BillingDocxTest.text(BillingDocxTest.parts(call(alice, HttpMethod.GET, "/invoices/template-preview", null, byte[].class)
             .getBody()))).contains("Audit").doesNotContain("exemple");
+        // The latest of several, read alone.
+        call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", aliceClientId, "language", "FR",
+            "lines", List.of(Map.of("description", "Formation Kafka", "quantity", 1, "unitPrice", 900, "vatRate", 20))), Map.class);
+        assertThat(BillingDocxTest.text(BillingDocxTest.parts(call(alice, HttpMethod.GET, "/invoices/template-preview", null, byte[].class)
+            .getBody()))).contains("Formation Kafka").doesNotContain("Audit");
         assertThat(call(bob, HttpMethod.GET, "/users/billing/templates", null, List.class).getBody()).isEmpty();
 
         assertThat(call(alice, HttpMethod.DELETE, "/users/billing/templates/INVOICE", null, String.class).getStatusCode())

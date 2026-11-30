@@ -225,7 +225,7 @@ public class QuoteService {
     public ActivityReportService.PdfFile previewTemplate(Long freelanceId) {
         byte[] template = (templates == null ? java.util.Optional.<byte[]>empty() : templates.content(freelanceId, DocumentTemplateKind.QUOTE))
             .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("No Word template for the quotes"));
-        java.util.Optional<Quote> latest = quotes.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream().findFirst();
+        java.util.Optional<Quote> latest = quotes.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
         if (latest.isPresent()) {
             return new ActivityReportService.PdfFile("apercu-modele-devis.docx", render(freelanceId, latest.get().getId(), true).content());
         }
