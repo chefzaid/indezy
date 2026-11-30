@@ -39,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * opportunity's fields or a message, the usage counted against the account's allowance, the member's own key, a refusal
  * and a refused key.
  */
+@org.springframework.test.context.bean.override.mockito.MockitoSpyBean(types = dev.swirlit.indezy.repository.OfferVerdictRepository.class)
 class AiIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static final HttpServer ANTHROPIC;
@@ -155,6 +156,9 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
     private OfferTriageAiService triageService;
+
+    @Autowired
+    private dev.swirlit.indezy.repository.OfferVerdictRepository verdicts;
 
     @Autowired
     private dev.swirlit.indezy.repository.AutopilotDraftRepository autopilotDrafts;
@@ -284,6 +288,13 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(verdict).containsEntry("likelyClient", "une grande banque à Paris");
         assertThat(BODIES.getLast()).contains("Lead Kotlin", "<profile>");
         assertThat(call(alice, HttpMethod.GET, "/ai/offers/" + offerId + "/verdict", null, Map.class).getBody()).containsEntry("goodFit", false);
+        // Triaged again as another triage of it kept its verdict at the same moment: this one replaces it, the AI asked once.
+        int asked = BODIES.size();
+        RacedOnce.racedOnce(verdicts).findByFreelanceIdAndOfferId(alice.freelanceId(), offerId);
+        assertThat(call(alice, HttpMethod.POST, "/ai/offers/" + offerId + "/verdict?language=FR", null, Map.class).getStatusCode())
+            .isEqualTo(HttpStatus.OK);
+        assertThat(BODIES).hasSize(asked + 1);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM offer_ai_verdicts WHERE offer_id = ?", Integer.class, offerId)).isOne();
         assertThat(call(bob, HttpMethod.GET, "/ai/offers/" + offerId + "/verdict", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NO_CONTENT);
         jdbcTemplate.update("DELETE FROM job_offer_skills WHERE offer_id = ?", offerId);

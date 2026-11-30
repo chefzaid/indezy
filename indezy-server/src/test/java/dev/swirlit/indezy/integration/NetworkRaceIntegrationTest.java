@@ -35,7 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
  */
 @MockitoSpyBean(types = {NetworkPageViewRepository.class, NetworkPollVoteRepository.class, NetworkMessageReactionRepository.class,
     NetworkMeetupAttendeeRepository.class, dev.swirlit.indezy.repository.NetworkMemberRepository.class, NetworkCommunityRepository.class,
-    NetworkCommunityMemberRepository.class})
+    NetworkCommunityMemberRepository.class, dev.swirlit.indezy.repository.NetworkMissionTakeRepository.class})
 class NetworkRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static final Map<String, Object> ALL_SHOWN = Map.of("photo", true, "headline", true, "stack", true, "location", true,
@@ -55,6 +55,9 @@ class NetworkRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
     private NetworkMeetupAttendeeRepository attendees;
+
+    @Autowired
+    private dev.swirlit.indezy.repository.NetworkMissionTakeRepository takes;
 
     private String aliceHandle;
     private String bobHandle;
@@ -150,6 +153,28 @@ class NetworkRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
     private NetworkCommunityMemberRepository communityMembers;
+
+    @Test
+    void takesAMissionIntoThePipelineOnceWhenTakenTwiceAtTheSameMoment() {
+        Object mission = call(alice, HttpMethod.POST, "/network/posts", Map.of("text", "Je ne peux pas la prendre", "kind", "MISSION",
+            "details", Map.of("role", "Lead Kafka", "rateMin", 600, "rateMax", 700, "city", "Lyon")), Map.class).getBody().get("id");
+        assertThat(call(bob, HttpMethod.POST, "/network/posts/" + mission + "/pipeline?named=true", null, Map.class).getStatusCode())
+            .isEqualTo(HttpStatus.CREATED);
+        int opportunities = opportunities(bob);
+        racedOnce(takes).findByPostIdAndUserId(any(), any());
+
+        // The second click's opportunity is undone with its take, and the retry finds the first one.
+        ResponseEntity<Map> again = call(bob, HttpMethod.POST, "/network/posts/" + mission + "/pipeline?named=true", null, Map.class);
+
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(again.getBody()).containsEntry("message", "This mission is already in your pipeline");
+        assertThat(opportunities(bob)).isEqualTo(opportunities);
+        assertThat(takes.findAll()).filteredOn(take -> take.getPostId().equals(((Number) mission).longValue())).hasSize(1);
+    }
+
+    private int opportunities(Account account) {
+        return call(account, HttpMethod.GET, "/projects/by-freelance/" + account.freelanceId(), null, List.class).getBody().size();
+    }
 
     @Test
     @SuppressWarnings("unchecked")

@@ -13,6 +13,7 @@ import dev.swirlit.indezy.repository.OfferVerdictRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -113,7 +114,13 @@ public class OfferTriageAiService {
             return new Asked(context);
         });
         Triage triage = ai.structured(userId, AiFeature.TRIAGE, SYSTEM, read.context(), Triage.class, MAX_TOKENS, OutputConfig.Effort.LOW);
-        return transactions.write(() -> keep(freelanceId, offerId, triage));
+        try {
+            return transactions.write(() -> keep(freelanceId, offerId, triage));
+        } catch (DataIntegrityViolationException raced) {
+            // The offer triaged at the same moment (a double click, two tabs, the autopilot): its verdict is there now, replaced
+            // with this one in a transaction of its own, the AI not asked again.
+            return transactions.write(() -> keep(freelanceId, offerId, triage));
+        }
     }
 
     /** Keeps the verdict, in a short transaction of its own once the AI answered. */
@@ -127,7 +134,7 @@ public class OfferTriageAiService {
             .map(item -> cut(item.strip().replace('\n', ' '), BREAKER_MAX)).limit(BREAKERS).toList()));
         String client = Objects.toString(triage.likelyClient(), "").strip().replace('\n', ' ');
         verdict.setLikelyClient(client.isEmpty() ? null : cut(client, CLIENT_MAX));
-        return toDto(verdicts.save(verdict));
+        return toDto(verdicts.saveAndFlush(verdict));
     }
 
     /** Every night, the verdicts of offers the feed removed go with them. */

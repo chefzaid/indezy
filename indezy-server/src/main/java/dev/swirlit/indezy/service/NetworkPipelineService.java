@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
@@ -57,7 +58,11 @@ public class NetworkPipelineService {
     private final ClientRepository clients;
     private final SourceRepository sources;
 
-    /** Adds the mission to the reader's pipeline, once; answers the opportunity it became. */
+    /**
+     * Adds the mission to the reader's pipeline, once; answers the opportunity it became. Taken twice at the same moment
+     * (a double click, two tabs), the second try finds the first and says the mission is already there.
+     */
+    @RetriedOnRace
     @Transactional
     public ProjectDto take(Long userId, Long postId, boolean named) {
         NetworkPost post = posts.readable(userId, postId);
