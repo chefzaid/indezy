@@ -1,7 +1,8 @@
 import { HttpContextToken, HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { Injector, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
+import { authGuard } from '../guards/auth.guard';
 import { AuthService } from '../services/auth/auth.service';
 import { NotificationService } from '../services/notification/notification.service';
 
@@ -11,6 +12,18 @@ import { NotificationService } from '../services/notification/notification.servi
  * still signs out.
  */
 export const SILENT_HTTP_ERRORS = new HttpContextToken<boolean>(() => false);
+
+/** Whether the page shown needs an account: a public one (a booking link, a shared CV) is no reason to sign in. */
+function onSignedInPage(router: Router): boolean {
+  let route: ActivatedRouteSnapshot | null = router.routerState?.snapshot?.root ?? null;
+  while (route) {
+    if (route.routeConfig?.canActivate?.includes(authGuard)) {
+      return true;
+    }
+    route = route.firstChild;
+  }
+  return false;
+}
 
 /** Authentication endpoints report bad credentials themselves; a 401 there is not an expired session. */
 const AUTH_ENDPOINT = /\/auth\/(login|register|sso)(\?|$)/;
@@ -37,6 +50,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         // Several requests failing together, the first one does it: it signs out, so the others find no session left.
         const left = router.url ?? '';
         if (!AUTH_ENDPOINT.test(req.url) && authService.getToken() && !/^\/(login|register)([/?#;]|$)/.test(left)) {
+          if (!onSignedInPage(router)) {
+            // A public page (or the app still starting): the ended session is forgotten, the visitor stays.
+            authService.forgetSession();
+            return throwError(() => error);
+          }
           authService.logout();
           injector.get(NotificationService).sessionEnded();
           if (left && left !== '/') {

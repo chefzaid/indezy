@@ -4,7 +4,10 @@ import { HttpClient, HttpContext, provideHttpClient, withInterceptors, HttpError
 import { Router } from '@angular/router';
 import { SILENT_HTTP_ERRORS, errorInterceptor } from './error.interceptor';
 import { AuthService } from '../services/auth/auth.service';
+import { authGuard } from '../guards/auth.guard';
 import { NotificationService } from '../services/notification/notification.service';
+
+const signedInPage = { snapshot: { root: { routeConfig: null, firstChild: { routeConfig: { canActivate: [authGuard] }, firstChild: null } } } };
 
 describe('errorInterceptor', () => {
   let httpClient: HttpClient;
@@ -14,9 +17,11 @@ describe('errorInterceptor', () => {
   let notificationService: jasmine.SpyObj<NotificationService>;
 
   beforeEach(() => {
-    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken']);
+    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken', 'forgetSession']);
     authServiceSpy.getToken.and.returnValue('header.payload.signature');
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    // On a page that needs an account, unless a test opens a public one.
+    routerSpy.routerState = signedInPage;
     const notificationServiceSpy = jasmine.createSpyObj('NotificationService', ['error', 'sessionEnded']);
 
     TestBed.configureTestingModule({
@@ -115,6 +120,18 @@ describe('errorInterceptor', () => {
 
       expect(authService.logout).toHaveBeenCalledTimes(1);
       expect(notificationService.sessionEnded).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the session quietly on a public page, the visitor staying on it', () => {
+      (router as unknown as { url: string; routerState: unknown }).url = '/book/alice';
+      (router as unknown as { routerState: unknown }).routerState = { snapshot: { root: { routeConfig: null,
+        firstChild: { routeConfig: { path: 'book/:slug' }, firstChild: null } } } };
+      expire('/api/network/notifications/unread');
+
+      expect(authService.forgetSession).toHaveBeenCalled();
+      expect(authService.logout).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(notificationService.sessionEnded).not.toHaveBeenCalled();
     });
 
     it('does nothing more once on the login page, several requests failing together', () => {

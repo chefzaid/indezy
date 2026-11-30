@@ -100,3 +100,17 @@ test('books a call without an account, and says when the link does not work', as
   await page.goto('/book/replaced');
   await expect(page.getByRole('heading', { name: 'Ce lien ne fonctionne pas' })).toBeVisible();
 });
+
+test('opens a booking link with a session that ended stored, without asking to sign in', async ({ page }) => {
+  // Signed in on this browser once, the session since ended: every request needing it answers 401.
+  await mockWorkspaceSession(page, 'en');
+  await page.route('**/api/**', route => route.request().url().includes('/api/public/booking/') ? route.fallback()
+    : route.fulfill({ status: 401, json: { message: 'Session ended' } }));
+  await page.route('**/api/public/booking/*', route => route.fulfill({ json: { freelancer: 'Alice Martin', title: 'Call with Alice',
+    durationMinutes: 30, timeZone: 'Europe/Paris', days: [{ date: '2026-11-03', starts: ['2026-11-03T09:00:00Z'] }] } }));
+
+  await page.goto('/book/good');
+  await expect(page.getByRole('heading', { name: 'Call with Alice' })).toBeVisible();
+  await expect(page).toHaveURL(/\/book\/good$/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('indezy_token'))).toBeNull();
+});

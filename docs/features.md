@@ -143,7 +143,8 @@ disabling of an account is separate: a disabled account is never purged.
 and when it was last used; any other session can be signed out, or all with **Sign out everywhere else**. A token stops
 working as soon as its session ends: **Sign out** ends it on the server, a new password ends every other one, and an
 administrator disabling the account ends all. A page whose session ended (signed out from elsewhere, expired) says so and
-opens the login page, which goes back to that page once signed in again. **Account activity** lists sign-ins (and refused ones), sign-outs, ended
+opens the login page, which goes back to that page once signed in again; a public page (a booking link, a shared CV) stays
+open, the ended session forgotten. **Account activity** lists sign-ins (and refused ones), sign-outs, ended
 sessions, password and two-factor changes, exports and imports, contact data requests and administrator actions, kept a
 year; ended sessions are kept 30 days.
 
