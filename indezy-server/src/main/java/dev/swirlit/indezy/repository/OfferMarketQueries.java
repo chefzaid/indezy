@@ -53,7 +53,7 @@ public class OfferMarketQueries {
         Join<JobOffer, String> skill = root.join("skills");
         Predicate where = found.toPredicate(root, query, cb);
         Expression<Long> offers = cb.countDistinct(root);
-        query.multiselect(cb.least(skill), offers)
+        query.select(cb.tuple(cb.least(skill), offers))
             .where(where)
             .groupBy(cb.lower(skill))
             .orderBy(cb.desc(offers), cb.asc(cb.lower(skill)));
