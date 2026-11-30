@@ -314,9 +314,9 @@ export class MemberDirectoryComponent implements OnInit {
         this.pending.delete(handle);
         void this.router.navigate(['/network/messages', conversation.id]);
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.pending.delete(handle);
-        this.notifications.error('network.messages.openError');
+        this.notifications.error(error.status === 429 ? 'network.messages.tooManyNew' : 'network.messages.openError');
         this.changes.markForCheck();
       }
     });

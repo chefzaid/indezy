@@ -168,6 +168,9 @@ describe('MemberDirectoryComponent', () => {
     messages.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     component.message('leo_m');
     expect(notifications.error).toHaveBeenCalledWith('network.messages.openError');
+    messages.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    component.message('leo_m');
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.tooManyNew');
 
     tab('followers').click();
     fixture.detectChanges();

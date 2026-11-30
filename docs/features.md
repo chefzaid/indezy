@@ -651,7 +651,8 @@ then it waits (**Your message request waits for Léo's answer.**). The recipient
 with how many wait, out of their conversations and unread count; they read it and **Accept** (both write since, as
 members who follow each other do) or **Decline** (it leaves their list, its sender untold, who writes no more). Profile →
 Network → **Receive message requests** turns them off, a member then writable only by those they follow or who follow
-them; a member sends 10 requests a day at most. **New group** names a group and gathers up to 19 of those members, for a collective or a
+them; a member sends 10 requests a day at most and starts 20 new conversations or groups a day at most, the app saying so
+when the day's are used (not as a failure). **New group** names a group and gathers up to 19 of those members, for a collective or a
 mission team: every member writes in it, each message showing who wrote it; its creator renames it and adds members, and
 anyone leaves it, reading it no more. Once neither follows the other any more, either blocks the other or one leaves the
 network, the past stays readable but no new message goes, the conversation saying why. The list shows each conversation's latest message and how many are unread, the

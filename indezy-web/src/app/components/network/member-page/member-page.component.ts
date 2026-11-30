@@ -358,9 +358,9 @@ export class MemberPageComponent implements OnInit {
         this.isOpening = false;
         void this.router.navigate(['/network/messages', conversation.id]);
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.isOpening = false;
-        this.notifications.error('network.messages.openError');
+        this.notifications.error(error.status === 429 ? 'network.messages.tooManyNew' : 'network.messages.openError');
       }
     });
   }

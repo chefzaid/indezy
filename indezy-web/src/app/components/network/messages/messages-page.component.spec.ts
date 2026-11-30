@@ -188,6 +188,9 @@ describe('MessagesPageComponent', () => {
     api.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     component.newMessage();
     expect(notifications.error).toHaveBeenCalledWith('network.messages.openError');
+    api.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    component.newMessage();
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.tooManyNew');
     discardPeriodicTasks();
   }));
 

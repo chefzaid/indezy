@@ -148,7 +148,8 @@ export class MessagesPageComponent implements OnInit {
           this.updated(conversation);
           void this.router.navigate(['/network/messages', conversation.id]);
         },
-        error: () => this.notifications.error('network.messages.openError')
+        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 429 ? 'network.messages.tooManyNew' :
+          'network.messages.openError')
       });
     });
   }
@@ -164,7 +165,8 @@ export class MessagesPageComponent implements OnInit {
           this.updated(group);
           void this.router.navigate(['/network/messages', group.id]);
         },
-        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.groups.refused' : 'network.groups.error')
+        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.groups.refused' :
+          error.status === 429 ? 'network.messages.tooManyNew' : 'network.groups.error')
       });
     });
   }

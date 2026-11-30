@@ -314,6 +314,10 @@ describe('MemberPageComponent', () => {
     fixture.componentInstance.message();
     expect(fixture.componentInstance.isOpening).toBeFalse();
     expect(notifications.error).toHaveBeenCalledWith('network.messages.openError');
+    // The day's new conversations all started: said so, not as a failure.
+    messages.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    fixture.componentInstance.message();
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.tooManyNew');
     // Following them is enough; a request waiting is not.
     fixture.componentInstance.page = { ...page, followsYou: false, followed: true };
     fixture.detectChanges();
