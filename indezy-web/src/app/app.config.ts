@@ -8,6 +8,7 @@ import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { routes } from './app.routes';
 import { authInterceptor } from './interceptors/auth.interceptor';
 import { errorInterceptor } from './interceptors/error.interceptor';
+import { sharedReadsInterceptor } from './services/shared-reads/shared-reads.interceptor';
 import { AuthService } from './services/auth/auth.service';
 import { provideAppLocale } from './shared/locale/app-locale';
 import { ThemeService } from './shared/theme/theme.service';
@@ -28,7 +29,7 @@ export const appConfig: ApplicationConfig = {
     // Each page named in the browser tab, in the language chosen.
     { provide: TitleStrategy, useExisting: TranslatedTitleStrategy },
     provideHttpClient(
-      withInterceptors([authInterceptor, errorInterceptor])
+      withInterceptors([authInterceptor, errorInterceptor, sharedReadsInterceptor])
     ),
     // Production only: the app and the workspace's last answers stay readable offline (ngsw-config.json).
     provideServiceWorker('ngsw-worker.js', { enabled: environment.production, registrationStrategy: 'registerWhenStable:30000' }),

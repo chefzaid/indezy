@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { Observable, shareReplay, tap } from 'rxjs';
+import { Observable } from 'rxjs';
+import { SharedReads } from '../shared-reads/shared-reads.service';
 import { environment } from '../../../environments/environment';
 import {
   UserProfile,
@@ -31,7 +32,7 @@ export type DossierFormat = 'PDF' | 'DOCX';
 export class UserManagementService {
   private readonly API_URL = `${environment.apiUrl}/users`;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient, private readonly sharedReads: SharedReads) {}
 
   // Profile Management
   getUserProfile(): Observable<UserProfile> {
@@ -74,45 +75,23 @@ export class UserManagementService {
    * page's parts reading them at once (the profile's tabs, the shell) share one request.
    */
   getUserPreferences(silent = false): Observable<UserPreferences> {
-    return this.shared(`preferences:${silent}`, () =>
+    return this.sharedReads.share(`preferences:${silent}`, () =>
       this.http.get<UserPreferences>(`${this.API_URL}/preferences`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) }));
   }
 
   updateUserPreferences(preferences: Partial<UserPreferences>): Observable<UserPreferences> {
-    return this.http.put<UserPreferences>(`${this.API_URL}/preferences`, preferences).pipe(tap(() => this.forget('preferences')));
+    return this.http.put<UserPreferences>(`${this.API_URL}/preferences`, preferences);
   }
 
   // Notification Settings
   /** The account's notification settings; {@code silent} when read in the background, its failures untold. Shared as the preferences. */
   getNotificationSettings(silent = false): Observable<UserNotificationSettings> {
-    return this.shared(`notifications:${silent}`, () =>
+    return this.sharedReads.share(`notifications:${silent}`, () =>
       this.http.get<UserNotificationSettings>(`${this.API_URL}/notifications`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) }));
   }
 
   updateNotificationSettings(settings: Partial<UserNotificationSettings>): Observable<UserNotificationSettings> {
-    return this.http.put<UserNotificationSettings>(`${this.API_URL}/notifications`, settings).pipe(tap(() => this.forget('notifications')));
-  }
-
-  /** Reads shared while they are this recent: the parts of one page asking at once make one request. */
-  private static readonly SHARED_FOR_MS = 5000;
-  private readonly reads = new Map<string, { at: number; read: Observable<unknown> }>();
-
-  private shared<T>(kind: string, read: () => Observable<T>): Observable<T> {
-    // Kept for the session that read it: signed in as someone else, nothing of the account before is shared.
-    const key = `${kind}:${globalThis.localStorage?.getItem('indezy_token') ?? ''}`;
-    const known = this.reads.get(key);
-    if (known && Date.now() - known.at < UserManagementService.SHARED_FOR_MS) {
-      return known.read as Observable<T>;
-    }
-    // A failure is not kept: the next reader asks again.
-    const fresh = read().pipe(tap({ error: () => this.reads.delete(key) }), shareReplay({ bufferSize: 1, refCount: false }));
-    this.reads.set(key, { at: Date.now(), read: fresh });
-    return fresh;
-  }
-
-  /** Saved, the next read asks the server again. */
-  private forget(kind: string): void {
-    [...this.reads.keys()].filter(key => key.startsWith(`${kind}:`)).forEach(key => this.reads.delete(key));
+    return this.http.put<UserNotificationSettings>(`${this.API_URL}/notifications`, settings);
   }
 
   // Security Management

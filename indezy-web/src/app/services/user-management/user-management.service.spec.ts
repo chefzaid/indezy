@@ -1,16 +1,17 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { UserManagementService } from './user-management.service';
+import { sharedReadsInterceptor } from '../shared-reads/shared-reads.interceptor';
 
 describe('UserManagementService', () => {
   let service: UserManagementService;
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withInterceptors([sharedReadsInterceptor])), provideHttpClientTesting()] });
     service = TestBed.inject(UserManagementService);
     http = TestBed.inject(HttpTestingController);
   });

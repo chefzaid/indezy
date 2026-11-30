@@ -357,6 +357,8 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'services/review/yearly-review.service',
   'services/search/global-search.service',
   'services/season/season.service',
+  'services/shared-reads/shared-reads.interceptor',
+  'services/shared-reads/shared-reads.service',
   'services/skill/skill-names.service',
   'services/source/source.service',
   'services/support/support.service',
