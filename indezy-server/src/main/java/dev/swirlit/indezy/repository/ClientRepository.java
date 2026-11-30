@@ -10,6 +10,10 @@ import java.util.Optional;
 
 public interface ClientRepository extends JpaRepository<Client, Long> {
 
+    /** The names of the workspace's clients marked final: end clients to spot in offers. */
+    @Query("select c.companyName from Client c where c.freelance.id = :freelanceId and c.isFinal = true")
+    List<String> finalCompanyNames(@Param("freelanceId") Long freelanceId);
+
     List<Client> findByFreelanceId(Long freelanceId);
 
     List<Client> findByFreelanceIdIn(java.util.Collection<Long> freelanceIds);

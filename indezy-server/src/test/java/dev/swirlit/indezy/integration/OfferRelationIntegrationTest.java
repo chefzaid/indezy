@@ -26,5 +26,12 @@ class OfferRelationIntegrationTest extends OfferIntegrationTestSupport {
         assertThat((Map<String, Object>) call(alice, HttpMethod.GET, "/offers/" + paris.getId(), null).getBody().get("relation"))
             .containsEntry("workedWith", true);
         assertThat(call(bob, HttpMethod.GET, "/offers/" + paris.getId(), null).getBody()).doesNotContainKey("relation");
+
+        // An offer naming the mission's end client, published by someone else, says whom it is likely for.
+        dev.swirlit.indezy.model.JobOffer forAirbus = offers.save(offer("airbus", "Lead Java pour Airbus", "Autre ESN",
+            java.time.Instant.now(), 48.85, 2.35));
+        assertThat((Map<String, Object>) call(alice, HttpMethod.GET, "/offers/" + forAirbus.getId(), null).getBody().get("relation"))
+            .containsEntry("endClient", "Airbus");
+        assertThat(call(bob, HttpMethod.GET, "/offers/" + forAirbus.getId(), null).getBody()).doesNotContainKey("relation");
     }
 }

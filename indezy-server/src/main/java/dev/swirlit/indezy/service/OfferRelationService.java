@@ -42,11 +42,10 @@ public class OfferRelationService {
      */
     @Transactional(readOnly = true)
     public List<String> endClients(Long freelanceId) {
+        // Their names alone: every offer search asks, the workspace's clients and opportunities need not be read whole.
         Map<String, String> byKey = new HashMap<>();
-        clients.findByFreelanceId(freelanceId).stream().filter(client -> Boolean.TRUE.equals(client.getIsFinal()))
-            .forEach(client -> putName(byKey, client.getCompanyName()));
-        projects.findByFreelanceId(freelanceId).stream().filter(project -> project.getMiddleman() != null && project.getClient() != null)
-            .forEach(project -> putName(byKey, project.getClient().getCompanyName()));
+        clients.finalCompanyNames(freelanceId).forEach(name -> putName(byKey, name));
+        projects.endClientNames(freelanceId).forEach(name -> putName(byKey, name));
         return byKey.entrySet().stream().sorted(Comparator.comparingInt((Map.Entry<String, String> entry) -> entry.getKey().length()).reversed())
             .map(Map.Entry::getValue).toList();
     }
@@ -76,7 +75,8 @@ public class OfferRelationService {
     /** The relations of workspace {@code freelanceId}'s publishers on {@code today}, by {@link JobOffer#companyKeyOf} name. */
     @Transactional(readOnly = true)
     public Map<String, OfferRelationDto> of(Long freelanceId, LocalDate today) {
-        Map<String, OfferRelationDto> relations = of(projects.findByFreelanceId(freelanceId), today);
+        // The won missions alone: the others say nothing of a publisher.
+        Map<String, OfferRelationDto> relations = of(projects.findByFreelanceIdAndStatus(freelanceId, ProjectStatus.WON), today);
         withUnanswered(relations, ContactInteractionService.unansweredCompanies(
             interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(freelanceId)));
         return relations;
