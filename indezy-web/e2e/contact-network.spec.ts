@@ -32,6 +32,7 @@ for (const language of ['en', 'fr']) {
     await page.route('**/api/clients/1', route => route.fulfill({ json: { id: 1, companyName: 'Acme', city: 'Lyon', isFinal: true } }));
     await page.route('**/api/clients/1/contact-relations', route => route.fulfill({ json: relations }));
     await page.route('**/api/projects/by-freelance/1', route => route.fulfill({ json: [] }));
+    await page.route('**/api/projects/by-client/1', route => route.fulfill({ json: [] }));
 
     await page.goto('/contacts/1');
     const network = page.locator('app-contact-network');

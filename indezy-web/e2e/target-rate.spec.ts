@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { settleDialog } from './helpers/dialog';
 import type { Season } from '../src/app/models/season.models';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 
@@ -62,12 +63,14 @@ for (const language of ['en', 'fr']) {
 
     await page.getByRole('button', { name: language === 'en' ? /New season/ : /Nouvelle saison/ }).click();
     const dialog = page.getByRole('dialog');
+    await settleDialog(page);
     const seasonRate = dialog.getByRole('spinbutton', { name: language === 'en' ? 'Target daily rate' : 'TJM visé' });
     await expect(seasonRate).toHaveValue('650');
     await seasonRate.fill('700');
+    await expect(seasonRate).toHaveValue('700');
     await dialog.getByRole('button', { name: language === 'en' ? /Start the season/ : /Démarrer la saison/ }).click();
     await expect(dialog).not.toBeVisible();
-    expect(seasons[0].targetDailyRate).toBe(700);
+    await expect.poll(() => seasons[0]?.targetDailyRate).toBe(700);
 
     await page.goto('/profile');
     await input.fill('');
@@ -78,6 +81,6 @@ for (const language of ['en', 'fr']) {
     await page.goto('/dashboard');
     await expect(page.getByRole('button', { name: language === 'en' ? /New season/ : /Nouvelle saison/ })).toBeEnabled();
     await expect(comparison).not.toBeVisible();
-    expect(seasons[0].targetDailyRate).toBe(700);
+    await expect.poll(() => seasons[0]?.targetDailyRate).toBe(700);
   });
 }

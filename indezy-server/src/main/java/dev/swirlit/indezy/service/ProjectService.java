@@ -153,9 +153,10 @@ public class ProjectService {
     }
 
     @Transactional(readOnly = true)
+    /** A company's opportunities, as its page lists them: those it is the client of and those it is the intermediary of. */
     public List<ProjectDto> findByClientId(Long clientId) {
         log.debug("Finding projects by client id: {}", clientId);
-        return projectRepository.findByClientId(clientId)
+        return projectRepository.findByClientIdOrMiddlemanId(clientId, clientId)
             .stream()
             .map(projectMapper::toDto)
             .toList();

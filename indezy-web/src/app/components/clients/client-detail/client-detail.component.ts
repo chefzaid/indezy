@@ -15,7 +15,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ClientService } from '../../../services/client/client.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { ProjectService } from '../../../services/project/project.service';
-import { AuthService } from '../../../services/auth/auth.service';
 import { ClientDto, ContactDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus, contactName } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -74,7 +73,6 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     private readonly clientService: ClientService,
     private readonly contactService: ContactService,
     private readonly projectService: ProjectService,
-    private readonly authService: AuthService,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
     private readonly notificationService: NotificationService,
@@ -105,13 +103,13 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
       return;
     }
     const clientId = this.clientId;
-    const freelanceId = this.authService.getUser()?.id;
 
     this.isLoading = true;
     forkJoin({
       client: this.clientService.getById(clientId),
       contacts: this.contactService.getByClientId(clientId),
-      projects: freelanceId ? this.projectService.getByFreelanceId(freelanceId) : this.projectService.getByClientId(clientId)
+      // The company's own opportunities, as client or as intermediary: not every one of the workspace to filter here.
+      projects: this.projectService.getByClientId(clientId)
     })
       .pipe(takeUntil(this.destroy$))
       .subscribe({

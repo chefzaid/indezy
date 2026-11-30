@@ -28,6 +28,9 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByClientId(Long clientId);
 
+    /** A company's opportunities: those it is the client of, and those it is the intermediary (ESN) of. */
+    List<Project> findByClientIdOrMiddlemanId(Long clientId, Long middlemanId);
+
     /** The opportunities with a company, as their client or their ESN. */
     @Query("select p from Project p where p.client.id = :companyId or p.middleman.id = :companyId")
     List<Project> findByCompany(@Param("companyId") Long companyId);

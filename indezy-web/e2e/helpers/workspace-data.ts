@@ -27,6 +27,8 @@ export async function mockWorkspaceData(page: Page, language: string): Promise<v
         completedSteps: 0, failedSteps: 0 }],
       OFFER: [], LOST: [], WITHDRAWN: [], WON: [] } }],
     [/\/api\/projects\/by-freelance\/1$/, [project, other]],
+    // A company's own opportunities, as its page reads them.
+    [/\/api\/projects\/by-client\/3$/, [project, other]],
     [/\/api\/users\/cv-profiles$/, []],
     [/\/api\/projects\/42\/cv-versions$/, []],
     [/\/api\/projects\/42$/, project],

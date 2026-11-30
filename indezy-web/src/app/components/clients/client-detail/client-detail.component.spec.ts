@@ -89,7 +89,9 @@ describe('ClientDetailComponent', () => {
     expect(contacts.getByClientId).toHaveBeenCalledWith(9);
     // The browser tab named after the client.
     expect((TestBed.inject(TranslatedTitleStrategy) as unknown as { record: { value?: { text?: string } } }).record.value?.text).toBe('Capgemini');
-    expect(projects.getByFreelanceId).toHaveBeenCalledWith(7);
+    // The company's own opportunities, as client or intermediary, not the whole workspace's.
+    expect(projects.getByClientId).toHaveBeenCalledWith(9);
+    expect(projects.getByFreelanceId).not.toHaveBeenCalled();
     expect(component.projects.map(p => p.id)).toEqual([2, 1, 4]);
     expect(component.isLoading).toBeFalse();
     const page = text(fixture);
@@ -102,13 +104,6 @@ describe('ClientDetailComponent', () => {
     expect(page).toContain('clients.detail.averageRate');
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[target="_blank"]');
     expect(link.href).toBe('https://capgemini.com/');
-  });
-
-  it('asks for the client\'s missions when nobody is signed in', () => {
-    create({ userId: 0, projectList: [project(1)] });
-
-    expect(projects.getByClientId).toHaveBeenCalledWith(9);
-    expect(projects.getByFreelanceId).not.toHaveBeenCalled();
   });
 
   it('loads nothing without a client id', () => {

@@ -56,5 +56,13 @@ class ProjectBoardIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(column(alice, alice.freelanceId())).containsExactly(third, first, second);
         assertThat(call(bob, HttpMethod.PUT, "/projects/kanban/" + alice.freelanceId() + "/reorder", List.of(first), String.class)
             .getStatusCode().is4xxClientError()).isTrue();
+    
+        // A company's list holds the opportunities it is the intermediary of too, as its page shows them.
+        long esn = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "ESN Alpha", "city", "Lyon", "isFinal", false,
+            "freelanceId", alice.freelanceId()), Map.class));
+        idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Via l'ESN", "dailyRate", 600, "status", "CONTACT", "clientId", aliceClientId,
+            "middlemanId", esn), Map.class));
+        assertThat(call(alice, HttpMethod.GET, "/projects/by-client/" + esn, null, List.class).getBody()).hasSize(1);
+        assertThat(call(alice, HttpMethod.GET, "/projects/by-client/" + aliceClientId, null, List.class).getBody()).hasSize(4);
     }
 }

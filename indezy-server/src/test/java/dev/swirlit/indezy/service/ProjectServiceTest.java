@@ -160,7 +160,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
     @Test
     void findByClientId_ShouldReturnProjectsForClient() {
         // Given
-        when(projectRepository.findByClientId(1L)).thenReturn(Arrays.asList(testProject));
+        when(projectRepository.findByClientIdOrMiddlemanId(1L, 1L)).thenReturn(Arrays.asList(testProject));
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When
@@ -168,7 +168,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
 
         // Then
         assertThat(result).hasSize(1);
-        verify(projectRepository).findByClientId(1L);
+        verify(projectRepository).findByClientIdOrMiddlemanId(1L, 1L);
     }
 
     @Test
