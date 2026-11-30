@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -105,7 +106,7 @@ export class SeasonDialogComponent {
     };
 
     const request = this.isEditMode
-      ? this.seasonService.update(this.data.season!.id!, payload)
+      ? this.seasonService.update(this.data.season!.id!, { ...payload, version: this.data.season!.version })
       : this.seasonService.create(payload);
 
     request.subscribe({
@@ -113,8 +114,13 @@ export class SeasonDialogComponent {
         this.notificationService.success(this.isEditMode ? 'seasons.updatedSuccess' : 'seasons.createdSuccess');
         this.dialogRef.close(saved);
       },
-      error: () => {
-        this.notificationService.error('seasons.saveError');
+      error: (error: HttpErrorResponse) => {
+        // Saved meanwhile elsewhere (another tab): said so, to close and open the season again.
+        if (error.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+        } else {
+          this.notificationService.error('seasons.saveError');
+        }
         this.isSubmitting = false;
       }
     });

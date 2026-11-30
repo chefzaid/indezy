@@ -12,6 +12,7 @@ import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.SeasonRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,8 +80,12 @@ public class SeasonService {
     public SeasonDto update(Long id, SeasonDto dto) {
         validateDates(dto);
         Season season = getSeason(id);
+        if (dto.getVersion() != null && !dto.getVersion().equals(season.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Season.class, id);
+        }
         seasonMapper.updateEntity(dto, season);
-        Season saved = seasonRepository.save(season);
+        // Flushed, so that the answer carries the new version.
+        Season saved = seasonRepository.saveAndFlush(season);
         adoptUnassignedProjects(saved);
         return toDto(saved, today());
     }

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -268,6 +269,16 @@ describe('SeasonPickerComponent', () => {
 
       expect(notifications.error).toHaveBeenCalledWith('seasons.saveError');
       expect(seasons.getByFreelanceId).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the seasons again when the season changed meanwhile in another tab', () => {
+      create();
+      seasons.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+      component.closeSelected();
+
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+      expect(seasons.getByFreelanceId).toHaveBeenCalledTimes(2);
     });
 
     it('deletes the selected season once confirmed, then shows every season', async () => {

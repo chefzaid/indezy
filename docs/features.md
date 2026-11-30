@@ -2165,6 +2165,7 @@ says so, and the page reloaded shows those changes to make one's own again (the 
 A draft invoice or quote changed elsewhere since its dialog opened is not saved over either: the list says so and is read
 again, showing the draft as it was saved, to open it and make one's change again. An interview step whose status or
 checklist changed elsewhere is not saved over from its dialog or checklist either: they say so, to open the step again.
+Nor is a season, from its dialog or when it is closed: closing one reads the seasons again as they were saved.
 
 ## Offline Use
 

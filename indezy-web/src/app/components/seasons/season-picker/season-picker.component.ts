@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy, LOCALE_ID, inject } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
@@ -98,7 +99,15 @@ export class SeasonPickerComponent implements OnInit {
         this.notificationService.success('seasons.closedSuccess');
         this.reload(String(season.id));
       },
-      error: () => this.notificationService.error('seasons.saveError')
+      error: (error: HttpErrorResponse) => {
+        // Changed meanwhile elsewhere: said so, and the seasons read again as saved.
+        if (error.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+          this.reload(String(season.id));
+        } else {
+          this.notificationService.error('seasons.saveError');
+        }
+      }
     });
   }
 

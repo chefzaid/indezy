@@ -1,6 +1,8 @@
 /** A job-hunting season: a bounded prospection period with its own pipeline and dashboard. */
 export interface Season {
   id?: number;
+  /** The version read, refused on save when another tab saved the season meanwhile. */
+  version?: number;
   name: string;
   /** ISO date (yyyy-MM-dd). */
   startDate: string;

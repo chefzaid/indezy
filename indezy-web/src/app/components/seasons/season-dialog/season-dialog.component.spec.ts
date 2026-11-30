@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
@@ -85,11 +86,11 @@ describe('SeasonDialogComponent submissions', () => {
 
   it('updates an existing season while preserving its target and objective', () => {
     service.update.and.returnValue(of(saved));
-    const component = create({ ...saved, endDate: '2026-10-01', targetDailyRate: 650, objective: 'Remote mission' });
+    const component = create({ ...saved, endDate: '2026-10-01', targetDailyRate: 650, objective: 'Remote mission', version: 2 });
     component.onSubmit();
     expect(service.update).toHaveBeenCalledOnceWith(9, {
       name: 'Autumn', startDate: '2026-09-01', endDate: '2026-10-01',
-      targetDailyRate: 650, objective: 'Remote mission', freelanceId: 1
+      targetDailyRate: 650, objective: 'Remote mission', freelanceId: 1, version: 2
     });
     expect(notification.success).toHaveBeenCalledWith('seasons.updatedSuccess');
     expect(service.create).not.toHaveBeenCalled();
@@ -110,6 +111,15 @@ describe('SeasonDialogComponent submissions', () => {
     expect(service.create).toHaveBeenCalledTimes(1);
     pending.next(saved);
     pending.complete();
+  });
+
+  it('says the season changed meanwhile when another tab saved it first, and stays open', () => {
+    service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const component = create({ ...saved, version: 2 });
+    component.onSubmit();
+    expect(notification.error).toHaveBeenCalledOnceWith('errors.recordChangedMeanwhile', 8000);
+    expect(component.isSubmitting).toBeFalse();
+    expect(dialog.close).not.toHaveBeenCalled();
   });
 
   it('keeps the form open on failure so saving can be retried', () => {

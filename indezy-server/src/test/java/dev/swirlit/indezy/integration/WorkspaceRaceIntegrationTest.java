@@ -175,6 +175,28 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
             .containsEntry("status", "VALIDATED");
     }
 
+    /** A season saved in two tabs: the second save, from the version both read, is refused. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void refusesASeasonSavedFromAVersionChangedMeanwhile() {
+        Map<String, Object> read = call(alice, HttpMethod.POST, "/seasons", Map.of("name", "Printemps 2001", "startDate", "2001-03-01",
+            "endDate", "2001-06-30", "freelanceId", alice.freelanceId()), Map.class).getBody();
+        String path = "/seasons/" + read.get("id");
+        assertThat(read.get("version")).isNotNull();
+        Map<String, Object> first = new java.util.HashMap<>(read);
+        first.put("objective", "First tab");
+        ResponseEntity<Map> saved = call(alice, HttpMethod.PUT, path, first, Map.class);
+        assertThat(saved.getBody().get("version")).isNotEqualTo(read.get("version"));
+
+        Map<String, Object> second = new java.util.HashMap<>(read);
+        second.put("objective", "Second tab");
+        assertThat(call(alice, HttpMethod.PUT, path, second, Map.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        Map<String, Object> next = new java.util.HashMap<>(saved.getBody());
+        next.put("objective", "Second tab, read again");
+        assertThat(call(alice, HttpMethod.PUT, path, next, Map.class).getBody()).containsEntry("objective", "Second tab, read again");
+    }
+
     @Autowired
     private ActivityReportRepository reports;
 

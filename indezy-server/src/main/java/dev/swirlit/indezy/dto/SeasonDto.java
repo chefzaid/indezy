@@ -15,6 +15,9 @@ import java.time.LocalDateTime;
 public class SeasonDto {
     private Long id;
 
+    /** The version read: a season saved from one that changed meanwhile (another tab) is refused; absent, it is not checked. */
+    private Long version;
+
     @NotBlank(message = "Season name is required")
     @Size(max = 255)
     private String name;
