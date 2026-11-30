@@ -140,6 +140,36 @@ class SupportIntegrationTest extends TwoAccountsIntegrationTest {
             .isEqualTo(HttpStatus.CONFLICT);
     }
 
+    @Test
+    void refusesAnEmptyOrTooLargeFile() {
+        long id = idOf(call(alice, HttpMethod.POST, "/support/requests", Map.of("kind", "PROBLEM", "subject", "Sizes", "description", "?"),
+            Map.class));
+        String files = "/support/requests/" + id + "/attachments";
+
+        assertThat(upload(alice, files, new byte[0], "empty.pdf").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(upload(alice, files, new byte[dev.swirlit.indezy.model.SupportAttachment.MAX_BYTES + 1], "large.pdf").getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void answersARequestEvenWhenItsEmailCannotGoOrEmailIsNotSetUp() throws InterruptedException {
+        Account chief = chief();
+        long failing = idOf(call(alice, HttpMethod.POST, "/support/requests", Map.of("kind", "QUESTION", "subject", "Mail down", "description", "?"),
+            Map.class));
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenThrow(new dev.swirlit.indezy.mail.MailException("Resend answered 503"));
+        assertThat(call(chief, HttpMethod.PUT, "/admin/support/requests/" + failing, Map.of("answer", "Done.", "close", false), Map.class)
+            .getBody()).containsEntry("status", "ANSWERED");
+
+        long unset = idOf(call(alice, HttpMethod.POST, "/support/requests", Map.of("kind", "QUESTION", "subject", "No mail", "description", "?"),
+            Map.class));
+        when(mailer.configured()).thenReturn(false);
+        assertThat(call(chief, HttpMethod.PUT, "/admin/support/requests/" + unset, Map.of("answer", "Done.", "close", true), Map.class)
+            .getBody()).containsEntry("status", "CLOSED");
+        // Only the first answer tried to email: none without email set up.
+        verify(mailer, org.mockito.Mockito.times(1)).send(any());
+    }
+
     private ResponseEntity<Map> upload(Account account, String path, byte[] content, String name) {
         LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("file", new ByteArrayResource(content) {
