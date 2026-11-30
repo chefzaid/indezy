@@ -16,6 +16,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Alice downloads her dossier de compétences over HTTP, named and anonymized; it holds her missions only. */
+@org.springframework.test.context.bean.override.mockito.MockitoSpyBean(types = dev.swirlit.indezy.pdf.DossierPdfRenderer.class)
 class DossierIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static String text(byte[] pdf) throws IOException {
@@ -48,5 +49,37 @@ class DossierIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.GET, "/users/dossier?layout=OTHER", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(exchange("/users/dossier", HttpMethod.GET, HttpEntity.EMPTY, String.class).getStatusCode().is4xxClientError()).isTrue();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private dev.swirlit.indezy.pdf.DossierPdfRenderer renderer;
+
+    /**
+     * Drawing a dossier takes a moment (a second for a page previewed with a photo): the dossier, a profile's, its preview
+     * and a shared link's are read in a short transaction and drawn after it, so no connection is held meanwhile.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void drawsDossiersWithNoTransactionOpen() {
+        java.util.List<Boolean> inTransaction = new java.util.concurrent.CopyOnWriteArrayList<>();
+        org.mockito.Mockito.doAnswer(invocation -> {
+            inTransaction.add(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            return invocation.callRealMethod();
+        }).when(renderer).render(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(dev.swirlit.indezy.pdf.DossierLook.class));
+        long profile = ((Number) call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Java"), Map.class)
+            .getBody().get("id")).longValue();
+        String token = (String) call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("profileId", profile, "recipient", "ESN Alpha",
+            "layout", "ANONYMOUS", "days", 3), Map.class).getBody().get("token");
+        HttpHeaders linked = new HttpHeaders();
+        linked.set("X-Cv-Token", token);
+
+        assertThat(call(alice, HttpMethod.GET, "/users/dossier", null, byte[].class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/" + profile + "/dossier", null, byte[].class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-profiles/preview", Map.of("name", "Essai", "headline", "Lead Java"), byte[].class)
+            .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(exchange("/public/cv-shares/dossier", HttpMethod.GET, new HttpEntity<>(linked), byte[].class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(inTransaction).hasSize(4).containsOnly(false);
     }
 }

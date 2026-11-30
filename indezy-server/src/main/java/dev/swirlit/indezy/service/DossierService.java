@@ -14,6 +14,7 @@ import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
@@ -50,6 +51,7 @@ public class DossierService {
     private final CareerService career;
     private final DossierPdfRenderer renderer;
     private final Clock clock;
+    private final Transactions transactions;
 
     @Transactional(readOnly = true)
     public DossierDto dossier(Long userId, Long freelanceId, DossierLayout layout) {
@@ -90,15 +92,16 @@ public class DossierService {
             .toList();
     }
 
-    @Transactional(readOnly = true)
+    /** The dossier as a PDF; read in a short transaction, drawn after it (drawing takes a moment, no connection held). */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile pdf(Long userId, Long freelanceId, DossierLayout layout, DocumentLanguage language) {
-        return render(dossier(userId, freelanceId, layout), language);
+        return render(transactions.read(() -> dossier(userId, freelanceId, layout)), language);
     }
 
-    /** The dossier as a PDF or as an editable Word document. */
-    @Transactional(readOnly = true)
+    /** The dossier as a PDF or as an editable Word document, read and drawn as {@link #pdf} is. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, DossierLayout layout, DocumentLanguage language, DossierFormat format) {
-        return render(dossier(userId, freelanceId, layout), language, format);
+        return render(transactions.read(() -> dossier(userId, freelanceId, layout)), language, format);
     }
 
     /** A dossier as a PDF named after its author, e.g. one tailored to an opportunity. */

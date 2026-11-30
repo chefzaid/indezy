@@ -453,7 +453,7 @@ public class ContactEmailService {
             chosen = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
         }
         if (chosen != null) {
-            return new Attached(cvProfiles.file(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen);
+            return new Attached(cvProfiles.fileWithin(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen);
         }
         return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED), asked), language), null);
     }

@@ -12,6 +12,7 @@ import dev.swirlit.indezy.repository.CvShareRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -37,6 +38,7 @@ public class CvShareService {
     private final CvProfileService profiles;
     private final CvAuditService audits;
     private final Clock clock;
+    private final Transactions transactions;
 
     @Transactional(readOnly = true)
     public List<CvShareDtos.Share> list(Long freelanceId) {
@@ -92,12 +94,20 @@ public class CvShareService {
         return new CvShareDtos.PublicShare(dossier.name(), dossier.position(), profile.language(), share.getLayout(), share.getExpiresAt());
     }
 
-    /** The shared dossier, as a PDF or a Word document, counted as a download. */
-    @Transactional
+    /**
+     * The shared dossier, as a PDF or a Word document, counted as a download: counted in a short transaction, the dossier
+     * then read and drawn as the profile's own download is, with no connection held while it is drawn.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile file(String token, DossierFormat format) {
-        CvShare share = valid(token);
-        shares.downloaded(share.getId());
-        return profiles.file(share.getUserId(), share.getFreelanceId(), profile(share).id(), share.getLayout(), null, format);
+        record Shared(Long userId, Long freelanceId, Long profileId, DossierLayout layout) {
+        }
+        Shared shared = transactions.write(() -> {
+            CvShare share = valid(token);
+            shares.downloaded(share.getId());
+            return new Shared(share.getUserId(), share.getFreelanceId(), profile(share).id(), share.getLayout());
+        });
+        return profiles.file(shared.userId(), shared.freelanceId(), shared.profileId(), shared.layout(), null, format);
     }
 
     private CvProfileDtos.Profile profile(CvShare share) {

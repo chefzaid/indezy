@@ -36,7 +36,7 @@ class DossierServiceTest {
     private final DossierPdfRenderer renderer = mock(DossierPdfRenderer.class);
     private final CareerService career = mock(CareerService.class);
     private final DossierService service = new DossierService(users, projects, trainings, career, renderer,
-        Clock.fixed(Instant.parse("2026-11-14T10:00:00Z"), ZoneOffset.UTC));
+        Clock.fixed(Instant.parse("2026-11-14T10:00:00Z"), ZoneOffset.UTC), Transactions.inline());
     private final UserDto profile = new UserDto();
 
     private static Project project(String role, ProjectStatus status, LocalDate start, String client) {

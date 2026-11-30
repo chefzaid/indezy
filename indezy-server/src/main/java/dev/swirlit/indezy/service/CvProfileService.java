@@ -16,6 +16,7 @@ import dev.swirlit.indezy.repository.CvProfileRepository;
 import dev.swirlit.indezy.repository.CvProfileRevisionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -50,6 +51,7 @@ public class CvProfileService {
     private final dev.swirlit.indezy.repository.CvShareRepository shares;
     private final dev.swirlit.indezy.repository.JobOfferRepository offers;
     private final dev.swirlit.indezy.repository.UserRepository users;
+    private final Transactions transactions;
 
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Profile> list(Long freelanceId) {
@@ -296,26 +298,45 @@ public class CvProfileService {
      * The profile's dossier, a PDF or a Word document, in the profile's language unless another is asked; the profile as it
      * went out is kept in its history.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long id, DossierLayout layout, DocumentLanguage language,
                                               DossierFormat format) {
+        // Read (and its export kept) in a short transaction; drawn after it, which takes a moment, with no connection held.
+        Drawing drawing = transactions.write(() -> drawing(userId, freelanceId, id, layout, language));
+        return dossiers.render(drawing.dossier(), drawing.language(), format, drawing.look());
+    }
+
+    /** As {@link #file}, within the caller's transaction: the dossier an email attaches, drawn while the email is prepared. */
+    @Transactional
+    public ActivityReportService.PdfFile fileWithin(Long userId, Long freelanceId, Long id, DossierLayout layout, DocumentLanguage language,
+                                                    DossierFormat format) {
+        Drawing drawing = drawing(userId, freelanceId, id, layout, language);
+        return dossiers.render(drawing.dossier(), drawing.language(), format, drawing.look());
+    }
+
+    private Drawing drawing(Long userId, Long freelanceId, Long id, DossierLayout layout, DocumentLanguage language) {
         CvProfile profile = inLanguage(freelanceId, owned(freelanceId, id), language);
         exported(profile);
-        return dossiers.render(shaped(userId, freelanceId, profile, layout), language == null ? profile.getLanguage() : language, format,
+        return new Drawing(shaped(userId, freelanceId, profile, layout), language == null ? profile.getLanguage() : language,
             look(profile, userId, layout));
     }
 
+    /** What a dossier is drawn from: its facts as the profile shapes them, its language and its look. */
+    private record Drawing(DossierDto dossier, DocumentLanguage language, DossierLook look) {
+    }
+
     /** The dossier as the default profile draws it, kept in its history, or as the profile says without one. */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile defaultFile(Long userId, Long freelanceId, DossierLayout layout, DocumentLanguage language,
                                                      DossierFormat format) {
-        Optional<CvProfile> chosen = profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId);
-        CvProfile drawn = chosen.map(profile -> inLanguage(freelanceId, profile, language)).orElse(null);
-        if (drawn != null) {
+        // Read (and its export kept) in a short transaction; drawn after it, with no connection held.
+        Optional<Drawing> drawing = transactions.write(() -> profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId).map(profile -> {
+            CvProfile drawn = inLanguage(freelanceId, profile, language);
             exported(drawn);
-        }
-        return drawn != null ? dossiers.render(shaped(userId, freelanceId, drawn, layout), language, format, look(drawn, userId, layout)) :
-            dossiers.file(userId, freelanceId, layout, language, format);
+            return new Drawing(shaped(userId, freelanceId, drawn, layout), language, look(drawn, userId, layout));
+        }));
+        return drawing.map(drawn -> dossiers.render(drawn.dossier(), drawn.language(), format, drawn.look()))
+            .orElseGet(() -> dossiers.file(userId, freelanceId, layout, language, format));
     }
 
     /**
@@ -614,12 +635,14 @@ public class CvProfileService {
      * What a profile written as {@code details} would look like, unsaved: its dossier's page at {@code page} (from 1) as a
      * PNG image, with how many pages it has, named or anonymized, drawn from the profile's facts.
      */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public dev.swirlit.indezy.pdf.PagePreview preview(Long userId, Long freelanceId, CvProfileDtos.Details details, DossierLayout layout, int page) {
         CvProfile draft = new CvProfile();
         write(draft, details);
-        return dossiers.preview(shape(dossiers.dossier(userId, freelanceId, layout), dossiers.missionIds(freelanceId),
-            career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(), dto(draft)), draft.getLanguage(), look(draft, userId, layout), page);
+        // Read in a short transaction; the page drawn after it (a second for a page with a photo), no connection held.
+        Drawing drawing = transactions.read(() -> new Drawing(shape(dossiers.dossier(userId, freelanceId, layout), dossiers.missionIds(freelanceId),
+            career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(), dto(draft)), draft.getLanguage(), look(draft, userId, layout)));
+        return dossiers.preview(drawing.dossier(), drawing.language(), drawing.look(), page);
     }
 
     private static String json(List<CvProfileDtos.Item> items) {
