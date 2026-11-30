@@ -75,14 +75,14 @@ public class InvoiceController {
     /** The year's revenue received against the micro-entreprise ceiling and the VAT franchise thresholds. */
     @Operation(summary = "The year's revenue received against the micro-entreprise ceiling and the VAT franchise thresholds")
     @GetMapping("/ceilings")
-    public RevenueCeilingService.Ceilings ceilings(@RequestParam(required = false) Integer year) {
+    public RevenueCeilingService.Ceilings ceilings(@RequestParam(required = false) @Min(2000) @Max(2100) Integer year) {
         return ceilings.ceilings(workspace(), year);
     }
 
     /** The URSSAF contributions on the year's revenue received, with each declaration's deadline for a micro-entreprise. */
     @Operation(summary = "The URSSAF contributions on the year's revenue received, and each declaration's deadline for a micro-entreprise")
     @GetMapping("/contributions")
-    public ContributionService.Estimate contributions(@RequestParam(required = false) Integer year) {
+    public ContributionService.Estimate contributions(@RequestParam(required = false) @Min(2000) @Max(2100) Integer year) {
         return contributions.estimate(workspace(), year);
     }
 

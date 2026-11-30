@@ -18,6 +18,8 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -391,7 +393,7 @@ public class NetworkPostController {
         "the newest first, 20 a page; nothing under two characters")
     @GetMapping("/search/posts")
     public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") int page,
-                                         @RequestParam(required = false) List<NetworkPostKind> kind, @RequestParam(required = false) Integer days,
+                                         @RequestParam(required = false) List<NetworkPostKind> kind, @RequestParam(required = false) @Min(1) @Max(3650) Integer days,
                                          @RequestParam(defaultValue = "false") boolean followed) {
         return feed.search(SecurityUtils.getCurrentUserId(), q, page, new NetworkFeedService.PostFilters(kind, days, followed));
     }

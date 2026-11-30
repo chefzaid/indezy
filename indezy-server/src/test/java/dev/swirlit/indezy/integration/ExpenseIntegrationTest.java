@@ -13,6 +13,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** A workspace's expenses and what they change in its net income by its status, over HTTP. */
 class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
 
+    /** A year no calendar reaches is refused as such, not as an error of the server reckoning its dates. */
+    @Test
+    void refusesAYearOutOfReach() {
+        for (String path : List.of("/expenses?year=2000000000", "/expenses/summary/2000000000", "/invoices/ceilings?year=2000000000",
+                "/invoices/contributions?year=-5", "/projects/export/csv/" + alice.freelanceId() + "?year=2000000000",
+                "/commute/kilometres/" + alice.freelanceId() + "/2000000000")) {
+            assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().value()).as(path).isEqualTo(400);
+        }
+        assertThat(call(alice, HttpMethod.GET, "/expenses?year=2026", null, String.class).getStatusCode().value()).isEqualTo(200);
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void recordsExpensesAndCountsThemAsTheStatusDoes() {

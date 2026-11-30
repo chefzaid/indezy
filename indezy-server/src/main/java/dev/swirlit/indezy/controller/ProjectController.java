@@ -1,10 +1,10 @@
 package dev.swirlit.indezy.controller;
 
-import dev.swirlit.indezy.dto.MissionEndRequest;
 import dev.swirlit.indezy.dto.ContractChecksRequest;
 import dev.swirlit.indezy.dto.DashboardStatsDto;
-import dev.swirlit.indezy.dto.NonSolicitationDto;
 import dev.swirlit.indezy.dto.KanbanBoardDto;
+import dev.swirlit.indezy.dto.MissionEndRequest;
+import dev.swirlit.indezy.dto.NonSolicitationDto;
 import dev.swirlit.indezy.dto.ProjectBulkUpdateRequest;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.model.enums.LostReason;
@@ -20,6 +20,8 @@ import dev.swirlit.indezy.service.ProjectService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -206,7 +208,7 @@ public class ProjectController {
     @Operation(summary = "Accountant CSV summary", description = "All projects, or those of one year")
     @GetMapping("/export/csv/{freelanceId}")
     public ResponseEntity<String> exportYearlySummary(@PathVariable Long freelanceId,
-                                                      @RequestParam(required = false) Integer year) {
+                                                      @RequestParam(required = false) @Min(2000) @Max(2100) Integer year) {
         accessGuard.requireFreelance(freelanceId);
         String filename = "indezy-summary-" + (year != null ? year : "all") + ".csv";
         return ResponseEntity.ok()

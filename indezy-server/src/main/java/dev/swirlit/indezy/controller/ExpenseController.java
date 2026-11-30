@@ -6,6 +6,8 @@ import dev.swirlit.indezy.service.ExpenseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,13 +35,13 @@ public class ExpenseController {
 
     @Operation(summary = "The workspace's expenses of a year, or all of them, the latest first")
     @GetMapping
-    public List<ExpenseDtos.Expense> list(@RequestParam(required = false) Integer year) {
+    public List<ExpenseDtos.Expense> list(@RequestParam(required = false) @Min(2000) @Max(2100) Integer year) {
         return expenses.list(workspace(), year);
     }
 
     @Operation(summary = "A year's totals and what they change in the net income under the workspace's status")
     @GetMapping("/summary/{year}")
-    public ExpenseDtos.Summary summary(@PathVariable int year) {
+    public ExpenseDtos.Summary summary(@PathVariable @Min(2000) @Max(2100) int year) {
         return expenses.summary(workspace(), year);
     }
 

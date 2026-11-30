@@ -11,6 +11,8 @@ import dev.swirlit.indezy.service.OpportunityMapService;
 import dev.swirlit.indezy.service.ProfessionalKilometresService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -58,7 +60,7 @@ public class CommuteController {
     @Operation(summary = "Export the year's professional kilometres",
             description = "Days on site of the validated activity reports times each mission's round trip by car, as CSV")
     @GetMapping("/kilometres/{freelanceId}/{year}")
-    public ResponseEntity<String> exportKilometres(@PathVariable Long freelanceId, @PathVariable int year,
+    public ResponseEntity<String> exportKilometres(@PathVariable Long freelanceId, @PathVariable @Min(2000) @Max(2100) int year,
                                                    @RequestParam(defaultValue = "FR") DocumentLanguage language) {
         accessGuard.requireFreelance(freelanceId);
         if (year < MIN_YEAR || year > MAX_YEAR) {

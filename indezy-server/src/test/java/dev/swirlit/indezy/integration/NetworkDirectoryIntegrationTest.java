@@ -58,7 +58,7 @@ class NetworkDirectoryIntegrationTest extends TwoAccountsIntegrationTest {
         for (String path : List.of("/network/search/members?q=" + words, "/network/search/posts?q=" + words, "/network/mentions?q=" + words,
                 "/network/conversations/search?q=" + words, "/network/communities?q=" + words, "/network/ideas?q=" + words,
                 "/network/events?q=" + words, "/network/members?city=" + words, "/network/members?skill=" + tag,
-                "/network/tags/suggest?q=" + tag, "/network/bookmarks?tag=" + tag)) {
+                "/network/tags/suggest?q=" + tag, "/network/bookmarks?tag=" + tag, "/network/search/posts?q=kafka&days=2000000000")) {
             assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.BAD_REQUEST);
         }
         assertThat(call(alice, HttpMethod.GET, "/network/search/members?q=" + "kafka+".repeat(16), null, String.class).getStatusCode())
