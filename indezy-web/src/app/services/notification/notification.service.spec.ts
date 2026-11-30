@@ -47,6 +47,12 @@ describe('NotificationService', () => {
       jasmine.clock().tick(5001);
       service.error('errors.loadingClient');
       expect(snackBar.open).toHaveBeenCalledTimes(2);
+
+      // Released (the member signs in again), the next error shows at once.
+      service.sessionEnded();
+      service.release();
+      service.errorText('Invalid email or password');
+      expect(snackBar.open).toHaveBeenCalledTimes(4);
     } finally {
       jasmine.clock().uninstall();
     }

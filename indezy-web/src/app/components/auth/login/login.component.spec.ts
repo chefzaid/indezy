@@ -18,7 +18,7 @@ describe('LoginComponent', () => {
   /** Creates the page as opened from `/login`, optionally with the `returnUrl` a guard added. */
   function create(returnUrl?: string, params: Record<string, string> = {}): LoginComponent {
     auth = jasmine.createSpyObj('AuthService', ['login', 'isAuthenticated', 'startSsoLogin', 'restoreSso', 'resendVerification']);
-    notification = jasmine.createSpyObj('NotificationService', ['success', 'info', 'errorText', 'error']);
+    notification = jasmine.createSpyObj('NotificationService', ['success', 'info', 'errorText', 'error', 'release']);
     TestBed.configureTestingModule({
       imports: [LoginComponent, TranslateModule.forRoot()],
       providers: [
@@ -112,6 +112,8 @@ describe('LoginComponent', () => {
       return notification.errorText.calls.mostRecent().args[0];
     };
     expect(messageFor(401)).toBe('auth.invalidCredentials');
+    // Signing in right after a session ended: its hold on errors ends, the refusal shows.
+    expect(notification.release).toHaveBeenCalled();
     expect(messageFor(429)).toBe('auth.tooManyAttempts');
     expect(messageFor(0)).toBe('auth.serverUnavailable');
     expect(messageFor(500)).toBe('auth.loginError');
@@ -199,7 +201,7 @@ describe('LoginComponent template', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: jasmine.createSpyObj('AuthService', ['login', 'isAuthenticated']) },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'info', 'errorText']) }
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'info', 'errorText', 'release']) }
       ]
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);

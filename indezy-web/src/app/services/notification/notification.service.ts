@@ -45,6 +45,11 @@ export class NotificationService {
     this.open('errors.sessionExpired', SESSION_ENDED_QUIET_MS, 'error-snackbar');
   }
 
+  /** Ends the hold after a session ended at once: what the member does next (signing in again) is told again. */
+  release(): void {
+    this.quietUntil = 0;
+  }
+
   info(messageKey: string, duration: number = DEFAULT_DURATION, params?: Record<string, unknown>): void {
     this.open(messageKey, duration, 'info-snackbar', params);
   }

@@ -113,6 +113,8 @@ export class LoginComponent implements OnInit {
 
   onSubmit(restore = false): void {
     if (this.loginForm.valid) {
+      // Signing in again right after a session ended: a refused password is told, not held back with the old page's errors.
+      this.notificationService.release();
       this.isLoading = true;
       const { totpCode, ...credentials } = this.loginForm.value;
       // An address pasted with a stray space signs in as typed without it.
