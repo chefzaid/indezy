@@ -22,24 +22,24 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'contacts.firstName' | translate }}</mat-label>
-                  <input aria-label="{{ 'contacts.firstName' | translate }}" matInput formControlName="firstName" maxlength="255">
+                  <input aria-label="{{ 'contacts.firstName' | translate }}" matInput formControlName="firstName" maxlength="255" autocomplete="off">
                   <mat-error>{{ getFieldError('firstName') }}</mat-error>
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'common.name' | translate }}</mat-label>
-                  <input aria-label="{{ 'common.name' | translate }}" matInput formControlName="lastName" maxlength="255">
+                  <input aria-label="{{ 'common.name' | translate }}" matInput formControlName="lastName" maxlength="255" autocomplete="off">
                   <mat-error>{{ getFieldError('lastName') }}</mat-error>
                 </mat-form-field>
               </div>
               <div class="form-row">
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'common.email' | translate }}</mat-label>
-                  <input aria-label="{{ 'common.email' | translate }}" matInput type="email" formControlName="email">
+                  <input aria-label="{{ 'common.email' | translate }}" matInput type="email" formControlName="email" autocomplete="off">
                   <mat-error>{{ getFieldError('email') }}</mat-error>
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'contacts.phone' | translate }}</mat-label>
-                  <input aria-label="{{ 'contacts.phone' | translate }}" matInput type="tel" formControlName="phone" maxlength="255">
+                  <input aria-label="{{ 'contacts.phone' | translate }}" matInput type="tel" formControlName="phone" maxlength="255" autocomplete="off">
                   <mat-error>{{ getFieldError('phone') }}</mat-error>
                 </mat-form-field>
               </div>

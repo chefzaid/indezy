@@ -43,7 +43,7 @@
                 <mat-label>{{ 'clients.city' | translate }}</mat-label>
                 <input matInput formControlName="city"
                   [attr.aria-label]="'clients.city' | translate"
-                  [placeholder]="'clients.form.cityPlaceholder' | translate" maxlength="255">
+                  [placeholder]="'clients.form.cityPlaceholder' | translate" maxlength="255" autocomplete="off">
                 <mat-error>{{ getFieldError('city') }}</mat-error>
               </mat-form-field>
             </div>
@@ -52,7 +52,7 @@
                 <mat-label>{{ 'clients.form.address' | translate }}</mat-label>
                 <textarea matInput formControlName="address" rows="2"
                   [attr.aria-label]="'clients.form.address' | translate"
-                  [placeholder]="'clients.form.addressPlaceholder' | translate" maxlength="255"></textarea>
+                  [placeholder]="'clients.form.addressPlaceholder' | translate" maxlength="255" autocomplete="off"></textarea>
               </mat-form-field>
             </div>
             <div class="form-row">

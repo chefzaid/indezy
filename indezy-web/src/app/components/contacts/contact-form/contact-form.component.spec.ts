@@ -153,6 +153,13 @@ describe('ContactFormComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('errors.loadingClients');
     });
 
+    it('keeps the browser from filling in the member\'s own name, email or phone for the contact', () => {
+      const fixture = create();
+      const fields = ['firstName', 'lastName', 'email', 'phone'].map(name =>
+        (fixture.nativeElement as HTMLElement).querySelector(`input[formcontrolname="${name}"]`)?.getAttribute('autocomplete'));
+      expect(fields).toEqual(['off', 'off', 'off', 'off']);
+    });
+
     it('cancels back to the contact list', () => {
       const fixture = create();
 

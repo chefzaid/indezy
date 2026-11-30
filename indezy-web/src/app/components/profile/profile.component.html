@@ -39,7 +39,7 @@
                 <form #passwordFormDirective="ngForm" [formGroup]="passwordForm" (ngSubmit)="onChangePassword()">
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.currentPassword' | translate }}</mat-label>
-                    <input aria-label="{{ 'profile.currentPassword' | translate }}" matInput formControlName="currentPassword" type="password" required>
+                    <input aria-label="{{ 'profile.currentPassword' | translate }}" matInput formControlName="currentPassword" type="password" required autocomplete="current-password">
                     @if (passwordForm.get('currentPassword')?.hasError('required')) {
                       <mat-error>
                         {{ 'profile.errors.currentPasswordRequired' | translate }}
@@ -53,7 +53,7 @@
                   </mat-form-field>
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.newPassword' | translate }}</mat-label>
-                    <input aria-label="{{ 'profile.newPassword' | translate }}" matInput formControlName="newPassword" type="password" required>
+                    <input aria-label="{{ 'profile.newPassword' | translate }}" matInput formControlName="newPassword" type="password" required autocomplete="new-password">
                     @if (passwordForm.get('newPassword')?.hasError('required')) {
                       <mat-error>
                         {{ 'profile.errors.newPasswordRequired' | translate }}
@@ -72,7 +72,7 @@
                   </mat-form-field>
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.confirmPassword' | translate }}</mat-label>
-                    <input aria-label="{{ 'profile.confirmPassword' | translate }}" matInput formControlName="confirmPassword" type="password" required>
+                    <input aria-label="{{ 'profile.confirmPassword' | translate }}" matInput formControlName="confirmPassword" type="password" required autocomplete="new-password">
                     @if (passwordForm.get('confirmPassword')?.hasError('required')) {
                       <mat-error>
                         {{ 'profile.errors.confirmRequired' | translate }}

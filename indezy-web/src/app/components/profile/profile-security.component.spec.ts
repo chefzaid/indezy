@@ -115,6 +115,13 @@ describe('ProfileComponent security', () => {
       expect(button('profile.changePassword').disabled).toBeFalse();
     });
 
+    it('tells password managers which password is the current one and which the new one', async () => {
+      await create();
+      const hints = ['currentPassword', 'newPassword', 'confirmPassword'].map(name =>
+        element().querySelector(`input[formcontrolname="${name}"]`)?.getAttribute('autocomplete'));
+      expect(hints).toEqual(['current-password', 'new-password', 'new-password']);
+    });
+
     it('keeps an empty confirmation required while it differs from the new password', async () => {
       await create();
       fillPassword('old-secret', 'new-secret-1', '');
