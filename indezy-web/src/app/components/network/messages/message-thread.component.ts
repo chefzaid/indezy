@@ -293,7 +293,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         }
         this.replyTo = null;
         this.editing = null;
-        this.messages = editing ? this.messages.map(item => item.id === message.id ? message : item) : [...this.messages, message];
+        this.messages = withMessage(this.messages, message);
         if (!editing) {
           this.scrollDown = true;
           this.changed.emit({ ...this.conversation!, last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
@@ -378,7 +378,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.sending = false;
         this.draft.reset('');
         this.replyTo = null;
-        this.messages = [...this.messages, message];
+        this.messages = withMessage(this.messages, message);
         this.scrollDown = true;
         this.changes.markForCheck();
       },
@@ -536,4 +536,13 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     const element = this.scroller?.nativeElement;
     return !element || element.scrollHeight - element.scrollTop - element.clientHeight < 120;
   }
+}
+
+/**
+ * The messages with one just sent or changed: in its place when shown already (the thread, read again by an event or the
+ * poll, may bring it before the answer to sending it), at the end otherwise.
+ */
+export function withMessage<T extends { id: number }>(messages: T[], message: T): T[] {
+  return messages.some(item => item.id === message.id) ? messages.map(item => item.id === message.id ? message : item)
+    : [...messages, message];
 }

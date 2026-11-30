@@ -11,7 +11,7 @@ import { NetworkNoticesService } from '../../../services/network/network-notices
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MessageDraftsService } from '../../../services/network/message-drafts.service';
-import { MessageThreadComponent, THREAD_REFRESH_MS, TYPING_EVERY_MS, TYPING_SHOWN_MS } from './message-thread.component';
+import { MessageThreadComponent, THREAD_REFRESH_MS, TYPING_EVERY_MS, TYPING_SHOWN_MS, withMessage } from './message-thread.component';
 import { NetworkEvent, NetworkStreamService } from '../../../services/network/network-stream.service';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 import { GroupDialogComponent } from './group-dialog.component';
@@ -71,6 +71,13 @@ describe('MessageThreadComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement;
   }
+
+  it('shows a message sent once, though the thread read again brought it before the answer to sending it', () => {
+    const one = { id: 1, text: 'Bonjour' };
+    const sent = { id: 2, text: 'Ça va ?' };
+    expect(withMessage([one], sent)).toEqual([one, sent]);
+    expect(withMessage([one, sent], { ...sent, text: 'Ça va ? (modifié)' })).toEqual([one, { id: 2, text: 'Ça va ? (modifié)' }]);
+  });
 
   it('shows the messages by day, the reader\'s on the right, reads them, and loads earlier ones', fakeAsync(() => {
     const element = create();
