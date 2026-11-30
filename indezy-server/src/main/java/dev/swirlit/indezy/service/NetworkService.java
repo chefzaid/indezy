@@ -276,7 +276,7 @@ public class NetworkService {
 
         @Override
         public List<Project> won(Freelance freelance) {
-            return projects.findByFreelanceId(freelance.getId()).stream().filter(project -> project.getStatus() == ProjectStatus.WON).toList();
+            return projects.findByFreelanceIdAndStatus(freelance.getId(), ProjectStatus.WON);
         }
     };
 

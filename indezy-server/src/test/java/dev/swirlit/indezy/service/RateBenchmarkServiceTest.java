@@ -98,12 +98,12 @@ class RateBenchmarkServiceTest {
         won.setDailyRate(650);
         won.setStartDate(LocalDate.of(2026, 3, 1));
         won.setTechStack("Java, Kafka");
-        when(projects.findByFreelanceId(anyLong())).thenReturn(List.of(won));
+        when(projects.findByFreelanceIdAndStatus(anyLong(), org.mockito.ArgumentMatchers.eq(ProjectStatus.WON))).thenReturn(List.of(won));
 
         assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsExactlyInAnyOrder(1L, 1L, 2L, 2L);
         // Bob stops sharing: out at once, though the missions are not read again.
         when(users.sharingRates()).thenReturn(List.of(1L));
         assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsOnly(1L);
-        verify(projects, times(2)).findByFreelanceId(anyLong());
+        verify(projects, times(2)).findByFreelanceIdAndStatus(anyLong(), org.mockito.ArgumentMatchers.eq(ProjectStatus.WON));
     }
 }

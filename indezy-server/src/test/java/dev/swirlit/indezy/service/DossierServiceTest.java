@@ -69,7 +69,7 @@ class DossierServiceTest {
         when(career.experiences(5L)).thenReturn(List.of(new CareerDtos.Experience(1L, "Banque Exemple", "Développeuse Java",
             LocalDate.of(2015, 9, 1), LocalDate.of(2019, 6, 30), "Paie.", "Java 8", false)));
         when(career.educations(5L)).thenReturn(List.of(new CareerDtos.Education(2L, "INSA Lyon", "Ingénieure", 2010, 2015, false)));
-        when(projects.findByFreelanceId(5L)).thenReturn(List.of(
+        when(projects.findByFreelanceIdAndStatus(5L, ProjectStatus.WON)).thenReturn(List.of(
             project("Audit", ProjectStatus.WON, LocalDate.of(2024, 1, 8), "Banque"),
             project("Contact", ProjectStatus.CONTACT, LocalDate.of(2026, 1, 1), "Autre"),
             project("Lead", ProjectStatus.WON, LocalDate.of(2025, 3, 1), "Assurances"),

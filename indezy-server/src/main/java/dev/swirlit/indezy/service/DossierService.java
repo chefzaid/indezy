@@ -86,7 +86,7 @@ public class DossierService {
     }
 
     private List<Project> won(Long freelanceId) {
-        return projects.findByFreelanceId(freelanceId).stream()
+        return projects.findByFreelanceIdAndStatus(freelanceId, ProjectStatus.WON).stream()
             .filter(project -> project.getStatus() == ProjectStatus.WON)
             .sorted(Comparator.comparing(Project::getStartDate, Comparator.nullsLast(Comparator.reverseOrder())))
             .toList();

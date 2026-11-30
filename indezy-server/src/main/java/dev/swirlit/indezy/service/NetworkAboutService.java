@@ -66,7 +66,7 @@ public class NetworkAboutService {
 
     private List<NetworkDtos.PastMission> missions(Long userId) {
         return users.findById(userId).flatMap(user -> freelances.findByEmail(user.getEmail()))
-            .map(freelance -> projects.findByFreelanceId(freelance.getId())).orElse(List.of()).stream()
+            .map(freelance -> projects.findByFreelanceIdAndStatus(freelance.getId(), ProjectStatus.WON)).orElse(List.of()).stream()
             .filter(project -> project.getStatus() == ProjectStatus.WON && project.getStartDate() != null)
             .sorted(Comparator.comparing(Project::getStartDate).reversed())
             .limit(MISSIONS_SHOWN)

@@ -127,7 +127,7 @@ public class RateBenchmarkService {
                 continue;
             }
             Map<String, Point> latest = new LinkedHashMap<>();
-            for (Project project : projects.findByFreelanceId(freelance.get().getId())) {
+            for (Project project : projects.findByFreelanceIdAndStatus(freelance.get().getId(), ProjectStatus.WON)) {
                 LocalDate on = project.getStartDate() != null ? project.getStartDate() :
                     project.getCreatedAt() == null ? null : project.getCreatedAt().toLocalDate();
                 if (project.getStatus() != ProjectStatus.WON || project.getDailyRate() == null || project.getDailyRate() <= 0 ||
