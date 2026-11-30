@@ -379,6 +379,14 @@ cannot, each doing nothing once the schema is current, in this order:
 `OfferSearchIndex` builds the trigram index, and `JobBoardSourcesBackfill` gives workspaces that lack them the job
 boards as sources once the server is ready. The constraint, index and column runners act on PostgreSQL only.
 
+PostgreSQL indexes no foreign key by itself, so the entities declare an index (`@Index`) on every column a record is
+read by: its workspace, its account, its opportunity, its client or contact, any record it belongs to or names, and the
+owner of a list kept beside it (a report's days, a member's skills). `EntityIndexesTest` fails on a new one left
+without, listing the few read only after another indexed column. `update` creates a newly declared index at the next
+start with a plain `CREATE INDEX`, which blocks writes to its table while it builds: seconds for a workspace's tables;
+for the large tables (the offers), build it beforehand with `CREATE INDEX CONCURRENTLY` under the same name, which
+`update` then leaves alone.
+
 Before data becomes more valuable: introduce Flyway or Liquibase, baseline the current schema, stop using
 `ddl-auto: update` in deployed environments, validate migrations in CI, and document rollback and restore in
 [Operations](./operations.md).
