@@ -675,7 +675,7 @@ GitLab job credentials.
 
 ### Runtime dependency maintenance
 
-Spring Boot 4.1.2 supplies patched Jackson, Log4j, PostgreSQL JDBC and Tomcat
+Spring Boot 4.1.3 supplies patched Jackson, Log4j, PostgreSQL JDBC and Tomcat
 dependencies, without overrides; its Tomcat 11.0.27 includes the fixes for
 CVE-2026-65182, CVE-2026-65905 and CVE-2026-68525.
 The web runtime uses digest-pinned NGINX 1.30.6 on Alpine, and both
