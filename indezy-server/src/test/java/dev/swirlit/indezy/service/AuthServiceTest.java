@@ -17,7 +17,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -65,6 +67,9 @@ class AuthServiceTest {
 
     @Mock
     private AccountEmailService accountEmails;
+
+    @Spy
+    private Transactions transactions = Transactions.inline();
 
     @InjectMocks
     private AuthService authService;
@@ -203,6 +208,26 @@ class AuthServiceTest {
         assertThat(response.getUser().getLastName()).isEqualTo("Doe");
 
         verify(userRepository).save(any(User.class));
+    }
+
+    @Test
+    void register_ShouldSendTheConfirmationLinkOnceTheAccountIsSaved_WhenTheAddressMustBeConfirmed() {
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("password123")).thenReturn("hashedPassword");
+        when(userRepository.save(any(User.class))).thenReturn(testUser);
+        when(accountEmails.verificationRequired()).thenReturn(true);
+        AccountEmailService.Pending link = new AccountEmailService.Pending(null, 1L);
+        when(accountEmails.requireVerification(testUser)).thenReturn(link);
+
+        LoginResponse response = authService.register(registerRequest);
+
+        assertThat(response.getToken()).isNull();
+        // Hashed before the transaction, the link sent after it.
+        InOrder order = inOrder(passwordEncoder, transactions, accountEmails);
+        order.verify(passwordEncoder).encode("password123");
+        order.verify(transactions).write(any());
+        order.verify(accountEmails).deliver(link);
+        verify(sessions, never()).open(any(), any());
     }
 
     @Test

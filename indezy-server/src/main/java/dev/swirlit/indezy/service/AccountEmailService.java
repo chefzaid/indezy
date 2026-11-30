@@ -15,8 +15,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -69,23 +67,13 @@ public class AccountEmailService {
     }
 
     /**
-     * Marks a new account unverified and sends it the link confirming its address: once the registration is committed, so
-     * an account that could not be saved is sent no link.
+     * Marks a new account unverified and answers the link confirming its address, for {@link #deliver} to send once the
+     * registration is committed: an account that could not be saved is sent no link, and no connection waits on the send.
      */
     @Transactional
-    public void requireVerification(User user) {
+    public Pending requireVerification(User user) {
         user.setEmailVerified(false);
-        Pending pending = verification(user);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    deliver(pending);
-                }
-            });
-        } else {
-            deliver(pending);
-        }
+        return verification(user);
     }
 
     /**
@@ -155,7 +143,8 @@ public class AccountEmailService {
     }
 
     /** An account email to send, once what its link opens is saved. */
-    private record Pending(Email email, Long userId) {
+    /** An account email ready to go, once what it says is saved. */
+    public record Pending(Email email, Long userId) {
     }
 
     private Pending verification(User user) {
@@ -169,7 +158,8 @@ public class AccountEmailService {
         return new Pending(email, user.getId());
     }
 
-    private void deliver(Pending pending) {
+    /** Sends an account email; a failure is logged, the account kept. */
+    public void deliver(Pending pending) {
         if (!mailer.configured()) {
             log.warn("No Resend key: the account email of account {} was not sent", pending.userId());
             return;

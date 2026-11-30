@@ -24,6 +24,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import dev.swirlit.indezy.exception.EmailUnverifiedException;
 
@@ -46,6 +47,7 @@ public class AuthService {
     private final JobBoardSources jobBoardSources;
     private final AccountDeletionService deletion;
     private final AccountEmailService accountEmails;
+    private final Transactions transactions;
 
     public LoginResponse login(LoginRequest request) {
         log.debug("Attempting login");
@@ -90,34 +92,41 @@ public class AuthService {
         }
     }
 
-    /** Opens an account and its workspace; registering twice at once, the second is told the account exists. */
+    /**
+     * Opens an account and its workspace; registering twice at once, the second is told the account exists. The password
+     * is hashed before, and the confirmation link sent after, the transaction saving them: no connection is held meanwhile.
+     */
     @RetriedOnRace
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse register(RegisterRequest request) {
         log.debug("Attempting registration");
-        
-        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            throw new AccountAlreadyExistsException("User with this email already exists");
+        record Registered(User user, Long freelanceId, AccountEmailService.Pending link, String token) {
         }
-
-        User user = new User();
-        user.setFirstName(request.getFirstName());
-        user.setLastName(request.getLastName());
-        user.setEmail(request.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.applyNewAccountDefaults();
-
-        user = userRepository.save(user);
-
-        Freelance freelance = ensureFreelanceProfile(user);
-        // In production the address is confirmed first: the link signs in, nothing opens before.
-        if (accountEmails.verificationRequired()) {
-            accountEmails.requireVerification(user);
+        String passwordHash = passwordEncoder.encode(request.getPassword());
+        Registered registered = transactions.write(() -> {
+            if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+                throw new AccountAlreadyExistsException("User with this email already exists");
+            }
+            User user = new User();
+            user.setFirstName(request.getFirstName());
+            user.setLastName(request.getLastName());
+            user.setEmail(request.getEmail());
+            user.setPasswordHash(passwordHash);
+            user.applyNewAccountDefaults();
+            user = userRepository.save(user);
+            Freelance freelance = ensureFreelanceProfile(user);
+            // In production the address is confirmed first: the link signs in, nothing opens before.
+            if (accountEmails.verificationRequired()) {
+                return new Registered(user, freelance.getId(), accountEmails.requireVerification(user), null);
+            }
+            return new Registered(user, freelance.getId(), null, sessions.open(user, SignInMethod.REGISTRATION));
+        });
+        if (registered.link() != null) {
+            accountEmails.deliver(registered.link());
             return AccountEmailService.awaitingVerification();
         }
-        String token = sessions.open(user, SignInMethod.REGISTRATION);
-        
-        log.debug("Registration successful for user ID: {}", user.getId());
-        return toLoginResponse(user, freelance.getId(), token);
+        log.debug("Registration successful for user ID: {}", registered.user().getId());
+        return toLoginResponse(registered.user(), registered.freelanceId(), registered.token());
     }
 
     /** Signs in through the email confirmation link. */
