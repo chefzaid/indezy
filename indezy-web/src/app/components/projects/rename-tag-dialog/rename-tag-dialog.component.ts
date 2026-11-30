@@ -11,6 +11,9 @@ export interface RenameTagDialogData {
   tags: string[];
 }
 
+/** The longest skill name, as the server takes it. */
+export const RENAME_TAG_MAX = 60;
+
 export interface RenameTagResult {
   from: string;
   to: string;
@@ -30,6 +33,17 @@ export interface RenameTagResult {
 export class RenameTagDialogComponent {
   from = '';
   to = '';
+  readonly max = RENAME_TAG_MAX;
+
+  /** Whether the new name is two skills: a comma separates them. */
+  get twoSkills(): boolean {
+    return this.to.includes(',');
+  }
+
+  /** Whether the new name can be given: one skill, not blank. */
+  get valid(): boolean {
+    return !!this.from && !!this.to.trim() && !this.twoSkills && this.to.trim().length <= RENAME_TAG_MAX;
+  }
 
   constructor(
     private readonly dialogRef: MatDialogRef<RenameTagDialogComponent, RenameTagResult>,
@@ -39,7 +53,7 @@ export class RenameTagDialogComponent {
   }
 
   onConfirm(): void {
-    if (this.from && this.to.trim()) {
+    if (this.valid) {
       this.dialogRef.close({ from: this.from, to: this.to.trim() });
     }
   }

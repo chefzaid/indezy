@@ -12,13 +12,16 @@
   </mat-form-field>
   <mat-form-field appearance="outline" class="full-width">
     <mat-label>{{ 'projects.skills.renameTo' | translate }}</mat-label>
-    <input aria-label="{{ 'projects.skills.renameTo' | translate }}" matInput [(ngModel)]="to">
+    <input aria-label="{{ 'projects.skills.renameTo' | translate }}" matInput [(ngModel)]="to" [maxlength]="max">
+    @if (twoSkills) {
+      <mat-hint class="rename-error" data-rename-two-skills>{{ 'projects.skills.renameOneSkill' | translate }}</mat-hint>
+    }
   </mat-form-field>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
   <button mat-button (click)="onCancel()">{{ 'common.cancel' | translate }}</button>
-  <button mat-flat-button color="primary" [disabled]="!from || !to.trim()" (click)="onConfirm()">
+  <button mat-flat-button color="primary" [disabled]="!valid" (click)="onConfirm()">
     {{ 'projects.skills.renameAction' | translate }}
   </button>
 </mat-dialog-actions>

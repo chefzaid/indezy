@@ -338,6 +338,11 @@ describe('ProjectDetailComponent', () => {
       component.openRenameTag();
 
       expect(notifications.error).toHaveBeenCalledWith('projects.skills.renameError');
+
+      // Refused: the new name too long for a project's skills.
+      projectService.renameTag.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+      component.openRenameTag();
+      expect(notifications.error).toHaveBeenCalledWith('projects.skills.renameRefused');
     });
 
     it('offers nothing to rename without tags or a signed-in user', () => {

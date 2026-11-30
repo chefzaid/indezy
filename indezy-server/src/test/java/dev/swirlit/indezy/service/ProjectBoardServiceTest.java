@@ -283,6 +283,30 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
     }
 
     @Test
+    void renameTag_ShouldRefuseANameOfTwoSkillsOrTooLong() {
+        assertThatThrownBy(() -> projectService.renameTag(1L, "Java", "Java, Spring")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> projectService.renameTag(1L, "Java", "J".repeat(ProjectService.TAG_MAX + 1)))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(projectRepository, never()).findByFreelanceId(anyLong());
+    }
+
+    @Test
+    void renameTag_ShouldChangeNothingWhenAnOpportunitysSkillsWouldGrowTooLong() {
+        Project fits = new Project();
+        fits.setTechStack("Vue, Java");
+        Project full = new Project();
+        // 250 characters of skills: "Vue" renamed to a long name would pass the column's 255.
+        full.setTechStack("Vue, " + "K".repeat(245));
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(fits, full));
+
+        assertThatThrownBy(() -> projectService.renameTag(1L, "Vue", "Vue.js avec Nuxt et Pinia"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(fits.getTechStack()).isEqualTo("Vue, Java");
+        verify(projectRepository, never()).save(any());
+    }
+
+    @Test
     void renameTag_ShouldRejectBlankTagNames() {
         assertThatThrownBy(() -> projectService.renameTag(1L, "  ", "Angular"))
                 .isInstanceOf(IllegalArgumentException.class);

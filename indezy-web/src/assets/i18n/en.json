@@ -633,7 +633,9 @@
       "renameAction": "Rename",
       "renameTooltip": "Rename a tag across all projects",
       "renameSuccess": "Tag renamed on {{count}} project(s)",
-      "renameError": "Failed to rename the tag"
+      "renameError": "Failed to rename the tag",
+      "renameOneSkill": "One skill only: a comma would make two.",
+      "renameRefused": "The tag could not be renamed: the new name is too long for one of the projects' skills."
     },
     "reversion": {
       "title": "Reversion Rate",

@@ -5,6 +5,7 @@ import { ReferralCardComponent } from '../referral-card/referral-card.component'
 import { ProjectLinkComponent } from '../../../shared/components/project-link/project-link.component';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, LOCALE_ID, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
 import { CommonModule, formatDate } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -186,7 +187,8 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
               this.notificationService.success('projects.skills.renameSuccess', 3000, { count });
               this.loadProject();
             },
-            error: () => this.notificationService.error('projects.skills.renameError')
+            error: (error: HttpErrorResponse) =>
+              this.notificationService.error(error.status === 400 ? 'projects.skills.renameRefused' : 'projects.skills.renameError')
           });
       });
   }

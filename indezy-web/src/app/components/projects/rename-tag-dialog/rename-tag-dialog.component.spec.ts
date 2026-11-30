@@ -57,6 +57,17 @@ describe('RenameTagDialogComponent', () => {
     expect(dialogRef.close).toHaveBeenCalledWith({ from: 'Kafka', to: 'Apache Kafka' });
   });
 
+  it('renames to one skill only, a comma making two, and caps the name\'s length', async () => {
+    const fixture = create();
+    await typeNewName(fixture, 'Java, Spring');
+
+    expect(buttons(fixture).rename.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('[data-rename-two-skills]')).not.toBeNull();
+    fixture.componentInstance.onConfirm();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('input').getAttribute('maxlength')).toBe('60');
+  });
+
   it('renames nothing to a blank name', async () => {
     const fixture = create();
     await typeNewName(fixture, '   ');

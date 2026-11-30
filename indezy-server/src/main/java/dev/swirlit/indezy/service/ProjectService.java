@@ -104,10 +104,15 @@ public class ProjectService {
             .toList();
     }
 
+    /** The longest skill name a rename gives, as the profile's skills take. */
+    public static final int TAG_MAX = 60;
+
     /**
      * Renames a skill/tech-stack tag across every project of a freelance. Matching is
      * case-insensitive; duplicates produced by the rename are collapsed. Returns the number
-     * of projects that were changed.
+     * of projects that were changed. A new name with a comma (it would be two skills), longer
+     * than {@value #TAG_MAX} characters, or leaving an opportunity's skills too long to keep, is
+     * refused before anything changes.
      */
     @org.springframework.transaction.annotation.Transactional
     public int renameTag(Long freelanceId, String from, String to) {
@@ -116,17 +121,26 @@ public class ProjectService {
         if (fromTag.isEmpty() || toTag.isEmpty()) {
             throw new IllegalArgumentException("Both the current and new tag names are required");
         }
+        if (toTag.contains(",") || toTag.length() > TAG_MAX) {
+            throw new IllegalArgumentException("The new name must be one skill of at most " + TAG_MAX + " characters, without a comma");
+        }
 
-        int updated = 0;
+        List<Map.Entry<Project, String>> changes = new ArrayList<>();
         for (Project project : projectRepository.findByFreelanceId(freelanceId)) {
             String renamed = renameTechStack(project.getTechStack(), fromTag, toTag);
             if (renamed != null) {
-                project.setTechStack(renamed);
-                projectRepository.save(project);
-                updated++;
+                if (renamed.length() > Project.TECH_STACK_MAX) {
+                    throw new IllegalArgumentException(String.format("Renamed, the skills of an opportunity would be longer than %d characters",
+                        Project.TECH_STACK_MAX));
+                }
+                changes.add(Map.entry(project, renamed));
             }
         }
-        return updated;
+        changes.forEach(change -> {
+            change.getKey().setTechStack(change.getValue());
+            projectRepository.save(change.getKey());
+        });
+        return changes.size();
     }
 
     private String renameTechStack(String techStack, String fromTag, String toTag) {

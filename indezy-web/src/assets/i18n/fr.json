@@ -633,7 +633,9 @@
       "renameAction": "Renommer",
       "renameTooltip": "Renommer un tag sur tous les projets",
       "renameSuccess": "Tag renommé sur {{count}} projet(s)",
-      "renameError": "Échec du renommage du tag"
+      "renameError": "Échec du renommage du tag",
+      "renameOneSkill": "Une seule compétence : une virgule en ferait deux.",
+      "renameRefused": "Le tag n'a pas pu être renommé : le nouveau nom est trop long pour les compétences d'un des projets."
     },
     "reversion": {
       "title": "Taux de réversion",
