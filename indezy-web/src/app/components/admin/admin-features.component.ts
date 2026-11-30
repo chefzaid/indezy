@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@
 import { MatCardModule } from '@angular/material/card';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, switchMap, takeUntil } from 'rxjs';
+import { Subject, finalize, switchMap, takeUntil } from 'rxjs';
 
-import { FeatureState } from '../../models';
+import { FeatureFlag, FeatureState } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
 import { CapabilitiesService } from '../../services/admin/capabilities.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -24,6 +24,8 @@ export class AdminFeaturesComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
 
   features: FeatureState[] = [];
+  /** The features whose change is being saved: their switch waits for the answer, two changes never crossing. */
+  readonly saving = new Set<FeatureFlag>();
 
   ngOnInit(): void {
     this.admin.features().pipe(takeUntil(this.destroy$)).subscribe({
@@ -39,11 +41,13 @@ export class AdminFeaturesComponent implements OnInit, OnDestroy {
 
   /** Saves the new state, then reads this account's capabilities again so its menu follows. */
   changed(feature: FeatureState, change: MatSlideToggleChange): void {
+    this.saving.add(feature.flag);
     this.admin.setFeature(feature.flag, change.checked).pipe(
       switchMap(features => {
         this.features = features;
         return this.capabilities.refresh();
       }),
+      finalize(() => this.saving.delete(feature.flag)),
       takeUntil(this.destroy$)
     ).subscribe({
       next: () => this.notifications.success(change.checked ? 'admin.featureOn' : 'admin.featureOff'),

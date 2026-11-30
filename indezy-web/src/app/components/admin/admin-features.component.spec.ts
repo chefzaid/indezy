@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSlideToggle, MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { FeatureState } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
@@ -74,6 +74,32 @@ describe('AdminFeaturesComponent', () => {
     component.changed({ flag: 'DATA_IMPORT', enabled: false }, change(true));
 
     expect(notifications.success).toHaveBeenCalledWith('admin.featureOn');
+  });
+
+  it('holds the switch while its change is saved, so a second click does not cross the first', () => {
+    const fixture = create();
+    const answer = new Subject<FeatureState[]>();
+    admin.setFeature.and.returnValue(answer);
+    const toggle = (flag: string) => fixture.nativeElement.querySelector(`[data-feature="${flag}"] button[role="switch"]`) as HTMLButtonElement;
+
+    fixture.componentInstance.changed(states[0], change(false));
+    fixture.detectChanges();
+
+    expect(toggle('OFFER_FEED').disabled).toBeTrue();
+    expect(toggle('DATA_IMPORT').disabled).toBeFalse();
+    answer.next(states);
+    answer.complete();
+    fixture.detectChanges();
+    expect(toggle('OFFER_FEED').disabled).toBeFalse();
+  });
+
+  it('frees the switch when the change fails', () => {
+    const component = create().componentInstance;
+    admin.setFeature.and.returnValue(throwError(() => new Error('500')));
+
+    component.changed(states[0], change(false));
+
+    expect(component.saving.size).toBe(0);
   });
 
   it('puts the switch back when the change cannot be saved', () => {
