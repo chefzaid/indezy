@@ -77,6 +77,8 @@ describe('GlobalSearchDialogComponent', () => {
     expect(Array.from(element().querySelectorAll('mark')).map(mark => mark.textContent)).toEqual(['Kafka', 'Kafka', 'Kafka']);
     expect(element().querySelector('[role="option"].active')!.id).toBe('global-search-option-0');
     expect(element().querySelector('.search-input')!.getAttribute('aria-activedescendant')).toBe('global-search-option-0');
+    // Told without leaving the field.
+    expect(element().querySelector('[role="status"]')!.textContent).toContain('globalSearch.found');
   }));
 
   it('moves through the hits with the arrow keys, round, and opens one with Enter', fakeAsync(() => {

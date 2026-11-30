@@ -10,6 +10,16 @@
   <mat-progress-bar [attr.aria-label]="'common.loading' | translate" mode="indeterminate"></mat-progress-bar>
 }
 <div mat-dialog-content class="search-results">
+  <!-- Told as the results come, without leaving the field: how many, nothing, or the failure. -->
+  <div class="cdk-visually-hidden" role="status">
+    @if (failed) {
+      {{ 'globalSearch.error' | translate }}
+    } @else if (empty) {
+      {{ 'globalSearch.empty' | translate:{ query: query.value.trim() } }}
+    } @else if (result) {
+      {{ 'globalSearch.found' | translate:{ count: options.length } }}
+    }
+  </div>
   @if (failed) {
     <p class="search-message">{{ 'globalSearch.error' | translate }}</p>
   } @else if (empty) {

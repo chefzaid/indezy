@@ -3134,7 +3134,8 @@
       "members": "Membres",
       "posts": "Publications",
       "messages": "Messages"
-    }
+    },
+    "found": "{{count}} résultat(s)"
   },
   "review": {
     "title": "Bilan annuel",
