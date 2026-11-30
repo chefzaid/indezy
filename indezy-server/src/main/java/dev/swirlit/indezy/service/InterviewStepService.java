@@ -10,6 +10,7 @@ import dev.swirlit.indezy.repository.InterviewStepRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,9 +67,13 @@ public class InterviewStepService {
         
         InterviewStep existingInterviewStep = interviewStepRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(STEP_NOT_FOUND_MSG, id)));
+        if (interviewStepDto.getVersion() != null && !interviewStepDto.getVersion().equals(existingInterviewStep.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(InterviewStep.class, id);
+        }
 
         interviewStepMapper.updateEntity(interviewStepDto, existingInterviewStep);
-        InterviewStep updatedInterviewStep = interviewStepRepository.save(existingInterviewStep);
+        // Flushed, so that the answer carries the new version.
+        InterviewStep updatedInterviewStep = interviewStepRepository.saveAndFlush(existingInterviewStep);
         
         log.info("Updated interview step with id: {}", updatedInterviewStep.getId());
         return interviewStepMapper.toDto(updatedInterviewStep);
@@ -92,7 +97,7 @@ public class InterviewStepService {
             .orElseThrow(() -> new ResourceNotFoundException(String.format(STEP_NOT_FOUND_MSG, id)));
 
         interviewStep.setStatus(status);
-        InterviewStep updatedInterviewStep = interviewStepRepository.save(interviewStep);
+        InterviewStep updatedInterviewStep = interviewStepRepository.saveAndFlush(interviewStep);
         
         log.info("Updated interview step status with id: {} to status: {}", id, status);
         return interviewStepMapper.toDto(updatedInterviewStep);

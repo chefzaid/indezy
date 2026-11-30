@@ -17,6 +17,8 @@ export interface StepChecklistItem {
 
 export interface InterviewStepDto {
   id?: number;
+  /** The version read, refused on save when another tab saved the step meanwhile. */
+  version?: number;
   title: string;
   date?: string;
   status: StepStatus;
@@ -38,6 +40,8 @@ export interface CreateInterviewStepDto {
 
 export interface UpdateInterviewStepDto {
   id: number;
+  /** The version read, refused on save when another tab saved the step meanwhile. */
+  version?: number;
   title?: string;
   date?: string;
   status?: StepStatus;

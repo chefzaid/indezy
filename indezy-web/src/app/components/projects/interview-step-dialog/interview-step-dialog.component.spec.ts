@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { InterviewStepDialogComponent } from './interview-step-dialog.component';
 import { FormBuilder } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
@@ -57,15 +58,24 @@ describe('InterviewStepDialogComponent submissions', () => {
 
   it('edits a completed step without resetting its status when the date changes', () => {
     service.update.and.returnValue(of(saved));
-    const component = create({ ...saved, date: '2026-09-15T14:30:00', status: StepStatus.VALIDATED });
+    const component = create({ ...saved, date: '2026-09-15T14:30:00', status: StepStatus.VALIDATED, version: 3 });
     expect(component.stepForm.value.time).toBe('14:30');
     component.stepForm.patchValue({ date: new Date(2026, 8, 16) });
     component.onSubmit();
     expect(service.update).toHaveBeenCalledOnceWith(4, {
       id: 4, title: 'Interview', date: '2026-09-16T14:30:00', notes: undefined, status: StepStatus.VALIDATED, projectId: 9,
-      checklist: []
+      checklist: [], version: 3
     });
     expect(notification.success).toHaveBeenCalledWith('steps.updatedSuccess');
+  });
+
+  it('says the step changed meanwhile when another tab saved it first, and stays open', () => {
+    service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const component = create({ ...saved, version: 3 });
+    component.onSubmit();
+    expect(notification.error).toHaveBeenCalledOnceWith('errors.recordChangedMeanwhile', 8000);
+    expect(component.isSubmitting).toBeFalse();
+    expect(dialog.close).not.toHaveBeenCalled();
   });
 
   it('blocks invalid and repeated requests', () => {

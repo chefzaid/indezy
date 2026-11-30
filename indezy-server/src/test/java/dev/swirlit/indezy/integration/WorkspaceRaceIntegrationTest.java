@@ -151,6 +151,30 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
         }
     }
 
+    /** A step saved from its dialog over a status changed meanwhile (another tab) is refused; the status change answers the new version. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void refusesAnInterviewStepSavedFromAVersionChangedMeanwhile() {
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 600, "status", "INTERVIEW",
+            "clientId", aliceClientId, "freelanceId", alice.freelanceId()), Map.class));
+        Map<String, Object> read = call(alice, HttpMethod.POST, "/interview-steps", Map.of("title", "Entretien RH", "status", "PLANNED",
+            "projectId", project), Map.class).getBody();
+        String path = "/interview-steps/" + read.get("id");
+        assertThat(read.get("version")).isNotNull();
+
+        ResponseEntity<Map> validated = call(alice, HttpMethod.PATCH, path + "/status?status=VALIDATED", null, Map.class);
+        assertThat(validated.getBody().get("version")).isNotEqualTo(read.get("version"));
+
+        Map<String, Object> stale = new java.util.HashMap<>(read);
+        stale.put("notes", "From the other tab");
+        assertThat(call(alice, HttpMethod.PUT, path, stale, Map.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        Map<String, Object> fresh = new java.util.HashMap<>(validated.getBody());
+        fresh.put("notes", "Read again");
+        assertThat(call(alice, HttpMethod.PUT, path, fresh, Map.class).getBody()).containsEntry("notes", "Read again")
+            .containsEntry("status", "VALIDATED");
+    }
+
     @Autowired
     private ActivityReportRepository reports;
 

@@ -13,6 +13,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { HttpErrorResponse } from '@angular/common/http';
 import { InterviewStepDto, STEP_STATUS_COLORS, StepChecklistItem, StepStatus } from '../../../models';
 import { toIsoDate } from '../../../shared/locale/app-locale';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
@@ -120,7 +121,7 @@ export class InterviewStepDialogComponent {
     };
 
     const request = this.isEditMode
-      ? this.interviewStepService.update(this.data.step!.id!, { ...payload, id: this.data.step!.id! })
+      ? this.interviewStepService.update(this.data.step!.id!, { ...payload, id: this.data.step!.id!, version: this.data.step!.version })
       : this.interviewStepService.create(payload);
 
     request.subscribe({
@@ -128,8 +129,13 @@ export class InterviewStepDialogComponent {
         this.notificationService.success(this.isEditMode ? 'steps.updatedSuccess' : 'steps.addedSuccess');
         this.dialogRef.close(saved);
       },
-      error: () => {
-        this.notificationService.error('errors.updatingStep');
+      error: (error: HttpErrorResponse) => {
+        // Saved meanwhile elsewhere (another tab): said so, to close and open the step again.
+        if (error.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+        } else {
+          this.notificationService.error('errors.updatingStep');
+        }
         this.isSubmitting = false;
       }
     });

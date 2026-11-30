@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, Subject, throwError } from 'rxjs';
@@ -84,6 +85,16 @@ describe('StepChecklistComponent', () => {
     expect(text(fixture)).toContain('1/2 ready');
     expect(fixture.componentInstance.step).toBe(interview);
     expect(notifications.error).toHaveBeenCalledWith('steps.checklist.saveError');
+  });
+
+  it('puts the item back and says the step changed meanwhile when another tab saved it first', () => {
+    const fixture = create();
+    service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    checkboxes(fixture)[0].click();
+
+    expect(fixture.componentInstance.step).toBe(interview);
+    expect(notifications.error).toHaveBeenCalledOnceWith('errors.recordChangedMeanwhile', 8000);
   });
 
   it('saves nothing for a step not saved yet', () => {

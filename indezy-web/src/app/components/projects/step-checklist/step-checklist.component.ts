@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { InterviewStepDto } from '../../../models';
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -47,9 +48,13 @@ export class StepChecklistComponent {
         this.step = saved;
         this.saved.emit(saved);
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.step = before;
-        this.notificationService.error('steps.checklist.saveError');
+        if (error.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+        } else {
+          this.notificationService.error('steps.checklist.saveError');
+        }
       }
     });
   }

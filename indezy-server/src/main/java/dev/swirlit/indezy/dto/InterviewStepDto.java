@@ -15,6 +15,9 @@ import java.util.List;
 public class InterviewStepDto {
     private Long id;
 
+    /** The version read: a step saved from one that changed meanwhile (another tab) is refused; absent, it is not checked. */
+    private Long version;
+
     @NotBlank(message = "Step title is required")
     @Size(max = 255)
     private String title;

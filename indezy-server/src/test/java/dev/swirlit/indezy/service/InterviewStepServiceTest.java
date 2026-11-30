@@ -135,7 +135,7 @@ class InterviewStepServiceTest {
     void update_WithValidData_ShouldUpdateInterviewStep() {
         // Given
         when(interviewStepRepository.findById(1L)).thenReturn(Optional.of(testInterviewStep));
-        when(interviewStepRepository.save(testInterviewStep)).thenReturn(testInterviewStep);
+        when(interviewStepRepository.saveAndFlush(testInterviewStep)).thenReturn(testInterviewStep);
         when(interviewStepMapper.toDto(testInterviewStep)).thenReturn(testInterviewStepDto);
 
         // When
@@ -145,7 +145,7 @@ class InterviewStepServiceTest {
         assertThat(result).isEqualTo(testInterviewStepDto);
         verify(interviewStepRepository).findById(1L);
         verify(interviewStepMapper).updateEntity(testInterviewStepDto, testInterviewStep);
-        verify(interviewStepRepository).save(testInterviewStep);
+        verify(interviewStepRepository).saveAndFlush(testInterviewStep);
         verify(interviewStepMapper).toDto(testInterviewStep);
     }
 
@@ -180,7 +180,7 @@ class InterviewStepServiceTest {
     void updateStatus_ShouldUpdateStepStatus() {
         // Given
         when(interviewStepRepository.findById(1L)).thenReturn(Optional.of(testInterviewStep));
-        when(interviewStepRepository.save(testInterviewStep)).thenReturn(testInterviewStep);
+        when(interviewStepRepository.saveAndFlush(testInterviewStep)).thenReturn(testInterviewStep);
         when(interviewStepMapper.toDto(testInterviewStep)).thenReturn(testInterviewStepDto);
 
         // When
@@ -189,7 +189,7 @@ class InterviewStepServiceTest {
         // Then
         assertThat(testInterviewStep.getStatus()).isEqualTo(StepStatus.VALIDATED);
         verify(interviewStepRepository).findById(1L);
-        verify(interviewStepRepository).save(testInterviewStep);
+        verify(interviewStepRepository).saveAndFlush(testInterviewStep);
         verify(interviewStepMapper).toDto(testInterviewStep);
     }
 
