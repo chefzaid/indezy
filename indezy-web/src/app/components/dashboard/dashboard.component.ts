@@ -239,7 +239,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return this.widgets.filter(widget => widget.visible);
   }
 
-  /** Lets the account arrange the overview's blocks, then saves the layout with its other preferences. */
+  /** Lets the account arrange the overview's blocks, then saves the layout alone (the other preferences as the server has them). */
   customize(): void {
     this.dialog.open(DashboardCustomizeDialogComponent, { data: this.widgets, width: '480px', autoFocus: false })
       .afterClosed().subscribe((arranged: DashboardWidget[] | undefined) => {
@@ -248,7 +248,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         }
         const before = this.widgets;
         this.widgets = arranged;
-        this.users.updateUserPreferences({ ...this.preferences, dashboardWidgets: arranged }).subscribe({
+        // The layout alone: preferences read as the dashboard opened would undo a theme changed since.
+        this.users.updateUserPreferences({ dashboardWidgets: arranged }).subscribe({
           next: saved => {
             this.preferences = saved;
             this.notifications.success('dashboard.widgets.saved');

@@ -165,7 +165,7 @@ describe('DashboardComponent', () => {
       users.updateUserPreferences.and.returnValue(of({ theme: 'light', language: 'en', dashboardWidgets: arranged } as UserPreferences));
       component.customize();
       tick();
-      expect(users.updateUserPreferences).toHaveBeenCalledWith(jasmine.objectContaining({ theme: 'light', dashboardWidgets: arranged }));
+      expect(users.updateUserPreferences).toHaveBeenCalledWith({ dashboardWidgets: arranged });
       expect(widgets()).toEqual(['RECENT', 'CHARTS']);
       expect(notifications.success).toHaveBeenCalledWith('dashboard.widgets.saved');
 
