@@ -75,7 +75,7 @@
       <form class="create" [formGroup]="form" (ngSubmit)="create()">
         <mat-form-field appearance="outline">
           <mat-label>{{ 'profile.webhooks.url' | translate }}</mat-label>
-          <input matInput formControlName="url" maxlength="500" placeholder="https://" autocomplete="off" data-webhook-url>
+          <input matInput inputmode="url" formControlName="url" maxlength="500" placeholder="https://" autocomplete="off" data-webhook-url>
           @if (form.controls.url.invalid) {
             <mat-error>{{ 'profile.webhooks.urlInvalid' | translate }}</mat-error>
           }
