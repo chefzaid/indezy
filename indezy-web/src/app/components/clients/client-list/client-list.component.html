@@ -121,8 +121,9 @@
                   <!-- The row opens the client on a click; the name is its keyboard path. -->
                   <a class="row-link" [routerLink]="['/clients', client.id]" (click)="$event.stopPropagation()"><strong>{{ client.companyName }}</strong></a>
                   @if (client.isBlacklisted) {
-                    <mat-icon class="blacklist-icon"
+                    <mat-icon class="blacklist-icon" aria-hidden="true"
                       [matTooltip]="client.blacklistReason || ('clients.blacklisted' | translate)">block</mat-icon>
+                    <span class="cdk-visually-hidden" data-client-blacklisted>{{ 'clients.blacklisted' | translate }}@if (client.blacklistReason) {: {{ client.blacklistReason }}}</span>
                   }
                   @if (client.rating) {
                     <span class="client-rating" [attr.aria-label]="client.rating + '/5'">

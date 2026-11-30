@@ -74,6 +74,9 @@ describe('ClientListComponent', () => {
     // An icon only: the link is named for screen readers.
     expect(fixture.nativeElement.querySelector('a.website-link').getAttribute('aria-label')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('mat-paginator')).toBeNull();
+    // The blacklist mark is an icon whose reason shows on hover: a screen reader hears both.
+    expect(fixture.nativeElement.querySelectorAll('[data-client-blacklisted]').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('[data-client-blacklisted]').textContent.trim()).toBe('clients.blacklisted: Late payments');
   });
 
   it('reports clients that cannot be loaded', () => {
