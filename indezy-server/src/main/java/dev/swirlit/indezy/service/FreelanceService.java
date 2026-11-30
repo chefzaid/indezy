@@ -35,12 +35,6 @@ public class FreelanceService {
         Freelance existingFreelance = freelanceRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.FREELANCE_NOT_FOUND, id)));
 
-        // Check if email is being changed and if it's already taken
-        if (!existingFreelance.getEmail().equals(freelanceDto.getEmail()) && 
-            freelanceRepository.existsByEmail(freelanceDto.getEmail())) {
-            throw new IllegalArgumentException("Email already exists: " + freelanceDto.getEmail());
-        }
-
         freelanceMapper.updateEntity(freelanceDto, existingFreelance);
         Freelance updatedFreelance = freelanceRepository.save(existingFreelance);
         

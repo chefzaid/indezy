@@ -21,6 +21,8 @@ public interface FreelanceMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "version", ignore = true)
-    @Mapping(target = "cvFilePath", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // The workspace is its account's through their email: it changes with the account, never here.
+    @Mapping(target = "email", ignore = true)
+    @Mapping(target = "cvFilePath", ignore = true)
     void updateEntity(FreelanceDto dto, @MappingTarget Freelance freelance);
 }

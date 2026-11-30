@@ -77,6 +77,24 @@ class FreelanceIntegrationTest {
     }
 
     @Test
+    void updateFreelance_ShouldKeepTheEmailItsAccountSignsInWith() throws Exception {
+        // The workspace is its account's through their email: changed here, the account would find none at its next sign-in,
+        // and whoever registered with the new address would find this one.
+        String current = mockMvc.perform(get("/freelances/{id}", 2L)).andReturn().getResponse().getContentAsString();
+        FreelanceDto freelance = objectMapper.readValue(current, FreelanceDto.class);
+        String email = freelance.getEmail();
+        freelance.setEmail("someone.else@mail.example");
+        freelance.setCvFilePath("/etc/passwd");
+
+        mockMvc.perform(put("/freelances/{id}", 2L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(freelance)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.email", is(email)))
+            .andExpect(jsonPath("$.cvFilePath").value(org.hamcrest.Matchers.not("/etc/passwd")));
+    }
+
+    @Test
     void updateFreelance_ShouldRefuseARateOrANoticeNoOneHas() throws Exception {
         String current = mockMvc.perform(get("/freelances/{id}", 2L)).andReturn().getResponse().getContentAsString();
         for (java.util.function.Consumer<FreelanceDto> unlikely : java.util.List.<java.util.function.Consumer<FreelanceDto>>of(

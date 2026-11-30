@@ -114,7 +114,8 @@ search. Workspace checks apply as for a session. An account holds 10 tokens at m
 
 Workspace isolation: `AccessGuard` resolves the caller's freelance workspace from the JWT account
 (through `CurrentWorkspaceResolver`, once per request) and every controller checks ownership before
-delegating. Records of another workspace answer `404` (so their ids cannot be probed), an explicit
+delegating. The workspace is the account's through their shared email, so neither the profile's update nor the workspace's
+(`PUT /api/freelances/{id}`) changes it. Records of another workspace answer `404` (so their ids cannot be probed), an explicit
 foreign workspace id answers `403`, and lists are read per workspace (`/by-freelance/{id}`): there is no endpoint listing every record, which could fall back to other workspaces' data. Seasons
 follow the same rules, including the `seasonId` filter of the Kanban and dashboard endpoints.
 `WorkspaceIsolationIntegrationTest` covers cross-owner reads, writes, references, listings and

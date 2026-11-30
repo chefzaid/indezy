@@ -73,12 +73,14 @@ class FreelanceMapperTest {
         existingFreelance.setId(1L);
         existingFreelance.setFirstName("Old Name");
         existingFreelance.setLastName("Old Last");
+        existingFreelance.setEmail("account@example.com");
 
         freelanceMapper.updateEntity(testFreelanceDto, existingFreelance);
 
         assertThat(existingFreelance.getFirstName()).isEqualTo(testFreelanceDto.getFirstName());
         assertThat(existingFreelance.getLastName()).isEqualTo(testFreelanceDto.getLastName());
-        assertThat(existingFreelance.getEmail()).isEqualTo(testFreelanceDto.getEmail());
+        // The email is the account's: an update leaves it.
+        assertThat(existingFreelance.getEmail()).isEqualTo("account@example.com");
         assertThat(existingFreelance.getPhone()).isEqualTo(testFreelanceDto.getPhone());
         assertThat(existingFreelance.getStatus()).isEqualTo(testFreelanceDto.getStatus());
     }
