@@ -19,6 +19,13 @@ import java.util.List;
 
 @Data
 public class ProjectDto {
+
+    /** A daily rate no mission reaches: past it, a typing slip, refused rather than counted. */
+    public static final int RATE_MAX = 100_000;
+
+    /** Ten years: a mission's duration or renewal past it is a typing slip, and past the calendar's reach its end cannot be told. */
+    public static final int MONTHS_MAX = 120;
+
     private Long id;
 
     /** The version read, sent back with a change: one made from a version changed meanwhile (another tab) is refused. */
@@ -34,18 +41,34 @@ public class ProjectDto {
     private String techStack;
 
     @NotNull(message = "Daily rate is required")
+    @Min(0)
+    @Max(RATE_MAX)
     private Integer dailyRate;
 
+    @Min(0)
+    @Max(RATE_MAX)
     private Integer clientDailyRate;
+    @Min(0)
+    @Max(RATE_MAX)
     private Integer askedDailyRate;
+    @Min(0)
+    @Max(RATE_MAX)
     private Integer offeredDailyRate;
 
     private WorkMode workMode;
+    @Min(0)
+    @Max(31)
     private Integer remoteDaysPerMonth;
+    @Min(0)
+    @Max(31)
     private Integer onsiteDaysPerMonth;
     private String advantages;
     private LocalDate startDate;
+    @Min(0)
+    @Max(MONTHS_MAX)
     private Integer durationInMonths;
+    @Min(0)
+    @Max(MONTHS_MAX)
     private Integer orderRenewalInMonths;
     /** Where the mission is worked, when not at the client's address; the commute goes there. */
     @Size(max = 255)
@@ -56,6 +79,8 @@ public class ProjectDto {
     @Min(1)
     @Max(36)
     private Integer nonSolicitationMonths;
+    @Min(1)
+    @Max(366)
     private Integer daysPerYear;
     @Size(max = 50)
     private List<@NotBlank @Size(max = 255) String> documents;

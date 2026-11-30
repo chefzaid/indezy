@@ -191,6 +191,22 @@ class ProjectIntegrationTest {
     }
 
     @Test
+    void createProject_ShouldRefuseARateOrADurationNoMissionHas() throws Exception {
+        // Months past the calendar's reach would fail every page reckoning the mission's end; a rate past an int's, its value.
+        for (java.util.function.Consumer<ProjectDto> unlikely : List.<java.util.function.Consumer<ProjectDto>>of(
+                dto -> dto.setDurationInMonths(100_000_000), dto -> dto.setDailyRate(2_000_000_000), dto -> dto.setDailyRate(-600),
+                dto -> dto.setClientDailyRate(2_000_000_000), dto -> dto.setRemoteDaysPerMonth(400), dto -> dto.setDaysPerYear(5000),
+                dto -> dto.setOrderRenewalInMonths(100_000))) {
+            ProjectDto projectDto = createValidProjectDto();
+            unlikely.accept(projectDto);
+            mockMvc.perform(post("/projects")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(projectDto)))
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void createProject_ShouldRefuseTooManyOrOverlongDocuments() throws Exception {
         for (List<String> documents : List.of(java.util.Collections.nCopies(51, "contrat.pdf"), List.of("x".repeat(256)))) {
             ProjectDto projectDto = createValidProjectDto();

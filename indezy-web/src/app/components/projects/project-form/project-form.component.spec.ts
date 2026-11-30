@@ -80,6 +80,24 @@ describe('ProjectFormComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/projects', 41]);
   });
 
+  it('refuses a rate or a duration no mission has, as the server would, saying why', () => {
+    const fixture = create();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.projectForm.patchValue({ role: 'Architecte cloud', dailyRate: 700, clientId: 3, durationInMonths: 100000000,
+      remoteDaysPerMonth: 40, orderRenewalInMonths: 500 });
+
+    component.onSubmit();
+
+    expect(projects.create).not.toHaveBeenCalled();
+    expect(component.getFieldError('durationInMonths')).toBe('errors.maxValue');
+    expect(component.projectForm.controls['durationInMonths'].errors?.['max'].max).toBe(120);
+    expect(component.projectForm.controls['remoteDaysPerMonth'].errors?.['max'].max).toBe(31);
+    expect(component.getFieldError('orderRenewalInMonths')).toBe('errors.maxValue');
+    component.projectForm.patchValue({ dailyRate: 1000000, durationInMonths: 6, remoteDaysPerMonth: 10, orderRenewalInMonths: 3 });
+    expect(component.projectForm.controls['dailyRate'].hasError('max')).toBeTrue();
+  });
+
   describe('from an offer link', () => {
     const offer = { id: 7, title: 'Développeur Java', siteName: 'Free-Work' } as Offer;
     const link: OfferLink = {

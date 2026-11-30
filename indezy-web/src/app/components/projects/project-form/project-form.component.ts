@@ -38,6 +38,11 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
 
+/** A daily rate no mission reaches, as the server takes it: past it, a typing slip. */
+export const RATE_MAX = 100000;
+/** Ten years, as the server takes them: a duration or a renewal past it is a typing slip. */
+export const MONTHS_MAX = 120;
+
 @Component({
     selector: 'app-project-form',
     imports: [AiRateSuggestionComponent, PageHeaderComponent, 
@@ -179,17 +184,17 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       role: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       description: [''],
       techStack: [''],
-      dailyRate: ['', [Validators.required, Validators.min(1)]],
-      clientDailyRate: ['', [Validators.min(1)]],
-      askedDailyRate: ['', [Validators.min(1)]],
-      offeredDailyRate: ['', [Validators.min(1)]],
+      dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(RATE_MAX)]],
+      clientDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
+      askedDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
+      offeredDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
       workMode: [''],
-      remoteDaysPerMonth: [''],
-      onsiteDaysPerMonth: [''],
+      remoteDaysPerMonth: ['', [Validators.min(0), Validators.max(31)]],
+      onsiteDaysPerMonth: ['', [Validators.min(0), Validators.max(31)]],
       advantages: [''],
       startDate: [''],
-      durationInMonths: ['', [Validators.min(1)]],
-      orderRenewalInMonths: [''],
+      durationInMonths: ['', [Validators.min(1), Validators.max(MONTHS_MAX)]],
+      orderRenewalInMonths: ['', [Validators.min(0), Validators.max(MONTHS_MAX)]],
       nonSolicitationMonths: ['', [Validators.min(1), Validators.max(36), Validators.pattern('^[0-9]+$')]],
       workAddress: ['', [Validators.maxLength(255)]],
       daysPerYear: [DEFAULT_DAYS_PER_YEAR, [Validators.min(1), Validators.max(365)]],
