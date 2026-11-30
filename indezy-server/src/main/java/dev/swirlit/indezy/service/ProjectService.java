@@ -32,6 +32,7 @@ import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -237,6 +238,10 @@ public class ProjectService {
         
         Project existingProject = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
+        // Saved from a version changed meanwhile (the same opportunity edited in another tab): refused, not overwritten.
+        if (projectDto.getVersion() != null && !projectDto.getVersion().equals(existingProject.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Project.class, id);
+        }
 
         ProjectStatus previousStatus = existingProject.getStatus();
         projectMapper.updateEntity(projectDto, existingProject);
@@ -283,7 +288,8 @@ public class ProjectService {
             existingProject.setSeason(null);
         }
         
-        Project updatedProject = projectRepository.save(existingProject);
+        // Flushed, the answer carries the new version for the next change.
+        Project updatedProject = projectRepository.saveAndFlush(existingProject);
         publishStatusChange(updatedProject, previousStatus);
         
         log.info("Updated project with id: {}", updatedProject.getId());

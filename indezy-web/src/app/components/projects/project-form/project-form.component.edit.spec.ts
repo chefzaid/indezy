@@ -16,6 +16,7 @@ import { ProjectFormComponent } from './project-form.component';
 
 describe('ProjectFormComponent editing, errors and helpers', () => {
   const saved: ProjectDto = {
+    version: 6,
     id: 40, role: 'Développeur Java', dailyRate: 600, clientId: 1, freelanceId: 3, status: ProjectStatus.WITHDRAWN,
     refusedBy: 'FREELANCE', lostReason: 'RATE_TOO_LOW', startDate: '2026-11-02', durationInMonths: 6, documents: ['contrat.pdf'], seasonId: 4,
     techStack: 'Java', isFavorite: true
@@ -103,7 +104,7 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
       const [projectId, sent] = projects.update.calls.mostRecent().args;
       expect(projectId).toBe(40);
       expect(sent).toEqual(jasmine.objectContaining({
-        id: 40, role: 'Tech lead Java', documents: ['contrat.pdf'], freelanceId: 3, startDate: '2026-11-02',
+        id: 40, version: 6, role: 'Tech lead Java', documents: ['contrat.pdf'], freelanceId: 3, startDate: '2026-11-02',
         status: ProjectStatus.WITHDRAWN, refusedBy: undefined, lostReason: 'RATE_TOO_LOW'
       }));
       expect(notifications.success).toHaveBeenCalledWith('projects.updateSuccess');
@@ -151,6 +152,18 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
       expect(component.isSubmitting).toBeFalse();
       expect(navigate).not.toHaveBeenCalled();
       expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('says the opportunity changed elsewhere since it was opened, saving nothing over it', () => {
+      spyOn(console, 'error');
+      const component = create({ id: 40 }).componentInstance;
+      projects.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+      component.onSubmit();
+
+      expect(notifications.error).toHaveBeenCalledWith('errors.projectChangedMeanwhile', 8000);
+      expect(component.isSubmitting).toBeFalse();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('goes back to the project when cancelled', () => {

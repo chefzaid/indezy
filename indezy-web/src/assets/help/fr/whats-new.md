@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Novembre 2026
 
+### Plus de changements perdus entre deux onglets
+
+Une opportunité ouverte dans deux onglets (ou sur deux appareils) et modifiée dans l'un n'est plus écrasée par l'autre : Indezy indique qu'elle a changé entre-temps, et une fois la page rechargée, vous faites votre changement sur ce qui a été enregistré. Voir [Pipeline et opportunités](/help/pipeline).
+
 ### De retour où vous étiez après vous être reconnecté
 
 Quand votre session prend fin alors qu'une page est ouverte (déconnectée depuis un autre appareil, ou expirée), Indezy vous le dit désormais, et une fois reconnecté vous ramène sur cette page plutôt que sur le tableau de bord. Voir [Compte, sécurité et données](/help/account).

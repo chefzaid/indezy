@@ -339,8 +339,14 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         error: (error: HttpErrorResponse) => {
           console.error('Error saving project:', error);
           const inPipeline = (fromOffer || fromPosting) && error?.status === 409;
-          this.notificationService.error(inPipeline ? 'projects.offerLink.alreadyInPipeline'
-            : this.isEditMode ? 'errors.updatingProject' : 'errors.creatingProject');
+          // Changed meanwhile (in another tab, on another device): reloaded, the change is made on what is saved now.
+          const changedMeanwhile = this.isEditMode && error?.status === 409;
+          if (changedMeanwhile) {
+            this.notificationService.error('errors.projectChangedMeanwhile', 8000);
+          } else {
+            this.notificationService.error(inPipeline ? 'projects.offerLink.alreadyInPipeline'
+              : this.isEditMode ? 'errors.updatingProject' : 'errors.creatingProject');
+          }
           this.isSubmitting = false;
         }
       });

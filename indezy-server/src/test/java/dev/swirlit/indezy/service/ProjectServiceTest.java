@@ -108,10 +108,21 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
     }
 
     @Test
+    void update_FromAVersionChangedMeanwhile_ShouldBeRefusedWithoutSaving() {
+        testProject.setVersion(4L);
+        testProjectDto.setVersion(3L);
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+
+        assertThatThrownBy(() -> projectService.update(1L, testProjectDto))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        verify(projectRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void update_WithValidData_ShouldUpdateProject() {
         // Given
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When
@@ -121,7 +132,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(result).isNotNull();
         verify(projectRepository).findById(1L);
         verify(projectMapper).updateEntity(testProjectDto, testProject);
-        verify(projectRepository).save(testProject);
+        verify(projectRepository).saveAndFlush(testProject);
         verify(projectMapper).toDto(testProject);
     }
 
@@ -273,7 +284,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
         when(clientRepository.findById(2L)).thenReturn(Optional.of(middleman));
         when(sourceRepository.findById(3L)).thenReturn(Optional.of(source));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When
@@ -297,7 +308,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         testProjectDto.setSourceId(null);
 
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When
@@ -319,7 +330,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
         when(clientRepository.findById(4L)).thenReturn(Optional.of(other));
         when(seasonService.getSeasonOfFreelance(6L, 1L)).thenReturn(season);
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         projectService.update(1L, testProjectDto);

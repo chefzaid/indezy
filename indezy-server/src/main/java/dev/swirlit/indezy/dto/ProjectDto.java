@@ -21,6 +21,9 @@ import java.util.List;
 public class ProjectDto {
     private Long id;
 
+    /** The version read, sent back with a change: one made from a version changed meanwhile (another tab) is refused. */
+    private Long version;
+
     @NotBlank(message = "Role is required")
     @Size(max = 255)
     private String role;

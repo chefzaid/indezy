@@ -69,6 +69,35 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(relations.findAll()).filteredOn(found -> found.getFirst().getId().equals(Math.min(lea, paul))).hasSize(1);
     }
 
+    /** The same opportunity edited in two tabs: the second save, from the version both read, is refused, not saved over the first. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void refusesAnOpportunitySavedFromAVersionChangedMeanwhile() {
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 600, "status", "CONTACT",
+            "clientId", aliceClientId, "freelanceId", alice.freelanceId()), Map.class));
+        Map<String, Object> read = call(alice, HttpMethod.GET, "/projects/" + project, null, Map.class).getBody();
+        Number version = (Number) read.get("version");
+        assertThat(version).isNotNull();
+
+        Map<String, Object> first = new java.util.HashMap<>(read);
+        first.put("role", "Lead Kafka (first tab)");
+        ResponseEntity<Map> saved = call(alice, HttpMethod.PUT, "/projects/" + project, first, Map.class);
+        assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(((Number) saved.getBody().get("version")).longValue()).isGreaterThan(version.longValue());
+
+        Map<String, Object> second = new java.util.HashMap<>(read);
+        second.put("dailyRate", 700);
+        ResponseEntity<Map> refused = call(alice, HttpMethod.PUT, "/projects/" + project, second, Map.class);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(alice, HttpMethod.GET, "/projects/" + project, null, Map.class).getBody())
+            .containsEntry("role", "Lead Kafka (first tab)").containsEntry("dailyRate", 600);
+
+        // Saved from the version answered, the next change goes through.
+        Map<String, Object> next = new java.util.HashMap<>(saved.getBody());
+        next.put("dailyRate", 700);
+        assertThat(call(alice, HttpMethod.PUT, "/projects/" + project, next, Map.class).getBody()).containsEntry("dailyRate", 700);
+    }
+
     @Autowired
     private ActivityReportRepository reports;
 

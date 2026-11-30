@@ -2119,7 +2119,8 @@
       "iban": "Cet IBAN n'est pas valide"
     },
     "offline": "Vous êtes hors ligne : cette action demande une connexion.",
-    "sessionExpired": "Votre session a pris fin : reconnectez-vous pour continuer."
+    "sessionExpired": "Votre session a pris fin : reconnectez-vous pour continuer.",
+    "projectChangedMeanwhile": "Cette opportunité a été modifiée ailleurs (un autre onglet ou appareil) depuis son ouverture : rechargez la page pour voir ces changements, puis refaites les vôtres."
   },
   "steps": {
     "notesOptional": "Notes (optionnel)",

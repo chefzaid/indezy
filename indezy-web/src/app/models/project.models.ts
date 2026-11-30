@@ -113,6 +113,8 @@ export const LOST_REASONS: LostReason[] = [
 
 export interface ProjectDto {
   id?: number;
+  /** The version read: sent back with a change, which the server refuses when the opportunity changed meanwhile. */
+  version?: number;
   role: string;
   status?: ProjectStatus;
   description?: string;

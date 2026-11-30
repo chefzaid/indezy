@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## November 2026
 
+### No more changes lost between two tabs
+
+An opportunity open in two tabs (or on two devices) and changed in one is no longer saved over by the other: Indezy says it changed meanwhile, and once the page is reloaded you make your change on what was saved. See [Pipeline and opportunities](/help/pipeline).
+
 ### Back where you were after signing in again
 
 When your session ends while a page is open (signed out from another device, or expired), Indezy now says so, and once you sign in again it takes you back to that page instead of the dashboard. See [Account, security and data](/help/account).
