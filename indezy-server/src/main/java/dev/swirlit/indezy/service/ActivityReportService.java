@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.ActivityDayDto;
 import dev.swirlit.indezy.dto.ActivityReportDecisionRequest;
@@ -116,7 +117,11 @@ public class ActivityReportService {
             .orElseGet(() -> calendar(project, month, true));
     }
 
-    /** Replaces the month's days and comment, creating the report on first save; only accepted missions get one. */
+    /**
+     * Replaces the month's days and comment, creating the report on first save; only accepted missions get one. The
+     * month's first report saved twice at the same moment (a double click) is tried once more, on the one created first.
+     */
+    @RetriedOnRace
     public ActivityReportDto saveReport(Long projectId, YearMonth month, ActivityReportUpdateRequest request) {
         Project project = findProject(projectId);
         ActivityReport report = findReport(projectId, month).orElseGet(() -> newReport(project, month));

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.integration;
 
+import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ContactRelationRepository;
 import dev.swirlit.indezy.repository.InvoiceCounterRepository;
 import dev.swirlit.indezy.repository.ProjectReferralRepository;
@@ -20,12 +21,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 
 /**
- * A mission's co-optation or a link between two contacts saved twice at the same moment (a double click): the second
+ * A mission's co-optation, a link between two contacts or a month's first activity report saved twice at the same moment (a double click): the second
  * save, tried once more, lands on the row the first created, kept once. The year's first invoice or quote numbered at the
  * same moment as another: tried once more, it takes the next number.
  */
 @MockitoSpyBean(types = {ProjectReferralRepository.class, ContactRelationRepository.class, dev.swirlit.indezy.repository.BookingPageRepository.class,
-    InvoiceCounterRepository.class, QuoteCounterRepository.class})
+    InvoiceCounterRepository.class, QuoteCounterRepository.class, ActivityReportRepository.class})
 class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
@@ -66,6 +67,26 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(again.getBody()).containsEntry("note", "Binôme");
         assertThat(relations.findAll()).filteredOn(found -> found.getFirst().getId().equals(Math.min(lea, paul))).hasSize(1);
+    }
+
+    @Autowired
+    private ActivityReportRepository reports;
+
+    @Test
+    void savesTheMonthsFirstActivityReportOnce() {
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 600, "status", "WON",
+            "clientId", aliceClientId, "freelanceId", alice.freelanceId(), "startDate", "2026-09-01", "durationInMonths", 6), Map.class));
+        String month = "/projects/" + project + "/activity-reports/2026/11";
+        call(alice, HttpMethod.PUT, month, Map.of("days", List.of(Map.of("date", "2026-11-02", "type", "ONSITE", "halfDay", false))), Map.class);
+        racedOnce(reports).findByProjectIdAndReportYearAndReportMonth(any(), anyInt(), anyInt());
+
+        ResponseEntity<Map> again = call(alice, HttpMethod.PUT, month, Map.of("days", List.of(
+            Map.of("date", "2026-11-02", "type", "ONSITE", "halfDay", false), Map.of("date", "2026-11-03", "type", "REMOTE", "halfDay", false))),
+            Map.class);
+
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(again.getBody()).containsEntry("workedDays", 2.0);
+        assertThat(reports.findAll()).filteredOn(report -> report.getProject().getId().equals(project)).hasSize(1);
     }
 
     @Autowired
