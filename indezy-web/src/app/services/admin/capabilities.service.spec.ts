@@ -40,6 +40,16 @@ describe('CapabilitiesService', () => {
     expect(service.snapshot()).toEqual(adminWithoutOffers);
   });
 
+  it('reads them once when several ask before the first answer', () => {
+    let answers = 0;
+    service.get().subscribe(() => answers++);
+    service.get().subscribe(() => answers++);
+    const reads = http.match(call => call.url.endsWith('/users/capabilities'));
+    expect(reads.length).toBe(1);
+    reads[0].flush({ admin: false, features: {} });
+    expect(answers).toBe(2);
+  });
+
   it('falls back to every feature on when they cannot be read', async () => {
     const read = firstValueFrom(service.get());
     http.expectOne(url).flush(null, { status: 500, statusText: 'Server Error' });

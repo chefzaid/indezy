@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { BehaviorSubject, Observable, catchError, map, of, take, tap } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, finalize, map, of, shareReplay, take, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Capabilities, FeatureFlag } from '../../models';
 
@@ -39,9 +39,16 @@ export class CapabilitiesService {
     this.current.next(null);
   }
 
+  /** The first read, shared by everyone asking before it answers: the menu, the guards and the page ask at once. */
+  private reading: Observable<Capabilities> | null = null;
+
   /** The capabilities, read once when none are known yet. */
   get(): Observable<Capabilities> {
-    return this.current.value ? of(this.current.value) : this.refresh().pipe(take(1));
+    if (this.current.value) {
+      return of(this.current.value);
+    }
+    this.reading ??= this.refresh().pipe(take(1), finalize(() => this.reading = null), shareReplay({ bufferSize: 1, refCount: false }));
+    return this.reading;
   }
 
   isEnabled(flag: FeatureFlag): Observable<boolean> {
