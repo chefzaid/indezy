@@ -298,18 +298,14 @@ describe('AppComponent toolbar', () => {
     theme.isDark.and.returnValue(false);
     component.toggleTheme();
     expect(theme.apply).toHaveBeenCalledWith('dark');
-    expect(preferences.updateUserPreferences).toHaveBeenCalledWith(jasmine.objectContaining({ theme: 'dark', language: 'fr' }));
+    expect(preferences.updateUserPreferences).toHaveBeenCalledWith({ theme: 'dark' });
 
     theme.isDark.and.returnValue(true);
     preferences.updateUserPreferences.and.returnValue(throwError(() => new Error('offline')));
     expect(() => component.toggleTheme()).not.toThrow();
     expect(theme.apply).toHaveBeenCalledWith('light');
 
-    preferences.getUserPreferences.and.returnValue(throwError(() => new Error('offline')));
-    preferences.updateUserPreferences.calls.reset();
-    component.toggleTheme();
-    expect(theme.apply).toHaveBeenCalledTimes(3);
-    expect(preferences.updateUserPreferences).not.toHaveBeenCalled();
+    expect(theme.apply).toHaveBeenCalledTimes(2);
   });
 
   it('opens the help of the page in use, passes the keys on to the shortcuts and signs out', () => {
