@@ -61,8 +61,10 @@ public class UserDto {
     @Size(max = 50)
     private List<@NotBlank @Size(max = 60) String> skills;
     /** A level and years of experience for some of the skills, keyed by skill. */
+    @Size(max = 50)
     private Map<String, @Valid SkillDetailDto> skillDetails;
-    private List<String> languages;
+    @Size(max = 30)
+    private List<@NotBlank @Size(max = 60) String> languages;
 
     @Min(1)
     @JsonDeserialize(using = WholeNumberDeserializer.class)

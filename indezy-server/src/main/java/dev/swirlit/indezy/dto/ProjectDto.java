@@ -57,7 +57,8 @@ public class ProjectDto {
     @Max(36)
     private Integer nonSolicitationMonths;
     private Integer daysPerYear;
-    private List<String> documents;
+    @Size(max = 50)
+    private List<@NotBlank @Size(max = 255) String> documents;
     @Size(max = 255)
     private String link;
 

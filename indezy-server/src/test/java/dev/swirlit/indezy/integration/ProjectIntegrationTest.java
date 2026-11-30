@@ -191,6 +191,18 @@ class ProjectIntegrationTest {
     }
 
     @Test
+    void createProject_ShouldRefuseTooManyOrOverlongDocuments() throws Exception {
+        for (List<String> documents : List.of(java.util.Collections.nCopies(51, "contrat.pdf"), List.of("x".repeat(256)))) {
+            ProjectDto projectDto = createValidProjectDto();
+            projectDto.setDocuments(documents);
+            mockMvc.perform(post("/projects")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(projectDto)))
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void deleteProject_WithExistingId_ShouldDeleteProject() throws Exception {
         // First create a project
         ProjectDto projectDto = createValidProjectDto();

@@ -179,13 +179,17 @@ class UserManagementIntegrationTest {
     }
 
     @Test
-    void refusesAnOverlongSkillOrAnImpossibleExperience() {
+    void refusesAnOverlongSkillOrLanguageTooManyLanguagesOrAnImpossibleExperience() {
         String url = getBaseUrl() + "/profile";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         for (String body : new String[] {
             "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"skills\": [\"" + "x".repeat(61) + "\"]}",
-            "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"skills\": [\"Java\"], \"skillDetails\": {\"Java\": {\"years\": 61}}}"}) {
+            "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"skills\": [\"Java\"], \"skillDetails\": {\"Java\": {\"years\": 61}}}",
+            // A language longer than its column, or more languages than anyone speaks.
+            "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"languages\": [\"" + "x".repeat(61) + "\"]}",
+            "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"languages\": [" +
+                String.join(", ", java.util.Collections.nCopies(31, "\"Breton\"")) + "]}"}) {
             assertEquals(HttpStatus.BAD_REQUEST,
                 restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>(body, headers), String.class).getStatusCode());
         }
