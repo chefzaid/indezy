@@ -12,6 +12,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.when;
  * Bob's network notifications by email, Resend replaced: only the kinds he chose, once unread an hour, grouped; given back
  * when Resend refuses it; a kind turned off is emailed no more; the mailbox's one-click unsubscribe stops them all.
  */
-@TestPropertySource(properties = "indezy.mail.resend-api-key=re_test")
+@TestPropertySource(properties = {"indezy.mail.resend-api-key=re_test", "indezy.admin.emails=" + AdminIntegrationTest.CHIEF})
 class NetworkNoticeEmailIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static final Map<String, Object> ALL_SHOWN = Map.of("photo", true, "headline", true, "stack", true, "location", true,
@@ -108,6 +109,54 @@ class NetworkNoticeEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat((List<Object>) call(bob, HttpMethod.GET, "/network/notifications/settings", null, Map.class).getBody().get("emailed")).isEmpty();
         flags.set(FeatureFlag.SOCIAL_NETWORK, false);
         assertThat(emails.send(now.plus(Duration.ofHours(30)))).isZero();
+    }
+
+    @Test
+    void emailsAnEventCancelledAndAnIdeaMovedOnUnderTheirTitles() throws Exception {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenReturn("sent");
+        join(alice);
+        join(bob);
+        call(bob, HttpMethod.PUT, "/network/notifications/settings", Map.of("off", List.of(),
+            "emailed", List.of("MEETUP_CANCELLED", "IDEA_STATUS")), Map.class);
+        String word = UUID.randomUUID().toString().substring(0, 8);
+        // Bob goes to Alice's event, which she cancels.
+        Map<String, Object> meetup = Map.of("title", "Apéro Kafka " + word, "startsAt", java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris"))
+            .plusDays(3).truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString(), "online", false, "place", "Lyon", "tags", List.of("kafka"));
+        Object event = call(alice, HttpMethod.POST, "/network/events", meetup, Map.class).getBody().get("id");
+        call(bob, HttpMethod.PUT, "/network/events/" + event + "/attendance?status=GOING", null, Map.class);
+        assertThat(call(alice, HttpMethod.DELETE, "/network/events/" + event, null, String.class).getStatusCode().is2xxSuccessful()).isTrue();
+        // Bob votes for Alice's idea, which an administrator plans.
+        Object idea = call(alice, HttpMethod.POST, "/network/ideas", Map.of("title", "Thème sombre " + word), Map.class).getBody().get("id");
+        call(bob, HttpMethod.PUT, "/network/ideas/" + idea + "/vote", null, Map.class);
+        Account chief = chief();
+        join(chief);
+        assertThat(call(chief, HttpMethod.PUT, "/network/ideas/" + idea + "/status", Map.of("status", "PLANNED"), Map.class).getStatusCode())
+            .isEqualTo(HttpStatus.OK);
+
+        emails.send(Instant.now().plus(Duration.ofDays(3)));
+
+        List<Email> sent = toBob();
+        assertThat(sent).hasSize(1);
+        assertThat(sent.getFirst().text()).contains("Apéro Kafka " + word, "Thème sombre " + word);
+    }
+
+    private Account chief() {
+        ResponseEntity<Map> signedIn = login(AdminIntegrationTest.CHIEF);
+        if (signedIn.getStatusCode() != HttpStatus.OK) {
+            registerAs(AdminIntegrationTest.CHIEF);
+            signedIn = login(AdminIntegrationTest.CHIEF);
+        }
+        Map<?, ?> user = (Map<?, ?>) signedIn.getBody().get("user");
+        return new Account((String) signedIn.getBody().get("token"), ((Number) user.get("id")).longValue());
+    }
+
+    private ResponseEntity<Map> login(String email) {
+        dev.swirlit.indezy.dto.LoginRequest request = new dev.swirlit.indezy.dto.LoginRequest();
+        request.setEmail(email);
+        request.setPassword(PASSWORD);
+        return post("/auth/login", request);
     }
 
     @Test
