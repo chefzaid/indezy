@@ -6,9 +6,12 @@ import { of, throwError } from 'rxjs';
 import { DocumentTemplate } from '../../../models';
 import { BillingService } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { BillingTemplatesComponent } from './billing-templates.component';
+import { BillingTemplatesComponent } from './billing-templates.component';import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+
 
 describe('BillingTemplatesComponent', () => {
+  // Each removal is confirmed; a test answers no where it says so.
+  let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
   let billing: jasmine.SpyObj<BillingService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   const invoiceTemplate: DocumentTemplate = { kind: 'INVOICE', fileName: 'modele.docx', uploadedAt: '2026-11-23T10:00:00',
@@ -19,9 +22,11 @@ describe('BillingTemplatesComponent', () => {
     billing.templates.and.returnValue(of([invoiceTemplate]));
     billing.placeholders.and.returnValue(of(['document.number', '#lines', '/lines', 'logo']));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [BillingTemplatesComponent, TranslateModule.forRoot()],
-      providers: [provideRouter([]), { provide: BillingService, useValue: billing }, { provide: NotificationService, useValue: notifications }]
+      providers: [provideRouter([]), { provide: BillingService, useValue: billing }, { provide: NotificationService, useValue: notifications }, { provide: ConfirmDialogService, useValue: confirmDialog }]
     });
     const fixture = TestBed.createComponent(BillingTemplatesComponent);
     fixture.detectChanges();
@@ -86,6 +91,12 @@ describe('BillingTemplatesComponent', () => {
     expect(billing.uploadTemplate).toHaveBeenCalledTimes(6);
 
     billing.removeTemplate.and.returnValue(of(undefined));
+    // Removed once confirmed only: answered no, the template stays.
+    confirmDialog.confirm.and.returnValue(of(false));
+    component.remove('INVOICE');
+    expect(billing.removeTemplate).not.toHaveBeenCalled();
+    expect(confirmDialog.confirm).toHaveBeenCalledWith(jasmine.objectContaining({ messageKey: 'billingTemplates.removeConfirm', danger: true }));
+    confirmDialog.confirm.and.returnValue(of(true));
     component.remove('INVOICE');
     expect(component.template('INVOICE')).toBeUndefined();
     billing.removeTemplate.and.returnValue(throwError(() => new Error('down')));

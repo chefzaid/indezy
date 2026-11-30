@@ -11,6 +11,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+
 
 import { AI_MODELS, AI_TASKS, AiModel, AiStatus, AiTask } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
@@ -36,6 +38,7 @@ export class AiSettingsComponent implements OnInit {
   private readonly ai = inject(AiService);
   private readonly fb = inject(FormBuilder);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly users = inject(UserManagementService);
 
@@ -141,6 +144,10 @@ export class AiSettingsComponent implements OnInit {
   }
 
   removeKey(): void {
+    this.confirm.confirm({ messageKey: 'ai.settings.removeKeyConfirm', danger: true }).subscribe(confirmed => confirmed && this.dropKey());
+  }
+
+  private dropKey(): void {
     this.saving = true;
     this.ai.removeKey().subscribe({
       next: status => {

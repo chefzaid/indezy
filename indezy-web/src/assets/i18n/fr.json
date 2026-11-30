@@ -1543,6 +1543,7 @@
       "logoUpload": "Ajouter un logo",
       "logoReplace": "Remplacer le logo",
       "logoRemove": "Retirer",
+      "removeFileConfirm": "Retirer ce fichier ? Il est supprimé : pour vous en resservir, déposez-le à nouveau.",
       "logoHint": "Un PNG ou un JPEG de 2 Mo au plus, imprimé au-dessus de votre nom sur les factures et devis ; un document émis garde le logo qu'il avait.",
       "logoSaved": "Logo enregistré.",
       "logoRefused": "Ce logo ne peut pas être utilisé : envoyez un PNG ou un JPEG de 2 Mo au plus.",
@@ -5477,6 +5478,7 @@
       "autopilotOff": "Le pilote automatique est désactivé",
       "autopilotError": "Le pilote automatique n'a pas pu être modifié : réessayez",
       "keyRemoved": "Votre clé est retirée",
+      "removeKeyConfirm": "Retirer votre clé d'IA ? L'IA reprend sur l'allocation d'Indezy ; pour utiliser la vôtre, collez-la à nouveau.",
       "keyInvalid": "Une clé Anthropic commence par sk-ant-",
       "ownKeyAuto": "Les fonctions IA utilisent votre propre clé Anthropic, chaque tâche avec son modèle, sans les limites d'Indezy.",
       "automatic": "Automatique : le bon modèle pour chaque tâche",
@@ -6138,6 +6140,7 @@
     "hint": "Les profils de CV joints à vos e-mails envoyés depuis Indezy, et ce qui en est sorti."
   },
   "billingTemplates": {
+    "removeConfirm": "Retirer ce modèle Word ? Il est supprimé, et les documents reprennent la mise en page habituelle.",
     "title": "Modèles Word et formulaires PDF",
     "hint": "Mettez en page vos factures ou devis dans Word avec des champs comme {{example}}, ou envoyez un formulaire PDF à remplir dont les champs portent leurs noms (invoice_number, ou un champ number dans un champ invoice ; line_description_1 pour celui de la première ligne) ; Télécharger en Word remplit alors votre modèle. Le PDF garde la mise en page intégrée et son style.",
     "kinds": {

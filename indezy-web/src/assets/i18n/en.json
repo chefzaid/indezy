@@ -1543,6 +1543,7 @@
       "logoUpload": "Add a logo",
       "logoReplace": "Replace the logo",
       "logoRemove": "Remove",
+      "removeFileConfirm": "Remove this file? It is deleted: to use it again, upload it again.",
       "logoHint": "A PNG or JPEG of 2 MB at most, printed above your name on invoices and quotes; an issued document keeps the logo it had.",
       "logoSaved": "Logo saved.",
       "logoRefused": "This logo cannot be used: send a PNG or a JPEG of 2 MB at most.",
@@ -5477,6 +5478,7 @@
       "autopilotOff": "The autopilot is off",
       "autopilotError": "The autopilot could not be changed: try again",
       "keyRemoved": "Your key is removed",
+      "removeKeyConfirm": "Remove your AI key? The AI runs on Indezy's allowance again; to use yours, paste it again.",
       "keyInvalid": "An Anthropic key starts with sk-ant-",
       "ownKeyAuto": "AI features use your own Anthropic key, each task on its own model, without Indezy's limits.",
       "automatic": "Automatic: the right model for each task",
@@ -6138,6 +6140,7 @@
     "hint": "The CV profiles your emails from Indezy carried, and what came of them."
   },
   "billingTemplates": {
+    "removeConfirm": "Remove this Word template? It is deleted, and the documents go back to the usual layout.",
     "title": "Word templates and PDF forms",
     "hint": "Lay out your invoices or quotes in Word with placeholders such as {{example}}, or send a fillable PDF form whose fields are named after them (invoice_number, or a field number inside a field invoice; line_description_1 for the first line's); Download as Word then fills your template. The PDF keeps the built-in layout and its style.",
     "kinds": {

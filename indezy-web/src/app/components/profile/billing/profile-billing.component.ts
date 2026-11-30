@@ -12,6 +12,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, debounceTime, forkJoin, map, merge, of, switchMap } from 'rxjs';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+
 
 import { BillingIdentity, BlockStyle, BodyBlock, DeclarationFrequency, VatRegime, LEGAL_FORMS, LegalForm, MICRO_ACTIVITIES, MicroActivity, STYLED_BLOCKS, USUAL_BLOCK_STYLE,
   USUAL_BODY_BLOCKS } from '../../../models';
@@ -45,6 +47,7 @@ export const PREVIEW_MAX_PAGES = 6;
 export class ProfileBillingComponent implements OnInit, OnDestroy {
   private readonly billing = inject(BillingService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
 
   readonly legalForms = LEGAL_FORMS;
@@ -239,17 +242,17 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeLetterhead(): void {
-    this.billing.removeLetterhead().subscribe({
+    this.removeConfirmed(() => this.billing.removeLetterhead().subscribe({
       next: () => this.letterheadId = null,
       error: () => this.notifications.error('profile.billing.saveError')
-    });
+    }));
   }
 
   removeTermsFile(): void {
-    this.billing.removeTermsFile().subscribe({
+    this.removeConfirmed(() => this.billing.removeTermsFile().subscribe({
       next: () => this.termsFileId = null,
       error: () => this.notifications.error('profile.billing.saveError')
-    });
+    }));
   }
 
   openTermsFile(): void {
@@ -295,20 +298,30 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeFont(): void {
-    this.billing.removeFont().subscribe({
+    this.removeConfirmed(() => this.billing.removeFont().subscribe({
       next: identity => {
         this.fontFamily = null;
         this.form.patchValue({ font: identity.font ?? 'SANS' });
       },
       error: () => this.notifications.error('profile.billing.saveError')
-    });
+    }));
+  }
+
+  /** Removes an uploaded file once confirmed: it is deleted, to upload again to use it. */
+  private removeConfirmed(remove: () => void): void {
+    this.confirm.confirm({ messageKey: 'profile.billing.removeFileConfirm', confirmKey: 'profile.billing.logoRemove', danger: true })
+      .subscribe(confirmed => {
+        if (confirmed) {
+          remove();
+        }
+      });
   }
 
   removeLogo(): void {
-    this.billing.removeLogo().subscribe({
+    this.removeConfirmed(() => this.billing.removeLogo().subscribe({
       next: () => this.showLogo(null),
       error: () => this.notifications.error('profile.billing.saveError')
-    });
+    }));
   }
 
   private showLogo(id: number | null): void {

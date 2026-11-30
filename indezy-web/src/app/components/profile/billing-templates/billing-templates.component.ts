@@ -9,6 +9,8 @@ import { DocumentTemplate, DocumentTemplateKind } from '../../../models';
 import { BillingService, DocumentLayout } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { copyExtension, saveBlob } from '../../../shared/utils/download-file';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+
 
 /**
  * The Word templates (or fillable PDF forms) of the invoices and the quotes (see docs/features.md#invoices): each uploaded with its placeholders,
@@ -104,6 +106,7 @@ import { copyExtension, saveBlob } from '../../../shared/utils/download-file';
 export class BillingTemplatesComponent implements OnInit {
   private readonly billing = inject(BillingService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly translate = inject(TranslateService);
 
@@ -211,6 +214,11 @@ export class BillingTemplatesComponent implements OnInit {
   }
 
   remove(kind: DocumentTemplateKind): void {
+    this.confirm.confirm({ messageKey: 'billingTemplates.removeConfirm', confirmKey: 'billingTemplates.remove', danger: true })
+      .subscribe(confirmed => confirmed && this.removeTemplate(kind));
+  }
+
+  private removeTemplate(kind: DocumentTemplateKind): void {
     this.billing.removeTemplate(kind).subscribe({
       next: () => this.show(this.templates.filter(template => template.kind !== kind)),
       error: () => this.notifications.error('profile.billing.saveError')

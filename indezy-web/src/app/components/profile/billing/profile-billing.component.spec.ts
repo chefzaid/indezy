@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+
 
 import { BillingIdentity } from '../../../models';
 import { BillingService } from '../../../services/billing/billing.service';
@@ -11,6 +12,8 @@ import { PREVIEW_DELAY_MS, ProfileBillingComponent, contrastOnWhite } from './pr
 import en from '../../../../assets/i18n/en.json';
 
 describe('ProfileBillingComponent', () => {
+  // Each removal is confirmed; a test answers no where it says so.
+  let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
   let billing: jasmine.SpyObj<BillingService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   const defaults: BillingIdentity = { legalName: 'Alice Martin', legalForm: null, siret: null, vatNumber: null, vatExempt: true,
@@ -19,9 +22,11 @@ describe('ProfileBillingComponent', () => {
 
   function create(read = of(defaults)): ComponentFixture<ProfileBillingComponent> {
     billing.identity.and.returnValue(read);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [ProfileBillingComponent, TranslateModule.forRoot()],
-      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: BillingService, useValue: billing }, { provide: NotificationService, useValue: notifications }]
+      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: BillingService, useValue: billing }, { provide: NotificationService, useValue: notifications }, { provide: ConfirmDialogService, useValue: confirmDialog }]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
