@@ -922,7 +922,8 @@
         "REJECTED": "Les modérateurs n'ont pas publié votre avis : modifiez-le pour l'envoyer à nouveau.",
         "REMOVED": "Les modérateurs ont retiré votre avis après un signalement."
       }
-    }
+    },
+    "openWebsite": "Ouvrir le site de {{name}} (nouvel onglet)"
   },
   "contacts": {
     "title": "Contacts",
@@ -4764,7 +4765,8 @@
       "scanUnavailable": "Les documents ne peuvent pas être vérifiés pour l’instant : réessayez dans quelques minutes.",
       "encrypted": "Ce document demande un mot de passe pour s'ouvrir, il ne peut donc pas être vérifié : envoyez-le sans.",
       "unscannable": "Ce document est trop volumineux ou contient trop de choses pour être vérifié : envoyez-le en plusieurs parties.",
-      "unsafe": "Ce document a été refusé par la vérification de sécurité : il contient un contenu souvent utilisé dans des attaques."
+      "unsafe": "Ce document a été refusé par la vérification de sécurité : il contient un contenu souvent utilisé dans des attaques.",
+      "openImage": "Ouvrir l'image (nouvel onglet)"
     },
     "members": {
       "tabs": "Membres",

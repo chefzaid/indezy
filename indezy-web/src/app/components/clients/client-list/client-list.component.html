@@ -130,8 +130,9 @@
                     </span>
                   }
                   @if (websiteUrl(client); as url) {
-                    <a [href]="url" target="_blank" rel="noopener" class="website-link"
-                      (click)="$event.stopPropagation()" [matTooltip]="url">
+                    <a [href]="url" target="_blank" rel="noopener" class="website-link" data-client-website
+                      (click)="$event.stopPropagation()" [matTooltip]="url"
+                      [attr.aria-label]="'clients.openWebsite' | translate: { name: client.companyName }">
                       <mat-icon>open_in_new</mat-icon>
                     </a>
                   }

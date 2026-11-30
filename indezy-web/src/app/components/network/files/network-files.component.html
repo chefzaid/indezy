@@ -1,7 +1,8 @@
 @if (images.length) {
   <div class="images" [class.compact]="compact" [attr.data-count]="images.length" data-files-images>
     @for (image of images; track image.id) {
-      <a class="image" [href]="address(image.url)" target="_blank" rel="noopener" [attr.data-file]="image.id">
+      <a class="image" [href]="address(image.url)" target="_blank" rel="noopener" [attr.data-file]="image.id"
+        [attr.aria-label]="image.alt ? null : ('network.files.openImage' | translate)">
         <img [src]="address(image.url)" [alt]="image.alt ?? ''" loading="lazy" decoding="async"
           [attr.width]="image.width" [attr.height]="image.height">
       </a>

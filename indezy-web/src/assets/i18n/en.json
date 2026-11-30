@@ -922,7 +922,8 @@
         "REJECTED": "The moderators did not publish your review: change it to send it again.",
         "REMOVED": "The moderators removed your review after a report."
       }
-    }
+    },
+    "openWebsite": "Open the website of {{name}} (new tab)"
   },
   "contacts": {
     "title": "Contacts",
@@ -4764,7 +4765,8 @@
       "scanUnavailable": "Documents cannot be checked for malware right now: try again in a few minutes.",
       "encrypted": "This document needs a password to open, so it cannot be checked: send it without one.",
       "unscannable": "This document is too large or holds too much to be checked: send it in smaller parts.",
-      "unsafe": "This document was refused by the safety check: it holds content often used in attacks."
+      "unsafe": "This document was refused by the safety check: it holds content often used in attacks.",
+      "openImage": "Open the image (new tab)"
     },
     "members": {
       "tabs": "Members",

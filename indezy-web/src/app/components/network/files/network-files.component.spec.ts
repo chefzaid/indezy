@@ -44,6 +44,13 @@ describe('NetworkFilesComponent', () => {
     expect(fixture.componentInstance.extension(sheet)).toBe('');
   });
 
+  it('names the link of an image without a description, the image naming the others', () => {
+    const element = create([image(1), { ...image(2), alt: null }]);
+    const links = element.querySelectorAll('[data-files-images] a');
+    expect(links[0].getAttribute('aria-label')).toBeNull();
+    expect(links[1].getAttribute('aria-label')).toBe('Open the image (new tab)');
+  });
+
   it('shows no first page in a message, and nothing without files', () => {
     let element = create([pdf], true);
     expect(element.querySelector('img.page')).toBeNull();

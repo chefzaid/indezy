@@ -71,6 +71,8 @@ describe('ClientListComponent', () => {
     expect(page).toContain('5/5');
     expect(fixture.nativeElement.querySelectorAll('tr.client-row').length).toBe(3);
     expect(fixture.nativeElement.querySelector('a.website-link').getAttribute('href')).toBe('https://acme.fr');
+    // An icon only: the link is named for screen readers.
+    expect(fixture.nativeElement.querySelector('a.website-link').getAttribute('aria-label')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('mat-paginator')).toBeNull();
   });
 
