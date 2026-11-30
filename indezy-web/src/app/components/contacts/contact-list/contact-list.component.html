@@ -44,6 +44,8 @@
 
   <mat-card class="table-card">
     <mat-card-content>
+      <!-- Told as the filters narrow the list. -->
+      <span class="cdk-visually-hidden" role="status">@if (!isLoading) {{{ 'contacts.resultsCount' | translate:{ count: filteredContacts.length } }}}</span>
       @if (isLoading) {
         <div class="loading-container">
           <mat-spinner [attr.aria-label]="'common.loading' | translate"></mat-spinner>

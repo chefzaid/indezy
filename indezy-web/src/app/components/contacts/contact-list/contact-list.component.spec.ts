@@ -87,6 +87,8 @@ describe('ContactListComponent', () => {
     expect(page).toContain('Zenika');
     expect(fixture.nativeElement.querySelector('a.email-link').getAttribute('href')).toBe('mailto:zoe@zenika.fr');
     expect(fixture.nativeElement.querySelector('a.phone-link').getAttribute('href')).toBe('tel:0601');
+    // The count a screen reader hears as the filters narrow the list.
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('contacts.resultsCount');
   });
 
   it('reports contacts that cannot be loaded', () => {

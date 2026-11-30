@@ -1064,7 +1064,8 @@
       "eraseError": "The contact could not be erased.",
       "anonymized": "Anonymized contact",
       "anonymizedOn": "Anonymized on {{date}}, after the retention period."
-    }
+    },
+    "resultsCount": "{{count}} contact(s)"
   },
   "sources": {
     "title": "Sources",

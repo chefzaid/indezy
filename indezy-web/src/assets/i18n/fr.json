@@ -1064,7 +1064,8 @@
       "eraseError": "Le contact n'a pas pu être effacé.",
       "anonymized": "Contact anonymisé",
       "anonymizedOn": "Anonymisé le {{date}}, après la durée de conservation."
-    }
+    },
+    "resultsCount": "{{count}} contact(s)"
   },
   "sources": {
     "title": "Sources",
