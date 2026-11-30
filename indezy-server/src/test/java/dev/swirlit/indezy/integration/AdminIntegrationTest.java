@@ -1,22 +1,46 @@
 package dev.swirlit.indezy.integration;
 
 import dev.swirlit.indezy.dto.LoginRequest;
+import dev.swirlit.indezy.model.enums.FeatureFlag;
+import dev.swirlit.indezy.repository.FeatureFlagStateRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.util.List;
 import java.util.Map;
 
+import static dev.swirlit.indezy.integration.RacedOnce.racedOnce;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The admin console, for the administrators the configuration names only. */
 @TestPropertySource(properties = "indezy.admin.emails=" + AdminIntegrationTest.CHIEF)
+@MockitoSpyBean(types = FeatureFlagStateRepository.class)
 class AdminIntegrationTest extends TwoAccountsIntegrationTest {
 
     static final String CHIEF = "chief.admin@example.com";
+
+    @Autowired
+    private FeatureFlagStateRepository flagStates;
+
+    /** A feature turned off and on again at once the first time it changes: the second change lands on the row the first created. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void changesAFeatureTwiceAtTheSameMomentOnce() {
+        Account chief = chief();
+        call(chief, HttpMethod.PUT, "/admin/features/YEARLY_REVIEW", Map.of("enabled", false), List.class);
+        racedOnce(flagStates).findByFlag(FeatureFlag.YEARLY_REVIEW);
+
+        ResponseEntity<List> again = call(chief, HttpMethod.PUT, "/admin/features/YEARLY_REVIEW", Map.of("enabled", true), List.class);
+
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List<Map<String, Object>>) again.getBody()).contains(Map.of("flag", "YEARLY_REVIEW", "enabled", true));
+        assertThat(flagStates.findAll()).filteredOn(state -> state.getFlag() == FeatureFlag.YEARLY_REVIEW).hasSize(1);
+    }
 
     @Test
     @SuppressWarnings("unchecked")

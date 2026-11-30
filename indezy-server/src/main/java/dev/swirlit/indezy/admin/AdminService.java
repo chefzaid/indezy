@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.admin;
 
 import dev.swirlit.indezy.config.FeatureAdoptionMetrics;
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.AdminDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
@@ -100,6 +101,8 @@ public class AdminService {
             .map(entry -> new AdminDtos.FeatureState(entry.getKey(), entry.getValue())).toList();
     }
 
+    /** Turns a feature on or off; turned off and on again at once the first time, the second change is tried once more. */
+    @RetriedOnRace
     public List<AdminDtos.FeatureState> setFeature(Long adminId, FeatureFlag flag, boolean enabled) {
         flags.set(flag, enabled);
         log.info("Administrator {} turned {} {}", adminId, flag, enabled ? "on" : "off");
