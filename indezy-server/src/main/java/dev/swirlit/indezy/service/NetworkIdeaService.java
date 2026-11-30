@@ -74,7 +74,7 @@ public class NetworkIdeaService {
             .filter(idea -> status == null || idea.getStatus() == status)
             .filter(idea -> query.isEmpty() || NetworkPost.fold(idea.getTitle() + " " + Optional.ofNullable(idea.getDescription()).orElse("")).contains(query))
             .sorted(sort).toList();
-        int from = Math.min(Math.max(page, 0) * PAGE_SIZE, found.size());
+        int from = (int) Math.min((long) Math.max(page, 0) * PAGE_SIZE, found.size());
         int to = Math.min(from + PAGE_SIZE, found.size());
         Set<Long> mine = new HashSet<>(votes.ideasOf(userId));
         List<NetworkIdea> listed = found.subList(from, to);

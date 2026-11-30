@@ -59,5 +59,9 @@ class NetworkForYouIntegrationTest extends TwoAccountsIntegrationTest {
             .get("posts")).stream().map(found -> found.get("id")).toList();
         assertThat(ids).contains(carolsPost, bobsPost).doesNotContain(mine, davesPost);
         assertThat(ids.indexOf(carolsPost)).isLessThan(ids.indexOf(bobsPost));
+        // A page far past the end is empty, however far.
+        org.springframework.http.ResponseEntity<Map> far = call(alice, HttpMethod.GET, "/network/feed/for-you?page=200000000", null, Map.class);
+        assertThat(far.getStatusCode().value()).isEqualTo(200);
+        assertThat((List<Object>) far.getBody().get("posts")).isEmpty();
     }
 }

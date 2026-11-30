@@ -91,7 +91,7 @@ public class NetworkForYouService {
         }
         List<NetworkPost> ranked = recent.stream().sorted(Comparator.comparing((NetworkPost post) -> scores.get(post.getId())).reversed()
             .thenComparing(NetworkPost::getCreatedAt, Comparator.reverseOrder())).toList();
-        int from = Math.max(0, page) * PAGE_SIZE;
+        long from = (long) Math.max(0, page) * PAGE_SIZE;
         List<NetworkPost> shown = ranked.stream().skip(from).limit(PAGE_SIZE).toList();
         return postService.page(new PageImpl<>(shown, PageRequest.of(Math.max(0, page), PAGE_SIZE), ranked.size()), userId);
     }

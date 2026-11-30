@@ -94,7 +94,7 @@ public class NetworkMeetupService {
             .toList();
         Map<Long, Optional<NetworkDtos.MemberCard>> organizers = new HashMap<>();
         List<NetworkMeetup> live = found.stream().filter(meetup -> organizers.computeIfAbsent(meetup.getOrganizerId(), this::card).isPresent()).toList();
-        int from = Math.min(Math.max(page, 0) * PAGE_SIZE, live.size());
+        int from = (int) Math.min((long) Math.max(page, 0) * PAGE_SIZE, live.size());
         int to = Math.min(from + PAGE_SIZE, live.size());
         Map<Long, long[]> counts = counts();
         boolean administrator = admin.isAdmin(userId);

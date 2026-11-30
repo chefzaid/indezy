@@ -89,6 +89,8 @@ class NetworkEventsIntegrationTest extends TwoAccountsIntegrationTest {
         // Bob finds both by tag, the soonest first, and answers.
         assertThat(ids(bob, "?tag=" + tag)).containsExactly(meetup, webinar);
         assertThat(ids(bob, "?tag=" + tag + "&q=flink")).containsExactly(webinar);
+        // A page far past the end is empty, however far.
+        assertThat(ids(bob, "?tag=" + tag + "&page=200000000")).isEmpty();
         Map<String, Object> answered = call(bob, HttpMethod.PUT, "/network/events/" + meetup + "/attendance?status=GOING", null, Map.class).getBody();
         assertThat(answered).containsEntry("going", 2).containsEntry("mine", "GOING").containsEntry("own", false).containsEntry("editable", false);
         call(bob, HttpMethod.PUT, "/network/events/" + webinar + "/attendance?status=INTERESTED", null, Map.class);

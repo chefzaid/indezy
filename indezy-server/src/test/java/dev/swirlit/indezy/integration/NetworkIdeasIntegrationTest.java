@@ -88,6 +88,8 @@ class NetworkIdeasIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(board(bob, "factures%20" + word)).isEmpty();
         assertThat(board(bob, "sombre")).extracting(idea -> idea.get("id")).contains(darkId).doesNotContain(exportId);
         assertThat(call(bob, HttpMethod.GET, "/network/ideas", null, Map.class).getBody()).containsEntry("administrator", false);
+        // A page far past the end is empty, however far.
+        assertThat((List<Object>) call(bob, HttpMethod.GET, "/network/ideas?page=200000000", null, Map.class).getBody().get("ideas")).isEmpty();
 
         // Only Alice changes her idea, and she may not delete one Bob voted for; an administrator answers.
         assertThat(status(bob, HttpMethod.PUT, "/network/ideas/" + exportId, Map.of("title", "Autre chose"))).isEqualTo(HttpStatus.FORBIDDEN);
