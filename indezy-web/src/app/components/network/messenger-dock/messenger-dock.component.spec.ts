@@ -122,10 +122,15 @@ describe('MessengerDockComponent', () => {
     tick();
     fixture.detectChanges();
     expect(element.querySelector('[data-messenger-dock]')).toBeNull();
+    // The page reads the conversations itself: the dock leaves them alone there, and reads them again once out.
+    events.next({ type: 'message', conversationId: 1 });
+    tick(DOCK_REFRESH_MS);
+    expect(api.conversations).toHaveBeenCalledTimes(1);
     void TestBed.inject(Router).navigateByUrl('/projects');
     tick();
     fixture.detectChanges();
     expect(element.querySelector('[data-messenger-dock]')).not.toBeNull();
+    expect(api.conversations).toHaveBeenCalledTimes(2);
     discardPeriodicTasks();
     TestBed.resetTestingModule();
     element = create(throwError(() => new HttpErrorResponse({ status: 409 })));

@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -49,6 +50,7 @@ export class MessengerDockComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   conversations: Conversation[] = [];
   /** The visitor has not joined the network: no corner. */
@@ -62,9 +64,15 @@ export class MessengerDockComponent implements OnInit {
   onMessagesPage = false;
 
   ngOnInit(): void {
-    this.onMessagesPage = this.router.url.startsWith('/network/messages');
+    // Before the first navigation ends (the app just opened on a page), the router's URL is still "/": the address says.
+    this.onMessagesPage = (this.router.navigated ? this.router.url : this.document.location.pathname).startsWith('/network/messages');
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const left = this.onMessagesPage;
       this.onMessagesPage = (event as NavigationEnd).urlAfterRedirects.startsWith('/network/messages');
+      // Out of the Messages page, the list is read again: the dock left it alone meanwhile.
+      if (left && !this.onMessagesPage) {
+        this.load();
+      }
       this.changes.markForCheck();
     });
     this.load();
@@ -87,7 +95,11 @@ export class MessengerDockComponent implements OnInit {
     return this.conversations.filter(conversation => !conversation.muted && conversation.unread > 0).length;
   }
 
+  /** Reads the conversations, but on the Messages page, which reads and shows them itself (the dock hidden there). */
   load(): void {
+    if (this.onMessagesPage) {
+      return;
+    }
     this.api.conversations(false, true).subscribe({
       next: conversations => {
         this.conversations = conversations;
