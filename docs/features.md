@@ -399,7 +399,7 @@ left column's Contact (phone, the LinkedIn address joined when it runs onto a se
 written after them), Top Skills, Languages (proficiency dropped) and Certifications (names only), then in the main column
 the name (the largest text), the headline and the place above Summary, Experience (each position found by its dates line,
 `January 2020 - Present (4 years 11 months)` or in French, its title above, a new company named in larger letters above
-that) and Education (not read yet); page footers are skipped, and a PDF with none of these headings is refused. The
+that) and Education (each school named in larger letters, its degree and years on the line below it, `Master, Informatique · (2010 - 2015)`); page footers are skipped, and a PDF with none of these headings is refused. The
 archive (`POST /api/users/profile-import/linkedin`, the ZIP of **Get a copy of your data**, 20 MB at most, nothing
 kept): `Profile.csv` gives the name, the place's town, the summary (else the
 headline) and the websites (GitHub apart), `PhoneNumbers.csv` the phone, `Positions.csv` the running position (else the
