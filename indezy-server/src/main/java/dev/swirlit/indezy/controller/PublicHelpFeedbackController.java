@@ -28,7 +28,8 @@ public class PublicHelpFeedbackController {
     @Operation(summary = "Say whether a help article helped", description = "Counted on the article's day, nothing about who answered")
     @PostMapping("/public/help/{slug}/feedback")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void answer(@PathVariable String slug, @Valid @RequestBody Answer answer) {
-        feedback.answer(slug, answer.helpful());
+    public void answer(@PathVariable String slug, @Valid @RequestBody Answer answer, jakarta.servlet.http.HttpServletRequest request) {
+        // Past an address's answers of the hour, nothing is counted: still answered alike, nothing to learn from it.
+        feedback.answer(dev.swirlit.indezy.util.ClientAddress.of(request), slug, answer.helpful());
     }
 }

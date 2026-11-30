@@ -70,4 +70,14 @@ class HelpFeedbackServiceTest {
         assertThat(service.answer("../etc", true)).isFalse();
         assertThat(service.answer(null, true)).isFalse();
     }
+
+    @Test
+    void countsAtMostTheHoursAnswersOfOneAddress() {
+        when(days.add("offers", TODAY, 1, 0)).thenReturn(1);
+        for (int answer = 0; answer < HelpFeedbackService.ANSWERS_AN_HOUR; answer++) {
+            service.answer("203.0.113.7", "offers", true);
+        }
+        assertThat(service.answer("203.0.113.7", "offers", true)).isFalse();
+        assertThat(service.answer("198.51.100.2", "offers", true)).isTrue();
+    }
 }

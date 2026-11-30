@@ -603,6 +603,10 @@ The public booking page (`/api/public/booking/{link}`) needs no account, so:
 - names, emails, companies and messages are stored as typed and only ever rendered as text; no email is sent to the
   address given.
 
+The help center's **Was this helpful?** (`POST /api/public/help/{slug}/feedback`) needs no account either: it counts at
+most 60 answers an hour from one address (`HelpFeedbackService`, the address as above), the others answered alike but
+not counted, and at most 100 articles a day, so a script can neither skew the totals nor grow the table.
+
 ## Web Server Headers
 
 The web image's nginx (`indezy-web/nginx.conf`) sends on every response, files included: `X-Frame-Options:

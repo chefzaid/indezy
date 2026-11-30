@@ -25,11 +25,14 @@ public class HelpFeedbackService {
     /** Articles counted a day at most: an article name made up does not grow the table without end. */
     static final int ARTICLES_A_DAY = 100;
     static final int DAYS = 90;
+    /** Answers counted an hour from one address at most: a reader answers a few articles, a script would skew the totals. */
+    static final int ANSWERS_AN_HOUR = 60;
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
 
     private final HelpFeedbackDayRepository days;
     private final Clock clock;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
+    private final RecentAttempts answers = new RecentAttempts(ANSWERS_AN_HOUR, java.time.Duration.ofHours(1), 10_000);
 
     /** An article's totals: answers saying it helped, and saying it did not. */
     public record Totals(String slug, long helpful, long unhelpful) {
@@ -40,6 +43,11 @@ public class HelpFeedbackService {
      * to the article's row of the day in the database itself, so that readers answering at once all count; each try in a
      * transaction of its own: when another reader creates that row at the same moment, the second try adds to it.
      */
+    /** As below, from {@code address}: past {@value #ANSWERS_AN_HOUR} answers in the last hour from it, nothing counted. */
+    public boolean answer(String address, String slug, boolean helpful) {
+        return answers.tryAcquire(address, clock.instant()) && answer(slug, helpful);
+    }
+
     public boolean answer(String slug, boolean helpful) {
         if (slug == null || !SLUG.matcher(slug).matches()) {
             return false;
