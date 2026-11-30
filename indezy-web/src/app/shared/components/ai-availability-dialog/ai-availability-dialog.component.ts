@@ -33,8 +33,8 @@ import { AvailabilityEmailsComponent } from '../availability-emails/availability
       <p class="hint">{{ 'ai.availability.hint' | translate }}</p>
       <div class="row">
         <mat-button-toggle-group [formControl]="language" [attr.aria-label]="'ai.availability.language' | translate">
-          <mat-button-toggle value="FR">Français</mat-button-toggle>
-          <mat-button-toggle value="EN">English</mat-button-toggle>
+          <mat-button-toggle value="FR" lang="fr">Français</mat-button-toggle>
+          <mat-button-toggle value="EN" lang="en">English</mat-button-toggle>
         </mat-button-toggle-group>
         <button mat-flat-button color="primary" type="button" (click)="write()" [disabled]="writing" data-ai-availability-write>
           @if (writing) {

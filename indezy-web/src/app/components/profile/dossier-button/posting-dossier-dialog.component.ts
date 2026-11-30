@@ -54,8 +54,8 @@ export interface PostingReview {
       </mat-form-field>
       <div class="row">
         <mat-button-toggle-group [(ngModel)]="language" [attr.aria-label]="'ai.cv.language' | translate" data-posting-dossier-language>
-          <mat-button-toggle value="FR">Français</mat-button-toggle>
-          <mat-button-toggle value="EN">English</mat-button-toggle>
+          <mat-button-toggle value="FR" lang="fr">Français</mat-button-toggle>
+          <mat-button-toggle value="EN" lang="en">English</mat-button-toggle>
         </mat-button-toggle-group>
       </div>
       @if (keptFile) {

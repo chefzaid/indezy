@@ -52,8 +52,8 @@ export const PREVIEW_MAX_PAGES = 6;
           <input matInput [(ngModel)]="name" maxlength="80" required [placeholder]="'cvProfiles.nameHint' | translate" data-cv-profile-name>
         </mat-form-field>
         <mat-button-toggle-group [(ngModel)]="language" [attr.aria-label]="'ai.cv.language' | translate" data-cv-profile-language>
-          <mat-button-toggle value="FR">Français</mat-button-toggle>
-          <mat-button-toggle value="EN">English</mat-button-toggle>
+          <mat-button-toggle value="FR" lang="fr">Français</mat-button-toggle>
+          <mat-button-toggle value="EN" lang="en">English</mat-button-toggle>
         </mat-button-toggle-group>
         <div class="look">
           <mat-button-toggle-group [(ngModel)]="style" [attr.aria-label]="'cvProfiles.layout' | translate" data-cv-profile-style>

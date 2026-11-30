@@ -177,8 +177,8 @@
       </mat-select>
     </mat-form-field>
     <mat-button-toggle-group [(ngModel)]="language" [attr.aria-label]="'ai.cv.language' | translate" data-ai-cv-language>
-      <mat-button-toggle value="FR">Français</mat-button-toggle>
-      <mat-button-toggle value="EN">English</mat-button-toggle>
+      <mat-button-toggle value="FR" lang="fr">Français</mat-button-toggle>
+      <mat-button-toggle value="EN" lang="en">English</mat-button-toggle>
     </mat-button-toggle-group>
     @if (keptFile) {
       <p class="file">

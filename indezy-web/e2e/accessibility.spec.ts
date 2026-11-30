@@ -85,6 +85,20 @@ for (const { language, theme, phone } of [
   });
 }
 
+test('says which language is chosen in its menu, each named in its own language (WCAG 3.1.2, 4.1.2)', async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+  await page.goto('/dashboard');
+  await settled(page);
+  await page.getByRole('button', { name: 'Change language' }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('menuitemradio', { name: 'Français' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('menuitemradio', { name: 'Français' }).locator('[lang="fr"]')).toHaveCount(1);
+  // The menu itself; the overlay holding it lies outside the page's landmarks, as every menu's does.
+  const menu = await new AxeBuilder({ page }).include('.mat-mdc-menu-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(menu.violations.map(violation => violation.id)).toEqual([]);
+});
+
 test("skips the toolbar and the menu from the keyboard, to the page's one main landmark (WCAG 2.4.1)", async ({ page }) => {
   await mockWorkspaceSession(page, 'en');
   await mockWorkspaceData(page, 'en');

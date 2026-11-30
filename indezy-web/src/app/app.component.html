@@ -32,11 +32,13 @@
         <mat-icon>language</mat-icon>
       </button>
       <mat-menu #langMenu="matMenu">
-        <button mat-menu-item (click)="switchLanguage('fr')" [class.active-lang]="currentLang === 'fr'">
-          <span>{{ 'language.fr' | translate }}</span>
+        <button mat-menu-item role="menuitemradio" [attr.aria-checked]="currentLang === 'fr'" (click)="switchLanguage('fr')"
+          [class.active-lang]="currentLang === 'fr'">
+          <span lang="fr">{{ 'language.fr' | translate }}</span>
         </button>
-        <button mat-menu-item (click)="switchLanguage('en')" [class.active-lang]="currentLang === 'en'">
-          <span>{{ 'language.en' | translate }}</span>
+        <button mat-menu-item role="menuitemradio" [attr.aria-checked]="currentLang === 'en'" (click)="switchLanguage('en')"
+          [class.active-lang]="currentLang === 'en'">
+          <span lang="en">{{ 'language.en' | translate }}</span>
         </button>
       </mat-menu>
       <button mat-button [matMenuTriggerFor]="userMenu" class="user-button"
