@@ -150,6 +150,39 @@ class AuthServiceTest {
     }
 
     @Test
+    void login_WithBlankCodeOrTwoFactorWithoutSecret_ShouldAskForTheCodeOrSkipIt() {
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("password123", "hashedPassword")).thenReturn(true);
+        when(sessions.open(any(User.class), any(SignInMethod.class))).thenReturn("jwt-token");
+
+        // A blank code is no code.
+        testUser.setTwoFactorEnabled(true);
+        testUser.setTwoFactorSecret("SECRET");
+        loginRequest.setTotpCode("   ");
+        assertThatThrownBy(() -> authService.login(loginRequest)).isInstanceOf(TwoFactorRequiredException.class);
+
+        // Turned on but never set up (no secret): the password is enough, as before it was turned on.
+        testUser.setTwoFactorSecret(null);
+        assertThat(authService.login(loginRequest).getToken()).isEqualTo("jwt-token");
+        verify(totpService, never()).validateCode(any(), any());
+    }
+
+    @Test
+    void resetPassword_ShouldOpenNoSessionForAnAccountOnHoldOrDisabled() {
+        when(accountEmails.reset("token", "N3w-password!")).thenReturn(testUser);
+        when(sessions.open(testUser, SignInMethod.EMAIL_LINK)).thenReturn("jwt-token");
+        assertThat(authService.resetPassword("token", "N3w-password!").getToken()).isEqualTo("jwt-token");
+
+        // The password is changed all the same, but the link signs nobody in.
+        testUser.setDeletedAt(java.time.LocalDateTime.now());
+        assertThat(authService.resetPassword("token", "N3w-password!").getToken()).isNull();
+        testUser.setDeletedAt(null);
+        testUser.setDisabledAt(java.time.LocalDateTime.now());
+        assertThat(authService.resetPassword("token", "N3w-password!").getToken()).isNull();
+        verify(sessions, times(1)).open(any(), any());
+    }
+
+    @Test
     void login_ShouldThrowException_WhenUserNotFound() {
         // Given
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.empty());
