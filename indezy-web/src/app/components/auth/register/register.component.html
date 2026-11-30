@@ -27,7 +27,7 @@
               <mat-label>{{ 'common.firstName' | translate }}</mat-label>
               <input aria-label="{{ 'common.firstName' | translate }}" matInput
                 type="text"
-                formControlName="firstName"
+                formControlName="firstName" maxlength="100"
                 placeholder="Jean"
                 autocomplete="given-name">
               <mat-icon matSuffix>person</mat-icon>
@@ -42,7 +42,7 @@
               <mat-label>{{ 'common.lastName' | translate }}</mat-label>
               <input aria-label="{{ 'common.lastName' | translate }}" matInput
                 type="text"
-                formControlName="lastName"
+                formControlName="lastName" maxlength="100"
                 placeholder="Dupont"
                 autocomplete="family-name">
               @if (registerForm.get('lastName')?.invalid && registerForm.get('lastName')?.touched) {
@@ -57,7 +57,7 @@
             <mat-label>{{ 'common.email' | translate }}</mat-label>
             <input aria-label="{{ 'common.email' | translate }}" matInput
               type="email"
-              formControlName="email"
+              formControlName="email" maxlength="255"
               placeholder="jean.dupont@email.com"
               autocomplete="email">
             <mat-icon matSuffix>email</mat-icon>

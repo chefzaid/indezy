@@ -10,7 +10,7 @@
   <form [formGroup]="seasonForm" (ngSubmit)="onSubmit()" class="season-form">
     <mat-form-field appearance="outline" class="full-width">
       <mat-label>{{ 'seasons.name' | translate }}</mat-label>
-      <input autocomplete="off" matInput formControlName="name" cdkFocusInitial [attr.aria-label]="'seasons.name' | translate">
+      <input autocomplete="off" matInput formControlName="name" maxlength="255" cdkFocusInitial [attr.aria-label]="'seasons.name' | translate">
       @if (seasonForm.get('name')?.hasError('required')) {
         <mat-error>{{ 'errors.fieldRequired' | translate }}</mat-error>
       }

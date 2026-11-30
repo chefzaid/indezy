@@ -22,14 +22,14 @@
           <div class="row">
             <mat-form-field appearance="outline">
               <mat-label>{{ 'onboarding.about.firstName' | translate }}</mat-label>
-              <input matInput formControlName="firstName" autocomplete="given-name" required>
+              <input matInput formControlName="firstName" maxlength="100" autocomplete="given-name" required>
               @if (aboutForm.controls.firstName.hasError('required')) {
                 <mat-error>{{ 'onboarding.required' | translate }}</mat-error>
               }
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'onboarding.about.lastName' | translate }}</mat-label>
-              <input matInput formControlName="lastName" autocomplete="family-name" required>
+              <input matInput formControlName="lastName" maxlength="100" autocomplete="family-name" required>
               @if (aboutForm.controls.lastName.hasError('required')) {
                 <mat-error>{{ 'onboarding.required' | translate }}</mat-error>
               }
@@ -37,7 +37,7 @@
           </div>
           <mat-form-field appearance="outline" class="full">
             <mat-label>{{ 'onboarding.about.position' | translate }}</mat-label>
-            <input matInput formControlName="position" autocomplete="organization-title" [placeholder]="'onboarding.about.positionPlaceholder' | translate">
+            <input matInput formControlName="position" maxlength="100" autocomplete="organization-title" [placeholder]="'onboarding.about.positionPlaceholder' | translate">
           </mat-form-field>
           <mat-form-field appearance="outline" class="full">
             <mat-label>{{ 'onboarding.about.skills' | translate }}</mat-label>
@@ -60,12 +60,12 @@
           <div class="row">
             <mat-form-field appearance="outline">
               <mat-label>{{ 'onboarding.about.address' | translate }}</mat-label>
-              <input matInput formControlName="address" autocomplete="street-address">
+              <input matInput formControlName="address" maxlength="255" autocomplete="street-address">
               <mat-hint>{{ 'onboarding.about.addressHint' | translate }}</mat-hint>
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'onboarding.about.city' | translate }}</mat-label>
-              <input matInput formControlName="city" autocomplete="address-level2">
+              <input matInput formControlName="city" maxlength="100" autocomplete="address-level2">
             </mat-form-field>
           </div>
           <div class="actions">

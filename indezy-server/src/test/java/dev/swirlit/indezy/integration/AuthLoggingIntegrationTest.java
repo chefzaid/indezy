@@ -70,6 +70,25 @@ class AuthLoggingIntegrationTest {
         assertThat(output).doesNotContain(email).doesNotContain(account.getLastName()).doesNotContain(PASSWORD).doesNotContain(WRONG_PASSWORD);
     }
 
+    @Test
+    void registrationWithANameOrAnEmailLongerThanItsColumn_ShouldBeRefusedAsInvalid() {
+        // Refused before the database, as an invalid field, not as a conflict once a column refuses it.
+        String key = UUID.randomUUID().toString();
+        for (String[] fields : new String[][] {{"A".repeat(256), "Long", key + "@mail.example", "firstName"},
+                {"Jane", "B".repeat(256), key + "@mail.example", "lastName"}, {"Jane", "Long", "c".repeat(250) + key + "@mail.example", "email"}}) {
+            RegisterRequest account = new RegisterRequest();
+            account.setFirstName(fields[0]);
+            account.setLastName(fields[1]);
+            account.setEmail(fields[2]);
+            account.setPassword(PASSWORD);
+            org.springframework.http.ResponseEntity<java.util.Map> refused = restTemplate.postForEntity("http://localhost:" + port + "/api/auth/register",
+                account, java.util.Map.class);
+            assertThat(refused.getStatusCode().value()).isEqualTo(400);
+            assertThat(refused.getBody()).as(fields[3]).isNotNull();
+            assertThat(String.valueOf(refused.getBody().get("validationErrors"))).as(fields[3]).contains(fields[3] + "=");
+        }
+    }
+
     private HttpStatusCode post(String path, Object body) {
         return restTemplate.postForEntity("http://localhost:" + port + "/api" + path, body, String.class).getStatusCode();
     }

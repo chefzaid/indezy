@@ -12,15 +12,18 @@ import lombok.ToString;
 public class RegisterRequest {
     @ToString.Exclude
     @NotBlank(message = "First name is required")
+    @Size(max = 255, message = "First name is too long")
     private String firstName;
 
     @ToString.Exclude
     @NotBlank(message = "Last name is required")
+    @Size(max = 255, message = "Last name is too long")
     private String lastName;
 
     @ToString.Exclude
     @NotBlank(message = "Email is required")
     @Email(message = "Email should be valid")
+    @Size(max = 255, message = "Email is too long")
     private String email;
 
     @ToString.Exclude

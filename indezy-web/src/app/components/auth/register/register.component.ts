@@ -49,9 +49,9 @@ export class RegisterComponent implements OnInit {
     private readonly translateService: TranslateService
   ) {
     this.registerForm = this.fb.group({
-      firstName: ['', [Validators.required, Validators.minLength(2)]],
-      lastName: ['', [Validators.required, Validators.minLength(2)]],
-      email: ['', [Validators.required, trimmedEmail]],
+      firstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+      lastName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+      email: ['', [Validators.required, trimmedEmail, Validators.maxLength(255)]],
       password: ['', [Validators.required, Validators.minLength(8), passwordMaxBytes]],
       confirmPassword: ['', [Validators.required]]
     }, { validators: this.passwordMatchValidator } as AbstractControlOptions);

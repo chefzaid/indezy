@@ -7,7 +7,7 @@
   <form [formGroup]="stepForm" (ngSubmit)="onSubmit()" class="step-form">
     <mat-form-field appearance="outline" class="full-width">
       <mat-label>{{ 'steps.titleLabel' | translate }}</mat-label>
-      <input matInput formControlName="title" [matAutocomplete]="titleSuggestions"
+      <input matInput formControlName="title" maxlength="255" [matAutocomplete]="titleSuggestions"
         [attr.aria-label]="'steps.titleLabel' | translate" cdkFocusInitial>
       <mat-autocomplete #titleSuggestions="matAutocomplete">
         @for (key of titleSuggestionKeys; track key) {

@@ -59,7 +59,7 @@
           <div class="row">
             <mat-form-field appearance="outline" class="grow">
               <mat-label>{{ 'ai.settings.apiKey' | translate }}</mat-label>
-              <input matInput type="password" formControlName="apiKey" autocomplete="off" data-ai-key>
+              <input matInput type="password" formControlName="apiKey" maxlength="300" autocomplete="off" data-ai-key>
               <mat-error>{{ 'ai.settings.keyInvalid' | translate }}</mat-error>
             </mat-form-field>
             <mat-form-field appearance="outline" class="grow">
