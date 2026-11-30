@@ -4,7 +4,7 @@
   <p class="hint">{{ 'offers.savedSearches.dialogHint' | translate }}</p>
   <mat-form-field appearance="outline" class="name-field">
     <mat-label>{{ 'offers.savedSearches.name' | translate }}</mat-label>
-    <input matInput name="name" [(ngModel)]="name" [maxlength]="maxLength" required cdkFocusInitial (keydown.enter)="save()">
+    <input autocomplete="off" matInput name="name" [(ngModel)]="name" [maxlength]="maxLength" required cdkFocusInitial (keydown.enter)="save()">
   </mat-form-field>
 </mat-dialog-content>
 

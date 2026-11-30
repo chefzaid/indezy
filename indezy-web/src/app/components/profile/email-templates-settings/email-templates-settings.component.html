@@ -23,7 +23,7 @@
     <form [formGroup]="form" (ngSubmit)="save()" class="template-form">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'emails.settings.name' | translate }}</mat-label>
-        <input matInput formControlName="name" maxlength="100">
+        <input autocomplete="off" matInput formControlName="name" maxlength="100">
         @if (form.get('name')?.hasError('taken')) {
           <mat-error>{{ 'emails.settings.nameTaken' | translate }}</mat-error>
         }

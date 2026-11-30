@@ -31,7 +31,7 @@
           }
           <button type="button" class="chip" [class.on]="memberFilters.remote" [attr.aria-pressed]="!!memberFilters.remote"
             (click)="setFilter({ remote: memberFilters.remote ? null : true })" data-filter-remote>{{ 'network.directory.remoteYes' | translate }}</button>
-          <input class="city" [formControl]="cityField" (keydown.enter)="setFilter({ city: cityField.value.trim() || null })"
+          <input autocomplete="address-level2" class="city" [formControl]="cityField" (keydown.enter)="setFilter({ city: cityField.value.trim() || null })"
             (blur)="setFilter({ city: cityField.value.trim() || null })" [placeholder]="'network.search.city' | translate"
             [attr.aria-label]="'network.search.city' | translate" maxlength="60" data-filter-city>
           @if (filtering) {

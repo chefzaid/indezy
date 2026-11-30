@@ -4,7 +4,7 @@
     <p class="intro">{{ 'compliance.shareIntro' | translate }}</p>
     <mat-form-field appearance="outline">
       <mat-label>{{ 'compliance.recipient' | translate }}</mat-label>
-      <input matInput formControlName="recipient" maxlength="120" required data-share-recipient>
+      <input autocomplete="off" matInput formControlName="recipient" maxlength="120" required data-share-recipient>
     </mat-form-field>
     <fieldset class="documents">
       <legend>{{ 'compliance.shareDocuments' | translate }}</legend>

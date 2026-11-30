@@ -22,7 +22,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'common.name' | translate }}</mat-label>
-                  <input aria-label="{{ 'common.name' | translate }}" matInput formControlName="name" [placeholder]="'sources.namePlaceholder' | translate" maxlength="255">
+                  <input autocomplete="off" aria-label="{{ 'common.name' | translate }}" matInput formControlName="name" [placeholder]="'sources.namePlaceholder' | translate" maxlength="255">
                   <mat-error>{{ getFieldError('name') }}</mat-error>
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="half-width">

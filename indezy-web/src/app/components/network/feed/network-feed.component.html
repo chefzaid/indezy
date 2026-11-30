@@ -93,7 +93,7 @@
           [attr.aria-label]="'network.missionFilters.label' | translate" data-mission-filters>
           <input formControlName="skill" maxlength="60" [placeholder]="'network.missionFilters.skill' | translate"
             [attr.aria-label]="'network.missionFilters.skill' | translate" (change)="filterMissions()" data-mission-filter-skill>
-          <input formControlName="city" maxlength="60" [placeholder]="'network.missionFilters.city' | translate"
+          <input autocomplete="address-level2" formControlName="city" maxlength="60" [placeholder]="'network.missionFilters.city' | translate"
             [attr.aria-label]="'network.missionFilters.city' | translate" (change)="filterMissions()" data-mission-filter-city>
           <input formControlName="rate" type="number" min="0" max="5000" [placeholder]="'network.missionFilters.rate' | translate"
             [attr.aria-label]="'network.missionFilters.rate' | translate" (change)="filterMissions()" data-mission-filter-rate>

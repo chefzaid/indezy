@@ -3,7 +3,7 @@
   <form [formGroup]="form" (ngSubmit)="save()" class="template-form">
     <mat-form-field appearance="outline">
       <mat-label>{{ 'steps.templates.name' | translate }}</mat-label>
-      <input matInput formControlName="name" maxlength="100" cdkFocusInitial>
+      <input autocomplete="off" matInput formControlName="name" maxlength="100" cdkFocusInitial>
       @if (form.get('name')?.hasError('required')) {
         <mat-error>{{ 'errors.fieldRequired' | translate }}</mat-error>
       }

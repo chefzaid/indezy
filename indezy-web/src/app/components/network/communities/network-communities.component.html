@@ -23,7 +23,7 @@
       <form class="card create" (submit)="$event.preventDefault(); create()" data-community-form>
         <mat-form-field appearance="outline">
           <mat-label>{{ 'network.communities.name' | translate }}</mat-label>
-          <input matInput [formControl]="name" maxlength="60" required data-community-name>
+          <input autocomplete="off" matInput [formControl]="name" maxlength="60" required data-community-name>
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>{{ 'network.communities.description' | translate }}</mat-label>

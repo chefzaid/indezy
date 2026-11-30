@@ -17,7 +17,7 @@
           <form class="edit" (submit)="$event.preventDefault(); saveEdit()" data-community-edit-form>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'network.communities.name' | translate }}</mat-label>
-              <input matInput [formControl]="name" maxlength="60" required>
+              <input autocomplete="off" matInput [formControl]="name" maxlength="60" required>
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'network.communities.description' | translate }}</mat-label>
