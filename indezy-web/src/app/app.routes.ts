@@ -50,6 +50,7 @@ export const routes: Routes = [
   {
     // Opened by a client contact from a testimonial link, without an account.
     path: 'testimonial',
+    title: 'testimonialWriting.pageTitle',
     loadComponent: () => import('./components/testimonial-writing/testimonial-writing.component').then(m => m.TestimonialWritingComponent)
   },
   {
@@ -62,6 +63,7 @@ export const routes: Routes = [
   {
     // An invitation to the network, opened from its email without an account.
     path: 'network-invitation',
+    title: 'networkInvitation.pageTitle',
     loadComponent: () => import('./components/network-invitation/network-invitation.component').then(m => m.NetworkInvitationComponent)
   },
   {
@@ -133,11 +135,13 @@ export const routes: Routes = [
   {
     // A CV profile a freelancer shares with an ESN, opened from the link without an account.
     path: 'shared-cv',
+    title: 'cvShares.page.pageTitle',
     loadComponent: () => import('./components/shared-cv/shared-cv.component').then(m => m.SharedCvComponent)
   },
   {
     // A freelancer's booking link, opened by recruiters without an account.
     path: 'book/:slug',
+    title: 'booking.public.pageTitle',
     loadComponent: () => import('./components/book/book.component').then(m => m.BookComponent)
   },
   {
@@ -196,6 +200,7 @@ export const routes: Routes = [
   },
   {
     path: 'welcome',
+    title: 'onboarding.pageTitle',
     loadComponent: () => import('./components/onboarding/onboarding.component').then(m => m.OnboardingComponent),
     canActivate: [authGuard]
   },

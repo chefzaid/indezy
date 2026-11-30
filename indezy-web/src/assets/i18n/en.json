@@ -3176,6 +3176,7 @@
     "share": "A year of freelancing, {{year}}: {{missions}} missions, {{days}} days worked. Skills most asked for: {{skills}}"
   },
   "onboarding": {
+    "pageTitle": "Welcome",
     "title": "Welcome to Indezy, {{name}}",
     "subtitle": "Three short steps to set up your workspace. You can change all of it later in your profile.",
     "skip": "Skip the setup",
@@ -3866,7 +3867,8 @@
         "taken": "This time was just taken: choose another one.",
         "tooMany": "Too many bookings from here: try again later.",
         "failed": "The call could not be booked. Please try again."
-      }
+      },
+      "pageTitle": "Book a call"
     }
   },
   "esnScorecard": {
@@ -4109,7 +4111,8 @@
     "sendError": "Your testimonial could not be sent. Try again in a moment.",
     "joinTitle": "Are you a freelancer?",
     "joinMessage": "Indezy gathers your opportunities, clients, timesheets and invoices, and lets you ask for recommendations too. An account is not needed for the recommendation you just wrote.",
-    "joinAction": "Create my account (optional)"
+    "joinAction": "Create my account (optional)",
+    "pageTitle": "Testimonial"
   },
   "quotes": {
     "title": "Quotes",
@@ -5152,7 +5155,8 @@
     "declinedTitle": "Noted",
     "declinedMessage": "No member can invite you to the Indezy network any more.",
     "invalidTitle": "Invalid link",
-    "invalidMessage": "This invitation does not exist or no longer does."
+    "invalidMessage": "This invitation does not exist or no longer does.",
+    "pageTitle": "Invitation to the network"
   },
   "referral": {
     "title": "Co-optation",
@@ -6029,7 +6033,8 @@
       "until": "Shared until {{date}}",
       "pdf": "Download the PDF",
       "word": "Download as Word (.docx)",
-      "downloadError": "The CV could not be downloaded"
+      "downloadError": "The CV could not be downloaded",
+      "pageTitle": "Shared CV"
     },
     "leak": "Not shared: the anonymized CV still names {{names}}. Change its wording (Check this CV says where), or share it named."
   },

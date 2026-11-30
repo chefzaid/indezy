@@ -3176,6 +3176,7 @@
     "share": "Un an de freelance, {{year}} : {{missions}} missions, {{days}} jours travaillés. Compétences les plus demandées : {{skills}}"
   },
   "onboarding": {
+    "pageTitle": "Bienvenue",
     "title": "Bienvenue sur Indezy, {{name}}",
     "subtitle": "Trois étapes rapides pour préparer votre espace. Tout reste modifiable ensuite dans votre profil.",
     "skip": "Passer la configuration",
@@ -3866,7 +3867,8 @@
         "taken": "Ce créneau vient d'être pris : choisissez-en un autre.",
         "tooMany": "Trop de réservations depuis cet endroit : réessayez plus tard.",
         "failed": "L'appel n'a pas pu être réservé. Veuillez réessayer."
-      }
+      },
+      "pageTitle": "Réserver un appel"
     }
   },
   "esnScorecard": {
@@ -4109,7 +4111,8 @@
     "sendError": "Votre recommandation n'a pas pu être envoyée. Réessayez dans un instant.",
     "joinTitle": "Vous êtes freelance ?",
     "joinMessage": "Indezy réunit vos opportunités, vos clients, vos CRA et vos factures, et vous permet de demander vous aussi des recommandations. Créer un compte n'est pas nécessaire pour la recommandation que vous venez d'écrire.",
-    "joinAction": "Créer mon compte (facultatif)"
+    "joinAction": "Créer mon compte (facultatif)",
+    "pageTitle": "Recommandation"
   },
   "quotes": {
     "title": "Devis",
@@ -5152,7 +5155,8 @@
     "declinedTitle": "C’est noté",
     "declinedMessage": "Aucun membre ne pourra plus vous inviter sur le réseau Indezy.",
     "invalidTitle": "Lien invalide",
-    "invalidMessage": "Cette invitation n’existe pas ou plus."
+    "invalidMessage": "Cette invitation n’existe pas ou plus.",
+    "pageTitle": "Invitation au réseau"
   },
   "referral": {
     "title": "Cooptation",
@@ -6029,7 +6033,8 @@
       "until": "Partagé jusqu'au {{date}}",
       "pdf": "Télécharger le PDF",
       "word": "Télécharger en Word (.docx)",
-      "downloadError": "Le CV n'a pas pu être téléchargé"
+      "downloadError": "Le CV n'a pas pu être téléchargé",
+      "pageTitle": "CV partagé"
     },
     "leak": "Non partagé : le CV anonymisé nomme encore {{names}}. Changez sa formulation (Vérifier ce CV indique où), ou partagez-le nominatif."
   },

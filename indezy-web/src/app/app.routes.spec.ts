@@ -19,6 +19,12 @@ describe('application routes', () => {
     expect(await english?.loadComponent?.()).toBeDefined();
   });
 
+  it('names every page in the browser tab, but the presentation page and the public profile, which name themselves', () => {
+    const named = ['', 'en', '**', 'p/:slug'];
+    const untitled = routes.filter(route => !route.redirectTo && !named.includes(route.path ?? '') && !route.title).map(route => route.path);
+    expect(untitled).toEqual([]);
+  });
+
   it('opens activity report validation links without an account', () => {
     const validation = routes.find((route) => route.path === 'activity-report');
 
