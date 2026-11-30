@@ -64,6 +64,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     private long firstProfile;
     /** The opportunity every seeded record adds an interview step to, for the list of one opportunity's steps. */
     private long sharedProject;
+    /** The won mission every seeded record adds a month's activity report and a purchase order to, for their lists. */
+    private long mission;
 
     private void seed(int from, int to) {
         if (shared == 0) {
@@ -71,6 +73,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
                 "freelanceId", alice.freelanceId()), Map.class));
             sharedProject = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Mission aux étapes", "dailyRate", 600, "status", "INTERVIEW",
                 "clientId", shared), Map.class));
+            mission = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Mission au long cours", "dailyRate", 600, "status", "WON",
+                "clientId", shared, "startDate", "2024-01-01", "durationInMonths", 36), Map.class));
         }
         for (int index = from; index < to; index++) {
             long client = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Client " + index, "city", "Lyon", "isFinal", index % 2 == 0,
@@ -107,6 +111,13 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             }
             idOf(call(alice, HttpMethod.POST, "/users/educations", Map.of("school", "École " + index, "degree", "Master"), Map.class));
             idOf(call(alice, HttpMethod.POST, "/email-templates", Map.of("name", "Relance " + index, "subject", "Point", "body", "Bonjour"), Map.class));
+            // A month's activity report and a purchase order of the mission, for their lists.
+            String month = "/projects/" + mission + "/activity-reports/" + (2024 + index / 12) + "/" + (index % 12 + 1);
+            String day = String.format("%d-%02d-10", 2024 + index / 12, index % 12 + 1);
+            assertThat(call(alice, HttpMethod.PUT, month, Map.of("days", List.of(Map.of("date", day, "type", "ONSITE", "halfDay", false))),
+                Map.class).getStatusCode().is2xxSuccessful()).as(month).isTrue();
+            idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/purchase-orders", Map.of("number", "BC-" + index, "periodStart", day,
+                "dayCeiling", 100), Map.class));
             // Past seasons, so that the opportunities keep joining none.
             idOf(call(alice, HttpMethod.POST, "/seasons", Map.of("name", "Saison " + index, "startDate", (2000 + index) + "-01-01",
                 "endDate", (2000 + index) + "-06-30", "freelanceId", alice.freelanceId()), Map.class));
@@ -141,7 +152,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/users/cv-shares", "/users/cv-profiles/results", "/users/sessions", "/users/api-tokens", "/compliance-packs", "/bookings");
         seed(0, 10);
         List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations",
-            "/interview-steps/by-project/" + sharedProject + "/ordered");
+            "/interview-steps/by-project/" + sharedProject + "/ordered", "/projects/" + mission + "/activity-reports",
+            "/projects/" + mission + "/purchase-orders");
         paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());

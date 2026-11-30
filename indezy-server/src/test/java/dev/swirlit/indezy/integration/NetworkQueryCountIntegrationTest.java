@@ -114,7 +114,7 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/network/conversations", "/network/conversations/unread", "/network/communities", "/network/communities/" + community + "/members",
             "/network/communities/" + community + "/posts", "/network/events", "/network/events/" + event + "/attendees",
             "/network/conversations/requests", "/network/tags/trending", "/network/bookmarks", "/network/mentions",
-"/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers",
+"/network/feed", "/network/feed/for-you", "/network/members", "/network/members/" + alice + "/followers", "/network/members/" + alice + "/following",
             "/network/members/" + alice + "/posts", "/network/notifications", "/network/search/members?q=member", "/network/search/posts?q=kafka",
             "/network/tags/kafka", "/network/suggestions", "/network/activity", "/network/page-views", "/network/posts/" + mission + "/takers",
             "/network/posts/" + post + "/comments", "/network/posts/" + post + "/likes", "/network/posts/" + post, "/network/drafts",
