@@ -28,6 +28,27 @@ describe('UserManagementService', () => {
     expect(http.expectOne(call => call.url.endsWith('/users/notifications')).request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
   });
 
+  it('shares the preferences read at once by the parts of a page, read again once saved or failed', () => {
+    const read = () => http.match(call => call.url.endsWith('/users/preferences') && call.method === 'GET');
+    let seen = 0;
+    service.getUserPreferences().subscribe(() => seen++);
+    service.getUserPreferences().subscribe(() => seen++);
+    const first = read();
+    expect(first.length).toBe(1);
+    first[0].flush({ theme: 'dark' });
+    expect(seen).toBe(2);
+
+    service.updateUserPreferences({ theme: 'light' }).subscribe();
+    http.expectOne(call => call.method === 'PUT').flush({ theme: 'light' });
+    service.getUserPreferences().subscribe({ error: () => undefined });
+    const again = read();
+    expect(again.length).toBe(1);
+    again[0].flush('down', { status: 500, statusText: 'Server Error' });
+
+    service.getUserPreferences().subscribe({ error: () => undefined });
+    expect(read().length).toBe(1);
+  });
+
   it('sends a CV or a LinkedIn archive to be read into the profile, and asks for the account\'s data', () => {
     const cv = new File(['cv'], 'cv.pdf', { type: 'application/pdf' });
     service.cvImport(cv).subscribe();
