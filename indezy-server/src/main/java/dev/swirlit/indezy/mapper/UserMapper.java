@@ -82,6 +82,11 @@ public interface UserMapper {
     @Mapping(target = "contactRetentionYears", expression = "java(user.getContactRetentionYears() == null ? 0 : user.getContactRetentionYears())")
     UserPreferencesDto toPreferencesDto(User user);
 
+    /**
+     * Sets the preferences the request names, leaving the others as they are: a switch saved on its own (the autopilot,
+     * sharing the rates) keeps the theme and the language.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "languagePreference", source = "language")
     @Mapping(target = "inactivityDays", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "autoArchive", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)

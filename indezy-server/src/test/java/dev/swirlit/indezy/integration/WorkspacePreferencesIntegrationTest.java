@@ -14,6 +14,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Workspace preferences (target rate, inactivity and follow-up periods) stay with the account that sets them. */
 class WorkspacePreferencesIntegrationTest extends TwoAccountsIntegrationTest {
 
+    /** A switch saved on its own (the autopilot, sharing the rates) leaves the theme and the language as they were. */
+    @Test
+    void preferences_ShouldKeepTheThemeAndLanguageWhenOneSwitchIsSaved() {
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("theme", "dark", "language", "en"), Map.class);
+
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("autopilot", true), Map.class);
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("shareRates", false), Map.class);
+
+        assertThat(call(alice, HttpMethod.GET, "/users/preferences", null, Map.class).getBody())
+            .containsEntry("theme", "dark").containsEntry("language", "en").containsEntry("autopilot", true)
+            .containsEntry("shareRates", false);
+    }
+
     @Test
     void billedDaysTarget_ShouldReachOnlyItsOwnersDashboard() {
         Map profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
