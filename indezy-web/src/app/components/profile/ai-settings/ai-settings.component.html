@@ -77,7 +77,7 @@
       }
       @if (autopilot !== null) {
         <div class="autopilot" data-ai-autopilot>
-          <mat-slide-toggle [checked]="autopilot" (change)="setAutopilot($event)" data-ai-autopilot-toggle>{{ 'ai.settings.autopilot' | translate }}</mat-slide-toggle>
+          <mat-slide-toggle [checked]="autopilot" [disabled]="savingAutopilot" (change)="setAutopilot($event)" data-ai-autopilot-toggle>{{ 'ai.settings.autopilot' | translate }}</mat-slide-toggle>
           <p class="hint">{{ 'ai.settings.autopilotHint' | translate }}</p>
         </div>
       }

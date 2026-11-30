@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import en from '../../../../assets/i18n/en.json';
 import { AiStatus, UserPreferences } from '../../../models';
@@ -105,6 +105,23 @@ describe('AiSettingsComponent', () => {
     fixture.componentInstance.chooseModel('FIT', 'claude-haiku-5-5');
     expect(notifications.error).toHaveBeenCalledWith('ai.errors.unavailable');
     expect(fixture.componentInstance.saving).toBeFalse();
+  });
+
+  it('holds the autopilot\'s switch while its change is saved', () => {
+    const fixture = create();
+    const toggle = () => fixture.nativeElement.querySelector('[data-ai-autopilot-toggle] button') as HTMLButtonElement;
+    const answer = new Subject<{ theme: 'auto'; language: 'en'; inactivityDays: number; autopilot: boolean }>();
+    users.updateUserPreferences.and.returnValue(answer);
+
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().disabled).toBeTrue();
+
+    answer.next({ theme: 'auto', language: 'en', inactivityDays: 14, autopilot: true });
+    answer.complete();
+    fixture.detectChanges();
+    expect(toggle().disabled).toBeFalse();
+    expect(users.updateUserPreferences).toHaveBeenCalledTimes(1);
   });
 
   it('turns the overnight triage on, off by default, and puts the switch back when it fails', () => {

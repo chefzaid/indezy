@@ -114,16 +114,16 @@
   <section class="restrictions" data-network-messaging>
     <h3>{{ 'profile.network.messagingTitle' | translate }}</h3>
     <p class="empty">{{ 'profile.network.messagingHint' | translate }}</p>
-    <mat-slide-toggle [checked]="messaging.readReceipts" (change)="setMessaging('readReceipts', $event.checked)" data-messaging="readReceipts">
+    <mat-slide-toggle [checked]="messaging.readReceipts" [disabled]="savingMessaging.has('readReceipts')" (change)="setMessaging('readReceipts', $event.checked)" data-messaging="readReceipts">
       {{ 'profile.network.readReceipts' | translate }}
     </mat-slide-toggle>
-    <mat-slide-toggle [checked]="messaging.typing" (change)="setMessaging('typing', $event.checked)" data-messaging="typing">
+    <mat-slide-toggle [checked]="messaging.typing" [disabled]="savingMessaging.has('typing')" (change)="setMessaging('typing', $event.checked)" data-messaging="typing">
       {{ 'profile.network.typing' | translate }}
     </mat-slide-toggle>
-    <mat-slide-toggle [checked]="messaging.presence" (change)="setMessaging('presence', $event.checked)" data-messaging="presence">
+    <mat-slide-toggle [checked]="messaging.presence" [disabled]="savingMessaging.has('presence')" (change)="setMessaging('presence', $event.checked)" data-messaging="presence">
       {{ 'profile.network.presence' | translate }}
     </mat-slide-toggle>
-    <mat-slide-toggle [checked]="messaging.requests ?? true" (change)="setMessaging('requests', $event.checked)" data-messaging="requests">
+    <mat-slide-toggle [checked]="messaging.requests ?? true" [disabled]="savingMessaging.has('requests')" (change)="setMessaging('requests', $event.checked)" data-messaging="requests">
       {{ 'profile.network.messageRequests' | translate }}
     </mat-slide-toggle>
   </section>

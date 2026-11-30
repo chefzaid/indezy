@@ -6,7 +6,7 @@
     @if (settings) {
       <div class="notification-item">
         <h2><mat-icon aria-hidden="true">mail</mat-icon>{{ 'profile.notifications.digestTitle' | translate }}</h2>
-        <mat-slide-toggle [checked]="settings.weeklyReports" (change)="changed('weeklyReports', $event)" data-switch="weeklyReports">
+        <mat-slide-toggle [checked]="settings.weeklyReports" [disabled]="saving.has('weeklyReports')" (change)="changed('weeklyReports', $event)" data-switch="weeklyReports">
           {{ 'profile.notifications.digest' | translate }}
         </mat-slide-toggle>
         <p class="notification-description">{{ 'profile.notifications.digestDesc' | translate }}</p>
@@ -14,7 +14,7 @@
           <fieldset class="sections" data-digest-sections>
             <legend>{{ 'profile.notifications.sectionsLegend' | translate }}</legend>
             @for (section of sections; track section) {
-              <mat-checkbox [checked]="kept(section)" [disabled]="kept(section) && settings.weeklyDigestSections.length === 1"
+              <mat-checkbox [checked]="kept(section)" [disabled]="saving.has('weeklyDigestSections') || (kept(section) && settings.weeklyDigestSections.length === 1)"
                 (change)="sectionChanged(section, $event)" [attr.data-digest-section]="section">
                 {{ 'profile.notifications.sections.' + section | translate }}
               </mat-checkbox>
@@ -28,7 +28,7 @@
       <mat-divider></mat-divider>
       <div class="notification-item">
         <h2><mat-icon aria-hidden="true">event_available</mat-icon>{{ 'profile.notifications.bookingTitle' | translate }}</h2>
-        <mat-slide-toggle [checked]="settings.bookingEmails" (change)="changed('bookingEmails', $event)" data-switch="bookingEmails">
+        <mat-slide-toggle [checked]="settings.bookingEmails" [disabled]="saving.has('bookingEmails')" (change)="changed('bookingEmails', $event)" data-switch="bookingEmails">
           {{ 'profile.notifications.booking' | translate }}
         </mat-slide-toggle>
         <p class="notification-description">
@@ -40,7 +40,7 @@
         <mat-divider></mat-divider>
         <div class="notification-item">
           <h2><mat-icon aria-hidden="true">chat</mat-icon>{{ 'profile.notifications.messagesTitle' | translate }}</h2>
-          <mat-slide-toggle [checked]="settings.messageEmails" (change)="changed('messageEmails', $event)" data-switch="messageEmails">
+          <mat-slide-toggle [checked]="settings.messageEmails" [disabled]="saving.has('messageEmails')" (change)="changed('messageEmails', $event)" data-switch="messageEmails">
             {{ 'profile.notifications.messages' | translate }}
           </mat-slide-toggle>
           <p class="notification-description">{{ 'profile.notifications.messagesDesc' | translate }}</p>
@@ -49,7 +49,7 @@
       <mat-divider></mat-divider>
       <div class="notification-item">
         <h2><mat-icon aria-hidden="true">travel_explore</mat-icon>{{ 'profile.notifications.offersTitle' | translate }}</h2>
-        <mat-slide-toggle [checked]="settings.newOffersBadge" (change)="changed('newOffersBadge', $event)" data-switch="newOffersBadge">
+        <mat-slide-toggle [checked]="settings.newOffersBadge" [disabled]="saving.has('newOffersBadge')" (change)="changed('newOffersBadge', $event)" data-switch="newOffersBadge">
           {{ 'profile.notifications.badge' | translate }}
         </mat-slide-toggle>
         <p class="notification-description">{{ 'profile.notifications.badgeDesc' | translate }}</p>

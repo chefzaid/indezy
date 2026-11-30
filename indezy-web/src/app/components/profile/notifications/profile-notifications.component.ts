@@ -6,6 +6,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
+import { finalize } from 'rxjs';
 
 import { DIGEST_SECTIONS, NETWORK_DIGEST_SECTIONS, DigestSection, UserNotificationSettings } from '../../../models/user-management.models';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
@@ -32,6 +33,11 @@ export class ProfileNotificationsComponent implements OnInit {
   private readonly capabilities = inject(CapabilitiesService);
 
   settings?: UserNotificationSettings;
+  /**
+   * The settings being saved: their switch, or every section of the digest, waits for the answer, so a second click is
+   * not sent with what the first had not saved yet.
+   */
+  readonly saving = new Set<keyof UserNotificationSettings>();
 
   /** Whether the member network is on: its messages email is offered then. */
   get network(): boolean {
@@ -68,10 +74,15 @@ export class ProfileNotificationsComponent implements OnInit {
   }
 
   private save(update: Partial<UserNotificationSettings>, undo: () => void, which?: Switch): void {
+    const keys = Object.keys(update) as (keyof UserNotificationSettings)[];
     const before = this.settings;
-    this.users.updateNotificationSettings(update).subscribe({
+    keys.forEach(key => this.saving.add(key));
+    this.users.updateNotificationSettings(update).pipe(
+      finalize(() => keys.forEach(key => this.saving.delete(key)))
+    ).subscribe({
       next: saved => {
-        this.settings = saved;
+        // Only what this change saved: another switch's answer may come after it.
+        this.settings = { ...this.settings!, ...only(saved, keys) };
         if (which === 'newOffersBadge') {
           if (saved.newOffersBadge) {
             this.offerAlerts.start();
@@ -83,9 +94,16 @@ export class ProfileNotificationsComponent implements OnInit {
       },
       error: () => {
         undo();
-        this.settings = before;
+        if (before) {
+          this.settings = { ...this.settings!, ...only(before, keys) };
+        }
         this.notifications.error('profile.errors.updatingNotifications');
       }
     });
   }
+}
+
+/** The given settings of {@code settings}. */
+function only(settings: UserNotificationSettings, keys: (keyof UserNotificationSettings)[]): Partial<UserNotificationSettings> {
+  return Object.fromEntries(keys.map(key => [key, settings[key]]));
 }

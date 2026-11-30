@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -43,6 +44,8 @@ export class AiSettingsComponent implements OnInit {
   status: AiStatus | null = null;
   /** Whether the daily autopilot run triages the new offers overnight; null until read. */
   autopilot: boolean | null = null;
+  /** While the autopilot's change is saved: its switch waits for the answer. */
+  savingAutopilot = false;
   saving = false;
   readonly form = this.fb.nonNullable.group({
     apiKey: ['', [Validators.required, Validators.pattern(/^sk-ant-[A-Za-z0-9_-]+$/), Validators.maxLength(300)]],
@@ -64,7 +67,13 @@ export class AiSettingsComponent implements OnInit {
   /** Turns the daily autopilot run on or off; failing, the switch goes back. */
   setAutopilot(event: MatSlideToggleChange): void {
     const on = event.checked;
-    this.users.updateUserPreferences({ autopilot: on }).subscribe({
+    this.savingAutopilot = true;
+    this.users.updateUserPreferences({ autopilot: on }).pipe(
+      finalize(() => {
+        this.savingAutopilot = false;
+        this.changes.markForCheck();
+      })
+    ).subscribe({
       next: preferences => {
         this.autopilot = preferences.autopilot === true;
         this.notifications.success(on ? 'ai.settings.autopilotOn' : 'ai.settings.autopilotOff');

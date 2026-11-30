@@ -2,11 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import en from '../../../../assets/i18n/en.json';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { WebPushService } from '../../../services/push/web-push.service';
+import { PushEvent, WebPushService } from '../../../services/push/web-push.service';
 import { PushToggleComponent } from './push-toggle.component';
 
 describe('PushToggleComponent', () => {
@@ -83,6 +83,31 @@ describe('PushToggleComponent', () => {
     fixture.componentInstance.setEvent('NETWORK', checkbox);
     expect(checkbox.source.checked).toBeTrue();
     expect(notifications.error).toHaveBeenCalledWith('profile.push.error');
+  });
+
+  it('holds each event while it is saved, keeping it as saved when the answers come in another order', () => {
+    const fixture = create(true, 'BKey', true);
+    const component = fixture.componentInstance;
+    const messages = new Subject<Record<PushEvent, boolean>>();
+    const offers = new Subject<Record<PushEvent, boolean>>();
+    push.setEvents.and.returnValues(messages, offers);
+    const off = () => ({ checked: false, source: { checked: false } }) as unknown as import('@angular/material/checkbox').MatCheckboxChange;
+
+    component.setEvent('MESSAGES', off());
+    component.setEvent('OFFERS', off());
+    fixture.detectChanges();
+    const box = (event: string) => fixture.nativeElement.querySelector(`[data-push-event="${event}"] input`) as HTMLInputElement;
+    expect(box('MESSAGES').disabled).toBeTrue();
+    expect(box('NETWORK').disabled).toBeFalse();
+    offers.next({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: false });
+    // Read before the offers changed.
+    messages.next({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true });
+    messages.complete();
+    offers.complete();
+    fixture.detectChanges();
+
+    expect(component.events).toEqual(jasmine.objectContaining({ MESSAGES: false, OFFERS: false }));
+    expect(box('MESSAGES').disabled).toBeFalse();
   });
 
   it('hides the events while push is off in this browser', () => {

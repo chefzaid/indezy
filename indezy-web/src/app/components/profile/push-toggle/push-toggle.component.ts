@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -33,6 +34,8 @@ export class PushToggleComponent implements OnInit {
   readonly pushEvents = PUSH_EVENTS;
   /** What is pushed to the account, in every browser it turned push on in; null until read. */
   events: Record<PushEvent, boolean> | null = null;
+  /** The events whose change is being saved: each box waits for its answer. */
+  readonly savingEvents = new Set<PushEvent>();
 
   ngOnInit(): void {
     if (!this.push.supported) {
@@ -70,9 +73,16 @@ export class PushToggleComponent implements OnInit {
 
   /** Turns one event on or off for the account, saved at once; put back when it cannot be. */
   setEvent(event: PushEvent, change: MatCheckboxChange): void {
-    this.push.setEvents({ [event]: change.checked }).subscribe({
+    this.savingEvents.add(event);
+    this.push.setEvents({ [event]: change.checked }).pipe(
+      finalize(() => {
+        this.savingEvents.delete(event);
+        this.changes.markForCheck();
+      })
+    ).subscribe({
       next: events => {
-        this.events = events;
+        // This event only: another one's answer may come after it.
+        this.events = this.events ? { ...this.events, [event]: events[event] } : events;
         this.changes.markForCheck();
       },
       error: () => {

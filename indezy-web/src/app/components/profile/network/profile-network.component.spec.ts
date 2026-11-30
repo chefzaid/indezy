@@ -3,9 +3,10 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { MemberCard, MemberPage, NetworkMembership } from '../../../models';
+import { MessagingSettings } from '../../../models/network-messages.models';
 import { NetworkService, NoticeSettings } from '../../../services/network/network.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -225,6 +226,31 @@ describe('ProfileNetworkComponent', () => {
     fixture.componentInstance.setMessaging('typing', false);
     expect(notifications.error).toHaveBeenCalledWith('profile.network.saveError');
     expect(fixture.componentInstance.messaging).toEqual({ readReceipts: false, typing: true, presence: true });
+  });
+
+  it('holds each messaging switch while it is saved, keeping it as saved when the answers come in another order', () => {
+    const fixture = create(of(member));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const button = (key: string) => element.querySelector(`[data-messaging="${key}"] button`) as HTMLButtonElement;
+    const receipts = new Subject<MessagingSettings>();
+    const typing = new Subject<MessagingSettings>();
+    messagesApi.saveMessaging.and.returnValues(receipts, typing);
+
+    fixture.componentInstance.setMessaging('readReceipts', false);
+    fixture.componentInstance.setMessaging('typing', false);
+    fixture.detectChanges();
+    expect(button('readReceipts').disabled).toBeTrue();
+    expect(button('presence').disabled).toBeFalse();
+    typing.next({ readReceipts: false, typing: false, presence: true });
+    // Read before typing changed.
+    receipts.next({ readReceipts: false, typing: true, presence: true });
+    receipts.complete();
+    typing.complete();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.messaging).toEqual(jasmine.objectContaining({ readReceipts: false, typing: false }));
+    expect(button('readReceipts').disabled).toBeFalse();
   });
 
   it('writes the About section and lists the won missions, saying when it cannot be saved', () => {

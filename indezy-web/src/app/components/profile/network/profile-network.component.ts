@@ -10,7 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, switchMap, takeUntil } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, finalize, switchMap, takeUntil } from 'rxjs';
 
 import { HANDLE_PATTERN, MemberCard, MessagingSettings, NetworkAvailability, NetworkFields, NetworkMembership, NetworkNotificationType,
   NetworkRestrictions } from '../../../models';
@@ -239,12 +239,21 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
 
   /** Whether the member shows and sees read receipts and who is typing; read once joined. */
   messaging: MessagingSettings | null = null;
+  /** The messaging settings being saved: each switch waits for its answer, which changes it alone. */
+  readonly savingMessaging = new Set<keyof MessagingSettings>();
 
   /** Shows or hides read receipts, or who is typing, both ways. */
   setMessaging(key: keyof MessagingSettings, on: boolean): void {
-    this.messagesApi.saveMessaging({ [key]: on }).subscribe({
+    this.savingMessaging.add(key);
+    this.messagesApi.saveMessaging({ [key]: on }).pipe(
+      finalize(() => {
+        this.savingMessaging.delete(key);
+        this.changes.markForCheck();
+      })
+    ).subscribe({
       next: settings => {
-        this.messaging = settings;
+        // This switch only: another one's answer may come after it.
+        this.messaging = this.messaging ? { ...this.messaging, [key]: settings[key] } : settings;
         this.changes.markForCheck();
       },
       error: () => {

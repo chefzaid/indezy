@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { MatSlideToggle, MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { MatCheckbox, MatCheckboxChange } from '@angular/material/checkbox';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { DIGEST_SECTIONS, UserNotificationSettings } from '../../../models/user-management.models';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
@@ -121,6 +121,43 @@ describe('ProfileNotificationsComponent', () => {
     expect(users.updateNotificationSettings).toHaveBeenCalledWith({ weeklyDigestSections: ['INTERVIEWS', 'OFFERS'] });
     expect(failed.source.checked).toBeFalse();
     expect(fixture.componentInstance.settings!.weeklyDigestSections).toEqual(['OFFERS']);
+  });
+
+  it('holds the digest\'s sections while one is saved, so the next is not sent without it', () => {
+    const fixture = create(of({ ...settings, weeklyReports: true }));
+    const element: HTMLElement = fixture.nativeElement;
+    const boxes = () => Array.from(element.querySelectorAll<HTMLInputElement>('[data-digest-section] input'));
+    const answer = new Subject<UserNotificationSettings>();
+    users.updateNotificationSettings.and.returnValue(answer);
+
+    fixture.componentInstance.sectionChanged('PIPELINE', { checked: false, source: { checked: false } as MatCheckbox });
+    fixture.detectChanges();
+
+    expect(boxes().every(box => box.disabled)).toBeTrue();
+    expect((element.querySelector('[data-switch="bookingEmails"] button') as HTMLButtonElement).disabled).toBeFalse();
+    answer.next({ ...settings, weeklyReports: true, weeklyDigestSections: DIGEST_SECTIONS.filter(section => section !== 'PIPELINE') });
+    answer.complete();
+    fixture.detectChanges();
+    expect(boxes().filter(box => box.disabled)).toEqual([]);
+    expect(fixture.componentInstance.saving.size).toBe(0);
+  });
+
+  it('keeps each switch as saved when the answers come in another order than the clicks', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const digest = new Subject<UserNotificationSettings>();
+    const booking = new Subject<UserNotificationSettings>();
+    users.updateNotificationSettings.and.returnValues(digest, booking);
+
+    component.changed('weeklyReports', change(true));
+    component.changed('bookingEmails', change(false));
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('[data-switch="weeklyReports"] button') as HTMLButtonElement).disabled).toBeTrue();
+    // The booking emails' answer first, then the digest's, read before the booking emails changed.
+    booking.next({ ...settings, weeklyReports: true, bookingEmails: false });
+    digest.next({ ...settings, weeklyReports: true, bookingEmails: true });
+
+    expect(component.settings).toEqual(jasmine.objectContaining({ weeklyReports: true, bookingEmails: false }));
   });
 
   it('offers the network\'s section while the member network is on, keeping it when another changes', () => {
