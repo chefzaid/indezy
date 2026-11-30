@@ -298,6 +298,24 @@ class AuthServiceTest {
     }
 
     @Test
+    void loginWithKeycloak_ShouldFindAnAccountRegisteredWithCapitals() {
+        // Registered as Test@Example.com before addresses were kept in lower case: the identity signs in to it, no second one.
+        Jwt identity = Jwt.withTokenValue("keycloak-token")
+                .header("alg", "RS256")
+                .subject("keycloak-user-id")
+                .claim("email", "test@example.com")
+                .claim("email_verified", true)
+                .claim("preferred_username", "testuser")
+                .build();
+        when(keycloakJwtDecoder.decode("keycloak-token")).thenReturn(identity);
+        when(userRepository.findFirstByEmailIgnoreCaseOrderByIdAsc("test@example.com")).thenReturn(Optional.of(testUser));
+        when(sessions.resumeOrOpen(any(User.class), eq(SignInMethod.KEYCLOAK), isNull())).thenReturn("jwt-token");
+
+        assertThat(authService.loginWithKeycloak("keycloak-token").getToken()).isEqualTo("jwt-token");
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
     void loginWithKeycloak_ShouldProvisionAProfileForANewVerifiedIdentity() {
         Jwt identity = Jwt.withTokenValue("keycloak-token")
                 .header("alg", "RS256")

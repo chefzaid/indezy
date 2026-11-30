@@ -188,7 +188,8 @@ public class AuthService {
         }
 
         String normalizedEmail = email.toLowerCase(Locale.ROOT);
-        User user = userRepository.findByEmail(normalizedEmail).orElseGet(() -> {
+        // The account of the address whatever its case, one registered with capitals included; else a new one.
+        User user = AccountLookup.byTypedEmail(userRepository, normalizedEmail).orElseGet(() -> {
             User created = new User();
             String givenName = identity.getClaimAsString("given_name");
             String familyName = identity.getClaimAsString("family_name");
