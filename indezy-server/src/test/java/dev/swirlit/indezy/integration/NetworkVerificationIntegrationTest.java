@@ -65,8 +65,10 @@ class NetworkVerificationIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.POST, "/network/membership/verification", null, Map.class).getStatusCode())
             .isEqualTo(HttpStatus.CONFLICT);
         when(directory.registration(SIRET)).thenThrow(new CompanyDirectory.UnavailableException(new java.io.IOException("down")));
-        assertThat(call(alice, HttpMethod.POST, "/network/membership/verification", null, Map.class).getStatusCode())
-            .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        // The registry down is said as such, not as an unexpected error of the server.
+        org.springframework.http.ResponseEntity<Map> down = call(alice, HttpMethod.POST, "/network/membership/verification", null, Map.class);
+        assertThat(down.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(down.getBody()).containsEntry("message", "The company registry could not be reached");
         assertThat((Map<String, Object>) card().get("card")).containsEntry("verified", false);
 
         // The registry can take seconds: it is asked with no database connection held.

@@ -5,7 +5,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -89,7 +88,7 @@ class TrainingCatalogTest {
         assertThat(catalog.forSkill("x".repeat(61))).isEmpty();
         assertThat(queries).isEmpty();
         status = 500;
-        assertThatThrownBy(() -> catalog.forSkill("Terraform")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> catalog.forSkill("Terraform")).isInstanceOf(dev.swirlit.indezy.exception.ServiceUnavailableException.class);
         // A quote cannot end the search early.
         status = 200;
         catalog.forSkill("C\"++");

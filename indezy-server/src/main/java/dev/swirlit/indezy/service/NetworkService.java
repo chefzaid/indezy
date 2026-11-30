@@ -4,6 +4,7 @@ import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.exception.ServiceUnavailableException;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.NetworkMember;
@@ -16,12 +17,10 @@ import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.text.Normalizer;
 import java.time.Clock;
@@ -356,7 +355,7 @@ public class NetworkService {
                 .filter(found -> found.active() && found.establishmentActive())
                 .orElseThrow(() -> new InvalidStateException("The registry has no active establishment with this SIRET"));
         } catch (CompanyDirectory.UnavailableException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), e);
+            throw new ServiceUnavailableException(e.getMessage(), e);
         }
         String first = claim.first();
         String last = claim.last();

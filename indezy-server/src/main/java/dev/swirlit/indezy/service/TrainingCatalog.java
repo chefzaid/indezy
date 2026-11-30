@@ -1,14 +1,13 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.exception.ServiceUnavailableException;
 import dev.swirlit.indezy.scraping.Json;
 import dev.swirlit.indezy.scraping.OfferProperties;
 import dev.swirlit.indezy.util.ExpiringCache;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -101,11 +100,10 @@ public class TrainingCatalog {
             }
             return merge(Json.parse(response.body()).path("results"));
         } catch (IOException e) {
-            log.warn("Training catalogue read failed: {}", e.getClass().getSimpleName());
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The training catalogue could not be read");
+            throw new ServiceUnavailableException("The training catalogue could not be read", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The training catalogue could not be read");
+            throw new ServiceUnavailableException("The training catalogue could not be read", e);
         }
     }
 
