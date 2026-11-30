@@ -7,7 +7,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ContactService } from '../../../services/contact/contact.service';
@@ -47,6 +47,8 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
   contactId?: number;
   
   private readonly destroy$ = new Subject<void>();
+  /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
+  private reading?: Subscription;
 
   constructor(
     private readonly contactService: ContactService,
@@ -75,7 +77,8 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
     if (!this.contactId) { return; }
     
     this.isLoading = true;
-    this.contactService.getById(this.contactId)
+    this.reading?.unsubscribe();
+    this.reading = this.contactService.getById(this.contactId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (contact) => {

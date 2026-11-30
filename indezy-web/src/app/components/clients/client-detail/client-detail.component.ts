@@ -10,7 +10,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
-import { Subject, forkJoin, takeUntil } from 'rxjs';
+import { Subject, Subscription, forkJoin, takeUntil } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { ClientService } from '../../../services/client/client.service';
 import { ContactService } from '../../../services/contact/contact.service';
@@ -68,6 +68,8 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   projectDisplayedColumns: string[] = ['role', 'status', 'dailyRate', 'startDate'];
 
   private readonly destroy$ = new Subject<void>();
+  /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
+  private reading?: Subscription;
 
   constructor(
     private readonly clientService: ClientService,
@@ -105,7 +107,8 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     const clientId = this.clientId;
 
     this.isLoading = true;
-    forkJoin({
+    this.reading?.unsubscribe();
+    this.reading = forkJoin({
       client: this.clientService.getById(clientId),
       contacts: this.contactService.getByClientId(clientId),
       // The company's own opportunities, as client or as intermediary: not every one of the workspace to filter here.

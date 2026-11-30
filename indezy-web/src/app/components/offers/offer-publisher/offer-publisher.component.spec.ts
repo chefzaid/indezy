@@ -5,7 +5,7 @@ import localeFr from '@angular/common/locales/fr';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import fr from '../../../../assets/i18n/fr.json';
 import { OfferPublisher } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -48,6 +48,21 @@ describe('OfferPublisherComponent', () => {
   function text(fixture: ComponentFixture<OfferPublisherComponent>, selector: string): string {
     return ((fixture.nativeElement as HTMLElement).querySelector(selector) as HTMLElement).textContent!.replace(/\s+/g, ' ').trim();
   }
+
+  it('shows the publisher asked last when the one before answers after it', () => {
+    const component = create(of(publisher)).componentInstance;
+    const before = new Subject<OfferPublisher>();
+    const now = new Subject<OfferPublisher>();
+    offers.publisher.and.returnValues(before, now);
+
+    // Read again (Retry) while the first read had not answered.
+    component.load();
+    component.load();
+    now.next({ ...publisher, name: 'Sopra' });
+    before.next({ ...publisher, name: 'Atos' });
+
+    expect(component.publisher?.name).toBe('Sopra');
+  });
 
   it('shows what the publisher puts in the feed, with its client record', () => {
     const fixture = create(of(publisher));

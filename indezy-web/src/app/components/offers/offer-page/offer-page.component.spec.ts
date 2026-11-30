@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import fr from '../../../../assets/i18n/fr.json';
 import { Offer } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -59,6 +59,20 @@ describe('OfferPageComponent', () => {
   function text(fixture: ComponentFixture<OfferPageComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
   }
+
+  it('shows the offer asked last when the one before answers after it', () => {
+    const fixture = create(of(offer));
+    const before = new Subject<Offer>();
+    const now = new Subject<Offer>();
+    offers.get.and.returnValues(before, now);
+
+    params.next({ id: '8' });
+    params.next({ id: '9' });
+    now.next({ ...offer, id: 9, title: 'Architecte cloud' });
+    before.next({ ...offer, id: 8, title: 'Développeur Java' });
+
+    expect(fixture.componentInstance.offer?.title).toBe('Architecte cloud');
+  });
 
   it('shows the whole offer, marks it seen and copies its link', () => {
     const fixture = create(of(offer));

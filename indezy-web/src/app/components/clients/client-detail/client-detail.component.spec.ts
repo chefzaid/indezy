@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { ClientDto, ContactDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ClientService } from '../../../services/client/client.service';
@@ -21,6 +21,7 @@ describe('ClientDetailComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let navigate: jasmine.Spy;
+  let params: BehaviorSubject<Record<string, unknown>>;
 
   const client: ClientDto = {
     id: 9, companyName: 'Capgemini', city: 'Paris', isFinal: false, isBlacklisted: true, blacklistReason: 'Late payments',
@@ -54,7 +55,7 @@ describe('ClientDetailComponent', () => {
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: {
-          params: of(id ? { id } : {}),
+          params: params = new BehaviorSubject<Record<string, unknown>>(id ? { id } : {}),
           snapshot: { queryParamMap: convertToParamMap(tab ? { tab } : {}) }
         } },
         { provide: ClientService, useValue: clients },
@@ -75,6 +76,22 @@ describe('ClientDetailComponent', () => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
   }
+
+  it('shows the client asked last when the one before answers after it', () => {
+    const fixture = create();
+    const before = new Subject<ClientDto>();
+    const now = new Subject<ClientDto>();
+    clients.getById.and.returnValues(before, now);
+
+    params.next({ id: 10 });
+    params.next({ id: 11 });
+    now.next({ ...client, id: 11, companyName: 'Sopra' });
+    now.complete();
+    before.next({ ...client, id: 10, companyName: 'Atos' });
+    before.complete();
+
+    expect(fixture.componentInstance.client?.companyName).toBe('Sopra');
+  });
 
   it('shows the client with its own and intermediated missions, newest first', () => {
     const fixture = create({ projectList: [

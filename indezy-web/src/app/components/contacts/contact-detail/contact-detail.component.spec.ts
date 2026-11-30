@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { ContactDto } from '../../../models';
 import { ContactService } from '../../../services/contact/contact.service';
 import { ProjectService } from '../../../services/project/project.service';
@@ -14,6 +14,7 @@ describe('ContactDetailComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let navigate: jasmine.Spy;
+  let params: BehaviorSubject<Record<string, unknown>>;
 
   const alice: ContactDto = { id: 3, firstName: 'Alice', lastName: 'Martin', email: 'alice@acme.fr', phone: '0601', clientId: 1,
     clientName: 'Acme', notes: 'Prefers calls' };
@@ -31,7 +32,7 @@ describe('ContactDetailComponent', () => {
       imports: [ContactDetailComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { params: of(id ? { id } : {}) } },
+        { provide: ActivatedRoute, useValue: { params: params = new BehaviorSubject<Record<string, unknown>>(id ? { id } : {}) } },
         { provide: ContactService, useValue: contacts },
         { provide: NotificationService, useValue: notifications },
         { provide: ConfirmDialogService, useValue: confirm },
@@ -48,6 +49,20 @@ describe('ContactDetailComponent', () => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
   }
+
+  it('shows the contact asked last when the one before answers after it', () => {
+    const fixture = create();
+    const before = new Subject<ContactDto>();
+    const now = new Subject<ContactDto>();
+    contacts.getById.and.returnValues(before, now);
+
+    params.next({ id: 4 });
+    params.next({ id: 5 });
+    now.next({ ...alice, id: 5, firstName: 'Bea' });
+    before.next({ ...alice, id: 4, firstName: 'Chloé' });
+
+    expect(fixture.componentInstance.contact?.firstName).toBe('Bea');
+  });
 
   it('shows the contact with its links, client and notes', () => {
     const fixture = create();

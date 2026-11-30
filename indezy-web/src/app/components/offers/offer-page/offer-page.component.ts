@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, LOCALE_ID, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -56,6 +57,8 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   private readonly locale = inject(LOCALE_ID);
   readonly actions = new OfferActions(this, this.offerService, this.notifications, inject(MatDialog), this.translate);
   private id?: number;
+  /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
+  private reading?: Subscription;
 
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -83,7 +86,8 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
     if (!this.id) {
       return;
     }
-    this.offerService.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reading?.unsubscribe();
+    this.reading = this.offerService.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: offer => {
         this.offer = offer;
         this.pageTitle.nameCurrentPage(offer.title, offer.company);

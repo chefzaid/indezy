@@ -9,7 +9,7 @@ import { AiNegotiationDialogComponent } from '../../../shared/components/ai-nego
 import { AiAvailabilityDialogComponent } from '../../../shared/components/ai-availability-dialog/ai-availability-dialog.component';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { BehaviorSubject, EMPTY, of, throwError } from 'rxjs';
+import { BehaviorSubject, EMPTY, Subject, of, throwError } from 'rxjs';
 import { PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
 import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
@@ -103,6 +103,20 @@ describe('ProjectDetailComponent', () => {
     return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
       .find(candidate => candidate.textContent!.includes(label))!;
   }
+
+  it('shows the opportunity asked last when the one before answers after it', () => {
+    const fixture = create();
+    const before = new Subject<ProjectDto>();
+    const now = new Subject<ProjectDto>();
+    projectService.getById.and.returnValues(before, now);
+
+    params.next({ id: '13' });
+    params.next({ id: '14' });
+    now.next({ ...mission, id: 14, role: 'Architecte' });
+    before.next({ ...mission, id: 13, role: 'Développeur' });
+
+    expect(fixture.componentInstance.project?.role).toBe('Architecte');
+  });
 
   it('shows everything known about the opportunity', () => {
     const fixture = create();

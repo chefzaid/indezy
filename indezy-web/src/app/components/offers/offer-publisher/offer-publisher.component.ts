@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, LOCALE_ID, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -28,6 +29,8 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 })
 export class OfferPublisherComponent implements OnInit {
   publisher?: OfferPublisher;
+  /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
+  private reading?: Subscription;
   loading = true;
   missing = false;
   failed = false;
@@ -52,7 +55,8 @@ export class OfferPublisherComponent implements OnInit {
     this.loading = true;
     this.missing = false;
     this.failed = false;
-    this.offerService.publisher(this.name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reading?.unsubscribe();
+    this.reading = this.offerService.publisher(this.name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: publisher => {
         this.publisher = publisher;
         this.loading = false;

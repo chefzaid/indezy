@@ -14,7 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NetworkShare, ShareToNetworkComponent } from '../../network/share/share-to-network.component';
 import { milestoneShare, projectShare } from '../../network/share/network-shares';
@@ -128,6 +128,9 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
   private readonly interviewStepService = inject(InterviewStepService);
 
   private readonly destroy$ = new Subject<void>();
+  /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
+  private reading?: Subscription;
+  private steps$?: Subscription;
 
   constructor(
     private readonly projectService: ProjectService,
@@ -257,7 +260,9 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
     if (!this.projectId) { return; }
     
     this.isLoading = true;
-    this.projectService.getById(this.projectId)
+    this.reading?.unsubscribe();
+    this.steps$?.unsubscribe();
+    this.reading = this.projectService.getById(this.projectId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (project) => {
@@ -291,7 +296,8 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
 
   private loadSteps(): void {
     if (!this.projectId) { return; }
-    this.interviewStepService.getByProjectIdOrderByDate(this.projectId)
+    this.steps$?.unsubscribe();
+    this.steps$ = this.interviewStepService.getByProjectIdOrderByDate(this.projectId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (steps) => this.steps = steps,
