@@ -63,9 +63,12 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
     styleUrls: ['./profile.component.scss']
 })
 export class ProfileComponent implements OnInit, LeavesUnsaved {
-  /** Whether leaving would lose what was typed in the profile or the preferences and not saved (each saved by its button). */
+  /**
+   * Whether leaving would lose what was typed and not saved, each saved by its button: the profile, the preferences, the
+   * billing identity and the public page's settings (those two once their tab was opened).
+   */
   hasUnsavedChanges(): boolean {
-    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty;
+    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty || !!this.billing?.form.dirty || !!this.publicPage?.form.dirty;
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -75,6 +78,8 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   @ViewChild('passwordFormDirective') private passwordFormDirective?: FormGroupDirective;
   @ViewChild('career') private career?: ProfileCareerComponent;
+  @ViewChild(ProfileBillingComponent) private billing?: ProfileBillingComponent;
+  @ViewChild(ProfilePublicPageComponent) private publicPage?: ProfilePublicPageComponent;
   /** The retention periods offered for contacts, in years; 0 for never. */
   readonly retentionYears = [0, 1, 2, 3, 5];
   /** Avatars are stored inline, so photos are cropped to a small square before upload. */

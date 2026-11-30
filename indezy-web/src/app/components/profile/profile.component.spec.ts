@@ -107,6 +107,20 @@ describe('ProfileComponent', () => {
     });
   });
 
+  it('asks before leaving a billing identity or public page settings changed and not saved, once their tab was opened', () => {
+    const component = bed.create().componentInstance;
+    expect(component.hasUnsavedChanges()).toBeFalse();
+    const opened = { form: { dirty: false } };
+    component['billing'] = opened as unknown as typeof component['billing'];
+    component['publicPage'] = { form: { dirty: false } } as unknown as typeof component['publicPage'];
+    expect(component.hasUnsavedChanges()).toBeFalse();
+    opened.form.dirty = true;
+    expect(component.hasUnsavedChanges()).toBeTrue();
+    opened.form.dirty = false;
+    component['publicPage'] = { form: { dirty: true } } as unknown as typeof component['publicPage'];
+    expect(component.hasUnsavedChanges()).toBeTrue();
+  });
+
   describe('personal information', () => {
     it('saves the profile with ISO dates and confirms when the suggestion inputs did not change', () => {
       const component = bed.create().componentInstance;

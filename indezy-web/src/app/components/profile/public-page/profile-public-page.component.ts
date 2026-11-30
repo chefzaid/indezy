@@ -92,6 +92,7 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
         this.savedSlug = saved.slug;
         this.savedEnabled = saved.enabled;
         this.form.setValue({ enabled: saved.enabled, slug: saved.slug ?? '' });
+        this.form.markAsPristine();
         this.notifications.success(saved.enabled ? 'profile.publicPage.shown' : 'profile.publicPage.hidden');
       },
       error: (error: HttpErrorResponse) => {

@@ -41,6 +41,19 @@ for (const language of ['en', 'fr'] as const) {
     await expect(page.getByRole('dialog')).toContainText(en ? 'Leave without saving?' : 'Quitter sans enregistrer ?');
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Stay on the page' : 'Rester sur la page' }).click();
     await expect(page).toHaveURL(/\/profile/);
+
+    // The billing identity too, changed in its tab and not saved.
+    await page.route('**/api/users/billing', route => route.fulfill({ json: { legalName: 'Workspace Test', vatExempt: true, vatRate: 20,
+      paymentTermDays: 30, invoicePrefix: 'F', complete: false } }));
+    await page.goto('/profile');
+    await page.getByRole('tab', { name: en ? 'Billing' : 'Facturation' }).click();
+    const legalName = page.locator('[data-billing]').getByLabel(en ? 'Legal name' : 'Dénomination');
+    await expect(legalName).toHaveValue('Workspace Test');
+    await legalName.fill('Workspace Conseil');
+    await page.locator('a[href="/dashboard"]').first().click();
+    await expect(page.getByRole('dialog')).toContainText(en ? 'Leave without saving?' : 'Quitter sans enregistrer ?');
+    await page.getByRole('dialog').getByRole('button', { name: en ? 'Leave' : 'Quitter', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
   });
 
   test(`asks before a click beside a dialog loses what was typed in it, and closes an untouched one at once (${language})`, async ({ page }) => {
