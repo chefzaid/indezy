@@ -58,7 +58,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         if (!onSignedInPage(router)) {
           // A public page, or the app still starting: the ended session is forgotten, the visitor stays (a page needing an
           // account sends to the login page itself, its guard finding no session).
-          authService.forgetSession();
+          authService.forgetEndedSession();
           return throwError(() => error);
         }
         // On a page needing an account: sign out, say so, and go to the login page, back to this page once signed in again.

@@ -17,7 +17,7 @@ describe('errorInterceptor', () => {
   let notificationService: jasmine.SpyObj<NotificationService>;
 
   beforeEach(() => {
-    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken', 'forgetSession']);
+    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken', 'forgetEndedSession']);
     authServiceSpy.getToken.and.returnValue('header.payload.signature');
     const routerSpy = jasmine.createSpyObj('Router', ['navigate', 'getCurrentNavigation']);
     // Navigating to the login page, the router is on its way there until the next request fails.
@@ -134,7 +134,7 @@ describe('errorInterceptor', () => {
         firstChild: { routeConfig: { path: 'book/:slug' }, firstChild: null } } } };
       expire('/api/network/notifications/unread');
 
-      expect(authService.forgetSession).toHaveBeenCalled();
+      expect(authService.forgetEndedSession).toHaveBeenCalled();
       expect(authService.logout).not.toHaveBeenCalled();
       expect(router.navigate).not.toHaveBeenCalled();
       expect(notificationService.sessionEnded).not.toHaveBeenCalled();

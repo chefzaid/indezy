@@ -123,4 +123,5 @@ test('opens the login page when the session ended before the app opened, back to
 
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login\?returnUrl=%2Fdashboard$/);
+  await expect(page.locator('mat-snack-bar-container')).toContainText('Your session ended: sign in again to go on.');
 });

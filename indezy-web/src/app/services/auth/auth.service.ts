@@ -23,6 +23,8 @@ export const HOME_PAGE_PATHS = ['/', '/en'];
 export class AuthService {
   private readonly API_URL = `${environment.apiUrl}/auth`;
   private readonly TOKEN_KEY = 'indezy_token';
+  /** A session the server refused, forgotten while no page needing it was shown, not told yet. */
+  private sessionEnded = false;
   private readonly USER_KEY = 'indezy_user';
   private readonly SSO_ATTEMPT_KEY = 'indezy.keycloak-sso-attempt';
   /** How the current session was opened: 'sso' through Keycloak, 'password' on Indezy's own screen. */
@@ -149,6 +151,22 @@ export class AuthService {
     return this.http.get<LoginResponse>(`${this.API_URL}/sso`, { params: { restore: true } }).pipe(
       tap((response: LoginResponse) => this.openSession(response, 'sso'))
     );
+  }
+
+  /**
+   * Forgets a session the server refused while no page needing it was shown (a public page, or the app starting): the
+   * guard of a page needing it then says it ended ({@link takeEndedSession}).
+   */
+  forgetEndedSession(): void {
+    this.forgetSession();
+    this.sessionEnded = true;
+  }
+
+  /** Whether a session was forgotten as ended since last asked: told once. */
+  takeEndedSession(): boolean {
+    const ended = this.sessionEnded;
+    this.sessionEnded = false;
+    return ended;
   }
 
   /** Forgets the session here, which the server already ended (the account went on hold). */

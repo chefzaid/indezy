@@ -359,6 +359,15 @@ describe('AuthService', () => {
       expect(localStorage.setItem).toHaveBeenCalledWith('indezy_token', mockLoginResponse.token);
       service.forgetSession();
       expect(localStorage.removeItem).toHaveBeenCalledWith('indezy_token');
+      // On hold, not ended: nothing to tell.
+      expect(service.takeEndedSession()).toBeFalse();
+    });
+
+    it('remembers a session forgotten as ended, told once', () => {
+      service.forgetEndedSession();
+      expect(localStorage.removeItem).toHaveBeenCalledWith('indezy_token');
+      expect(service.takeEndedSession()).toBeTrue();
+      expect(service.takeEndedSession()).toBeFalse();
     });
   });
 

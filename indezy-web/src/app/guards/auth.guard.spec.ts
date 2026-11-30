@@ -2,26 +2,30 @@ import { TestBed } from '@angular/core/testing';
 import { Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { authGuard } from './auth.guard';
 import { AuthService } from '../services/auth/auth.service';
+import { NotificationService } from '../services/notification/notification.service';
 
 describe('authGuard', () => {
   let authService: jasmine.SpyObj<AuthService>;
   let router: jasmine.SpyObj<Router>;
+  let notifications: jasmine.SpyObj<NotificationService>;
   let mockRoute: ActivatedRouteSnapshot;
   let mockState: RouterStateSnapshot;
 
   beforeEach(() => {
-    const authServiceSpy = jasmine.createSpyObj('AuthService', ['isAuthenticated']);
+    const authServiceSpy = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'takeEndedSession']);
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
 
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: authServiceSpy },
-        { provide: Router, useValue: routerSpy }
+        { provide: Router, useValue: routerSpy },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['sessionEnded']) }
       ]
     });
 
     authService = TestBed.inject(AuthService) as jasmine.SpyObj<AuthService>;
     router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+    notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
 
     // Create mock route and state
     mockRoute = {} as ActivatedRouteSnapshot;
@@ -61,6 +65,16 @@ describe('authGuard', () => {
   describe('when user is not authenticated', () => {
     beforeEach(() => {
       authService.isAuthenticated.and.returnValue(false);
+    });
+
+    it('says the session ended when the server refused it as the app started, once', () => {
+      authService.takeEndedSession.and.returnValue(true);
+      TestBed.runInInjectionContext(() => authGuard(mockRoute, mockState));
+      expect(notifications.sessionEnded).toHaveBeenCalledTimes(1);
+
+      authService.takeEndedSession.and.returnValue(false);
+      TestBed.runInInjectionContext(() => authGuard(mockRoute, mockState));
+      expect(notifications.sessionEnded).toHaveBeenCalledTimes(1);
     });
 
     it('should deny access', () => {
