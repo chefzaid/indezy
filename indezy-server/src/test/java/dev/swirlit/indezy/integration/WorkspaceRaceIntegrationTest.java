@@ -98,6 +98,33 @@ class WorkspaceRaceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.PUT, "/projects/" + project, next, Map.class).getBody()).containsEntry("dailyRate", 700);
     }
 
+    /** A client, a contact or a source saved in two tabs: the second save, from the version both read, is refused. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void refusesAClientContactOrSourceSavedFromAVersionChangedMeanwhile() {
+        long contact = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Léa", "lastName", "Martin", "clientId", aliceClientId,
+            "freelanceId", alice.freelanceId()), Map.class));
+        long source = idOf(call(alice, HttpMethod.POST, "/sources", Map.of("name", "Malt " + java.util.UUID.randomUUID(), "type", "JOB_BOARD",
+            "freelanceId", alice.freelanceId()), Map.class));
+        for (String path : List.of("/clients/" + aliceClientId, "/contacts/" + contact, "/sources/" + source)) {
+            Map<String, Object> read = call(alice, HttpMethod.GET, path, null, Map.class).getBody();
+            assertThat(read.get("version")).as(path).isNotNull();
+            Map<String, Object> first = new java.util.HashMap<>(read);
+            first.put("notes", "First tab");
+            ResponseEntity<Map> saved = call(alice, HttpMethod.PUT, path, first, Map.class);
+            assertThat(saved.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+
+            Map<String, Object> second = new java.util.HashMap<>(read);
+            second.put("notes", "Second tab");
+            assertThat(call(alice, HttpMethod.PUT, path, second, Map.class).getStatusCode()).as(path).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(call(alice, HttpMethod.GET, path, null, Map.class).getBody()).as(path).containsEntry("notes", "First tab");
+
+            Map<String, Object> next = new java.util.HashMap<>(saved.getBody());
+            next.put("notes", "Second tab, read again");
+            assertThat(call(alice, HttpMethod.PUT, path, next, Map.class).getBody()).as(path).containsEntry("notes", "Second tab, read again");
+        }
+    }
+
     @Autowired
     private ActivityReportRepository reports;
 

@@ -14,6 +14,7 @@ import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,6 +88,14 @@ public class ContactService {
         
         Contact existingContact = contactRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, id)));
+        
+        // Saved from a version changed meanwhile (the same record edited in another tab): refused, not overwritten.
+        
+        if (contactDto.getVersion() != null && !contactDto.getVersion().equals(existingContact.getVersion())) {
+        
+            throw new ObjectOptimisticLockingFailureException(Contact.class, id);
+        
+        }
 
         // Validate freelance exists if changed (an omitted owner keeps the current one)
         if (contactDto.getFreelanceId() != null &&
@@ -112,7 +121,9 @@ public class ContactService {
         existingContact.setNotes(contactDto.getNotes());
         // The form always sends whom the contact reports to: none clears it.
         existingContact.setManager(manager(existingContact, contactDto.getManagerId()));
-        Contact updatedContact = contactRepository.save(existingContact);
+        // Flushed, the answer carries the new version for the next change.
+        
+        Contact updatedContact = contactRepository.saveAndFlush(existingContact);
         
         log.info("Updated contact with id: {}", updatedContact.getId());
         return withLastContact(List.of(updatedContact)).getFirst();

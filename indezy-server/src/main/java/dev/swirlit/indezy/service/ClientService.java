@@ -15,6 +15,7 @@ import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.PipelineTemplateRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,6 +66,14 @@ public class ClientService {
         Client existingClient = clientRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(CLIENT_NOT_FOUND + id));
         
+        // Saved from a version changed meanwhile (the same record edited in another tab): refused, not overwritten.
+        
+        if (clientDto.getVersion() != null && !clientDto.getVersion().equals(existingClient.getVersion())) {
+        
+            throw new ObjectOptimisticLockingFailureException(Client.class, id);
+        
+        }
+        
         // Validate freelance exists if changed
         if (!existingClient.getFreelance().getId().equals(clientDto.getFreelanceId())) {
             Freelance freelance = freelanceRepository.findById(clientDto.getFreelanceId())
@@ -74,7 +83,9 @@ public class ClientService {
         
         clientMapper.updateEntity(clientDto, existingClient);
         
-        Client updatedClient = clientRepository.save(existingClient);
+        // Flushed, the answer carries the new version for the next change.
+        
+        Client updatedClient = clientRepository.saveAndFlush(existingClient);
         log.debug("Updated client with id: {}", updatedClient.getId());
         
         return clientMapper.toDto(updatedClient);

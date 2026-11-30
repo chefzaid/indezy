@@ -253,6 +253,16 @@ describe('ContactFormComponent', () => {
       expect(component.isSubmitting).toBeFalse();
     });
 
+    it('says the contact changed elsewhere since it was opened', () => {
+      spyOn(console, 'error');
+      const component = create({ params: { contactId: 3 } }).componentInstance;
+      contacts.update.and.returnValue(throwError(() => ({ status: 409 })));
+
+      component.onSubmit();
+
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+    });
+
     it('cancels back to the contact', () => {
       const component = create({ params: { contactId: 3 } }).componentInstance;
 

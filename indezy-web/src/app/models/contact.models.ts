@@ -10,6 +10,8 @@ export function contactName(contact: Pick<ContactDto, 'firstName' | 'lastName'>)
 }
 
 export interface ContactDto {
+  /** The version read: sent back with a change, which the server refuses when the record changed meanwhile. */
+  version?: number;
   id?: number;
   firstName: string;
   /** Null clears a field emptied in the form. */

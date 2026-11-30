@@ -53,6 +53,8 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     warnIfUnsaved(this, event);
   }
 
+  /** The version of the source read, sent back with the change. */
+  private loadedVersion?: number;
   sourceForm: FormGroup;
   isLoading = false;
   isSubmitting = false;
@@ -116,6 +118,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (source) => {
+          this.loadedVersion = source.version;
           this.sourceForm.patchValue({
             name: source.name,
             type: source.type,
@@ -156,7 +159,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         return;
       }
 
-      const sourceData = { ...formValue, freelanceId };
+      const sourceData = { ...formValue, freelanceId, version: this.isEditMode ? this.loadedVersion : undefined };
 
       const operation = this.isEditMode && this.sourceId
         ? this.sourceService.update(this.sourceId, sourceData)
@@ -170,7 +173,12 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         },
         error: (error) => {
           console.error('Error saving source:', error);
-          this.notificationService.error(this.isEditMode ? 'errors.updatingSource' : 'errors.creatingSource');
+          if (this.isEditMode && error?.status === 409) {
+            // Changed meanwhile (another tab, another device): reloaded, the change is made on what is saved now.
+            this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+          } else {
+            this.notificationService.error(this.isEditMode ? 'errors.updatingSource' : 'errors.creatingSource');
+          }
           this.isSubmitting = false;
         }
       });

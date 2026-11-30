@@ -170,6 +170,17 @@ describe('SourceFormComponent', () => {
       expect(component.isSubmitting).toBeFalse();
     });
 
+    it('sends back the version read, and says the source changed elsewhere since it was opened', () => {
+      spyOn(console, 'error');
+      const component = create(4, of({ ...malt, version: 2 })).componentInstance;
+      sources.update.and.returnValue(throwError(() => ({ status: 409 })));
+
+      component.onSubmit();
+
+      expect(sources.update.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ version: 2 }));
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+    });
+
     it('returns to the list when the source cannot be loaded', () => {
       spyOn(console, 'error');
       const component = create(4, throwError(() => ({ status: 404 }))).componentInstance;

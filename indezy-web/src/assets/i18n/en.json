@@ -2120,7 +2120,8 @@
     },
     "offline": "You are offline: this needs a connection.",
     "sessionExpired": "Your session ended: sign in again to go on.",
-    "projectChangedMeanwhile": "This opportunity was changed elsewhere (another tab or device) since you opened it: reload the page to see those changes, then make yours again."
+    "projectChangedMeanwhile": "This opportunity was changed elsewhere (another tab or device) since you opened it: reload the page to see those changes, then make yours again.",
+    "recordChangedMeanwhile": "This was changed elsewhere (another tab or device) since you opened it: reload the page to see those changes, then make yours again."
   },
   "steps": {
     "notesOptional": "Notes (optional)",

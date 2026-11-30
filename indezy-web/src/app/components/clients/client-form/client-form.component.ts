@@ -223,7 +223,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     };
 
     const request = this.isEditMode && this.clientId
-      ? this.clientService.update(this.clientId, { ...clientData, id: this.clientId })
+      ? this.clientService.update(this.clientId, { ...clientData, id: this.clientId, version: this.loadedClient?.version })
       : this.clientService.create(clientData);
 
     request.pipe(takeUntil(this.destroy$)).subscribe({
@@ -235,7 +235,12 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       },
       error: (error) => {
         console.error('Error saving client:', error);
-        this.notificationService.error(this.isEditMode ? 'errors.updatingClient' : 'errors.creatingClient');
+        if (this.isEditMode && error?.status === 409) {
+          // Changed meanwhile (another tab, another device): reloaded, the change is made on what is saved now.
+          this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+        } else {
+          this.notificationService.error(this.isEditMode ? 'errors.updatingClient' : 'errors.creatingClient');
+        }
         this.isSaving = false;
       }
     });

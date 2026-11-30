@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Plus de changements perdus entre deux onglets
 
-Une opportunité ouverte dans deux onglets (ou sur deux appareils) et modifiée dans l'un n'est plus écrasée par l'autre : Indezy indique qu'elle a changé entre-temps, et une fois la page rechargée, vous faites votre changement sur ce qui a été enregistré. Voir [Pipeline et opportunités](/help/pipeline).
+Une opportunité, un client, un contact ou une source ouverts dans deux onglets (ou sur deux appareils) et modifiés dans l'un ne sont plus écrasés par l'autre : Indezy indique qu'ils ont changé entre-temps, et une fois la page rechargée, vous faites votre changement sur ce qui a été enregistré. Voir [Pipeline et opportunités](/help/pipeline).
 
 ### De retour où vous étiez après vous être reconnecté
 

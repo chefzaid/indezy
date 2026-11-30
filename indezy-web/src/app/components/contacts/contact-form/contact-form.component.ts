@@ -231,8 +231,13 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         },
         error: (error) => {
           console.error('Error saving contact:', error);
-          this.notificationService.error(error?.error?.validationErrors?.managerId ? 'contacts.network.managerLoop'
-            : this.isEditMode ? 'errors.updatingContact' : 'errors.creatingContact');
+          if (this.isEditMode && error?.status === 409) {
+            // Changed meanwhile (another tab, another device): reloaded, the change is made on what is saved now.
+            this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+          } else {
+            this.notificationService.error(error?.error?.validationErrors?.managerId ? 'contacts.network.managerLoop'
+              : this.isEditMode ? 'errors.updatingContact' : 'errors.creatingContact');
+          }
           this.isSubmitting = false;
         }
       });

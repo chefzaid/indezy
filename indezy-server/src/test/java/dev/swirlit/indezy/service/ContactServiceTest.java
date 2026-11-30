@@ -187,14 +187,14 @@ class ContactServiceTest {
     @Test
     void update_WithValidData_ShouldUpdateContact() {
         when(contactRepository.findById(1L)).thenReturn(Optional.of(testContact));
-        when(contactRepository.save(testContact)).thenReturn(testContact);
+        when(contactRepository.saveAndFlush(testContact)).thenReturn(testContact);
         when(contactMapper.toDto(testContact)).thenReturn(testContactDto);
 
         ContactDto result = contactService.update(1L, testContactDto);
 
         assertThat(result).isNotNull();
         verify(contactMapper).updateEntity(testContactDto, testContact);
-        verify(contactRepository).save(testContact);
+        verify(contactRepository).saveAndFlush(testContact);
     }
 
     @Test
@@ -210,7 +210,7 @@ class ContactServiceTest {
         when(contactRepository.findById(1L)).thenReturn(Optional.of(testContact));
         when(freelanceRepository.findById(2L)).thenReturn(Optional.of(otherFreelance));
         when(clientRepository.findById(2L)).thenReturn(Optional.of(otherClient));
-        when(contactRepository.save(testContact)).thenReturn(testContact);
+        when(contactRepository.saveAndFlush(testContact)).thenReturn(testContact);
         when(contactMapper.toDto(testContact)).thenReturn(testContactDto);
 
         contactService.update(1L, testContactDto);

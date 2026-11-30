@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### No more changes lost between two tabs
 
-An opportunity open in two tabs (or on two devices) and changed in one is no longer saved over by the other: Indezy says it changed meanwhile, and once the page is reloaded you make your change on what was saved. See [Pipeline and opportunities](/help/pipeline).
+An opportunity, a client, a contact or a source open in two tabs (or on two devices) and changed in one is no longer saved over by the other: Indezy says it changed meanwhile, and once the page is reloaded you make your change on what was saved. See [Pipeline and opportunities](/help/pipeline).
 
 ### Back where you were after signing in again
 

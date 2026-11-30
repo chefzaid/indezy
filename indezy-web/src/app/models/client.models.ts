@@ -22,6 +22,8 @@ export interface ClientBillingFields {
 export type ClientStatus = 'ACTIVE' | 'INACTIVE' | 'ESN';
 
 export interface ClientDto extends ActivityReportTemplateFields, ClientBillingFields {
+  /** The version read: sent back with a change, which the server refuses when the record changed meanwhile. */
+  version?: number;
   id: number;
   companyName: string;
   address?: string;
@@ -64,6 +66,8 @@ export interface CreateClientDto extends ActivityReportTemplateFields, ClientBil
 }
 
 export interface UpdateClientDto extends Partial<CreateClientDto> {
+  /** The version read: sent back with a change, which the server refuses when the record changed meanwhile. */
+  version?: number;
   id: number;
 }
 

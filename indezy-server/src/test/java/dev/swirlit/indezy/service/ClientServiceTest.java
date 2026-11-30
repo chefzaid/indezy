@@ -152,7 +152,7 @@ class ClientServiceTest {
     void update_WithValidData_ShouldUpdateAndReturnClient() {
         // Given
         when(clientRepository.findById(1L)).thenReturn(Optional.of(testClient));
-        when(clientRepository.save(testClient)).thenReturn(testClient);
+        when(clientRepository.saveAndFlush(testClient)).thenReturn(testClient);
         when(clientMapper.toDto(testClient)).thenReturn(testClientDto);
 
         testClientDto.setCompanyName("Updated Company");
@@ -163,7 +163,7 @@ class ClientServiceTest {
         // Then
         assertThat(result).isNotNull();
         verify(clientRepository).findById(1L);
-        verify(clientRepository).save(testClient);
+        verify(clientRepository).saveAndFlush(testClient);
         verify(clientMapper).toDto(testClient);
     }
 

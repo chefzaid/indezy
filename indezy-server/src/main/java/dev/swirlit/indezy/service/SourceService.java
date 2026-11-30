@@ -10,6 +10,7 @@ import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.SourceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +60,14 @@ public class SourceService {
         Source existingSource = sourceRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(SOURCE_NOT_FOUND + id));
         
+        // Saved from a version changed meanwhile (the same record edited in another tab): refused, not overwritten.
+        
+        if (sourceDto.getVersion() != null && !sourceDto.getVersion().equals(existingSource.getVersion())) {
+        
+            throw new ObjectOptimisticLockingFailureException(Source.class, id);
+        
+        }
+        
         // Validate freelance exists if changed
         if (!existingSource.getFreelance().getId().equals(sourceDto.getFreelanceId())) {
             Freelance freelance = freelanceRepository.findById(sourceDto.getFreelanceId())
@@ -68,7 +77,9 @@ public class SourceService {
         
         sourceMapper.updateEntity(sourceDto, existingSource);
         
-        Source updatedSource = sourceRepository.save(existingSource);
+        // Flushed, the answer carries the new version for the next change.
+        
+        Source updatedSource = sourceRepository.saveAndFlush(existingSource);
         log.debug("Updated source with id: {}", updatedSource.getId());
         
         return sourceMapper.toDto(updatedSource);

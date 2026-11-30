@@ -119,7 +119,7 @@ describe('ClientFormComponent', () => {
   it('loads and saves the client\'s activity report template', () => {
     const component = create(9);
     clients.getById.and.returnValue(of({
-      id: 9, companyName: 'Capgemini', city: 'Paris', isFinal: false, freelanceId: 7,
+      id: 9, version: 4, companyName: 'Capgemini', city: 'Paris', isFinal: false, freelanceId: 7,
       activityReportTitle: 'Relevé mensuel', activityReportLayout: 'CALENDAR_GRID', activityReportLanguage: 'EN',
       activityReportShowsLocation: false, activityReportFooter: 'Avant le 25'
     } as ClientDto));
@@ -134,9 +134,21 @@ describe('ClientFormComponent', () => {
     component.onSubmit();
 
     expect(clients.update).toHaveBeenCalledWith(9, jasmine.objectContaining({
-      id: 9, activityReportTitle: undefined, activityReportLayout: 'CALENDAR_GRID', activityReportShowsLocation: false,
+      id: 9, version: 4, activityReportTitle: undefined, activityReportLayout: 'CALENDAR_GRID', activityReportShowsLocation: false,
       activityReportFooter: 'Retour avant le 20'
     }));
+  });
+
+  it('says the client changed elsewhere since it was opened, saving nothing over it', () => {
+    spyOn(console, 'error');
+    const component = create(9);
+    clients.getById.and.returnValue(of({ id: 9, version: 4, companyName: 'Capgemini', city: 'Paris', isFinal: false, freelanceId: 7 } as ClientDto));
+    clients.update.and.returnValue(throwError(() => ({ status: 409 })));
+    component.ngOnInit();
+
+    component.onSubmit();
+
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
   });
 
   it('defaults the template of a client saved before templates existed', () => {

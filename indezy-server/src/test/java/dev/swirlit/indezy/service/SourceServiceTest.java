@@ -147,7 +147,7 @@ class SourceServiceTest {
     void update_WithValidData_ShouldUpdateAndReturnSource() {
         // Given
         when(sourceRepository.findById(1L)).thenReturn(Optional.of(testSource));
-        when(sourceRepository.save(testSource)).thenReturn(testSource);
+        when(sourceRepository.saveAndFlush(testSource)).thenReturn(testSource);
         when(sourceMapper.toDto(testSource)).thenReturn(testSourceDto);
 
         testSourceDto.setName("Updated LinkedIn");
@@ -158,7 +158,7 @@ class SourceServiceTest {
         // Then
         assertThat(result).isNotNull();
         verify(sourceRepository).findById(1L);
-        verify(sourceRepository).save(testSource);
+        verify(sourceRepository).saveAndFlush(testSource);
         verify(sourceMapper).toDto(testSource);
     }
 
