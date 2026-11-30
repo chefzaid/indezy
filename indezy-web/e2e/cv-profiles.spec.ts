@@ -201,6 +201,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-cv-revision-restore="9"]').click();
+    // The confirmation open over the history (whose buttons are named Restore too) before its button is pressed.
+    await expect(page.getByRole('dialog')).toHaveCount(2);
     await page.getByRole('dialog').last().getByRole('button', { name: language === 'en' ? 'Restore' : 'Restaurer' }).click();
     await expect.poll(() => restored).toEqual(['POST']);
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);

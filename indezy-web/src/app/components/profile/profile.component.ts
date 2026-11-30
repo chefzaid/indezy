@@ -286,6 +286,8 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       vehicleHorsepower: [null as number | null],
       vehicleElectric: [false]
     });
+    // Locked until the account's preferences are read (after the profile): saved from these defaults, they would replace them.
+    this.preferencesForm.disable();
   }
 
   private passwordMatchValidator(group: FormGroup): { passwordMismatch: boolean } | null {
@@ -324,6 +326,8 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       error: (error: unknown) => {
         console.error('Error loading profile:', error);
         this.notificationService.error('profile.errors.loadingProfile');
+        // The preferences are read after the profile: not read either, their form stays locked.
+        this.preferencesUnread = true;
         this.isLoading = false;
       }
     });
@@ -360,8 +364,6 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       languages: profile.languages || []
     });
 
-    // The preferences, kept from being changed until read: saved from the form's defaults, they would replace the account's.
-    this.preferencesForm.disable();
     this.userManagementService.getUserPreferences().subscribe({
       next: (preferences: UserPreferences) => {
         this.preferencesUnread = false;

@@ -23,6 +23,15 @@ describe('ProfileComponent settings', () => {
       expect(component.preferencesUnread).toBeTrue();
     });
 
+    it('keeps the preferences locked when the profile, read before them, cannot be read', () => {
+      const component = bed.create(throwError(() => new Error('down'))).componentInstance;
+      expect(bed.users.getUserPreferences).not.toHaveBeenCalled();
+      expect(component.preferencesForm.disabled).toBeTrue();
+      expect(component.preferencesUnread).toBeTrue();
+      component.onUpdatePreferences();
+      expect(bed.users.updateUserPreferences).not.toHaveBeenCalled();
+    });
+
     it('lets the preferences be changed once read', () => {
       const component = bed.create().componentInstance;
       expect(component.preferencesForm.enabled).toBeTrue();
