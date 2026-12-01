@@ -8,7 +8,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { DatePipe } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, concatMap, from, map, of, catchError, switchMap, toArray } from 'rxjs';
 import { AvailabilityRecipient, CvProfile, DocumentLanguage, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
@@ -18,6 +17,7 @@ import { ContactService } from '../../../services/contact/contact.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { RouterLink } from '@angular/router';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { CopyService } from '../../services/copy.service';
 
 /**
  * Tells the ESN contacts of an availability (see docs/features.md#emails-sent-from-indezy): the contacts of the ESNs the
@@ -279,7 +279,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   private readonly contacts = inject(ContactService);
   private readonly ai = inject(AiService);
   private readonly network = inject(NetworkService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly profiles = inject(CvProfileService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
@@ -548,9 +548,7 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Copies a contact's message as it would go, to send it another way (a LinkedIn message, a candidate portal). */
   copyFor(recipient: AvailabilityRecipient): void {
-    if (this.clipboard.copy(this.written(recipient).body)) {
-      this.notifications.success('availabilityEmails.copied');
-    }
+    this.copier.copy(this.written(recipient).body, 'availabilityEmails.copied');
   }
 
   /** Opens or closes the message of one contact, written from the shared one until changed. */

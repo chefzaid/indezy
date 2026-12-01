@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,6 +20,7 @@ import { ProjectService } from '../../../services/project/project.service';
 import { ProjectAttachmentService } from '../../../services/project/project-attachment.service';
 import { DossierButtonComponent, TailoredWording } from '../../profile/dossier-button/dossier-button.component';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
+import { CopyService } from '../../../shared/services/copy.service';
 
 /**
  * Prepares the application to a feed offer with AI (see docs/features.md#ai-features): the message for the channel
@@ -122,7 +122,7 @@ export class OfferPackComponent implements OnInit {
   private readonly cvProfiles = inject(CvProfileService);
   private readonly cvVersions = inject(CvVersionService);
   private readonly notifications = inject(NotificationService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
@@ -193,9 +193,7 @@ export class OfferPackComponent implements OnInit {
   copy(): void {
     const pack = this.pack;
     const text = pack?.subject ? `${pack.subject}\n\n${this.message.value}` : this.message.value;
-    if (this.clipboard.copy(text)) {
-      this.notifications.success('ai.pack.copied');
-    }
+    this.copier.copy(text, 'ai.pack.copied');
   }
 
   /** The tailored dossier's wording kept with the new opportunity as a CV version, labelled with the pack's channel. */

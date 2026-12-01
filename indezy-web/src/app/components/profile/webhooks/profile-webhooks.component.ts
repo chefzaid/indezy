@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -16,6 +15,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { WebhookService } from '../../../services/webhook/webhook.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { finalize } from 'rxjs';
+import { CopyService } from '../../../shared/services/copy.service';
 
 /**
  * Webhooks: HTTPS addresses of the freelancer's own tools, told of the chosen events with a signature made with a secret
@@ -34,7 +34,7 @@ export class ProfileWebhooksComponent implements OnInit {
   readonly events = WEBHOOK_EVENTS;
 
   private readonly webhooks = inject(WebhookService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
 
@@ -98,8 +98,8 @@ export class ProfileWebhooksComponent implements OnInit {
   }
 
   copy(): void {
-    if (this.created && this.clipboard.copy(this.created.secret)) {
-      this.notifications.success('profile.webhooks.copied');
+    if (this.created) {
+      this.copier.copy(this.created.secret, 'profile.webhooks.copied');
     }
   }
 

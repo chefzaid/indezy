@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -17,6 +16,7 @@ import { environment } from '../../../../environments/environment';
 import { AccountSecurityService } from '../../../services/account-security/account-security.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { CopyService } from '../../../shared/services/copy.service';
 
 /** Read-only tokens for another tool, each shown once when created and revoked on request. */
 @Component({
@@ -38,7 +38,7 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
   readonly apiUrl = new URL(environment.apiUrl, window.location.origin).href.replace(/\/$/, '');
 
   private readonly security = inject(AccountSecurityService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly destroy$ = new Subject<void>();
@@ -112,8 +112,8 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
   }
 
   copy(): void {
-    if (this.created && this.clipboard.copy(this.created.secret)) {
-      this.notifications.success('profile.apiTokens.copied');
+    if (this.created) {
+      this.copier.copy(this.created.secret, 'profile.apiTokens.copied');
     }
   }
 

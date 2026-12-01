@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,6 +15,7 @@ import { SLUG_PATTERN, slugFrom } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PublicProfileService } from '../../../services/public-profile/public-profile.service';
 import { TestimonialsSectionComponent } from '../testimonials/testimonials-section.component';
+import { CopyService } from '../../../shared/services/copy.service';
 
 /**
  * The public profile's settings: whether anyone with the link sees it, and its address name, offered from the
@@ -33,7 +33,7 @@ import { TestimonialsSectionComponent } from '../testimonials/testimonials-secti
 export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   private readonly profiles = inject(PublicProfileService);
   private readonly notifications = inject(NotificationService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly destroy$ = new Subject<void>();
 
   /** The freelancer's name, to offer an address from when none is chosen yet. */
@@ -115,8 +115,8 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   }
 
   copyLink(): void {
-    if (this.link && this.clipboard.copy(this.link)) {
-      this.notifications.success('profile.publicPage.copied');
+    if (this.link) {
+      this.copier.copy(this.link, 'profile.publicPage.copied');
     }
   }
 }

@@ -10,6 +10,7 @@ import { BillingService, DocumentLayout } from '../../../services/billing/billin
 import { NotificationService } from '../../../services/notification/notification.service';
 import { copyExtension, saveBlob } from '../../../shared/utils/download-file';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { CopyService } from '../../../shared/services/copy.service';
 
 
 /**
@@ -106,6 +107,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 export class BillingTemplatesComponent implements OnInit {
   private readonly billing = inject(BillingService);
   private readonly notifications = inject(NotificationService);
+  private readonly copier = inject(CopyService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly translate = inject(TranslateService);
@@ -226,7 +228,7 @@ export class BillingTemplatesComponent implements OnInit {
   }
 
   copy(placeholder: string): void {
-    void navigator.clipboard?.writeText(`{{${placeholder}}}`).then(() => this.notifications.success('billingTemplates.copied'), () => undefined);
+    this.copier.copy(`{{${placeholder}}}`, 'billingTemplates.copied');
   }
 
   private show(templates: DocumentTemplate[]): void {

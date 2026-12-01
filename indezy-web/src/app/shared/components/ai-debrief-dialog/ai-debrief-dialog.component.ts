@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -16,6 +15,7 @@ import { InterviewStepService } from '../../../services/interview-step/interview
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProjectService } from '../../../services/project/project.service';
 import { DictationService } from '../../services/dictation.service';
+import { CopyService } from '../../services/copy.service';
 
 /** The longest debrief read, as the server reads it. */
 export const DEBRIEF_MAX = 4000;
@@ -164,7 +164,7 @@ export class AiDebriefDialogComponent implements OnDestroy {
   private readonly steps = inject(InterviewStepService);
   private readonly projects = inject(ProjectService);
   private readonly notifications = inject(NotificationService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dictation = inject(DictationService);
@@ -311,8 +311,8 @@ export class AiDebriefDialogComponent implements OnDestroy {
 
   copyThanks(): void {
     const debrief = this.debrief;
-    if (debrief && this.clipboard.copy(`${debrief.thankYouSubject}\n\n${debrief.thankYouBody}`)) {
-      this.notifications.success('ai.debrief.copied');
+    if (debrief) {
+      this.copier.copy(`${debrief.thankYouSubject}\n\n${debrief.thankYouBody}`, 'ai.debrief.copied');
     }
   }
 

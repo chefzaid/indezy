@@ -4,8 +4,9 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
+import { AiMessageDraft } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AiMessageDialogComponent } from './ai-message-dialog.component';
@@ -43,6 +44,23 @@ describe('AiMessageDialogComponent', () => {
     component.copy();
     expect(clipboard.copy).toHaveBeenCalledWith('Mission Java\n\nBonjour,\n\nAlice M.');
     expect(notifications.success).toHaveBeenCalledWith('ai.message.copied');
+
+    // Without a subject, the message alone; refused by the browser, said so, to copy it by hand.
+    component.draft.patchValue({ subject: '' });
+    clipboard.copy.and.returnValue(false);
+    component.copy();
+    expect(clipboard.copy).toHaveBeenCalledWith('Bonjour,\n\nAlice M.');
+    expect(notifications.error).toHaveBeenCalledWith('common.copyError');
+  });
+
+  it('writes once at a time, without notes when none are given', () => {
+    const component = create();
+    ai.draftMessage.and.returnValue(new Subject<AiMessageDraft>());
+    component.form.patchValue({ notes: '   ' });
+    component.write();
+    component.write();
+    expect(ai.draftMessage).toHaveBeenCalledOnceWith(42, 'APPLICATION', jasmine.any(String), null);
+    expect(component.writing).toBeTrue();
   });
 
   it('says why no message could be drafted', () => {

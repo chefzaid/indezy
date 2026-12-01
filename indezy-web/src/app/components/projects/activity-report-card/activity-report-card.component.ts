@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { DOCUMENT, DecimalPipe, Location, formatDate, formatNumber } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -47,6 +46,7 @@ import {
 } from '../../../shared/components/activity-calendar/activity-calendar.util';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
+import { CopyService } from '../../../shared/services/copy.service';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
   ONSITE: 'business',
@@ -92,7 +92,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly dialog = inject(MatDialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly location = inject(Location);
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
@@ -281,10 +281,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   copyLink(): void {
-    if (this.link && this.clipboard.copy(this.link)) {
-      this.notifications.success('activityReports.link.copied');
-    } else {
-      this.notifications.error('activityReports.link.copyFailed');
+    if (this.link) {
+      this.copier.copy(this.link, 'activityReports.link.copied', 'activityReports.link.copyFailed');
     }
   }
 

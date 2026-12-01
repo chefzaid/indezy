@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -15,6 +14,7 @@ import { CvProfile, CvShare } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { CopyService } from '../../../shared/services/copy.service';
 
 
 /**
@@ -115,7 +115,7 @@ export class CvShareDialogComponent {
   private readonly service = inject(CvShareService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly changes = inject(ChangeDetectorRef);
   readonly profile = inject<{ profile: CvProfile }>(MAT_DIALOG_DATA).profile;
 
@@ -170,8 +170,8 @@ export class CvShareDialogComponent {
   }
 
   copy(): void {
-    if (this.link && this.clipboard.copy(this.link.url)) {
-      this.notifications.success('cvShares.copied');
+    if (this.link) {
+      this.copier.copy(this.link.url, 'cvShares.copied');
     }
   }
 

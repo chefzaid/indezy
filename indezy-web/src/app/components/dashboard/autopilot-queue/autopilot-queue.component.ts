@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -11,6 +10,7 @@ import { AiService } from '../../../services/ai/ai.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
+import { CopyService } from '../../../shared/services/copy.service';
 
 /** How many prepared offers the dashboard lists. */
 export const PREPARED_SHOWN = 5;
@@ -198,7 +198,7 @@ export const PREPARED_SHOWN = 5;
 export class AutopilotQueueComponent implements OnInit {
   private readonly ai = inject(AiService);
   private readonly changes = inject(ChangeDetectorRef);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly notifications = inject(NotificationService);
   private readonly contacts = inject(ContactService);
   private readonly confirm = inject(ConfirmDialogService);
@@ -244,9 +244,7 @@ export class AutopilotQueueComponent implements OnInit {
   /** Copies the application as it would be sent, its subject first. */
   copyPack(pack: AiPreparedPack): void {
     const text = pack.subject ? pack.subject + '\n\n' + pack.message : pack.message;
-    if (this.clipboard.copy(text)) {
-      this.notifications.success('dashboard.autopilot.copied');
-    }
+    this.copier.copy(text, 'dashboard.autopilot.copied');
   }
 
   /** Sets the application aside, for good. */
@@ -265,9 +263,7 @@ export class AutopilotQueueComponent implements OnInit {
   /** Copies the draft as it would be sent, its subject first. */
   copy(draft: AiDraftedFollowUp): void {
     const text = draft.subject ? draft.subject + '\n\n' + draft.body : draft.body;
-    if (this.clipboard.copy(text)) {
-      this.notifications.success('dashboard.autopilot.copied');
-    }
+    this.copier.copy(text, 'dashboard.autopilot.copied');
   }
 
   /**

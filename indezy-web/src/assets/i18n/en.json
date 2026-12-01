@@ -65,7 +65,8 @@
       "select": "Select {{name}}"
     },
     "loading": "Loading",
-    "removeItem": "Remove {{item}}"
+    "removeItem": "Remove {{item}}",
+    "copyError": "The text could not be copied: select it and copy it by hand."
   },
   "nav": {
     "dashboard": "Dashboard",

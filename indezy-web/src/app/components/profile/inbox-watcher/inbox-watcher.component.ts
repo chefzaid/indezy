@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -12,6 +11,7 @@ import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { filter } from 'rxjs';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { CopyService } from '../../../shared/services/copy.service';
 
 /**
  * Profile → Preferences → **Inbox watcher** (docs/features.md#inbox-watcher): the member's own address to forward their
@@ -83,7 +83,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 })
 export class InboxWatcherComponent implements OnInit {
   private readonly ai = inject(AiService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly confirm = inject(ConfirmDialogService);
@@ -121,9 +121,7 @@ export class InboxWatcherComponent implements OnInit {
   }
 
   copy(address: string): void {
-    if (this.clipboard.copy(address)) {
-      this.notifications.success('inboxWatcher.copied');
-    }
+    this.copier.copy(address, 'inboxWatcher.copied');
   }
 
   private show(watcher: InboxWatcher): void {

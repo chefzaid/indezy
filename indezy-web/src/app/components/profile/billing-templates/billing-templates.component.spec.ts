@@ -8,6 +8,7 @@ import { BillingService } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { BillingTemplatesComponent } from './billing-templates.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { CopyService } from '../../../shared/services/copy.service';
 
 describe('BillingTemplatesComponent', () => {
   // Each removal is confirmed; a test answers no where it says so.
@@ -104,12 +105,11 @@ describe('BillingTemplatesComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('profile.billing.saveError');
   });
 
-  it('copies a placeholder with its braces', async () => {
+  it('copies a placeholder with its braces', () => {
     const { component } = create();
-    const write = spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.resolve());
+    const copy = spyOn(TestBed.inject(CopyService), 'copy').and.returnValue(true);
     component.copy('client.name');
-    await Promise.resolve();
-    expect(write).toHaveBeenCalledWith('{{client.name}}');
+    expect(copy).toHaveBeenCalledWith('{{client.name}}', 'billingTemplates.copied');
   });
 
   it('downloads the template filled, saying when it cannot', () => {

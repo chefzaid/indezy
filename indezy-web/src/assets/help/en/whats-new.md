@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### When a copy fails
+
+A **Copy** button the browser refuses now says so, to select the text and copy it by hand, instead of doing nothing: the API token and webhook secrets, the links and addresses to share, and the texts the AI writes.
+
 ### A question before deleting what cannot come back
 
 Removing your logo, letterhead, font or terms' file in the billing settings, an invoice or quote Word template, or your AI key, and revoking a CV's share link, now ask first and say what goes: none of these comes back but by uploading, pasting or sharing it again. See [Invoices and quotes](/help/invoices-quotes).

@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Quand une copie échoue
+
+Un bouton **Copier** que le navigateur refuse le dit désormais, pour sélectionner le texte et le copier à la main, au lieu de ne rien faire : les secrets des jetons d'API et des webhooks, les liens et adresses à partager, et les textes écrits par l'IA.
+
 ### Une question avant de supprimer ce qui ne revient pas
 
 Retirer votre logo, votre papier à en-tête, votre police ou le fichier de vos conditions dans la facturation, un modèle Word de facture ou de devis, ou votre clé d'IA, et révoquer le lien de partage d'un CV demandent désormais d'abord, en disant ce qui part : rien de cela ne revient sans le déposer, le coller ou le partager à nouveau. Voir [Factures et devis](/help/invoices-quotes).

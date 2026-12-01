@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +9,7 @@ import { AiInterview } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProjectService } from '../../../services/project/project.service';
+import { CopyService } from '../../services/copy.service';
 
 export interface AiInterviewDialogData {
   projectId: number;
@@ -84,7 +84,7 @@ export class AiInterviewDialogComponent implements OnInit {
   private readonly ai = inject(AiService);
   private readonly projects = inject(ProjectService);
   private readonly notifications = inject(NotificationService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
 
@@ -116,8 +116,8 @@ export class AiInterviewDialogComponent implements OnInit {
   }
 
   copyPitch(): void {
-    if (this.preparation && this.clipboard.copy(this.preparation.pitch)) {
-      this.notifications.success('ai.interview.copied');
+    if (this.preparation) {
+      this.copier.copy(this.preparation.pitch, 'ai.interview.copied');
     }
   }
 

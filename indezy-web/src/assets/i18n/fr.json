@@ -65,7 +65,8 @@
       "select": "Sélectionner {{name}}"
     },
     "loading": "Chargement",
-    "removeItem": "Retirer {{item}}"
+    "removeItem": "Retirer {{item}}",
+    "copyError": "Le texte n'a pas pu être copié : sélectionnez-le et copiez-le à la main."
   },
   "nav": {
     "dashboard": "Tableau de bord",

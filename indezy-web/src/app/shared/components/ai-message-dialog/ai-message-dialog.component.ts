@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -13,7 +12,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AI_MESSAGE_KINDS, AiMessageKind, DocumentLanguage } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
-import { NotificationService } from '../../../services/notification/notification.service';
+import { CopyService } from '../../services/copy.service';
 
 export interface AiMessageDialogData {
   projectId: number;
@@ -37,8 +36,7 @@ export class AiMessageDialogComponent {
   readonly data = inject<AiMessageDialogData>(MAT_DIALOG_DATA);
   private readonly ai = inject(AiService);
   private readonly fb = inject(FormBuilder);
-  private readonly clipboard = inject(Clipboard);
-  private readonly notifications = inject(NotificationService);
+  private readonly copier = inject(CopyService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
 
@@ -77,8 +75,6 @@ export class AiMessageDialogComponent {
 
   copy(): void {
     const { subject, body } = this.draft.getRawValue();
-    if (this.clipboard.copy(subject ? `${subject}\n\n${body}` : body)) {
-      this.notifications.success('ai.message.copied');
-    }
+    this.copier.copy(subject ? `${subject}\n\n${body}` : body, 'ai.message.copied');
   }
 }

@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,6 +17,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { mailtoLink } from '../../utils/email-template';
 import { askBeforeClosing } from '../../guards/ask-before-closing';
+import { CopyService } from '../../services/copy.service';
 
 /** An email to one of a client's contacts, written by its caller for the contact chosen. */
 export interface ClientEmailDialogData {
@@ -97,7 +97,7 @@ export class ClientEmailDialogComponent implements OnInit {
   private readonly contactService = inject(ContactService);
   private readonly users = inject(UserManagementService);
   private readonly notifications = inject(NotificationService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly changes = inject(ChangeDetectorRef);
 
   readonly form = inject(FormBuilder).nonNullable.group({ recipient: [null as number | null], subject: [''], body: [''] });
@@ -146,11 +146,7 @@ export class ClientEmailDialogComponent implements OnInit {
 
   copy(): void {
     const { subject, body } = this.form.getRawValue();
-    if (this.clipboard.copy(`${subject}\n\n${body}`)) {
-      this.notifications.success('emails.copied');
-    } else {
-      this.notifications.error('emails.copyError');
-    }
+    this.copier.copy(`${subject}\n\n${body}`, 'emails.copied', 'emails.copyError');
   }
 
   /** Sends the email from Indezy to the contact, recorded in their exchanges, with a copy to the freelancer. */

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -16,6 +15,7 @@ import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AvailabilityEmailsComponent } from '../availability-emails/availability-emails.component';
+import { CopyService } from '../../services/copy.service';
 
 /**
  * Drafts the announcement of the next availability with AI (see docs/features.md#ai-features): a LinkedIn post to copy
@@ -85,7 +85,7 @@ export class AiAvailabilityDialogComponent {
   private readonly ai = inject(AiService);
   private readonly networkApi = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly changes = inject(ChangeDetectorRef);
 
   /** Opened by **Prospect**: the emails to the ESN contacts open at once. */
@@ -116,9 +116,7 @@ export class AiAvailabilityDialogComponent {
   }
 
   copy(text: string): void {
-    if (this.clipboard.copy(text)) {
-      this.notifications.success('ai.availability.copied');
-    }
+    this.copier.copy(text, 'ai.availability.copied');
   }
 
   /** Keeps the network post as a draft of the member's, to post from their page once checked. */

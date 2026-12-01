@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,6 +11,7 @@ import { BookingService } from '../../../services/booking/booking.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { BookingSettingsDialogComponent } from './booking-settings-dialog.component';
+import { CopyService } from '../../../shared/services/copy.service';
 
 /** The booking link under the calendar: its address to share, its settings, and the calls booked, each cancellable. */
 @Component({
@@ -27,7 +27,7 @@ export class BookingLinkComponent implements OnInit {
 
   private readonly bookingService = inject(BookingService);
   private readonly dialog = inject(MatDialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
 
@@ -64,8 +64,8 @@ export class BookingLinkComponent implements OnInit {
   }
 
   copy(): void {
-    if (this.url && this.clipboard.copy(this.url)) {
-      this.notifications.success('booking.copied');
+    if (this.url) {
+      this.copier.copy(this.url, 'booking.copied');
     }
   }
 
