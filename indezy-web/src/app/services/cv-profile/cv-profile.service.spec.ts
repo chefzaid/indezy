@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
+import { PreviewPage } from '../billing/billing.service';
+import { CvProfile } from '../../models';
 import { CvProfileService } from './cv-profile.service';
 
 describe('CvProfileService', () => {
@@ -51,6 +54,40 @@ describe('CvProfileService', () => {
     expect(dossier.request.params.get('format')).toBe('DOCX');
     expect(dossier.request.params.get('layout')).toBe('ANONYMOUS');
     expect(dossier.request.responseType).toBe('blob');
+    http.verify();
+  });
+
+  it('reads the closest profile, the pages of a preview and a dossier in the language asked', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(CvProfileService);
+    const http = TestBed.inject(HttpTestingController);
+    const details = { name: 'Backend', language: 'FR' as const, headline: null, summary: null, skills: null, missions: null, positions: null };
+
+    let closest: CvProfile | null = null;
+    service.closestToOffer(9).subscribe(profile => closest = profile);
+    http.expectOne(call => call.url.endsWith('/closest')).flush({ id: 5, name: 'Backend' });
+    expect(closest).toEqual(jasmine.objectContaining({ id: 5 }));
+    // The results load in the background: a failure says nothing.
+    service.results(6).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/results')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+
+    const pages: PreviewPage[] = [];
+    service.preview(details, 'NAMED', 2).subscribe(page => pages.push(page));
+    const paged = http.expectOne(call => call.url.endsWith('/preview'));
+    expect(paged.request.params.get('page')).toBe('2');
+    paged.flush(new Blob(['png']), { headers: { 'X-Preview-Pages': '3' } });
+    // Without the header nor an image, one empty page.
+    service.preview(details, 'NAMED').subscribe(page => pages.push(page));
+    http.expectOne(call => call.url.endsWith('/preview')).flush(null);
+    expect(pages.map(page => page.pages)).toEqual([3, 1]);
+    expect(pages[1].image.size).toBe(0);
+
+    service.dossier(3, 'NAMED', 'PDF', 'EN').subscribe();
+    const dossier = http.expectOne(call => call.url.endsWith('/3/dossier'));
+    expect(dossier.request.params.has('format')).toBeFalse();
+    expect(dossier.request.params.get('language')).toBe('EN');
+    service.dossier(3, 'NAMED', 'PDF').subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/3/dossier')).request.params.has('language')).toBeFalse();
     http.verify();
   });
 });
