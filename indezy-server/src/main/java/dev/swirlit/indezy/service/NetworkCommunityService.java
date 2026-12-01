@@ -369,7 +369,8 @@ public class NetworkCommunityService {
     /** A slug from the name ("Kafka à Lyon" reads "kafka-a-lyon"), made unique with a number when taken. */
     private String freeSlug(String name) {
         String base = Optional.ofNullable(NetworkPost.fold(name)).orElse("").replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
-        base = base.isEmpty() ? "communaute" : base.substring(0, Math.min(40, base.length()));
+        // Cut at 40 characters, without the dash a cut between two words leaves.
+        base = base.isEmpty() ? "communaute" : base.substring(0, Math.min(40, base.length())).replaceAll("-+$", "");
         String slug = base;
         for (int suffix = 2; communities.existsBySlug(slug); suffix++) {
             slug = base + "-" + suffix;

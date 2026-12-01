@@ -131,6 +131,18 @@ class NetworkCommunitiesIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void cutsALongNameIntoASlugWithoutADanglingDash() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        join(alice);
+        // 39 characters, a space at the 40th: the cut falls between two words.
+        String name = "Les developpeurs Java et Kotlin de Lyon " + UUID.randomUUID().toString().substring(0, 8) + " et environs";
+        String slug = (String) call(alice, HttpMethod.POST, "/network/communities", Map.of("name", name), Map.class).getBody().get("slug");
+        assertThat(slug).isEqualTo("les-developpeurs-java-et-kotlin-de-lyon");
+        String again = (String) call(alice, HttpMethod.POST, "/network/communities", Map.of("name", name), Map.class).getBody().get("slug");
+        assertThat(again).isEqualTo("les-developpeurs-java-et-kotlin-de-lyon-2");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void opensAPrivateCommunityToItsRequestsAndHandsItOnWhenItsLastModeratorLeaves() {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);
