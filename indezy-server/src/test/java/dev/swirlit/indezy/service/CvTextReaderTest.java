@@ -108,4 +108,15 @@ class CvTextReaderTest {
                 LinkedInProfileImport.Position::description)
             .containsExactly(tuple("Banque Exemple", "Lead Java", "Paie et virements."), tuple("Globex", "Développeur", "Facturation."));
     }
+
+    @Test
+    void readsTheSchoolsAndTheirDegreesInEitherOrderSkippingLinesWithoutAYearOrASchool() {
+        List<ProfileImportAiService.School> schools = CvTextReader.education(List.of("Formation initiale", "2010 - 2015",
+            "INSA Lyon, Ingénieure 2010 - 2015", "Master Informatique - Université Lyon 1 (2008 – 2010)", "• Lycée du Parc 2008"));
+
+        assertThat(schools).extracting(ProfileImportAiService.School::school, ProfileImportAiService.School::degree)
+            .containsExactly(tuple("INSA Lyon", "Ingénieure"), tuple("Université Lyon 1", "Master Informatique"), tuple("Lycée du Parc", null));
+        assertThat(schools).extracting(ProfileImportAiService.School::startYear).containsExactly(2010, 2008, 0);
+        assertThat(schools).extracting(ProfileImportAiService.School::endYear).containsExactly(2015, 2010, 2008);
+    }
 }
