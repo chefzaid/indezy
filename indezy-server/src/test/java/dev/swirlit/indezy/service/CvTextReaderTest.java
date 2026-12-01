@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class CvTextReaderTest {
 
@@ -95,5 +97,15 @@ class CvTextReaderTest {
         assertThat(reading.firstName()).isNull();
         assertThat(reading.positions()).isEmpty();
         assertThat(reading.skills()).isEmpty();
+    }
+
+    @Test
+    void readsAnEmployerOnTheLineAboveTheTitleWithoutLendingItToThePositionBefore() {
+        List<LinkedInProfileImport.Position> positions = CvTextReader.positions(List.of("Banque Exemple", "Lead Java", "2020 - 2023",
+            "Paie et virements.", "Globex", "Développeur", "2018 - 2020", "Facturation."));
+
+        assertThat(positions).extracting(LinkedInProfileImport.Position::company, LinkedInProfileImport.Position::title,
+                LinkedInProfileImport.Position::description)
+            .containsExactly(tuple("Banque Exemple", "Lead Java", "Paie et virements."), tuple("Globex", "Développeur", "Facturation."));
     }
 }

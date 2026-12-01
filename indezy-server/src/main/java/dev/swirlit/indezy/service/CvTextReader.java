@@ -197,7 +197,10 @@ public final class CvTextReader {
                 periods.add(period);
             }
         }
-        List<LinkedInProfileImport.Position> positions = new ArrayList<>();
+        // Each position's title and employer, and the first line they take: the description before it ends above it.
+        String[] titles = new String[dated.size()];
+        String[] employers = new String[dated.size()];
+        int[] tops = new int[dated.size()];
         for (int at = 0; at < dated.size(); at++) {
             int index = dated.get(at);
             String rest = BULLET.matcher(RANGE.matcher(SINCE.matcher(lines.get(index)).replaceAll("")).replaceAll("")).replaceFirst("")
@@ -208,15 +211,21 @@ public final class CvTextReader {
                 header = index - 1;
             }
             String[] parts = SEPARATORS.split(rest, 2);
-            String title = parts[0].strip();
-            String employer = parts.length > 1 ? parts[1].strip() : null;
-            if (employer == null && header > 0 && (at == 0 || dated.get(at - 1) < header - 1)) {
-                employer = lines.get(header - 1);
+            titles[at] = parts[0].strip();
+            employers[at] = parts.length > 1 ? parts[1].strip() : null;
+            tops[at] = header;
+            if (employers[at] == null && header > 0 && (at == 0 || dated.get(at - 1) < header - 1)) {
+                employers[at] = lines.get(header - 1);
+                tops[at] = header - 1;
             }
-            int end = at + 1 < dated.size() ? dated.get(at + 1) - 1 : lines.size();
+        }
+        List<LinkedInProfileImport.Position> positions = new ArrayList<>();
+        for (int at = 0; at < dated.size(); at++) {
+            int index = dated.get(at);
+            int end = at + 1 < dated.size() ? tops[at + 1] : lines.size();
             String description = String.join(" ", lines.subList(Math.min(index + 1, lines.size()), Math.max(index + 1, end)));
-            positions.add(new LinkedInProfileImport.Position(employer, title.isEmpty() ? null : title, description.isEmpty() ? null : description,
-                periods.get(at).start(), periods.get(at).end()));
+            positions.add(new LinkedInProfileImport.Position(employers[at], titles[at].isEmpty() ? null : titles[at],
+                description.isEmpty() ? null : description, periods.get(at).start(), periods.get(at).end()));
         }
         return positions.stream().filter(position -> position.title() != null).toList();
     }
