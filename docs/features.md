@@ -1941,7 +1941,7 @@ bundled under the SIL Open Font Licence and embedded as Factur-X needs, frozen a
 **Upload my font** takes a TrueType file of 5 MB at most and optionally its bold face (`POST /api/users/billing/font`,
 `file` and `bold`), refused when its OpenType outlines are CFF (PDFBox embeds TrueType ones), when its licence flags
 forbid embedding (OS/2 `fsType` restricted or bitmap-only) or when it lacks letters a French invoice prints (accents,
-€, guillemets); it becomes the documents' font (`font` CUSTOM, `fontFileId`, `fontFamily`), the regular face printing
+€, guillemets), and checked by ClamAV, as it goes into the documents sent to clients; it becomes the documents' font (`font` CUSTOM, `fontFileId`, `fontFamily`), the regular face printing
 the bold text when no bold one was given. Each upload is a new file, frozen with the seller at issue; **Remove** (`DELETE
 /api/users/billing/font`) goes back to Liberation Sans, and issued documents keep theirs. Word copies name its family.
 A **Letterhead** (`POST /api/users/billing/letterhead`, a PDF of 5 MB at most) is drawn under every page of the invoices

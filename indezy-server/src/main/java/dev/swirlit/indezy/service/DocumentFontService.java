@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.DocumentFontFile;
 import dev.swirlit.indezy.model.Freelance;
@@ -18,8 +19,9 @@ import java.util.Objects;
 
 /**
  * The font uploaded for a workspace's invoices and quotes (see docs/features.md#billing-identity): a TrueType regular
- * face of 5 MB at most and, optionally, its bold, each checked by {@link FontCheck}. Each upload is a new file, so the
- * documents issued with the previous one keep it; uploading one chooses it.
+ * face of 5 MB at most and, optionally, its bold, each checked by {@link FontCheck} and for malware, since it goes into the
+ * documents sent to clients. Each upload is a new file, so the documents issued with the previous one keep it; uploading
+ * one chooses it.
  */
 @Slf4j
 @Service
@@ -28,10 +30,13 @@ public class DocumentFontService {
 
     private final FreelanceRepository freelances;
     private final DocumentFontFileRepository fonts;
+    private final MalwareScanner scanner;
+    private final Transactions transactions;
 
-    @Transactional
+    /** Checks and scans the faces outside any transaction (a scan can take a while), then keeps them. */
     public BillingIdentityDto upload(Long freelanceId, byte[] regular, byte[] bold) {
-        for (byte[] face : bold == null ? new byte[][] {regular} : new byte[][] {regular, bold}) {
+        byte[][] faces = bold == null ? new byte[][] {regular} : new byte[][] {regular, bold};
+        for (byte[] face : faces) {
             if (face.length == 0 || face.length > DocumentFontFile.MAX_BYTES) {
                 throw new IllegalArgumentException("A font file holds 5 MB at most");
             }
@@ -40,6 +45,16 @@ public class DocumentFontService {
         if (bold != null) {
             FontCheck.family(bold);
         }
+        for (byte[] face : faces) {
+            scanner.scan(face).ifPresent(signature -> {
+                log.warn("Workspace {} uploaded a font holding {}: refused", freelanceId, signature);
+                throw new IllegalArgumentException(MalwareScanner.refusal(signature));
+            });
+        }
+        return transactions.write(() -> keep(freelanceId, family, regular, bold));
+    }
+
+    private BillingIdentityDto keep(Long freelanceId, String family, byte[] regular, byte[] bold) {
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
         DocumentFontFile file = new DocumentFontFile();
         file.setFreelanceId(freelanceId);
