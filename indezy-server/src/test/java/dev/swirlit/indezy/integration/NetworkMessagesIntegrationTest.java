@@ -233,6 +233,11 @@ class NetworkMessagesIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(bob, HttpMethod.GET, "/network/conversations/" + conversation, null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(unread(bob)).isEqualTo(0);
+        // Blocked, Alice can neither write in it nor open another one with Bob.
+        assertThat(call(alice, HttpMethod.POST, "/network/conversations/" + conversation + "/messages", Map.of("text", "Encore ?"), String.class)
+            .getStatusCode().is2xxSuccessful()).isFalse();
+        assertThat(call(alice, HttpMethod.POST, "/network/conversations", Map.of("handle", bobHandle), String.class)
+            .getStatusCode().is2xxSuccessful()).isFalse();
     }
 
     @Test
