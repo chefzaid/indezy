@@ -452,6 +452,17 @@ describe('AuthService', () => {
       expect(isAuth).toBeFalse();
     });
 
+    it('reads a token whose payload is encoded base64url, as the server writes it', () => {
+      // An address with '?' and an accented name give the '_' and '-' that plain base64 writes '/' and '+'.
+      const payload = { sub: 'léa???~@example.com', name: 'Zoë', exp: Math.floor(Date.now() / 1000) + 3600 };
+      const bytes = new TextEncoder().encode(JSON.stringify(payload));
+      const encoded = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      expect(encoded).toMatch(/[-_]/);
+      spyOn(service, 'getToken').and.returnValue('header.' + encoded + '.signature');
+
+      expect(service.isAuthenticated()).toBeTrue();
+    });
+
     it('should return false for invalid JWT token format', () => {
       spyOn(service, 'getToken').and.returnValue('invalid-token-format');
 

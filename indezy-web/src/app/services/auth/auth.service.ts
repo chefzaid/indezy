@@ -213,7 +213,8 @@ export class AuthService {
 
     // Check if JWT token is expired (basic check)
     try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
+      // A token is base64url (RFC 7519): its '-' and '_' are base64's '+' and '/', which atob alone refuses.
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       const currentTime = Math.floor(Date.now() / 1000);
       return payload.exp > currentTime;
     } catch {
