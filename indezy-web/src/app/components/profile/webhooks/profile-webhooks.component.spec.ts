@@ -138,7 +138,7 @@ describe('ProfileWebhooksComponent', () => {
     expect(notifications.success).toHaveBeenCalledWith('profile.webhooks.pinged');
     service.ping.and.returnValue(failure(500));
     component.ping(component.list[0]);
-    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.pingError');
     service.ping.and.returnValue(failure(429));
     component.ping(component.list[0]);
     expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.tooManyTests');
@@ -148,6 +148,7 @@ describe('ProfileWebhooksComponent', () => {
     expect(service.update).toHaveBeenCalledWith(1, { url: 'https://hooks.example.com/1', events: ['INVOICE_PAID'], active: false });
     expect(component.list[0].active).toBeFalse();
     service.update.and.returnValue(failure(500));
+    notifications.error.calls.reset();
     component.setActive(component.list[0], true);
     expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.saveError');
 
@@ -171,7 +172,7 @@ describe('ProfileWebhooksComponent', () => {
     expect(component.list.map(item => item.id)).toEqual([2]);
     service.delete.and.returnValue(failure(500));
     component.remove(component.list[0]);
-    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.deleteError');
   });
 
   it('says when the webhooks cannot be loaded, and when there are five', () => {

@@ -1702,6 +1702,8 @@
       "add": "Ajouter le webhook",
       "refused": "Cette adresse a été refusée : elle doit être en HTTPS, sur un hôte public, sans nom d'utilisateur ni mot de passe.",
       "saveError": "Le webhook n'a pas pu être enregistré. Veuillez réessayer.",
+      "pingError": "Le test n'a pas pu être envoyé. Veuillez réessayer.",
+      "deleteError": "Le webhook n'a pas pu être supprimé. Veuillez réessayer.",
       "loadError": "Les webhooks n'ont pas pu être chargés.",
       "full": "Un espace a {{max}} webhooks au plus.",
       "events": {

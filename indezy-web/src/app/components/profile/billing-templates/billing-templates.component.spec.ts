@@ -143,9 +143,11 @@ describe('BillingTemplatesComponent', () => {
     component.starterExample('INVOICE');
     billing.starterTemplate.and.returnValue(throwError(() => new Error('down')));
     component.starter('INVOICE');
-    expect(notifications.error).toHaveBeenCalledWith('billingTemplates.previewError');
+    // Each failure says so: counted, as the three say the same.
+    const previewErrors = () => notifications.error.calls.allArgs().filter(args => args[0] === 'billingTemplates.previewError').length;
+    expect(previewErrors()).toBe(2);
     billing.templatePreview.and.returnValue(throwError(() => new Error('down')));
     component.preview('INVOICE');
-    expect(notifications.error).toHaveBeenCalledWith('billingTemplates.previewError');
+    expect(previewErrors()).toBe(3);
   });
 });

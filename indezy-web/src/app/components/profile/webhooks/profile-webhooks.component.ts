@@ -132,7 +132,7 @@ export class ProfileWebhooksComponent implements OnInit {
     ).subscribe({
       next: () => this.notifications.success('profile.webhooks.pinged'),
       error: (error: HttpErrorResponse) => this.notifications.error(error.status === 429 ? 'profile.webhooks.tooManyTests' :
-        'profile.webhooks.saveError')
+        'profile.webhooks.pingError')
     });
   }
 
@@ -160,7 +160,7 @@ export class ProfileWebhooksComponent implements OnInit {
           this.deliveries.delete(webhook.id);
           this.notifications.success('profile.webhooks.deleted');
         },
-        error: () => this.notifications.error('profile.webhooks.saveError')
+        error: () => this.notifications.error('profile.webhooks.deleteError')
       });
     });
   }

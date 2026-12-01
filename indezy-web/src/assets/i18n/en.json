@@ -1702,6 +1702,8 @@
       "add": "Add the webhook",
       "refused": "This address was refused: it must be HTTPS, on a public host, without a user name or password.",
       "saveError": "The webhook could not be saved. Please try again.",
+      "pingError": "The test could not be sent. Please try again.",
+      "deleteError": "The webhook could not be deleted. Please try again.",
       "loadError": "The webhooks could not be loaded.",
       "full": "A workspace has {{max}} webhooks at most.",
       "events": {
