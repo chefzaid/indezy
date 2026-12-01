@@ -56,7 +56,9 @@ export interface ClientEmailDialogData {
             <mat-option [value]="null">{{ 'emails.noRecipient' | translate }}</mat-option>
           </mat-select>
         </mat-form-field>
-        @if (loaded && !contacts.length) {
+        @if (contactsFailed) {
+          <p class="hint" role="status" data-client-email-contacts-failed>{{ 'emails.clientContactsFailed' | translate }}</p>
+        } @else if (loaded && !contacts.length) {
           <p class="hint" role="status" data-client-email-no-contact>{{ 'emails.noClientContact' | translate }}</p>
         }
         <mat-form-field appearance="outline">
@@ -104,13 +106,18 @@ export class ClientEmailDialogComponent implements OnInit {
   contacts: ContactDto[] = [];
   status: ContactEmailStatus | null = null;
   loaded = false;
+  /** The client's contacts could not be read: said so, rather than that it has none. */
+  contactsFailed = false;
   sending = false;
   private profile: UserProfile | null = null;
 
   ngOnInit(): void {
     this.write();
     forkJoin({
-      contacts: this.contactService.getByClientId(this.data.clientId).pipe(catchError(() => of([] as ContactDto[]))),
+      contacts: this.contactService.getByClientId(this.data.clientId, true).pipe(catchError(() => {
+        this.contactsFailed = true;
+        return of([] as ContactDto[]);
+      })),
       status: this.contactService.emailStatus().pipe(catchError(() => of(null))),
       profile: this.users.getUserProfile().pipe(map((profile): UserProfile | null => profile), catchError(() => of(null)))
     }).subscribe(({ contacts, status, profile }) => {

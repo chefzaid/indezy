@@ -3063,6 +3063,7 @@
     "recipient": "À",
     "noRecipient": "Aucun contact",
     "noClientContact": "Aucun contact avec une adresse e-mail chez ce client : ajoutez-en un dans Contacts, ou copiez l'e-mail.",
+    "clientContactsFailed": "Les contacts du client n'ont pas pu être lus : copiez l'e-mail ou ouvrez-le dans votre messagerie, ou fermez cette fenêtre et réessayez.",
     "draft": "Ce message",
     "askedNotToBeContacted": "a demandé à ne pas être contacté",
     "doNotContactWarning": "{{name}} a demandé à ne pas être contacté : écrivez-lui seulement pour lui répondre.",

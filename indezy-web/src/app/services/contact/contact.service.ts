@@ -39,8 +39,9 @@ export class ContactService {
     return this.http.get<ContactDto[]>(`${this.API_URL}/by-freelance/${freelanceId}`);
   }
 
-  getByClientId(clientId: number): Observable<ContactDto[]> {
-    return this.http.get<ContactDto[]>(`${this.API_URL}/by-client/${clientId}`);
+  /** A client's contacts; silent where the caller says itself that they could not be read. */
+  getByClientId(clientId: number, silent = false): Observable<ContactDto[]> {
+    return this.http.get<ContactDto[]>(`${this.API_URL}/by-client/${clientId}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   create(contact: ContactDto): Observable<ContactDto> {

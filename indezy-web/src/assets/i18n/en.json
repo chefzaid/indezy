@@ -3063,6 +3063,7 @@
     "recipient": "To",
     "noRecipient": "No contact",
     "noClientContact": "No contact with an email at this client: add one in Contacts, or copy the email.",
+    "clientContactsFailed": "The client's contacts could not be read: copy the email or open it in your mail app, or close this window and try again.",
     "draft": "This message",
     "askedNotToBeContacted": "asked not to be contacted",
     "doNotContactWarning": "{{name}} asked not to be contacted: write only to answer them.",

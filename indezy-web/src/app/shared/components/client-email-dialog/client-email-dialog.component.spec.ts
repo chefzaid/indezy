@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Observable, isObservable, of, throwError } from 'rxjs';
 
 import { ContactDto, ContactInteraction, Invoice } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
@@ -27,10 +27,10 @@ describe('ClientEmailDialogComponent', () => {
   let clipboard: jasmine.SpyObj<Clipboard>;
   let sent: jasmine.Spy;
 
-  function create(data: Invoice = invoice, found: ContactDto[] = [lea, { id: 12, firstName: 'Sans', email: null } as ContactDto], available = true,
+  function create(data: Invoice = invoice, found: ContactDto[] | Observable<ContactDto[]> = [lea, { id: 12, firstName: 'Sans', email: null } as ContactDto], available = true,
                   prefer?: RegExp) {
     contacts = jasmine.createSpyObj('ContactService', ['getByClientId', 'emailStatus', 'sendEmail']);
-    contacts.getByClientId.and.returnValue(of(found));
+    contacts.getByClientId.and.returnValue(isObservable(found) ? found : of(found));
     contacts.emailStatus.and.returnValue(of({ available, sentToday: 0, dailyMax: 50 }));
     const users = jasmine.createSpyObj('UserManagementService', ['getUserProfile']);
     users.getUserProfile.and.returnValue(of({ firstName: 'Ada', lastName: 'Lovelace' } as UserProfile));
@@ -86,6 +86,17 @@ describe('ClientEmailDialogComponent', () => {
     const compta = { id: 14, firstName: 'Service', lastName: 'Comptabilité', email: 'compta@acme.fr' } as ContactDto;
     const fixture = create(invoice, [lea, compta], true, /compta/i);
     expect(fixture.componentInstance.form.getRawValue().recipient).toBe(14);
+  });
+
+  it('says when the client\'s contacts could not be read, rather than that it has none, still letting the email be copied', () => {
+    const fixture = create(invoice, throwError(() => new HttpErrorResponse({ status: 500 })));
+    const element = fixture.nativeElement as HTMLElement;
+    // Read silently: the window says it, not a notice besides.
+    expect(contacts.getByClientId).toHaveBeenCalledWith(invoice.clientId, true);
+    expect(element.querySelector('[data-client-email-contacts-failed]')).not.toBeNull();
+    expect(element.querySelector('[data-client-email-no-contact]')).toBeNull();
+    expect(element.querySelector('[data-client-email-copy]')).not.toBeNull();
+    expect(fixture.componentInstance.canSend).toBeFalse();
   });
 
   it('says when the client has no contact to write to, and sends nothing without a recipient or with email off', () => {
