@@ -17,6 +17,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { InterviewStepDto, STEP_STATUS_COLORS, StepChecklistItem, StepStatus } from '../../../models';
 import { toIsoDate } from '../../../shared/locale/app-locale';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
+import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
 export interface InterviewStepDialogData {
   projectId: number;
@@ -65,6 +66,7 @@ export const CHECKLIST_LABEL_MAX = 200;
   styleUrls: ['./interview-step-dialog.component.scss']
 })
 export class InterviewStepDialogComponent {
+  readonly freeTextMax = FREE_TEXT_MAX;
   readonly statusOptions = Object.values(StepStatus);
   readonly statusColors = STEP_STATUS_COLORS;
   readonly titleSuggestionKeys = STEP_TITLE_SUGGESTION_KEYS;

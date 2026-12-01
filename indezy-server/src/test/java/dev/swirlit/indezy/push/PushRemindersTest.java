@@ -22,7 +22,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -189,10 +188,25 @@ class PushRemindersTest {
     @Test
     void doesNothingWithoutTheVapidKeys() {
         when(push.available()).thenReturn(false);
+        reminders.setSavedSearches(mock(dev.swirlit.indezy.service.SavedOfferSearchService.class));
         reminders.interviewsSoon();
         reminders.followUpsDue();
+        reminders.newOffersFound();
         verify(steps, never()).findRemindersDue(any(), any(), any());
         verify(subscriptions, never()).findUserIds();
-        assertThat(Map.of()).isEmpty();
+    }
+
+    @Test
+    void looksForWhatToPushOnEachScheduleOnceTheKeysAreSet() {
+        when(push.available()).thenReturn(true);
+        reminders.setSavedSearches(mock(dev.swirlit.indezy.service.SavedOfferSearchService.class));
+        when(subscriptions.findUserIds()).thenReturn(List.of());
+        reminders.interviewsSoon();
+        verify(steps).findRemindersDue(eq(StepStatus.PLANNED), any(), any());
+        reminders.followUpsDue();
+        reminders.newOffersFound();
+        // Once for the follow-ups, once for the new offers: no browser to tell either time.
+        verify(subscriptions, org.mockito.Mockito.times(2)).findUserIds();
+        verify(push, never()).notify(any(), any(), anyMap(), anyString());
     }
 }

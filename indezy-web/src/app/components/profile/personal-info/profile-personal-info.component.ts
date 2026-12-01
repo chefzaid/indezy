@@ -17,6 +17,7 @@ import { ProfileSkillsEditorComponent } from '../skills-editor/profile-skills-ed
 import { CvImportData, ProfileCvImportDialogComponent } from '../cv-import/profile-cv-import-dialog.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PROFILE_LANGUAGES } from '../profile-languages';
+import { BIO_MAX } from '../../../shared/utils/text-limits';
 
 /**
  * "Personal information" tab of the profile page: avatar, basic/professional
@@ -44,6 +45,7 @@ import { PROFILE_LANGUAGES } from '../profile-languages';
     styleUrls: ['../profile.component.scss']
 })
 export class ProfilePersonalInfoComponent {
+  readonly bioMax = BIO_MAX;
   /** The parts of the offers' match score the profile weighs; the skills always count. */
   readonly matchParts = [
     { control: 'matchWeightSkills', label: 'skills', optional: false },

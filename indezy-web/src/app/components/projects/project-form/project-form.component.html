@@ -40,7 +40,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'projects.form.description' | translate }}</mat-label>
-                  <textarea aria-label="{{ 'projects.form.description' | translate }}" matInput formControlName="description" rows="3"
+                  <textarea aria-label="{{ 'projects.form.description' | translate }}" matInput formControlName="description" rows="3" [maxlength]="freeTextMax"
                   [placeholder]="'projects.form.descriptionPlaceholder' | translate"></textarea>
                 </mat-form-field>
               </div>
@@ -226,7 +226,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'projects.form.advantages' | translate }}</mat-label>
-                  <textarea aria-label="{{ 'projects.form.advantages' | translate }}" matInput formControlName="advantages" rows="2"
+                  <textarea aria-label="{{ 'projects.form.advantages' | translate }}" matInput formControlName="advantages" rows="2" [maxlength]="freeTextMax"
                   [placeholder]="'projects.form.advantagesPlaceholder' | translate"></textarea>
                 </mat-form-field>
               </div>
@@ -302,7 +302,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'common.notes' | translate }}</mat-label>
-                  <textarea aria-label="{{ 'common.notes' | translate }}" matInput formControlName="notes" rows="4"
+                  <textarea aria-label="{{ 'common.notes' | translate }}" matInput formControlName="notes" rows="4" [maxlength]="freeTextMax"
                   [placeholder]="'projects.form.notesPlaceholder' | translate"></textarea>
                 </mat-form-field>
               </div>

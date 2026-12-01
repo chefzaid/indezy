@@ -95,7 +95,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="grow-1">
                   <mat-label>{{ 'clients.form.blacklistReason' | translate }}</mat-label>
-                  <textarea matInput formControlName="blacklistReason" rows="2"
+                  <textarea matInput formControlName="blacklistReason" rows="2" [maxlength]="freeTextMax"
                     [attr.aria-label]="'clients.form.blacklistReason' | translate"
                     [placeholder]="'clients.form.blacklistReasonPlaceholder' | translate"></textarea>
                 </mat-form-field>
@@ -104,7 +104,7 @@
             <div class="form-row">
               <mat-form-field appearance="outline" class="grow-1">
                 <mat-label>{{ 'common.notes' | translate }}</mat-label>
-                <textarea matInput formControlName="notes" rows="4"
+                <textarea matInput formControlName="notes" rows="4" [maxlength]="freeTextMax"
                   [attr.aria-label]="'common.notes' | translate"
                   [placeholder]="'clients.form.notesPlaceholder' | translate"></textarea>
               </mat-form-field>

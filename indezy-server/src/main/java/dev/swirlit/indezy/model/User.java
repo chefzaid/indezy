@@ -29,6 +29,9 @@ public class User extends BaseEntity {
 
     public static final int PUBLIC_PROFILE_SLUG_MAX = 40;
 
+    /** The longest bio: the profile's summary, which its dossier opens with and the AI may rewrite. */
+    public static final int BIO_MAX = 900;
+
     @NotBlank
     @Column(name = "first_name", nullable = false)
     private String firstName;

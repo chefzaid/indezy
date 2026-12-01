@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -27,6 +28,7 @@ public class InterviewStepDto {
     @NotNull(message = "Step status is required")
     private StepStatus status;
 
+    @Size(max = FreeText.MAX)
     private String notes;
 
     /** The preparation checklist; a step saved without one has none. */

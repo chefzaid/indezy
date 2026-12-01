@@ -41,7 +41,7 @@ public class DossierAiService {
 
     /** At most this many of the latest missions are rewritten; older ones stay as they are. */
     static final int MISSIONS_MAX = 15;
-    static final int SUMMARY_MAX = 900;
+    static final int SUMMARY_MAX = dev.swirlit.indezy.model.User.BIO_MAX;
     private static final int DESCRIPTION_MAX = 6_000;
     private static final long MAX_TOKENS = 8_000;
     private static final String SYSTEM = """

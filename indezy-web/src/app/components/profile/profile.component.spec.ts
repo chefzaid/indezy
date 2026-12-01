@@ -4,6 +4,7 @@ import { ProfileComponent } from './profile.component';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { profileTestBed, profile } from './profile-test-bed.spec';
+import { BIO_MAX } from '../../shared/utils/text-limits';
 
 describe('ProfileComponent', () => {
   const bed = profileTestBed();
@@ -187,6 +188,15 @@ describe('ProfileComponent', () => {
       component.onUpdateProfile();
 
       expect(bed.notifications.successWithAction).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a bio as long as the AI rewrite writes it savable, not a longer one', () => {
+      const component = bed.create().componentInstance;
+      // The rewrite of the CV writes its summary, up to BIO_MAX, as the bio.
+      component.profileForm.patchValue({ bio: 'b'.repeat(BIO_MAX) });
+      expect(component.profileForm.get('bio')!.valid).toBeTrue();
+      component.profileForm.patchValue({ bio: 'b'.repeat(BIO_MAX + 1) });
+      expect(component.profileForm.get('bio')!.hasError('maxlength')).toBeTrue();
     });
 
     it('does not save an invalid profile', () => {

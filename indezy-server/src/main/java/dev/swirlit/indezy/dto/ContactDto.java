@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.model.enums.ContactLegalBasis;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -33,6 +34,7 @@ public class ContactDto {
 
     @Size(max = 255)
     private String phone;
+    @Size(max = FreeText.MAX)
     private String notes;
     /** Why the freelancer keeps the contact's data; omitted, legitimate interest (or unchanged). */
     private ContactLegalBasis legalBasis;

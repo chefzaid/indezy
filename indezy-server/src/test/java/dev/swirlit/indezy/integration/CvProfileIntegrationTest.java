@@ -32,6 +32,15 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void keepsABioAsLongAsTheSummaryItsDossierOpensWith() {
+        int max = dev.swirlit.indezy.model.User.BIO_MAX;
+        assertThat(call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail,
+            "bio", "b".repeat(max)), Map.class).getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.OK);
+        assertThat(call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail,
+            "bio", "b".repeat(max + 1)), Map.class).getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void keepsNamedProfilesDrawnFromTheProfilesFacts() throws IOException {
         call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "position", "Développeuse",

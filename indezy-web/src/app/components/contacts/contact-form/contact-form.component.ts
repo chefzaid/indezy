@@ -22,6 +22,7 @@ import { fieldError } from '../../../shared/utils/form-errors';
 import { trimmedEmail } from '../../../shared/utils/trimmed-email';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
+import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
 @Component({
     selector: 'app-contact-form',
@@ -43,6 +44,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
     styleUrls: ['./contact-form.component.scss']
 })
 export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
+  readonly freeTextMax = FREE_TEXT_MAX;
   /** Set once saved: the page is then left without asking. */
   private saved = false;
 

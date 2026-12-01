@@ -91,6 +91,15 @@ class GeoLocatorTest {
     }
 
     @Test
+    void answersAPlaceAnotherRequestCachedMeanwhile() {
+        // Two offers of the same city looked up at once: the second to save meets the first one's row.
+        when(places.save(any(GeoPlace.class))).thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate key"));
+
+        assertThat(locator(true).locate("Courbevoie", "92400")).contains(new GeoLocator.Place("Courbevoie", "92", "11", 48.8976, 2.2574));
+        assertThat(locator(true).locateAddress("10 rue de la Paix")).isPresent();
+    }
+
+    @Test
     void looksUpTheNameAloneWhenThePostalCodeMatchesNoCommune() {
         answerWithPostalCode = "[]";
 

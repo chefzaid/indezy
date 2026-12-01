@@ -19,11 +19,10 @@ import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { SkillNames, skillKey } from '../../../shared/utils/skill-names';
 import { TrainingService } from '../../../services/training/training.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
+import { BIO_MAX } from '../../../shared/utils/text-limits';
 
 /** At most this many skills on a profile, as the skills editor keeps. */
 export const CV_IMPORT_SKILLS_MAX = 50;
-/** The presentation's length on the profile form. */
-const BIO_MAX = 500;
 
 /** What the dialog is opened with: the profile as the form holds it, and the languages the profile offers. */
 export interface CvImportData {

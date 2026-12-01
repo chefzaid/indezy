@@ -135,6 +135,31 @@ class NetworkMessageEmailIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void leavesAMutedConversationOutOfTheEmailOfTheOthers() throws Exception {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenReturn("49a3999c");
+        String aliceHandle = join(alice);
+        String bobHandle = join(bob);
+        Account carol = register("carol");
+        String carolHandle = join(carol);
+        call(bob, HttpMethod.PUT, "/network/members/" + aliceHandle + "/follow", null, Map.class);
+        call(bob, HttpMethod.PUT, "/network/members/" + carolHandle + "/follow", null, Map.class);
+        Object withAlice = call(alice, HttpMethod.POST, "/network/conversations", Map.of("handle", bobHandle), Map.class).getBody().get("id");
+        Object withCarol = call(carol, HttpMethod.POST, "/network/conversations", Map.of("handle", bobHandle), Map.class).getBody().get("id");
+        send(withAlice, "Bonjour Bob");
+        call(carol, HttpMethod.POST, "/network/conversations/" + withCarol + "/messages", Map.of("text", "Une offre ?"), Map.class);
+        call(carol, HttpMethod.POST, "/network/conversations/" + withCarol + "/messages", Map.of("text", "Relance"), Map.class);
+        call(bob, HttpMethod.PUT, "/network/conversations/" + withCarol + "/settings", Map.of("muted", true), Map.class);
+
+        emails.send(Instant.now().plus(Duration.ofHours(2)));
+        List<Email> sent = toBob();
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0).subject()).isEqualTo("1 unread message on Indezy");
+        assertThat(sent.get(0).text()).contains("alice Test · 1 message").doesNotContain("carol");
+    }
+
+    @Test
     void sendsNothingWithoutResendOrTheNetworkAndKnowsNoOverlongLink() throws Exception {
         Instant later = Instant.now().plus(Duration.ofDays(1));
         when(mailer.configured()).thenReturn(false);

@@ -228,7 +228,7 @@ missions or open the dashboard. Accounts older than the welcome steps never see 
 ## Freelancer Profile
 
 **Profile → Personal information** holds the identity opportunities use: name, contact details, address and city,
-company and title, presentation, website, LinkedIn and GitHub, photo, languages, skills, target daily rate (a positive
+company and title, presentation (900 characters at most, as long as the summary the AI's CV rewrite writes there), website, LinkedIn and GitHub, photo, languages, skills, target daily rate (a positive
 whole number of euros) and **Available from**. The city feeds offer distances and the match; the availability date the
 match; the target rate the match, suggested searches, the dashboard and new seasons' default target.
 **Days to bill per year** (1 to 366, optional) puts a **Billed days** card on the dashboard: the days of this year's

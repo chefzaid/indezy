@@ -44,6 +44,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { DossierButtonComponent } from './dossier-button/dossier-button.component';
 import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.component';
 import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
+import { BIO_MAX } from '../../shared/utils/text-limits';
 
 /** The tabs before **Network** (personal information to billing), the public page aside when it shows. */
 const PROFILE_TABS_BEFORE_NETWORK = 7;
@@ -246,7 +247,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       birthDate: [''],
       address: ['', Validators.maxLength(255)],
       city: ['', Validators.maxLength(255)],
-      bio: ['', [Validators.maxLength(500)]],
+      bio: ['', [Validators.maxLength(BIO_MAX)]],
       company: ['', Validators.maxLength(255)],
       position: ['', Validators.maxLength(255)],
       targetDailyRate: [null, [Validators.min(1), Validators.max(2147483647), Validators.pattern('^[0-9]+$')]],

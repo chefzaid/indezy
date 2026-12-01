@@ -14,6 +14,7 @@ import { TrainingService } from '../../../services/training/training.service';
 import { SkillNames } from '../../../shared/utils/skill-names';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { CV_IMPORT_SKILLS_MAX, CvImportData, ProfileCvImportDialogComponent } from './profile-cv-import-dialog.component';
+import { BIO_MAX } from '../../../shared/utils/text-limits';
 
 describe('ProfileCvImportDialogComponent', () => {
   let ai: jasmine.SpyObj<AiService>;
@@ -25,7 +26,7 @@ describe('ProfileCvImportDialogComponent', () => {
   let cvs: jasmine.SpyObj<ProfileCvService> & { changed: Subject<void> };
 
   const reading: AiProfileImport = {
-    firstName: 'Alice', lastName: 'Martin', phone: null, city: 'Lyon', position: 'Lead Java', company: null, bio: 'b'.repeat(600),
+    firstName: 'Alice', lastName: 'Martin', phone: null, city: 'Lyon', position: 'Lead Java', company: null, bio: 'b'.repeat(BIO_MAX + 100),
     website: null, linkedin: null, github: null, languages: ['Anglais', 'Klingon', 'Français'],
     skills: [{ name: 'Java', years: 10 }, { name: 'Kafka', years: 4 }, { name: 'Scrum', years: 0, level: 'ADVANCED' }]
   };
@@ -76,7 +77,7 @@ describe('ProfileCvImportDialogComponent', () => {
     // The same first name is left out; a different last name is offered, unticked.
     expect(component.rows.map(row => [row.field, row.chosen])).toEqual([['lastName', false], ['city', true], ['position', true], ['bio', true]]);
     expect(component.rows[0].current).toBe('Dupont');
-    expect(component.rows[3].found.length).toBe(500);
+    expect(component.rows[3].found.length).toBe(BIO_MAX);
     // Skills already listed and languages the profile does not offer are left out.
     expect(component.skills.map(skill => skill.name)).toEqual(['Kafka', 'Scrum']);
     expect(component.skillsHere).toEqual(['java']);
@@ -87,7 +88,7 @@ describe('ProfileCvImportDialogComponent', () => {
     component.rows[2].chosen = false;
     component.apply();
     expect(dialogRef.close).toHaveBeenCalledWith({
-      city: 'Lyon', bio: 'b'.repeat(500), skills: ['java', 'Kafka', 'Scrum'],
+      city: 'Lyon', bio: 'b'.repeat(BIO_MAX), skills: ['java', 'Kafka', 'Scrum'],
       skillDetails: { java: { level: 'EXPERT' }, Kafka: { years: 4 }, Scrum: { level: 'ADVANCED' } }, languages: ['Français', 'Anglais']
     });
   });
@@ -109,7 +110,7 @@ describe('ProfileCvImportDialogComponent', () => {
     expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({ skills: [...full, 'Kafka'] }));
 
 
-    component.show({ ...reading, bio: 'b'.repeat(600), skills: [] });
+    component.show({ ...reading, skills: [] });
     component.takeLanguages = false;
     component.rows[0].chosen = false;
     expect(component.anyChosen).toBeFalse();
@@ -240,7 +241,7 @@ describe('ProfileCvImportDialogComponent', () => {
   });
 
   it('keeps the CV read in the profile when asked, never LinkedIn\'s files', () => {
-    const component = create({ firstName: 'Alice', lastName: 'Martin', city: 'Lyon', position: 'Lead Java', bio: 'b'.repeat(500),
+    const component = create({ firstName: 'Alice', lastName: 'Martin', city: 'Lyon', position: 'Lead Java', bio: 'b'.repeat(BIO_MAX),
       skills: ['Java', 'Kafka', 'Scrum'], languages: ['Anglais', 'Français'] });
     ai.profileImport.and.returnValue(of(reading));
     pick(component);

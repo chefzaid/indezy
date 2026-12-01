@@ -49,7 +49,7 @@
 
     <mat-form-field appearance="outline" class="full-width">
       <mat-label>{{ 'steps.notesOptional' | translate }}</mat-label>
-      <textarea matInput formControlName="notes" rows="3"
+      <textarea matInput formControlName="notes" rows="3" [maxlength]="freeTextMax"
         [attr.aria-label]="'steps.notesOptional' | translate"
         [placeholder]="'steps.scheduleNotesPlaceholder' | translate"></textarea>
     </mat-form-field>

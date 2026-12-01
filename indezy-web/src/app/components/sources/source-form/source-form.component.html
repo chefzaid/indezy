@@ -72,7 +72,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'common.notes' | translate }}</mat-label>
-                  <textarea aria-label="{{ 'common.notes' | translate }}" matInput formControlName="notes" rows="4"
+                  <textarea aria-label="{{ 'common.notes' | translate }}" matInput formControlName="notes" rows="4" [maxlength]="freeTextMax"
                   [placeholder]="'sources.notesPlaceholder' | translate"></textarea>
                 </mat-form-field>
               </div>

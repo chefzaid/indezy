@@ -427,6 +427,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/utils/sign-up',
   'shared/utils/skill-match',
   'shared/utils/skill-names',
+  'shared/utils/text-limits',
   'shared/utils/trimmed-email',
   'shared/utils/trip-time',
   'shared/utils/word-diff',

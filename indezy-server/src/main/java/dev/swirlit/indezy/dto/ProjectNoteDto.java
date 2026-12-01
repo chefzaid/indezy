@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.FreeText;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -17,6 +19,7 @@ public class ProjectNoteDto {
     private Long projectId;
 
     @NotBlank
+    @Size(max = FreeText.MAX)
     private String content;
 
     private LocalDateTime createdAt;

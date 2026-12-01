@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.model.enums.SourceType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -36,6 +37,7 @@ public class SourceDto {
     @Max(value = 5, message = "Usefulness rating must be between 1 and 5")
     private Integer usefulnessRating;
 
+    @Size(max = FreeText.MAX)
     private String notes;
 
     // Related entities

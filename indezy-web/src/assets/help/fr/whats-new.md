@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Une présentation plus longue
+
+La présentation de **Profil → Informations personnelles** tient désormais 900 caractères, autant que le résumé qu'y écrit la réécriture du CV par l'IA : approuver une réécriture ne laisse plus le profil impossible à enregistrer tant que la présentation n'est pas raccourcie. Les notes, descriptions et entrées du journal gardent jusqu'à 20 000 caractères. Voir [Bien démarrer](/help/getting-started).
+
 ### Un lien qui n'a pas pu se charger
 
 Un profil public, un lien de réservation, un CV partagé, une demande de témoignage, une invitation au réseau, un compte rendu d'activité à valider, un dossier de documents ou un lien de désinscription dont la page n'a pas pu être lue, hors connexion ou sur une erreur du serveur, le dit désormais avec **Réessayer**, au lieu d'annoncer au visiteur que le lien n'est pas valide ou qu'il n'y a pas de profil ici. Voir [Bien démarrer](/help/getting-started).

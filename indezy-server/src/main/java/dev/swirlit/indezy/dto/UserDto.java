@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.util.WholeNumberDeserializer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -47,6 +48,7 @@ public class UserDto {
     @Size(max = 255)
     private String city;
     private String avatar;
+    @Size(max = User.BIO_MAX)
     private String bio;
     @Size(max = 255)
     private String company;

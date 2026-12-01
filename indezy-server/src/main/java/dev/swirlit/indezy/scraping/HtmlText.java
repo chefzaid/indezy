@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 public final class HtmlText {
 
     /** Longest description kept, in characters. */
-    public static final int MAX_LENGTH = 20_000;
+    public static final int MAX_LENGTH = dev.swirlit.indezy.model.FreeText.MAX;
 
     private static final String BREAK = " ";
     private static final Pattern SPACES = Pattern.compile("[ \\t\\x0B\\f\\u00A0]+");

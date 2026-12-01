@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### A longer presentation
+
+The presentation on **Profile → Personal information** now holds 900 characters, as much as the summary the AI's CV rewrite writes there: approving a rewrite no longer leaves the profile impossible to save until the presentation is shortened. Notes, descriptions and journal entries keep up to 20,000 characters. See [Getting started](/help/getting-started).
+
 ### A link that could not load
 
 A public profile, a booking link, a shared CV, a testimonial request, a network invitation, an activity report to validate, a documents pack or an unsubscribe link whose page could not be read, offline or on a server error, now says so with **Retry**, instead of telling the visitor the link is invalid or there is no profile here. See [Getting started](/help/getting-started).

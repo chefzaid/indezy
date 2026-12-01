@@ -8,6 +8,7 @@ import { ClientService } from '../../../services/client/client.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ContactFormComponent } from './contact-form.component';
+import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
 describe('ContactFormComponent', () => {
   let contacts: jasmine.SpyObj<ContactService>;
@@ -109,6 +110,20 @@ describe('ContactFormComponent', () => {
       expect(component.getFieldError('lastName')).toBe('errors.fieldRequired');
       expect(component.getFieldError('email')).toBe('errors.invalidEmail');
       expect(component.getFieldError('phone')).toBe('');
+    });
+
+    it('keeps the notes to the length the server keeps', () => {
+      const fixture = create();
+      const component = fixture.componentInstance;
+      fill(component, { notes: 'n'.repeat(FREE_TEXT_MAX + 1) });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('textarea[formControlName="notes"]')?.getAttribute('maxlength'))
+        .toBe(String(FREE_TEXT_MAX));
+
+      component.onSubmit();
+
+      expect(contacts.create).not.toHaveBeenCalled();
+      expect(component.contactForm.get('notes')!.hasError('maxlength')).toBeTrue();
     });
 
     it('does not save twice while a save is in progress', () => {

@@ -207,6 +207,28 @@ class ProjectIntegrationTest {
     }
 
     @Test
+    void createProject_ShouldKeepItsFreeTextsToTheirLimit() throws Exception {
+        ProjectDto kept = createValidProjectDto();
+        kept.setDescription("d".repeat(dev.swirlit.indezy.model.FreeText.MAX));
+        mockMvc.perform(post("/projects")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(kept)))
+            .andExpect(status().isCreated());
+        ProjectDto projectDto = createValidProjectDto();
+        projectDto.setDescription("d".repeat(dev.swirlit.indezy.model.FreeText.MAX + 1));
+        projectDto.setAdvantages("a".repeat(dev.swirlit.indezy.model.FreeText.MAX + 1));
+        projectDto.setNotes("n".repeat(dev.swirlit.indezy.model.FreeText.MAX + 1));
+
+        mockMvc.perform(post("/projects")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(projectDto)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.validationErrors.description").exists())
+            .andExpect(jsonPath("$.validationErrors.advantages").exists())
+            .andExpect(jsonPath("$.validationErrors.notes").exists());
+    }
+
+    @Test
     void createProject_ShouldRefuseTooManyOrOverlongDocuments() throws Exception {
         for (List<String> documents : List.of(java.util.Collections.nCopies(51, "contrat.pdf"), List.of("x".repeat(256)))) {
             ProjectDto projectDto = createValidProjectDto();

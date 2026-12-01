@@ -20,6 +20,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { fieldError } from '../../../shared/utils/form-errors';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
+import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
 @Component({
     selector: 'app-source-form',
@@ -40,6 +41,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
     styleUrls: ['./source-form.component.scss']
 })
 export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
+  readonly freeTextMax = FREE_TEXT_MAX;
   /** Set once saved: the page is then left without asking. */
   private saved = false;
 

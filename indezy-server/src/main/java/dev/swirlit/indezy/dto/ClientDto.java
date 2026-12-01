@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.model.enums.ActivityReportLayout;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import jakarta.validation.constraints.Max;
@@ -37,6 +38,7 @@ public class ClientDto {
     @NotNull(message = "Final client status is required")
     private Boolean isFinal;
 
+    @Size(max = FreeText.MAX)
     private String notes;
 
     @Min(value = 1, message = "Rating must be between 1 and 5")
@@ -45,6 +47,7 @@ public class ClientDto {
 
     private Boolean isBlacklisted;
 
+    @Size(max = FreeText.MAX)
     private String blacklistReason;
 
     // Billing: what the client's invoices state of it

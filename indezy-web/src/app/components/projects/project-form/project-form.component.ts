@@ -34,6 +34,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { AiRateSuggestionComponent } from './ai-rate-suggestion/ai-rate-suggestion.component';
 import { AiPostingDialogComponent, AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
+import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -66,6 +67,7 @@ export const MONTHS_MAX = 120;
     styleUrls: ['./project-form.component.scss']
 })
 export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
+  readonly freeTextMax = FREE_TEXT_MAX;
   /** Set once saved: the page is then left without asking. */
   private saved = false;
 

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.LostReason;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
@@ -36,6 +37,7 @@ public class ProjectDto {
     private String role;
 
     private ProjectStatus status;
+    @Size(max = FreeText.MAX)
     private String description;
     @Size(max = Project.TECH_STACK_MAX)
     private String techStack;
@@ -62,6 +64,7 @@ public class ProjectDto {
     @Min(0)
     @Max(31)
     private Integer onsiteDaysPerMonth;
+    @Size(max = FreeText.MAX)
     private String advantages;
     private LocalDate startDate;
     @Min(0)
@@ -91,6 +94,7 @@ public class ProjectDto {
     @Max(value = 5, message = "Personal rating must be between 1 and 5")
     private Integer personalRating;
 
+    @Size(max = FreeText.MAX)
     private String notes;
 
     private RefusedBy refusedBy;

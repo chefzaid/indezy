@@ -156,9 +156,9 @@ describe('ProfilePersonalInfoComponent', () => {
   it('counts the characters of the bio', () => {
     create({}, { bio: 'Hello' });
 
-    expect(text()).toContain('5/500');
+    expect(text()).toContain('5/900');
     form.patchValue({ bio: null });
-    expect(text()).toContain('0/500');
+    expect(text()).toContain('0/900');
   });
 
   it('emits save when the form is submitted', () => {

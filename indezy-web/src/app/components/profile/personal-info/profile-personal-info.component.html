@@ -105,8 +105,8 @@
 
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>{{ 'profile.bio' | translate }}</mat-label>
-          <textarea aria-label="{{ 'profile.bio' | translate }}" matInput formControlName="bio" rows="3" maxlength="500"></textarea>
-          <mat-hint>{{ form.get('bio')?.value?.length || 0 }}/500</mat-hint>
+          <textarea aria-label="{{ 'profile.bio' | translate }}" matInput formControlName="bio" rows="3" [maxlength]="bioMax"></textarea>
+          <mat-hint>{{ form.get('bio')?.value?.length || 0 }}/{{ bioMax }}</mat-hint>
         </mat-form-field>
       </mat-card-content>
     </mat-card>

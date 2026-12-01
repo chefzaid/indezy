@@ -24,6 +24,7 @@ import { DictationService } from '../../../shared/services/dictation.service';
 import { CHANNEL_ICONS, SUMMARY_MAX } from '../../contacts/contact-interactions/contact-interactions.component';
 import { toIsoDate } from '../../../shared/locale/app-locale';
 import { NOTE_TEMPLATES } from '../project-detail/note-templates';
+import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
 /** A line of the journal: a note written on the opportunity, or an exchange about it with a contact. */
 export type JournalEntry = { kind: 'note'; at: string; note: ProjectNote } | { kind: 'exchange'; at: string; exchange: ContactInteraction };
@@ -42,6 +43,7 @@ export type JournalEntry = { kind: 'note'; at: string; note: ProjectNote } | { k
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProjectJournalComponent implements OnChanges, OnDestroy {
+  readonly freeTextMax = FREE_TEXT_MAX;
   @Input({ required: true }) project!: ProjectDto;
 
   private readonly projectService = inject(ProjectService);
