@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Un profil public qui n'a pas pu se charger
+
+Un profil public dont la page n'a pas pu être lue, hors connexion ou sur une erreur du serveur, le dit désormais avec **Réessayer**, au lieu d'annoncer au visiteur qu'il n'y a pas de profil ici. Voir [Bien démarrer](/help/getting-started).
+
 ### Quand une copie échoue
 
 Un bouton **Copier** que le navigateur refuse le dit désormais, pour sélectionner le texte et le copier à la main, au lieu de ne rien faire : les secrets des jetons d'API et des webhooks, les liens et adresses à partager, et les textes écrits par l'IA.

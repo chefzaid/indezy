@@ -3,10 +3,19 @@
 
   @if (isLoading) {
     <div class="state"><mat-spinner diameter="40" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (failed) {
+    <mat-card class="state-card">
+      <mat-card-content class="state" data-profile-failed>
+        <mat-icon class="state-icon" aria-hidden="true">error_outline</mat-icon>
+        <h1>{{ 'publicProfile.failedTitle' | translate }}</h1>
+        <p>{{ 'publicProfile.failedMessage' | translate }}</p>
+        <button mat-stroked-button type="button" (click)="load()">{{ 'common.retry' | translate }}</button>
+      </mat-card-content>
+    </mat-card>
   } @else if (notFound || !profile) {
     <mat-card class="state-card">
       <mat-card-content class="state" data-profile-not-found>
-        <mat-icon class="state-icon">person_off</mat-icon>
+        <mat-icon class="state-icon" aria-hidden="true">person_off</mat-icon>
         <h1>{{ 'publicProfile.notFoundTitle' | translate }}</h1>
         <p>{{ 'publicProfile.notFoundMessage' | translate }}</p>
       </mat-card-content>

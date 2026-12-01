@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Title } from '@angular/platform-browser';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
@@ -89,10 +90,26 @@ describe('PublicProfileComponent', () => {
   });
 
   it('says there is no profile at an unknown or hidden address', () => {
-    profiles.view.and.returnValue(throwError(() => new Error('404')));
+    profiles.view.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     create();
     expect(fixture.componentInstance.notFound).toBeTrue();
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-profile-not-found]')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-profile-failed]')).toBeNull();
     expect(fixture.componentInstance.fullName).toBe('');
+  });
+
+  it('says a profile that could not be read failed, not that there is none, and reads it again on Retry', () => {
+    profiles.view.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    create();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('[data-profile-failed]')?.textContent).toContain('publicProfile.failedTitle');
+    expect(page.querySelector('[data-profile-not-found]')).toBeNull();
+
+    profiles.view.and.returnValue(of(profile()));
+    page.querySelector<HTMLButtonElement>('[data-profile-failed] button')?.click();
+    fixture.detectChanges();
+    expect(profiles.view).toHaveBeenCalledTimes(2);
+    expect(page.querySelector('[data-profile-failed]')).toBeNull();
+    expect(text()).toContain('Alice Martin');
   });
 });

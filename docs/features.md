@@ -448,7 +448,8 @@ account export names it (not its content), and deleting the account removes it.
 name, title, city, presentation, skills with levels, languages, links, photo and availability, and the past positions and
 schools chosen for it. The email, phone,
 address and workspace records stay private. The address has 3 to 40 lower-case letters, digits and single dashes, one
-per account. A hidden profile and an unknown address both answer "No profile here".
+per account. A hidden profile and an unknown address both answer "No profile here"; a page that could not be read
+(offline, a server error) says so instead, with **Retry**.
 
 ### Testimonials
 

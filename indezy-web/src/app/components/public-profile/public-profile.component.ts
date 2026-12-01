@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +18,7 @@ import { PublicPageHeaderComponent } from '../../shared/components/public-page-h
 /** A freelancer's public profile, opened from its link without an account. */
 @Component({
   selector: 'app-public-profile',
-  imports: [CommonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
+  imports: [CommonModule, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
     PublicPageHeaderComponent],
   templateUrl: './public-profile.component.html',
   styleUrls: ['./public-profile.component.scss'],
@@ -35,18 +37,28 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
   years(education: Education): string {
     return [education.startYear, education.endYear].filter(year => !!year).join(' – ');
   }
+  /** No profile at this address: unknown, or hidden by the freelancer. */
   notFound = false;
+  /** The profile could not be read (offline, a server error): worth trying again. */
+  failed = false;
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
     const slug = this.route.snapshot.paramMap.get('slug') ?? '';
+    this.isLoading = true;
+    this.failed = false;
     this.profiles.view(slug).pipe(takeUntil(this.destroy$)).subscribe({
       next: profile => {
         this.profile = profile;
         this.isLoading = false;
         this.title.setTitle(`${this.fullName} – Indezy`);
       },
-      error: () => {
-        this.notFound = true;
+      error: (error: HttpErrorResponse) => {
+        this.notFound = error.status === 404;
+        this.failed = !this.notFound;
         this.isLoading = false;
       }
     });

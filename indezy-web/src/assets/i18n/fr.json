@@ -3256,6 +3256,8 @@
   "publicProfile": {
     "notFoundTitle": "Aucun profil ici",
     "notFoundMessage": "Cette adresse n'affiche aucun profil : il a peut-être été masqué ou changé.",
+    "failedTitle": "Ce profil n'a pas pu être chargé",
+    "failedMessage": "Vérifiez votre connexion, puis réessayez.",
     "photo": "Photo de {{name}}",
     "availableNow": "Disponible maintenant",
     "availableFrom": "Disponible à partir du {{date}}",

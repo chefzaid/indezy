@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### A public profile that could not load
+
+A public profile whose page could not be read, offline or on a server error, now says so with **Retry**, instead of telling the visitor there is no profile here. See [Getting started](/help/getting-started).
+
 ### When a copy fails
 
 A **Copy** button the browser refuses now says so, to select the text and copy it by hand, instead of doing nothing: the API token and webhook secrets, the links and addresses to share, and the texts the AI writes.
