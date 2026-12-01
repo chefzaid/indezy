@@ -353,6 +353,7 @@ The board uses generic columns: Contact => Tests & Entretiens => Offre => Abando
 - [x] Bulk actions on Kanban cards (archive, change status, assign source): a checkbox per card and a selection bar, through `PATCH /projects/bulk`
 - [x] Card aging indicators (highlight opportunities with no activity for X days)
 - [x] Drag-and-drop reordering within a column (manual priority)
+- [x] A quote template's preview before the workspace's first quote, filled with a sample one, was never tested (found 2026-12-01 reading `QuoteService`'s untested branches). `DocumentTemplateIntegrationTest` now previews a PDF form before the first quote: the sample's line shows, the file named as the PDF it is.
 - [x] Quick-add card directly from the Kanban board (minimal form, enrich later)
 - [x] Pinned/favorite opportunities (keep hot leads at the top, dedicated view)
 - [x] Lost/rejected reason tracking (rate too low, position filled, no response...) with stats

@@ -74,6 +74,13 @@ class DocumentTemplateIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(upload("INVOICE", "vide.pdf", dev.swirlit.indezy.pdf.PdfFormTemplateTest.form(List.of())).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
 
+        // Before the first quote, the preview fills the form with a sample one, named as the PDF it is.
+        ResponseEntity<byte[]> sample = call(alice, HttpMethod.GET, "/quotes/template-preview", null, byte[].class);
+        assertThat(sample.getHeaders().getContentDisposition().getFilename()).isEqualTo("apercu-modele-devis.pdf");
+        try (org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader.loadPDF(sample.getBody())) {
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(document)).contains("Prestation de conseil (exemple)");
+        }
+
         long quote = idOf(call(alice, HttpMethod.POST, "/quotes", Map.of("clientId", aliceClientId, "language", "FR",
             "lines", List.of(Map.of("description", "Cadrage", "quantity", 3, "unitPrice", 700, "vatRate", 20))), Map.class));
         ResponseEntity<byte[]> copy = call(alice, HttpMethod.GET, "/quotes/" + quote + "/docx", null, byte[].class);
