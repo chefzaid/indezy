@@ -109,7 +109,10 @@ network, its settings say they do not apply; while the network is off, they are 
 ## Authentication And Account Access
 
 Local accounts register and sign in with an email and a password of 8 characters to 72 bytes (an accented letter counts
-as 2, an emoji as 4), and can turn on TOTP two-factor authentication. **Forgot your password?** on the login page sends a
+as 2, an emoji as 4), and can turn on TOTP two-factor authentication. An address is one account whatever its case: kept
+in lower case, it signs in however it is typed (accounts registered with capitals before included, through Keycloak as
+well), and registering it again in another case is refused; names are 100 characters at most on the form (255 on the
+server), the address 255. **Forgot your password?** on the login page sends a
 link setting a new one (`POST /api/auth/password/forgot`, then `/api/auth/password/reset` from `/reset-password`): it works
 an hour and once, ends every session of the account and signs in, and asking for an unknown address answers the same.
 Where `indezy.auth.email-verification` is on (production), registering opens nothing: a link confirming the address is
@@ -318,7 +321,7 @@ kept, and the token travels after `#` and in the `X-Cv-Token` header, never in a
 logs. Whoever opens it, without an account, sees whose CV (initials only when anonymized), its headline and until when
 (`GET /api/public/cv-shares`), and downloads it as a PDF or a Word document (`GET /api/public/cv-shares/dossier`), drawn
 from the profile as it is then. Each opening and download is counted on the link, listed in the profile's **Share by
-link** dialog (`GET /api/users/cv-shares`), and **Revoke** (`PUT /api/users/cv-shares/{id}/revoke`) closes it for good;
+link** dialog (`GET /api/users/cv-shares`), and **Revoke** (`PUT /api/users/cv-shares/{id}/revoke`), once confirmed, closes it for good;
 an unknown, expired or revoked link answers 404. Deleting a profile deletes its links.
 
 **Check this CV** (`GET /api/users/cv-profiles/{id}/audit?layout=ANONYMOUS|NAMED`, no AI) checks the profile's dossier as
