@@ -1385,7 +1385,8 @@
       "methods": {
         "PASSWORD": "Mot de passe",
         "KEYCLOAK": "Connexion unique Swirl",
-        "REGISTRATION": "Création du compte"
+        "REGISTRATION": "Création du compte",
+        "EMAIL_LINK": "Lien reçu par e-mail"
       },
       "signedInOn": "connecté le {{date}}",
       "lastActive": "actif le {{date}}",

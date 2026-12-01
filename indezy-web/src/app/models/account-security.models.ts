@@ -1,5 +1,6 @@
 /** How a session was opened. */
-export type SignInMethod = 'PASSWORD' | 'KEYCLOAK' | 'REGISTRATION';
+/** How a session was opened; an emailed link is the email confirmation's or the password reset's. */
+export type SignInMethod = 'PASSWORD' | 'KEYCLOAK' | 'REGISTRATION' | 'EMAIL_LINK';
 
 export type AccountEventType = 'SIGNED_IN' | 'SIGN_IN_REFUSED' | 'SIGNED_OUT' | 'SESSION_REVOKED' | 'OTHER_SESSIONS_REVOKED' |
   'PASSWORD_CHANGED' | 'PASSWORD_RESET' | 'EMAIL_VERIFIED' | 'TWO_FACTOR_ENABLED' | 'TWO_FACTOR_DISABLED' | 'DATA_EXPORTED' | 'DATA_IMPORTED' | 'ACCOUNT_DISABLED' |

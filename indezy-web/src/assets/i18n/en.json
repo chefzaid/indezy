@@ -1385,7 +1385,8 @@
       "methods": {
         "PASSWORD": "Password",
         "KEYCLOAK": "Swirl single sign-on",
-        "REGISTRATION": "Account created"
+        "REGISTRATION": "Account created",
+        "EMAIL_LINK": "Emailed link"
       },
       "signedInOn": "signed in {{date}}",
       "lastActive": "last active {{date}}",

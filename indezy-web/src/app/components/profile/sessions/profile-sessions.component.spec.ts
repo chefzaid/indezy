@@ -17,7 +17,7 @@ describe('ProfileSessionsComponent', () => {
   const laptop: AccountSession = { id: 1, method: 'PASSWORD', device: 'Firefox on Windows', createdAt: '2026-10-20T08:00:00',
     lastSeenAt: '2026-10-27T09:00:00', expiresAt: '2026-10-28T08:00:00', current: true };
   const phone: AccountSession = { ...laptop, id: 2, method: 'KEYCLOAK', device: 'Chrome on Android', current: false, lastSeenAt: null };
-  const unknown: AccountSession = { ...laptop, id: 3, device: null, current: false };
+  const unknown: AccountSession = { ...laptop, id: 3, method: 'EMAIL_LINK', device: null, current: false };
   const event = (id: number, type: AccountEvent['type'], detail: string | null = null): AccountEvent =>
     ({ id, type, detail, device: 'Firefox on Windows', occurredAt: '2026-10-27T09:00:00' });
 
@@ -61,6 +61,8 @@ describe('ProfileSessionsComponent', () => {
     expect(text(fixture, '[data-session="2"]')).toContain('Swirl single sign-on');
     expect(element.querySelector('[data-session="2"] button')?.getAttribute('aria-label')).toBe('Sign out Chrome on Android');
     expect(text(fixture, '[data-session="3"]')).toContain('Unknown browser');
+    // Opened from the password reset's link: said in words.
+    expect(text(fixture, '[data-session="3"]')).toContain('Emailed link');
     expect(fixture.componentInstance.icon(phone)).toBe('smartphone');
     expect(fixture.componentInstance.icon(laptop)).toBe('computer');
   });
