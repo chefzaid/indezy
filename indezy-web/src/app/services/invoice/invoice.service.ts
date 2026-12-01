@@ -58,9 +58,9 @@ export class InvoiceService {
     return this.http.get<TaxDeadline[]>(`${this.API_URL}/tax-calendar`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
-  /** The months of activity reports with days worked, not rejected and not invoiced yet, latest first. */
-  invoiceableReports(): Observable<InvoiceableReport[]> {
-    return this.http.get<InvoiceableReport[]>(`${this.API_URL}/invoiceable-reports`);
+  /** The months of activity reports with days worked, not rejected and not invoiced yet, latest first; silent read again in the background. */
+  invoiceableReports(silent = false): Observable<InvoiceableReport[]> {
+    return this.http.get<InvoiceableReport[]>(`${this.API_URL}/invoiceable-reports`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   fromReport(projectId: number, year: number, month: number): Observable<Invoice> {

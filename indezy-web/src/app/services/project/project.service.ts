@@ -17,8 +17,9 @@ export class ProjectService {
     return this.http.get<ProjectDto>(`${this.API_URL}/${id}`);
   }
 
-  getByFreelanceId(freelanceId: number): Observable<ProjectDto[]> {
-    return this.http.get<ProjectDto[]>(`${this.API_URL}/by-freelance/${freelanceId}`);
+  /** The workspace's opportunities; silent where they only fill a picker. */
+  getByFreelanceId(freelanceId: number, silent = false): Observable<ProjectDto[]> {
+    return this.http.get<ProjectDto[]>(`${this.API_URL}/by-freelance/${freelanceId}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   /** Renames a skill tag across all of the freelance's projects; resolves with the number changed. */

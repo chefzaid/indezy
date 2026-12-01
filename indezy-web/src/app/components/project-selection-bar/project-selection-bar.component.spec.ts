@@ -53,7 +53,7 @@ describe('ProjectSelectionBarComponent', () => {
     const fixture = create();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('2 selected');
-    expect(sources.getByFreelanceId).toHaveBeenCalledWith(7);
+    expect(sources.getByFreelanceId).toHaveBeenCalledWith(7, true);
     expect(fixture.componentInstance.sources.map(source => source.name)).toEqual(['LinkedIn', 'Malt']);
   });
 

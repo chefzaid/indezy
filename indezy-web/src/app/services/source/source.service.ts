@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SourceDto, SourceType } from '../../models/source.models';
@@ -16,8 +17,9 @@ export class SourceService {
     return this.http.get<SourceDto>(`${this.API_URL}/${id}`);
   }
 
-  getByFreelanceId(freelanceId: number): Observable<SourceDto[]> {
-    return this.http.get<SourceDto[]>(`${this.API_URL}/by-freelance/${freelanceId}`);
+  /** The workspace's sources; silent where they only fill a picker. */
+  getByFreelanceId(freelanceId: number, silent = false): Observable<SourceDto[]> {
+    return this.http.get<SourceDto[]>(`${this.API_URL}/by-freelance/${freelanceId}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   create(source: SourceDto): Observable<SourceDto> {

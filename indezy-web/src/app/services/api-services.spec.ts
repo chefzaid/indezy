@@ -25,6 +25,8 @@ import { PurchaseOrderService } from './purchase-order/purchase-order.service';
 import { ComplianceService } from './compliance/compliance.service';
 import { WebhookService } from './webhook/webhook.service';
 import { BookingService } from './booking/booking.service';
+import { NetworkMeetupsService } from './network/network-meetups.service';
+import { WebPushService } from './push/web-push.service';
 import { ProjectStatus, StepStatus } from '../models';
 
 /** One HTTP wrapper call: what the service is asked, and the request it must send. */
@@ -307,5 +309,29 @@ describe('API services', () => {
   it("reads an opportunity's saved activity reports silently: the card leaves the list empty when it fails", () => {
     reports().getReports(42).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/projects/42/activity-reports')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  });
+  it('reads silently what only fills a side list or a picker, the page going on without it', () => {
+    const silent = (url: string) => http.expectOne(call => call.url === url).request.context.get(SILENT_HTTP_ERRORS);
+    TestBed.inject(InvoiceService).invoiceableReports(true).subscribe();
+    expect(silent(`${api}/invoices/invoiceable-reports`)).toBeTrue();
+    TestBed.inject(InvoiceService).invoiceableReports().subscribe();
+    expect(silent(`${api}/invoices/invoiceable-reports`)).toBeFalse();
+    TestBed.inject(BillingService).placeholders().subscribe();
+    expect(silent(`${api}/users/billing/templates/placeholders`)).toBeTrue();
+    TestBed.inject(NetworkMeetupsService).attendees(3).subscribe();
+    expect(silent(`${api}/network/events/3/attendees`)).toBeTrue();
+    TestBed.inject(WebPushService).events().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/events')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    const contacts = TestBed.inject(ContactService);
+    contacts.targetCvProfiles([1]).subscribe();
+    expect(silent(`${api}/contacts/emails/cv-profiles`)).toBeTrue();
+    contacts.campaigns().subscribe();
+    expect(silent(`${api}/contacts/emails/campaigns`)).toBeTrue();
+    contacts.scheduledEmails().subscribe();
+    expect(silent(`${api}/contacts/emails/scheduled`)).toBeTrue();
+    TestBed.inject(ProjectService).getByFreelanceId(7, true).subscribe();
+    expect(silent(`${api}/projects/by-freelance/7`)).toBeTrue();
+    TestBed.inject(SourceService).getByFreelanceId(7).subscribe();
+    expect(silent(`${api}/sources/by-freelance/7`)).toBeFalse();
   });
 });

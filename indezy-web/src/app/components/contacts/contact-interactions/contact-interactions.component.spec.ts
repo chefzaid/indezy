@@ -287,7 +287,7 @@ describe('ContactInteractionsComponent', () => {
     create(of({ ...history, interactions: [{ ...sent, projectId: 40, projectRole: 'Kafka engineer' }, received] }));
     contacts.updateInteraction.and.returnValue(of(sent));
 
-    expect(projects.getByFreelanceId).toHaveBeenCalledWith(7);
+    expect(projects.getByFreelanceId).toHaveBeenCalledWith(7, true);
     expect(component.projects.map(project => project.role)).toEqual(['Java developer', 'Kafka engineer']);
     const link = element().querySelector<HTMLAnchorElement>('.interaction-project')!;
     expect(link.getAttribute('href')).toBe('/projects/40');

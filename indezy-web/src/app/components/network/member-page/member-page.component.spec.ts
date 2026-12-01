@@ -221,7 +221,8 @@ describe('MemberPageComponent', () => {
     const fixture = create(of({ ...page, pinnedPostId: 2 }));
     const component = fixture.componentInstance;
     const element: HTMLElement = fixture.nativeElement;
-    expect(network.onePost).toHaveBeenCalledWith(2);
+    // Read silently: a post the visitor cannot read (a private community's) shows no error.
+    expect(network.onePost).toHaveBeenCalledWith(2, true);
     expect(element.querySelector('[data-pinned-post] [data-post-pinned]')).not.toBeNull();
     expect(element.querySelectorAll('[data-post]').length).toBe(2);
     expect(component.listedPosts.map(item => item.id)).toEqual([1]);

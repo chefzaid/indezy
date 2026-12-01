@@ -206,13 +206,13 @@ export class MemberPageComponent implements OnInit {
     }
   }
 
-  /** The pinned post, read as the viewer may read it (none when it cannot be). */
+  /** The pinned post, read as the viewer may read it (none when it cannot be, silently: a private community's, a deleted one). */
   private loadPinned(id: number | null): void {
     this.pinnedPost = null;
     if (id === null) {
       return;
     }
-    this.network.onePost(id).subscribe({
+    this.network.onePost(id, true).subscribe({
       next: post => {
         this.pinnedPost = post;
         this.changes.markForCheck();

@@ -89,7 +89,7 @@ export class ContactInteractionsComponent implements OnChanges {
     this.load();
     const freelanceId = this.authService.getUser()?.id;
     if (freelanceId && !this.projects.length) {
-      this.projectService.getByFreelanceId(freelanceId).subscribe({
+      this.projectService.getByFreelanceId(freelanceId, true).subscribe({
         next: projects => this.projects = projects.filter(project => !project.archivedAt)
           .sort((a, b) => a.role.localeCompare(b.role)),
         // The opportunity is optional: exchanges are recorded without one.

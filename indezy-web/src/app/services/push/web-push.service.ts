@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { SwPush } from '@angular/service-worker';
 import { Observable, firstValueFrom, map, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -30,7 +31,7 @@ export class WebPushService {
 
   /** The events pushed to the account, each on or off. */
   events(): Observable<Record<PushEvent, boolean>> {
-    return this.http.get<Record<PushEvent, boolean>>(`${this.API_URL}/events`);
+    return this.http.get<Record<PushEvent, boolean>>(`${this.API_URL}/events`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Turns events on or off, those not named left as they were. */

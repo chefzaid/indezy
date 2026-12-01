@@ -257,7 +257,7 @@ export class InvoicesComponent implements OnInit {
 
   /** A deleted draft of a report frees the month, so the count is read again; it stays as it was when it cannot be. */
   private loadInvoiceable(): void {
-    this.invoiceService.invoiceableReports().subscribe({ next: reports => this.toInvoice = reports, error: () => undefined });
+    this.invoiceService.invoiceableReports(true).subscribe({ next: reports => this.toInvoice = reports, error: () => undefined });
   }
 
   /** Shows the invoice as the server answered, first in the list when new; a refusal says why when the server does. */

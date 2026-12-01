@@ -71,8 +71,9 @@ export class BillingService {
     return this.http.get<DocumentTemplate[]>(`${this.API_URL}/templates`);
   }
 
+  /** The placeholders a Word template may hold, listed beside it; none shown when they cannot be read. */
   placeholders(): Observable<string[]> {
-    return this.http.get<string[]>(`${this.API_URL}/templates/placeholders`);
+    return this.http.get<string[]>(`${this.API_URL}/templates/placeholders`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Sets the Word template of the invoices or of the quotes (a .docx of 5 MB at most, without macros). */

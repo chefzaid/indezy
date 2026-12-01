@@ -87,7 +87,8 @@ export class ContactService {
 
   /** The CV profile an email to each contact would carry, closest to what their company asks for; 100 contacts at most. */
   targetCvProfiles(contactIds: number[]): Observable<TargetCvProfile[]> {
-    return this.http.get<TargetCvProfile[]>(`${this.API_URL}/emails/cv-profiles`, { params: { contactIds: contactIds.map(String) } });
+    return this.http.get<TargetCvProfile[]>(`${this.API_URL}/emails/cv-profiles`, { params: { contactIds: contactIds.map(String) },
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Starts a prospection campaign, named after its emails' subject. */
@@ -97,7 +98,7 @@ export class ContactService {
 
   /** The latest campaigns and what came of them, the newest first. */
   campaigns(): Observable<ProspectionCampaign[]> {
-    return this.http.get<ProspectionCampaign[]>(`${this.API_URL}/emails/campaigns`);
+    return this.http.get<ProspectionCampaign[]>(`${this.API_URL}/emails/campaigns`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Plans emails to go later, spread over working days; the times they go. */
@@ -111,8 +112,9 @@ export class ContactService {
     return this.http.post<ScheduledEmail[]>(`${this.API_URL}/emails/reminders`, { campaignId, emails, language });
   }
 
+  /** The emails planned to go later, listed under the availability emails; none shown when they cannot be read. */
   scheduledEmails(): Observable<ScheduledEmail[]> {
-    return this.http.get<ScheduledEmail[]>(`${this.API_URL}/emails/scheduled`);
+    return this.http.get<ScheduledEmail[]>(`${this.API_URL}/emails/scheduled`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   cancelScheduledEmail(id: number): Observable<void> {

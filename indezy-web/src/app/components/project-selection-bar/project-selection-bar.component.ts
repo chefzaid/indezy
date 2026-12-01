@@ -60,7 +60,7 @@ export class ProjectSelectionBarComponent implements OnInit {
   ngOnInit(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (freelanceId) {
-      this.sourceService.getByFreelanceId(freelanceId).subscribe({
+      this.sourceService.getByFreelanceId(freelanceId, true).subscribe({
         next: sources => this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name)),
         error: () => this.sources = []
       });
