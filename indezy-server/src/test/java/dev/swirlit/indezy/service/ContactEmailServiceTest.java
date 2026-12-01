@@ -7,8 +7,11 @@ import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.ContactEmailComposer;
 import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
@@ -20,6 +23,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -132,5 +137,64 @@ class ContactEmailServiceTest {
     void answersThatAnUnknownObjectionLinkLeadsNowhere() {
         when(interactions.findByObjectionToken("unknown")).thenReturn(Optional.empty());
         assertThat(service().object("unknown")).isFalse();
+    }
+
+    @Test
+    void tellsTheEsnWhoseMissionEndsSoonestFirstLeavingOutTheFinalClientsTheBlacklistedAndTheUnreachable() {
+        Client conseil = company(10L, "Conseil X", false, false);
+        Client talent = company(11L, "Talent Y", false, false);
+        Client bank = company(12L, "Banque Z", true, false);
+        Client banned = company(13L, "Bannie", false, true);
+        // Two missions won through Conseil X, ending in 20 and 60 days: the nearest counts.
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(won(conseil, LocalDate.of(2026, 12, 12), 650),
+            won(conseil, LocalDate.of(2027, 1, 21), 700)));
+        when(interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L)).thenReturn(List.of());
+        Contact paul = person(2L, "Paul", "paul@talent.example", talent);
+        Contact lea = person(3L, "Léa", "lea@conseil.example", conseil);
+        Contact anonymized = person(4L, "Anne", "anne@conseil.example", conseil);
+        anonymized.setAnonymizedAt(LocalDateTime.of(2026, 1, 1, 0, 0));
+        Contact noMail = person(5L, "Nina", " ", conseil);
+        Contact refused = person(6L, "Rémi", "remi@conseil.example", conseil);
+        refused.setDoNotContact(true);
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(paul, lea, anonymized, noMail, refused,
+            person(7L, "Bea", "bea@banque.example", bank), person(8L, "Bob", "bob@bannie.example", banned)));
+
+        List<ContactEmailService.Recipient> recipients = service().availabilityRecipients(1L);
+
+        assertThat(recipients).extracting(ContactEmailService.Recipient::firstName).containsExactly("Léa", "Paul");
+        assertThat(recipients.get(0).missionEndsOn()).isEqualTo(LocalDate.of(2026, 12, 12));
+        assertThat(recipients.get(0).ratePaid()).isEqualTo(700);
+        assertThat(recipients.get(0).related()).isTrue();
+        assertThat(recipients.get(1).missionEndsOn()).isNull();
+        assertThat(recipients.get(1).related()).isFalse();
+    }
+
+    private static Client company(long id, String name, boolean isFinal, boolean blacklisted) {
+        Client client = new Client();
+        client.setId(id);
+        client.setCompanyName(name);
+        client.setIsFinal(isFinal);
+        client.setIsBlacklisted(blacklisted);
+        return client;
+    }
+
+    private static Contact person(long id, String firstName, String email, Client company) {
+        Contact contact = new Contact();
+        contact.setId(id);
+        contact.setFirstName(firstName);
+        contact.setLastName("Martin");
+        contact.setEmail(email);
+        contact.setClient(company);
+        return contact;
+    }
+
+    private static Project won(Client esn, LocalDate endsOn, int rate) {
+        Project project = new Project();
+        project.setMiddleman(esn);
+        project.setStatus(ProjectStatus.WON);
+        project.setStartDate(endsOn.minusMonths(6));
+        project.setEndedOn(endsOn);
+        project.setDailyRate(rate);
+        return project;
     }
 }
