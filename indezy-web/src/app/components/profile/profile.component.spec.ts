@@ -190,6 +190,18 @@ describe('ProfileComponent', () => {
       expect(bed.notifications.successWithAction).toHaveBeenCalledTimes(2);
     });
 
+    it('shows the profile again as saved once the AI rewrite of the CV is approved', () => {
+      const component = bed.create().componentInstance;
+      const rewritten = { ...profile, position: 'Architecte Java', bio: 'b'.repeat(BIO_MAX) };
+      bed.users.getUserProfile.and.returnValue(of(rewritten));
+
+      component.cvRewritten();
+
+      expect(component.userProfile).toEqual(rewritten);
+      expect(component.profileForm.value.position).toBe('Architecte Java');
+      expect(component.profileForm.valid).toBeTrue();
+    });
+
     it('keeps a bio as long as the AI rewrite writes it savable, not a longer one', () => {
       const component = bed.create().componentInstance;
       // The rewrite of the CV writes its summary, up to BIO_MAX, as the bio.
