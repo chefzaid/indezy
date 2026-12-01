@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -9,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { PublicSavedSearchEmails } from '../../models/offer.models';
 import { OfferService } from '../../services/offer/offer.service';
 import { LogoComponent } from '../../shared/components/logo/logo.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 /**
  * The page a saved search email's unsubscribe link opens, without an account: the search it stops, and a button that
@@ -17,7 +19,7 @@ import { LogoComponent } from '../../shared/components/logo/logo.component';
  */
 @Component({
   selector: 'app-emails-unsubscribe',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, LogoComponent],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, LogoComponent, LoadFailedComponent],
   templateUrl: './emails-unsubscribe.component.html',
   styleUrls: ['./emails-unsubscribe.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -31,6 +33,8 @@ export class EmailsUnsubscribeComponent implements OnInit {
   view?: PublicSavedSearchEmails;
   loading = true;
   invalidLink = false;
+  /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
+  loadFailed = false;
   sending = false;
   failed = false;
   private token = '';
@@ -42,11 +46,18 @@ export class EmailsUnsubscribeComponent implements OnInit {
       this.invalidLink = true;
       return;
     }
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
     this.offers.publicSearchEmails(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: view => this.show(view),
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.loading = false;
-        this.invalidLink = true;
+        this.invalidLink = error.status === 404;
+        this.loadFailed = !this.invalidLink;
         this.changes.markForCheck();
       }
     });

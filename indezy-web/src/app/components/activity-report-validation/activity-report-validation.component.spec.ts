@@ -29,11 +29,11 @@ describe('ActivityReportValidationComponent', () => {
     };
   }
 
-  function create(fragment: string | null, loaded?: PublicActivityReport | Error): ComponentFixture<ActivityReportValidationComponent> {
+  function create(fragment: string | null, loaded?: PublicActivityReport | HttpErrorResponse): ComponentFixture<ActivityReportValidationComponent> {
     registerLocaleData(localeFr);
     service = jasmine.createSpyObj('ActivityReportService', ['getPublicReport', 'downloadPublicPdf', 'decide']);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
-    service.getPublicReport.and.returnValue(loaded instanceof Error ? throwError(() => loaded) : of(loaded ?? view()));
+    service.getPublicReport.and.returnValue(loaded instanceof HttpErrorResponse ? throwError(() => loaded) : of(loaded ?? view()));
     TestBed.configureTestingModule({
       imports: [ActivityReportValidationComponent, TranslateModule.forRoot()],
       providers: [
@@ -85,7 +85,18 @@ describe('ActivityReportValidationComponent', () => {
     expect(service.getPublicReport).not.toHaveBeenCalled();
 
     TestBed.resetTestingModule();
-    expect(text(create('expired', new Error('404')))).toContain('Ce lien de validation n\'est plus valable.');
+    expect(text(create('expired', new HttpErrorResponse({ status: 404 })))).toContain('Ce lien de validation n\'est plus valable.');
+  });
+
+  it('says a report that could not be read failed, not that the link no longer works, and reads it again on Retry', () => {
+    const fixture = create('link-token', new HttpErrorResponse({ status: 503 }));
+    expect(text(fixture)).toContain("Cette page n'a pas pu être chargée");
+    expect(text(fixture)).not.toContain('Ce lien de validation n\'est plus valable.');
+
+    service.getPublicReport.and.returnValue(of(view()));
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-report-failed] button')?.click();
+    expect(text(fixture)).not.toContain("Cette page n'a pas pu être chargée");
+    expect(service.getPublicReport).toHaveBeenCalledTimes(2);
   });
 
   it('asks for the validator name before approving, then shows the approval', () => {

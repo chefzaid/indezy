@@ -64,7 +64,7 @@ in the email. Requests go with their account and are part of the data export. An
 open without an account keep **Close**.
 A **Copy** button says the text was copied, or that the browser refused it, to select and copy it by hand. A page opened
 from a link without an account (a public profile, a booking link, a shared CV, a testimonial request, a network
-invitation) that could not be read, offline or on a server error, says so with **Retry**: only a link that leads nowhere
+invitation, an activity report to validate, a documents pack, a saved search's unsubscribe link) that could not be read, offline or on a server error, says so with **Retry**: only a link that leads nowhere
 says it is invalid.
 
 **Help** in the left menu (`/help`, open with or without an account) explains how Indezy works, area by area, for

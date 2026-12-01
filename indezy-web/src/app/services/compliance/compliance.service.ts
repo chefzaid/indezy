@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import {
   ComplianceDetails, ComplianceDocument, CompliancePack, CompliancePackRequest, CreatedCompliancePack, PublicCompliancePack
 } from '../../models';
@@ -58,8 +59,9 @@ export class ComplianceService {
     return this.http.post<CompliancePack>(`${this.API_URL}/compliance-packs/${id}/revoke`, null);
   }
 
+  /** The pack a link opens; the page tells a failure itself. */
   publicPack(token: string): Observable<PublicCompliancePack> {
-    return this.http.get<PublicCompliancePack>(`${this.API_URL}/public/compliance-packs`, { headers: linkHeaders(token) });
+    return this.http.get<PublicCompliancePack>(`${this.API_URL}/public/compliance-packs`, { headers: linkHeaders(token), context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   publicDocument(token: string, id: number): Observable<Blob> {

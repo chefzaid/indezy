@@ -71,4 +71,15 @@ describe('EmailsUnsubscribeComponent', () => {
     offers.publicSearchEmails.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     expect(text(unknown)).toContain('Ce lien n\'est plus valide');
   });
+
+  it('says a link that could not be read failed, not that it is no longer valid, and reads it again on Retry', () => {
+    const fixture = create('token');
+    offers.publicSearchEmails.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    expect(text(fixture)).toContain("Cette page n'a pas pu être chargée");
+    expect(text(fixture)).not.toContain('Ce lien n\'est plus valide');
+
+    offers.publicSearchEmails.and.returnValue(of({ searchName: 'Java à Lyon', frequency: 'DAILY', language: 'FR' }));
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-unsubscribe-failed] button')?.click();
+    expect(text(fixture)).toContain('Java à Lyon');
+  });
 });

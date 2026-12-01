@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import {
   ActivityReport,
   ActivityReportDecision,
@@ -55,8 +56,10 @@ export class ActivityReportService {
     return this.http.get(`${this.monthUrl(projectId, year, month)}/pdf`, { responseType: 'blob' });
   }
 
+  /** The report a validation link opens; the page tells a failure itself. */
   getPublicReport(token: string): Observable<PublicActivityReport> {
-    return this.http.get<PublicActivityReport>(`${this.API_URL}/public/activity-reports`, { headers: tokenHeaders(token) });
+    return this.http.get<PublicActivityReport>(`${this.API_URL}/public/activity-reports`,
+      { headers: tokenHeaders(token), context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   downloadPublicPdf(token: string): Observable<Blob> {

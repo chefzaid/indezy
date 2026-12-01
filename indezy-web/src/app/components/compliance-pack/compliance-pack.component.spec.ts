@@ -2,6 +2,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 
 import { PublicCompliancePack } from '../../models';
@@ -57,7 +58,17 @@ describe('CompliancePackComponent', () => {
     expect(create(null).querySelector('[data-pack-invalid]')).not.toBeNull();
     expect(service.publicPack).not.toHaveBeenCalled();
     TestBed.resetTestingModule();
-    expect(create('old', throwError(() => new Error('404'))).querySelector('[data-pack-invalid]')).not.toBeNull();
+    expect(create('old', throwError(() => new HttpErrorResponse({ status: 404 }))).querySelector('[data-pack-invalid]')).not.toBeNull();
+  });
+
+  it('says a pack that could not be read failed, not that the link does not work, and reads it again on Retry', () => {
+    const element = create('token-1', throwError(() => new HttpErrorResponse({ status: 0 })));
+    expect(element.querySelector('[data-pack-failed]')?.textContent).toContain('This page could not be loaded');
+    expect(element.querySelector('[data-pack-invalid]')).toBeNull();
+
+    service.publicPack.and.returnValue(of(pack));
+    element.querySelector<HTMLButtonElement>('[data-pack-failed] button')?.click();
+    expect(service.publicPack).toHaveBeenCalledTimes(2);
   });
 
   it('says when no document is shared any more', () => {

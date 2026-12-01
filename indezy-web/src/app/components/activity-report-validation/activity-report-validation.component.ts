@@ -17,6 +17,7 @@ import { ActivityReportService } from '../../services/activity-report/activity-r
 import { NotificationService } from '../../services/notification/notification.service';
 import { ActivityCalendarComponent } from '../../shared/components/activity-calendar/activity-calendar.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { saveBlob } from '../../shared/utils/download-file';
 
 /**
@@ -37,7 +38,8 @@ import { saveBlob } from '../../shared/utils/download-file';
     MatProgressSpinnerModule,
     TranslateModule,
     ActivityCalendarComponent,
-    PublicPageHeaderComponent
+    PublicPageHeaderComponent,
+    LoadFailedComponent
   ],
   templateUrl: './activity-report-validation.component.html',
   styleUrls: ['./activity-report-validation.component.scss'],
@@ -58,6 +60,8 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   view?: PublicActivityReport;
   isLoading = true;
   invalidLink = false;
+  /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
+  loadFailed = false;
   isSending = false;
   /** Set once the validator answered on this page. */
   answered = false;
@@ -73,16 +77,18 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
     this.load();
   }
 
-  private load(): void {
+  load(): void {
     this.isLoading = true;
+    this.loadFailed = false;
     this.reports.getPublicReport(this.token).pipe(takeUntil(this.destroy$)).subscribe({
       next: view => {
         this.view = view;
         this.isLoading = false;
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.isLoading = false;
-        this.invalidLink = true;
+        this.invalidLink = error.status === 404;
+        this.loadFailed = !this.invalidLink;
       }
     });
   }

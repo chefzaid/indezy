@@ -6,6 +6,8 @@
         <div class="state">
           <mat-spinner diameter="40" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
         </div>
+      } @else if (failed) {
+        <app-load-failed data-pack-failed (retry)="load()"></app-load-failed>
       } @else if (!pack) {
         <div class="state" data-pack-invalid>
           <mat-icon class="state-icon" aria-hidden="true">link_off</mat-icon>

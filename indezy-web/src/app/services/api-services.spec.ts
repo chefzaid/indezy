@@ -296,4 +296,11 @@ describe('API services', () => {
     invoices().paymentDelays().subscribe();
     expect(http.expectOne(`${api}/invoices/payment-delays`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
+
+  it('reads a report or a pack opened from a link silently: the page says itself that it could not be read', () => {
+    reports().getPublicReport('t').subscribe();
+    expect(http.expectOne(`${api}/public/activity-reports`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    compliance().publicPack('t').subscribe();
+    expect(http.expectOne(`${api}/public/compliance-packs`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  });
 });
