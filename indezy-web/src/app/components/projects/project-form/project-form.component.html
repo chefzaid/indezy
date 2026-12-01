@@ -258,9 +258,9 @@
                   <input aria-label="{{ 'projects.form.daysPerYear' | translate }}" matInput type="number" formControlName="daysPerYear" placeholder="218">
                   <mat-error>{{ getFieldError('daysPerYear') }}</mat-error>
                 </mat-form-field>
-                <a class="max-days-link" (click)="setMaxWorkableDays()" [matTooltip]="'projects.form.maxDaysTooltip' | translate">
+                <button type="button" class="max-days-link" (click)="setMaxWorkableDays()" [matTooltip]="'projects.form.maxDaysTooltip' | translate">
                   {{ 'projects.form.maxDays' | translate }}
-                </a>
+                </button>
               </div>
               @if (projectForm.value.middlemanId) {
                 <div class="form-row">

@@ -293,7 +293,11 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
       jasmine.clock().install();
       jasmine.clock().mockDate(new Date(2026, 2, 15));
 
-      (fixture.nativeElement.querySelector('.max-days-link') as HTMLElement).click();
+      const link = fixture.nativeElement.querySelector('.max-days-link') as HTMLButtonElement;
+      // A button: the keyboard reaches it, as it does not a link without an address.
+      expect(link.tagName).toBe('BUTTON');
+      expect(link.type).toBe('button');
+      link.click();
 
       expect(component.projectForm.value.daysPerYear).toBe(252);
     });
