@@ -115,20 +115,6 @@ class FreelanceRepositoryTest {
     }
 
     @Test
-    void existsByEmail_WithExistingEmail_ShouldReturnTrue() {
-        boolean exists = freelanceRepository.existsByEmail("john.doe@example.com");
-
-        assertThat(exists).isTrue();
-    }
-
-    @Test
-    void existsByEmail_WithNonExistentEmail_ShouldReturnFalse() {
-        boolean exists = freelanceRepository.existsByEmail("nonexistent@example.com");
-
-        assertThat(exists).isFalse();
-    }
-
-    @Test
     void count_ShouldReturnCorrectCount() {
         long count = freelanceRepository.count();
 

@@ -17,8 +17,6 @@ public interface FreelanceRepository extends JpaRepository<Freelance, Long> {
 
     List<Freelance> findByEmailIn(java.util.Collection<String> emails);
 
-    boolean existsByEmail(String email);
-
     /** Account and workspace ownership use the same email link as CurrentWorkspaceResolver. */
     @Query("SELECT u.inactivityDays FROM User u, Freelance f WHERE f.id = :freelanceId AND u.email = f.email")
     Optional<Integer> findInactivityDays(@Param("freelanceId") Long freelanceId);
