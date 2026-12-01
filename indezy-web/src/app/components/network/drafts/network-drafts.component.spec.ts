@@ -59,7 +59,7 @@ describe('NetworkDraftsComponent', () => {
     expect(element.querySelector('[data-drafts-empty]')).not.toBeNull();
     network.deleteDraft.and.returnValue(throwError(() => new Error('down')));
     component.remove(drafts[0]);
-    expect(notifications.error).toHaveBeenCalledWith('network.drafts.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
   });
 
   it('publishes a draft once when it is clicked twice while it goes', () => {

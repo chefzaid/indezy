@@ -92,7 +92,7 @@ export class PostPageComponent implements OnInit {
             this.notifications.success('network.feed.deleted');
             void this.router.navigate(['/network']);
           },
-          error: () => this.notifications.error('network.feed.postError')
+          error: () => this.notifications.error('common.deleteError')
         });
       }
     });

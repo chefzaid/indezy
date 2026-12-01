@@ -142,7 +142,7 @@ export class ReferralCardComponent implements OnChanges {
           this.view = null;
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('referral.saveError')
+        error: () => this.notifications.error('common.deleteError')
       });
   }
 }

@@ -126,7 +126,7 @@ export class ClientReviewsComponent implements OnChanges {
           this.notifications.success('clients.reviews.deleted');
           this.ngOnChanges();
         },
-        error: () => this.notifications.error('clients.reviews.saveError')
+        error: () => this.notifications.error('common.deleteError')
       });
     });
   }

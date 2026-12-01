@@ -214,7 +214,7 @@ export class InvoicesComponent implements OnInit {
             this.loadInvoiceable();
           }
         },
-        error: () => this.notifications.error('invoices.saveError')
+        error: () => this.notifications.error('common.deleteError')
       });
     });
   }

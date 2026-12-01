@@ -235,7 +235,7 @@ describe('QuotesComponent', () => {
     expect(component.quotes.some(item => item.id === 1)).toBeFalse();
     quoteService.delete.and.returnValue(throwError(() => new Error('down')));
     component.remove(sent);
-    expect(notifications.error).toHaveBeenCalledWith('quotes.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
 
     const link = document.createElement('a');
     spyOn(document, 'createElement').and.returnValue(link);

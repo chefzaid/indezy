@@ -333,7 +333,7 @@ export class MemberPageComponent implements OnInit {
               this.pinnedPost = null;
             }
           },
-          error: () => this.notifications.error('network.feed.postError')
+          error: () => this.notifications.error('common.deleteError')
         });
       }
     });

@@ -436,7 +436,7 @@ export class NetworkFeedComponent implements OnInit {
           this.posts = this.posts.filter(item => item.id !== post.id);
           this.notifications.success('network.feed.deleted');
         },
-        error: () => this.notifications.error('network.feed.postError')
+        error: () => this.notifications.error('common.deleteError')
       });
     });
   }

@@ -380,7 +380,7 @@ describe('InvoicesComponent', () => {
 
     invoiceService.delete.and.returnValue(throwError(() => new Error('500')));
     component.remove(issued);
-    expect(notifications.error).toHaveBeenCalledWith('invoices.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
   });
 
   it('downloads the PDF under its number in its language', () => {

@@ -133,6 +133,6 @@ describe('PurchaseOrdersCardComponent', () => {
 
     service.delete.and.returnValue(throwError(() => new Error('down')));
     component.remove(5, 'Avenant 1', false);
-    expect(notifications.error).toHaveBeenCalledWith('purchaseOrders.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
   });
 });

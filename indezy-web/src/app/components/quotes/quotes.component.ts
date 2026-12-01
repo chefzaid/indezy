@@ -162,7 +162,7 @@ export class QuotesComponent implements OnInit {
           this.quotes = this.quotes.filter(item => item.id !== quote.id);
           this.notifications.success('quotes.deleted');
         },
-        error: () => this.notifications.error('quotes.saveError')
+        error: () => this.notifications.error('common.deleteError')
       });
     });
   }

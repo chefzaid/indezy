@@ -75,7 +75,7 @@ export class PurchaseOrdersCardComponent implements OnChanges {
           this.notifications.success('purchaseOrders.deleted');
           this.load();
         },
-        error: () => this.notifications.error('purchaseOrders.saveError')
+        error: () => this.notifications.error('common.deleteError')
       });
     });
   }

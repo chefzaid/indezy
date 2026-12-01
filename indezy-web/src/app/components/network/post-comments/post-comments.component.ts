@@ -130,7 +130,7 @@ export class PostCommentsComponent implements OnInit {
   remove(comment: NetworkComment): void {
     this.confirm.confirm({ messageKey: 'network.post.deleteComment', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
       if (confirmed) {
-        this.network.deleteComment(comment.id).subscribe({ next: () => this.load(), error: () => this.notifications.error('network.post.commentError') });
+        this.network.deleteComment(comment.id).subscribe({ next: () => this.load(), error: () => this.notifications.error('common.deleteError') });
       }
     });
   }

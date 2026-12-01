@@ -125,7 +125,7 @@ export class ComplianceComponent implements OnInit {
           this.packs = this.packs.map(pack => ({ ...pack, documentIds: pack.documentIds.filter(id => id !== document.id) }));
           this.notifications.success('compliance.deleted');
         },
-        error: () => this.notifications.error('compliance.saveError')
+        error: () => this.notifications.error('common.deleteError')
       });
     });
   }

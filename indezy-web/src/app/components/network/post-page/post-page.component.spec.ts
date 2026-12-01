@@ -60,7 +60,7 @@ describe('PostPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/network']);
     network.deletePost.and.returnValue(throwError(() => new Error('down')));
     fixture.componentInstance.remove(post);
-    expect(notifications.error).toHaveBeenCalledWith('network.feed.postError');
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
   });
 
   it('says when the post is gone, or cannot be loaded', () => {

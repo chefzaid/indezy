@@ -408,7 +408,7 @@ describe('MemberPageComponent', () => {
     expect(component.posts.map(item => item.id)).toEqual([1]);
     network.deletePost.and.returnValue(throwError(() => new Error('down')));
     component.removePost(post(1));
-    expect(notifications.error).toHaveBeenCalledWith('network.feed.postError');
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
     network.memberPosts.and.returnValue(throwError(() => new Error('down')));
     component.loadPosts(0);
     expect(notifications.error).toHaveBeenCalledWith('network.feed.loadError');

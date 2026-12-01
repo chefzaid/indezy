@@ -195,7 +195,7 @@ export class ProfileCvProfilesComponent implements OnInit {
   archive(profile: CvProfile, archived: boolean): void {
     this.service.archive(profile.id, archived).subscribe({
       next: () => this.load(),
-      error: () => this.notifications.error('cvProfiles.saveError')
+      error: () => this.notifications.error('cvProfiles.archiveError')
     });
   }
 

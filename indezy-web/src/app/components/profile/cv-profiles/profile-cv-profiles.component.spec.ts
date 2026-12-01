@@ -146,7 +146,7 @@ describe('ProfileCvProfilesComponent', () => {
     expect(service.archive).toHaveBeenCalledWith(9, false);
     service.archive.and.returnValue(throwError(() => new Error('full')));
     component.archive(BACKEND, true);
-    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.archiveError');
   });
 
   it('opens the share dialog for a profile', () => {

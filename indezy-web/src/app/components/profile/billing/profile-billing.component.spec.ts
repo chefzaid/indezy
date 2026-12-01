@@ -375,7 +375,7 @@ describe('ProfileBillingComponent', () => {
     expect(component.form.value.font).toBe('SANS');
     billing.removeFont.and.returnValue(throwError(() => new Error('down')));
     component.removeFont();
-    expect(notifications.error).toHaveBeenCalledWith('profile.billing.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
   });
 
   it('draws the documents over a letterhead, says why one is refused, opens and removes it', () => {
@@ -582,7 +582,7 @@ describe('ProfileBillingComponent', () => {
     component.removeTermsFile();
     component.removeFont();
     component.removeLogo();
-    expect(notifications.error.calls.allArgs().filter(([key]) => key === 'profile.billing.saveError').length).toBe(4);
+    expect(notifications.error.calls.allArgs().filter(([key]) => key === 'common.deleteError').length).toBe(4);
     expect(component.letterheadId).toBe(3);
     expect(component.termsFileId).toBe(4);
   });

@@ -247,14 +247,14 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   removeLetterhead(): void {
     this.removeConfirmed(() => this.billing.removeLetterhead().subscribe({
       next: () => this.letterheadId = null,
-      error: () => this.notifications.error('profile.billing.saveError')
+      error: () => this.notifications.error('common.deleteError')
     }));
   }
 
   removeTermsFile(): void {
     this.removeConfirmed(() => this.billing.removeTermsFile().subscribe({
       next: () => this.termsFileId = null,
-      error: () => this.notifications.error('profile.billing.saveError')
+      error: () => this.notifications.error('common.deleteError')
     }));
   }
 
@@ -306,7 +306,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
         this.fontFamily = null;
         this.form.patchValue({ font: identity.font ?? 'SANS' });
       },
-      error: () => this.notifications.error('profile.billing.saveError')
+      error: () => this.notifications.error('common.deleteError')
     }));
   }
 
@@ -323,7 +323,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   removeLogo(): void {
     this.removeConfirmed(() => this.billing.removeLogo().subscribe({
       next: () => this.showLogo(null),
-      error: () => this.notifications.error('profile.billing.saveError')
+      error: () => this.notifications.error('common.deleteError')
     }));
   }
 

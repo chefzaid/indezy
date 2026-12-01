@@ -64,7 +64,7 @@ export class NetworkDraftsComponent implements OnInit {
       if (confirmed) {
         this.network.deleteDraft(draft.id).subscribe({
           next: () => this.drafts = this.drafts.filter(item => item.id !== draft.id),
-          error: () => this.notifications.error('network.drafts.saveError')
+          error: () => this.notifications.error('common.deleteError')
         });
       }
     });
