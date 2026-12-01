@@ -43,6 +43,9 @@
               <mat-icon aria-hidden="true">{{ mine.status === 'HELD' ? 'hourglass_top' : 'block' }}</mat-icon>
               {{ 'clients.reviews.status.' + mine.status | translate }}
             </p>
+            @if (mine.status === 'HELD' && mine.heldReasons.length) {
+              <p class="hint" data-my-review-reasons>{{ 'clients.reviews.heldFor' | translate:{ reasons: heldFor(mine.heldReasons) } }}</p>
+            }
           }
         }
 

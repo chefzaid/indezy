@@ -37,7 +37,7 @@ Dès qu'un client a des factures payées, sa page dit comment il paie vraiment, 
 Si vous êtes membre du réseau, la page d'un client affiche les **Avis des membres** : ce qu'en disent les freelances qui ont travaillé avec cette entreprise, sans leur nom, avec trois notes sur cinq (paiement, processus, honnêteté sur le tarif). Les membres qui ont la même entreprise comme client voient les mêmes avis, reconnus par son SIREN.
 
 - Une fois une mission gagnée avec le client, comme client final ou comme ESN, cliquez sur **Donner mon avis**, notez-le et écrivez quelques lignes. Vous pourrez modifier ou supprimer votre avis.
-- Ne nommez personne, et ne donnez ni numéro, ni e-mail, ni lien : un tel avis, comme un avis avec une insulte ou une accusation, attend les modérateurs avant d'être affiché. Vous êtes prévenu quand ils le publient ou le rejettent.
+- Ne nommez personne, et ne donnez ni numéro, ni e-mail, ni lien : un tel avis, comme un avis avec une insulte ou une accusation, attend les modérateurs avant d'être affiché, et votre avis dit ce qu'il contient : renvoyé sans, il est affiché aussitôt. Vous êtes prévenu quand ils le publient ou le rejettent.
 - **Signaler** sous un avis l'envoie aux modérateurs.
 
 ## Ajouter et importer des contacts

@@ -925,6 +925,17 @@
         "HELD": "Your review waits for the moderators before it is shown.",
         "REJECTED": "The moderators did not publish your review: change it to send it again.",
         "REMOVED": "The moderators removed your review after a report."
+      },
+      "heldFor": "It holds {{reasons}}: rewritten without, it is shown once sent.",
+      "heldReasons": {
+        "LINKS": "a link",
+        "EMAIL": "an email address",
+        "PHONE": "a phone number",
+        "CONTACT_NAME": "the name of one of your contacts there",
+        "INSULT": "an insult",
+        "ACCUSATION": "an accusation",
+        "REPEATED": "the text of another of your reviews",
+        "SHOUTING": "many capitals"
       }
     },
     "openWebsite": "Open the website of {{name}} (new tab)"

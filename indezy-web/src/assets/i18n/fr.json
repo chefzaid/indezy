@@ -925,6 +925,17 @@
         "HELD": "Votre avis attend les modérateurs avant d'être affiché.",
         "REJECTED": "Les modérateurs n'ont pas publié votre avis : modifiez-le pour l'envoyer à nouveau.",
         "REMOVED": "Les modérateurs ont retiré votre avis après un signalement."
+      },
+      "heldFor": "Il contient {{reasons}} : réécrit sans, il est affiché une fois envoyé.",
+      "heldReasons": {
+        "LINKS": "un lien",
+        "EMAIL": "une adresse e-mail",
+        "PHONE": "un numéro de téléphone",
+        "CONTACT_NAME": "le nom de l'un de vos contacts chez elle",
+        "INSULT": "une insulte",
+        "ACCUSATION": "une accusation",
+        "REPEATED": "le texte d'un autre de vos avis",
+        "SHOUTING": "beaucoup de majuscules"
       }
     },
     "openWebsite": "Ouvrir le site de {{name}} (nouvel onglet)"

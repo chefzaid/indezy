@@ -81,13 +81,16 @@ describe('ClientReviewsComponent', () => {
     component.setRating('rateRating', 3);
     component.form.controls.text.setValue(' Paid late, but a quick process and honest rates. ');
     reviews.write.and.returnValue(of({ ...company, mine: { id: 6, status: 'HELD', paymentRating: 2, processRating: 4, rateRating: 3,
-      text: 'x', heldReasons: ['PHONE'], updatedAt: '2026-11-21T10:00:00' } }));
+      text: 'x', heldReasons: ['PHONE', 'CONTACT_NAME'], updatedAt: '2026-11-21T10:00:00' } }));
     component.save();
     expect(reviews.write).toHaveBeenCalledWith(3, { paymentRating: 2, processRating: 4, rateRating: 3,
       text: 'Paid late, but a quick process and honest rates.' });
     expect(notifications.success).toHaveBeenCalledWith('clients.reviews.held');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-my-review-status="HELD"]')).not.toBeNull();
+    // Why it is held, so that the author can write it again without.
+    expect(fixture.nativeElement.querySelector('[data-my-review-reasons]')?.textContent?.trim())
+      .toBe('It holds a phone number, the name of one of your contacts there: rewritten without, it is shown once sent.');
     expect(component.writing).toBeFalse();
 
     // Rewritten from the one held, then deleted.

@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Why your review waits
+
+A review of a company held for the moderators now says what holds it (a link, a phone number, a contact's name…): sent again without, it is shown at once. See [Clients, ESNs and contacts](/help/clients-contacts).
+
 ### A longer presentation
 
 The presentation on **Profile → Personal information** now holds 900 characters, as much as the summary the AI's CV rewrite writes there: approving a rewrite no longer leaves the profile impossible to save until the presentation is shortened. Notes, descriptions and journal entries keep up to 20,000 characters. See [Getting started](/help/getting-started).

@@ -10,7 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { CompanyReview, CompanyReviews } from '../../../models';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
@@ -42,6 +42,7 @@ export class ClientReviewsComponent implements OnChanges {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly dialog = inject(MatDialog);
   private readonly fb = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   readonly ratings: ReviewRating[] = ['paymentRating', 'processRating', 'rateRating'];
   readonly scale = [1, 2, 3, 4, 5];
@@ -77,6 +78,11 @@ export class ClientReviewsComponent implements OnChanges {
       next: company => this.show(company),
       error: (error: HttpErrorResponse) => this.notMember = error.status === 409
     });
+  }
+
+  /** Why one's own review is held, in words, joined: "a link, a phone number". */
+  heldFor(reasons: string[]): string {
+    return reasons.map(reason => this.translate.instant(`clients.reviews.heldReasons.${reason}`)).join(', ');
   }
 
   average(key: 'paymentAverage' | 'processAverage' | 'rateAverage'): number | null {

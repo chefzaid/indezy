@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Pourquoi votre avis attend
+
+Un avis sur une entreprise retenu pour les modérateurs dit désormais ce qui le retient (un lien, un numéro de téléphone, le nom d'un contact…) : renvoyé sans, il est affiché aussitôt. Voir [Clients, ESN et contacts](/help/clients-contacts).
+
 ### Une présentation plus longue
 
 La présentation de **Profil → Informations personnelles** tient désormais 900 caractères, autant que le résumé qu'y écrit la réécriture du CV par l'IA : approuver une réécriture ne laisse plus le profil impossible à enregistrer tant que la présentation n'est pas raccourcie. Les notes, descriptions et entrées du journal gardent jusqu'à 20 000 caractères. Voir [Bien démarrer](/help/getting-started).

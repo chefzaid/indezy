@@ -856,7 +856,7 @@ A review is held for the administrators instead of shown when it looks like spam
 (`NetworkReviewFilter`): a link, an email address, a phone number, the name of one of the author's contacts at the
 company, an insult or slur, an accusation of an offence ("escroc", "arnaque", "scam": a fact for a court, a defamation
 risk for a review), the same text as another of the author's reviews, or mostly capitals. The author is told it waits
-(`REVIEW_HELD`), and so is each administrator (`REVIEW_PENDING`). **Admin → Moderation** lists the held reviews with
+(`REVIEW_HELD`), and their review's card says why ("It holds a phone number: rewritten without, it is shown once sent"), and so is each administrator (`REVIEW_PENDING`). **Admin → Moderation** lists the held reviews with
 their reasons: the administrator edits out what should not show and publishes, or rejects, the author told either way
 (`REVIEW_PUBLISHED`, `REVIEW_REJECTED`). A reported review is decided like a post; removed, it is no longer shown and
 cannot be written again for that company.
