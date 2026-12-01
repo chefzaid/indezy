@@ -5,6 +5,7 @@ import dev.swirlit.indezy.dto.DashboardStatsDto;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.model.ComplianceDocument;
 import dev.swirlit.indezy.model.enums.ComplianceDocumentType;
 import dev.swirlit.indezy.repository.ComplianceDocumentRepository;
@@ -59,6 +60,8 @@ public class ComplianceDocumentService {
     private final ComplianceDocumentRepository documents;
     private final CompliancePackRepository packs;
     private final Clock clock;
+    private final MalwareScanner scanner;
+    private final Transactions transactions;
 
     @Transactional(readOnly = true)
     public List<ComplianceDtos.Document> list(Long freelanceId) {
@@ -70,7 +73,10 @@ public class ComplianceDocumentService {
             .toList();
     }
 
-    @Transactional
+    /**
+     * Reads, checks and scans the document outside any transaction (a scan can take a while), since packs hand it to ESNs
+     * and clients, then keeps it.
+     */
     public ComplianceDtos.Document upload(Long freelanceId, MultipartFile file, ComplianceDtos.Details details) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("The file is empty");
@@ -78,13 +84,21 @@ public class ComplianceDocumentService {
         if (file.getSize() > ComplianceDocument.MAX_BYTES) {
             throw new IllegalArgumentException("A document is 50 MB at most");
         }
-        if (documents.countByFreelanceId(freelanceId) >= MAX_DOCUMENTS) {
-            throw new InvalidStateException("The vault holds " + MAX_DOCUMENTS + " documents at most: delete one first");
-        }
         byte[] content = file.getBytes();
         String name = ProjectAttachmentService.fileName(file.getOriginalFilename());
         AttachmentTypes.Type type = AttachmentTypes.detect(name, content).filter(found -> TYPES.contains(found.contentType()))
             .orElseThrow(() -> new IllegalArgumentException("A document is a PDF, PNG or JPEG file"));
+        scanner.scan(content).ifPresent(signature -> {
+            log.warn("Workspace {} uploaded a compliance document holding {}: refused", freelanceId, signature);
+            throw new IllegalArgumentException(MalwareScanner.refusal(signature));
+        });
+        return transactions.write(() -> keep(freelanceId, name, type, content, details));
+    }
+
+    private ComplianceDtos.Document keep(Long freelanceId, String name, AttachmentTypes.Type type, byte[] content, ComplianceDtos.Details details) {
+        if (documents.countByFreelanceId(freelanceId) >= MAX_DOCUMENTS) {
+            throw new InvalidStateException("The vault holds " + MAX_DOCUMENTS + " documents at most: delete one first");
+        }
         ComplianceDocument document = new ComplianceDocument();
         document.setFreelanceId(freelanceId);
         document.setFileName(name);

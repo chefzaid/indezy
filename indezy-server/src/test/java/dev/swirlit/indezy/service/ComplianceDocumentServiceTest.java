@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.ComplianceDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.model.ComplianceDocument;
 import dev.swirlit.indezy.model.enums.ComplianceDocumentType;
 import dev.swirlit.indezy.repository.ComplianceDocumentRepository;
@@ -12,10 +13,14 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ComplianceDocumentServiceTest {
@@ -23,8 +28,9 @@ class ComplianceDocumentServiceTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 27);
 
     private final ComplianceDocumentRepository documents = mock(ComplianceDocumentRepository.class);
+    private final MalwareScanner scanner = mock(MalwareScanner.class);
     private final ComplianceDocumentService service = new ComplianceDocumentService(documents, mock(CompliancePackRepository.class),
-        Clock.fixed(TODAY.atTime(10, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+        Clock.fixed(TODAY.atTime(10, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC), scanner, Transactions.inline());
     private final ComplianceDtos.Details urssaf = new ComplianceDtos.Details(ComplianceDocumentType.URSSAF_VIGILANCE, null, TODAY, null);
 
     @Test
@@ -37,6 +43,17 @@ class ComplianceDocumentServiceTest {
         when(documents.countByFreelanceId(7L)).thenReturn(30L);
         assertThatThrownBy(() -> service.upload(7L, new MockMultipartFile("file", "a.pdf", "application/pdf", "%PDF-1.7".getBytes()), urssaf))
             .isInstanceOf(InvalidStateException.class);
+    }
+
+    @Test
+    void refusesADocumentHoldingMalwareBeforeKeepingIt() {
+        byte[] pdf = "%PDF-1.7".getBytes();
+        when(scanner.scan(pdf)).thenReturn(Optional.of("Win.Test.EICAR_HDB-1"));
+
+        assertThatThrownBy(() -> service.upload(7L, new MockMultipartFile("file", "kbis.pdf", "application/pdf", pdf), urssaf))
+            .isInstanceOf(IllegalArgumentException.class).hasMessage(MalwareScanner.refusal("Win.Test.EICAR_HDB-1"));
+        verify(documents, never()).save(any());
+        verify(documents, never()).countByFreelanceId(any());
     }
 
     @Test

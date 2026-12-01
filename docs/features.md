@@ -1990,7 +1990,7 @@ spreadsheet in the interface language.
 
 - **Add a document**: URSSAF vigilance certificate, company registration extract (Kbis), professional insurance, bank
   details (RIB), identity or other (with a label), with its dates, as a PDF, PNG or JPEG of 50 MB at most (the type read
-  from the content). Without an expiry, an URSSAF certificate expires six months after issue and a registration
+  from the content, checked by ClamAV since packs hand it to others). Without an expiry, an URSSAF certificate expires six months after issue and a registration
   extract three. Up to 30 documents.
 - Documents expired or expiring within 30 days show on the dashboard (**Documents to renew**).
 - **Share** picks a recipient, documents and a duration (7, 14 or 30 days); up to 20 links can be open. The link is
