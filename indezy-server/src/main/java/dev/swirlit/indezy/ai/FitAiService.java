@@ -60,16 +60,12 @@ public class FitAiService {
         @JsonPropertyDescription("Two sentences on the daily rate against the profile's target and the market median given") String rateAdvice,
         @JsonPropertyDescription("The daily rate to ask in euros, or 0 when the context does not allow a figure") int suggestedRate) {
 
+        /** Each list as given, a null item left out rather than failing the whole analysis. */
         public Fit {
-            pros = kept(pros);
-            cons = kept(cons);
-            softCriteria = kept(softCriteria);
-            questions = kept(questions);
-        }
-
-        /** The items given, a null one left out rather than failing the whole analysis. */
-        private static List<String> kept(List<String> items) {
-            return items == null ? List.of() : items.stream().filter(Objects::nonNull).toList();
+            pros = pros == null ? List.of() : List.copyOf(pros.stream().filter(Objects::nonNull).toList());
+            cons = cons == null ? List.of() : List.copyOf(cons.stream().filter(Objects::nonNull).toList());
+            softCriteria = softCriteria == null ? List.of() : List.copyOf(softCriteria.stream().filter(Objects::nonNull).toList());
+            questions = questions == null ? List.of() : List.copyOf(questions.stream().filter(Objects::nonNull).toList());
         }
     }
 
