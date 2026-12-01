@@ -212,7 +212,8 @@ public class OfferNormalizer {
         Double longitude = coordinate(scraped.getLongitude(), 180);
         String departmentCode = department.map(Department::code).orElse(null);
         boolean locatable = named != null && !cityIsArea || postalCode != null;
-        if ((french || country == null) && (latitude == null || departmentCode == null) && locatable) {
+        // Located when either coordinate or the department is missing: half a point is no place.
+        if ((french || country == null) && (latitude == null || longitude == null || departmentCode == null) && locatable) {
             String commune = named == null || cityIsArea ? null : named;
             Optional<GeoLocator.Place> place = geoLocator.locate(commune, postalCode);
             if (place.isPresent()) {

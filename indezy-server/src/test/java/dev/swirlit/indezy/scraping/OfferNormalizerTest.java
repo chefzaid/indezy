@@ -113,6 +113,18 @@ class OfferNormalizerTest {
     }
 
     @Test
+    void locatesAnOfferGivingHalfAPointThoughItsDepartmentIsKnown() {
+        when(geoLocator.locate("Lyon", "69003")).thenReturn(Optional.of(new GeoLocator.Place("Lyon", "69", "84", 45.76, 4.85)));
+        ScrapedOffer scraped = base().city("Lyon").postalCode("69003").countryCode("FR").latitude(45.7).build();
+
+        JobOffer offer = normalizer.normalize(OfferSite.FREE_WORK, scraped, NOW).orElseThrow();
+
+        assertThat(offer.getDepartmentCode()).isEqualTo("69");
+        assertThat(offer.getLatitude()).isEqualTo(45.76);
+        assertThat(offer.getLongitude()).isEqualTo(4.85);
+    }
+
+    @Test
     void placesByDepartmentOrRegionNameAndLeavesForeignCitiesAlone() {
         when(geoLocator.locate(any(), any())).thenReturn(Optional.empty());
         JobOffer byName = normalizer.normalize(OfferSite.LEHIBOU,
