@@ -120,7 +120,7 @@ public class ProspectionCampaignService {
             }
             // An answer the AI found interested, on or after the email.
             if (exchanges.getOrDefault(contactId, List.of()).stream().anyMatch(other -> other.getReplyKind() == ReplyKind.INTERESTED &&
-                    email.getOccurredOn() != null && !other.getOccurredOn().isBefore(email.getOccurredOn()))) {
+                    !other.getOccurredOn().isBefore(email.getOccurredOn()))) {
                 interested.add(contactId);
             }
         }
