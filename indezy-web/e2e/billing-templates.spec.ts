@@ -57,6 +57,9 @@ for (const language of ['en', 'fr']) {
       expect((await example).suggestedFilename()).toBe(language === 'en' ? 'quote-example.docx' : 'exemple-devis.docx');
       await section.locator('[data-billing-placeholders] summary').click();
       await expect(section.locator('[data-billing-placeholders] li')).toHaveCount(PLACEHOLDERS.length);
+      // Audited once the starter menu is gone and the section done moving: a colour caught mid-fade fails the contrast check.
+      await expect(page.locator('.mat-mdc-menu-panel')).toHaveCount(0);
+      await section.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined))));
       const audit = await new AxeBuilder({ page }).include('[data-billing-templates]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
         .analyze();
       expect(audit.violations.map(violation => violation.id)).toEqual([]);
