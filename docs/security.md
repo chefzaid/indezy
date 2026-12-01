@@ -601,7 +601,8 @@ The public booking page (`/api/public/booking/{link}`) needs no account, so:
   time (`409` for the second);
 - a link takes at most 20 bookings a day, and one address at most 5 an hour (`429` with `Retry-After`). The address is
   the connection's, or the last `X-Forwarded-For` entry when the connection comes from a private address (the reverse
-  proxy), so a visitor cannot choose it (`ClientAddress`); the per-address counts are kept in memory and the addresses
+  proxy: loopback, RFC 1918, carrier-grade NAT `100.64.0.0/10` or IPv6 unique local `fc00::/7`), so a visitor cannot
+  choose it (`ClientAddress`); the per-address counts are kept in memory and the addresses
   idle for an hour are forgotten past 1,000 (`RecentAttempts`);
 - names, emails, companies and messages are stored as typed and only ever rendered as text; no email is sent to the
   address given.

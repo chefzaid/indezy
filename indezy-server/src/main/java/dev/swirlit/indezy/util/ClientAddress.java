@@ -34,7 +34,9 @@ public final class ClientAddress {
             InetAddress parsed = InetAddress.getByName(address);
             byte[] bytes = parsed.getAddress();
             boolean cgnat = bytes.length == 4 && (bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64;
-            return parsed.isLoopbackAddress() || parsed.isSiteLocalAddress() || cgnat;
+            // An IPv6 cluster's private addresses are unique local (fc00::/7): Java's site-local is only the old fec0::/10.
+            boolean uniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
+            return parsed.isLoopbackAddress() || parsed.isSiteLocalAddress() || cgnat || uniqueLocal;
         } catch (UnknownHostException e) {
             return false;
         }
