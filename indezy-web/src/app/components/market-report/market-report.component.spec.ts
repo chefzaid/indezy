@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AuthService } from '../../services/auth/auth.service';
 import { MarketReport, MarketReportComponent } from './market-report.component';
 
@@ -45,10 +46,22 @@ describe('MarketReportComponent', () => {
     expect(fixture.componentInstance.change(500, null)).toBe('—');
   });
 
-  it('says when the report cannot be loaded', () => {
+  it('says when the report cannot be loaded, once, and reads the quarter asked again on Retry', () => {
     const { fixture, http } = create();
-    http.expectOne(`${environment.apiUrl}/public/market-report`).flush('down', { status: 500, statusText: 'Error' });
+    http.expectOne(`${environment.apiUrl}/public/market-report`).flush(report);
+    fixture.componentInstance.load('2026-Q2');
+    const failed = http.expectOne(request => request.params.get('quarter') === '2026-Q2');
+    // The page says it: no error message on top.
+    expect(failed.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    failed.flush('down', { status: 500, statusText: 'Error' });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('marketReport.loadError');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-market-report-failed]')?.textContent).toContain('marketReport.loadError');
+
+    element.querySelector<HTMLButtonElement>('[data-market-report-failed] button')?.click();
+    http.expectOne(request => request.params.get('quarter') === '2026-Q2').flush({ ...report, quarter: '2026-Q2' });
+    fixture.detectChanges();
+    expect(element.querySelector('[data-market-report-failed]')).toBeNull();
+    http.verify();
   });
 });

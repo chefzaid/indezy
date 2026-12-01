@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AuthService } from '../../services/auth/auth.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 
@@ -40,7 +42,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
  */
 @Component({
   selector: 'app-market-report',
-  imports: [DatePipe, DecimalPipe, FormsModule, MatFormFieldModule, MatProgressSpinnerModule, MatSelectModule, TranslateModule,
+  imports: [DatePipe, DecimalPipe, FormsModule, MatFormFieldModule, MatProgressSpinnerModule, MatSelectModule, TranslateModule, MatButtonModule,
     PublicPageHeaderComponent],
   template: `
     @if (!auth.isAuthenticated()) {
@@ -124,11 +126,15 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
         }
         <p class="method">{{ 'marketReport.method' | translate }}</p>
       } @else {
-        <p class="empty">{{ 'marketReport.loadError' | translate }}</p>
+        <div class="failed" data-market-report-failed>
+          <p class="empty">{{ 'marketReport.loadError' | translate }}</p>
+          <button mat-stroked-button type="button" (click)="retry()">{{ 'common.retry' | translate }}</button>
+        </div>
       }
     </div>
   `,
   styles: [`
+    .failed { display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .report { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 16px 24px;
       box-sizing: border-box; }
     header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
@@ -158,15 +164,24 @@ export class MarketReportComponent implements OnInit {
   readonly seniorities = SENIORITIES;
   report: MarketReport | null = null;
   loading = true;
+  /** The quarter last asked for, read again on **Retry**. */
+  private quarter: string | null = null;
 
   ngOnInit(): void {
     this.load(null);
   }
 
+  retry(): void {
+    this.load(this.quarter);
+  }
+
   load(quarter: string | null): void {
     this.loading = true;
+    this.quarter = quarter;
     const params = quarter ? new HttpParams().set('quarter', quarter) : new HttpParams();
-    this.http.get<MarketReport>(`${environment.apiUrl}/public/market-report`, { params }).subscribe({
+    // The page says itself that the report could not be read.
+    this.http.get<MarketReport>(`${environment.apiUrl}/public/market-report`, { params,
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).subscribe({
       next: report => {
         this.report = report;
         this.loading = false;
