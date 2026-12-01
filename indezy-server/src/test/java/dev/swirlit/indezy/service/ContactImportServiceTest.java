@@ -213,4 +213,19 @@ class ContactImportServiceTest {
         verify(contactRepository).save(saved.capture());
         assertThat(saved.getValue().getFirstName()).hasSize(ContactImportService.FIELD_MAX);
     }
+
+    @Test
+    void readsAQuoteWrittenTwiceInsideAQuotedFieldAndSkipsBlankLines() {
+        String csv = "First Name,Last Name,Email\n\n\"Jean \"\"JJ\"\"\",Dupont,jj@acme.fr\n   \nLéa,Martin,pas-un-email\n";
+
+        // Read as written: the address is checked when the contacts are kept.
+        assertThat(contactImportService.parse(csv)).extracting(ContactImportServiceTest::row).containsExactly(
+            List.of("Jean \"JJ\"", "Dupont", "jj@acme.fr", ""), List.of("Léa", "Martin", "pas-un-email", ""));
+    }
+
+    @Test
+    void readsNothingFromAnEmptyFileOrOneWithoutAHeader() {
+        assertThat(contactImportService.parse(null)).isEmpty();
+        assertThat(contactImportService.parse("  \n ")).isEmpty();
+    }
 }
