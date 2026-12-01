@@ -7,7 +7,8 @@ import { of, throwError } from 'rxjs';
 import { CvProfile, CvShare } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { CvShareDialogComponent } from './cv-share-dialog.component';
+import { CvShareDialogComponent } from './cv-share-dialog.component';import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+
 
 const PROFILE = { id: 3, name: 'Backend' } as CvProfile;
 const SHARE: CvShare = { id: 5, profileId: 3, profileName: 'Backend', recipient: 'ESN Alpha', layout: 'NAMED', createdAt: '2026-11-28T08:00:00',
@@ -17,6 +18,7 @@ describe('CvShareDialogComponent', () => {
   let service: jasmine.SpyObj<CvShareService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let clipboard: jasmine.SpyObj<Clipboard>;
+  let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
 
   function create(): { component: CvShareDialogComponent; element: HTMLElement; detect: () => void } {
     service = jasmine.createSpyObj('CvShareService', ['list', 'create', 'revoke']);
@@ -24,10 +26,13 @@ describe('CvShareDialogComponent', () => {
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
     clipboard.copy.and.returnValue(true);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [CvShareDialogComponent, TranslateModule.forRoot()],
       providers: [{ provide: CvShareService, useValue: service }, { provide: NotificationService, useValue: notifications },
-        { provide: Clipboard, useValue: clipboard }, { provide: MAT_DIALOG_DATA, useValue: { profile: PROFILE } }]
+        { provide: Clipboard, useValue: clipboard }, { provide: MAT_DIALOG_DATA, useValue: { profile: PROFILE } },
+        { provide: ConfirmDialogService, useValue: confirmDialog }]
     });
     const fixture = TestBed.createComponent(CvShareDialogComponent);
     fixture.detectChanges();
@@ -56,11 +61,21 @@ describe('CvShareDialogComponent', () => {
     expect(notifications.success).toHaveBeenCalledWith('cvShares.copied');
   });
 
-  it('revokes a link, and says when one cannot be made', () => {
+  it('revokes a link once confirmed, and says when one cannot be made or revoked', () => {
     const { component } = create();
     service.revoke.and.returnValue(of({ ...SHARE, active: false }));
+    // Answered no, the link keeps working.
+    confirmDialog.confirm.and.returnValue(of(false));
+    component.revoke(SHARE);
+    expect(service.revoke).not.toHaveBeenCalled();
+    expect(confirmDialog.confirm).toHaveBeenCalledWith(jasmine.objectContaining({ messageKey: 'cvShares.revokeConfirm',
+      messageParams: { recipient: SHARE.recipient }, danger: true }));
+    confirmDialog.confirm.and.returnValue(of(true));
     component.revoke(SHARE);
     expect(service.revoke).toHaveBeenCalledWith(5);
+    service.revoke.and.returnValue(throwError(() => new Error('down')));
+    component.revoke(SHARE);
+    expect(notifications.error).toHaveBeenCalledWith('cvShares.revokeError');
     service.create.and.returnValue(throwError(() => new Error('full')));
     component.recipient = 'ESN';
     component.share();

@@ -14,6 +14,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { CvProfile, CvShare } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+
 
 /**
  * Shares a CV profile through a link of its own (see docs/features.md#cv-profiles): for whom, named or anonymized, for
@@ -112,6 +114,7 @@ import { NotificationService } from '../../../services/notification/notification
 export class CvShareDialogComponent {
   private readonly service = inject(CvShareService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly clipboard = inject(Clipboard);
   private readonly changes = inject(ChangeDetectorRef);
   readonly profile = inject<{ profile: CvProfile }>(MAT_DIALOG_DATA).profile;
@@ -172,10 +175,16 @@ export class CvShareDialogComponent {
     }
   }
 
+  /** Revokes a link once confirmed: it stops working at once, and only a new link shares the CV again. */
   revoke(share: CvShare): void {
-    this.service.revoke(share.id).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('cvShares.createError')
+    this.confirm.confirm({ messageKey: 'cvShares.revokeConfirm', messageParams: { recipient: share.recipient }, confirmKey: 'cvShares.revoke',
+      danger: true }).subscribe(confirmed => {
+      if (confirmed) {
+        this.service.revoke(share.id).subscribe({
+          next: () => this.load(),
+          error: () => this.notifications.error('cvShares.revokeError')
+        });
+      }
     });
   }
 }

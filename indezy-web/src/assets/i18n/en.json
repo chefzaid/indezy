@@ -6034,6 +6034,8 @@
     "revoke": "Revoke",
     "loadError": "The links could not be loaded",
     "createError": "The link could not be made",
+    "revokeConfirm": "Revoke the link for {{recipient}}? It stops working at once: to share this CV again, make a new link.",
+    "revokeError": "The link could not be revoked",
     "page": {
       "invalidTitle": "This link no longer opens",
       "invalidMessage": "It has expired or was revoked: ask the freelancer for a new one.",

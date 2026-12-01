@@ -6034,6 +6034,8 @@
     "revoke": "Révoquer",
     "loadError": "Les liens n'ont pas pu être chargés",
     "createError": "Le lien n'a pas pu être créé",
+    "revokeConfirm": "Révoquer le lien pour {{recipient}} ? Il ne fonctionne plus aussitôt : pour partager à nouveau ce CV, créez un nouveau lien.",
+    "revokeError": "Le lien n'a pas pu être révoqué",
     "page": {
       "invalidTitle": "Ce lien ne s'ouvre plus",
       "invalidMessage": "Il a expiré ou a été révoqué : demandez-en un nouveau au freelance.",
