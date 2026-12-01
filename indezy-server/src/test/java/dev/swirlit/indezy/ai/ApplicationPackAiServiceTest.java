@@ -1,0 +1,125 @@
+package dev.swirlit.indezy.ai;
+
+import dev.swirlit.indezy.ai.ApplicationPackAiService.Answer;
+import dev.swirlit.indezy.ai.ApplicationPackAiService.Channel;
+import dev.swirlit.indezy.ai.ApplicationPackAiService.Draft;
+import dev.swirlit.indezy.dto.OfferRateMarketDto;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.JobOffer;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.JobOfferRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.service.OfferRateBenchmarkService;
+import dev.swirlit.indezy.service.Transactions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** An application pack written with AI for an offer: the message fit for its channel, the screening answers and the rate. */
+class ApplicationPackAiServiceTest {
+
+    private final AiService ai = mock(AiService.class);
+    private final JobOfferRepository offers = mock(JobOfferRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
+    private final FreelanceRepository freelances = mock(FreelanceRepository.class);
+    private final OfferRateBenchmarkService market = mock(OfferRateBenchmarkService.class);
+    private final ApplicationPackAiService service = new ApplicationPackAiService(ai, Transactions.inline(), offers, users, freelances,
+        market, Clock.fixed(Instant.parse("2026-11-30T23:30:00Z"), ZoneOffset.UTC));
+    private final JobOffer offer = new JobOffer();
+
+    @BeforeEach
+    void setUp() {
+        offer.setTitle("Lead Java");
+        offer.setSkills(List.of("Java", "Kafka"));
+        offer.setRegionCode("84");
+        offer.setRateMax(700);
+        when(offers.findById(5L)).thenReturn(Optional.of(offer));
+        User user = new User();
+        user.setFirstName("Ada");
+        user.setSkills(List.of("Java"));
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+        when(freelances.findAvailabilityDate(7L)).thenReturn(Optional.of(LocalDate.of(2027, 1, 4)));
+    }
+
+    private void answers(Draft draft) {
+        when(ai.structured(anyLong(), eq(AiFeature.MESSAGE), any(), any(), eq(Draft.class), anyLong(), any())).thenReturn(draft);
+    }
+
+    private String context() {
+        ArgumentCaptor<String> context = ArgumentCaptor.forClass(String.class);
+        verify(ai).structured(anyLong(), eq(AiFeature.MESSAGE), any(), context.capture(), eq(Draft.class), anyLong(), any());
+        return context.getValue();
+    }
+
+    @Test
+    void writesTheEsnEmailWithItsSubjectAndKeepsTheAnswersAndReasonsWithinBounds() {
+        when(market.compare(1, 1, "84", "Java")).thenReturn(new OfferRateMarketDto(0, 640, 30, "java", "Auvergne-Rhône-Alpes"));
+        answers(new Draft("  Candidature Lead Java  ", "  Bonjour,  ",
+            Arrays.asList(new Answer(" Disponibilité ? ", " Janvier "), new Answer(" ", "ignorée"), new Answer("TJM ?", null), null),
+            -10, Arrays.asList(" marché ", null, " ", "expérience", "Kafka", "Lyon")));
+
+        Draft draft = service.pack(1L, 7L, 5L, Channel.ESN_EMAIL, DocumentLanguage.FR);
+
+        assertThat(draft.subject()).isEqualTo("Candidature Lead Java");
+        assertThat(draft.message()).isEqualTo("Bonjour,");
+        assertThat(draft.screening()).containsExactly(new Answer("Disponibilité ?", "Janvier"), new Answer("TJM ?", ""));
+        assertThat(draft.rate()).isZero();
+        assertThat(draft.rateReasons()).containsExactly("marché", "expérience", "Kafka");
+        assertThat(context()).startsWith("Answer in French. Today is 2026-12-01.\nChannel: an email to the ESN's recruiter")
+            .contains("Rate: ? to 700 EUR\n").contains("Name: Ada\n").contains("Available from: 2027-01-04\n")
+            .contains("Market: the median daily rate of open offers naming java first is 640 EUR over 30 offers.\n");
+    }
+
+    @Test
+    void cutsALinkedInMessageAtAWordWithinItsLimitAndDropsTheSubject() {
+        String words = "Bonjour, je suis disponible pour cette mission Java à Lyon. ".repeat(10);
+        answers(new Draft("Sujet", words, null, 650, null));
+
+        Draft draft = service.pack(1L, 7L, 5L, Channel.LINKEDIN, DocumentLanguage.EN);
+
+        assertThat(draft.subject()).isEmpty();
+        assertThat(draft.message()).hasSizeLessThanOrEqualTo(ApplicationPackAiService.LINKEDIN_MAX).endsWith("…")
+            .doesNotEndWith(" …").startsWith("Bonjour, je suis");
+        assertThat(draft.message().substring(0, draft.message().length() - 1)).isEqualTo(words.substring(0, draft.message().length() - 1));
+        assertThat(draft.screening()).isEmpty();
+        assertThat(draft.rateReasons()).isEmpty();
+        assertThat(draft.rate()).isEqualTo(650);
+        assertThat(context()).contains("Channel: a LinkedIn message of 300 characters at most");
+    }
+
+    @Test
+    void cutsALinkedInMessageWithoutSpacesAtItsLimitAndLeavesAShortOneWhole() {
+        answers(new Draft(null, "x".repeat(400), null, 0, null));
+        assertThat(service.pack(1L, 7L, 5L, Channel.LINKEDIN, DocumentLanguage.FR).message()).isEqualTo("x".repeat(299) + "…");
+
+        offer.setSkills(List.of());
+        offer.setRateMax(null);
+        when(freelances.findAvailabilityDate(7L)).thenReturn(Optional.empty());
+        answers(new Draft(null, "Bonjour Léa", null, 0, null));
+        Draft draft = service.pack(1L, 7L, 5L, Channel.MALT, DocumentLanguage.FR);
+        assertThat(draft.message()).isEqualTo("Bonjour Léa");
+        assertThat(draft.subject()).isEmpty();
+
+        when(offers.findById(9L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.pack(1L, 7L, 9L, Channel.MALT, DocumentLanguage.FR)).isInstanceOf(ResourceNotFoundException.class);
+    }
+}
