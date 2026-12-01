@@ -65,7 +65,10 @@ describe('CvProfileService', () => {
 
     let closest: CvProfile | null = null;
     service.closestToOffer(9).subscribe(profile => closest = profile);
-    http.expectOne(call => call.url.endsWith('/closest')).flush({ id: 5, name: 'Backend' });
+    const closestCall = http.expectOne(call => call.url.endsWith('/closest'));
+    // The pack suggests no profile when it cannot be read: nothing said.
+    expect(closestCall.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    closestCall.flush({ id: 5, name: 'Backend' });
     expect(closest).toEqual(jasmine.objectContaining({ id: 5 }));
     // The results load in the background: a failure says nothing.
     service.results(6).subscribe();

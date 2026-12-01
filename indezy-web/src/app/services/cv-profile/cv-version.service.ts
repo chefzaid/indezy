@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AiCvReviewed, AiCvRewrite, CvVersion, DocumentLanguage } from '../../models';
 
 /** The CV versions kept with an opportunity: the wording of the dossier tailored to it, dated. */
@@ -12,8 +13,9 @@ export class CvVersionService {
   /** Emits the opportunity whose versions changed elsewhere, e.g. one saved from the review. */
   readonly changed = new Subject<number>();
 
+  /** The versions kept with an opportunity; its card stays hidden when they cannot be read. */
   list(projectId: number): Observable<CvVersion[]> {
-    return this.http.get<CvVersion[]>(`${this.url}/${projectId}/cv-versions`);
+    return this.http.get<CvVersion[]>(`${this.url}/${projectId}/cv-versions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   create(projectId: number, wording: AiCvReviewed, language: DocumentLanguage, label: string | null): Observable<CvVersion> {

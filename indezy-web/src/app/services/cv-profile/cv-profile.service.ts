@@ -18,9 +18,10 @@ export class CvProfileService {
     return this.http.get<CvProfile[]>(this.url);
   }
 
-  /** The CV profile closest to a feed offer's skills; null without a profile. */
+  /** The CV profile closest to a feed offer's skills; null without a profile, or when it cannot be read (the pack suggests none). */
   closestToOffer(offerId: number): Observable<CvProfile | null> {
-    return this.http.get<CvProfile>(`${this.url}/closest`, { params: { offerId }, observe: 'response' })
+    return this.http.get<CvProfile>(`${this.url}/closest`, { params: { offerId }, observe: 'response',
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
       .pipe(map(response => response.status === 204 ? null : response.body));
   }
 

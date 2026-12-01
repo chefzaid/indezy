@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { CvVersionService } from './cv-version.service';
 
 describe('CvVersionService', () => {
@@ -11,7 +12,9 @@ describe('CvVersionService', () => {
     const wording = { headline: 'Lead', summary: null, skills: [], missions: [], positions: [] };
 
     service.list(42).subscribe();
-    http.expectOne(call => call.url.endsWith('/projects/42/cv-versions') && call.method === 'GET');
+    // The card stays hidden when the versions cannot be read: nothing said.
+    expect(http.expectOne(call => call.url.endsWith('/projects/42/cv-versions') && call.method === 'GET').request.context
+      .get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.create(42, wording, 'EN', 'For Alpha').subscribe();
     expect(http.expectOne(call => call.method === 'POST').request.body).toEqual({ wording, language: 'EN', label: 'For Alpha' });
     service.dossier(42, 3, 'ANONYMOUS', 'DOCX').subscribe();

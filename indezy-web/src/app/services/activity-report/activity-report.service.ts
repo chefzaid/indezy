@@ -23,9 +23,9 @@ export class ActivityReportService {
 
   constructor(private readonly http: HttpClient) {}
 
-  /** Saved reports of the mission, latest month first. */
+  /** Saved reports of the mission, latest month first; the card leaves the list empty when it cannot be read. */
   getReports(projectId: number): Observable<ActivityReport[]> {
-    return this.http.get<ActivityReport[]>(this.reportsUrl(projectId));
+    return this.http.get<ActivityReport[]>(this.reportsUrl(projectId), { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The month's report, or an empty draft with its calendar when nothing was saved yet. */

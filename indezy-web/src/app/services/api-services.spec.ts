@@ -303,4 +303,9 @@ describe('API services', () => {
     compliance().publicPack('t').subscribe();
     expect(http.expectOne(`${api}/public/compliance-packs`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
+
+  it("reads an opportunity's saved activity reports silently: the card leaves the list empty when it fails", () => {
+    reports().getReports(42).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/42/activity-reports')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  });
 });
