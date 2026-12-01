@@ -51,7 +51,7 @@ public class DocumentTemplateService {
             DocumentTemplate template = templates.findByFreelanceIdAndKind(freelanceId, kind).orElseGet(DocumentTemplate::new);
             template.setFreelanceId(freelanceId);
             template.setKind(kind);
-            template.setFileName(fileName(originalName));
+            template.setFileName(fileName(originalName, PdfFormTemplate.isPdf(bytes)));
             template.setContent(bytes);
             DocumentTemplate saved = templates.saveAndFlush(template);
             log.info("Workspace {} set its {} template ({} placeholders, {} unknown)", freelanceId, kind, analysis.found().size(),
@@ -87,12 +87,14 @@ public class DocumentTemplateService {
             template.getUpdatedAt() != null ? template.getUpdatedAt() : template.getCreatedAt(), analysis.found(), analysis.unknown(), analysis.missing());
     }
 
-    private static String fileName(String original) {
+    /** The name the member gave it, made safe; without one, named for what it is, a Word template or a PDF form. */
+    private static String fileName(String original, boolean pdf) {
+        String fallback = pdf ? "modele.pdf" : "modele.docx";
         if (original == null || original.isBlank()) {
-            return "modele.docx";
+            return fallback;
         }
         String path = original.replace('\\', '/');
         String name = path.substring(path.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"]", "").strip();
-        return name.isEmpty() ? "modele.docx" : name.length() > 200 ? name.substring(name.length() - 200) : name;
+        return name.isEmpty() ? fallback : name.length() > 200 ? name.substring(name.length() - 200) : name;
     }
 }
