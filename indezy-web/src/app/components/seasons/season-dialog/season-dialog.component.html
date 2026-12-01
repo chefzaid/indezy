@@ -53,7 +53,7 @@
 
     <mat-form-field appearance="outline" class="full-width">
       <mat-label>{{ 'seasons.objective' | translate }}</mat-label>
-      <textarea matInput formControlName="objective" rows="3"
+      <textarea matInput formControlName="objective" rows="3" [maxlength]="freeTextMax"
         [placeholder]="'seasons.objectivePlaceholder' | translate"
         [attr.aria-label]="'seasons.objective' | translate"></textarea>
     </mat-form-field>

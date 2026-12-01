@@ -13,6 +13,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { ContactImportDialogComponent } from '../../contacts/contact-import-dialog/contact-import-dialog.component';
 import { ClientDetailComponent } from './client-detail.component';
+import { HttpErrorResponse } from '@angular/common/http';
 
 describe('ClientDetailComponent', () => {
   let clients: jasmine.SpyObj<ClientService>;
@@ -340,6 +341,15 @@ describe('ClientDetailComponent', () => {
       component.onImportContacts();
 
       expect(notifications.error).toHaveBeenCalledWith('contacts.import.error');
+    });
+
+    it('says when a file holds more contacts than one import takes', () => {
+      const component = setUp('garbage');
+      contacts.importForClient.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+
+      component.onImportContacts();
+
+      expect(notifications.error).toHaveBeenCalledWith('contacts.import.tooMany');
     });
 
     it('reports contacts that cannot be reloaded', () => {

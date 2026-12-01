@@ -32,6 +32,10 @@ public class ContactImportService {
 
     /** What a contact's name, email and phone hold at most, as their columns do. */
     static final int FIELD_MAX = 255;
+    /** The most contacts one import adds, a file holding more being refused whole. */
+    public static final int CONTACTS_MAX = 1_000;
+    /** The longest file pasted: room for {@link #CONTACTS_MAX} contacts with long names, emails and phones. */
+    public static final int CONTENT_MAX = 1_000_000;
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
     /** The headers naming the whole name. */
@@ -52,14 +56,19 @@ public class ContactImportService {
         Long freelanceId = freelance.getId();
 
         List<ParsedContact> parsed = parse(content);
+        if (parsed.size() > CONTACTS_MAX) {
+            throw new IllegalArgumentException("Import at most 1,000 contacts at once");
+        }
         int imported = 0;
         int skipped = 0;
-        // An email the workspace or the file already has, case aside, is a duplicate.
-        Set<String> seen = new HashSet<>();
+        // An email the workspace or the file already has, case aside, is a duplicate: the workspace's read at once.
+        Set<String> emails = new HashSet<>();
+        parsed.forEach(parsedContact -> java.util.Optional.ofNullable(email(parsedContact.email()))
+            .ifPresent(email -> emails.add(email.toLowerCase(Locale.ROOT))));
+        Set<String> seen = emails.isEmpty() ? new HashSet<>() : new HashSet<>(contactRepository.findLowerEmailsIn(freelanceId, emails));
         for (ParsedContact parsedContact : parsed) {
             String email = email(parsedContact.email());
-            if (email != null && (!seen.add(email.toLowerCase(Locale.ROOT)) ||
-                    contactRepository.existsByEmailIgnoreCaseAndFreelanceId(email, freelanceId))) {
+            if (email != null && !seen.add(email.toLowerCase(Locale.ROOT))) {
                 skipped++;
                 continue;
             }

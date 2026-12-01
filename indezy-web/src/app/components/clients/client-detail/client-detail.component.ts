@@ -30,6 +30,7 @@ import { CompanyScorecardComponent } from '../../../shared/components/company-sc
 import { MembersScorecardComponent } from '../../../shared/components/members-scorecard/members-scorecard.component';
 import { ClientReviewsComponent } from '../client-reviews/client-reviews.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
     selector: 'app-client-detail',
@@ -262,7 +263,8 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
                 { imported: result.imported, skipped: result.skipped });
               this.loadContacts();
             },
-            error: () => this.notificationService.error('contacts.import.error')
+            error: (error: HttpErrorResponse) =>
+              this.notificationService.error(error.status === 400 ? 'contacts.import.tooMany' : 'contacts.import.error')
           });
       });
   }

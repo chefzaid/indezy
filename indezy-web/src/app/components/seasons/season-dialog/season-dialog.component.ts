@@ -14,6 +14,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { Season } from '../../../models/season.models';
 import { fromIsoDate, toIsoDate } from '../../../shared/locale/app-locale';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
+import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
 export interface SeasonDialogData {
   freelanceId: number;
@@ -62,6 +63,7 @@ export function endAfterStartValidator(group: AbstractControl): ValidationErrors
   styleUrls: ['./season-dialog.component.scss']
 })
 export class SeasonDialogComponent {
+  readonly freeTextMax = FREE_TEXT_MAX;
   readonly isEditMode: boolean;
   seasonForm: FormGroup;
   isSubmitting = false;

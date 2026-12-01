@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -167,8 +168,7 @@ class ContactImportServiceTest {
             Pierre,Martin,pierre@y.com
             """;
         when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
-        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId("marie@x.com", 1L)).thenReturn(true);
-        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId("pierre@y.com", 1L)).thenReturn(false);
+        when(contactRepository.findLowerEmailsIn(eq(1L), any())).thenReturn(List.of("marie@x.com"));
 
         ContactImportResultDto result = contactImportService.importForClient(5L, csv);
 
@@ -177,6 +177,24 @@ class ContactImportServiceTest {
         assertThat(result.getSkipped()).isEqualTo(1);
 
         verify(contactRepository, times(1)).save(any(Contact.class));
+    }
+
+    @Test
+    void refusesAFileOfMoreThanAThousandContactsWholeAndReadsTheWorkspacesEmailsOnce() {
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        StringBuilder csv = new StringBuilder("First Name,Email\n");
+        for (int i = 0; i <= ContactImportService.CONTACTS_MAX; i++) {
+            csv.append("Contact").append(i).append(",c").append(i).append("@x.com\n");
+        }
+        assertThatThrownBy(() -> contactImportService.importForClient(5L, csv.toString()))
+            .isInstanceOf(IllegalArgumentException.class).hasMessage("Import at most 1,000 contacts at once");
+        verify(contactRepository, never()).save(any(Contact.class));
+
+        // A thousand are imported, their emails checked against the workspace's in one query.
+        String thousand = csv.substring(0, csv.lastIndexOf("Contact" + ContactImportService.CONTACTS_MAX));
+        when(contactRepository.findLowerEmailsIn(eq(1L), any())).thenReturn(List.of());
+        assertThat(contactImportService.importForClient(5L, thousand).getImported()).isEqualTo(ContactImportService.CONTACTS_MAX);
+        verify(contactRepository, times(1)).findLowerEmailsIn(eq(1L), any());
     }
 
     @Test
@@ -189,8 +207,7 @@ class ContactImportServiceTest {
             Léa,,lea@y.fr
             """;
         when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
-        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId(any(), eq(1L))).thenReturn(false);
-        when(contactRepository.existsByEmailIgnoreCaseAndFreelanceId("lea@y.fr", 1L)).thenReturn(true);
+        when(contactRepository.findLowerEmailsIn(eq(1L), any())).thenReturn(List.of("lea@y.fr"));
 
         ContactImportResultDto result = contactImportService.importForClient(5L, csv);
 

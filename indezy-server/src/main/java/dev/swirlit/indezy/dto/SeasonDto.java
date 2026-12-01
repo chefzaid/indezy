@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.util.WholeNumberDeserializer;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -26,6 +27,7 @@ public class SeasonDto {
     private LocalDate startDate;
 
     private LocalDate endDate;
+    @Size(max = FreeText.MAX)
     private String objective;
 
     @Min(value = 1, message = "Target daily rate must be positive")
