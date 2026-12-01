@@ -1415,6 +1415,8 @@
         "SESSION_REVOKED": "{{device}} déconnecté à distance",
         "OTHER_SESSIONS_REVOKED": "{{count}} autres sessions déconnectées",
         "PASSWORD_CHANGED": "Mot de passe changé",
+        "PASSWORD_RESET": "Mot de passe réinitialisé depuis le lien reçu par e-mail",
+        "EMAIL_VERIFIED": "Adresse e-mail confirmée",
         "TWO_FACTOR_ENABLED": "Double authentification activée",
         "TWO_FACTOR_DISABLED": "Double authentification désactivée",
         "DATA_EXPORTED": "Données exportées",

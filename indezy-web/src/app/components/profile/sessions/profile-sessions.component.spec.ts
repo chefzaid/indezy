@@ -6,8 +6,9 @@ import { AccountEvent, AccountEventPage, AccountSession } from '../../../models'
 import { AccountSecurityService } from '../../../services/account-security/account-security.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-import { ProfileSessionsComponent } from './profile-sessions.component';
+import { EVENT_ICONS, ProfileSessionsComponent } from './profile-sessions.component';
 import en from '../../../../assets/i18n/en.json';
+import fr from '../../../../assets/i18n/fr.json';
 
 describe('ProfileSessionsComponent', () => {
   let security: jasmine.SpyObj<AccountSecurityService>;
@@ -119,6 +120,15 @@ describe('ProfileSessionsComponent', () => {
     expect(component.describe(event(9, 'CONTACTS_ANONYMIZED', '4'))).toBe('4 contacts anonymized after the retention period');
     expect(component.eventIcon(event(9, 'NETWORK_SANCTIONED'))).toBe('gavel');
     expect(component.eventIcon({ ...event(9, 'PASSWORD_CHANGED'), type: 'SOMETHING_NEW' as never })).toBe('history');
+  });
+
+  it('names every kind of event in both languages, the password reset and the email confirmation included', () => {
+    for (const translations of [en, fr]) {
+      const types = translations.profile.activity.types as Record<string, string>;
+      expect(Object.keys(EVENT_ICONS).filter(type => !types[type])).toEqual([]);
+    }
+    expect(Object.keys(EVENT_ICONS)).toContain('PASSWORD_RESET');
+    expect(Object.keys(EVENT_ICONS)).toContain('EMAIL_VERIFIED');
   });
 
   it('says when nothing is recorded, or when it cannot be read', () => {

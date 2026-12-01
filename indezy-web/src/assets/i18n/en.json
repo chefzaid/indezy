@@ -1415,6 +1415,8 @@
         "SESSION_REVOKED": "Signed out {{device}} remotely",
         "OTHER_SESSIONS_REVOKED": "Signed out of {{count}} other sessions",
         "PASSWORD_CHANGED": "Password changed",
+        "PASSWORD_RESET": "Password reset from the emailed link",
+        "EMAIL_VERIFIED": "Email address confirmed",
         "TWO_FACTOR_ENABLED": "Two-factor authentication turned on",
         "TWO_FACTOR_DISABLED": "Two-factor authentication turned off",
         "DATA_EXPORTED": "Data exported",
