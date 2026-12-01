@@ -92,9 +92,14 @@
 
   <!-- Kanban Board Mode -->
   @if (viewMode === 'kanban' && seasonResolved) {
-    <div class="kanban-mode">
-      <app-kanban-board [seasonId]="selectedSeason?.id ?? null"></app-kanban-board>
-    </div>
+    <!-- The board's code loads once it is shown: the overview is the usual first view. -->
+    @defer (on immediate) {
+      <div class="kanban-mode">
+        <app-kanban-board [seasonId]="selectedSeason?.id ?? null"></app-kanban-board>
+      </div>
+    } @placeholder {
+      <div class="kanban-mode" role="status">{{ 'common.loading' | translate }}</div>
+    }
   }
 
   <!-- Overview Mode -->

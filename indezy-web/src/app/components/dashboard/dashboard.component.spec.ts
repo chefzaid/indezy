@@ -399,11 +399,15 @@ describe('DashboardComponent', () => {
   });
 
   describe('view switch', () => {
-    it('remembers the pipeline board and shows it for the selected season', () => {
+    it('remembers the pipeline board and shows it for the selected season', async () => {
       create();
       component.onSeasonChange(season);
 
       component.switchView('kanban');
+      // The board's code loads as it is shown.
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
 
       expect(localStorage.getItem(DashboardComponent.VIEW_MODE_KEY)).toBe('kanban');
       expect(element().querySelector('.overview-content')).toBeNull();
