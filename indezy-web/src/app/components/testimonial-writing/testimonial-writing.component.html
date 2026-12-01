@@ -7,6 +7,8 @@
         <div class="state">
           <mat-spinner [attr.aria-label]="'common.loading' | translate" diameter="40"></mat-spinner>
         </div>
+      } @else if (loadFailed) {
+        <app-load-failed data-testimonial-failed (retry)="load()"></app-load-failed>
       } @else if (invalidLink || !request) {
         <div class="state" data-testimonial-invalid>
           <mat-icon class="state-icon" aria-hidden="true">link_off</mat-icon>

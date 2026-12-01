@@ -66,7 +66,9 @@
     },
     "loading": "Chargement",
     "removeItem": "Retirer {{item}}",
-    "copyError": "Le texte n'a pas pu être copié : sélectionnez-le et copiez-le à la main."
+    "copyError": "Le texte n'a pas pu être copié : sélectionnez-le et copiez-le à la main.",
+    "loadFailedTitle": "Cette page n'a pas pu être chargée",
+    "loadFailedMessage": "Vérifiez votre connexion, puis réessayez."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -3256,8 +3258,6 @@
   "publicProfile": {
     "notFoundTitle": "Aucun profil ici",
     "notFoundMessage": "Cette adresse n'affiche aucun profil : il a peut-être été masqué ou changé.",
-    "failedTitle": "Ce profil n'a pas pu être chargé",
-    "failedMessage": "Vérifiez votre connexion, puis réessayez.",
     "photo": "Photo de {{name}}",
     "availableNow": "Disponible maintenant",
     "availableFrom": "Disponible à partir du {{date}}",

@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { PublicTestimonialRequest, Testimonial, TestimonialAnswer, TestimonialLink, TestimonialRequest, TestimonialStatus } from '../../models';
 
 export const TESTIMONIAL_TOKEN_HEADER = 'X-Testimonial-Token';
@@ -30,9 +31,10 @@ export class TestimonialService {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
-  /** What the link shows its author; the token comes from the part of the link after #. */
+  /** What the link shows its author; the token comes from the part of the link after #. The page tells a failure itself. */
   open(token: string): Observable<PublicTestimonialRequest> {
-    return this.http.get<PublicTestimonialRequest>(this.publicUrl, { headers: new HttpHeaders({ [TESTIMONIAL_TOKEN_HEADER]: token }) });
+    return this.http.get<PublicTestimonialRequest>(this.publicUrl, { headers: new HttpHeaders({ [TESTIMONIAL_TOKEN_HEADER]: token }),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   answer(token: string, answer: TestimonialAnswer): Observable<PublicTestimonialRequest> {

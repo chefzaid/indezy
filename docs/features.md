@@ -62,7 +62,10 @@ Support** lists every request, open ones first, with its author's address, and a
 in the email. Requests go with their account and are part of the data export. An error message in the app offers
 **Report** (and stays 6 seconds), which opens Support on a problem with that error and the page it came from; pages
 open without an account keep **Close**.
-A **Copy** button says the text was copied, or that the browser refused it, to select and copy it by hand.
+A **Copy** button says the text was copied, or that the browser refused it, to select and copy it by hand. A page opened
+from a link without an account (a public profile, a booking link, a shared CV, a testimonial request, a network
+invitation) that could not be read, offline or on a server error, says so with **Retry**: only a link that leads nowhere
+says it is invalid.
 
 **Help** in the left menu (`/help`, open with or without an account) explains how Indezy works, area by area, for
 freelancers rather than developers: getting started, the account and its data, keyboard shortcuts, the FAQ, the offer
@@ -449,7 +452,7 @@ name, title, city, presentation, skills with levels, languages, links, photo and
 schools chosen for it. The email, phone,
 address and workspace records stay private. The address has 3 to 40 lower-case letters, digits and single dashes, one
 per account. A hidden profile and an unknown address both answer "No profile here"; a page that could not be read
-(offline, a server error) says so instead, with **Retry**.
+(offline, a server error) says so instead, with **Retry** ([Support Requests](#support-requests)).
 
 ### Testimonials
 

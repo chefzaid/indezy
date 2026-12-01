@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { CvShareService } from './cv-share.service';
 
 describe('CvShareService', () => {
@@ -19,6 +20,8 @@ describe('CvShareService', () => {
     const opened = http.expectOne(call => call.url.endsWith('/public/cv-shares'));
     expect(opened.request.headers.get('X-Cv-Token')).toBe('secret');
     expect(opened.request.url).not.toContain('secret');
+    // The page says itself that the link could not be read.
+    expect(opened.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.dossier('secret', 'DOCX').subscribe();
     const dossier = http.expectOne(call => call.url.endsWith('/public/cv-shares/dossier'));
     expect(dossier.request.params.get('format')).toBe('DOCX');

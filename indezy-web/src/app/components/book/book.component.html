@@ -4,6 +4,8 @@
     <mat-card-content>
       @if (loading) {
         <div class="state"><mat-spinner diameter="40" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+      } @else if (failed) {
+        <app-load-failed data-book-failed (retry)="retry()"></app-load-failed>
       } @else if (!page) {
         <div class="state" data-book-invalid>
           <mat-icon class="state-icon" aria-hidden="true">event_busy</mat-icon>

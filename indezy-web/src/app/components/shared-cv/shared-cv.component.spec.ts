@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { CvShareService } from '../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -44,7 +45,7 @@ describe('SharedCvComponent', () => {
     expect(create(null).element.querySelector('[data-shared-cv-invalid]')).not.toBeNull();
     TestBed.resetTestingModule();
     service = jasmine.createSpyObj('CvShareService', ['open']);
-    service.open.and.returnValue(throwError(() => new Error('404')));
+    service.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     TestBed.configureTestingModule({
       imports: [SharedCvComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { fragment: 'old' } } }, { provide: CvShareService, useValue: service }]
@@ -52,5 +53,21 @@ describe('SharedCvComponent', () => {
     const fixture = TestBed.createComponent(SharedCvComponent);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-shared-cv-invalid]')).not.toBeNull();
+  });
+
+  it('says a link that could not be read failed, not that it no longer opens, and reads it again on Retry', () => {
+    // The spies made, the link read again failing.
+    create('secret');
+    service.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const fixture = TestBed.createComponent(SharedCvComponent);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('[data-shared-cv-failed]')).not.toBeNull();
+    expect(page.querySelector('[data-shared-cv-invalid]')).toBeNull();
+
+    service.open.and.returnValue(of({ name: 'A. M.', headline: null, language: 'FR', layout: 'ANONYMOUS', expiresAt: '2026-12-05T08:00:00Z' }));
+    page.querySelector<HTMLButtonElement>('[data-shared-cv-failed] button')?.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-shared-cv-name]')?.textContent).toContain('A. M.');
   });
 });

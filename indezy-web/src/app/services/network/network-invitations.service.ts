@@ -26,9 +26,10 @@ export class NetworkInvitationsService {
     return this.http.post<ContactStanding>(`${this.url}/contacts/${contactId}`, null);
   }
 
-  /** Who invites, from the link's token. */
+  /** Who invites, from the link's token. The page tells a failure itself. */
   read(token: string): Observable<PublicNetworkInvitation> {
-    return this.http.get<PublicNetworkInvitation>(this.publicUrl, { headers: new HttpHeaders({ [INVITATION_TOKEN_HEADER]: token }) });
+    return this.http.get<PublicNetworkInvitation>(this.publicUrl, { headers: new HttpHeaders({ [INVITATION_TOKEN_HEADER]: token }),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Never to be invited again. */

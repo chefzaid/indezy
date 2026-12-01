@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@
 import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,12 +13,13 @@ import { Subject, takeUntil } from 'rxjs';
 import { Education, PublicProfile } from '../../models';
 import { PublicProfileService } from '../../services/public-profile/public-profile.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 /** A freelancer's public profile, opened from its link without an account. */
 @Component({
   selector: 'app-public-profile',
-  imports: [CommonModule, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
-    PublicPageHeaderComponent],
+  imports: [CommonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
+    PublicPageHeaderComponent, LoadFailedComponent],
   templateUrl: './public-profile.component.html',
   styleUrls: ['./public-profile.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager

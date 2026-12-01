@@ -14,9 +14,9 @@ describe('TestimonialWritingComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   const open: PublicTestimonialRequest = { freelancerName: 'Alice Martin', recipientName: 'Léa Martin', answered: false };
 
-  function create(fragment: string | null, answer: PublicTestimonialRequest | Error = open): HTMLElement {
+  function create(fragment: string | null, answer: PublicTestimonialRequest | HttpErrorResponse = open): HTMLElement {
     testimonials = jasmine.createSpyObj('TestimonialService', ['open', 'answer']);
-    testimonials.open.and.returnValue(answer instanceof Error ? throwError(() => answer) : of(answer));
+    testimonials.open.and.returnValue(answer instanceof HttpErrorResponse ? throwError(() => answer) : of(answer));
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     TestBed.configureTestingModule({
       imports: [TestimonialWritingComponent, TranslateModule.forRoot()],
@@ -32,7 +32,20 @@ describe('TestimonialWritingComponent', () => {
     expect(create(null).querySelector('[data-testimonial-invalid]')).not.toBeNull();
     expect(testimonials.open).not.toHaveBeenCalled();
     TestBed.resetTestingModule();
-    expect(create('bad', new Error('404')).querySelector('[data-testimonial-invalid]')).not.toBeNull();
+    expect(create('bad', new HttpErrorResponse({ status: 404 })).querySelector('[data-testimonial-invalid]')).not.toBeNull();
+  });
+
+  it('says a link that could not be read failed, not that it is invalid, and reads it again on Retry', () => {
+    const element = create('token', new HttpErrorResponse({ status: 0 }));
+    expect(element.querySelector('[data-testimonial-failed]')).not.toBeNull();
+    expect(element.querySelector('[data-testimonial-invalid]')).toBeNull();
+
+    testimonials.open.and.returnValue(of(open));
+    element.querySelector<HTMLButtonElement>('[data-testimonial-failed] button')?.click();
+    fixture.detectChanges();
+    expect(testimonials.open).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('[data-testimonial-failed]')).toBeNull();
+    expect(element.querySelector('[data-testimonial-invalid]')).toBeNull();
   });
 
   it('writes the testimonial once its author agrees to be named, then thanks them', () => {

@@ -383,6 +383,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/components/company-scorecard/company-scorecard.component',
   'shared/components/confirm-dialog/confirm-dialog.component',
   'shared/components/list-selection-bar/list-selection-bar.component',
+  'shared/components/load-failed/load-failed.component',
   'shared/components/loading/loading.component',
   'shared/components/logo/logo.component',
   'shared/components/markdown/markdown',

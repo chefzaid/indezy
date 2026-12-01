@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { SharedReads } from '../shared-reads/shared-reads.service';
 import { Booking, BookingConfirmation, BookingPage, BookingRequest, BookingSettings, PublicBookingPage } from '../../models';
 
@@ -35,8 +36,9 @@ export class BookingService {
     return this.http.post<Booking>(`${this.API_URL}/bookings/${id}/cancel`, null);
   }
 
+  /** A booking link's page, for a visitor; the page tells a failure itself. */
   publicPage(slug: string): Observable<PublicBookingPage> {
-    return this.http.get<PublicBookingPage>(`${this.API_URL}/public/booking/${encodeURIComponent(slug)}`);
+    return this.http.get<PublicBookingPage>(`${this.API_URL}/public/booking/${encodeURIComponent(slug)}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   book(slug: string, request: BookingRequest): Observable<BookingConfirmation> {

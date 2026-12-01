@@ -14,6 +14,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { BookingConfirmation, PublicBookingPage } from '../../models';
 import { BookingService } from '../../services/booking/booking.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { trimmedEmail } from '../../shared/utils/trimmed-email';
 
 /**
@@ -23,7 +24,7 @@ import { trimmedEmail } from '../../shared/utils/trimmed-email';
 @Component({
   selector: 'app-book',
   imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent],
+    MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent, LoadFailedComponent],
   templateUrl: './book.component.html',
   styleUrls: ['./book.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -34,6 +35,8 @@ export class BookComponent implements OnInit {
 
   page: PublicBookingPage | null = null;
   loading = true;
+  /** The page could not be read (offline, a server error), not that the link leads nowhere: worth trying again. */
+  failed = false;
   chosen: string | null = null;
   sending = false;
   confirmation: BookingConfirmation | null = null;
@@ -83,14 +86,23 @@ export class BookComponent implements OnInit {
     });
   }
 
+  /** Reads the page again after it could not be read. */
+  retry(): void {
+    this.loading = true;
+    this.load();
+  }
+
+  /** Reads the page; again after a time was taken, its free starts refreshed under the form. */
   private load(): void {
+    this.failed = false;
     this.bookings.publicPage(this.slug).subscribe({
       next: page => {
         this.page = page;
         this.loading = false;
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.page = null;
+        this.failed = error.status !== 404;
         this.loading = false;
       }
     });

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -10,6 +11,7 @@ import { PublicCvShare } from '../../models';
 import { CvShareService } from '../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { saveBlob } from '../../shared/utils/download-file';
 
 /**
@@ -18,7 +20,8 @@ import { saveBlob } from '../../shared/utils/download-file';
  */
 @Component({
   selector: 'app-shared-cv',
-  imports: [DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent],
+  imports: [DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent,
+    LoadFailedComponent],
   template: `
     <div class="shared-page">
       <app-public-page-header></app-public-page-header>
@@ -26,6 +29,8 @@ import { saveBlob } from '../../shared/utils/download-file';
         <mat-card-content>
           @if (loading) {
             <div class="state"><mat-spinner diameter="40" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+          } @else if (failed) {
+            <app-load-failed data-shared-cv-failed (retry)="load()"></app-load-failed>
           } @else if (!shared) {
             <div class="state" data-shared-cv-invalid>
               <mat-icon class="state-icon" aria-hidden="true">link_off</mat-icon>
@@ -73,6 +78,8 @@ export class SharedCvComponent implements OnInit {
 
   shared: PublicCvShare | null = null;
   loading = true;
+  /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
+  failed = false;
   private token = '';
 
   ngOnInit(): void {
@@ -81,13 +88,20 @@ export class SharedCvComponent implements OnInit {
       this.loading = false;
       return;
     }
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.failed = false;
     this.service.open(this.token).subscribe({
       next: shared => {
         this.shared = shared;
         this.loading = false;
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
+        this.failed = error.status !== 404;
         this.loading = false;
         this.changes.markForCheck();
       }

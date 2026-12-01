@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { CreatedCvShare, CvShare, PublicCvShare } from '../../models';
 
 export const CV_TOKEN_HEADER = 'X-Cv-Token';
@@ -24,9 +25,10 @@ export class CvShareService {
     return this.http.put<CvShare>(`${this.url}/users/cv-shares/${id}/revoke`, null);
   }
 
-  /** What the link shows; the token travels in a header, never in the address. */
+  /** What the link shows; the token travels in a header, never in the address. The page tells a failure itself. */
   open(token: string): Observable<PublicCvShare> {
-    return this.http.get<PublicCvShare>(`${this.url}/public/cv-shares`, { headers: new HttpHeaders({ [CV_TOKEN_HEADER]: token }) });
+    return this.http.get<PublicCvShare>(`${this.url}/public/cv-shares`, { headers: new HttpHeaders({ [CV_TOKEN_HEADER]: token }),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   dossier(token: string, format: 'PDF' | 'DOCX'): Observable<Blob> {

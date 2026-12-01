@@ -2,9 +2,9 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
-### A public profile that could not load
+### A link that could not load
 
-A public profile whose page could not be read, offline or on a server error, now says so with **Retry**, instead of telling the visitor there is no profile here. See [Getting started](/help/getting-started).
+A public profile, a booking link, a shared CV, a testimonial request or a network invitation whose page could not be read, offline or on a server error, now says so with **Retry**, instead of telling the visitor the link is invalid or there is no profile here. See [Getting started](/help/getting-started).
 
 ### When a copy fails
 

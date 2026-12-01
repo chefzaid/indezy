@@ -2,9 +2,9 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
-### Un profil public qui n'a pas pu se charger
+### Un lien qui n'a pas pu se charger
 
-Un profil public dont la page n'a pas pu être lue, hors connexion ou sur une erreur du serveur, le dit désormais avec **Réessayer**, au lieu d'annoncer au visiteur qu'il n'y a pas de profil ici. Voir [Bien démarrer](/help/getting-started).
+Un profil public, un lien de réservation, un CV partagé, une demande de témoignage ou une invitation au réseau dont la page n'a pas pu être lue, hors connexion ou sur une erreur du serveur, le dit désormais avec **Réessayer**, au lieu d'annoncer au visiteur que le lien n'est pas valide ou qu'il n'y a pas de profil ici. Voir [Bien démarrer](/help/getting-started).
 
 ### Quand une copie échoue
 

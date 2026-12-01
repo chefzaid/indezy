@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { TESTIMONIAL_TOKEN_HEADER, TestimonialService } from './testimonial.service';
 
 describe('TestimonialService', () => {
@@ -18,8 +19,10 @@ describe('TestimonialService', () => {
     service.delete(3).subscribe();
     http.expectOne(call => call.method === 'DELETE' && call.url.endsWith('/testimonials/3'));
     service.open('t').subscribe();
-    expect(http.expectOne(call => call.method === 'GET' && call.url.endsWith('/public/testimonials')).request.headers
-      .get(TESTIMONIAL_TOKEN_HEADER)).toBe('t');
+    const opened = http.expectOne(call => call.method === 'GET' && call.url.endsWith('/public/testimonials'));
+    expect(opened.request.headers.get(TESTIMONIAL_TOKEN_HEADER)).toBe('t');
+    // The page says itself that the link could not be read.
+    expect(opened.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.answer('t', { authorName: 'Léa', text: 'x'.repeat(20), consent: true }).subscribe();
     expect(http.expectOne(call => call.method === 'POST' && call.url.endsWith('/public/testimonials')).request.headers
       .get(TESTIMONIAL_TOKEN_HEADER)).toBe('t');

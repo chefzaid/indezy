@@ -94,4 +94,16 @@ describe('BookComponent', () => {
     TestBed.resetTestingModule();
     expect(create(of({ ...page, days: [] })).element.textContent).toContain('No free time in the coming days.');
   });
+
+  it('says a page that could not be read failed, not that the link does not work, and reads it again on Retry', () => {
+    const { element, detect } = create(throwError(() => new HttpErrorResponse({ status: 502 })));
+    expect(element.querySelector('[data-book-failed]')?.textContent).toContain('This page could not be loaded');
+    expect(element.querySelector('[data-book-invalid]')).toBeNull();
+
+    service.publicPage.and.returnValue(of(page));
+    element.querySelector<HTMLButtonElement>('[data-book-failed] button')?.click();
+    detect();
+    expect(element.querySelector('[data-book-failed]')).toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain('Call with Alice');
+  });
 });

@@ -16,6 +16,7 @@ import { PublicTestimonialRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { TestimonialService } from '../../services/testimonial/testimonial.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 /**
  * The page a client contact opens from a testimonial link, without an account (see docs/features.md#testimonials): who
@@ -25,7 +26,7 @@ import { PublicPageHeaderComponent } from '../../shared/components/public-page-h
 @Component({
   selector: 'app-testimonial-writing',
   imports: [RouterLink, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent],
+    MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent, LoadFailedComponent],
   templateUrl: './testimonial-writing.component.html',
   styleUrls: ['./testimonial-writing.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -48,6 +49,8 @@ export class TestimonialWritingComponent implements OnInit {
   request?: PublicTestimonialRequest;
   isLoading = true;
   invalidLink = false;
+  /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
+  loadFailed = false;
   isSending = false;
   private token = '';
 
@@ -58,6 +61,12 @@ export class TestimonialWritingComponent implements OnInit {
       this.invalidLink = true;
       return;
     }
+    this.load();
+  }
+
+  load(): void {
+    this.isLoading = true;
+    this.loadFailed = false;
     this.testimonials.open(this.token).subscribe({
       next: request => {
         this.request = request;
@@ -65,9 +74,10 @@ export class TestimonialWritingComponent implements OnInit {
         this.isLoading = false;
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.isLoading = false;
-        this.invalidLink = true;
+        this.invalidLink = error.status === 404;
+        this.loadFailed = !this.invalidLink;
         this.changes.markForCheck();
       }
     });

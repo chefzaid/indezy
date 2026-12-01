@@ -102,7 +102,7 @@ describe('PublicProfileComponent', () => {
     profiles.view.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     create();
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('[data-profile-failed]')?.textContent).toContain('publicProfile.failedTitle');
+    expect(page.querySelector('[data-profile-failed]')?.textContent).toContain('common.loadFailedTitle');
     expect(page.querySelector('[data-profile-not-found]')).toBeNull();
 
     profiles.view.and.returnValue(of(profile()));

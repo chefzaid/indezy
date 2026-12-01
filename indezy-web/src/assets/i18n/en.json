@@ -66,7 +66,9 @@
     },
     "loading": "Loading",
     "removeItem": "Remove {{item}}",
-    "copyError": "The text could not be copied: select it and copy it by hand."
+    "copyError": "The text could not be copied: select it and copy it by hand.",
+    "loadFailedTitle": "This page could not be loaded",
+    "loadFailedMessage": "Check your connection, then try again."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -3256,8 +3258,6 @@
   "publicProfile": {
     "notFoundTitle": "No profile here",
     "notFoundMessage": "This address shows no profile: it may have been hidden or changed.",
-    "failedTitle": "This profile could not be loaded",
-    "failedMessage": "Check your connection, then try again.",
     "photo": "Photo of {{name}}",
     "availableNow": "Available now",
     "availableFrom": "Available from {{date}}",
