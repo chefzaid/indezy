@@ -3755,6 +3755,7 @@
     "saved": "Saved",
     "deleted": "Document deleted",
     "saveError": "The document could not be saved. Please try again.",
+    "revokeError": "The link could not be revoked. Please try again.",
     "refused": "This file was refused: only PDF, PNG and JPEG files of 50 MB at most are kept.",
     "full": "The vault holds 30 documents at most: delete one first.",
     "loadError": "The documents could not be loaded.",

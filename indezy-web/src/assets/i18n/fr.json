@@ -3755,6 +3755,7 @@
     "saved": "Enregistré",
     "deleted": "Document supprimé",
     "saveError": "Le document n'a pas pu être enregistré. Veuillez réessayer.",
+    "revokeError": "Le lien n'a pas pu être révoqué. Réessayez.",
     "refused": "Ce fichier a été refusé : seuls les PDF, PNG et JPEG de 50 Mo au plus sont conservés.",
     "full": "Le coffre contient 30 documents au plus : supprimez-en un d'abord.",
     "loadError": "Les documents n'ont pas pu être chargés.",

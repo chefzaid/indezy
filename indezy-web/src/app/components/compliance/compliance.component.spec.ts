@@ -198,6 +198,6 @@ describe('ComplianceComponent', () => {
     expect(notifications.success).toHaveBeenCalledWith('compliance.revoked');
     service.revoke.and.returnValue(failure(500));
     component.revoke(component.packs[0]);
-    expect(notifications.error).toHaveBeenCalledWith('compliance.saveError');
+    expect(notifications.error).toHaveBeenCalledWith('compliance.revokeError');
   });
 });

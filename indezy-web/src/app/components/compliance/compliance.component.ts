@@ -170,7 +170,7 @@ export class ComplianceComponent implements OnInit {
           this.packs = this.packs.map(item => item.id === revoked.id ? revoked : item);
           this.notifications.success('compliance.revoked');
         },
-        error: () => this.notifications.error('compliance.saveError')
+        error: () => this.notifications.error('compliance.revokeError')
       });
     });
   }
