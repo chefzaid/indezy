@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,6 +13,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, debounceTime, forkJoin, map, merge, of, switchMap } from 'rxjs';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
+
 
 
 import { BillingIdentity, BlockStyle, BodyBlock, DeclarationFrequency, VatRegime, LEGAL_FORMS, LegalForm, MICRO_ACTIVITIES, MicroActivity, STYLED_BLOCKS, USUAL_BLOCK_STYLE,
@@ -38,6 +40,7 @@ export const PREVIEW_MAX_PAGES = 6;
 /** The seller's identity on the workspace's invoices: legal name and form, SIRET, VAT, address and bank details. */
 @Component({
   selector: 'app-profile-billing',
+  providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfileBillingComponent) }],
   imports: [DragDropModule, HelpLinkComponent, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatCheckboxModule, MatSelectModule,
     MatSlideToggleModule, TranslateModule],
   templateUrl: './profile-billing.component.html',

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject, HostListener } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, QueryList, ViewChild, ViewChildren, inject, HostListener } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AbstractControlOptions, FormBuilder, FormGroup, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -31,7 +31,8 @@ import { ProfileAccountDeletionComponent } from './account-deletion/profile-acco
 import { ProfileDataImportComponent } from './data-import/profile-data-import.component';
 import { ProfilePublicPageComponent } from './public-page/profile-public-page.component';
 import { ProfileNetworkComponent } from './network/profile-network.component';
-import { ProfilePrivacyComponent, ProfileTab } from './privacy/profile-privacy.component';
+import { ProfilePrivacyComponent } from './privacy/profile-privacy.component';
+import type { ProfileTab } from './privacy/profile-privacy.component';
 import { CapabilitiesService } from '../../services/admin/capabilities.service';
 import { ProfileSessionsComponent } from './sessions/profile-sessions.component';
 import { ProfileApiTokensComponent } from './api-tokens/profile-api-tokens.component';
@@ -43,7 +44,7 @@ import { AiSettingsComponent } from './ai-settings/ai-settings.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { DossierButtonComponent } from './dossier-button/dossier-button.component';
 import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.component';
-import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
+import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 
 /** The tabs before **Network** (personal information to billing), the public page aside when it shows. */
 const PROFILE_TABS_BEFORE_NETWORK = 7;
@@ -70,7 +71,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
    */
   hasUnsavedChanges(): boolean {
     return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty
-      || [this.billing, this.publicPage, this.emailTemplates, this.networkTab, this.aiSettings].some(tab => tab?.hasUnsavedChanges());
+      || [...(this.unsavedParts ?? []), this.emailTemplates, this.aiSettings].some(tab => tab?.hasUnsavedChanges());
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -80,10 +81,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   @ViewChild('passwordFormDirective') private passwordFormDirective?: FormGroupDirective;
   @ViewChild('career') private career?: ProfileCareerComponent;
-  @ViewChild(ProfileBillingComponent) private billing?: ProfileBillingComponent;
-  @ViewChild(ProfilePublicPageComponent) private publicPage?: ProfilePublicPageComponent;
+  /** The tabs opened that may hold what was typed (billing, public page, network): queried by token, their code loaded as they open. */
+  @ViewChildren(UNSAVED_PART) private unsavedParts?: QueryList<LeavesUnsaved>;
   @ViewChild(EmailTemplatesSettingsComponent) private emailTemplates?: EmailTemplatesSettingsComponent;
-  @ViewChild(ProfileNetworkComponent) private networkTab?: ProfileNetworkComponent;
   @ViewChild(AiSettingsComponent) private aiSettings?: AiSettingsComponent;
   /** The retention periods offered for contacts, in years; 0 for never. */
   readonly retentionYears = [0, 1, 2, 3, 5];

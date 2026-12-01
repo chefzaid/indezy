@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
 import { CanDeactivateFn } from '@angular/router';
 import { map } from 'rxjs';
 
@@ -8,6 +8,12 @@ import { ConfirmDialogService } from '../services/confirm-dialog.service';
 export interface LeavesUnsaved {
   hasUnsavedChanges(): boolean;
 }
+
+/**
+ * A part of a page that may hold what was typed and not saved: the page queries it by this token, so the part's code
+ * can still load on its own (a tab deferred until opened).
+ */
+export const UNSAVED_PART = new InjectionToken<LeavesUnsaved>('UnsavedPart');
 
 /**
  * Asks before leaving a form changed and not saved (a link, the menu, Cancel, the browser's Back): leaving loses what

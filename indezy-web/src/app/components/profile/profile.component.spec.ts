@@ -111,13 +111,18 @@ describe('ProfileComponent', () => {
     const component = bed.create().componentInstance;
     expect(component.hasUnsavedChanges()).toBeFalse();
     const tab = (unsaved: boolean) => ({ hasUnsavedChanges: () => unsaved });
-    component['billing'] = tab(false) as unknown as typeof component['billing'];
-    component['publicPage'] = tab(false) as unknown as typeof component['publicPage'];
+    // The billing, public page and network tabs, found by the token they provide as they load with their tab.
+    const parts = [tab(false), tab(false), tab(false)];
+    component['unsavedParts'] = parts as never;
     component['emailTemplates'] = tab(false) as unknown as typeof component['emailTemplates'];
-    component['networkTab'] = tab(false) as unknown as typeof component['networkTab'];
     component['aiSettings'] = tab(false) as unknown as typeof component['aiSettings'];
     expect(component.hasUnsavedChanges()).toBeFalse();
-    for (const name of ['billing', 'publicPage', 'emailTemplates', 'networkTab', 'aiSettings'] as const) {
+    for (const index of [0, 1, 2]) {
+      parts[index] = tab(true);
+      expect(component.hasUnsavedChanges()).withContext(`part ${index}`).toBeTrue();
+      parts[index] = tab(false);
+    }
+    for (const name of ['emailTemplates', 'aiSettings'] as const) {
       component[name] = tab(true) as never;
       expect(component.hasUnsavedChanges()).withContext(name).toBeTrue();
       component[name] = tab(false) as never;

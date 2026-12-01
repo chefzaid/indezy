@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Clipboard } from '@angular/cdk/clipboard';
@@ -9,6 +9,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject, takeUntil } from 'rxjs';
+import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
+
 
 import { SLUG_PATTERN, slugFrom } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -21,6 +23,7 @@ import { TestimonialsSectionComponent } from '../testimonials/testimonials-secti
  */
 @Component({
   selector: 'app-profile-public-page',
+  providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfilePublicPageComponent) }],
   imports: [TestimonialsSectionComponent, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSlideToggleModule,
     TranslateModule],
   templateUrl: './profile-public-page.component.html',

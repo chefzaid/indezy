@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -11,6 +11,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, finalize, switchMap, takeUntil } from 'rxjs';
+import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
+
 
 import { HANDLE_PATTERN, MemberCard, MessagingSettings, NetworkAvailability, NetworkFields, NetworkMembership, NetworkNotificationType,
   NetworkRestrictions } from '../../../models';
@@ -50,6 +52,7 @@ export type NoticeChannel = 'OFF' | 'APP' | 'EMAIL';
 
 @Component({
   selector: 'app-profile-network',
+  providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfileNetworkComponent) }],
   imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatSlideToggleModule, MatButtonToggleModule, TranslateModule,
     MemberCardComponent, ProfileFollowRequestsComponent],
   templateUrl: './profile-network.component.html',

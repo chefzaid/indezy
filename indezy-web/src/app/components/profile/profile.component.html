@@ -277,15 +277,21 @@
         </mat-tab>
         <mat-tab [label]="'profile.tabs.billing' | translate">
           <ng-template matTabContent>
+          @defer (on immediate) {
             <div class="tab-content">
               <app-profile-billing></app-profile-billing>
               <app-billing-templates></app-billing-templates>
             </div>
+          } @placeholder {
+            <div class="tab-content tab-loading" role="status">{{ 'common.loading' | translate }}</div>
+          }
           </ng-template>
         </mat-tab>
         <!-- Account Tab -->
         @if (capabilities.snapshot().features.PUBLIC_PROFILES) {
         <mat-tab [label]="'profile.tabs.publicPage' | translate">
+          <ng-template matTabContent>
+          @defer (on immediate) {
           <div class="tab-content">
             <mat-card class="form-section">
               <mat-card-content>
@@ -293,10 +299,16 @@
               </mat-card-content>
             </mat-card>
           </div>
+          } @placeholder {
+            <div class="tab-content tab-loading" role="status">{{ 'common.loading' | translate }}</div>
+          }
+          </ng-template>
         </mat-tab>
         }
         @if (capabilities.snapshot().features.SOCIAL_NETWORK) {
         <mat-tab [label]="'profile.tabs.network' | translate">
+          <ng-template matTabContent>
+          @defer (on immediate) {
           <div class="tab-content">
             <mat-card class="form-section">
               <mat-card-content>
@@ -304,9 +316,15 @@
               </mat-card-content>
             </mat-card>
           </div>
+          } @placeholder {
+            <div class="tab-content tab-loading" role="status">{{ 'common.loading' | translate }}</div>
+          }
+          </ng-template>
         </mat-tab>
         }
         <mat-tab [label]="'profile.tabs.privacy' | translate">
+          <ng-template matTabContent>
+          @defer (on immediate) {
           <div class="tab-content">
             <mat-card class="form-section">
               <mat-card-content>
@@ -314,8 +332,14 @@
               </mat-card-content>
             </mat-card>
           </div>
+          } @placeholder {
+            <div class="tab-content tab-loading" role="status">{{ 'common.loading' | translate }}</div>
+          }
+          </ng-template>
         </mat-tab>
         <mat-tab [label]="'profile.tabs.account' | translate">
+          <ng-template matTabContent>
+          @defer (on immediate) {
           <div class="tab-content">
             <mat-card class="form-section">
               <mat-card-header>
@@ -341,6 +365,10 @@
               </mat-card-content>
             </mat-card>
           </div>
+          } @placeholder {
+            <div class="tab-content tab-loading" role="status">{{ 'common.loading' | translate }}</div>
+          }
+          </ng-template>
         </mat-tab>
       </mat-tab-group>
     </div>
