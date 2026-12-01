@@ -103,7 +103,7 @@ describe('NetworkIdeasComponent', () => {
     component.title.setValue('Export CSV');
     tick(300);
     fixture.detectChanges();
-    expect(ideas.list).toHaveBeenCalledWith('TOP', null, 'Export CSV');
+    expect(ideas.list).toHaveBeenCalledWith('TOP', null, 'Export CSV', 0, true);
     expect(fixture.nativeElement.querySelectorAll('[data-idea-similar-item]').length).toBe(3);
     // Unread, none is suggested, and the next words are looked up again.
     ideas.list.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));

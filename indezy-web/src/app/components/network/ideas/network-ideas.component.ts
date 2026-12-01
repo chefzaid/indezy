@@ -109,7 +109,7 @@ export class NetworkIdeasComponent implements OnInit {
       return of([]);
     }
     // Unread, nothing is suggested, and the next words typed are looked up again.
-    return this.ideasService.list('TOP', null, typed).pipe(map(found => found.ideas.slice(0, 3)), catchError(() => of([])));
+    return this.ideasService.list('TOP', null, typed, 0, true).pipe(map(found => found.ideas.slice(0, 3)), catchError(() => of([])));
   }
 
   /** The board from its first page, as ordered and narrowed. */

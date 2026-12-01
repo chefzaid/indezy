@@ -371,10 +371,10 @@ export class ProfileCvImportDialogComponent {
   private readFile(file: File, linkedIn: boolean, kept = false): void {
     this.loading = true;
     this.cvFile = linkedIn || kept ? null : file;
-    const known: Observable<Training[]> = this.trainings.list().pipe(catchError(() => of([])));
+    const known: Observable<Training[]> = this.trainings.list(true).pipe(catchError(() => of([])));
     const names = this.skillNamesService.names$.pipe(first(), catchError(() => of(SkillNames.NONE)));
-    const experiences: Observable<Experience[]> = this.career.experiences().pipe(catchError(() => of([])));
-    const educations: Observable<Education[]> = this.career.educations().pipe(catchError(() => of([])));
+    const experiences: Observable<Experience[]> = this.career.experiences(true).pipe(catchError(() => of([])));
+    const educations: Observable<Education[]> = this.career.educations(true).pipe(catchError(() => of([])));
     let withoutAi = false;
     // Without AI (none set up, the allowance spent, the provider down), the CV is read by its headings instead.
     const source = linkedIn ? this.users.linkedInImport(file) : this.ai.profileImport(file).pipe(catchError((error: HttpErrorResponse) =>

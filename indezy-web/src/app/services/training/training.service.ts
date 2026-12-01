@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Training, TrainingDetails } from '../../models';
@@ -10,8 +11,9 @@ export class TrainingService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/trainings`;
 
-  list(): Observable<Training[]> {
-    return this.http.get<Training[]>(this.url);
+  /** The trainings; silent where they are only compared with a CV read. */
+  list(silent = false): Observable<Training[]> {
+    return this.http.get<Training[]>(this.url, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   create(details: TrainingDetails): Observable<Training> {

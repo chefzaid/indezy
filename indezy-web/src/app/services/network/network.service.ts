@@ -275,8 +275,8 @@ export class NetworkService {
   }
 
   /** The reader's own About section, and whether their won missions show. */
-  myAbout(): Observable<NetworkAbout> {
-    return this.http.get<NetworkAbout>(`${this.API_URL}/membership/about`);
+  myAbout(silent = false): Observable<NetworkAbout> {
+    return this.http.get<NetworkAbout>(`${this.API_URL}/membership/about`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   saveAbout(about: NetworkAbout): Observable<NetworkAbout> {
@@ -327,7 +327,8 @@ export class NetworkService {
   }
 
   /** The network's search for members: every word typed names them (name, handle, skill, city or headline), 20 a page. */
-  searchMembers(typed: string, page = 0, filters: MemberSearchFilters = {}): Observable<MemberDirectory> {
+  /** Members found; silent where they are only suggested as one types. */
+  searchMembers(typed: string, page = 0, filters: MemberSearchFilters = {}, silent = false): Observable<MemberDirectory> {
     let params = new HttpParams().set('q', typed).set('page', page);
     if (filters.city) {
       params = params.set('city', filters.city);
@@ -341,7 +342,7 @@ export class NetworkService {
     if (filters.now) {
       params = params.set('now', true);
     }
-    return this.http.get<MemberDirectory>(`${this.API_URL}/search/members`, { params });
+    return this.http.get<MemberDirectory>(`${this.API_URL}/search/members`, { params, context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   /** The network's search for posts: those holding what was typed, case aside, the newest first, 20 a page. */

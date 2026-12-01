@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Education, EducationDetails, Experience, ExperienceDetails } from '../../models';
@@ -12,8 +13,9 @@ export class CareerService {
   /** Emits once entries were added elsewhere, e.g. by the profile import, for the lists shown to read them again. */
   readonly changed = new Subject<void>();
 
-  experiences(): Observable<Experience[]> {
-    return this.http.get<Experience[]>(`${this.url}/experiences`);
+  /** The past positions; silent where they are only compared with a CV read. */
+  experiences(silent = false): Observable<Experience[]> {
+    return this.http.get<Experience[]>(`${this.url}/experiences`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   createExperience(details: ExperienceDetails): Observable<Experience> {
@@ -28,8 +30,9 @@ export class CareerService {
     return this.http.delete<void>(`${this.url}/experiences/${id}`);
   }
 
-  educations(): Observable<Education[]> {
-    return this.http.get<Education[]>(`${this.url}/educations`);
+  /** The schools; silent where they are only compared with a CV read. */
+  educations(silent = false): Observable<Education[]> {
+    return this.http.get<Education[]>(`${this.url}/educations`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   createEducation(details: EducationDetails): Observable<Education> {

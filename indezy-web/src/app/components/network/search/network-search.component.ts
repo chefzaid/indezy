@@ -84,7 +84,7 @@ export class NetworkSearchComponent implements OnInit {
         return of(typed ? [] : this.recentOptions());
       }
       const members = typed.startsWith('#') ? of([] as MemberCard[]) :
-        this.network.searchMembers(word).pipe(map(found => found.members), catchError(() => of([] as MemberCard[])));
+        this.network.searchMembers(word, 0, {}, true).pipe(map(found => found.members), catchError(() => of([] as MemberCard[])));
       // A tag is one word: what a tag may hold, so that the search is no pattern.
       const tags = typed.startsWith('@') || !TAG_WORD.test(word) ? of([] as string[]) :
         this.network.suggestTags(word).pipe(catchError(() => of([] as string[])));

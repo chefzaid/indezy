@@ -44,7 +44,7 @@ export class CardStrengthComponent implements OnInit {
   gaps: StrengthGap[] = [];
 
   ngOnInit(): void {
-    forkJoin([this.network.membership(), this.network.myAbout().pipe(catchError(() => of({ about: null, showMissions: false })))])
+    forkJoin([this.network.membership(), this.network.myAbout(true).pipe(catchError(() => of({ about: null, showMissions: false })))])
       .subscribe({
         next: ([membership, about]) => {
           if (membership.joined && membership.card) {

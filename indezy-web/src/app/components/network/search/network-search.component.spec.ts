@@ -39,7 +39,8 @@ describe('NetworkSearchComponent', () => {
     expect(component.options).toEqual([]);
     component.query.setValue('ka');
     tick(NETWORK_SEARCH_DELAY_MS);
-    expect(network.searchMembers).toHaveBeenCalledWith('ka');
+    // Suggested as one types: read silently.
+    expect(network.searchMembers).toHaveBeenCalledWith('ka', 0, {}, true);
     expect(network.suggestTags).toHaveBeenCalledWith('ka');
     expect(component.options.filter(option => option.kind === 'member').length).toBe(5);
     expect(component.options.filter(option => option.kind === 'tag').length).toBe(2);

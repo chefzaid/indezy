@@ -168,7 +168,7 @@ export class CvHistoryDialogComponent implements OnInit {
   restoring = false;
 
   ngOnInit(): void {
-    forkJoin([this.service.history(this.profile.id), this.service.sources().pipe(catchError(() => of(null)))]).subscribe({
+    forkJoin([this.service.history(this.profile.id), this.service.sources(true).pipe(catchError(() => of(null)))]).subscribe({
       next: ([revisions, sources]) => {
         this.revisions = revisions;
         this.sources = sources;

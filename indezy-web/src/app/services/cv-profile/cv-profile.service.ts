@@ -40,8 +40,8 @@ export class CvProfileService {
     return this.http.post<CvProfile>(`${this.url}/${id}/history/${revisionId}/restore`, null);
   }
 
-  sources(): Observable<CvProfileSources> {
-    return this.http.get<CvProfileSources>(`${this.url}/sources`);
+  sources(silent = false): Observable<CvProfileSources> {
+    return this.http.get<CvProfileSources>(`${this.url}/sources`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   create(details: CvProfileDetails): Observable<CvProfile> {

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
@@ -14,12 +15,13 @@ export class NetworkIdeasService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/network/ideas`;
 
-  list(sort: IdeaOrder, status: IdeaStatus | null, typed = '', page = 0): Observable<NetworkIdeas> {
+  /** The ideas; silent where similar ones are only suggested as one types. */
+  list(sort: IdeaOrder, status: IdeaStatus | null, typed = '', page = 0, silent = false): Observable<NetworkIdeas> {
     let params = new HttpParams().set('sort', sort).set('q', typed).set('page', page);
     if (status) {
       params = params.set('status', status);
     }
-    return this.http.get<NetworkIdeas>(this.url, { params });
+    return this.http.get<NetworkIdeas>(this.url, { params, context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   get(id: number): Observable<NetworkIdea> {
