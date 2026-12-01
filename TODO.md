@@ -343,6 +343,7 @@ The board uses generic columns: Contact => Tests & Entretiens => Offre => Abando
 - [x] Step scheduling with date/time and notes
 - [x] Step statuses: `TO_PLAN`, `PLANNED`, `CANCELED`, `WAITING_FEEDBACK`, `VALIDATED`, `FAILED`
 - [x] Kanban mode for moving opportunities across high-level statuses
+- [x] The network files' limits were never tested: 60 uploads a day, an empty or 50 MB+ file refused before it is read, a file listed twice attached once, another member's file, an image without a description and a fourth document refused (found 2026-12-01 reading `NetworkFileService`'s untested branches). `NetworkFileServiceTest` covers them.
 - [x] Five generic Kanban columns: Contact, Tests & Entretiens, Offre, Refusé, Accepté (existing opportunities migrated automatically)
 - [x] Refusé (formerly Perdu / Abandonné), before Accepté, says who refused: a red badge when the recruiter did, an orange one when I did, with an optional reason from either side
 - [x] Refusé split in two columns on 2026-11-17: Abandonné (refused by the recruiter) and Désisté (refused by me), who refused shown on hover of the column's title instead of a badge, the optional reason kept for both; existing refusals moved by their side (`RefusalStatusMigration`)
