@@ -23,6 +23,13 @@ describe('quoteFollowUp', () => {
     expect(expired.body).toContain('€12,500.00 excluding VAT');
     expect(expired.body).toContain('It expired on 2 December 2026');
     expect(expired.body.endsWith('Kind regards,')).toBeTrue();
+
+    // The other two: past its day in French, still open in English.
+    expect(plain(followUpText({ ...quote, expired: true } as Quote, 'Léa', 'Ada')).body)
+      .toContain('Il est arrivé à échéance le 2 décembre 2026 : si le projet tient toujours');
+    const open = plain(followUpText({ ...quote, language: 'EN' } as Quote, 'Lea', 'Ada'));
+    expect(open.body).toContain('Hello Lea,');
+    expect(open.body).toContain('It holds until 2 December 2026.');
   });
 
   it('writes to the quote\'s client in its language, nothing recorded once sent', () => {
