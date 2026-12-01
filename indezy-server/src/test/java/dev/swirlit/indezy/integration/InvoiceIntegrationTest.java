@@ -225,6 +225,35 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void refusesAnInvoiceBelowZeroAndASecondCancellation() {
+        call(alice, HttpMethod.PUT, "/users/billing", Map.of("legalName", "Alice Martin", "legalForm", "EI", "siret", "55210055400012",
+            "vatExempt", true, "address", "Paris", "iban", "FR7630006000011234567890189"), Map.class);
+        Map<String, Object> client = call(alice, HttpMethod.GET, "/clients/" + aliceClientId, null, Map.class).getBody();
+        client.put("address", "1 place de la Bourse");
+        call(alice, HttpMethod.PUT, "/clients/" + aliceClientId, client, Map.class);
+
+        // Below zero, an invoice is a credit note: it stays a draft.
+        long negative = idOf(call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", aliceClientId, "lines", List.of(
+            Map.of("description", "Audit", "quantity", 1, "unitPrice", 300, "vatRate", 0),
+            Map.of("description", "Remise", "quantity", -2, "unitPrice", 200, "vatRate", 0))), Map.class));
+        assertThat(call(alice, HttpMethod.POST, "/invoices/" + negative + "/issue", null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(alice, HttpMethod.GET, "/invoices/" + negative, null, Map.class).getBody()).containsEntry("status", "DRAFT");
+
+        // Two credit notes drafted at once: the first cancels the invoice, the second cannot cancel it again.
+        long invoice = idOf(call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", aliceClientId, "lines", List.of(
+            Map.of("description", "Audit", "quantity", 1, "unitPrice", 500, "vatRate", 0))), Map.class));
+        call(alice, HttpMethod.POST, "/invoices/" + invoice + "/issue", null, Map.class);
+        long first = idOf(call(alice, HttpMethod.POST, "/invoices/" + invoice + "/credit-note", null, Map.class));
+        long second = idOf(call(alice, HttpMethod.POST, "/invoices/" + invoice + "/credit-note", null, Map.class));
+        call(alice, HttpMethod.POST, "/invoices/" + first + "/issue", null, Map.class);
+        assertThat(call(alice, HttpMethod.GET, "/invoices/" + invoice, null, Map.class).getBody()).containsEntry("status", "CREDITED");
+        assertThat(call(alice, HttpMethod.POST, "/invoices/" + second + "/issue", null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(alice, HttpMethod.GET, "/invoices/" + second, null, Map.class).getBody()).containsEntry("status", "DRAFT");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void creditsAnIssuedInvoiceInPartThenInFull() throws IOException {
         call(alice, HttpMethod.PUT, "/users/billing", Map.of("legalName", "Alice Martin", "legalForm", "EI", "siret", "55210055400012",
