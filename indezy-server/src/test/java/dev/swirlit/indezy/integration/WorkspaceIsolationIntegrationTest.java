@@ -78,6 +78,22 @@ class WorkspaceIsolationIntegrationTest extends TwoAccountsIntegrationTest {
             .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(alice, HttpMethod.GET, "/projects/" + projectId, null, Map.class).getBody().get("archivedAt")).isNull();
         assertThat(call(bob, HttpMethod.GET, "/projects/" + bobProjectId, null, Map.class).getBody().get("archivedAt")).isNull();
+        // Nor name Alice's client his opportunity's ESN, or her source its source, creating it or changing it.
+        assertThat(call(bob, HttpMethod.POST, "/projects", Map.of("role", "Dev", "dailyRate", 500, "clientId", bobClientId,
+            "middlemanId", aliceClientId, "freelanceId", bob.freelanceId()), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(bob, HttpMethod.POST, "/projects", Map.of("role", "Dev", "dailyRate", 500, "clientId", bobClientId,
+            "sourceId", sourceId, "freelanceId", bob.freelanceId()), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        Map<String, Object> mine = call(bob, HttpMethod.GET, "/projects/" + bobProjectId, null, Map.class).getBody();
+        Map<String, Object> withAlicesEsn = new java.util.HashMap<>(mine);
+        withAlicesEsn.put("middlemanId", aliceClientId);
+        assertThat(call(bob, HttpMethod.PUT, "/projects/" + bobProjectId, withAlicesEsn, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+        Map<String, Object> withAlicesSource = new java.util.HashMap<>(mine);
+        withAlicesSource.put("sourceId", sourceId);
+        assertThat(call(bob, HttpMethod.PUT, "/projects/" + bobProjectId, withAlicesSource, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(bob, HttpMethod.GET, "/projects/" + bobProjectId, null, Map.class).getBody()).containsEntry("middlemanId", null)
+            .containsEntry("sourceId", null);
     }
 
     @Test
