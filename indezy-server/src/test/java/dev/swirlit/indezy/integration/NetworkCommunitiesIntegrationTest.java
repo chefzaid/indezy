@@ -104,6 +104,12 @@ class NetworkCommunitiesIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(status(bob, HttpMethod.DELETE, path + "/posts/" + carols, null)).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(posts(alice, path)).containsExactly(bobs);
         assertThat(status(bob, HttpMethod.DELETE, path + "/members/" + aliceHandle, null)).isEqualTo(HttpStatus.FORBIDDEN);
+        // The creator moderates already; a co-moderator does not remove another, until the creator steps them down.
+        assertThat(status(alice, HttpMethod.PUT, path + "/moderators/" + aliceHandle, null)).isEqualTo(HttpStatus.CONFLICT);
+        call(alice, HttpMethod.PUT, path + "/moderators/" + carolHandle, null, List.class);
+        assertThat(status(bob, HttpMethod.DELETE, path + "/members/" + carolHandle, null)).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(status(bob, HttpMethod.DELETE, path + "/moderators/" + carolHandle, null)).isEqualTo(HttpStatus.FORBIDDEN);
+        call(alice, HttpMethod.DELETE, path + "/moderators/" + carolHandle, null, List.class);
         assertThat(status(bob, HttpMethod.DELETE, path + "/members/" + carolHandle, null)).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(status(carol, HttpMethod.PUT, path + "/membership", null)).isEqualTo(HttpStatus.CONFLICT);
         Map<String, Object> page = call(bob, HttpMethod.GET, path, null, Map.class).getBody();

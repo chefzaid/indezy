@@ -348,6 +348,7 @@ The board uses generic columns: Contact => Tests & Entretiens => Offre => Abando
 - [x] Refusé (formerly Perdu / Abandonné), before Accepté, says who refused: a red badge when the recruiter did, an orange one when I did, with an optional reason from either side
 - [x] Refusé split in two columns on 2026-11-17: Abandonné (refused by the recruiter) and Désisté (refused by me), who refused shown on hover of the column's title instead of a badge, the optional reason kept for both; existing refusals moved by their side (`RefusalStatusMigration`)
 - [x] Drag-and-drop status changes from the Kanban board
+- [x] A community's moderation rights were tested for the creator and members only: a co-moderator removing or stepping down another co-moderator, and the creator named moderator again, were not (found 2026-12-01 reading `NetworkCommunityService`'s untested branches). `NetworkCommunitiesIntegrationTest` now checks the first two are refused until the creator steps the other down, and the last answers 409.
 - [x] Customizable pipeline templates per client/ESN (save a recruitment process and reuse it): **Templates** on the project's steps card, see `docs/features.md#interview-steps`
 - [x] Bulk actions on Kanban cards (archive, change status, assign source): a checkbox per card and a selection bar, through `PATCH /projects/bulk`
 - [x] Card aging indicators (highlight opportunities with no activity for X days)
