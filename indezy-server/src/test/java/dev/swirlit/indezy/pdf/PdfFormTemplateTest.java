@@ -10,6 +10,7 @@ import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -201,5 +203,35 @@ public class PdfFormTemplateTest {
         String noSeller = text(PdfFormTemplate.fill(form(List.of("invoice.number", "document_issueDate", "client.name", "line_description_1",
             "totals_toPay", "mentions")), page));
         assertThat(noSeller.substring(noSeller.indexOf("Développement Java"))).contains("Martin Conseil", "SIRET : 55210055400012");
+    }
+
+    @Test
+    void ticksTheVatExemptionBoxOrLeavesItBlankAndFlattensTheForm() throws IOException {
+        byte[] pdf;
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            PDAcroForm form = new PDAcroForm(document);
+            document.getDocumentCatalog().setAcroForm(form);
+            PDCheckBox box = new PDCheckBox(form);
+            box.setPartialName("vatExempt");
+            PDAnnotationWidget widget = box.getWidgets().getFirst();
+            widget.setRectangle(new PDRectangle(50, 700, 12, 12));
+            widget.setPage(page);
+            page.getAnnotations().add(widget);
+            form.getFields().add(box);
+            document.save(out);
+            pdf = out.toByteArray();
+        }
+        assertThat(PdfFormTemplate.key("vatExempt")).isEqualTo("vatExempt");
+
+        for (boolean exempt : new boolean[] {true, false}) {
+            byte[] filled = PdfFormTemplate.fill(pdf, new DocxTemplate.Values(Map.of(), List.of(), null, null, Map.of("vatExempt", exempt)));
+            // Filled, the form is flattened: nothing is left for the client to change.
+            try (PDDocument document = Loader.loadPDF(filled)) {
+                PDAcroForm form = document.getDocumentCatalog().getAcroForm();
+                assertThat(form == null || form.getFields().isEmpty()).isTrue();
+            }
+        }
     }
 }
