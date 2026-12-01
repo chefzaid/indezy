@@ -1,5 +1,19 @@
 Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a son article dans l'aide.
 
+## Décembre 2026
+
+### Une question avant de supprimer ce qui ne revient pas
+
+Retirer votre logo, votre papier à en-tête, votre police ou le fichier de vos conditions dans la facturation, un modèle Word de facture ou de devis, ou votre clé d'IA, et révoquer le lien de partage d'un CV demandent désormais d'abord, en disant ce qui part : rien de cela ne revient sans le déposer, le coller ou le partager à nouveau. Voir [Factures et devis](/help/invoices-quotes).
+
+### Davantage dit aux lecteurs d'écran
+
+En filtrant les opportunités, les clients, les contacts, les sources, les factures ou les devis, et en cherchant dans le réseau ou dans Indezy, un lecteur d'écran entend désormais combien de résultats il y a. La note d'une carte, un client sur liste noire, le nombre de nouvelles offres du menu, les messages non lus et les badges d'une offre sont dits en entier, et **max** à côté des jours par an d'une opportunité s'atteint au clavier.
+
+### Un profil plus léger
+
+Votre profil s'ouvre plus vite : ses onglets Facturation, Profil public, Réseau, Confidentialité et Compte, ainsi que le tableau du tableau de bord, se chargent quand vous les ouvrez.
+
 ## Novembre 2026
 
 ### Plus de changements perdus entre deux onglets

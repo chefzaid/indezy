@@ -1,5 +1,19 @@
 What's new in Indezy, the most recent first. Each feature has its article in the help.
 
+## December 2026
+
+### A question before deleting what cannot come back
+
+Removing your logo, letterhead, font or terms' file in the billing settings, an invoice or quote Word template, or your AI key, and revoking a CV's share link, now ask first and say what goes: none of these comes back but by uploading, pasting or sharing it again. See [Invoices and quotes](/help/invoices-quotes).
+
+### More said to screen readers
+
+Filtering the opportunities, clients, contacts, sources, invoices or quotes, and searching the network or Indezy, a screen reader now hears how many results there are. A card's rating, a blacklisted client, the menu's count of new offers, the unread messages and an offer's badges are said in full, and **max** beside an opportunity's days a year is reached with the keyboard.
+
+### A lighter profile
+
+Your profile opens faster: its Billing, Public profile, Network, Privacy and Account tabs, and the dashboard's board, load when you open them.
+
 ## November 2026
 
 ### No more changes lost between two tabs
