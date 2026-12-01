@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, Subject, of, throwError } from 'rxjs';import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 import en from '../../../../assets/i18n/en.json';
 import { AiStatus, UserPreferences } from '../../../models';

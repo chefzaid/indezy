@@ -7,8 +7,8 @@ import { of, throwError } from 'rxjs';
 import { CvProfile, CvShare } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { CvShareDialogComponent } from './cv-share-dialog.component';import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-
+import { CvShareDialogComponent } from './cv-share-dialog.component';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 const PROFILE = { id: 3, name: 'Backend' } as CvProfile;
 const SHARE: CvShare = { id: 5, profileId: 3, profileName: 'Backend', recipient: 'ESN Alpha', layout: 'NAMED', createdAt: '2026-11-28T08:00:00',

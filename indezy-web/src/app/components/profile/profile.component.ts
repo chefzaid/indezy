@@ -31,8 +31,7 @@ import { ProfileAccountDeletionComponent } from './account-deletion/profile-acco
 import { ProfileDataImportComponent } from './data-import/profile-data-import.component';
 import { ProfilePublicPageComponent } from './public-page/profile-public-page.component';
 import { ProfileNetworkComponent } from './network/profile-network.component';
-import { ProfilePrivacyComponent } from './privacy/profile-privacy.component';
-import type { ProfileTab } from './privacy/profile-privacy.component';
+import { ProfilePrivacyComponent, type ProfileTab } from './privacy/profile-privacy.component';
 import { CapabilitiesService } from '../../services/admin/capabilities.service';
 import { ProfileSessionsComponent } from './sessions/profile-sessions.component';
 import { ProfileApiTokensComponent } from './api-tokens/profile-api-tokens.component';

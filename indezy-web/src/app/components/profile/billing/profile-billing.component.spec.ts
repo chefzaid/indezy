@@ -2,8 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-
+import { of, throwError } from 'rxjs';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 import { BillingIdentity } from '../../../models';
 import { BillingService } from '../../../services/billing/billing.service';

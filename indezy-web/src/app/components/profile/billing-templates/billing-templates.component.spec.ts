@@ -6,8 +6,8 @@ import { of, throwError } from 'rxjs';
 import { DocumentTemplate } from '../../../models';
 import { BillingService } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { BillingTemplatesComponent } from './billing-templates.component';import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-
+import { BillingTemplatesComponent } from './billing-templates.component';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 describe('BillingTemplatesComponent', () => {
   // Each removal is confirmed; a test answers no where it says so.
