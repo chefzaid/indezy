@@ -347,9 +347,9 @@ public class InboxWatcherService {
 
     /** The open opportunity the contact last wrote about, else the latest changed one with their company. */
     private Project project(Freelance workspace, Contact contact) {
-        Optional<Project> last = interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(workspace.getId()).stream()
-            .filter(interaction -> interaction.getContact().getId().equals(contact.getId()) && interaction.getProject() != null &&
-                open(interaction.getProject()))
+        // The contact's own exchanges, the latest first: not every exchange of the workspace for each email read.
+        Optional<Project> last = interactions.findByContactIdOrderByOccurredOnDescIdDesc(contact.getId()).stream()
+            .filter(interaction -> interaction.getProject() != null && open(interaction.getProject()))
             .map(ContactInteraction::getProject).findFirst();
         if (last.isPresent() || contact.getClient() == null) {
             return last.orElse(null);

@@ -218,6 +218,26 @@ class InboundEmailIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void anInviteGoesToTheOpportunityTheContactLastWroteAboutRatherThanTheLatestChangedOneOfTheirCompany() throws Exception {
+        long contact = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Iris", "lastName", "Morel", "email",
+            "iris@acme.example", "clientId", aliceClientId), Map.class));
+        long discussed = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 650, "status", "CONTACT",
+            "clientId", aliceClientId, "freelanceId", alice.freelanceId()), Map.class));
+        call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", java.time.LocalDate.now().toString(),
+            "channel", "EMAIL", "direction", "OUTGOING", "summary", "Candidature Lead Kafka", "projectId", discussed), Map.class);
+        // Another opportunity with the same company, changed after.
+        long other = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Architecte", "dailyRate", 700, "status", "CONTACT",
+            "clientId", aliceClientId, "freelanceId", alice.freelanceId()), Map.class));
+        java.time.LocalDateTime slot = java.time.LocalDateTime.now().plusDays(4).withHour(11).withMinute(0).withSecond(0).withNano(0);
+
+        forward("in-35", "Iris Morel <iris@acme.example>", "Entretien", new dev.swirlit.indezy.ai.InboxReadingAiService.Read(
+            dev.swirlit.indezy.model.enums.InboxEmailKind.INTERVIEW_INVITE, List.of(slot), null, "Bonjour Iris, vendredi 11 h me convient."));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM interview_steps WHERE project_id = ?", Long.class, discussed)).isEqualTo(1L);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM interview_steps WHERE project_id = ?", Long.class, other)).isZero();
+    }
+
+    @Test
     void aRejectionForwardedAbandonsTheOpportunityAndAnAskFromSomeoneNewAddsThemAndDraftsTheAnswer() throws Exception {
         idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Hugo", "lastName", "Petit", "email",
             "hugo@acme.example", "clientId", aliceClientId), Map.class));
