@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * A member's **About** section and past missions (see docs/features.md#member-network): a few words they write, and, when
@@ -75,7 +74,7 @@ public class NetworkAboutService {
     }
 
     private static List<String> stack(String techStack) {
-        return techStack == null ? List.of() : Arrays.stream(techStack.split("[,;]")).map(String::strip).filter(Objects::nonNull)
+        return techStack == null ? List.of() : Arrays.stream(techStack.split("[,;]")).map(String::strip)
             .filter(skill -> !skill.isEmpty()).distinct().limit(8).toList();
     }
 }
