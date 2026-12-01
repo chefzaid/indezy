@@ -64,10 +64,16 @@ describe('HelpCenterComponent', () => {
     expect(hits[0].article.slug).toBe('invoices-quotes');
     expect(hits.map(hit => hit.article.slug)).toContain('activity-reports');
     expect(hits.find(hit => hit.article.slug === 'activity-reports')?.excerpt).toContain('timesheet into an invoice');
+    // How many is said in a region kept on the page, the list itself not read out.
+    const status = fixture.nativeElement.querySelector('[data-help-status]') as HTMLElement;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toContain(`${hits.length} article(s) found.`);
+    expect(fixture.nativeElement.querySelector('[data-help-results]').getAttribute('aria-live')).toBeNull();
     fixture.componentInstance.query.setValue('zzzz');
     tick(200);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-help-none]')).not.toBeNull();
+    expect(status.textContent).toContain('No article matches.');
     fixture.componentInstance.query.setValue('');
     tick(200);
     fixture.detectChanges();

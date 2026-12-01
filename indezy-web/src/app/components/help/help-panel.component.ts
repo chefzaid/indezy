@@ -55,6 +55,11 @@ export function helpArticleFor(url: string): HelpArticle {
         <mat-label>{{ 'help.panel.search' | translate }}</mat-label>
         <input matInput type="search" [formControl]="query" maxlength="80" data-help-panel-search>
       </mat-form-field>
+      <p class="cdk-visually-hidden" role="status" data-help-panel-status>
+        @if (hits !== null) {
+          {{ hits.length ? ('help.found' | translate: { count: hits.length }) : ('help.noResult' | translate) }}
+        }
+      </p>
       @if (hits !== null) {
         <ul class="hits" data-help-panel-hits>
           @for (hit of hits; track hit.article.slug) {

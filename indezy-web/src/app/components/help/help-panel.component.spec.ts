@@ -65,6 +65,9 @@ describe('HelpPanelComponent', () => {
     tick(200);
     fixture.detectChanges();
     expect(element.querySelector('[data-help-panel-hit]')!.textContent).toContain('…a CRA…');
+    // A screen reader hears how many, not the whole list.
+    expect(element.querySelector('[data-help-panel-status]')!.getAttribute('role')).toBe('status');
+    expect(element.querySelector('[data-help-panel-status]')!.textContent).toContain('help.found');
     element.querySelector<HTMLButtonElement>('[data-help-panel-hit="invoices-quotes"]')!.click();
     tick(200);
     fixture.detectChanges();
@@ -76,6 +79,7 @@ describe('HelpPanelComponent', () => {
     tick(200);
     fixture.detectChanges();
     expect(element.querySelector('[data-help-panel-no-hit]')).not.toBeNull();
+    expect(element.querySelector('[data-help-panel-status]')!.textContent).toContain('help.noResult');
     TestBed.inject(HttpTestingController).match(() => true);
   }));
 

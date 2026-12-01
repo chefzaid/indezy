@@ -5218,6 +5218,7 @@
     "subtitle": "How Indezy works and everything you can do with it, screen by screen.",
     "search": "Search the help",
     "noResult": "No article matches.",
+    "found": "{{count}} article(s) found.",
     "notFound": "This article does not exist.",
     "loadError": "This article could not be loaded.",
     "onThisPage": "On this page",

@@ -16,8 +16,14 @@
     <input matInput type="search" [formControl]="query" maxlength="80" data-help-search>
   </mat-form-field>
 
+  <!-- Said as it changes, without reading the whole list. -->
+  <p class="cdk-visually-hidden" role="status" data-help-status>
+    @if (hits !== null) {
+      {{ hits.length ? ('help.found' | translate: { count: hits.length }) : ('help.noResult' | translate) }}
+    }
+  </p>
   @if (hits !== null) {
-    <section class="results" aria-live="polite" data-help-results>
+    <section class="results" data-help-results>
       @if (hits.length === 0) {
         <p class="empty" data-help-none>{{ 'help.noResult' | translate }}</p>
       }

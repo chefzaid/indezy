@@ -16,7 +16,7 @@ Retirer votre logo, votre papier à en-tête, votre police ou le fichier de vos 
 
 ### Davantage dit aux lecteurs d'écran
 
-En filtrant les opportunités, les clients, les contacts, les sources, les factures ou les devis, et en cherchant dans le réseau ou dans Indezy, un lecteur d'écran entend désormais combien de résultats il y a. La note d'une carte, un client sur liste noire, le nombre de nouvelles offres du menu, les messages non lus et les badges d'une offre sont dits en entier, et **max** à côté des jours par an d'une opportunité s'atteint au clavier.
+En filtrant les opportunités, les clients, les contacts, les sources, les factures ou les devis, et en cherchant dans le réseau, l'aide ou Indezy, un lecteur d'écran entend désormais combien de résultats il y a. La note d'une carte, un client sur liste noire, le nombre de nouvelles offres du menu, les messages non lus et les badges d'une offre sont dits en entier, et **max** à côté des jours par an d'une opportunité s'atteint au clavier.
 
 ### Un profil plus léger
 
