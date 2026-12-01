@@ -107,6 +107,8 @@ public class ProjectService {
 
     /** The longest skill name a rename gives, as the profile's skills take. */
     public static final int TAG_MAX = 60;
+    /** The most cards one column's order holds: within what the database takes in one query. */
+    public static final int KANBAN_REORDER_MAX = 2_000;
 
     /**
      * Renames a skill/tech-stack tag across every project of a freelance. Matching is
@@ -449,9 +451,12 @@ public class ProjectService {
      * the given freelance are ignored, so a client cannot reorder another freelance's cards.
      */
     public void reorderKanbanColumn(Long freelanceId, List<Long> orderedProjectIds) {
+        if (orderedProjectIds == null || orderedProjectIds.size() > KANBAN_REORDER_MAX) {
+            throw new IllegalArgumentException("A column's order holds " + KANBAN_REORDER_MAX + " cards at most");
+        }
         log.debug("Reordering {} kanban cards for freelance: {}", orderedProjectIds.size(), freelanceId);
         Map<Long, Project> projectsById = new HashMap<>();
-        for (Project project : projectRepository.findAllById(orderedProjectIds)) {
+        for (Project project : projectRepository.findAllById(orderedProjectIds.stream().filter(java.util.Objects::nonNull).distinct().toList())) {
             projectsById.put(project.getId(), project);
         }
 

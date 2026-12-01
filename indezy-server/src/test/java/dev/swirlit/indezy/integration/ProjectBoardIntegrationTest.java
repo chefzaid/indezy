@@ -56,6 +56,16 @@ class ProjectBoardIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(column(alice, alice.freelanceId())).containsExactly(third, first, second);
         assertThat(call(bob, HttpMethod.PUT, "/projects/kanban/" + alice.freelanceId() + "/reorder", List.of(first), String.class)
             .getStatusCode().is4xxClientError()).isTrue();
+        // An empty place in the order is passed over; an order longer than a column holds is refused, the column as it was.
+        assertThat(call(alice, HttpMethod.PUT, "/projects/kanban/" + alice.freelanceId() + "/reorder",
+            java.util.Arrays.asList(first, null, second, third), String.class).getStatusCode().value()).isEqualTo(204);
+        assertThat(column(alice, alice.freelanceId())).containsExactly(first, second, third);
+        List<Long> tooMany = new java.util.ArrayList<>(java.util.stream.LongStream.rangeClosed(1, dev.swirlit.indezy.service.ProjectService.KANBAN_REORDER_MAX)
+            .map(id -> id + 1_000_000).boxed().toList());
+        tooMany.add(0, third);
+        assertThat(call(alice, HttpMethod.PUT, "/projects/kanban/" + alice.freelanceId() + "/reorder", tooMany, String.class)
+            .getStatusCode().value()).isEqualTo(400);
+        assertThat(column(alice, alice.freelanceId())).containsExactly(first, second, third);
     
         // A company's list holds the opportunities it is the intermediary of too, as its page shows them.
         long esn = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "ESN Alpha", "city", "Lyon", "isFinal", false,
