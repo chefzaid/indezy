@@ -46,6 +46,22 @@ class NetworkIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void suggestsAHandleForALongFirstNameWhoseStartIsTaken() {
+        flags.set(FeatureFlag.SOCIAL_NETWORK, true);
+        // A first name longer than a handle: the numbered suggestions keep their number.
+        String first = "jean" + java.util.UUID.randomUUID().toString().replaceAll("[^a-f]", "") + "maximilienalexandre";
+        Map<String, Object> profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
+        profile.putAll(Map.of("firstName", first, "lastName", "Martin"));
+        call(alice, HttpMethod.PUT, "/users/profile", profile, Map.class);
+        call(bob, HttpMethod.PUT, "/network/membership", Map.of("handle", first.substring(0, 30), "fields", ALL_SHOWN), Map.class);
+        Account carol = register("carol");
+        call(carol, HttpMethod.PUT, "/network/membership", Map.of("handle", first.substring(0, 28) + "_m", "fields", ALL_SHOWN), Map.class);
+
+        assertThat(call(alice, HttpMethod.GET, "/network/membership", null, Map.class).getBody())
+            .containsEntry("handle", first.substring(0, 29) + "2");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void joinsWithAUniqueHandleAndShowsTheChosenFieldsToMembersOnly() {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);

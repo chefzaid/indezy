@@ -284,15 +284,19 @@ public class NetworkService {
             members.findByHandle(handle).filter(holder -> !holder.getUserId().equals(userId)).isEmpty();
     }
 
-    /** The first name as a handle, then with the last name's initial or a number until one is free. */
+    /** The first name as a handle, then with the last name's initial or a number until one is free, a long name cut to make room. */
     private String suggestion(User user) {
         String first = plain(user.getFirstName());
         String base = first.length() >= 3 && Character.isLetter(first.charAt(0)) ? first : "member" + first;
         String last = plain(user.getLastName());
-        return Stream.concat(Stream.of(base, last.isEmpty() ? base : base + "_" + last.charAt(0)),
-                Stream.iterate(2, number -> number + 1).limit(98).map(number -> base + number))
-            .map(candidate -> candidate.length() > NetworkMember.HANDLE_MAX ? candidate.substring(0, NetworkMember.HANDLE_MAX) : candidate)
+        return Stream.concat(Stream.of(fit(base, ""), fit(base, last.isEmpty() ? "" : "_" + last.charAt(0))),
+                Stream.iterate(2, number -> number + 1).limit(98).map(number -> fit(base, String.valueOf(number))))
             .filter(candidate -> available(user.getId(), candidate)).findFirst().orElse("member" + user.getId());
+    }
+
+    /** The stem cut so that, with its suffix, it holds in a handle. */
+    private static String fit(String stem, String suffix) {
+        return stem.substring(0, Math.min(stem.length(), NetworkMember.HANDLE_MAX - suffix.length())) + suffix;
     }
 
     /** Lower-case letters and digits alone, accents dropped ({@code Léa-Marie} reads {@code leamarie}). */
