@@ -13,7 +13,7 @@ import { ProjectService } from '../../services/project/project.service';
 import { ClientService } from '../../services/client/client.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ClientDto } from '../../models/client.models';
-import { CreateProjectDto, ProjectStatus } from '../../models/project.models';
+import { CreateProjectDto, DAILY_RATE_MAX, ProjectStatus } from '../../models/project.models';
 import { askBeforeClosing } from '../../shared/guards/ask-before-closing';
 
 export interface KanbanQuickAddDialogData {
@@ -41,6 +41,7 @@ export interface KanbanQuickAddDialogData {
   styleUrls: ['./kanban-quick-add-dialog.component.scss']
 })
 export class KanbanQuickAddDialogComponent implements OnInit {
+  readonly rateMax = DAILY_RATE_MAX;
   quickAddForm: FormGroup;
   clients: ClientDto[] = [];
   isSubmitting = false;
@@ -57,7 +58,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
       // As long as the server takes an opportunity's role.
       role: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       clientId: ['', Validators.required],
-      dailyRate: ['', [Validators.required, Validators.min(1)]]
+      dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(DAILY_RATE_MAX)]]
     });
     // A click beside the window or Escape asks before losing what was typed.
     askBeforeClosing(this.dialogRef, () => this.quickAddForm.dirty);

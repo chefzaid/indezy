@@ -14,6 +14,7 @@ import { ClientService } from '../../services/client/client.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectStatus, ProjectDto } from '../../models/project.models';
 import { ClientDto } from '../../models/client.models';
+import { DAILY_RATE_MAX } from '../../models/project.models';
 
 describe('KanbanQuickAddDialogComponent', () => {
   let component: KanbanQuickAddDialogComponent;
@@ -75,6 +76,22 @@ describe('KanbanQuickAddDialogComponent', () => {
     expect(component.quickAddForm.valid).toBeFalse();
     component.quickAddForm.patchValue({ role: 'R'.repeat(255) });
     expect(component.quickAddForm.valid).toBeTrue();
+  });
+
+  it('takes a daily rate between 1 and what the server takes, and says which bound a typing slip crosses', () => {
+    const rate = component.quickAddForm.get('dailyRate')!;
+    const shown = (selector: string) => (fixture.nativeElement as HTMLElement).querySelector(selector);
+    rate.setValue(0);
+    rate.markAsTouched();
+    fixture.detectChanges();
+    expect(shown('[data-quick-add-rate-min]')).not.toBeNull();
+    rate.setValue(DAILY_RATE_MAX + 1);
+    fixture.detectChanges();
+    expect(shown('[data-quick-add-rate-max]')).not.toBeNull();
+    rate.setValue(DAILY_RATE_MAX);
+    fixture.detectChanges();
+    expect(rate.valid).toBeTrue();
+    expect(shown('[data-quick-add-rate-max]')).toBeNull();
   });
 
   it('should not submit while the form is invalid', () => {

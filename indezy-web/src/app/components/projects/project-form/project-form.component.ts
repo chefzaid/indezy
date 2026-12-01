@@ -23,7 +23,7 @@ import { SourceService } from '../../../services/source/source.service';
 import { SeasonService } from '../../../services/season/season.service';
 import { Season } from '../../../models/season.models';
 import { AuthService } from '../../../services/auth/auth.service';
-import { ProjectDto, ClientDto, SourceDto, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR } from '../../../models';
+import { ProjectDto, ClientDto, SourceDto, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR, DAILY_RATE_MAX } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { fromIsoDate, toIsoDate } from '../../../shared/locale/app-locale';
 import { blankToNull } from '../../../shared/utils/form-payload';
@@ -40,7 +40,7 @@ import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 export const NEW_RECORD = -1;
 
 /** A daily rate no mission reaches, as the server takes it: past it, a typing slip. */
-export const RATE_MAX = 100000;
+export const RATE_MAX = DAILY_RATE_MAX;
 /** Ten years, as the server takes them: a duration or a renewal past it is a typing slip. */
 export const MONTHS_MAX = 120;
 
@@ -199,7 +199,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       orderRenewalInMonths: ['', [Validators.min(0), Validators.max(MONTHS_MAX)]],
       nonSolicitationMonths: ['', [Validators.min(1), Validators.max(36), Validators.pattern('^[0-9]+$')]],
       workAddress: ['', [Validators.maxLength(255)]],
-      daysPerYear: [DEFAULT_DAYS_PER_YEAR, [Validators.min(1), Validators.max(365)]],
+      daysPerYear: [DEFAULT_DAYS_PER_YEAR, [Validators.min(1), Validators.max(366)]],
       link: ['', Validators.maxLength(255)],
       personalRating: [''],
       notes: [''],

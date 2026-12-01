@@ -80,6 +80,15 @@ describe('ProjectFormComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/projects', 41]);
   });
 
+  it('takes 366 days to bill in a leap year, as the server does', () => {
+    const component = create().componentInstance;
+    const days = component.projectForm.get('daysPerYear')!;
+    days.setValue(366);
+    expect(days.valid).toBeTrue();
+    days.setValue(367);
+    expect(days.hasError('max')).toBeTrue();
+  });
+
   it('refuses a rate or a duration no mission has, as the server would, saying why', () => {
     const fixture = create();
     fixture.detectChanges();

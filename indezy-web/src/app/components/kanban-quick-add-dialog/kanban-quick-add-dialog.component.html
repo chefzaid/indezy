@@ -41,6 +41,10 @@
           <mat-error>
             {{ 'errors.fieldRequired' | translate }}
           </mat-error>
+        } @else if (quickAddForm.get('dailyRate')?.hasError('min')) {
+          <mat-error data-quick-add-rate-min>{{ 'errors.minValue' | translate:{ value: 1 } }}</mat-error>
+        } @else if (quickAddForm.get('dailyRate')?.hasError('max')) {
+          <mat-error data-quick-add-rate-max>{{ 'errors.maxValue' | translate:{ value: rateMax } }}</mat-error>
         }
       </mat-form-field>
     </form>
