@@ -86,17 +86,46 @@ describe('MessengerDockComponent', () => {
     component.fold(component.windows[0]);
     fixture.detectChanges();
     expect(chat.querySelector('app-message-thread')).toBeNull();
-    // Three at most on a wide screen, the oldest closing first; fewer once the screen narrows.
+    // Three at most on a wide screen, the oldest closing first.
     component.openChat(2);
     component.openChat(3);
     component.openChat(4);
     expect(component.windows.map(window => window.id)).toEqual([2, 3, 4]);
-    (window.innerWidth as unknown as jasmine.Spy) = 700 as never;
+    expect(component.listOpen).toBeTrue();
     component.close(3);
     expect(component.windows.map(window => window.id)).toEqual([2, 4]);
     component.left(4);
     expect(component.windows.map(window => window.id)).toEqual([2]);
     expect(component.conversations.map(item => item.id)).not.toContain(4);
+    discardPeriodicTasks();
+  }));
+
+  it('keeps the windows that fit as the screen narrows, and gives a narrow screen to the chat opened', fakeAsync(() => {
+    const element = create();
+    const component = fixture.componentInstance;
+    const width = spyOnProperty(window, 'innerWidth').and.returnValue(1440);
+    component.openChat(1);
+    component.openChat(2);
+    component.openChat(3);
+    // A narrower screen keeps the latest two, then the latest one; widened again, none comes back.
+    width.and.returnValue(1200);
+    window.dispatchEvent(new Event('resize'));
+    expect(component.windows.map(window => window.id)).toEqual([2, 3]);
+    width.and.returnValue(700);
+    window.dispatchEvent(new Event('resize'));
+    expect(component.windows.map(window => window.id)).toEqual([3]);
+    width.and.returnValue(1440);
+    window.dispatchEvent(new Event('resize'));
+    expect(component.windows.map(window => window.id)).toEqual([3]);
+    // On a phone, the list makes way for the chat opened from it.
+    width.and.returnValue(700);
+    component.toggleList();
+    fixture.detectChanges();
+    (element.querySelector('[data-dock-conversation="1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.listOpen).toBeFalse();
+    expect(element.querySelector('[data-dock-list]')).toBeNull();
+    expect(component.windows.map(window => window.id)).toEqual([1]);
     discardPeriodicTasks();
   }));
 
