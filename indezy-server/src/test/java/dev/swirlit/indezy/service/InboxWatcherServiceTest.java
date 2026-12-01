@@ -61,4 +61,16 @@ class InboxWatcherServiceTest {
         assertThat(InboxWatcherService.displayName("lea.morel@kappa.example", "lea.morel@kappa.example")).isEmpty();
         assertThat(InboxWatcherService.displayName(null, "lea.morel@kappa.example")).isEmpty();
     }
+
+    @Test
+    void namesTheCompanyOfADomainPastACountrysSecondLevel() {
+        assertThat(InboxWatcherService.companyName("acme.fr")).isEqualTo("Acme");
+        assertThat(InboxWatcherService.companyName("mail.acme.fr")).isEqualTo("Acme");
+        assertThat(InboxWatcherService.companyName("acme.co.uk")).isEqualTo("Acme");
+        assertThat(InboxWatcherService.companyName("rh.acme.com.au")).isEqualTo("Acme");
+        assertThat(InboxWatcherService.companyName("lyon.gouv.fr")).isEqualTo("Lyon");
+        // A company whose own name is a second level, under a generic ending, keeps it.
+        assertThat(InboxWatcherService.companyName("co.com")).isEqualTo("Co");
+        assertThat(InboxWatcherService.companyName("localhost")).isEqualTo("Localhost");
+    }
 }

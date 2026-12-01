@@ -268,6 +268,20 @@ public class InboxWatcherService {
         return contacts.save(contact);
     }
 
+    /** The labels a country's registry puts under its code before the company's own: {@code co} of {@code acme.co.uk}. */
+    private static final Set<String> SECOND_LEVELS = Set.of("co", "com", "org", "net", "gov", "gouv", "ac", "edu", "asso");
+
+    /** The company a domain names: {@code Acme} of {@code mail.acme.fr} or {@code acme.co.uk}. */
+    static String companyName(String domain) {
+        String[] labels = domain.split("\\.");
+        int at = labels.length >= 2 ? labels.length - 2 : 0;
+        if (labels.length >= 3 && labels[labels.length - 1].length() == 2 && SECOND_LEVELS.contains(labels[at])) {
+            at--;
+        }
+        String label = labels[at];
+        return label.isEmpty() ? domain : Character.toUpperCase(label.charAt(0)) + label.substring(1);
+    }
+
     /** The workspace's company of {@code domain}, found by its domain or a contact's, else created from the domain. */
     private Client company(Freelance workspace, String domain, List<Contact> all) {
         List<Client> companies = clients.findByFreelanceId(workspace.getId());
@@ -281,9 +295,7 @@ public class InboxWatcherService {
         if (byContact.isPresent()) {
             return byContact.get();
         }
-        String[] labels = domain.split("\\.");
-        String label = labels.length >= 2 ? labels[labels.length - 2] : labels[0];
-        String name = label.isEmpty() ? domain : Character.toUpperCase(label.charAt(0)) + label.substring(1);
+        String name = companyName(domain);
         return clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(workspace.getId(), name).orElseGet(() -> {
             Client client = new Client();
             client.setCompanyName(cut(name, InboxEmail.TEXT_MAX));
