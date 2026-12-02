@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Message requests over HTTP: Alice, whom Bob does not follow nor she him, writes him one message as a request, then
- * waits; Bob reads it among his requests and accepts it, both writing since. Carol's request he declines, she untold; once
- * he takes no requests, Dan cannot write to him.
+ * waits; Bob reads it among his requests and accepts it, both writing since. Carol's request he declines, she untold, and
+ * he writes in it only once he follows her; once he takes no requests, Dan cannot write to him.
  */
 class NetworkMessageRequestsIntegrationTest extends TwoAccountsIntegrationTest {
 
@@ -57,6 +57,7 @@ class NetworkMessageRequestsIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void writesToAMemberNeitherFollowsAsARequestTheyAnswer() {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);
         String aliceHandle = join(alice);
@@ -94,7 +95,7 @@ class NetworkMessageRequestsIntegrationTest extends TwoAccountsIntegrationTest {
 
         // Carol's request Bob declines: gone for him, still waiting as Carol sees it, and she writes no more.
         Account carol = register("carol");
-        join(carol);
+        String carolsHandle = join(carol);
         Object carols = open(carol, bobHandle).get("id");
         send(carol, carols, "Bonjour");
         assertThat(call(bob, HttpMethod.DELETE, "/network/conversations/" + carols + "/request", null, String.class).getStatusCode())
@@ -105,6 +106,15 @@ class NetworkMessageRequestsIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(send(carol, carols, "Relance").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(call(bob, HttpMethod.DELETE, "/network/conversations/" + carols + "/request", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.CONFLICT);
+        // Opened again by Bob, the declined request reads as closed to him too: neither follows the other.
+        assertThat((Map<String, Object>) call(bob, HttpMethod.GET, "/network/conversations/" + carols, null, Map.class).getBody().get("conversation"))
+            .containsEntry("closed", "NOT_FOLLOWED");
+        assertThat(send(bob, carols, "Finalement").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(open(bob, carolsHandle)).containsEntry("id", carols).containsEntry("closed", "NOT_FOLLOWED");
+        // Following her opens it: they write to each other like any members one of whom follows the other.
+        call(bob, HttpMethod.PUT, "/network/members/" + carolsHandle + "/follow", null, Map.class);
+        assertThat(open(bob, carolsHandle)).containsEntry("id", carols).containsEntry("closed", null);
+        assertThat(send(bob, carols, "Finalement, parlons-en").getStatusCode().is2xxSuccessful()).isTrue();
 
         // Bob takes no more requests: Dan cannot write to him, and his page says so.
         call(bob, HttpMethod.PUT, "/network/messages/settings", Map.of("requests", false), Map.class);
