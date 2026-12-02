@@ -10,7 +10,7 @@
           [matTooltip]="'calendar.previous' | translate">
           <mat-icon>chevron_left</mat-icon>
         </button>
-        <span class="month-name">{{ month | date:'MMMM y' }}</span>
+        <span class="month-name" aria-live="polite" data-calendar-month>{{ month | date:'MMMM y' }}</span>
         <button mat-icon-button type="button" (click)="go(1)" [attr.aria-label]="'calendar.next' | translate"
           [matTooltip]="'calendar.next' | translate">
           <mat-icon>chevron_right</mat-icon>

@@ -10,7 +10,7 @@
     <button mat-icon-button type="button" (click)="changeYear(-1)" [attr.aria-label]="'expenses.previousYear' | translate">
       <mat-icon>chevron_left</mat-icon>
     </button>
-    <span class="value">{{ year }}</span>
+    <span class="value" aria-live="polite" data-expense-year-value>{{ year }}</span>
     <button mat-icon-button type="button" (click)="changeYear(1)" [disabled]="year >= thisYear" [attr.aria-label]="'expenses.nextYear' | translate">
       <mat-icon>chevron_right</mat-icon>
     </button>

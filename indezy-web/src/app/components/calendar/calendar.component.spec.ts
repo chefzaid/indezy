@@ -64,6 +64,7 @@ describe('CalendarComponent', () => {
 
     expect(steps.getByFreelanceIdAndStatus).toHaveBeenCalledWith(7);
     expect(text(element.querySelector('.month-name')!)).toBe('October 2026');
+    expect(element.querySelector('[data-calendar-month]')!.getAttribute('aria-live')).toBe('polite');
     expect(element.querySelectorAll('.week').length).toBe(5);
     const day = element.querySelector('[data-calendar-day="2026-10-20"]')!;
     expect(day.querySelector('.cdk-visually-hidden')!.textContent).toBe('Tuesday, October 20, 2026: 4 step(s)');
