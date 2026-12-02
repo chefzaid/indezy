@@ -4386,7 +4386,6 @@
     "post": {
       "actions": "Actions on the post",
       "like": "Like",
-      "liked": "Liked",
       "likes": "Reactions: {{count}}",
       "likeError": "This could not be changed. Try again in a moment.",
       "comments": "Comments: {{count}}",

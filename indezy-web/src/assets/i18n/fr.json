@@ -4386,7 +4386,6 @@
     "post": {
       "actions": "Actions sur la publication",
       "like": "J'aime",
-      "liked": "Aimé",
       "likes": "Réactions : {{count}}",
       "likeError": "Le changement n'a pas pu être fait. Réessayez dans un instant.",
       "comments": "Commentaires : {{count}}",
