@@ -289,7 +289,7 @@ class AuthServiceTest {
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(testUser));
         when(sessions.resumeOrOpen(any(User.class), eq(SignInMethod.KEYCLOAK), isNull())).thenReturn("jwt-token");
 
-        LoginResponse response = authService.loginWithKeycloak("keycloak-token");
+        LoginResponse response = authService.loginWithKeycloak("keycloak-token", false);
 
         assertThat(response.getToken()).isEqualTo("jwt-token");
         assertThat(response.getUser().getEmail()).isEqualTo("test@example.com");
@@ -311,7 +311,7 @@ class AuthServiceTest {
         when(userRepository.findFirstByEmailIgnoreCaseOrderByIdAsc("test@example.com")).thenReturn(Optional.of(testUser));
         when(sessions.resumeOrOpen(any(User.class), eq(SignInMethod.KEYCLOAK), isNull())).thenReturn("jwt-token");
 
-        assertThat(authService.loginWithKeycloak("keycloak-token").getToken()).isEqualTo("jwt-token");
+        assertThat(authService.loginWithKeycloak("keycloak-token", false).getToken()).isEqualTo("jwt-token");
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -340,7 +340,7 @@ class AuthServiceTest {
         });
         when(sessions.resumeOrOpen(any(User.class), eq(SignInMethod.KEYCLOAK), isNull())).thenReturn("jwt-token");
 
-        LoginResponse response = authService.loginWithKeycloak("keycloak-token");
+        LoginResponse response = authService.loginWithKeycloak("keycloak-token", false);
 
         assertThat(response.getUser().getFirstName()).isEqualTo("zaid");
         assertThat(response.getUser().getLastName()).isEqualTo("User");
@@ -360,7 +360,7 @@ class AuthServiceTest {
 
     @Test
     void loginWithKeycloak_ShouldRejectMissingOrIncompleteIdentity() {
-        assertThatThrownBy(() -> authService.loginWithKeycloak(" "))
+        assertThatThrownBy(() -> authService.loginWithKeycloak(" ", false))
                 .isInstanceOf(BadCredentialsException.class);
 
         Jwt identity = Jwt.withTokenValue("keycloak-token")
@@ -372,7 +372,7 @@ class AuthServiceTest {
                 .build();
         when(keycloakJwtDecoder.decode("keycloak-token")).thenReturn(identity);
 
-        assertThatThrownBy(() -> authService.loginWithKeycloak("keycloak-token"))
+        assertThatThrownBy(() -> authService.loginWithKeycloak("keycloak-token", false))
                 .isInstanceOf(BadCredentialsException.class);
     }
 
@@ -389,7 +389,7 @@ class AuthServiceTest {
         when(keycloakJwtDecoder.decode("keycloak-token")).thenReturn(identity);
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(testUser));
 
-        assertThatThrownBy(() -> authService.loginWithKeycloak("keycloak-token"))
+        assertThatThrownBy(() -> authService.loginWithKeycloak("keycloak-token", false))
                 .isInstanceOf(BadCredentialsException.class);
     }
 

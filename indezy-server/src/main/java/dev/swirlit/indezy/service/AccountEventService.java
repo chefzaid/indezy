@@ -35,10 +35,6 @@ public class AccountEventService {
         events.save(event);
     }
 
-    public void record(Long userId, AccountEventType type) {
-        record(userId, type, null);
-    }
-
     /** Every event kept for the account, newest first, for its data export. */
     @Transactional(readOnly = true)
     public List<AccountSecurityDtos.Event> export(Long userId) {

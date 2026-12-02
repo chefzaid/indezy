@@ -90,7 +90,7 @@ public class AdminService {
         if (disabled) {
             sessions.endAll(accountId);
         }
-        events.record(accountId, disabled ? AccountEventType.ACCOUNT_DISABLED : AccountEventType.ACCOUNT_ENABLED);
+        events.record(accountId, disabled ? AccountEventType.ACCOUNT_DISABLED : AccountEventType.ACCOUNT_ENABLED, null);
         log.info("Administrator {} {} account {}", adminId, disabled ? "disabled" : "enabled", accountId);
         return toDto(account);
     }

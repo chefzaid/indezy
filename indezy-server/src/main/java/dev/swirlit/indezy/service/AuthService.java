@@ -164,10 +164,6 @@ public class AuthService {
         deletion.restore(user);
     }
 
-    public LoginResponse loginWithKeycloak(String accessToken) {
-        return loginWithKeycloak(accessToken, false);
-    }
-
     /**
      * Signs in with the Keycloak identity, its account and workspace created at the first sign-in: once more when another
      * request (a second tab, the app exchanging the identity on each load) created them at the same moment.

@@ -86,7 +86,7 @@ public class AccountDeletionService {
     public void restore(User user) {
         user.setDeletedAt(null);
         users.save(user);
-        events.record(user.getId(), AccountEventType.ACCOUNT_RESTORED);
+        events.record(user.getId(), AccountEventType.ACCOUNT_RESTORED, null);
         log.info("Account {} restored from its hold", user.getId());
     }
 

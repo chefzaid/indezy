@@ -76,7 +76,7 @@ public class UserController {
         boolean changed = userService.changePassword(userId, request);
         if (changed) {
             // Whoever knew the old password is signed out everywhere else.
-            accountEvents.record(userId, AccountEventType.PASSWORD_CHANGED);
+            accountEvents.record(userId, AccountEventType.PASSWORD_CHANGED, null);
             accountSessions.endOthers(userId, SecurityUtils.getCurrentSessionId());
         }
         return changed;
@@ -153,7 +153,7 @@ public class UserController {
         Long userId = SecurityUtils.getCurrentUserId();
         boolean enabled = userService.verifyTwoFactor(userId, request.getCode());
         if (enabled) {
-            accountEvents.record(userId, AccountEventType.TWO_FACTOR_ENABLED);
+            accountEvents.record(userId, AccountEventType.TWO_FACTOR_ENABLED, null);
         }
         return enabled;
     }
@@ -164,7 +164,7 @@ public class UserController {
         Long userId = SecurityUtils.getCurrentUserId();
         boolean disabled = userService.disableTwoFactor(userId, request.getCode());
         if (disabled) {
-            accountEvents.record(userId, AccountEventType.TWO_FACTOR_DISABLED);
+            accountEvents.record(userId, AccountEventType.TWO_FACTOR_DISABLED, null);
         }
         return disabled;
     }
@@ -181,7 +181,7 @@ public class UserController {
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public WorkspaceImportReport importData(@RequestParam("file") MultipartFile file) throws IOException {
         WorkspaceImportReport report = workspaceImportService.apply(currentWorkspace(), file.getBytes());
-        accountEvents.record(SecurityUtils.getCurrentUserId(), AccountEventType.DATA_IMPORTED);
+        accountEvents.record(SecurityUtils.getCurrentUserId(), AccountEventType.DATA_IMPORTED, null);
         return report;
     }
 
@@ -197,7 +197,7 @@ public class UserController {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
         headers.setContentDispositionFormData("attachment", "user-data.json");
-        accountEvents.record(userId, AccountEventType.DATA_EXPORTED);
+        accountEvents.record(userId, AccountEventType.DATA_EXPORTED, null);
         return ResponseEntity.ok()
             .headers(headers)
             .body(userDataExportService.exportUserData(userId, accessGuard.currentFreelanceId().orElse(userId)));
