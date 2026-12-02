@@ -265,6 +265,56 @@ class DashboardAnalyticsTest extends DashboardStatsTestSupport {
     }
 
     @Test
+    void leavesOutWhatCannotBeCountedTheUndatedStepsTheUnnamedGroupsBlankSkillsAndSources() {
+        Client direct = new Client();
+        direct.setCompanyName("Banque Directe");
+        Project signed = wonOn(1L, direct);
+        Project anonymous = wonOn(2L, null);
+        Project backdated = wonOn(3L, direct);
+        InterviewStep undated = new InterviewStep();
+        undated.setProject(signed);
+        InterviewStep first = step(signed, 10);
+        InterviewStep latest = step(signed, 20);
+
+        var signatures = DashboardAnalytics.signatureDates(List.of(undated, first, latest, step(anonymous, 5), step(backdated, -3)));
+
+        // The latest validated step signs; an undated one is not a date.
+        assertThat(signatures.get(1L)).isEqualTo(signed.getCreatedAt().plusDays(20));
+        // Grouped by the client without an ESN; neither a counterparty unknown nor a signature before the first contact counts.
+        assertThat(DashboardAnalytics.buildProcessDurations(List.of(signed, anonymous, backdated), signatures))
+            .extracting(DashboardStatsDto.ProcessDuration::getGroup, DashboardStatsDto.ProcessDuration::getAverageDays)
+            .containsExactly(tuple("Banque Directe", 20.0));
+
+        Project blank = new Project();
+        blank.setTechStack("  ");
+        Project gaps = new Project();
+        gaps.setTechStack("Java, , Kafka,");
+        assertThat(DashboardAnalytics.buildSkillTrends(List.of(blank, new Project(), gaps)))
+            .extracting(DashboardStatsDto.SkillTrend::getSkill).containsExactlyInAnyOrder("Java", "Kafka");
+
+        Project unnamed = new Project();
+        unnamed.setSource(new Source());
+        assertThat(DashboardAnalytics.buildSourceRoiRanking(List.of(unnamed, new Project()))).isEmpty();
+    }
+
+    private static Project wonOn(Long id, Client client) {
+        Project project = new Project();
+        project.setId(id);
+        project.setStatus(ProjectStatus.WON);
+        project.setClient(client);
+        project.setCreatedAt(LocalDateTime.of(2026, 3, 1, 9, 0));
+        return project;
+    }
+
+    private static InterviewStep step(Project project, int daysAfter) {
+        InterviewStep step = new InterviewStep();
+        step.setProject(project);
+        step.setStatus(StepStatus.VALIDATED);
+        step.setDate(project.getCreatedAt().plusDays(daysAfter));
+        return step;
+    }
+
+    @Test
     void getDashboardStats_ShouldCountDailyProspectionActivity() {
         LocalDateTime now = LocalDateTime.now();
         testProject.setCreatedAt(now);
