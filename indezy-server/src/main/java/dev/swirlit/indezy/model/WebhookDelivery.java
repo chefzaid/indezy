@@ -16,7 +16,9 @@ import java.time.Instant;
 /** One event to post to one webhook, written with the change it tells of, then sent and retried by the delivery job. */
 @Entity
 @Table(name = "webhook_deliveries", indexes = {
-    @Index(name = "idx_webhook_deliveries_webhook", columnList = "webhook_id")
+    @Index(name = "idx_webhook_deliveries_webhook", columnList = "webhook_id"),
+    // The delivery job reads the pending ones that are due, every 20 seconds.
+    @Index(name = "idx_webhook_deliveries_due", columnList = "status, next_attempt_at")
 })
 @Getter
 @Setter
