@@ -258,5 +258,14 @@ class NetworkMessagesIntegrationTest extends TwoAccountsIntegrationTest {
         // Bob answers: Alice follows him.
         assertThat(send(bob, conversation, Map.of("text", "Bonjour Alice"))).containsEntry("mine", true);
         assertThat(list(bob, "")).singleElement().satisfies(found -> assertThat(found).containsEntry("closed", null));
+
+        // Once Bob leaves the network, Alice's list and the conversation itself say so, and she can no longer write.
+        call(bob, HttpMethod.DELETE, "/network/membership", null, Void.class);
+        assertThat(list(alice, "")).singleElement().satisfies(found -> assertThat(found).containsEntry("closed", "LEFT")
+            .containsEntry("with", null).containsEntry("online", false));
+        assertThat((Map<String, Object>) call(alice, HttpMethod.GET, "/network/conversations/" + conversation, null, Map.class).getBody()
+            .get("conversation")).containsEntry("closed", "LEFT").containsEntry("with", null);
+        assertThat(call(alice, HttpMethod.POST, "/network/conversations/" + conversation + "/messages", Map.of("text", "Tu es parti ?"),
+            String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 }
