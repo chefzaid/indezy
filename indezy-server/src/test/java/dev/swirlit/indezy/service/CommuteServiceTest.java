@@ -180,6 +180,21 @@ class CommuteServiceTest {
     }
 
     @Test
+    void givesTheDrivingDistanceBetweenTwoAddressesAskingGoogleOnlyWithBoth() {
+        ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
+        assertThat(commuteService.drivingMeters("", "Lyon")).isEmpty();
+        assertThat(commuteService.drivingMeters("10 rue de la Paix, Paris", " ")).isEmpty();
+        verify(restTemplate, never()).getForObject(any(URI.class), eq(JsonNode.class));
+
+        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class))).thenReturn(json(
+            "{\"status\": \"OK\", \"rows\": [{\"elements\": [" + element(1800) + "]}]}"));
+        assertThat(commuteService.drivingMeters("10 rue de la Paix, Paris", "Lyon")).contains(18000);
+        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class))).thenReturn(json(
+            "{\"status\": \"OK\", \"rows\": [{\"elements\": [{\"status\": \"ZERO_RESULTS\"}]}]}"));
+        assertThat(commuteService.drivingMeters("10 rue de la Paix, Paris", "Ajaccio")).isEmpty();
+    }
+
+    @Test
     void sortsByTheMonthsCommuteAskingOnceAndKeepingTheAnswers() {
         ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
         project(1, "Lyon", WorkMode.ONSITE);

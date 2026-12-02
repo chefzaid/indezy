@@ -262,15 +262,9 @@ public class CommuteService {
         return low;
     }
 
-    /** The one-way road distance to a mission by car, in metres; empty without both addresses or a route. */
-    public Optional<Integer> drivingMeters(Project project) {
-        Freelance freelance = project.getFreelance();
-        return drivingMeters(freelance == null ? "" : address(freelance.getAddress(), freelance.getCity()), destination(project));
-    }
-
     /**
-     * As above, from the addresses read beforehand: Google is asked here, so a caller reads them in its transaction and
-     * asks outside it.
+     * The one-way road distance by car between two addresses read beforehand ({@link #route}), in metres; empty without
+     * both or a route. Google is asked here, so a caller reads the addresses in its transaction and asks outside it.
      */
     public Optional<Integer> drivingMeters(String origin, String destination) {
         if (origin.isBlank() || destination.isBlank()) {
