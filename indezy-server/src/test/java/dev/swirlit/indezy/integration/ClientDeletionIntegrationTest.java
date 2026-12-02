@@ -12,12 +12,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A client a mission depends on, as its client or as its ESN, is not deleted (its missions would go with it): one by
- * one it is refused, in bulk it is kept; once its missions are gone, it goes.
+ * one it is refused, in bulk it is kept; once its missions are gone or moved to another ESN, it goes.
  */
 class ClientDeletionIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Test
-    void keepsAClientAMissionDependsOnAsClientOrAsEsnUntilItsMissionsAreGone() {
+    void keepsAClientAMissionDependsOnAsClientOrAsEsnUntilItsMissionsAreGoneOrMoved() {
         long esn = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Alten", "city", "Paris", "isFinal", false,
             "freelanceId", alice.freelanceId()), Map.class));
         long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Java", "dailyRate", 650, "status", "WON",
@@ -31,9 +31,16 @@ class ClientDeletionIntegrationTest extends TwoAccountsIntegrationTest {
             .containsEntry("deleted", 0).containsEntry("kept", 2);
         assertThat(call(alice, HttpMethod.GET, "/projects/" + project, null, String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        // Its mission deleted, the ESN goes.
-        assertThat(call(alice, HttpMethod.DELETE, "/projects/" + project, null, String.class).getStatusCode().is2xxSuccessful()).isTrue();
+        // The mission moved to another ESN, the first one goes; the other is now kept, until the mission is gone.
+        long other = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Sopra", "city", "Lyon", "isFinal", false,
+            "freelanceId", alice.freelanceId()), Map.class));
+        Map<String, Object> mission = new java.util.HashMap<>(call(alice, HttpMethod.GET, "/projects/" + project, null, Map.class).getBody());
+        mission.put("middlemanId", other);
+        assertThat(call(alice, HttpMethod.PUT, "/projects/" + project, mission, Map.class).getBody()).containsEntry("middlemanId", (int) other);
         assertThat(call(alice, HttpMethod.DELETE, "/clients/" + esn, null, String.class).getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(call(alice, HttpMethod.GET, "/clients/" + esn, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(alice, HttpMethod.DELETE, "/clients/" + other, null, String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(alice, HttpMethod.DELETE, "/projects/" + project, null, String.class).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(call(alice, HttpMethod.DELETE, "/clients/" + other, null, String.class).getStatusCode().is2xxSuccessful()).isTrue();
     }
 }
