@@ -134,7 +134,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect.poll(() => plans.length).toBe(1);
     expect(plans[0]).toEqual(expect.objectContaining({ days: 3, dailyMax: 5, dossier: true, campaignId: 51,
       emails: [expect.objectContaining({ contactId: 7, cvProfileId: 4 })] }));
-    expect(emails).toHaveLength(1);
+    await expect.poll(() => emails).toHaveLength(1);
     const planned = dialog.locator('[data-scheduled-email="40"]');
     await expect(planned).toContainText('Léa Martin · Conseil Exemple');
     await planned.locator('[data-scheduled-email-cancel]').click();

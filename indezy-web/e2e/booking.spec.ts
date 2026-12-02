@@ -94,7 +94,7 @@ test('books a call without an account, and says when the link does not work', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.locator('[data-book-submit]').click();
   await expect(page.locator('[data-book-confirmed]')).toContainText('Alice Martin attend votre appel');
-  expect(booked).toEqual([{ start: '2026-11-03T09:00:00Z', name: 'Bob Recruiter', email: 'bob@esn.example', company: null, message: null }]);
+  await expect.poll(() => booked).toEqual([{ start: '2026-11-03T09:00:00Z', name: 'Bob Recruiter', email: 'bob@esn.example', company: null, message: null }]);
   expect(page.url()).not.toContain('login');
 
   await page.goto('/book/replaced');

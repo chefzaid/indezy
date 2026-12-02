@@ -36,7 +36,7 @@ for (const width of [1280, 390]) {
     await expect(dialog).toContainText('Claire Martin, their exchanges and links are erased for good.');
     await dialog.getByRole('button', { name: 'Erase on their request' }).click();
     await expect(page).toHaveURL(/\/contacts$/);
-    expect(erased).toBe(true);
+    await expect.poll(() => erased).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

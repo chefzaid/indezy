@@ -52,6 +52,6 @@ for (const language of ['en', 'fr'] as const) {
     await expect(dialog.locator('[data-training-certification]')).toHaveValue('CKA');
     await dialog.locator('[data-save-training]').click();
     await expect(page.getByText(en ? 'Training added to your trainings' : 'Formation ajoutée à vos formations')).toBeVisible();
-    expect(planned).toEqual([expect.objectContaining({ title: 'Kubernetes : administration', provider: 'Orsys', certification: 'CKA' })]);
+    await expect.poll(() => planned).toEqual([expect.objectContaining({ title: 'Kubernetes : administration', provider: 'Orsys', certification: 'CKA' })]);
   });
 }

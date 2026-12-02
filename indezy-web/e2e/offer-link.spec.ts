@@ -84,7 +84,7 @@ for (const language of ['en', 'fr'] as const) {
     await page.getByRole('textbox', { name: t.role, exact: true }).fill('Tech lead Java');
     await page.getByRole('button', { name: t.save, exact: true }).click();
     await expect(page).toHaveURL(/\/projects\/42$/);
-    expect(imported).toEqual([expect.objectContaining({ role: 'Tech lead Java', dailyRate: 650, sourceId: 5, status: 'CONTACT' })]);
+    await expect.poll(() => imported).toEqual([expect.objectContaining({ role: 'Tech lead Java', dailyRate: 650, sourceId: 5, status: 'CONTACT' })]);
     expect(imported[0]).not.toHaveProperty('clientId', -1);
 
     // A mission already in the pipeline opens its opportunity instead.
@@ -123,7 +123,7 @@ test('makes an opportunity from a posting of a site the feed does not collect (e
   await page.getByRole('button', { name: texts.en.save, exact: true }).click();
 
   await expect(page).toHaveURL(/\/projects\/42$/);
-  expect(postings).toEqual([expect.objectContaining({ clientName: 'Acme', sourceName: 'acme-careers.fr',
+  await expect.poll(() => postings).toEqual([expect.objectContaining({ clientName: 'Acme', sourceName: 'acme-careers.fr',
     sourceLink: 'https://www.acme-careers.fr', project: expect.objectContaining({ role: 'Développeur Java', dailyRate: 600 }) })]);
   expect(imported).toEqual([]);
 });

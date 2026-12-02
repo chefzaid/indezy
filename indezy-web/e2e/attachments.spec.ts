@@ -51,5 +51,5 @@ test('attaches a job description, shows it in the page and deletes it', async ({
   await page.getByRole('button', { name: 'Delete "Job brief.pdf"' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Delete|Confirm/ }).click();
   await expect(page.getByText('File deleted')).toBeVisible();
-  expect(deleted).toBe(true);
+  await expect.poll(() => deleted).toBe(true);
 });

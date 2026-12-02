@@ -40,7 +40,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await card.locator('[data-save-review]').click();
     await expect(card.locator('[data-my-review-status="HELD"]')).toBeVisible();
-    expect(written).toEqual([{ paymentRating: 1, processRating: 5, rateRating: 4,
+    await expect.poll(() => written).toEqual([{ paymentRating: 1, processRating: 5, rateRating: 4,
       text: en ? 'Paid very late, call them at 06 12 34 56 78.' : 'Payé très en retard, appelez le 06 12 34 56 78.' }]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

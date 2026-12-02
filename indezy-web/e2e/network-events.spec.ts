@@ -40,7 +40,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-event="5"]')).toContainText(en ? 'Online' : 'En ligne');
     await page.locator('[data-event="4"] [data-event-going-button]').click();
     await expect(page.locator('[data-event="4"] [data-event-going-button]')).toHaveAttribute('aria-pressed', 'true');
-    expect(answers).toEqual(['GOING']);
+    await expect.poll(() => answers).toEqual(['GOING']);
     const audit = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
 
@@ -63,7 +63,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(form.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-event-save]').click();
     await expect(page).toHaveURL(/\/network\/events\/9$/);
-    expect(organized).toEqual([{ title: 'Atelier Spark', description: null, startsAt: '2026-12-10T18:00', endsAt: null, online: false,
+    await expect.poll(() => organized).toEqual([{ title: 'Atelier Spark', description: null, startsAt: '2026-12-10T18:00', endsAt: null, online: false,
       place: 'La Cordée, Lyon', link: null, tags: ['spark', 'lyon'] }]);
     await expect(page.locator('[data-event-edit]')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

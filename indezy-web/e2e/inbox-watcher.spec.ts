@@ -48,11 +48,11 @@ for (const language of ['en', 'fr'] as const) {
     await dialog.getByRole('button', { name: en ? 'Cancel' : 'Annuler' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(card.locator('[data-inbox-address]')).toHaveText(first);
-    expect(requested).toEqual(['POST']);
+    await expect.poll(() => requested).toEqual(['POST']);
 
     await renew.click();
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Get a new address' : 'Obtenir une nouvelle adresse' }).click();
     await expect(card.locator('[data-inbox-address]')).toHaveText(second);
-    expect(requested).toEqual(['POST', 'POST']);
+    await expect.poll(() => requested).toEqual(['POST', 'POST']);
   });
 }

@@ -202,7 +202,7 @@ for (const width of [1280, 390]) {
     await dialog.locator('[data-bank-file]').setInputFiles({ name: 'releve.csv', mimeType: 'text/csv',
       buffer: Buffer.from('Date;Libellé;Montant\n20/11/2026;VIR SEPA FACT F2026 0001;1 234,56\n') });
     await expect(dialog.locator('[data-bank-summary]')).toHaveText('2 crédit(s) lu(s), 1 rapproché(s) d\'une facture.');
-    expect(statement).toContain('VIR SEPA FACT F2026 0001');
+    await expect.poll(() => statement).toContain('VIR SEPA FACT F2026 0001');
     await expect(dialog.locator('[data-bank-credit="0"]')).toContainText('Son numéro est dans le libellé');
     await expect(dialog.locator('[data-bank-credit="1"]')).toContainText('Aucune facture trouvée');
     await settleDialog(page);
@@ -210,7 +210,7 @@ for (const width of [1280, 390]) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-bank-mark-paid]').click();
     await expect(dialog).toBeHidden();
-    expect(payments).toEqual([{ paidOn: '2026-11-20' }]);
+    await expect.poll(() => payments).toEqual([{ paidOn: '2026-11-20' }]);
     await expect(page.locator('[data-invoice="1"]')).toContainText('Payée');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

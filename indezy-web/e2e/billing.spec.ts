@@ -74,7 +74,7 @@ for (const width of [1280, 390]) {
     });
     await card.locator('[data-billing-preview-button]').click();
     await expect(card.locator('[data-billing-preview] img')).toBeVisible();
-    expect(previewed).toEqual(expect.objectContaining({ theme: 'MODERN', accentColor: '#1F4E79' }));
+    await expect.poll(() => previewed).toEqual(expect.objectContaining({ theme: 'MODERN', accentColor: '#1F4E79' }));
     // Quotes in their own layout, previewed on a quote.
     await card.locator('[data-billing-quote-own] input').check();
     await card.locator('[data-billing-quote-theme]').click();
@@ -89,7 +89,7 @@ for (const width of [1280, 390]) {
     await expect.poll(() => quotePreview).toContain('quote=true');
     // Both pages of the quote drawn, then drawn again as the form changes.
     await expect(card.locator('[data-billing-preview] img')).toHaveCount(2);
-    expect(previewed).toEqual(expect.objectContaining({ theme: 'MODERN', quoteTheme: 'CLASSIC' }));
+    await expect.poll(() => previewed).toEqual(expect.objectContaining({ theme: 'MODERN', quoteTheme: 'CLASSIC' }));
     // The notes moved above the mentions, the quotes' signature box left out.
     await card.locator('[data-body-block-up="NOTES"]').click();
     await expect(card.locator('[data-body-block]').nth(1)).toHaveAttribute('data-body-block', 'NOTES');

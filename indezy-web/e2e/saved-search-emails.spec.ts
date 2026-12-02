@@ -48,7 +48,7 @@ test('stops a saved search\'s emails from their link without an account (fr)', a
   await expect(page.getByRole('heading', { name: 'Emails arrêtés' })).toBeVisible();
   await expect(page).toHaveURL(/\/emails\/unsubscribe#tok3n$/);
   // The token went in a header each time, never in an address.
-  expect(tokens).toEqual(['tok3n', 'tok3n']);
+  await expect.poll(() => tokens).toEqual(['tok3n', 'tok3n']);
 });
 
 test('says an unsubscribe link without its token is no longer valid (fr)', async ({ page }) => {

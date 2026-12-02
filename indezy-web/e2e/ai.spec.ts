@@ -104,7 +104,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-dossier="tailored"]').click();
     await page.locator('[data-dossier-choice="EN"]').click();
     await expect(page.locator('[data-ai-cv-review]')).toBeVisible();
-    expect(tailoredUrl).toContain('/api/ai/dossier/42/review?language=EN');
+    await expect.poll(() => tailoredUrl).toContain('/api/ai/dossier/42/review?language=EN');
     await expect(page.locator('[data-ai-cv-block="summary"] [data-ai-cv-diff] del')).toHaveText('Java.');
     await expect(page.locator('[data-ai-cv-block="summary"] [data-ai-cv-diff] ins')).toHaveText('Java and Kafka.');
     // Kept with the opportunity as a dated version, listed on its page.
@@ -128,7 +128,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const download = page.waitForEvent('download');
     await page.locator('[data-ai-cv-pdf="ANONYMOUS"]').click();
     expect((await download).suggestedFilename()).toBe('skills-profile-anonymous-tailored.pdf');
-    expect(reviewed).toEqual({ headline: null, summary: 'Ten years of Java and Kafka.', skills: ['Kafka', 'Java'], missions: [], positions: [] });
+    await expect.poll(() => reviewed).toEqual({ headline: null, summary: 'Ten years of Java and Kafka.', skills: ['Kafka', 'Java'], missions: [], positions: [] });
     await page.locator('[data-ai-cv-close]').click();
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
     await expect(page.locator('[data-dossier="tailored"]')).toBeEnabled();
@@ -312,7 +312,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(dialog).toBeHidden();
     await expect.poll(() => created).toEqual([{ title: 'AWS Solutions Architect', provider: 'Amazon Web Services', certification: 'AWS Solutions Architect',
       certifiedOn: '2024-03-01', certificationExpiresOn: '2027-03-01' }]);
-    expect(careers).toEqual(expect.arrayContaining([expect.objectContaining({ employer: 'Alice Conseil', title: 'Lead Java' }),
+    await expect.poll(() => careers).toEqual(expect.arrayContaining([expect.objectContaining({ employer: 'Alice Conseil', title: 'Lead Java' }),
       expect.objectContaining({ school: 'INSA Lyon', degree: 'Ingénieure', startYear: 2010, endYear: 2015 })]));
   });
 
@@ -342,7 +342,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await card.locator('[data-ai-key]').fill('sk-ant-camille');
     await card.locator('[data-ai-save-key]').click();
     await expect(card.locator('[data-ai-remove-key]')).toBeVisible();
-    expect(keys).toEqual([{ apiKey: 'sk-ant-camille', model: null }]);
+    await expect.poll(() => keys).toEqual([{ apiKey: 'sk-ant-camille', model: null }]);
     await expect(card.locator('[data-ai-state]')).toContainText(language === 'en' ? 'each task on its own model' : 'chaque tâche avec son modèle');
     // With their own key, the member picks a task's model.
     const chosen: unknown[] = [];
