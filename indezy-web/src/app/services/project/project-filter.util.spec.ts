@@ -1,6 +1,6 @@
 import { ProjectDto, ProjectStatus } from '../../models';
 import { CommuteInfoDto } from '../../models/commute.models';
-import { countActiveFilters, filterProjects, getProjectEndDate, getProjectStatus, missionLastDay, sortProjects } from './project-filter.util';
+import { countActiveFilters, filterProjects, getProjectStatus, missionLastDay, sortProjects } from './project-filter.util';
 
 const project = (overrides: Partial<ProjectDto>): ProjectDto => ({ role: 'Dev', dailyRate: 600, ...overrides });
 
@@ -40,9 +40,14 @@ describe('project filters', () => {
     expect(result.map(p => p.id)).toEqual([2]);
   });
 
-  it('derives the end date from start date and duration: the mission\'s last day', () => {
-    expect(getProjectEndDate(projects[0])).toEqual(new Date(2026, 5, 30));
-    expect(getProjectEndDate(projects[2])).toBeNull();
+  it('compares calendar days, a picked day or one typed in the address, both ends included', () => {
+    // A picked day is local midnight; the mission's start is read as its day, not as UTC midnight (01:00 in Paris).
+    expect(filterProjects(projects, { startDateTo: new Date(2026, 0, 1) }).map(p => p.id)).toEqual([1, 3]);
+    expect(filterProjects(projects, { startDateFrom: '2026-01-01', startDateTo: '2026-01-01' }).map(p => p.id)).toEqual([1, 3]);
+    expect(filterProjects(projects, { startDateFrom: new Date(2026, 0, 2) }).map(p => p.id)).toEqual([2, 3]);
+    // The end filters read the mission's last day: 30 June for six months from 1 January.
+    expect(filterProjects(projects, { endDateFrom: new Date(2026, 5, 30), endDateTo: '2026-06-30' }).map(p => p.id)).toEqual([1]);
+    expect(filterProjects(projects, { endDateTo: new Date(2026, 5, 29) }).map(p => p.id)).toEqual([]);
   });
 
   it('gives a mission\'s last day as the server does, at a shorter month\'s end and when ended early', () => {

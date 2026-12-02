@@ -188,34 +188,25 @@ function matchesSelectedTechStack(project: ProjectDto, filters: ProjectFilterVal
   return filters.selectedTechStack.some(tech => projectTechStack.includes(tech.toLowerCase()));
 }
 
+/** Compares calendar days (yyyy-MM-dd): a day typed as text is not read as UTC midnight against a picked local one. */
 function matchesDateRange(project: ProjectDto, filters: ProjectFilterValues): boolean {
-  if (filters.startDateFrom && project.startDate &&
-      new Date(project.startDate) < new Date(filters.startDateFrom)) {
-    return false;
-  }
-  if (filters.startDateTo && project.startDate &&
-      new Date(project.startDate) > new Date(filters.startDateTo)) {
+  const start = toIsoDate(project.startDate);
+  if (start && !within(start, filters.startDateFrom, filters.startDateTo)) {
     return false;
   }
   if (filters.endDateFrom || filters.endDateTo) {
-    const endDate = getProjectEndDate(project);
-    if (!endDate) {
-      return false;
-    }
-    if (filters.endDateFrom && endDate < new Date(filters.endDateFrom)) {
-      return false;
-    }
-    if (filters.endDateTo && endDate > new Date(filters.endDateTo)) {
-      return false;
-    }
+    const last = missionLastDay(project);
+    return !!last && within(last, filters.endDateFrom, filters.endDateTo);
   }
   return true;
 }
 
-/** The mission's last day ({@link missionLastDay}) as a local date, or null when it is unknown. */
-export function getProjectEndDate(project: ProjectDto): Date | null {
-  return fromIsoDate(missionLastDay(project));
+function within(day: string, from: DateFilterValue | undefined, to: DateFilterValue | undefined): boolean {
+  const first = toIsoDate(from || undefined);
+  const last = toIsoDate(to || undefined);
+  return (!first || day >= first) && (!last || day <= last);
 }
+
 
 function matchesDuration(project: ProjectDto, filters: ProjectFilterValues): boolean {
   if (!filters.duration || !project.durationInMonths) {
