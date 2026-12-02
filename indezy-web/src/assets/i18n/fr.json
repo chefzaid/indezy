@@ -2094,6 +2094,7 @@
       "review": "Cochez ce que vous reprenez de votre CV. Les champs vides de votre profil sont cochés.",
       "current": "Actuellement : {{value}}",
       "skills": "{{count}} compétences à ajouter :",
+      "skillsOne": "1 compétence à ajouter :",
       "languages": "Langues à ajouter :",
       "nothing": "Votre CV ne dit rien que votre profil ne contienne déjà.",
       "apply": "Remplir le formulaire",
@@ -2991,6 +2992,7 @@
       "startStated": "Démarrage précisé : {{day}}",
       "description": "Description réécrite",
       "published": "Publiée {{count}} fois en 60 jours",
+      "publishedOne": "Publiée 1 fois en 60 jours",
       "title": "Historique",
       "on": "{{change}}, le {{date}}",
       "hint": "Les modifications faites par son site depuis qu'Indezy a lu l'offre, de la plus récente à la plus ancienne."
@@ -6205,6 +6207,7 @@
     "few": "Envoyé {{sent}} fois : trop peu pour comparer",
     "wonRate": " · gagnées à {{rate}} €/j en moyenne",
     "applications": " · {{count}} candidatures envoyées avec",
+    "applicationsOne": " · 1 candidature envoyée avec",
     "applied": "{{applications}} candidatures · {{interviews}} entretiens · {{won}} gagnées",
     "hint": "Les profils de CV joints à vos e-mails envoyés depuis Indezy, et ce qui en est sorti."
   },

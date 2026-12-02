@@ -20,6 +20,7 @@ import { SkillNames, skillKey } from '../../../shared/utils/skill-names';
 import { TrainingService } from '../../../services/training/training.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { BIO_MAX } from '../../../shared/utils/text-limits';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** At most this many skills on a profile, as the skills editor keeps. */
 export const CV_IMPORT_SKILLS_MAX = 50;
@@ -130,7 +131,7 @@ const FIELDS: { field: TextField; label: string }[] = [
             @if (skills.length && !overLimit) {
               <li>
                 <mat-checkbox [(ngModel)]="takeSkills" data-cv-import-skills>
-                  <strong>{{ 'profile.cvImport.skills' | translate:{ count: skills.length } }}</strong>
+                  <strong>{{ countKey('profile.cvImport.skills', skills.length) | translate:{ count: skills.length } }}</strong>
                   {{ skillNames }}
                 </mat-checkbox>
               </li>
@@ -256,6 +257,9 @@ const FIELDS: { field: TextField; label: string }[] = [
   `]
 })
 export class ProfileCvImportDialogComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly ai = inject(AiService);
   private readonly users = inject(UserManagementService);
   private readonly trainings = inject(TrainingService);

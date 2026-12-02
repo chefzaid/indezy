@@ -20,6 +20,7 @@ import { describeOfferChange } from '../../../services/offer/offer-history';
 import { relativeDay, relativeTime } from '../../../shared/utils/relative-time';
 import { isMatchedSkill, offerDurationKey, offerPlace, offerRate, offerRemoteKey, offerSkillsMatchedFirst } from '../../../shared/utils/offer-format';
 import { tripRange } from '../../../shared/utils/trip-time';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** Skills shown before the rest collapse into "+n". */
 const VISIBLE_SKILLS = 8;
@@ -188,7 +189,7 @@ export class OfferCardComponent {
       parts.push(describeOfferChange(history.changes[0], this.translate, this.locale));
     }
     if (history?.publishedTimes) {
-      parts.push(this.translate.instant('offers.history.published', { count: history.publishedTimes }));
+      parts.push(this.translate.instant(countKey('offers.history.published', history.publishedTimes), { count: history.publishedTimes }));
     }
     return parts.join(' · ');
   }

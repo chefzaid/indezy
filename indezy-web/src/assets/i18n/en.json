@@ -2094,6 +2094,7 @@
       "review": "Tick what to take from your CV. Fields your profile leaves empty are ticked.",
       "current": "Now: {{value}}",
       "skills": "{{count}} skills to add:",
+      "skillsOne": "1 skill to add:",
       "languages": "Languages to add:",
       "nothing": "Your CV says nothing your profile does not already hold.",
       "apply": "Fill in the form",
@@ -2991,6 +2992,7 @@
       "startStated": "Start stated: {{day}}",
       "description": "Description rewritten",
       "published": "Published {{count}} times in 60 days",
+      "publishedOne": "Published once in 60 days",
       "title": "History",
       "on": "{{change}}, {{date}}",
       "hint": "Changes its site made since Indezy first read the offer, the latest first."
@@ -6205,6 +6207,7 @@
     "few": "Sent {{sent}} times: too few to compare yet",
     "wonRate": " · won at {{rate}} €/day on average",
     "applications": " · {{count}} applications sent with it",
+    "applicationsOne": " · 1 application sent with it",
     "applied": "{{applications}} applications · {{interviews}} calls · {{won}} won",
     "hint": "The CV profiles your emails from Indezy carried, and what came of them."
   },

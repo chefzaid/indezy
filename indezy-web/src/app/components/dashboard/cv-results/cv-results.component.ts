@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { CvResult } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * Which CV works best (see docs/features.md#cv-profiles): the CV profiles the emails from Indezy carried over the last 6
@@ -48,7 +49,7 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
                   {{ 'cvResults.few' | translate:{ sent: result.sent } }}
                 }
                 @if (result.sent && result.applications) {
-                  <span data-cv-result-applications>{{ 'cvResults.applications' | translate:{ count: result.applications } }}</span>
+                  <span data-cv-result-applications>{{ countKey('cvResults.applications', result.applications) | translate:{ count: result.applications } }}</span>
                 }
               </span>
             </li>
@@ -70,6 +71,9 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class CvResultsComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly profiles = inject(CvProfileService);
   private readonly changes = inject(ChangeDetectorRef);
 
