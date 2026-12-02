@@ -17,7 +17,9 @@ import java.util.List;
  */
 @Entity
 @Table(name = "network_meetups", indexes = {
-    @Index(name = "idx_network_meetups_organizer", columnList = "organizer_id")
+    @Index(name = "idx_network_meetups_organizer", columnList = "organizer_id"),
+    // The events to come, and those a reminder is due for, among all the past ones kept.
+    @Index(name = "idx_network_meetups_starts", columnList = "starts_at")
 })
 @Getter
 @Setter
