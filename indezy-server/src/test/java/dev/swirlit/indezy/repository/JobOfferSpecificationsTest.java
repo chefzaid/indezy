@@ -336,6 +336,24 @@ class JobOfferSpecificationsTest {
         assertThat(JobOfferSpecifications.narrowed(request(r -> r.setRegions(List.of("11"))))).isTrue();
     }
 
+    /** Each filter but the words narrows a search; how it is listed (the view, the seen, the suspicious) does not, nor a blank skill. */
+    @Test
+    void tellsEachFilterButTheWordsNarrowsASearch() {
+        List<Consumer<OfferSearchRequest>> narrowing = List.of(r -> r.setRateMin(500), r -> r.setRateMax(700), r -> r.setRateKnown(true),
+            r -> r.setRegions(List.of("11")), r -> r.setDepartments(List.of("75")), r -> r.setRadiusKm(30),
+            r -> r.setWorkModes(List.of(WorkMode.REMOTE)), r -> r.setMinRemoteDays(2), r -> r.setDurationMin(3), r -> r.setDurationMax(12),
+            r -> r.setStartBefore(LocalDate.of(2027, 1, 1)), r -> r.setPublishedWithinDays(7), r -> r.setSites(List.of(OfferSite.FREE_WORK)),
+            r -> r.setSeniorities(List.of(Seniority.SENIOR)), r -> r.setSkills(List.of("Kafka")));
+        for (int i = 0; i < narrowing.size(); i++) {
+            assertThat(JobOfferSpecifications.narrowed(request(narrowing.get(i)))).as("filter %d", i).isTrue();
+        }
+        List<Consumer<OfferSearchRequest>> listing = List.of(r -> r.setMinRemoteDays(0), r -> r.setSkills(java.util.Arrays.asList(" ", null)),
+            r -> r.setUnseenOnly(true), r -> r.setHideSuspicious(true), r -> r.setExclude("stage"));
+        for (int i = 0; i < listing.size(); i++) {
+            assertThat(JobOfferSpecifications.narrowed(request(listing.get(i)))).as("listing %d", i).isFalse();
+        }
+    }
+
     private List<String> searchNoted(OfferSearchRequest request) {
         java.util.Map<String, JobOfferSpecifications.Noted> byTerm = new java.util.HashMap<>();
         for (String word : JobOfferSpecifications.searchWords(request.getQ())) {
