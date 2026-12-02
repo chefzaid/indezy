@@ -313,6 +313,29 @@ class WorkspaceIsolationIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void deletesAJournalNoteOfItsOwnOpportunityOnly() {
+        Object projectId = call(alice, HttpMethod.POST, "/projects", Map.of("role", "Java Lead", "dailyRate", 650, "clientId", aliceClientId),
+            Map.class).getBody().get("id");
+        Object otherId = call(alice, HttpMethod.POST, "/projects", Map.of("role", "Kafka", "dailyRate", 600, "clientId", aliceClientId),
+            Map.class).getBody().get("id");
+        Object noteId = call(alice, HttpMethod.POST, "/projects/" + projectId + "/notes", Map.of("content", "Called the recruiter"), Map.class)
+            .getBody().get("id");
+        call(alice, HttpMethod.POST, "/projects/" + projectId + "/notes", Map.of("content", "Sent the CV"), Map.class);
+        String note = "/projects/" + projectId + "/notes/" + noteId;
+
+        // Not through another opportunity, nor by another workspace.
+        assertThat(call(alice, HttpMethod.DELETE, "/projects/" + otherId + "/notes/" + noteId, null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(bob, HttpMethod.DELETE, note, null, String.class).getStatusCode().is2xxSuccessful()).isFalse();
+
+        assertThat(call(alice, HttpMethod.DELETE, note, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/projects/" + projectId + "/notes", null, List.class).getBody())
+            .extracting(kept -> kept.get("content")).containsExactly("Sent the CV");
+        assertThat(call(alice, HttpMethod.DELETE, note, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void deletingASourceKeepsItsOpportunitiesAndProjectsWithNotesCanBeDeleted() {
         ResponseEntity<Map> source = call(alice, HttpMethod.POST, "/sources",
             Map.of("name", "LinkedIn", "type", "SOCIAL_MEDIA", "freelanceId", alice.freelanceId()), Map.class);

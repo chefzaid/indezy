@@ -112,10 +112,17 @@ class NetworkReviewIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat((Map<String, Object>) call(alice, HttpMethod.GET, path, null, Map.class).getBody().get("mine")).containsEntry("status", "REJECTED");
         call(alice, HttpMethod.PUT, path, review(fair), Map.class);
 
+        // Deleted by Alice: hers no longer, and Bob has nothing to delete; written again, it is a new review.
+        assertThat(call(alice, HttpMethod.DELETE, path, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(call(alice, HttpMethod.GET, path, null, Map.class).getBody()).containsEntry("mine", null);
+        assertThat(call(alice, HttpMethod.DELETE, path, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        long rewrittenId = ((Number) ((Map<String, Object>) call(alice, HttpMethod.PUT, path, review(fair), Map.class).getBody().get("mine"))
+            .get("id")).longValue();
+
         // Reported by Bob, removed by the administrator: gone, and cannot be written again.
-        assertThat(call(bob, HttpMethod.POST, "/network/reviews/" + reviewId + "/report", Map.of("reason", "MISLEADING"), String.class)
+        assertThat(call(bob, HttpMethod.POST, "/network/reviews/" + rewrittenId + "/report", Map.of("reason", "MISLEADING"), String.class)
             .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(call(alice, HttpMethod.POST, "/network/reviews/" + reviewId + "/report", Map.of("reason", "SPAM"), String.class)
+        assertThat(call(alice, HttpMethod.POST, "/network/reviews/" + rewrittenId + "/report", Map.of("reason", "SPAM"), String.class)
             .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         // The dashboard counts it by reason and target, open since less than a day, under its company.
         Map<String, Object> dashboard = call(chief, HttpMethod.GET, "/admin/network/reports/dashboard?days=30", null, Map.class).getBody();

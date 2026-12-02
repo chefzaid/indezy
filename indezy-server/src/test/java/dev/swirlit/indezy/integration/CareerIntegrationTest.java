@@ -44,6 +44,12 @@ class CareerIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.POST, "/users/educations", Map.of("school", "X", "startYear", 2015, "endYear", 2012), String.class)
             .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         String education = "/users/educations/" + school.get("id");
+        // Changed whole: the degree corrected, still shown on the public page.
+        assertThat(call(alice, HttpMethod.PUT, education, Map.of("school", "INSA Lyon", "degree", "Ingénieure informatique",
+            "startYear", 2010, "endYear", 2015, "shownPublicly", true), Map.class).getBody())
+            .containsEntry("degree", "Ingénieure informatique").containsEntry("endYear", 2015);
+        assertThat(call(alice, HttpMethod.PUT, education, Map.of("school", "INSA Lyon", "startYear", 2015, "endYear", 2012), String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
         assertThat(call(bob, HttpMethod.GET, "/users/experiences", null, List.class).getBody()).isEmpty();
         assertThat(call(bob, HttpMethod.GET, "/users/educations", null, List.class).getBody()).isEmpty();

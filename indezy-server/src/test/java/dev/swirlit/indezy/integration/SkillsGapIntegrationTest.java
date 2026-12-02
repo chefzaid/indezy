@@ -43,4 +43,15 @@ class SkillsGapIntegrationTest extends OfferIntegrationTestSupport {
         assertThat(gaps.getFirst()).containsEntry("offers", 6).containsEntry("percent", 50);
         assertThat(gaps.get(1)).containsEntry("offers", 3).containsEntry("percent", 25);
     }
+
+    @Test
+    void asksTheTrainingCatalogueOnlyForASkillNamed() {
+        // An empty skill names nothing to look for: an empty list, the catalogue not asked; one too long is refused, and another
+        // workspace's before the catalogue is asked.
+        assertThat(call(alice, HttpMethod.GET, "/offers/skills-gap/trainings?skill=", null, List.class).getBody()).isEmpty();
+        assertThat(call(alice, HttpMethod.GET, "/offers/skills-gap/trainings?skill=" + "k".repeat(61), null, String.class).getStatusCode())
+            .isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.GET, "/offers/skills-gap/trainings?skill=Kafka&freelanceId=" + Long.MAX_VALUE, null, String.class)
+            .getStatusCode().is2xxSuccessful()).isFalse();
+    }
 }
