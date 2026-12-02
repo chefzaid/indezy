@@ -36,7 +36,7 @@
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'projects.form.dailyRate' | translate }}</mat-label>
         <input aria-label="{{ 'projects.form.dailyRate' | translate }}" matInput type="number" formControlName="dailyRate" placeholder="600">
-        <span matTextSuffix>€/j</span>
+        <span matTextSuffix>€{{ 'common.perDay' | translate }}</span>
         @if (quickAddForm.get('dailyRate')?.hasError('required')) {
           <mat-error>
             {{ 'errors.fieldRequired' | translate }}

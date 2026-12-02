@@ -41,7 +41,7 @@
               <span class="card" [class.won]="lane.column === 'WON'" [class.lost]="lane.column === 'LOST'">
                 <strong>{{ card.role }}</strong>
                 <span>{{ card.client }}</span>
-                <span class="rate">{{ card.rate }} €/j</span>
+                <span class="rate">{{ card.rate }} €{{ 'common.perDay' | translate }}</span>
               </span>
             }
           </div>

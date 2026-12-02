@@ -37,7 +37,7 @@
               @if (project.startDate) {
                 <span>{{ project.startDate | date:'MMM yyyy' }}</span>
               }
-              <span>{{ project.dailyRate }} €/j</span>
+              <span>{{ project.dailyRate }} €{{ 'common.perDay' | translate }}</span>
             </div>
             @if (project.archivedAt) {
               <div class="archive-archived">
