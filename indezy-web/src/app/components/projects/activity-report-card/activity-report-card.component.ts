@@ -47,6 +47,7 @@ import {
 import { saveBlob } from '../../../shared/utils/download-file';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { CopyService } from '../../../shared/services/copy.service';
+import { missionLastDay } from '../../../services/project/project-filter.util';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
   ONSITE: 'business',
@@ -414,9 +415,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (start !== undefined && current < start) {
       current = start;
     }
-    // The month it ended, else the last month of its duration.
-    const end = this.project.endedOn ? monthIndex(this.project.endedOn)
-      : start !== undefined && this.project.durationInMonths ? start + this.project.durationInMonths - 1 : undefined;
+    // The month of its last day: the day it ended, else the end of its duration (from 15 January, a month ends in February).
+    const end = monthIndex(missionLastDay(this.project));
     if (end !== undefined && current > end) {
       current = end;
     }

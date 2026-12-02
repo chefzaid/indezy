@@ -117,6 +117,11 @@ describe('ActivityReportCardComponent', () => {
     TestBed.resetTestingModule();
     create({ ...mission, endedOn: '2026-11-20' });
     expect(service.getReport).toHaveBeenCalledWith(42, 2026, 11);
+
+    // Started mid-month, six months end in the seventh month: from 15 September 2026, on 14 March 2027.
+    TestBed.resetTestingModule();
+    create({ ...mission, startDate: '2026-09-15' });
+    expect(service.getReport).toHaveBeenCalledWith(42, 2027, 3);
   });
 
   it('records days with the chosen brush, fills business days and shows live totals and amount', () => {
