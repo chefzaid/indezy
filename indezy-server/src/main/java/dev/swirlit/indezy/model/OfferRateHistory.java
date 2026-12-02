@@ -2,6 +2,7 @@ package dev.swirlit.indezy.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -15,6 +16,8 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "offer_rate_history",
+    // A trend reads one skill's nights in a region, among the 400 days of every skill.
+    indexes = @Index(name = "idx_offer_rate_history_skill", columnList = "skill_key, region_code, computed_on"),
     uniqueConstraints = @UniqueConstraint(name = "uk_offer_rate_history_day_skill_region", columnNames = {"computed_on", "skill_key", "region_code"}))
 @Getter
 @Setter
