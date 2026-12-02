@@ -381,11 +381,6 @@ public class User extends BaseEntity {
             .stream().map(Enum::name).collect(Collectors.joining(","));
     }
 
-    // Helper methods
-    public String getFullName() {
-        return firstName + " " + lastName;
-    }
-
     // Custom getters and setters for collections to prevent EI_EXPOSE_REP
     public List<String> getSkills() {
         return skills != null ? new ArrayList<>(skills) : new ArrayList<>();
