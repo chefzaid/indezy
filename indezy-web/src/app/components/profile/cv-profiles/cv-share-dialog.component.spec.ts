@@ -81,6 +81,9 @@ describe('CvShareDialogComponent', () => {
     component.share();
     expect(notifications.error).toHaveBeenCalledWith('cvShares.createError');
     expect(component.sharing).toBeFalse();
+    service.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Up to 20 links can be open at once' } })));
+    component.share();
+    expect(notifications.error).toHaveBeenCalledWith('cvShares.limit');
   });
 
   it('says which names keep an anonymized CV from being shared', () => {

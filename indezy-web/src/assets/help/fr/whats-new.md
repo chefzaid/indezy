@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les limites dites clairement
+
+Enregistrer un élément au-delà de ce qu'Indezy garde dit désormais quelle limite est atteinte au lieu d'une erreur vague : 100 postes et 100 formations sur votre profil, 20 liens de CV ouverts, 100 liens d'un contact vers d'autres, et 50 brouillons du réseau. Voir [Documents](/help/documents).
+
 ### Les notifications push dans dix navigateurs, dit clairement
 
 Les notifications push restent activées dans dix navigateurs par compte au plus. Les activer dans un onzième le dit désormais, au lieu d'une erreur vague, et laisse ce navigateur désactivé ; se connecter à un autre compte dans un navigateur ne contourne plus la limite. Voir [Le réseau des membres](/help/network).

@@ -1077,6 +1077,7 @@
       "link": "Link",
       "unlink": "Unlink {{name}}",
       "linkError": "The link could not be saved",
+      "limit": "A contact is linked to 100 others at most: remove a link first",
       "unlinkError": "The link could not be removed",
       "loadError": "The network could not be loaded",
       "managerLoop": "This contact already manages, directly or not, the chosen manager"
@@ -4577,6 +4578,7 @@
       "scheduledDone": "Post scheduled",
       "scheduleError": "A post is scheduled from a minute to 30 days ahead.",
       "saveError": "The draft could not be saved",
+      "limit": "You keep 50 drafts at most: publish or delete one first",
       "empty": "No draft. Keep or schedule a post from the feed.",
       "scheduledFor": "Publishes on its own {{date}}",
       "kept": "Kept {{date}}",
@@ -5966,6 +5968,7 @@
     "deleteMessage": "{{name}} is removed from your profile and your dossier de compétences.",
     "loadError": "Your past positions and schools could not be loaded.",
     "saveError": "This entry could not be saved: try again.",
+    "limit": "A profile keeps 100 positions and 100 schools at most: remove one first",
     "deleteError": "This entry could not be deleted: try again.",
     "fields": {
       "title": "Title",
@@ -6104,6 +6107,7 @@
     "revoke": "Revoke",
     "loadError": "The links could not be loaded",
     "createError": "The link could not be made",
+    "limit": "Up to 20 links can be open at once: revoke one first",
     "revokeConfirm": "Revoke the link for {{recipient}}? It stops working at once: to share this CV again, make a new link.",
     "revokeError": "The link could not be revoked",
     "page": {

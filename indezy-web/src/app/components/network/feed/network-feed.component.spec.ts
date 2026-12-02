@@ -226,7 +226,7 @@ describe('NetworkFeedComponent', () => {
     expect(network.createDraft).toHaveBeenCalledWith('Lundi', new Date('2026-11-16T09:00').toISOString());
     expect(notifications.success).toHaveBeenCalledWith('network.drafts.scheduledDone');
     expect(component.scheduleAt.value).toBe('');
-    for (const [status, key] of [[400, 'network.drafts.scheduleError'], [500, 'network.drafts.saveError']] as const) {
+    for (const [status, key] of [[400, 'network.drafts.scheduleError'], [409, 'network.drafts.limit'], [500, 'network.drafts.saveError']] as const) {
       network.createDraft.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
       component.draft.setValue('Encore');
       component.keep();

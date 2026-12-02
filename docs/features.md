@@ -320,7 +320,7 @@ only now marked; **Restore** (`POST .../history/{revisionId}/restore`, once conf
 revision has it, the profile as it was kept in turn. Revisions go with the profile, the data export and the account.
 
 **Share by link** (`POST /api/users/cv-shares` with the profile, who it is for, named or anonymized, 1 to 30 days, 7 by
-default; 20 open links at most) makes a link of its own, `/shared-cv#<token>`, shown once: only the token's SHA-256 is
+default; 20 open links at most, one more refused with 409 and the dialog saying so) makes a link of its own, `/shared-cv#<token>`, shown once: only the token's SHA-256 is
 kept, and the token travels after `#` and in the `X-Cv-Token` header, never in an address, so it stays out of server
 logs. Whoever opens it, without an account, sees whose CV (initials only when anonymized), its headline and until when
 (`GET /api/public/cv-shares`), and downloads it as a PDF or a Word document (`GET /api/public/cv-shares/dossier`), drawn
@@ -389,7 +389,7 @@ feed offer is kept as a version too, once the offer is added with **Add to pipel
 
 The personal information tab of **Profile** lists, under the form, the positions held before or outside Indezy and the
 schools, each added, changed or deleted in a dialog (`/api/users/experiences` and `/api/users/educations`, 100 of each
-at most, each workspace's own): a position has a title and a client or employer, a start and an end month (none while
+at most, one more refused with 409 and the tab saying so, each workspace's own): a position has a title and a client or employer, a start and an end month (none while
 it runs, and never before the start), what was done (2,000 characters) and the technical environment; a school has its
 name, a degree and the years it started and ended. The running and latest positions come first, then the latest schools.
 The [dossier de compétences](#dossier-de-competences) prints them all after the won missions, the pipeline staying what

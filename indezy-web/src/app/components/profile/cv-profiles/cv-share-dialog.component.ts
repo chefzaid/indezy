@@ -162,7 +162,7 @@ export class CvShareDialogComponent {
         const message: string = error.error?.message ?? '';
         this.leak = message.startsWith('The anonymized CV still names') ? message.replace(/^The anonymized CV still names (.*): .*$/, '$1') : null;
         if (!this.leak) {
-          this.notifications.error('cvShares.createError');
+          this.notifications.error(error.status === 409 ? 'cvShares.limit' : 'cvShares.createError');
         }
         this.changes.markForCheck();
       }

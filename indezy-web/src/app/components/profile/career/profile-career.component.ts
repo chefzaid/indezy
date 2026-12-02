@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -142,7 +143,7 @@ export class ProfileCareerComponent implements OnInit {
   addExperience(): void {
     this.openExperience(null).pipe(switchMap(details => this.career.createExperience(details))).subscribe({
       next: () => this.reload(),
-      error: () => this.notifications.error('career.saveError')
+      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'career.limit' : 'career.saveError')
     });
   }
 
@@ -163,7 +164,7 @@ export class ProfileCareerComponent implements OnInit {
   addEducation(): void {
     this.openEducation(null).pipe(switchMap(details => this.career.createEducation(details))).subscribe({
       next: () => this.reload(),
-      error: () => this.notifications.error('career.saveError')
+      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'career.limit' : 'career.saveError')
     });
   }
 

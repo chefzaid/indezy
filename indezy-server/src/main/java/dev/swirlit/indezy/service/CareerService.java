@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.CareerDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ProfileEducation;
 import dev.swirlit.indezy.model.ProfileExperience;
@@ -42,7 +43,7 @@ public class CareerService {
     @Transactional
     public CareerDtos.Experience createExperience(Long freelanceId, CareerDtos.ExperienceDetails details) {
         if (experiences.countByFreelanceId(freelanceId) >= MAX_ENTRIES) {
-            throw new IllegalArgumentException("A profile holds " + MAX_ENTRIES + " positions at most");
+            throw new InvalidStateException("A profile holds " + MAX_ENTRIES + " positions at most");
         }
         ProfileExperience experience = new ProfileExperience();
         experience.setFreelanceId(freelanceId);
@@ -67,7 +68,7 @@ public class CareerService {
     @Transactional
     public CareerDtos.Education createEducation(Long freelanceId, CareerDtos.EducationDetails details) {
         if (educations.countByFreelanceId(freelanceId) >= MAX_ENTRIES) {
-            throw new IllegalArgumentException("A profile holds " + MAX_ENTRIES + " schools at most");
+            throw new InvalidStateException("A profile holds " + MAX_ENTRIES + " schools at most");
         }
         ProfileEducation education = new ProfileEducation();
         education.setFreelanceId(freelanceId);

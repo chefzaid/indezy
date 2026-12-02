@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, Input, OnChanges, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -73,9 +74,9 @@ export class ContactNetworkComponent implements OnChanges {
         this.form.reset({ otherId: null, note: '' });
         this.loadRelations();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notificationService.error('contacts.network.linkError');
+        this.notificationService.error(error.status === 409 ? 'contacts.network.limit' : 'contacts.network.linkError');
       }
     });
   }

@@ -67,5 +67,8 @@ describe('AiAvailabilityDialogComponent', () => {
     component.keepDraft();
     expect(notifications.error).toHaveBeenCalledWith('ai.availability.draftError');
     expect(component.keeping).toBeFalse();
+    network.createDraft.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.keepDraft();
+    expect(notifications.error).toHaveBeenCalledWith('network.drafts.limit');
   });
 });

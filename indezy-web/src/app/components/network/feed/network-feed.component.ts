@@ -421,7 +421,8 @@ export class NetworkFeedComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.isPosting = false;
-        this.notifications.error(error.status === 400 ? 'network.drafts.scheduleError' : 'network.drafts.saveError');
+        this.notifications.error(error.status === 400 ? 'network.drafts.scheduleError' :
+          error.status === 409 ? 'network.drafts.limit' : 'network.drafts.saveError');
       }
     });
   }

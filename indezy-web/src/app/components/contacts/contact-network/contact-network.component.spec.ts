@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
@@ -96,6 +97,10 @@ describe('ContactNetworkComponent', () => {
     component.link();
     expect(notifications.error).toHaveBeenCalledWith('contacts.network.linkError');
     expect(component.saving).toBe(false);
+    contacts.link.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.form.setValue({ otherId: 9, note: '' });
+    component.link();
+    expect(notifications.error).toHaveBeenCalledWith('contacts.network.limit');
   });
 
   it('reports a network that cannot be loaded', () => {

@@ -132,9 +132,9 @@ export class AiAvailabilityDialogComponent {
         this.notifications.success('ai.availability.drafted');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.keeping = false;
-        this.notifications.error('ai.availability.draftError');
+        this.notifications.error(error.status === 409 ? 'network.drafts.limit' : 'ai.availability.draftError');
         this.changes.markForCheck();
       }
     });

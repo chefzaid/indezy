@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -105,6 +106,11 @@ describe('ProfileCareerComponent', () => {
     career.updateExperience.and.returnValue(throwError(() => new Error('down')));
     component.editExperience(bank);
     expect(notifications.error.calls.allArgs()).toEqual([['career.saveError'], ['career.saveError']]);
+    // A profile holding as many positions or schools as it keeps says so.
+    career.createExperience.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.addExperience();
+    expect(notifications.error).toHaveBeenCalledWith('career.limit');
+    notifications.error.calls.reset();
     confirm.confirm.and.returnValue(of(true));
     career.deleteExperience.and.returnValue(throwError(() => new Error('down')));
     component.removeExperience(bank);

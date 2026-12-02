@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Limits said plainly
+
+Saving one item over what Indezy keeps now says which limit you reached instead of a vague error: 100 positions and 100 schools on your profile, 20 open CV links, 100 links of a contact to others, and 50 network drafts. See [Documents](/help/documents).
+
 ### Push in ten browsers, said plainly
 
 Push notifications stay on in ten browsers per account at most. Turning them on in an eleventh now says so, instead of a vague error, and leaves that browser off; signing in to another account in a browser no longer gets past the limit. See [The member network](/help/network).

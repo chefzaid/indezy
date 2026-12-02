@@ -1077,6 +1077,7 @@
       "link": "Lier",
       "unlink": "Délier {{name}}",
       "linkError": "Le lien n'a pas pu être enregistré",
+      "limit": "Un contact est lié à 100 autres au plus : retirez d'abord un lien",
       "unlinkError": "Le lien n'a pas pu être supprimé",
       "loadError": "Le réseau n'a pas pu être chargé",
       "managerLoop": "Ce contact manage déjà, directement ou non, le manager choisi"
@@ -4577,6 +4578,7 @@
       "scheduledDone": "Publication programmée",
       "scheduleError": "Une publication se programme d'une minute à 30 jours à l'avance.",
       "saveError": "Le brouillon n'a pas pu être enregistré",
+      "limit": "Vous gardez 50 brouillons au plus : publiez-en ou supprimez-en un d'abord",
       "empty": "Aucun brouillon. Gardez ou programmez une publication depuis le fil.",
       "scheduledFor": "Paraît seul le {{date}}",
       "kept": "Gardé le {{date}}",
@@ -5966,6 +5968,7 @@
     "deleteMessage": "{{name}} est retiré de votre profil et de votre dossier de compétences.",
     "loadError": "Vos expériences et formations n'ont pas pu être chargées.",
     "saveError": "Cette entrée n'a pas pu être enregistrée : réessayez.",
+    "limit": "Un profil garde 100 postes et 100 formations au plus : supprimez-en un d'abord",
     "deleteError": "Cette entrée n'a pas pu être supprimée : réessayez.",
     "fields": {
       "title": "Intitulé",
@@ -6104,6 +6107,7 @@
     "revoke": "Révoquer",
     "loadError": "Les liens n'ont pas pu être chargés",
     "createError": "Le lien n'a pas pu être créé",
+    "limit": "20 liens au plus peuvent être ouverts à la fois : révoquez-en un d'abord",
     "revokeConfirm": "Révoquer le lien pour {{recipient}} ? Il ne fonctionne plus aussitôt : pour partager à nouveau ce CV, créez un nouveau lien.",
     "revokeError": "Le lien n'a pas pu être révoqué",
     "page": {
