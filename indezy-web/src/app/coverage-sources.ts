@@ -420,6 +420,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/utils/highlight',
   'shared/utils/id-selection',
   'shared/utils/login-destination',
+  'shared/utils/money',
   'shared/utils/offer-format',
   'shared/utils/offline-data',
   'shared/utils/password-max-bytes',

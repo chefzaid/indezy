@@ -14,6 +14,7 @@ import {
   QuoteDraft
 } from '../../../models';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
+import { roundHalfUp } from '../../../shared/utils/money';
 
 export interface InvoiceDraftDialogData {
   clients: ClientDto[];
@@ -105,7 +106,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
   /** The total in euros at the rate typed, once there is one. */
   get totalInEuros(): number | null {
     const rate = Number(this.form.controls.exchangeRate.value);
-    return this.foreign && rate > 0 ? Math.round(this.totals.total * rate * 100) / 100 : null;
+    return this.foreign && rate > 0 ? roundHalfUp(this.totals.total * 100 * rate) / 100 : null;
   }
 
   get titleKey(): string {
@@ -163,16 +164,16 @@ export class InvoiceDraftDialogComponent implements OnInit {
     this.lines.removeAt(index);
   }
 
-  /** Each line to the cent, its VAT to the cent, then summed, as the server counts. */
+  /** Each line to the cent, its VAT to the cent, then summed, as the server counts: in cents, halves rounded up. */
   get totals(): { excludingVat: number; vat: number; total: number } {
-    let excludingVat = 0;
-    let vat = 0;
+    let excludingCents = 0;
+    let vatCents = 0;
     for (const line of this.lines.getRawValue() as InvoiceLine[]) {
-      const amount = Math.round((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0) * 100) / 100;
-      excludingVat += amount;
-      vat += Math.round(amount * (Number(line.vatRate) || 0)) / 100;
+      const amount = roundHalfUp((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0) * 100);
+      excludingCents += amount;
+      vatCents += roundHalfUp(amount * (Number(line.vatRate) || 0) / 100);
     }
-    return { excludingVat, vat, total: excludingVat + vat };
+    return { excludingVat: excludingCents / 100, vat: vatCents / 100, total: (excludingCents + vatCents) / 100 };
   }
 
   clientChanged(): void {

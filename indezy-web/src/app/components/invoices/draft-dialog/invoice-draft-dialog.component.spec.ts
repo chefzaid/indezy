@@ -36,6 +36,10 @@ describe('InvoiceDraftDialogComponent', () => {
     expect(component.totals.total).toBeCloseTo(14059.98, 2);
     component.removeLine(1);
     expect(component.lines.length).toBe(1);
+
+    // Half a day at 16.65: 8.325 is 8.33, as the server rounds it (HALF_UP), not 8.32 from 832.4999… cents; its VAT 1.67.
+    component.lines.at(0).patchValue({ quantity: 0.5, unitPrice: 16.65, vatRate: 20 });
+    expect(component.totals).toEqual({ excludingVat: 8.33, vat: 1.67, total: 10 });
   });
 
   it('offers the missions of the chosen client, as client or ESN, and drops one that no longer fits', () => {
