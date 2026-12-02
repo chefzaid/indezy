@@ -62,14 +62,34 @@ describe('SendPostDialogComponent', () => {
     expect(messages.send).toHaveBeenCalledWith(9, `À lire\n${postLink(4)}`);
     expect(dialogRef.close).toHaveBeenCalledWith(2);
 
+    // Each choice reached is no longer chosen.
+    expect(component.chosen.size).toBe(0);
     dialogRef.close.calls.reset();
     messages.send.and.returnValue(throwError(() => new Error('down')));
     component.note.setValue('');
+    component.toggle(component.targets![0]);
     component.send();
     expect(messages.send).toHaveBeenCalledWith(1, postLink(4));
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(component.failed).toBeTrue();
     expect(component.sending).toBeFalse();
+  });
+
+  it('sends again only to the choices it did not reach, closing with how many it reached in all', () => {
+    const component = create().componentInstance;
+    messages.open.and.returnValue(of(conversation(9, { with: member('ines_b', 'Inès') })));
+    messages.send.and.callFake((id: number) => id === 9 ? throwError(() => new Error('down')) : of({} as Message));
+    component.toggle(component.targets![0]);
+    component.toggle(component.targets![2]);
+    component.send();
+    expect(component.failed).toBeTrue();
+    expect([...component.chosen]).toEqual([component.targets![2].key]);
+
+    messages.send.calls.reset();
+    messages.send.and.returnValue(of({} as Message));
+    component.send();
+    expect(messages.send).toHaveBeenCalledOnceWith(9, postLink(4));
+    expect(dialogRef.close).toHaveBeenCalledWith(2);
   });
 
   it('keeps to ten choices, and opens as a dialog', () => {

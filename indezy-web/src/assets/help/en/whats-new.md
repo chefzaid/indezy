@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Retrying a partial send
+
+When a post sent to several conversations could not reach all of them, sending again now reaches only those still ticked: nobody gets it twice. See [The member network](/help/network).
+
 ### Importing a CV, tried again
 
 When a CV or LinkedIn import could add only part of what you ticked, trying again now adds only what is still missing, never a position, school or certification twice; and a profile holding 100 positions or schools says so. See [Getting started](/help/getting-started).

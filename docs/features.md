@@ -583,7 +583,8 @@ texts. **Save** keeps a post in the reader's private **Saved** list, a tab of th
 filtered by the tags of the posts saved; a post taken off, deleted, from a member blocked either way or from a private
 community the reader left leaves it.
 **Send**, under a post, sends it in a message, as on LinkedIn: to up to ten of the reader's open conversations (with a
-member or a group) or members they can write to (a conversation opening with each), with a word if wanted; the message
+member or a group) or members they can write to (a conversation opening with each), with a word if wanted (each choice
+reached is unticked, so when one fails, sending again reaches only the others); the message
 carries the post's link, which the conversation shows as the post's card (its author and first words, opening it; "This
 post is no longer available" once out of the reader's reach). **Repost** shares a post with an optional comment, the original shown inside it (a repost of a repost reposts the
 original; once the original is gone or out of reach, the repost says so); a post's author turns its reposts off.

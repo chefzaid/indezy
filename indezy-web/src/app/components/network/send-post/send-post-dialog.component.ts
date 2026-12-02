@@ -57,6 +57,8 @@ export class SendPostDialogComponent implements OnInit {
   readonly chosen = new Set<string>();
   sending = false;
   failed = false;
+  /** How many choices the post reached, over every try: those reached are no longer chosen, so trying again sends it to the others only. */
+  private reached = 0;
 
   static open(dialog: MatDialog, post: NetworkPost): Observable<number | undefined> {
     return dialog.open<SendPostDialogComponent, NetworkPost, number>(SendPostDialogComponent, { data: post, width: '520px', maxWidth: '95vw' })
@@ -108,12 +110,16 @@ export class SendPostDialogComponent implements OnInit {
     this.sending = true;
     this.failed = false;
     forkJoin(chosen.map(target => (target.conversation ? of(target.conversation) : this.messages.open(target.member!.handle)).pipe(
-      switchMap(conversation => this.messages.send(conversation.id, text)), map(() => true), catchError(() => of(false)))))
+      switchMap(conversation => this.messages.send(conversation.id, text)), map(() => {
+        this.chosen.delete(target.key);
+        return true;
+      }), catchError(() => of(false)))))
       .subscribe(results => {
         const sent = results.filter(Boolean).length;
+        this.reached += sent;
         this.sending = false;
         if (sent === results.length) {
-          this.dialogRef.close(sent);
+          this.dialogRef.close(this.reached);
         } else {
           this.failed = true;
           this.changes.markForCheck();

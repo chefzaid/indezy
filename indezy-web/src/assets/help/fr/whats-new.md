@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Réessayer un envoi partiel
+
+Quand une publication envoyée à plusieurs conversations n'a pas pu toutes les atteindre, l'envoyer de nouveau n'atteint plus que celles encore cochées : personne ne la reçoit deux fois. Voir [Le réseau des membres](/help/network).
+
 ### Importer un CV, une nouvelle fois
 
 Quand l'import d'un CV ou de LinkedIn n'a pu ajouter qu'une partie de ce que vous aviez coché, réessayer n'ajoute plus que ce qui manque encore, jamais deux fois un poste, une formation ou une certification ; et un profil qui garde 100 postes ou formations le dit. Voir [Prise en main](/help/getting-started).
