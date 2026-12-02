@@ -40,6 +40,26 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
         }
     }
 
+    /** A seller liable to VAT invoices a French client's month in French, with VAT at the seller's rate on the line. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void invoicesAMonthInFrenchWithTheSellersVat() {
+        call(alice, HttpMethod.PUT, "/users/billing", Map.of("legalName", "Alice Martin SASU", "legalForm", "SASU", "siret", "55210055400012",
+            "vatExempt", false, "vatRate", 10, "vatNumber", "FR40552100554", "address", "18 rue du Sentier\n75002 Paris",
+            "iban", "FR7630006000011234567890189"), Map.class);
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Architecte", "dailyRate", 700, "status", "WON",
+            "clientId", aliceClientId, "startDate", "2026-09-01", "durationInMonths", 6), Map.class));
+        call(alice, HttpMethod.PUT, "/projects/" + project + "/activity-reports/2026/10", Map.of("days", List.of(
+            Map.of("date", "2026-10-01", "type", "ONSITE", "halfDay", false), Map.of("date", "2026-10-02", "type", "REMOTE", "halfDay", false))),
+            Map.class);
+        Map<String, Object> draft = call(alice, HttpMethod.POST, "/invoices/from-report", Map.of("projectId", project, "year", 2026, "month", 10),
+            Map.class).getBody();
+        assertThat(draft).containsEntry("language", "FR").containsEntry("totalExcludingVat", 1400.0).containsEntry("total", 1540.0);
+        assertThat((List<Map<String, Object>>) draft.get("lines")).singleElement().satisfies(line -> assertThat(line)
+            .containsEntry("description", "Prestation : Architecte — octobre 2026").containsEntry("quantity", 2.0)
+            .containsEntry("unitPrice", 700.0).containsEntry("vatRate", 10.0));
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void invoicesAMonthThenNumbersFreezesAndSettlesIt() throws IOException {
