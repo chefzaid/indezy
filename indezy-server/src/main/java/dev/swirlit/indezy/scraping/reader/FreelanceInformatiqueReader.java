@@ -68,7 +68,7 @@ public class FreelanceInformatiqueReader extends HtmlListReader {
             Element excerpt = card.selectFirst("p.line-clamp-2");
             offer.description(excerpt == null ? null : excerpt.text());
             for (Element fact : card.select("li:has(i.icon)")) {
-                facts(offer, fact.selectFirst("i.icon").className(), fact.text());
+                facts(offer, fact.expectFirst("i.icon").className(), fact.text());
             }
             offers.add(offer.build());
         }

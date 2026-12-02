@@ -80,7 +80,8 @@ public class MindquestReader extends DetailPagesReader {
             if (start != null) {
                 LocalDate reference = offer.getPublishedAt() == null ? LocalDate.now(PARIS) : LocalDate.ofInstant(offer.getPublishedAt(), PARIS);
                 completed.startDate(FrenchDates.parse(TextFolding.fold(start.text()).replace(STARTS, ""), reference));
-                Element rate = start.parent() == null ? null : start.parent().nextElementSibling();
+                Element line = start.parent();
+                Element rate = line == null ? null : line.nextElementSibling();
                 if (rate != null && rate.text().matches(".*\\d.*") && offer.getRateMin() == null && offer.getRateMax() == null) {
                     completed.rateText(rate.text());
                 }

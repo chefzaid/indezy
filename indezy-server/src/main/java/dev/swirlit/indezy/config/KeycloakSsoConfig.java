@@ -33,8 +33,10 @@ public class KeycloakSsoConfig {
 
     /** Accepts a token naming {@code audience}; one naming another, or none (no {@code aud} claim), is refused as invalid. */
     static OAuth2TokenValidator<Jwt> audienceValidator(String audience) {
-        return token -> token.getAudience() != null && token.getAudience().contains(audience) ?
-                OAuth2TokenValidatorResult.success() :
+        return token -> {
+            java.util.List<String> named = token.getAudience();
+            return named != null && named.contains(audience) ? OAuth2TokenValidatorResult.success() :
                 OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Required audience is missing", null));
+        };
     }
 }

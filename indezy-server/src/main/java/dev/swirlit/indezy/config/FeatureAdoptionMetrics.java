@@ -46,7 +46,7 @@ public class FeatureAdoptionMetrics {
     }
 
     /** The feature's count, the counts being read again once they are older than an hour. */
-    double count(String feature) {
+    final double count(String feature) {
         if (Duration.between(countedAt, clock.instant()).compareTo(REFRESH) >= 0) {
             refresh();
         }

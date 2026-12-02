@@ -77,7 +77,10 @@ public class OuiDeskReader extends DetailPagesReader {
                 if (amount != null && amount.text().matches(".*\\d.*")) {
                     offer.rateText(amount.text());
                 }
-                label.parent().remove();
+                Element row = label.parent();
+                if (row != null) {
+                    row.remove();
+                }
             });
             offer.description(HtmlText.toText(body.html()));
         }
@@ -100,10 +103,11 @@ public class OuiDeskReader extends DetailPagesReader {
     /** The text beside one of the header's icons, its lines kept apart. */
     private static String fact(Document page, String icon) {
         Element svg = page.selectFirst("svg." + icon);
-        if (svg == null || svg.parent() == null) {
+        Element holder = svg == null ? null : svg.parent();
+        if (holder == null) {
             return null;
         }
-        String text = HtmlText.toText(svg.parent().html()).strip();
+        String text = HtmlText.toText(holder.html()).strip();
         return text.isEmpty() ? null : text;
     }
 }

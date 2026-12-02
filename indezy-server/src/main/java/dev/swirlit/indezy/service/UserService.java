@@ -99,7 +99,8 @@ public class UserService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Avatar file is empty");
         }
-        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase(Locale.ROOT) : "";
+        String typed = file.getContentType();
+        String contentType = typed != null ? typed.toLowerCase(Locale.ROOT) : "";
         if (!AVATAR_TYPES.contains(contentType)) {
             throw new IllegalArgumentException("Avatar must be a PNG, JPEG, WebP or GIF image");
         }

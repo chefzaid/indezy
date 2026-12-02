@@ -61,7 +61,7 @@ public class BeyondSkillsItReader extends DetailPagesReader {
         Set<String> seen = new HashSet<>();
         // The page repeats its list for its filters: each offer is read once.
         for (Element card : list.select(".job-item:has(a[href*=/offres-disponibles/])")) {
-            String url = card.selectFirst("a[href*=/offres-disponibles/]").absUrl("href");
+            String url = card.expectFirst("a[href*=/offres-disponibles/]").absUrl("href");
             Element contract = card.selectFirst("[fs-cmsfilter-field=contrat]");
             String id = externalId(url);
             if (id != null && seen.add(url) && contract != null && "freelance".equals(TextFolding.words(contract.text()))) {

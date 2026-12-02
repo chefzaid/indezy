@@ -46,7 +46,7 @@ public class LeGratinReader extends HtmlListReader {
     List<ScrapedOffer> offers(Document page) {
         List<ScrapedOffer> offers = new ArrayList<>();
         for (Element article : page.select("article:has(a[href*=/offer/])")) {
-            Matcher mission = MISSION.matcher(article.selectFirst("a[href*=/offer/]").attr("href"));
+            Matcher mission = MISSION.matcher(article.expectFirst("a[href*=/offer/]").attr("href"));
             Element title = article.selectFirst("h2");
             if (!mission.find() || title == null) {
                 continue;

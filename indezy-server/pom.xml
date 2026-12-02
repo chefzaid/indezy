@@ -35,7 +35,7 @@
 
         <!-- Code Quality Plugin Versions -->
         <jacoco.version>0.8.16</jacoco.version>
-        <spotbugs.version>4.9.8.5</spotbugs.version>
+        <spotbugs.version>4.10.5.0</spotbugs.version>
         <checkstyle.version>3.6.0</checkstyle.version>
     </properties>
     

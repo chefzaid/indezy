@@ -50,7 +50,7 @@ public class SilkhomReader extends HtmlListReader {
                 .title(link.text());
             // Each fact is told by its icon: a map marker for the city, a calendar for the publication day.
             for (Element fact : card.select(".infos-lieu-date p:has(img)")) {
-                String icon = fact.selectFirst("img").attr("src");
+                String icon = fact.expectFirst("img").attr("src");
                 if (icon.contains("map-marker")) {
                     offer.city(fact.text());
                 } else if (icon.contains("calendar")) {
