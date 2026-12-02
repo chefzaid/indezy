@@ -136,7 +136,7 @@ for (const language of ['en', 'fr'] as const) {
     await validator.getByRole('button', { name: t.approve }).click();
     await expect(validator.getByRole('heading', { name: t.approved })).toBeVisible();
     expect(await wcagViolations(validator), 'approved').toEqual([]);
-    expect(decision).toEqual({ approved: true, validatorName: 'Jean Dupont' });
+    await expect.poll(() => decision).toEqual({ approved: true, validatorName: 'Jean Dupont' });
     await validator.screenshot({ path: test.info().outputPath(`activity-report-approved-${language}.png`), fullPage: true });
     await validatorContext.close();
   });

@@ -119,7 +119,7 @@ test('adds a mission from the Missions tab to the pipeline, letting its author k
   await page.locator('[data-mission-add-named]').click();
   await expect(page.locator('[data-post="6"] [data-mission-taken]')).toContainText('In your pipeline');
   await expect(page.locator('[data-post="6"] [data-mission-open]')).toHaveAttribute('href', '/projects/42');
-  expect(takes).toEqual(['true']);
+  await expect.poll(() => takes).toEqual(['true']);
   const audit = await new AxeBuilder({ page }).include('[data-post="6"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });

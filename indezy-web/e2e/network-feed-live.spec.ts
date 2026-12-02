@@ -36,7 +36,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     // Near the end of the feed, the next page comes on its own.
     await page.locator('[data-post="40"]').scrollIntoViewIfNeeded();
     await expect(page.locator('[data-post="29"]')).toBeAttached();
-    expect(pages).toEqual(['0', '1']);
+    await expect.poll(() => pages).toEqual(['0', '1']);
 
     // A minute later a newer post is offered; the pill reads the feed again from the top.
     fresh = true;

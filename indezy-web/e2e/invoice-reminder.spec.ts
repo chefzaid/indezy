@@ -51,7 +51,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(dialog).toHaveCount(0);
     // The invoice now says when its client was reminded.
     await expect(page.locator('[data-invoice="3"] [data-reminded-on]')).toContainText(en ? 'reminded on' : 'relancée le');
-    expect(reminded).toEqual(['POST']);
+    await expect.poll(() => reminded).toEqual(['POST']);
     await expect.poll(() => sent).toEqual([expect.objectContaining({ projectId: 42, track: false, copy: true, language: 'FR',
       subject: 'Facture F2026-0003 : paiement en attente' })]);
   });

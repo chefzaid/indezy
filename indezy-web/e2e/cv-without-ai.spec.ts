@@ -20,6 +20,6 @@ for (const language of ['en', 'fr']) {
     await dialog.locator('[data-cv-import-file]').setInputFiles({ name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
     await expect(dialog.locator('[data-cv-import-row="company"] input')).toBeChecked();
     await expect(page.getByText(language === 'en' ? 'your CV was read by its headings' : "votre CV a été lu d'après ses titres")).toBeVisible();
-    expect(read).toHaveLength(1);
+    await expect.poll(() => read).toHaveLength(1);
   });
 }

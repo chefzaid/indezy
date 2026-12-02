@@ -41,7 +41,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-idea="4"] [data-idea-vote]').click();
     await expect(page.locator('[data-idea="4"] [data-idea-votes]')).toHaveText('13');
     await expect(page.locator('[data-idea="4"] [data-idea-vote]')).toHaveAttribute('aria-pressed', 'true');
-    expect(votes).toEqual(['PUT']);
+    await expect.poll(() => votes).toEqual(['PUT']);
 
     await page.locator('[data-idea-new]').click();
     await page.locator('[data-idea-title]').fill('Export');
@@ -52,7 +52,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-idea-title]').fill('Export des devis');
     await page.locator('[data-idea-create]').click();
     await expect(page.locator('[data-idea="15"]')).toBeVisible();
-    expect(proposed).toEqual([{ title: 'Export des devis', description: null }]);
+    await expect.poll(() => proposed).toEqual([{ title: 'Export des devis', description: null }]);
     await expect.poll(() => asked).toContain('Export');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -78,5 +78,5 @@ test('lets an administrator answer an idea, its note shown', async ({ page }) =>
   await page.locator('[data-idea-answer-save]').click();
   await expect(page.locator('[data-idea="4"] [data-idea-status]')).toContainText('En cours');
   await expect(page.locator('[data-idea="4"] [data-idea-note]')).toContainText('En test');
-  expect(answers).toEqual([{ status: 'IN_PROGRESS', note: 'En test' }]);
+  await expect.poll(() => answers).toEqual([{ status: 'IN_PROGRESS', note: 'En test' }]);
 });

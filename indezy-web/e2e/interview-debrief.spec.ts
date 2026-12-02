@@ -94,7 +94,7 @@ test('abandons an opportunity whose debrief says it was turned down', async ({ p
   const move = dialog.locator('[data-ai-debrief-move]');
   await move.click();
   await expect(move).toBeDisabled();
-  expect(moves).toEqual(['LOST PROFILE_MISMATCH']);
+  await expect.poll(() => moves).toEqual(['LOST PROFILE_MISMATCH']);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toHaveCount(0);
 });

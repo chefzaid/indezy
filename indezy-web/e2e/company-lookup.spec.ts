@@ -34,6 +34,6 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect(page.locator('input[formControlName="siren"]')).toHaveValue('542051180');
     await expect(page.locator('input[formControlName="vatNumber"]')).toHaveValue('FR59542051180');
     await page.waitForTimeout(500);
-    expect(searches).toEqual(['total']);
+    await expect.poll(() => searches).toEqual(['total']);
   });
 }

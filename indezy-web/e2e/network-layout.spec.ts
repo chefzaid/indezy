@@ -223,7 +223,7 @@ test('tells a member who viewed their page, and browses privately', async ({ pag
   await expect(page.locator('[data-viewer]')).toHaveCount(0);
   await expect(page.locator('[data-viewers-anonymous]')).toContainText('unnamed while you browse privately');
   // One's own page is never counted.
-  expect(viewed).toEqual(['leo_m']);
+  await expect.poll(() => viewed).toEqual(['leo_m']);
 });
 
 test('shows an author their post\'s analytics and their activity, and counts others\' posts shown', async ({ page }) => {
@@ -419,7 +419,7 @@ test('marks the notifications read, deletes one and turns a kind off', async ({ 
   await page.locator('[data-notice="MENTION"] [data-notice-menu]').click();
   await page.locator('[data-notice-dismiss]').click();
   await expect(page.locator('[data-notice="MENTION"]')).toHaveCount(0);
-  expect(dismissed).toEqual(['?type=MENTION&postId=4']);
+  await expect.poll(() => dismissed).toEqual(['?type=MENTION&postId=4']);
   await page.locator('[data-notice="FOLLOW"] [data-notice-menu]').click();
   await page.locator('[data-notice-turn-off]').click();
   await expect(page.getByText('You will no longer get these notifications')).toBeVisible();

@@ -46,8 +46,8 @@ for (const language of ['en', 'fr']) {
       await section.locator('[data-billing-template-starter="QUOTE"]').click();
       await page.locator('[data-billing-starter-layout="QUOTE-MODERN"]').click();
       expect((await starter).suggestedFilename()).toBe(language === 'en' ? 'quote-template.docx' : 'modele-devis.docx');
-      expect(starterUrl).toContain(language === 'en' ? 'language=EN' : 'language=FR');
-      expect(starterUrl).toContain('theme=MODERN');
+      await expect.poll(() => starterUrl).toContain(language === 'en' ? 'language=EN' : 'language=FR');
+      await expect.poll(() => starterUrl).toContain('theme=MODERN');
       // The same, filled with a sample.
       await page.route('**/api/users/billing/templates/QUOTE/example**', route =>
         route.fulfill({ body: 'PK', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));

@@ -43,7 +43,7 @@ test('writes a rate proposal to the ESN\'s contact from a template, and keeps an
   await templates.getByText('{{firstName}}', { exact: true }).click();
   await templates.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Modèle enregistré')).toBeVisible();
-  expect(own).toEqual([{ id: 1, name: 'Relance ESN', subject: 'Point sur {{role}}', body: 'Bonjour {{firstName}}' }]);
+  await expect.poll(() => own).toEqual([{ id: 1, name: 'Relance ESN', subject: 'Point sur {{role}}', body: 'Bonjour {{firstName}}' }]);
 
   await page.goto('/projects/42');
   await page.getByRole('button', { name: 'Écrire un e-mail' }).click();

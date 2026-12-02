@@ -60,7 +60,7 @@ for (const language of ['en', 'fr']) {
     await dialog.locator('[data-cv-profile-preview]').click();
     await expect(dialog.locator('[data-cv-profile-preview-image]')).toHaveCount(2);
     await expect(dialog.locator('[data-cv-profile-preview-page="2"]')).toBeVisible();
-    expect(previewed).toHaveLength(2);
+    await expect.poll(() => previewed).toHaveLength(2);
     expect(previewed[0]).toEqual(expect.objectContaining({ style: 'MODERN', accent: '#1A73E8' }));
     await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
@@ -76,7 +76,7 @@ for (const language of ['en', 'fr']) {
     const download = page.waitForEvent('download');
     await page.locator('[data-cv-profile-download="ANONYMOUS-DOCX"]').click();
     expect((await download).suggestedFilename()).toBe('cv-backend-kafka-anonymous.docx');
-    expect(drawn).toEqual(['?layout=ANONYMOUS&format=DOCX']);
+    await expect.poll(() => drawn).toEqual(['?layout=ANONYMOUS&format=DOCX']);
     // Its English twin, written by AI and listed right after it.
     await page.route(/\/api\/users\/cv-profiles\/7\/translate$/, route => {
       const twin = { ...profiles[0], id: 8, name: 'Backend Kafka (EN)', language: 'EN', isDefault: false, twinId: 7 };
@@ -152,7 +152,7 @@ for (const language of ['en', 'fr']) {
     await shareDialog.locator('[data-cv-share-layout]').getByRole('radio').nth(1).click();
     await shareDialog.locator('[data-cv-share-create]').click();
     await expect(shareDialog.locator('[data-cv-share-url]')).toHaveValue(/\/shared-cv#e2e-cv-token$/);
-    expect(shared).toEqual([{ profileId: 7, recipient: 'ESN Alpha', layout: 'ANONYMOUS', days: 7 }]);
+    await expect.poll(() => shared).toEqual([{ profileId: 7, recipient: 'ESN Alpha', layout: 'ANONYMOUS', days: 7 }]);
     await settleDialog(page);
     const shareAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
     expect(shareAudit.violations.map(violation => violation.id)).toEqual([]);
@@ -230,7 +230,7 @@ test('opens a shared CV without an account, and says when the link no longer ope
   const download = page.waitForEvent('download');
   await page.locator('[data-shared-cv-docx]').click();
   expect((await download).suggestedFilename()).toBe('cv-a-m.docx');
-  expect(formats).toEqual(['?format=DOCX']);
+  await expect.poll(() => formats).toEqual(['?format=DOCX']);
   const audit = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -241,6 +241,6 @@ test('opens a shared CV without an account, and says when the link no longer ope
   await page.goto('about:blank');
   await page.goto('/shared-cv#gone');
   await expect(page.locator('[data-shared-cv-invalid]')).toBeVisible();
-  expect(tokens).toEqual(['good', 'gone']);
+  await expect.poll(() => tokens).toEqual(['good', 'gone']);
 });
 

@@ -41,7 +41,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await dialog.locator('[data-report-send]').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    expect(reports).toEqual([{ reason: 'SPAM', details: 'Publicité' }]);
+    await expect.poll(() => reports).toEqual([{ reason: 'SPAM', details: 'Publicité' }]);
 
     // A post the spam score holds is not shown, and its author is told why.
     if (width < 600) {
@@ -103,6 +103,6 @@ for (const width of [1280, 390]) {
     await expect(page.locator('[data-held="5"]')).toContainText('many links');
     await page.locator('[data-held="5"] [data-release="publish"]').click();
     await expect(page.locator('[data-held="5"]')).toHaveCount(0);
-    expect(decisions).toEqual([{ outcome: 'REMOVED', note: 'Spam commercial', days: null }, 'publish held']);
+    await expect.poll(() => decisions).toEqual([{ outcome: 'REMOVED', note: 'Spam commercial', days: null }, 'publish held']);
   });
 }

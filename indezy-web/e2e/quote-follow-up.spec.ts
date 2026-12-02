@@ -37,7 +37,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(await wcagViolations(page), 'quote follow-up').toEqual([]);
     await dialog.locator('[data-client-email-send]').click();
     await expect(dialog).toHaveCount(0);
-    expect(emails).toEqual([expect.objectContaining({ projectId: 42, language: 'FR', subject: 'Devis D2026-0002 : votre retour' })]);
+    await expect.poll(() => emails).toEqual([expect.objectContaining({ projectId: 42, language: 'FR', subject: 'Devis D2026-0002 : votre retour' })]);
     await expect(page.getByText(en ? 'Email sent to Léa Martin' : 'E-mail envoyé à Léa Martin')).toBeVisible();
   });
 }

@@ -43,7 +43,7 @@ for (const language of ['en', 'fr']) {
     await expect(dialog.getByRole('option')).toHaveCount(4);
     await expect(dialog.locator('mark')).toHaveText(['Hélène', 'Hélène', 'Hélène', 'helene']);
     await expect(dialog.getByRole('group', { name: en ? 'Members' : 'Membres' })).toContainText('Martin');
-    expect(queries).toEqual(['helene']);
+    await expect.poll(() => queries).toEqual(['helene']);
     await dialog.screenshot({ path: test.info().outputPath('search.png') });
 
     await input.press('ArrowDown');

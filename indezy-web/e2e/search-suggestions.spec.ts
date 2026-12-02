@@ -67,7 +67,7 @@ test('suggests searches from the profile to preview, save or dismiss (en)', asyn
 
   await panel.getByRole('button', { name: 'Dismiss the suggestion Kafka · 600 €/day or more' }).click();
   await expect(panel.locator('.suggestion-name')).toHaveText(['Java · 600 €/day or more · Lyon + 30 km']);
-  expect(dismissed).toEqual([expect.objectContaining({ skills: ['Kafka'] })]);
+  await expect.poll(() => dismissed).toEqual([expect.objectContaining({ skills: ['Kafka'] })]);
 
   // Closed, they stay closed on the next visit.
   await page.getByRole('button', { name: 'Suggested searches' }).click();

@@ -49,7 +49,7 @@ for (const language of ['en', 'fr']) {
     const download = page.waitForEvent('download');
     await page.locator('[data-ai-cv-pdf="ANONYMOUS"]').click();
     expect((await download).suggestedFilename()).toBe('dossier-competences-anonymous.pdf');
-    expect(pdf).toEqual([{ search: '?layout=ANONYMOUS&language=FR', body: { headline: 'Staff Java', summary: null, skills: ['Kafka', 'Java'],
+    await expect.poll(() => pdf).toEqual([{ search: '?layout=ANONYMOUS&language=FR', body: { headline: 'Staff Java', summary: null, skills: ['Kafka', 'Java'],
       missions: [{ number: 1, description: 'Migration du SI vers Kafka.' }], positions: [{ number: 1, description: 'Logiciel de paie en Java.' }] } }]);
 
     await page.locator('[data-ai-cv-download]').click();
@@ -75,6 +75,6 @@ for (const language of ['en', 'fr']) {
 
     await page.locator('[data-ai-cv-approve]').click();
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
-    expect(approved).toEqual([{ headline: 'Staff Java', summary: null, positions: [{ id: 70, description: 'Logiciel de paie en Java.' }] }]);
+    await expect.poll(() => approved).toEqual([{ headline: 'Staff Java', summary: null, positions: [{ id: 70, description: 'Logiciel de paie en Java.' }] }]);
   });
 }

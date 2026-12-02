@@ -95,7 +95,7 @@ for (const language of ['en', 'fr']) {
     await card.locator('.interaction').last().getByRole('button', { name: en ? /Delete the exchange/ : /Supprimer l'échange/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Confirm' : 'Confirmer' }).click();
     await expect(card.locator('.interaction')).toHaveCount(1);
-    expect(interactions).toHaveLength(1);
+    await expect.poll(() => interactions).toHaveLength(1);
 
     await page.goto('/contacts');
     await expect(lastContactCell).not.toHaveText('—');

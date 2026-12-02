@@ -24,7 +24,7 @@ test('opens what a publisher puts in the feed from an offer and hides its offers
   expect(await wcagViolations(page), 'publisher page').toEqual([]);
   await page.getByRole('button', { name: 'Hide its offers' }).click();
   await expect(page.locator('[data-publisher-blocked]')).toBeVisible();
-  expect(blocked).toEqual([{ name: 'Exemple Conseil' }]);
+  await expect.poll(() => blocked).toEqual([{ name: 'Exemple Conseil' }]);
   await page.getByRole('link', { name: 'Développeur Java 1' }).click();
   await expect(page).toHaveURL(/\/offers\/1$/);
 });

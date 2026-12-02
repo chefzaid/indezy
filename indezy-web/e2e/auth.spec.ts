@@ -70,7 +70,7 @@ test('asks for a reset link from the login page and sets the new password from i
   await page.locator('[data-reset-save]').click();
   await expect(page.locator('[data-reset-expired]')).toBeVisible();
   // The link's token, after `#`, reached the server only in the request's body.
-  expect(resets).toEqual([expect.objectContaining({ token: 'abc' })]);
+  await expect.poll(() => resets).toEqual([expect.objectContaining({ token: 'abc' })]);
 });
 
 for (const language of ['en', 'fr'] as const) {
@@ -104,7 +104,7 @@ for (const language of ['en', 'fr'] as const) {
       // A rejection that is not a conflict no longer reads as an existing account.
       await expect(page.getByText(t.registerError)).toBeVisible();
       await expect(page.getByText(t.emailExists)).toBeHidden();
-      expect(registeredPasswords).toEqual([LONGEST_PASSWORD]);
+      await expect.poll(() => registeredPasswords).toEqual([LONGEST_PASSWORD]);
     });
 
   test(`shows the login email placeholder in the page language (${language})`, async ({ page }) => {
@@ -149,7 +149,7 @@ for (const language of ['en', 'fr'] as const) {
     await expect(page.getByText(t.tooLong)).toBeHidden();
     await submit.click();
     await expect(page.getByText(t.passwordChanged)).toBeVisible();
-    expect(newPasswords).toEqual([LONGEST_PASSWORD]);
+    await expect.poll(() => newPasswords).toEqual([LONGEST_PASSWORD]);
   });
 
   test(`requires 8 characters for the new password of a password change and reports a server rejection (${language})`,
@@ -182,7 +182,7 @@ for (const language of ['en', 'fr'] as const) {
       await expect(page.getByText(t.changeError)).toBeVisible();
       await expect(page.getByText(t.passwordChanged)).toBeHidden();
       await expect(newPassword).toHaveValue('Abcdef12');
-      expect(newPasswords).toEqual(['Abcdef12']);
+      await expect.poll(() => newPasswords).toEqual(['Abcdef12']);
     });
   test(`tells a wrong current password on its field (${language})`, async ({ page }) => {
     await mockProfilePage(page, language);

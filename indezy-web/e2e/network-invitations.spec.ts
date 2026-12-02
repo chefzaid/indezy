@@ -43,5 +43,5 @@ test('reads an invitation without an account and declines every invitation', asy
   await page.locator('[data-invitation-decline]').click();
   await expect(page.locator('[data-invitation-declined]')).toBeVisible();
   expect(declined).toBe(true);
-  expect(tokens).toEqual(['tok', 'tok']);
+  await expect.poll(() => tokens).toEqual(['tok', 'tok']);
 });

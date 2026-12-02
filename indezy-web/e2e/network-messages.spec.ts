@@ -99,7 +99,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-report-option="SPAM"]').click();
     await dialog.locator('[data-report-send]').click();
     await expect(dialog).toHaveCount(0);
-    expect(reported).toEqual({ reason: 'SPAM', details: null });
+    await expect.poll(() => reported).toEqual({ reason: 'SPAM', details: null });
 
     await expect(thread.locator('[data-message="1"] [data-message-preview]')).toHaveAttribute('href', 'https://blog.example.org/kafka');
     await expect(thread.locator('[data-message="1"] [data-message-preview]')).toContainText('Kafka en production');
@@ -190,7 +190,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-direct-choice="ines_b"]').click();
     await expect(page).toHaveURL(/\/network\/messages\/4$/);
-    expect(opened).toEqual({ handle: 'ines_b' });
+    await expect.poll(() => opened).toEqual({ handle: 'ines_b' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
@@ -228,6 +228,6 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await thread.locator('[data-request-accept]').click();
     await expect(thread.locator('[data-thread-request]')).toHaveCount(0);
     await expect(thread.locator('[data-thread-composer]')).toBeVisible();
-    expect(answers).toEqual(['PUT']);
+    await expect.poll(() => answers).toEqual(['PUT']);
   });
 }

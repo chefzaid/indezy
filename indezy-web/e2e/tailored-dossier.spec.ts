@@ -50,7 +50,7 @@ for (const language of ['en', 'fr']) {
     await pack.locator('[data-dossier="offer"]').click();
     await page.locator('[data-dossier-choice="FR"]').click();
     await expect(page.locator('[data-ai-cv-review]')).toBeVisible();
-    expect(dossiers).toEqual(['?language=FR']);
+    await expect.poll(() => dossiers).toEqual(['?language=FR']);
     await page.locator('[data-ai-cv-download]').click();
     const download = page.waitForEvent('download');
     await page.locator('[data-ai-cv-pdf="ANONYMOUS"]').click();
@@ -126,7 +126,7 @@ for (const language of ['en', 'fr']) {
     await review.locator('[data-ai-cv-refine="mission-1"]').click();
     await page.locator('[data-ai-cv-refinement="HIGHLIGHT"]').click();
     await expect(review.locator('[data-ai-cv-text="mission-1"]')).toHaveValue('Migration vers Kafka, au cœur du SI.');
-    expect(refined).toEqual([{ text: 'Migration du SI vers Kafka.', refinement: 'HIGHLIGHT', focus: 'Kubernetes', locked: ['Kafka'], language: 'EN' }]);
+    await expect.poll(() => refined).toEqual([{ text: 'Migration du SI vers Kafka.', refinement: 'HIGHLIGHT', focus: 'Kubernetes', locked: ['Kafka'], language: 'EN' }]);
     // A question on the vague mission, answered and woven in.
     await page.route('**/api/ai/cv/questions', route => route.fulfill({ json: [{ key: 'mission-1', question: 'How many services?' }] }));
     await review.locator('[data-ai-cv-ask]').click();

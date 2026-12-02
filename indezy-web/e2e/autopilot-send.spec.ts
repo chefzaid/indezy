@@ -51,6 +51,6 @@ for (const language of ['en', 'fr'] as const) {
     await expect(queue.locator('[data-autopilot-send="5"]')).toHaveCount(0);
     await expect.poll(() => sent).toEqual([expect.objectContaining({ projectId: 42, subject: 'Re: Dispo en janvier ?', body: draft.body, track: false,
       language: en ? 'EN' : 'FR' })]);
-    expect(dismissed).toEqual(['DELETE']);
+    await expect.poll(() => dismissed).toEqual(['DELETE']);
   });
 }
