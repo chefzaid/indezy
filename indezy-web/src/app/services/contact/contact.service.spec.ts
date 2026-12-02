@@ -48,4 +48,15 @@ describe('ContactService', () => {
     expect(http.expectOne(call => call.url.endsWith('/contacts/emails/scheduled/6')).request.method).toBe('DELETE');
     http.verify();
   });
+
+  it('emails a contact through Indezy', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: {} }] });
+    const service = TestBed.inject(ContactService);
+    const http = TestBed.inject(HttpTestingController);
+    service.sendEmail(5, { subject: 'Point', body: 'Bonjour' } as never).subscribe();
+    const sent = http.expectOne(call => call.url.endsWith('/contacts/5/emails') && call.method === 'POST');
+    expect(sent.request.body).toEqual({ subject: 'Point', body: 'Bonjour' });
+    sent.flush({});
+    http.verify();
+  });
 });

@@ -103,4 +103,17 @@ describe('NetworkMessagesService', () => {
     expect(pdf.request.responseType).toBe('blob');
     http.verify();
   });
+
+  it('reads and saves the read receipts and typing settings', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(NetworkMessagesService);
+    const http = TestBed.inject(HttpTestingController);
+    service.messaging().subscribe();
+    http.expectOne(call => call.url.endsWith('/network/messages/settings') && call.method === 'GET').flush({});
+    service.saveMessaging({ readReceipts: false } as never).subscribe();
+    const saved = http.expectOne(call => call.url.endsWith('/network/messages/settings') && call.method === 'PUT');
+    expect(saved.request.body).toEqual({ readReceipts: false });
+    saved.flush({});
+    http.verify();
+  });
 });

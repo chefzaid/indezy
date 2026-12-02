@@ -49,4 +49,15 @@ describe('WebPushService', () => {
     await expectAsync(service.enable('BKey')).toBeRejected();
     await service.disable();
   });
+
+  it('turns pushed events on or off, those not named left as they were', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(WebPushService);
+    const http = TestBed.inject(HttpTestingController);
+    service.setEvents({ INTERVIEWS: false } as never).subscribe();
+    const changed = http.expectOne(call => call.url.endsWith('/push/events') && call.method === 'PUT');
+    expect(changed.request.body).toEqual({ INTERVIEWS: false });
+    changed.flush({});
+    http.verify();
+  });
 });

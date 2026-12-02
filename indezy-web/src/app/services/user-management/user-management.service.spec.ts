@@ -59,4 +59,16 @@ describe('UserManagementService', () => {
     service.exportUserData().subscribe();
     expect(http.expectOne(call => call.url.endsWith('/users/export')).request.responseType).toBe('blob');
   });
+
+  it('downloads the dossier as a PDF, or as Word when asked', () => {
+    service.downloadDossier('ANONYMOUS', 'EN').subscribe();
+    const pdf = http.expectOne(call => call.url.endsWith('/users/dossier'));
+    expect(pdf.request.params.get('layout')).toBe('ANONYMOUS');
+    expect(pdf.request.params.get('language')).toBe('EN');
+    expect(pdf.request.params.has('format')).toBeFalse();
+    expect(pdf.request.responseType).toBe('blob');
+    service.downloadDossier('NAMED', 'FR', 'DOCX').subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/dossier') && call.params.get('format') === 'DOCX').request.params.get('layout'))
+      .toBe('NAMED');
+  });
 });
