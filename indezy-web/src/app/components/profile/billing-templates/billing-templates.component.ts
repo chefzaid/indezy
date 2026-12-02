@@ -11,6 +11,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { copyExtension, saveBlob } from '../../../shared/utils/download-file';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 
 /**
@@ -33,7 +34,7 @@ import { CopyService } from '../../../shared/services/copy.service';
             (change)="upload(kind, $event)" [attr.data-billing-template-file]="kind" [attr.aria-label]="'billingTemplates.upload' | translate">
           @if (template(kind); as current) {
             <p class="file"><mat-icon aria-hidden="true">description</mat-icon>{{ current.fileName }}</p>
-            <p class="found">{{ 'billingTemplates.found' | translate:{ count: current.found.length } }}</p>
+            <p class="found">{{ countKey('billingTemplates.found', current.found.length) | translate:{ count: current.found.length } }}</p>
             @if (current.unknown.length) {
               <p class="warning" data-billing-template-unknown>{{ 'billingTemplates.unknown' | translate:{ names: braces(current.unknown) } }}</p>
             }
@@ -105,6 +106,9 @@ import { CopyService } from '../../../shared/services/copy.service';
   `]
 })
 export class BillingTemplatesComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly billing = inject(BillingService);
   private readonly notifications = inject(NotificationService);
   private readonly copier = inject(CopyService);

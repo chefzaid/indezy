@@ -181,7 +181,7 @@
       }
       <p class="poll-meta">
         @if (poll.total !== null) {
-          {{ 'network.poll.votes' | translate: { count: poll.total } }} ·
+          {{ countKey('network.poll.votes', poll.total) | translate: { count: poll.total } }} ·
         }
         @if (poll.closed) {
           <span data-poll-closed>{{ 'network.poll.closed' | translate }}</span>

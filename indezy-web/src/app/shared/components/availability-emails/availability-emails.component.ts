@@ -18,6 +18,7 @@ import { NetworkService } from '../../../services/network/network.service';
 import { RouterLink } from '@angular/router';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { CopyService } from '../../services/copy.service';
+import { countKey } from '../../utils/count-key';
 
 /**
  * Tells the ESN contacts of an availability (see docs/features.md#emails-sent-from-indezy): the contacts of the ESNs the
@@ -186,7 +187,7 @@ const MEMBER_MISSIONS = 5;
             } @else {
               <mat-icon>send</mat-icon>
             }
-            {{ (days ? 'availabilityEmails.schedule' : 'availabilityEmails.send') | translate:{ count: chosen.size } }}
+            {{ countKey(days ? 'availabilityEmails.schedule' : 'availabilityEmails.send', chosen.size) | translate:{ count: chosen.size } }}
           </button>
         </div>
       }
@@ -265,6 +266,9 @@ const MEMBER_MISSIONS = 5;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AvailabilityEmailsComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input() language: DocumentLanguage = 'FR';
   /** The day the workspace is available from, for the subject. */
   @Input() availableFrom: string | null = null;
@@ -488,7 +492,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       });
       const failed = results.filter(result => !result.sent).map(result => result.recipient.name);
       if (sent.length) {
-        this.notifications.success('availabilityEmails.sent', 4000, { count: sent.length });
+        this.notifications.success(countKey('availabilityEmails.sent', sent.length), 4000, { count: sent.length });
       }
       if (failed.length) {
         this.notifications.error('availabilityEmails.failed', 8000, { names: failed.join(', ') });
@@ -512,7 +516,7 @@ export class AvailabilityEmailsComponent implements OnInit {
           this.chosen.delete(recipient.id);
           this.own.delete(recipient.id);
         });
-        this.notifications.success('availabilityEmails.scheduled', 6000, { count: planned.length });
+        this.notifications.success(countKey('availabilityEmails.scheduled', planned.length), 6000, { count: planned.length });
         this.planReminders(campaignId, recipients);
         this.loadWaiting();
         this.loadCampaigns();

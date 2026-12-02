@@ -9,6 +9,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MemberCard, NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * Under a mission passed on: **Add to my pipeline**, telling its author who took it or not, then a link to the
@@ -23,6 +24,9 @@ import { NotificationService } from '../../../services/notification/notification
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class MissionTakeComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
 

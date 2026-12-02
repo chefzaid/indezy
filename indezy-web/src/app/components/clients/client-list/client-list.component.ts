@@ -22,6 +22,7 @@ import { ListSelectionBarComponent } from '../../../shared/components/list-selec
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
+import { countKey } from '../../../shared/utils/count-key';
 
 export type ClientTypeFilter = 'ALL' | 'FINAL' | 'ESN' | 'BLACKLISTED';
 export type ClientSortField = 'name' | 'city' | 'rating' | 'projects';
@@ -262,7 +263,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
   deleteSelected(): void {
     const ids = this.selection.ids;
     this.confirmDialog.confirm({
-      messageKey: 'clients.confirmBulkDelete',
+      messageKey: countKey('clients.confirmBulkDelete', ids.length),
       messageParams: { count: ids.length },
       confirmKey: 'common.delete',
       danger: true
@@ -274,7 +275,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
       this.clientService.deleteAll(ids).subscribe({
         next: ({ deleted, kept }) => {
           this.deletingSelection = false;
-          this.notificationService.success(kept ? 'clients.bulkDeletedSomeKept' : 'clients.bulkDeleted', 5000, { deleted, kept });
+          this.notificationService.success(kept ? 'clients.bulkDeletedSomeKept' : countKey('clients.bulkDeleted', deleted), 5000, { deleted, kept });
           this.selection.clear();
           this.loadClients();
         },

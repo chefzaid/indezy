@@ -51,7 +51,7 @@
           <span class="target">{{ who(report.target) }}</span>
           <span class="reason">{{ 'network.report.reasons.' + report.reason | translate }}</span>
           @if (report.openOnTarget > 1) {
-            <span class="count" data-report-count>{{ 'admin.moderation.openOnTarget' | translate: { count: report.openOnTarget } }}</span>
+            <span class="count" data-report-count>{{ countKey('admin.moderation.openOnTarget', report.openOnTarget) | translate: { count: report.openOnTarget } }}</span>
           }
         </div>
         @if (report.excerpt) {

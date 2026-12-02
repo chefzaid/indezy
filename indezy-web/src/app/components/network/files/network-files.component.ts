@@ -4,6 +4,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { NetworkFile } from '../../../models';
 import { NetworkFilesService } from '../../../services/network/network-files.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * The images and documents a post or a message carries: images as a grid (one wide, two side by side, three with one
@@ -17,6 +18,9 @@ import { NetworkFilesService } from '../../../services/network/network-files.ser
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NetworkFilesComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input({ required: true }) set files(files: NetworkFile[] | null | undefined) {
     this.images = (files ?? []).filter(file => file.kind === 'IMAGE');
     this.documents = (files ?? []).filter(file => file.kind === 'DOCUMENT');

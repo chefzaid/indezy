@@ -18,6 +18,7 @@ import { ProjectService } from '../../services/project/project.service';
 import { SourceService } from '../../services/source/source.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { KanbanRefusalDialogComponent } from '../kanban-refusal-dialog/kanban-refusal-dialog.component';
+import { countKey } from '../../shared/utils/count-key';
 
 /**
  * The opportunities picked on the Kanban board or in the list: how many, and what to do with all of them at once (move
@@ -72,7 +73,7 @@ export class ProjectSelectionBarComponent implements OnInit {
       this.apply({ action: 'STATUS', status });
       return;
     }
-    const role = this.translate.instant('kanban.selection.lostRole', { count: this.projectIds.length });
+    const role = this.translate.instant(countKey('kanban.selection.lostRole', this.projectIds.length), { count: this.projectIds.length });
     KanbanRefusalDialogComponent.open(this.dialog, { role, status }).afterClosed().subscribe((refusal?: Refusal) => {
       if (refusal) {
         this.apply({ action: 'STATUS', status, ...refusal });
@@ -106,7 +107,7 @@ export class ProjectSelectionBarComponent implements OnInit {
 
   delete(): void {
     this.confirmDialog.confirm({
-      messageKey: 'kanban.selection.confirmDelete',
+      messageKey: countKey('kanban.selection.confirmDelete', this.projectIds.length),
       messageParams: { count: this.projectIds.length },
       confirmKey: 'common.delete',
       danger: true
@@ -125,7 +126,7 @@ export class ProjectSelectionBarComponent implements OnInit {
     this.projectService.bulkUpdate({ ...change, projectIds: this.projectIds }).subscribe({
       next: ({ updated }) => {
         this.busy = false;
-        this.notificationService.successText(this.translate.instant(doneKey, { count: updated }), 3000);
+        this.notificationService.successText(this.translate.instant(countKey(doneKey, updated), { count: updated }), 3000);
         this.done.emit();
       },
       error: () => {

@@ -198,7 +198,7 @@ describe('AvailabilityEmailsComponent', () => {
       [1, { subject: 'Disponible à partir du 1 février 2027', body: 'Mon texte Léa chez Conseil', track: false, copy: false, language: 'FR', dossier: true,
         campaignId: 3, cvProfileId: null }],
       [2, jasmine.objectContaining({ body: 'Mon texte Marc Durand chez Autre' })]]);
-    expect(notifications.success).toHaveBeenCalledWith('availabilityEmails.sent', 4000, { count: 1 });
+    expect(notifications.success).toHaveBeenCalledWith('availabilityEmails.sentOne', 4000, { count: 1 });
     expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.failed', 8000, { names: 'Marc Durand' });
     expect([...component.chosen]).toEqual([2]);
     component.toggle(2);

@@ -215,7 +215,7 @@ describe('ContactListComponent', () => {
     (element.querySelector('app-list-selection-bar .delete-selection') as HTMLButtonElement).click();
 
     expect(contacts.deleteAll).toHaveBeenCalledWith([2]);
-    expect(notifications.success).toHaveBeenCalledWith('contacts.bulkDeleted', 5000, { deleted: 1, kept: 0 });
+    expect(notifications.success).toHaveBeenCalledWith('contacts.bulkDeletedOne', 5000, { deleted: 1, kept: 0 });
     expect(navigate).not.toHaveBeenCalled();
   });
 });

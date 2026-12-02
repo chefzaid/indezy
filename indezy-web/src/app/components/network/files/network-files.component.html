@@ -21,7 +21,7 @@
             <mat-icon aria-hidden="true">{{ icon(document) }}</mat-icon>
             <span class="what">
               <span class="name">{{ document.name }}</span>
-              <span class="facts">{{ extension(document) }} · {{ size(document.size) }}@if (document.pages) { · {{ 'network.files.pages' | translate: { count: document.pages } }}}</span>
+              <span class="facts">{{ extension(document) }} · {{ size(document.size) }}@if (document.pages) { · {{ countKey('network.files.pages', document.pages) | translate: { count: document.pages } }}}</span>
             </span>
             <mat-icon class="open" aria-hidden="true">{{ document.contentType === 'application/pdf' ? 'open_in_new' : 'download' }}</mat-icon>
           </span>

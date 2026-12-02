@@ -26,6 +26,7 @@ import { ListSelectionBarComponent } from '../../../shared/components/list-selec
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { relativeDay } from '../../../shared/utils/relative-time';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 @Component({
     selector: 'app-contact-list',
@@ -220,7 +221,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   deleteSelected(): void {
     const ids = this.selection.ids;
     this.confirmDialog.confirm({
-      messageKey: 'contacts.confirmBulkDelete',
+      messageKey: countKey('contacts.confirmBulkDelete', ids.length),
       messageParams: { count: ids.length },
       confirmKey: 'common.delete',
       danger: true
@@ -232,7 +233,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
       this.contactService.deleteAll(ids).subscribe({
         next: ({ deleted, kept }) => {
           this.deletingSelection = false;
-          this.notificationService.success(kept ? 'contacts.bulkDeletedSomeKept' : 'contacts.bulkDeleted', 5000, { deleted, kept });
+          this.notificationService.success(kept ? 'contacts.bulkDeletedSomeKept' : countKey('contacts.bulkDeleted', deleted), 5000, { deleted, kept });
           this.selection.clear();
           this.loadContacts();
         },

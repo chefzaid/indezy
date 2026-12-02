@@ -13,6 +13,7 @@ import { HeldItem, HeldReview, ModerationQueue, NetworkReport, ReportOutcome, Re
 import { AdminService } from '../../services/admin/admin.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
+import { countKey } from '../../shared/utils/count-key';
 
 /** The days a suspension lasts unless the moderator says otherwise. */
 export const DEFAULT_SUSPENSION_DAYS = 7;
@@ -30,6 +31,9 @@ export const DEFAULT_SUSPENSION_DAYS = 7;
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class AdminModerationComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly admin = inject(AdminService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);

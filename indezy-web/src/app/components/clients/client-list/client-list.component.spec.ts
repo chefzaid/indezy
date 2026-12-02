@@ -230,7 +230,7 @@ describe('ClientListComponent', () => {
 
     element.querySelector<HTMLInputElement>('td.select-cell input')!.click();
     component.deleteSelected();
-    expect(notifications.success).toHaveBeenCalledWith('clients.bulkDeleted', 5000, { deleted: 1, kept: 0 });
+    expect(notifications.success).toHaveBeenCalledWith('clients.bulkDeletedOne', 5000, { deleted: 1, kept: 0 });
     component.selection.toggle(2);
     component.deleteSelected();
     expect(notifications.error).toHaveBeenCalledWith('clients.bulkDeleteError');
