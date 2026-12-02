@@ -2,6 +2,8 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.ClientDto;
 import dev.swirlit.indezy.dto.ContactDto;
+import dev.swirlit.indezy.dto.ContractCheckDto;
+import dev.swirlit.indezy.dto.ContractChecksRequest;
 import dev.swirlit.indezy.dto.InterviewStepDto;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.dto.ProjectNoteDto;
@@ -147,9 +149,21 @@ final class WorkspaceImportRun {
                 section.invalid(project.getRole(), "A step: " + invalidStep);
                 continue;
             }
+            // The contract checklist is written as its own request would write it, after the opportunity.
+            List<ContractCheckDto> checks = project.getContractChecks().stream().filter(java.util.Objects::nonNull).toList();
+            project.setContractChecks(null);
+            String invalidChecks = checks.stream().map(ContractCheckDto::point).distinct().count() != checks.size() ?
+                "each point at most once" : violations(new ContractChecksRequest(checks));
+            if (!invalidChecks.isEmpty()) {
+                section.invalid(project.getRole(), "Its contract checklist: " + invalidChecks);
+                continue;
+            }
             String key = ImportWorkspaceIndex.project(project.getRole(), clientName, project.getStartDate());
             Matched matched = match(section, project.getRole(), key, known.projects(), project, dto -> {
                 Long id = writers.projects().create(dto).getId();
+                if (!checks.isEmpty()) {
+                    writers.contractChecks().replace(id, checks);
+                }
                 projectSteps.stream().sorted(Comparator.comparing(InterviewStepDto::getDate,
                     Comparator.nullsLast(Comparator.naturalOrder()))).forEach(step -> {
                         step.setId(null);

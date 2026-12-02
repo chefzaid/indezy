@@ -60,6 +60,8 @@ class WorkspaceImportIntegrationTest {
             "date", "2026-10-30T10:00:00", "projectId", project, "checklist", List.of(Map.of("label", "References ready", "done", false))),
             Map.class);
         call(alice, HttpMethod.POST, "/projects/" + project + "/notes", Map.of("content", "Called Léa about the rate"), Map.class);
+        call(alice, HttpMethod.PUT, "/projects/" + project + "/contract-checks", Map.of("checks", List.of(
+            Map.of("point", "NOTICE_PERIOD", "checked", true, "note", "15 jours"))), Map.class);
         byte[] export = call(alice, HttpMethod.GET, "/users/export", null, byte[].class).getBody();
 
         Map<String, Object> preview = upload(bob, "/users/import/preview", export, Map.class).getBody();
@@ -80,7 +82,8 @@ class WorkspaceImportIntegrationTest {
             List.class).getBody();
         assertThat(bobProjects).singleElement().satisfies(copy -> assertThat(copy).containsEntry("role", "Java lead")
             .containsEntry("clientName", "Acme").containsEntry("middlemanName", "Alten").containsEntry("status", "INTERVIEW")
-            .containsEntry("seasonName", "Autumn 2026"));
+            .containsEntry("seasonName", "Autumn 2026")
+            .containsEntry("contractChecks", List.of(Map.of("point", "NOTICE_PERIOD", "checked", true, "note", "15 jours"))));
         long copy = ((Number) bobProjects.get(0).get("id")).longValue();
         assertThat(copy).isNotEqualTo(project);
         List<Map<String, Object>> steps = call(bob, HttpMethod.GET, "/interview-steps/by-project/" + copy + "/ordered", null, List.class).getBody();
@@ -114,7 +117,11 @@ class WorkspaceImportIntegrationTest {
             "projects", new ArrayList<>(List.of(Map.of("id", 4, "role", " ", "dailyRate", 500, "clientId", 1),
                 // A section can be null, as a file edited by hand may say.
                 with(Map.of("id", 5, "role", "Go dev", "dailyRate", 600, "clientId", 1), "steps", null),
-                Map.of("id", 6, "role", "Ops", "dailyRate", 550, "clientId", 1, "steps", List.of(Map.of("title", " "))))),
+                Map.of("id", 6, "role", "Ops", "dailyRate", 550, "clientId", 1, "steps", List.of(Map.of("title", " "))),
+                Map.of("id", 7, "role", "SRE", "dailyRate", 600, "clientId", 1, "contractChecks", List.of(
+                    Map.of("point", "NOTICE_PERIOD", "checked", true), Map.of("point", "NOTICE_PERIOD", "checked", false))),
+                Map.of("id", 8, "role", "QA", "dailyRate", 500, "clientId", 1, "contractChecks", List.of(
+                    Map.of("point", "PAYMENT_TERMS", "checked", true, "note", "x".repeat(501)))))),
             "projectNotes", List.of(Map.of("projectId", 4, "content", "Lost with its opportunity")));
 
         Map<String, Object> report = upload(carol, "/users/import", json.writeValueAsBytes(file), Map.class).getBody();
@@ -123,9 +130,11 @@ class WorkspaceImportIntegrationTest {
             .satisfies(item -> assertThat(item).containsEntry("label", "—").containsKey("reason"));
         assertThat(section(report, "CONTACTS")).containsEntry("invalid", 1);
         assertThat(section(report, "SEASONS")).containsEntry("invalid", 1);
-        assertThat(section(report, "PROJECTS")).containsEntry("added", 1).containsEntry("invalid", 2);
-        assertThat((List<Map<String, Object>>) section(report, "PROJECTS").get("items")).extracting(item -> item.get("status"))
-            .containsExactly("INVALID", "NEW", "INVALID");
+        assertThat(section(report, "PROJECTS")).containsEntry("added", 1).containsEntry("invalid", 4);
+        List<Map<String, Object>> projects = (List<Map<String, Object>>) section(report, "PROJECTS").get("items");
+        assertThat(projects).extracting(item -> item.get("status")).containsExactly("INVALID", "NEW", "INVALID", "INVALID", "INVALID");
+        assertThat(projects.get(3)).containsEntry("reason", "Its contract checklist: each point at most once");
+        assertThat((String) projects.get(4).get("reason")).startsWith("Its contract checklist: ");
         assertThat(section(report, "PROJECT_NOTES")).containsEntry("invalid", 1);
 
         assertThat(upload(carol, "/users/import/preview", "not json".getBytes(StandardCharsets.UTF_8), String.class).getStatusCode())
