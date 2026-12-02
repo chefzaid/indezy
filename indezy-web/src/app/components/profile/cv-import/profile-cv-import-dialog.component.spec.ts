@@ -4,7 +4,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
-import { AiProfileImport, Training, UserProfile } from '../../../models';
+import { AiProfileImport, Experience, Training, UserProfile } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { CareerService } from '../../../services/career/career.service';
@@ -189,6 +189,28 @@ describe('ProfileCvImportDialogComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('profile.cvImport.recordsError');
     expect(component.saving).toBeFalse();
     expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('adds only what is still missing when trying again after a record failed, and says when the profile holds as many positions as it keeps', () => {
+    const component = create({});
+    trainings.create.and.returnValue(of({ id: 2, title: 'PSM I', fundingDue: false } as Training));
+    career.createExperience.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    ai.profileImport.and.returnValue(of({ ...reading, certifications: [{ name: 'PSM I', authority: null, obtainedOn: null, expiresOn: null }],
+      positions: [{ employer: 'Acme', title: 'Lead Java', startsOn: '2020-01-01', endsOn: null, description: null }] }));
+    pick(component);
+    component.rows.forEach(row => row.chosen = false);
+    component.takeSkills = false;
+    component.takeLanguages = false;
+    component.apply();
+    expect(notifications.error).toHaveBeenCalledWith('career.limit');
+    expect(component.certifications[0]).toEqual(jasmine.objectContaining({ here: true, chosen: false }));
+    expect(component.positions[0]).toEqual(jasmine.objectContaining({ here: false, chosen: true }));
+
+    career.createExperience.and.returnValue(of({ id: 5 } as Experience));
+    component.apply();
+    expect(trainings.create).toHaveBeenCalledTimes(1);
+    expect(career.createExperience).toHaveBeenCalledTimes(2);
+    expect(dialogRef.close).toHaveBeenCalled();
   });
 
   it('takes no more skills into a full profile', () => {

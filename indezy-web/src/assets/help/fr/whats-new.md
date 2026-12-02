@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Importer un CV, une nouvelle fois
+
+Quand l'import d'un CV ou de LinkedIn n'a pu ajouter qu'une partie de ce que vous aviez coché, réessayer n'ajoute plus que ce qui manque encore, jamais deux fois un poste, une formation ou une certification ; et un profil qui garde 100 postes ou formations le dit. Voir [Prise en main](/help/getting-started).
+
 ### Les limites dites clairement
 
 Enregistrer un élément au-delà de ce qu'Indezy garde dit désormais quelle limite est atteinte au lieu d'une erreur vague : 100 postes et 100 formations sur votre profil, 20 profils de CV (écrits, copiés, sortis des archives ou traduits, la traduction refusée avant que l'IA ne soit sollicitée), 20 liens de CV ouverts, 30 versions de CV par opportunité, 100 liens d'un contact vers d'autres, 200 e-mails en attente d'envoi, et 50 brouillons du réseau. Voir [Documents](/help/documents).

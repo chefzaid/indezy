@@ -464,21 +464,26 @@ export class ProfileCvImportDialogComponent {
     if (this.takeLanguages && this.languages.length) {
       patch.languages = [...(this.data.current.languages ?? []), ...this.languages];
     }
+    // Each record added is there now: should another fail, trying again adds only those still missing, never one twice.
+    const added = (row: { here: boolean; chosen: boolean }): void => {
+      row.here = true;
+      row.chosen = false;
+    };
     const additions: Observable<unknown>[] = [
       ...this.certifications.filter(certification => certification.chosen && !certification.here).map(certification => this.trainings.create({
         title: certification.name, provider: certification.authority, certification: certification.name,
         certifiedOn: certification.obtainedOn, certificationExpiresOn: certification.expiresOn
-      })),
+      }).pipe(tap(() => added(certification)))),
       ...this.positions.filter(position => position.chosen && !position.here).map(position => this.career.createExperience({
         employer: position.employer.trim(), title: position.title.trim(), startsOn: position.startsOn, endsOn: position.endsOn,
         description: position.description?.slice(0, 2000) ?? null, stack: null, shownPublicly: false
-      })),
+      }).pipe(tap(() => added(position)))),
       ...this.schools.filter(school => school.chosen && !school.here).map(school => this.career.createEducation({
         school: school.school.trim(), degree: school.degree, startYear: school.startYear || null, endYear: school.endYear || null,
         shownPublicly: false
-      }))
+      }).pipe(tap(() => added(school))))
     ];
-    const keeping = this.keepCv && this.cvFile ? this.cvs.keep(this.cvFile) : null;
+    const keeping = this.keepCv && this.cvFile ? this.cvs.keep(this.cvFile).pipe(tap(() => this.keepCv = false)) : null;
     if (!additions.length && !keeping) {
       this.dialogRef.close(patch);
       return;
@@ -495,9 +500,10 @@ export class ProfileCvImportDialogComponent {
         this.cvs.changed.next();
         this.dialogRef.close(patch);
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notifications.error('profile.cvImport.recordsError');
+        // 409: the profile holds as many positions or schools as it keeps.
+        this.notifications.error(error.status === 409 ? 'career.limit' : 'profile.cvImport.recordsError');
         this.career.changed.next();
         this.cvs.changed.next();
         this.changes.markForCheck();
