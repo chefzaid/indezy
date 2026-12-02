@@ -135,8 +135,8 @@ final class QuotePage extends BillingPage {
         if (vatExempt()) {
             mentions.add(InvoiceLabel.VAT_EXEMPT.in(language));
         }
-        mentions.add(quote.getValidUntil() == null ? QuoteLabel.VALIDITY_DRAFT.format(language, quote.getValidityDays()) :
-            QuoteLabel.VALIDITY.format(language, quote.getValidityDays(), date(quote.getValidUntil())));
+        mentions.add(quote.getValidUntil() == null ? QuoteLabel.VALIDITY_DRAFT.format(language, Plural.days(language, quote.getValidityDays())) :
+            QuoteLabel.VALIDITY.format(language, Plural.days(language, quote.getValidityDays()), date(quote.getValidUntil())));
         if (quote.getDepositPercent() != null) {
             // What its deposit invoice will bill, VAT by rate: not the percentage of the total, which can differ by a cent.
             BigDecimal deposit = InvoiceTotals.depositTotal(quote.getLines(), quote.getDepositPercent());

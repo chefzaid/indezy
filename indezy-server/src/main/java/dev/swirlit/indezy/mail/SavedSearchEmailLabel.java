@@ -14,7 +14,7 @@ enum SavedSearchEmailLabel {
     RATE_ONE("%d € / jour", "€%d / day"),
     REMOTE("Télétravail complet", "Full remote"),
     HYBRID("Hybride", "Hybrid"),
-    HYBRID_DAYS("Hybride, %d j de télétravail / sem.", "Hybrid, %d remote days a week"),
+    HYBRID_DAYS("Hybride, %d j de télétravail / sem.", "Hybrid, %s a week"),
     ONSITE("Sur site", "On site"),
     DURATION("%s", "%s"),
     MATCH("Correspondance %d %%", "%d%% match"),

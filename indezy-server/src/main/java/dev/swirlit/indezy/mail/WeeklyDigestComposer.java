@@ -180,7 +180,8 @@ public class WeeklyDigestComposer {
 
         List<NetworkDtos.DigestPost> popular = digest.networkPosts();
         section(html, text, WeeklyDigestLabel.NETWORK.in(language), popular.stream()
-            .map(post -> WeeklyDigestLabel.NETWORK_LINE.format(language, post.tag(), post.author(), post.excerpt(), post.likes())).toList(),
+            .map(post -> WeeklyDigestLabel.NETWORK_LINE.format(language, post.tag(), post.author(), post.excerpt(),
+                language == DocumentLanguage.EN ? Plural.count(language, post.likes(), "", "", "like", "likes") : post.likes())).toList(),
             line -> properties.appUrl() + "/network/tags/" + URLEncoder.encode(popular.get(line).tag(), StandardCharsets.UTF_8));
 
         network(html, text, digest.network(), language);
@@ -207,7 +208,8 @@ public class WeeklyDigestComposer {
     private void network(StringBuilder html, StringBuilder text, NetworkDtos.NetworkWeek week, DocumentLanguage language) {
         List<NetworkDtos.DigestLine> followed = week.followed();
         section(html, text, WeeklyDigestLabel.NETWORK_FOLLOWED.in(language), followed.stream()
-            .map(line -> WeeklyDigestLabel.NETWORK_FOLLOWED_LINE.format(language, line.author(), line.excerpt(), line.reactions())).toList(),
+            .map(line -> WeeklyDigestLabel.NETWORK_FOLLOWED_LINE.format(language, line.author(), line.excerpt(),
+                Plural.count(language, line.reactions(), "réaction", "réactions", "reaction", "reactions"))).toList(),
             index -> properties.appUrl() + "/network/posts/" + followed.get(index).postId());
         List<NetworkDtos.DigestLine> missions = week.missions();
         section(html, text, WeeklyDigestLabel.NETWORK_MISSIONS.in(language), missions.stream()

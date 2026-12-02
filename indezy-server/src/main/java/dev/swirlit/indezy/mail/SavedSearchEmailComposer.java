@@ -134,7 +134,8 @@ public class SavedSearchEmailComposer {
         return switch (mode) {
             case REMOTE -> SavedSearchEmailLabel.REMOTE.in(language);
             case HYBRID -> remoteDays == null || remoteDays <= 0 ? SavedSearchEmailLabel.HYBRID.in(language) :
-                SavedSearchEmailLabel.HYBRID_DAYS.format(language, remoteDays);
+                SavedSearchEmailLabel.HYBRID_DAYS.format(language,
+                    language == DocumentLanguage.EN ? Plural.count(language, remoteDays, "", "", "remote day", "remote days") : remoteDays);
             case ONSITE -> SavedSearchEmailLabel.ONSITE.in(language);
         };
     }

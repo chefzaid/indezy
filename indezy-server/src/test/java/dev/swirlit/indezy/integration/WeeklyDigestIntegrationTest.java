@@ -173,7 +173,7 @@ class WeeklyDigestIntegrationTest extends OfferIntegrationTestSupport {
             verify(mailer, org.mockito.Mockito.atLeastOnce()).send(sent.capture());
             Email toAlice = sent.getAllValues().stream().filter(email -> email.to().equals(alice.email())).findFirst().orElseThrow();
             assertThat(toAlice.text()).contains("Most liked in the tags you follow", "#" + tag + " · Bob",
-                "\"Retour sur #" + tag + " en production\" (1 likes)", "/network/tags/" + tag).doesNotContain("Sans J'aime");
+                "\"Retour sur #" + tag + " en production\" (1 like)", "/network/tags/" + tag).doesNotContain("Sans J'aime");
         } finally {
             flags.set(FeatureFlag.SOCIAL_NETWORK, true);
         }

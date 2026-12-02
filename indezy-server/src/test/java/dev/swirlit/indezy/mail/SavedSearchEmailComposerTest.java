@@ -66,6 +66,11 @@ class SavedSearchEmailComposerTest {
             OfferDatePrecision.EXACT, null, false, false, false, false, null, List.of(), null, null, null, null, null, null, null, null, null, null);
 
         assertThat(SavedSearchEmailComposer.facts(bare, DocumentLanguage.EN)).containsExactly("Rhône", "Hybrid", "€700 / day");
+        // One remote day, and a mission of one month, in the singular.
+        assertThat(SavedSearchEmailComposer.facts(offer(10L, "Ops", WorkMode.HYBRID, 1, null, List.of()), DocumentLanguage.EN))
+            .contains("Hybrid, 1 remote day a week").doesNotContain("1 remote days");
+        assertThat(SavedSearchEmailComposer.facts(offer(10L, "Ops", WorkMode.HYBRID, 2, null, List.of()), DocumentLanguage.EN))
+            .contains("Hybrid, 2 remote days a week", "6 months");
     }
 
     @Test
