@@ -368,6 +368,32 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat((Map<String, Object>) call(bob, HttpMethod.DELETE, "/ai/key", null, Map.class).getBody().get("chosen")).isEmpty();
     }
 
+    @Autowired
+    private dev.swirlit.indezy.ai.AutopilotService autopilot;
+
+    @Test
+    void triagesOvernightTheNewOffersMatchingTheProfileOfAnAccountWithTheAutopilotOn() {
+        // The schedule's own entry point: every account with the autopilot on, each offer triaged in its own request.
+        call(alice, HttpMethod.PUT, "/ai/key", Map.of("apiKey", "sk-ant-alice-own"), Map.class);
+        call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail,
+            "skills", List.of("Kotlin")), Map.class);
+        long offerId = offers.save(offer()).getId();
+        autopilot.runNightly();
+        assertThat(verdicts.findByFreelanceIdAndOfferId(alice.freelanceId(), offerId)).isEmpty();
+
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("autopilot", true), Map.class);
+        autopilot.runNightly();
+        assertThat(verdicts.findByFreelanceIdAndOfferId(alice.freelanceId(), offerId)).isPresent();
+        assertThat(BODIES.getLast()).contains("You triage");
+        // Run again the same night: the offer triaged already is not asked about again.
+        int asked = BODIES.size();
+        autopilot.runNightly();
+        assertThat(BODIES).hasSize(asked);
+        jdbcTemplate.update("DELETE FROM offer_ai_verdicts WHERE offer_id = ?", offerId);
+        jdbcTemplate.update("DELETE FROM job_offer_skills WHERE offer_id = ?", offerId);
+        offers.deleteById(offerId);
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void listsWhatTheAutopilotPreparedOvernight() {
