@@ -294,7 +294,6 @@ The member network (`/api/network`) is on unless an administrator turns it off (
   notifications inside the database, never over the network;
 
 ## Password Storage
-## Password Storage
 
 The backend exposes a `PasswordEncoder` bean using BCrypt.
 
