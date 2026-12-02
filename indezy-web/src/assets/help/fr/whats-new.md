@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Les limites dites clairement
 
-Enregistrer un élément au-delà de ce qu'Indezy garde dit désormais quelle limite est atteinte au lieu d'une erreur vague : 100 postes et 100 formations sur votre profil, 20 liens de CV ouverts, 100 liens d'un contact vers d'autres, et 50 brouillons du réseau. Voir [Documents](/help/documents).
+Enregistrer un élément au-delà de ce qu'Indezy garde dit désormais quelle limite est atteinte au lieu d'une erreur vague : 100 postes et 100 formations sur votre profil, 20 profils de CV (écrits, copiés, sortis des archives ou traduits, la traduction refusée avant que l'IA ne soit sollicitée), 20 liens de CV ouverts, 30 versions de CV par opportunité, 100 liens d'un contact vers d'autres, 200 e-mails en attente d'envoi, et 50 brouillons du réseau. Voir [Documents](/help/documents).
 
 ### Les notifications push dans dix navigateurs, dit clairement
 

@@ -40,6 +40,7 @@ public class CvProfileService {
 
     /** At most this many profiles per workspace. */
     public static final int PROFILES_MAX = 20;
+    static final String LIMIT_REACHED = "You already keep " + PROFILES_MAX + " CV profiles: delete or archive one first";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final CvProfileRepository profiles;
@@ -170,7 +171,7 @@ public class CvProfileService {
     @Transactional
     public CvProfileDtos.Profile create(Long userId, Long freelanceId, CvProfileDtos.Details details) {
         if (profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
-            throw new InvalidStateException("You already keep " + PROFILES_MAX + " CV profiles: delete one first");
+            throw new InvalidStateException(LIMIT_REACHED);
         }
         CvProfile profile = new CvProfile();
         profile.setFreelanceId(freelanceId);
@@ -217,7 +218,7 @@ public class CvProfileService {
     public CvProfileDtos.Profile duplicate(Long userId, Long freelanceId, Long id) {
         CvProfile source = owned(freelanceId, id);
         if (profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
-            throw new InvalidStateException("You already keep " + PROFILES_MAX + " CV profiles: delete or archive one first");
+            throw new InvalidStateException(LIMIT_REACHED);
         }
         CvProfile copy = new CvProfile();
         copy.setFreelanceId(freelanceId);
@@ -249,7 +250,7 @@ public class CvProfileService {
             return dto(profile);
         }
         if (!archived && profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
-            throw new InvalidStateException("You already keep " + PROFILES_MAX + " CV profiles: delete or archive one first");
+            throw new InvalidStateException(LIMIT_REACHED);
         }
         profile.setArchived(archived);
         if (archived && profile.isDefaultProfile()) {
@@ -391,7 +392,13 @@ public class CvProfileService {
      */
     @Transactional(readOnly = true)
     public CvProfileDtos.Wording wording(Long userId, Long freelanceId, Long id) {
-        CvProfileDtos.Profile profile = dto(owned(freelanceId, id));
+        CvProfile source = owned(freelanceId, id);
+        // A twin still to create needs room among the profiles: refused before the AI is asked to translate for it.
+        boolean twinKept = source.getTwinId() != null && profiles.findByIdAndFreelanceId(source.getTwinId(), freelanceId).isPresent();
+        if (!twinKept && profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
+            throw new InvalidStateException(LIMIT_REACHED);
+        }
+        CvProfileDtos.Profile profile = dto(source);
         CvProfileDtos.Sources sources = sources(userId, freelanceId);
         List<CvProfileDtos.Block> blocks = new ArrayList<>();
         add(blocks, "headline", Objects.requireNonNullElse(profile.headline(), Objects.toString(sources.headline(), "")));
@@ -430,7 +437,7 @@ public class CvProfileService {
         CvProfile twin = source.getTwinId() == null ? null : profiles.findByIdAndFreelanceId(source.getTwinId(), freelanceId).orElse(null);
         if (twin == null) {
             if (profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
-                throw new InvalidStateException("You already keep " + PROFILES_MAX + " CV profiles: delete one first");
+                throw new InvalidStateException(LIMIT_REACHED);
             }
             twin = new CvProfile();
             twin.setFreelanceId(freelanceId);

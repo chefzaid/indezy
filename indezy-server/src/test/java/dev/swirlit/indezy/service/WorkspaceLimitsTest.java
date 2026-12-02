@@ -5,11 +5,18 @@ import dev.swirlit.indezy.dto.ContactRelationRequest;
 import dev.swirlit.indezy.dto.CvProfileDtos;
 import dev.swirlit.indezy.dto.CvShareDtos;
 import dev.swirlit.indezy.dto.EmailTemplateDto;
+import dev.swirlit.indezy.dto.NetworkCommunityDtos;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.PipelineTemplateStepsRequest;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.CvProfile;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.ContactRelationRepository;
+import dev.swirlit.indezy.repository.CvProfileRepository;
+import dev.swirlit.indezy.repository.CvVersionRepository;
+import dev.swirlit.indezy.repository.NetworkCommunityRepository;
+import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.CvShareRepository;
 import dev.swirlit.indezy.repository.EmailTemplateRepository;
@@ -113,5 +120,58 @@ class WorkspaceLimitsTest {
         assertThatThrownBy(() -> service.create(4L, WORKSPACE, new CvShareDtos.ShareRequest(5L, "Alten", null, 7)))
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("20 links");
         verify(shares, never()).save(any());
+    }
+
+    @Test
+    void keepsTwentyCvProfilesWhetherWrittenCopiedBroughtBackOrTranslatedTheLastBeforeTheAiIsAsked() {
+        CvProfileRepository profiles = mock(CvProfileRepository.class);
+        CvProfileService service = new CvProfileService(profiles, null, null, null, null, null, null, null, null, null);
+        when(profiles.countByFreelanceIdAndArchivedFalse(WORKSPACE)).thenReturn((long) CvProfileService.PROFILES_MAX);
+        CvProfile kept = new CvProfile();
+        kept.setFreelanceId(WORKSPACE);
+        kept.setArchived(true);
+        when(profiles.findByIdAndFreelanceId(5L, WORKSPACE)).thenReturn(Optional.of(kept));
+
+        assertThatThrownBy(() -> service.create(4L, WORKSPACE, mock(CvProfileDtos.Details.class))).isInstanceOf(InvalidStateException.class)
+            .hasMessage(CvProfileService.LIMIT_REACHED);
+        assertThatThrownBy(() -> service.duplicate(4L, WORKSPACE, 5L)).hasMessage(CvProfileService.LIMIT_REACHED);
+        assertThatThrownBy(() -> service.archive(WORKSPACE, 5L, false)).hasMessage(CvProfileService.LIMIT_REACHED);
+        // Its translation would be a new profile: refused while reading what to translate, so the AI is not asked.
+        assertThatThrownBy(() -> service.wording(4L, WORKSPACE, 5L)).hasMessage(CvProfileService.LIMIT_REACHED);
+        verify(profiles, never()).save(any());
+    }
+
+    @Test
+    void keepsThirtyCvVersionsAnOpportunity() {
+        CvVersionRepository versions = mock(CvVersionRepository.class);
+        when(versions.countByProjectId(3L)).thenReturn((long) CvVersionService.VERSIONS_MAX);
+        CvVersionService service = new CvVersionService(versions, null, null);
+        assertThatThrownBy(() -> service.create(WORKSPACE, 3L, new CvVersionService.VersionRequest(null, DocumentLanguage.FR, null)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("30 CV versions");
+        verify(versions, never()).save(any());
+    }
+
+    @Test
+    void letsAMemberCreateTenCommunities() {
+        NetworkCommunityRepository communities = mock(NetworkCommunityRepository.class);
+        when(communities.countByCreatorId(4L)).thenReturn((long) NetworkCommunityService.CREATED_MAX);
+        NetworkCommunityService service = new NetworkCommunityService(mock(NetworkService.class), null, null, communities, null, null, null, null, null);
+        assertThatThrownBy(() -> service.create(4L, new NetworkCommunityDtos.NewCommunity("Kafka Paris", null)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("10 communities");
+        verify(communities, never()).save(any());
+    }
+
+    @Test
+    void keepsTwoHundredEmailsWaitingAWorkspaceWhetherPlannedOrReminders() {
+        ScheduledContactEmailRepository scheduled = mock(ScheduledContactEmailRepository.class);
+        when(scheduled.countByFreelanceId(WORKSPACE)).thenReturn((long) ContactEmailScheduleService.WAITING_MAX - 1);
+        ContactEmailScheduleService service = new ContactEmailScheduleService(scheduled, null, null, null, Clock.systemUTC(), null);
+        List<ContactEmailScheduleService.Draft> two = List.of(new ContactEmailScheduleService.Draft(1L, "Dispo", "Bonjour"),
+            new ContactEmailScheduleService.Draft(2L, "Dispo", "Bonjour"));
+        assertThatThrownBy(() -> service.schedule(4L, WORKSPACE, new ContactEmailScheduleService.Plan(two, false, DocumentLanguage.FR, 2, 10)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("200 emails");
+        assertThatThrownBy(() -> service.remind(4L, WORKSPACE, 9L, two, DocumentLanguage.FR))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("200 emails");
+        verify(scheduled, never()).save(any());
     }
 }

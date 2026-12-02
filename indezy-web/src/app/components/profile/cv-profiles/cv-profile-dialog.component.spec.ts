@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -99,6 +100,9 @@ describe('CvProfileDialogComponent', () => {
     expect(service.update).toHaveBeenCalledWith(3, jasmine.objectContaining({ name: 'Front', language: 'EN', headline: 'Angular' }));
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');
     expect(dialogRef.close).not.toHaveBeenCalled();
+    service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.save();
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
   });
 
   it('closes when the profile cannot be read', () => {

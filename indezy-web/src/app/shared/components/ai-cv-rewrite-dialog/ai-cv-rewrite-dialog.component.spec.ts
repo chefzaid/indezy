@@ -328,6 +328,9 @@ describe('AiCvRewriteDialogComponent', () => {
     versions.create.and.returnValue(throwError(() => new Error('full')));
     component.saveVersion();
     expect(notifications.error).toHaveBeenCalledWith('cvVersions.error');
+    versions.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.saveVersion();
+    expect(notifications.error).toHaveBeenCalledWith('cvVersions.limit');
   });
 
   it('offers no version outside an opportunity', () => {

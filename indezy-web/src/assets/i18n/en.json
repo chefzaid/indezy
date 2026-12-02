@@ -5855,6 +5855,7 @@
     "downloadError": "The file could not be downloaded."
   },
   "availabilityEmails": {
+    "waitingLimit": "Up to 200 emails can wait to go at a time: wait for some to go, or cancel some first",
     "title": "Email my ESN contacts",
     "none": "None of the ESNs you had an opportunity with has a contact with an email address.",
     "hint": "The contacts of the ESNs you had an opportunity with, that answered you or that posted missions for your profile in the feed in the last 60 days, those who answered most first, then those whose company gave opportunities after a campaign, and last those who left earlier campaigns unanswered; anyone you were in touch with in the last six weeks, or who asked not to be contacted, is left out. One email each goes from Indezy, in your name with answers to you, recorded in their exchanges.",
@@ -5999,6 +6000,7 @@
     "removeError": "Your CV could not be removed."
   },
   "cvProfiles": {
+    "limit": "You keep 20 CV profiles at most: delete or archive one first",
     "sentKept": "Emails went out with this CV profile: it is kept for what was sent. Archive it instead.",
     "title": "CV profiles",
     "add": "New CV profile",
@@ -6146,6 +6148,7 @@
     }
   },
   "cvVersions": {
+    "limit": "An opportunity keeps 30 CV versions at most: delete one first",
     "title": "CV versions sent",
     "untitled": "Tailored dossier",
     "actions": "Actions for the version of {{date}}",

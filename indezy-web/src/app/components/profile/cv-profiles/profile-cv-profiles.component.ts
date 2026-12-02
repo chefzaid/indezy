@@ -187,7 +187,7 @@ export class ProfileCvProfilesComponent implements OnInit {
   duplicate(profile: CvProfile): void {
     this.service.duplicate(profile.id).subscribe({
       next: () => this.load(),
-      error: () => this.notifications.error('cvProfiles.saveError')
+      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.saveError')
     });
   }
 
@@ -195,7 +195,8 @@ export class ProfileCvProfilesComponent implements OnInit {
   archive(profile: CvProfile, archived: boolean): void {
     this.service.archive(profile.id, archived).subscribe({
       next: () => this.load(),
-      error: () => this.notifications.error('cvProfiles.archiveError')
+      // Brought back while as many profiles are kept as the limit allows.
+      error: (error: HttpErrorResponse) => this.notifications.error(!archived && error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.archiveError')
     });
   }
 
@@ -254,7 +255,8 @@ export class ProfileCvProfilesComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.translating = false;
-        this.notifications.error(aiErrorKey(error));
+        // Its translation would be one profile too many, said before the AI is asked; else the AI's own reason.
+        this.notifications.error(isCvProfileLimit(error) ? 'cvProfiles.limit' : aiErrorKey(error));
         this.changes.markForCheck();
       }
     });
@@ -309,4 +311,9 @@ export class ProfileCvProfilesComponent implements OnInit {
 function fileWord(name: string): string {
   const word = name.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   return 'cv-' + (word || 'profile');
+}
+
+/** The answer of a request refused because the workspace keeps as many CV profiles as it may. */
+function isCvProfileLimit(error: HttpErrorResponse): boolean {
+  return error.status === 409 && String(error.error?.message ?? '').startsWith('You already keep');
 }

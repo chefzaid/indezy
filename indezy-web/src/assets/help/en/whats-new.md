@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### Limits said plainly
 
-Saving one item over what Indezy keeps now says which limit you reached instead of a vague error: 100 positions and 100 schools on your profile, 20 open CV links, 100 links of a contact to others, and 50 network drafts. See [Documents](/help/documents).
+Saving one item over what Indezy keeps now says which limit you reached instead of a vague error: 100 positions and 100 schools on your profile, 20 CV profiles (written, copied, brought back from the archive or translated, the translation refused before the AI is asked), 20 open CV links, 30 CV versions an opportunity, 100 links of a contact to others, 200 emails waiting to go, and 50 network drafts. See [Documents](/help/documents).
 
 ### Push in ten browsers, said plainly
 

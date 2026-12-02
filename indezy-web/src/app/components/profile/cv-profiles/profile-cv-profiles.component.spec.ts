@@ -110,6 +110,9 @@ describe('ProfileCvProfilesComponent', () => {
     service.translate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'The AI declined this request' } })));
     component.translate(front);
     expect(notifications.error).toHaveBeenCalledWith('ai.errors.declined');
+    service.translate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'You already keep 20 CV profiles: delete or archive one first' } })));
+    component.translate(front);
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
     expect(component.translating).toBeFalse();
   });
 
@@ -147,6 +150,14 @@ describe('ProfileCvProfilesComponent', () => {
     service.archive.and.returnValue(throwError(() => new Error('full')));
     component.archive(BACKEND, true);
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.archiveError');
+    // With as many profiles kept as the limit allows, neither a copy nor one brought back.
+    service.duplicate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'You already keep 20 CV profiles: delete or archive one first' } })));
+    component.duplicate(BACKEND);
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
+    notifications.error.calls.reset();
+    service.archive.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'You already keep 20 CV profiles: delete or archive one first' } })));
+    component.archive(component.archived[0], false);
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
   });
 
   it('opens the share dialog for a profile', () => {

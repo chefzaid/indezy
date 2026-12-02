@@ -271,7 +271,7 @@ reviewed dossiers of **Rewrite my CV (AI)** and the tailored ones download as Wo
 ### CV Profiles
 
 A few named positionings of the same profile ("Java / Cloud backend", "Tech Lead", "English / International"), kept
-under **CV profiles** on the profile's personal information, 20 at most per workspace (`/api/users/cv-profiles`). A
+under **CV profiles** on the profile's personal information, 20 at most per workspace (`/api/users/cv-profiles`; one more, copied or brought back from the archive, refused with 409 and the screen saying so). A
 profile holds only wording and choices: a name, a language, a headline and a summary (the profile's when left empty),
 which skills show and in what order, which [won missions and past positions](#experience-and-education) show, in what
 order and with what wording of their own, and optionally the availability and the daily rate (excluding VAT, 1 to
@@ -290,7 +290,8 @@ where it was kept. Profiles are part of the data export and go with the account.
 writes its twin in the other language: its headline, summary and the wording of each mission and position it shows
 (the profile's own wording when the CV profile has none) translated by AI, nothing else sent; a block the AI leaves out
 keeps its wording. The twin is named after it ("Backend (EN)"), shows the same skills, missions and positions in the
-same order, is listed right after it, and is then edited on its own; translating again rewrites the same twin. Asked in
+same order, is listed right after it, and is then edited on its own; translating again rewrites the same twin. A
+profile without a twin while 20 are kept is refused (409) before the AI is asked. Asked in
 the twin's language, a profile's dossier is the twin's (`?language=EN`), and so is the plain dossier download's for the
 default profile. Deleting one leaves the other without a twin.
 

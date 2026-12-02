@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -522,9 +523,9 @@ export class AvailabilityEmailsComponent implements OnInit {
         this.loadCampaigns();
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.sending = false;
-        this.notifications.error('availabilityEmails.scheduleFailed');
+        this.notifications.error(error.status === 409 ? 'availabilityEmails.waitingLimit' : 'availabilityEmails.scheduleFailed');
         this.changes.markForCheck();
       }
     });
@@ -546,7 +547,8 @@ export class AvailabilityEmailsComponent implements OnInit {
         this.notifications.info('availabilityEmails.remindersPlanned', 6000, { count: planned.length });
         this.loadWaiting();
       },
-      error: () => this.notifications.error('availabilityEmails.remindersFailed')
+      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'availabilityEmails.waitingLimit' :
+        'availabilityEmails.remindersFailed')
     });
   }
 

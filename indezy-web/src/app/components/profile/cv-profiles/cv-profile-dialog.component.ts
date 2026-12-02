@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -313,9 +314,9 @@ export class CvProfileDialogComponent implements OnDestroy {
         this.notifications.success('cvProfiles.saved');
         this.dialogRef.close(true);
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notifications.error('cvProfiles.saveError');
+        this.notifications.error(error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.saveError');
         this.changes.markForCheck();
       }
     });

@@ -5855,6 +5855,7 @@
     "downloadError": "Le fichier n'a pas pu être téléchargé."
   },
   "availabilityEmails": {
+    "waitingLimit": "200 e-mails au plus peuvent attendre leur envoi : attendez que certains partent, ou annulez-en d'abord",
     "title": "Écrire à mes contacts ESN",
     "none": "Aucune des ESN avec qui vous avez eu une opportunité n'a de contact avec une adresse e-mail.",
     "hint": "Les contacts des ESN avec qui vous avez eu une opportunité, qui vous ont répondu ou qui ont publié des missions pour votre profil dans le fil ces 60 derniers jours, ceux qui ont le plus répondu d'abord, puis ceux dont la société a donné des opportunités après une campagne, et en dernier ceux qui ont laissé des campagnes précédentes sans réponse ; ceux avec qui vous avez échangé ces six dernières semaines, ou qui ont demandé à ne pas être contactés, sont laissés de côté. Un e-mail chacun part d'Indezy, à votre nom avec les réponses vers vous, noté dans leurs échanges.",
@@ -5999,6 +6000,7 @@
     "removeError": "Votre CV n'a pas pu être supprimé."
   },
   "cvProfiles": {
+    "limit": "Vous gardez 20 profils de CV au plus : supprimez-en ou archivez-en un d'abord",
     "sentKept": "Des e-mails sont partis avec ce profil de CV : il est gardé pour ce qui a été envoyé. Archivez-le plutôt.",
     "title": "Profils de CV",
     "add": "Nouveau profil de CV",
@@ -6146,6 +6148,7 @@
     }
   },
   "cvVersions": {
+    "limit": "Une opportunité garde 30 versions de CV au plus : supprimez-en une d'abord",
     "title": "Versions du CV envoyées",
     "untitled": "Dossier adapté",
     "actions": "Actions pour la version du {{date}}",

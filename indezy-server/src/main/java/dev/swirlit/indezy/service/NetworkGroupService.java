@@ -67,9 +67,6 @@ public class NetworkGroupService {
         NetworkConversation group = ownGroup(userId, groupId);
         Set<Long> present = new LinkedHashSet<>(participants.findByConversationId(groupId).stream().map(NetworkConversationMember::getUserId).toList());
         Set<Long> added = joining(creator, request.handles(), present);
-        if (present.size() + added.size() > MAX_MEMBERS) {
-            throw new InvalidStateException("A group has 20 members at most");
-        }
         added.forEach(member -> add(group, member));
         changed(groupId, List.of());
         return conversationService.view(group, userId);

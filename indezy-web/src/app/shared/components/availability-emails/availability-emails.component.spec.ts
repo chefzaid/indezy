@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Clipboard } from '@angular/cdk/clipboard';
@@ -273,6 +274,10 @@ describe('AvailabilityEmailsComponent', () => {
     component.send();
     expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.scheduleFailed');
     expect(component.sending).toBeFalse();
+    expect([...component.chosen]).toEqual([1]);
+    contacts.scheduleEmails.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.send();
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.waitingLimit');
     expect([...component.chosen]).toEqual([1]);
   });
 

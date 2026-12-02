@@ -394,9 +394,9 @@ export class AiCvRewriteDialogComponent {
         this.versions.changed.next(projectId);
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.savingVersion = false;
-        this.notifications.error('cvVersions.error');
+        this.notifications.error(error.status === 409 ? 'cvVersions.limit' : 'cvVersions.error');
         this.changes.markForCheck();
       }
     });
