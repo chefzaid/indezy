@@ -255,6 +255,42 @@ class DashboardRemindersTest extends DashboardStatsTestSupport {
     }
 
     @Test
+    void onThisDay_FindsTheAnniversaryAcrossNewYear() {
+        Project lastWinter = new Project();
+        lastWinter.setId(1L);
+        lastWinter.setRole("Java lead");
+        lastWinter.setCreatedAt(LocalDateTime.of(2024, 12, 30, 9, 0));
+        Project comingUp = new Project();
+        comingUp.setId(2L);
+        comingUp.setRole("Kafka");
+        comingUp.setCreatedAt(LocalDateTime.of(2025, 1, 2, 9, 0));
+        Project leapDay = new Project();
+        leapDay.setId(3L);
+        leapDay.setRole("Go");
+        leapDay.setCreatedAt(LocalDateTime.of(2024, 2, 29, 9, 0));
+        Project lastWeek = new Project();
+        lastWeek.setId(4L);
+        lastWeek.setRole("New");
+        lastWeek.setCreatedAt(LocalDateTime.of(2025, 12, 30, 9, 0));
+        List<Project> projects = List.of(lastWinter, comingUp, leapDay, lastWeek);
+
+        // On 1 January 2026: a year after 30 December 2024, and a year before 2 January 2025's anniversary tomorrow.
+        assertThat(DashboardReminders.buildOnThisDay(projects, List.of(), LocalDate.of(2026, 1, 1)))
+            .extracting(DashboardStatsDto.OnThisDayItem::getId, DashboardStatsDto.OnThisDayItem::getYearsAgo)
+            .containsExactlyInAnyOrder(tuple(1L, 1), tuple(2L, 1));
+        // On 31 December 2025: 2 January 2025 comes round in two days, 30 December 2024 was yesterday.
+        assertThat(DashboardReminders.buildOnThisDay(projects, List.of(), LocalDate.of(2025, 12, 31)))
+            .extracting(DashboardStatsDto.OnThisDayItem::getId, DashboardStatsDto.OnThisDayItem::getYearsAgo)
+            .containsExactlyInAnyOrder(tuple(1L, 1), tuple(2L, 1));
+        // A 29 February comes round on the 28th in other years.
+        assertThat(DashboardReminders.buildOnThisDay(projects, List.of(), LocalDate.of(2027, 3, 4)))
+            .extracting(DashboardStatsDto.OnThisDayItem::getId, DashboardStatsDto.OnThisDayItem::getYearsAgo).isEmpty();
+        assertThat(DashboardReminders.buildOnThisDay(projects, List.of(), LocalDate.of(2027, 3, 3)))
+            .extracting(DashboardStatsDto.OnThisDayItem::getId, DashboardStatsDto.OnThisDayItem::getYearsAgo)
+            .containsExactly(tuple(3L, 3));
+    }
+
+    @Test
     void getDashboardStats_ShouldNotSurfaceOnThisDayItemsOutsideTheWindow() {
         testProject.setCreatedAt(LocalDateTime.now().minusYears(1).minusDays(10));
 

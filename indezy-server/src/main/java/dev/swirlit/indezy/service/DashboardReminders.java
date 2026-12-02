@@ -10,7 +10,6 @@ import dev.swirlit.indezy.model.enums.StepStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Year;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -229,12 +228,14 @@ final class DashboardReminders {
             return;
         }
         LocalDate created = createdAt.toLocalDate();
-        int yearsAgo = today.getYear() - created.getYear();
+        // Around New Year, the anniversary close to today falls in the year before or after it; a 29 February's is the
+        // 28th in other years (withYear).
+        LocalDate anniversary = java.util.stream.IntStream.rangeClosed(today.getYear() - 1, today.getYear() + 1)
+            .mapToObj(created::withYear)
+            .filter(day -> Math.abs(ChronoUnit.DAYS.between(day, today)) <= ANNIVERSARY_WINDOW_DAYS)
+            .findFirst().orElse(null);
+        int yearsAgo = anniversary == null ? 0 : anniversary.getYear() - created.getYear();
         if (yearsAgo < 1) {
-            return;
-        }
-        LocalDate anniversary = anniversaryInYear(created, today.getYear());
-        if (Math.abs(ChronoUnit.DAYS.between(anniversary, today)) > ANNIVERSARY_WINDOW_DAYS) {
             return;
         }
         items.add(DashboardStatsDto.OnThisDayItem.builder()
@@ -245,14 +246,6 @@ final class DashboardReminders {
             .date(created)
             .yearsAgo(yearsAgo)
             .build());
-    }
-
-    /** The date's anniversary in the given year, mapping Feb 29 to Feb 28 in non-leap years. */
-    private static LocalDate anniversaryInYear(LocalDate date, int year) {
-        if (date.getMonthValue() == 2 && date.getDayOfMonth() == 29 && !Year.isLeap(year)) {
-            return LocalDate.of(year, 2, 28);
-        }
-        return date.withYear(year);
     }
 
     /** The planned interview steps from {@code now} to seven days later, soonest first. */
