@@ -3,6 +3,7 @@ package dev.swirlit.indezy.integration;
 import dev.swirlit.indezy.dto.LoginRequest;
 import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.media.MalwareScanner;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.core.io.ByteArrayResource;
@@ -22,6 +23,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.MULTIPART_FORM_DATA;
@@ -35,6 +39,9 @@ class SupportIntegrationTest extends TwoAccountsIntegrationTest {
 
     @MockitoBean
     private ResendMailer mailer;
+
+    @MockitoBean
+    private MalwareScanner scanner;
 
     private Account chief() {
         LoginRequest request = new LoginRequest();
@@ -138,6 +145,37 @@ class SupportIntegrationTest extends TwoAccountsIntegrationTest {
         jdbcTemplate.update("UPDATE support_requests SET created_at = ? WHERE id = ?", java.time.LocalDateTime.now().minusHours(2), older);
         assertThat(upload(alice, "/support/requests/" + older + "/attachments", png.toByteArray(), "late.png").getStatusCode())
             .isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void refusesAnotherDocumentOrOneHoldingMalwareAndShortensALongName() throws IOException {
+        long id = idOf(call(alice, HttpMethod.POST, "/support/requests", Map.of("kind", "PROBLEM", "subject", "Files", "description", "?"),
+            Map.class));
+        String files = "/support/requests/" + id + "/attachments";
+        ByteArrayOutputStream docx = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(docx)) {
+            zip.putNextEntry(new ZipEntry("word/document.xml"));
+            zip.write("<w:document/>".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        byte[] pdf = dev.swirlit.indezy.ai.PostingPdfTextTest.pdf(false, "Trace");
+
+        // A Word document is a document the network shares, but not one support takes.
+        ResponseEntity<Map> word = upload(alice, files, docx.toByteArray(), "report.docx");
+        assertThat(word.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) word.getBody().get("message")).isEqualTo("Send a screenshot (PNG, JPEG) or a PDF");
+
+        when(scanner.scan(any())).thenReturn(Optional.of("Eicar-Test-Signature"));
+        ResponseEntity<Map> infected = upload(alice, files, pdf, "trace.pdf");
+        assertThat(infected.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) infected.getBody().get("message")).contains("Eicar-Test-Signature");
+
+        // Kept: the name's last 200 characters, without its folders.
+        when(scanner.scan(any())).thenReturn(Optional.empty());
+        ResponseEntity<Map> kept = upload(alice, files, pdf, "/tmp/folder/" + "a".repeat(250) + ".pdf");
+        assertThat(kept.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat((String) kept.getBody().get("fileName")).isEqualTo("a".repeat(196) + ".pdf");
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM support_attachments WHERE request_id = ?", Integer.class, id)).isOne();
     }
 
     @Test
