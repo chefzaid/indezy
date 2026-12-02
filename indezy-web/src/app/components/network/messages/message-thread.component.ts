@@ -303,8 +303,13 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       },
       error: (error: HttpErrorResponse) => {
         this.sending = false;
-        this.notifications.error(error.status === 409 ? 'network.messages.closedError' : error.status === 429
-          ? 'network.messages.tooMany' : 'network.messages.sendError');
+        const late = editing && pastEditWindow(error);
+        if (late) {
+          // Its 15 minutes over while it was edited: the message stays as sent, the text typed kept to send anew.
+          this.editing = null;
+        }
+        this.notifications.error(late ? 'network.messages.editWindow' : error.status === 409 ? 'network.messages.closedError' :
+          error.status === 429 ? 'network.messages.tooMany' : 'network.messages.sendError');
         if (error.status === 409) {
           this.load(false);
         }
@@ -338,7 +343,12 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       if (confirmed) {
         this.api.remove(message.id).subscribe({
           next: deleted => this.messages = this.messages.map(item => item.id === deleted.id ? deleted : item),
-          error: () => this.notifications.error('network.messages.changeError')
+          error: (error: HttpErrorResponse) => {
+            this.notifications.error(pastEditWindow(error) ? 'network.messages.editWindow' : 'network.messages.changeError');
+            if (pastEditWindow(error)) {
+              this.load(false);
+            }
+          }
         });
       }
     });
@@ -545,4 +555,9 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 export function withMessage<T extends { id: number }>(messages: T[], message: T): T[] {
   return messages.some(item => item.id === message.id) ? messages.map(item => item.id === message.id ? message : item)
     : [...messages, message];
+}
+
+/** Whether the server refused to edit or delete a message past the 15 minutes after it was sent. */
+function pastEditWindow(error: HttpErrorResponse): boolean {
+  return error.status === 409 && String(error.error?.message ?? '').startsWith('A message can only be');
 }

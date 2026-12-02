@@ -325,6 +325,21 @@ describe('MessageThreadComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('network.messages.changeError');
     component.submit();
     expect(api.send).toHaveBeenCalledTimes(1);
+
+    // Past its 15 minutes, an edit or a deletion says so; the edit's text stays, to send anew.
+    const late = new HttpErrorResponse({ status: 409, error: { message: 'A message can only be edited in the 15 minutes after it is sent' } });
+    component.startEditing(component.messages.find(item => item.id === 3)!);
+    component.draft.setValue('Trop tard');
+    api.edit.and.returnValue(throwError(() => late));
+    component.submit();
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.editWindow');
+    expect(component.editing).toBeNull();
+    expect(component.draft.value).toBe('Trop tard');
+    notifications.error.calls.reset();
+    api.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,
+      error: { message: 'A message can only be deleted in the 15 minutes after it is sent' } })));
+    component.remove(message(5));
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.editWindow');
     discardPeriodicTasks();
   }));
 

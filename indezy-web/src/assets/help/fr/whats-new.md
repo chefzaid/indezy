@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Trop tard pour modifier un message, dit clairement
+
+Enregistrer une modification ou supprimer un message après ses 15 minutes dit désormais que le délai est passé, au lieu d'annoncer la conversation fermée ou de proposer de réessayer ; le texte modifié reste dans le champ pour l'envoyer comme nouveau message. Voir [Le réseau des membres](/help/network).
+
 ### Réessayer un envoi partiel
 
 Quand une publication envoyée à plusieurs conversations n'a pas pu toutes les atteindre, l'envoyer de nouveau n'atteint plus que celles encore cochées : personne ne la reçoit deux fois. De même, quand le rapprochement d'un relevé bancaire n'a pu marquer payées qu'une partie des factures, celles-ci restent payées sur la page Factures et réessayer ne paie que les autres. Voir [Le réseau des membres](/help/network).

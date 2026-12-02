@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Too late to edit a message, said plainly
+
+Saving an edit or deleting a message after its 15 minutes now says the time is over, instead of calling the conversation closed or asking to try again; an edit's text stays in the field to send as a new message. See [The member network](/help/network).
+
 ### Retrying a partial send
 
 When a post sent to several conversations could not reach all of them, sending again now reaches only those still ticked: nobody gets it twice. Likewise, when matching a bank statement could mark only some invoices paid, those stay paid on the Invoices page and trying again pays only the others. See [The member network](/help/network).

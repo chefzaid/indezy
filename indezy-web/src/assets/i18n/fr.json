@@ -4769,6 +4769,7 @@
       "closedError": "Cette conversation est fermée aux nouveaux messages",
       "tooMany": "Trop de messages : réessayez plus tard",
       "changeError": "Cela n'a pas pu être modifié. Réessayez dans un instant.",
+      "editWindow": "Un message ne peut être modifié ou supprimé que dans les 15 minutes qui suivent son envoi",
       "openError": "La conversation n'a pas pu être ouverte",
       "search": "Rechercher dans les messages",
       "results": "Messages trouvés",

@@ -177,6 +177,7 @@ class NetworkMessagesIntegrationTest extends TwoAccountsIntegrationTest {
             .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(carol, HttpMethod.PUT, "/network/messages/" + reply.get("id") + "/reaction", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
+        refusesToChangeAfterItsWindow(conversation, reply);
 
         // A search finds the reader's messages holding the words, case aside, but no deleted text nor other conversations.
         List<Map<String, Object>> hits = call(bob, HttpMethod.GET, "/network/conversations/search?q=PLAISIR", null, List.class).getBody();
@@ -238,6 +239,20 @@ class NetworkMessagesIntegrationTest extends TwoAccountsIntegrationTest {
             .getStatusCode().is2xxSuccessful()).isFalse();
         assertThat(call(alice, HttpMethod.POST, "/network/conversations", Map.of("handle", bobHandle), String.class)
             .getStatusCode().is2xxSuccessful()).isFalse();
+    }
+
+    /** Past its 15 minutes, Bob's reply is neither edited nor deleted, each refusal saying why, and reads so. */
+    private void refusesToChangeAfterItsWindow(Object conversation, Map<String, Object> reply) {
+        jdbcTemplate.update("UPDATE network_messages SET created_at = created_at - INTERVAL '16' MINUTE WHERE id = ?", ((Number) reply.get("id")).longValue());
+        ResponseEntity<Map> late = call(bob, HttpMethod.PUT, "/network/messages/" + reply.get("id"), Map.of("text", "Avec grand plaisir"), Map.class);
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(late.getBody()).containsEntry("message", "A message can only be edited in the 15 minutes after it is sent");
+        assertThat(call(bob, HttpMethod.DELETE, "/network/messages/" + reply.get("id"), null, Map.class).getBody())
+            .containsEntry("message", "A message can only be deleted in the 15 minutes after it is sent");
+        assertThat(messages(bob, conversation)).filteredOn(message -> message.get("id").equals(reply.get("id"))).singleElement()
+            .satisfies(message -> assertThat(message).containsEntry("editable", false).containsEntry("text", "Avec plaisir"));
+        // Its time back, for what the conversation reads as unread afterwards.
+        jdbcTemplate.update("UPDATE network_messages SET created_at = created_at + INTERVAL '16' MINUTE WHERE id = ?", ((Number) reply.get("id")).longValue());
     }
 
     @Test

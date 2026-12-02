@@ -677,7 +677,8 @@ read, and "Léo is typing…" while they write; **Profile → Network** turns ea
 sees it from others either). As before a post, the workspace's client, ESN and contact names in a message are pointed
 out before it goes. In a conversation, Enter sends and Shift+Enter starts a new line; a
 message is replied to (quoting it; on a touch screen, by swiping it to the right), reacted to with one of the five reactions, and edited or deleted for both by its
-sender within 15 minutes. The briefcase beside the field shares one of the reader's opportunities as a card (role, daily
+sender within 15 minutes (past them, both are refused with 409 and the conversation says so, an edit's text left in the
+field to send anew). The briefcase beside the field shares one of the reader's opportunities as a card (role, daily
 rate, city, start, remote days, stack, never the client); its recipient **Adds it to their pipeline** in one click, at
 **Contact** with a confidential client and the sender as its source (who referred it), the card then linking to it.
 A message being written stays with its conversation while the app is open (`MessageDraftsService`): opening another one
