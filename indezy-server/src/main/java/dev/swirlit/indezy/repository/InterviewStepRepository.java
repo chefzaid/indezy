@@ -16,8 +16,11 @@ public interface InterviewStepRepository extends JpaRepository<InterviewStep, Lo
 
     List<InterviewStep> findByProjectId(Long projectId);
 
-    /** The planned steps starting between {@code from} and {@code to} whose reminder was not pushed yet. */
-    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p JOIN FETCH p.freelance WHERE s.status = :status AND s.date >= :from " +
+    /**
+     * The planned steps starting between {@code from} and {@code to} whose reminder was not pushed yet, with what the
+     * reminder names (the opportunity, its client, the freelancer): the schedule reads them outside any transaction.
+     */
+    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p JOIN FETCH p.freelance LEFT JOIN FETCH p.client WHERE s.status = :status AND s.date >= :from " +
         "AND s.date < :to AND s.reminderPushedAt IS NULL")
     List<InterviewStep> findRemindersDue(@Param("status") StepStatus status, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
