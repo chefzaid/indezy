@@ -23,14 +23,18 @@ public class KeycloakSsoConfig {
             @Value("${indezy.security.keycloak.audience:oauth2-proxy}") String audience) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
         OAuth2TokenValidator<Jwt> issuerValidator = JwtValidators.createDefaultWithIssuer(issuer);
-        OAuth2TokenValidator<Jwt> audienceValidator = token -> token.getAudience().contains(audience) ?
-                OAuth2TokenValidatorResult.success() :
-                OAuth2TokenValidatorResult.failure(
-                        new OAuth2Error("invalid_token", "Required audience is missing", null));
+        OAuth2TokenValidator<Jwt> audienceValidator = audienceValidator(audience);
         decoder.setJwtValidator(token -> {
             OAuth2TokenValidatorResult issuerResult = issuerValidator.validate(token);
             return issuerResult.hasErrors() ? issuerResult : audienceValidator.validate(token);
         });
         return decoder;
+    }
+
+    /** Accepts a token naming {@code audience}; one naming another, or none (no {@code aud} claim), is refused as invalid. */
+    static OAuth2TokenValidator<Jwt> audienceValidator(String audience) {
+        return token -> token.getAudience() != null && token.getAudience().contains(audience) ?
+                OAuth2TokenValidatorResult.success() :
+                OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Required audience is missing", null));
     }
 }
