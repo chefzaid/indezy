@@ -26,6 +26,6 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-market-report-quarter]').click();
     await page.getByRole('option', { name: '2026-Q2' }).click();
     await expect(page.locator('[data-market-report-empty]')).toBeVisible();
-    expect(asked).toEqual(['', '2026-Q2']);
+    await expect.poll(() => asked).toEqual(['', '2026-Q2']);
   });
 }

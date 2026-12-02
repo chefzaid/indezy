@@ -20,7 +20,7 @@ for (const language of ['en', 'fr']) {
     const download = page.waitForEvent('download');
     await page.locator('[data-dossier-choice="ANONYMOUS-EN"]').click();
     expect((await download).suggestedFilename()).toBe('skills-profile-anonymous.pdf');
-    expect(asked).toEqual(['?layout=ANONYMOUS&language=EN']);
+    await expect.poll(() => asked).toEqual(['?layout=ANONYMOUS&language=EN']);
 
     // The same dossier as an editable Word document, from its submenu.
     await page.locator('[data-dossier]').click();

@@ -27,7 +27,7 @@ test('turns the public profile on from the profile page', async ({ page }) => {
   await page.locator('[data-public-save]').click();
 
   await expect(page.locator('[data-public-link] a')).toHaveText(/\/p\/workspace-test$/);
-  expect(saved).toEqual([{ enabled: true, slug: 'workspace-test' }]);
+  await expect.poll(() => saved).toEqual([{ enabled: true, slug: 'workspace-test' }]);
 });
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {

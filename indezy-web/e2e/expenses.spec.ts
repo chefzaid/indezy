@@ -56,7 +56,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 
     await expect(page.locator('[data-expense="2"]')).toContainText(en ? 'Travel' : 'Déplacements');
     await expect(page.locator('[data-expense-total]')).toContainText(en ? '1,320.00' : '1 320,00');
-    expect(created).toEqual([{ spentOn: `${year}-03-12`, label: en ? 'Train to Lyon' : 'Train pour Lyon', category: 'TRAVEL', amount: 120, vat: 20,
+    await expect.poll(() => created).toEqual([{ spentOn: `${year}-03-12`, label: en ? 'Train to Lyon' : 'Train pour Lyon', category: 'TRAVEL', amount: 120, vat: 20,
       projectId: null, notes: null }]);
     await expect(dialog).toHaveCount(0);
     const pageAudit = await new AxeBuilder({ page }).include('.expenses-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();

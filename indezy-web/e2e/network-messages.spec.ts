@@ -71,7 +71,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await thread.locator('[data-thread-text]').press('Enter');
     await expect(thread.locator('[data-message="2"]')).toContainText('Avec plaisir');
     await expect(thread.locator('[data-message="2"] [data-message-quote]')).toContainText('Une mission Kafka ?');
-    expect(sent).toEqual([{ text: 'Avec plaisir', replyTo: 1, opportunityId: null }]);
+    await expect.poll(() => sent).toEqual([{ text: 'Avec plaisir', replyTo: 1, opportunityId: null }]);
 
     await thread.locator('[data-message="1"]').hover();
     await thread.locator('[data-message="1"] [data-message-react]').click();
@@ -146,7 +146,7 @@ test('creates a group among the members followed or following and writes in it, 
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await dialog.locator('[data-group-done]').click();
   await expect(page).toHaveURL(/\/network\/messages\/9$/);
-  expect(created).toEqual({ title: 'Mission Kafka', handles: ['leo_m', 'ines_b'] });
+  await expect.poll(() => created).toEqual({ title: 'Mission Kafka', handles: ['leo_m', 'ines_b'] });
   await expect(page.locator('[data-thread-group]')).toContainText('3 members');
   await expect(page.locator('[data-message="1"] [data-message-sender]')).toContainText('Inès Bernard');
 });

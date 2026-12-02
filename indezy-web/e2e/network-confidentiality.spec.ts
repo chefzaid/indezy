@@ -42,6 +42,6 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(posted).toEqual([]);
     await page.locator('[data-publish]').click();
     await expect(page.locator('[data-post="2"]')).toBeVisible();
-    expect(posted).toEqual([en ? 'Fin de mission chez a client in Paris' : 'Fin de mission chez un client à Paris']);
+    await expect.poll(() => posted).toEqual([en ? 'Fin de mission chez a client in Paris' : 'Fin de mission chez un client à Paris']);
   });
 }

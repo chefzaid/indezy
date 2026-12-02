@@ -37,7 +37,7 @@ for (const width of [1280, 390]) {
 
     await expect(page.getByText('Dashboard layout saved')).toBeVisible();
     expect(await blocks()).toEqual(['STATS', 'REMINDERS', 'OFFERS', 'RECENT', 'ANALYTICS']);
-    expect(saved).toHaveLength(1);
+    await expect.poll(() => saved).toHaveLength(1);
     expect((saved[0] as { id: string; visible: boolean }[]).find(widget => widget.id === 'CHARTS')?.visible).toBe(false);
 
     await page.reload();

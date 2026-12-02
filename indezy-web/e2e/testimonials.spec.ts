@@ -76,7 +76,7 @@ for (const { language, width } of [{ language: 'en', width: 1280 }, { language: 
     await expect(page.locator('[data-testimonial-thanks]')).toBeVisible();
     // Creating an account is offered, never needed.
     await expect(page.locator('[data-testimonial-join-link]')).toHaveAttribute('href', '/register');
-    expect(sent).toEqual([{ authorName: 'Léa Martin', authorTitle: 'CTO, Acme',
+    await expect.poll(() => sent).toEqual([{ authorName: 'Léa Martin', authorTitle: 'CTO, Acme',
       text: 'Un consultant rigoureux, qui a mené la refonte en temps et en heure.', consent: true }]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

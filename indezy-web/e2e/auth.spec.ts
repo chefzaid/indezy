@@ -62,7 +62,7 @@ test('asks for a reset link from the login page and sets the new password from i
   await page.locator('[data-forgot-email]').fill('lea@example.com');
   await page.locator('[data-forgot-send]').click();
   await expect(page.locator('[data-forgot-sent]')).toBeVisible();
-  expect(sent).toEqual([{ email: 'lea@example.com' }]);
+  await expect.poll(() => sent).toEqual([{ email: 'lea@example.com' }]);
 
   await page.goto('/reset-password#abc');
   await page.locator('[data-reset-password]').fill('NewPassword1');

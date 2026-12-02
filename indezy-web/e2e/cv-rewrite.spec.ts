@@ -38,7 +38,7 @@ for (const language of ['en', 'fr']) {
     await page.locator('[data-ai-cv-from-file] input').check();
     await page.locator('[data-ai-cv-rewrite]').click();
     await expect(page.locator('[data-ai-cv-review]')).toBeVisible();
-    expect(asked).toEqual([{ positioning: 'Lead Java, Kafka', style: 'IMPACT', language: 'FR', fromFile: true }]);
+    await expect.poll(() => asked).toEqual([{ positioning: 'Lead Java, Kafka', style: 'IMPACT', language: 'FR', fromFile: true }]);
     await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);

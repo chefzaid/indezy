@@ -38,7 +38,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await card.locator('[data-referral-save]').click();
     await expect(card.locator('[data-referral-who]')).toContainText(en ? 'Referred by @leo_m' : 'Recommandée par @leo_m');
     await expect(card.locator('[data-referral-bonus]')).toContainText('240');
-    expect(saved).toEqual([{ referrer: '@leo_m', direction: 'I_PAY', bonusKind: 'PER_DAY', bonusAmount: 20, status: 'DUE', paidOn: null,
+    await expect.poll(() => saved).toEqual([{ referrer: '@leo_m', direction: 'I_PAY', bonusKind: 'PER_DAY', bonusAmount: 20, status: 'DUE', paidOn: null,
       note: null }]);
   });
 }

@@ -67,7 +67,7 @@ for (const width of [1280, 390]) {
     await expect(saved.locator('[data-amendment="6"]')).toContainText('Avenant 1 · +10 days · until Mar 31, 2027');
     await expect(saved.locator('[data-order-alert]')).toHaveCount(0);
 
-    expect(calls).toEqual([
+    await expect.poll(() => calls).toEqual([
       { amendsId: null, number: 'BC-2026-118', periodStart: '2026-11-01', periodEnd: null, dayCeiling: 4, amountCeiling: null, notes: null },
       { amendsId: 5, number: 'Avenant 1', periodStart: null, periodEnd: '2027-03-31', dayCeiling: 10, amountCeiling: null, notes: null }
     ]);

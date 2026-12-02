@@ -46,7 +46,7 @@ for (const width of [1280, 390]) {
     await card.locator('[data-webhook="3"] [data-ping]').click();
     await expect(page.getByText('Test queued')).toBeVisible();
 
-    expect(calls).toEqual([{ url: 'https://hooks.example.com/indezy', events: ['INVOICE_PAID', 'INVOICE_ISSUED'] }, 'ping']);
+    await expect.poll(() => calls).toEqual([{ url: 'https://hooks.example.com/indezy', events: ['INVOICE_PAID', 'INVOICE_ISSUED'] }, 'ping']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

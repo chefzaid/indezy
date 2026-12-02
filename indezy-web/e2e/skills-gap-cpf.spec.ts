@@ -42,7 +42,7 @@ for (const language of ['en', 'fr'] as const) {
     await expect(found.first()).toContainText('Orsys');
     await expect(found.first()).toContainText('2450 €');
     await expect(found.last()).toContainText('Île-de-France');
-    expect(asked).toEqual(['Kubernetes', 'Kubernetes']);
+    await expect.poll(() => asked).toEqual(['Kubernetes', 'Kubernetes']);
     await page.waitForLoadState('networkidle');
     expect(await wcagViolations(page), 'CPF trainings').toEqual([]);
 

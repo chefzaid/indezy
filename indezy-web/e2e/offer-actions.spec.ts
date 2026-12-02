@@ -47,7 +47,7 @@ test('hides a publisher from an offer and shows it again from the profile (en)',
   await page.getByRole('button', { name: 'Show offers from Exemple Conseil again' }).click();
   await expect(page.locator('[data-block="Exemple Conseil"]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Choose the job boards of your feed' })).toHaveAttribute('href', '/offers/sites');
-  expect(calls).toEqual(['block Exemple Conseil', 'block Acme', 'unblock 8']);
+  await expect.poll(() => calls).toEqual(['block Exemple Conseil', 'block Acme', 'unblock 8']);
   await settle(page);
   await page.screenshot({ path: test.info().outputPath('blocked-publishers-en.png'), fullPage: true });
 });

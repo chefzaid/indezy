@@ -110,7 +110,7 @@ for (const language of ['en', 'fr']) {
     await page.locator('[data-posting-dossier-make]').click();
     const review = page.locator('[data-ai-cv-review]');
     await expect(review).toBeVisible();
-    expect(asked).toEqual([{ search: '?language=EN', body: { text: 'Mission Kafka chez un assureur, 12 mois.' } }]);
+    await expect.poll(() => asked).toEqual([{ search: '?language=EN', body: { text: 'Mission Kafka chez un assureur, 12 mois.' } }]);
 
     // What the posting asks for, and what the rewording states that the profile does not ("SI").
     await expect(review.locator('[data-ai-cv-gaps]')).toContainText('Rust');
