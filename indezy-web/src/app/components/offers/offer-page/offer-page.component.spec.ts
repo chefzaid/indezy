@@ -78,7 +78,7 @@ describe('OfferPageComponent', () => {
     const fixture = create(of(offer));
 
     expect(offers.get).toHaveBeenCalledWith(7);
-    expect(offers.updateState).toHaveBeenCalledWith(7, { seen: true });
+    expect(offers.updateState).toHaveBeenCalledWith(7, { seen: true }, true);
     expect(text(fixture)).toContain('Refonte complète du SI bancaire.');
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Développeur Java Spring');
     expect(fixture.nativeElement.querySelector('.details-button')).toBeNull();

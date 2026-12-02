@@ -243,7 +243,7 @@ describe('OfferFeedComponent', () => {
     component.actions.markSeen(component.page!.content[0]);
     component.actions.markSeen(component.page!.content[0]);
 
-    expect(service.updateState).toHaveBeenCalledOnceWith(1, { seen: true });
+    expect(service.updateState).toHaveBeenCalledOnceWith(1, { seen: true }, true);
     expect(component.page!.content[0].seen).toBeTrue();
   });
 

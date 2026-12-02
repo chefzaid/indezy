@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { NetworkFile, UploadedFile } from '../../models';
 
 /** The images and documents of the network's posts and messages. */
@@ -22,7 +23,8 @@ export class NetworkFilesService {
 
   /** Drops an uploaded file not attached yet. */
   discard(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`);
+    // A file taken back before posting, cleaned up in the background: the server drops it later anyway.
+    return this.http.delete<void>(`${this.API_URL}/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The full address of a file's signed address. */

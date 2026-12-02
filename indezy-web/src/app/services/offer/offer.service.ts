@@ -74,8 +74,9 @@ export class OfferService {
     return this.http.get<Offer>(`${this.API_URL}/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
-  updateState(id: number, update: OfferStateUpdate): Observable<OfferState> {
-    return this.http.put<OfferState>(`${this.API_URL}/${id}/state`, update);
+  /** Changes the workspace's state of an offer; {@code silent} for a change made in the background (an offer opened, seen). */
+  updateState(id: number, update: OfferStateUpdate, silent = false): Observable<OfferState> {
+    return this.http.put<OfferState>(`${this.API_URL}/${id}/state`, update, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   /** The same change to several offers (100 at most). */
@@ -118,7 +119,9 @@ export class OfferService {
   }
 
   skills(prefix: string): Observable<OfferFacet[]> {
-    return this.http.get<OfferFacet[]>(`${this.API_URL}/skills`, { params: new HttpParams().set('q', prefix) });
+    // Suggestions while typing: a failure only leaves none.
+    return this.http.get<OfferFacet[]>(`${this.API_URL}/skills`, { params: new HttpParams().set('q', prefix),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   siteHealth(): Observable<OfferSiteHealth> {
@@ -185,7 +188,8 @@ export class OfferService {
 
   /** Marks a saved search opened: what it found so far is no longer new. */
   openSearch(id: number): Observable<SavedOfferSearch> {
-    return this.http.post<SavedOfferSearch>(`${this.API_URL}/searches/${id}/open`, null);
+    // Noted in the background as the search is opened.
+    return this.http.post<SavedOfferSearch>(`${this.API_URL}/searches/${id}/open`, null, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   deleteSearch(id: number): Observable<void> {

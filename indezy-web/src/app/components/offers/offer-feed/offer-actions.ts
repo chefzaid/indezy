@@ -42,7 +42,7 @@ export class OfferActions {
   markSeen(offer: Offer): void {
     if (!offer.seen) {
       this.host.patch(offer.id, { seen: true });
-      this.offers.updateState(offer.id, { seen: true }).subscribe({ error: () => undefined });
+      this.offers.updateState(offer.id, { seen: true }, true).subscribe({ error: () => undefined });
     }
   }
 

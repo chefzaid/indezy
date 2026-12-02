@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { ProfileCvService } from './profile-cv.service';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
 describe('ProfileCvService', () => {
   let service: ProfileCvService;
@@ -20,7 +21,9 @@ describe('ProfileCvService', () => {
   it('reads the CV kept, none when the server answers without content', () => {
     const answers: unknown[] = [];
     service.info().subscribe(cv => answers.push(cv));
-    http.expectOne(`${url}/info`).flush(null, { status: 204, statusText: 'No Content' });
+    const first = http.expectOne(`${url}/info`);
+    expect(first.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    first.flush(null, { status: 204, statusText: 'No Content' });
     service.info().subscribe(cv => answers.push(cv));
     http.expectOne(`${url}/info`).flush({ fileName: 'cv.pdf' });
     expect(answers).toEqual([null, { fileName: 'cv.pdf' }]);

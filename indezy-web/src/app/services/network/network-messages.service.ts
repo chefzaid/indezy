@@ -79,7 +79,8 @@ export class NetworkMessagesService {
   }
 
   read(id: number): Observable<Conversation> {
-    return this.http.put<Conversation>(`${this.API_URL}/conversations/${id}/read`, null);
+    // Noted in the background as the conversation shows.
+    return this.http.put<Conversation>(`${this.API_URL}/conversations/${id}/read`, null, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Tells the conversation's other members the reader is typing. */

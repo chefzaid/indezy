@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { NetworkFilesService } from './network-files.service';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
 describe('NetworkFilesService', () => {
   it('uploads a file as a form and drops one not attached yet', () => {
@@ -13,7 +14,9 @@ describe('NetworkFilesService', () => {
     const upload = http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/files'));
     expect((upload.request.body as FormData).get('file')).toEqual(jasmine.any(File));
     service.discard(4).subscribe();
-    http.expectOne(call => call.method === 'DELETE' && call.url.endsWith('/network/files/4'));
+    // Dropped in the background: its failure is not the member's to hear about.
+    expect(http.expectOne(call => call.method === 'DELETE' && call.url.endsWith('/network/files/4')).request.context.get(SILENT_HTTP_ERRORS))
+      .toBeTrue();
     http.verify();
   });
 

@@ -114,6 +114,9 @@ describe('NetworkMessagesService', () => {
     const saved = http.expectOne(call => call.url.endsWith('/network/messages/settings') && call.method === 'PUT');
     expect(saved.request.body).toEqual({ readReceipts: false });
     saved.flush({});
+    // A conversation noted as read in the background, silently.
+    service.read(8).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/conversations/8/read')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     http.verify();
   });
 });

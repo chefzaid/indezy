@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpResponse } from '@angular/common/http';
 import { Observable, Subject, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ProfileCv } from '../../models';
 
 /** The CV kept in the profile, ready to download and attach to applications. */
@@ -14,7 +15,8 @@ export class ProfileCvService {
 
   /** The CV kept; null when none is. */
   info(): Observable<ProfileCv | null> {
-    return this.http.get<ProfileCv>(`${this.url}/info`, { observe: 'response' })
+    // Read beside other things by every caller, which shows no kept file when it fails.
+    return this.http.get<ProfileCv>(`${this.url}/info`, { observe: 'response', context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
       .pipe(map((response: HttpResponse<ProfileCv>) => response.status === 204 ? null : response.body));
   }
 

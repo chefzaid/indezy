@@ -261,4 +261,17 @@ describe('OfferService', () => {
     service.marketTrends().subscribe();
     expect(http.expectOne(call => call.url === `${api}/market/trends`).request.params.keys()).toEqual([]);
   });
+
+  it('changes an offer\'s state, silently when it is noted in the background, and reads suggestions and opened searches silently', () => {
+    service.updateState(3, { saved: true }).subscribe();
+    expect(http.expectOne(`${api}/3/state`).request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    service.updateState(3, { seen: true }, true).subscribe();
+    expect(http.expectOne(`${api}/3/state`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.skills('ja').subscribe();
+    const skills = http.expectOne(call => call.url === `${api}/skills`);
+    expect(skills.request.params.get('q')).toBe('ja');
+    expect(skills.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.openSearch(5).subscribe();
+    expect(http.expectOne(`${api}/searches/5/open`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  });
 });
