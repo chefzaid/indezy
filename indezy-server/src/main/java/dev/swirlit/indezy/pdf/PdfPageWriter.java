@@ -281,11 +281,6 @@ final class PdfPageWriter implements Closeable {
         content.setStrokingColor(1f, 1f, 1f);
     }
 
-    /** Writes this text at the foot of every page, small, on the left, the page numbers on the right. */
-    void footer(String text) {
-        zones(new Zones(text, null, null, null, null));
-    }
-
     /**
      * What is written small on every page: the footer's left, centre and right zones, and on the pages after the first
      * a header's left and right zones; {@code {{page}}} and {@code {{pages}}} in them become the page's number and the

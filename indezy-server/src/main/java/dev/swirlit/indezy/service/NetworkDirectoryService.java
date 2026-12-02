@@ -110,14 +110,8 @@ public class NetworkDirectoryService {
      * The network's search for members: those every word typed names, by the start of their handle, first or last name, a
      * skill or their city, or within their headline, on what their cards show only, accents and case aside. Those named by
      * name first (the whole name first of all), then those the viewer follows, then by last name; 20 a page, never the
-     * viewer nor a member either one blocks.
+     * viewer nor a member either one blocks; narrowed by a city, an availability and remote work, as the directory's chips are.
      */
-    @Transactional(readOnly = true)
-    public NetworkDtos.Directory find(Long viewerId, String typed, int page) {
-        return find(viewerId, typed, page, new Search(null, null, null, null, page));
-    }
-
-    /** The search for members, narrowed by a city, an availability and remote work, as the directory's chips are. */
     @Transactional(readOnly = true)
     public NetworkDtos.Directory find(Long viewerId, String typed, int page, Search filters) {
         network.requireMember(viewerId);

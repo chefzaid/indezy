@@ -120,23 +120,19 @@ public class DossierAiService {
         return pdf(userId, freelanceId, Target.posting(text), layout, language);
     }
 
-    /** Tailored to an opportunity, block by block before and after, to review before downloading it. */
-    public CvRewriteAiService.CvRewrite reviewProject(Long userId, Long freelanceId, Long projectId, DocumentLanguage language) {
-        return reviewProject(userId, freelanceId, projectId, language, false);
-    }
-
-    /** As above, the kept CV file's details brought in when {@code fromFile}. */
+    /**
+     * Tailored to an opportunity, block by block before and after, to review before downloading it; the kept CV file's
+     * details brought in when {@code fromFile}.
+     */
     public CvRewriteAiService.CvRewrite reviewProject(Long userId, Long freelanceId, Long projectId, DocumentLanguage language, boolean fromFile) {
         Target target = transactions.read(() -> Target.of(projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"))));
         return review(userId, freelanceId, target, language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }
 
-    /** Tailored to a feed offer, block by block, the offer left out of the pipeline. */
-    public CvRewriteAiService.CvRewrite reviewOffer(Long userId, Long freelanceId, Long offerId, DocumentLanguage language) {
-        return reviewOffer(userId, freelanceId, offerId, language, false);
-    }
-
-    /** As above, the kept CV file's details brought in when {@code fromFile}. */
+    /**
+     * Tailored to a feed offer, block by block, the offer left out of the pipeline; the kept CV file's details brought in
+     * when {@code fromFile}.
+     */
     public CvRewriteAiService.CvRewrite reviewOffer(Long userId, Long freelanceId, Long offerId, DocumentLanguage language, boolean fromFile) {
         Target target = transactions.read(() -> Target.of(offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"))));
         return review(userId, freelanceId, target, language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
@@ -152,10 +148,6 @@ public class DossierAiService {
      * headline and the past positions as they are), rendered as reviewed by {@link CvRewriteAiService#pdf}. Anonymized, as
      * what the AI reads is.
      */
-    CvRewriteAiService.CvRewrite review(Long userId, Long freelanceId, Target target, DocumentLanguage language) {
-        return review(userId, freelanceId, target, language, null);
-    }
-
     private CvRewriteAiService.CvRewrite review(Long userId, Long freelanceId, Target target, DocumentLanguage language, String file) {
         DossierDto dossier = dossiers.dossier(userId, freelanceId, DossierLayout.ANONYMOUS);
         Tailoring tailoring = ai.structured(userId, AiFeature.DOSSIER, SYSTEM, context(target, dossier, language) +

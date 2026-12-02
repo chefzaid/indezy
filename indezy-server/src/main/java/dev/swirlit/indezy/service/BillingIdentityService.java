@@ -135,13 +135,10 @@ public class BillingIdentityService {
         return billing;
     }
 
-    /** A Word template to start from, in the style the documents of that kind take today (see {@link dev.swirlit.indezy.pdf.StarterTemplate}). */
-    @Transactional(readOnly = true)
-    public byte[] starterTemplate(Long freelanceId, DocumentTemplateKind kind, DocumentLanguage language) {
-        return starterTemplate(freelanceId, kind, language, null);
-    }
-
-    /** The starter template in one of the built-in layouts; null for the documents' own. */
+    /**
+     * A Word template to start from, in the style the documents of that kind take today (see
+     * {@link dev.swirlit.indezy.pdf.StarterTemplate}), or in one of the built-in layouts; {@code theme} null for the documents' own.
+     */
     @Transactional(readOnly = true)
     public byte[] starterTemplate(Long freelanceId, DocumentTemplateKind kind, DocumentLanguage language, DocumentTheme theme) {
         return StarterTemplate.write(kind, language, sellerOf(freelanceId, kind), theme);

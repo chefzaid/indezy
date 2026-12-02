@@ -407,24 +407,9 @@ public class InvoiceService {
     }
 
     /**
-     * A page of an invoice in the style the identity's form sets, saved or not, as a PNG: the latest invoice's client and
-     * lines, or a sample's before the first, numbered and dated as if issued today.
-     */
-    @Transactional(readOnly = true)
-    public byte[] stylePreview(Long freelanceId, BillingIdentityDto identity) {
-        return stylePreview(freelanceId, identity, false);
-    }
-
-    /** As above, in the quotes' own accent colour and layout when {@code quote}. */
-    @Transactional(readOnly = true)
-    public byte[] stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote) {
-        return stylePreview(freelanceId, identity, quote, 1).png();
-    }
-
-    /**
      * A page (from 1) of the preview, with the count: an invoice in the form's style, or with {@code quote} a quote in the
      * quotes' own colour and layout, its notes, signature box and terms as the form sets them; the latest invoice's
-     * client and lines, or a sample's.
+     * client and lines, or a sample's before the first, numbered and dated as if issued today; saved or not.
      */
     @Transactional(readOnly = true)
     public dev.swirlit.indezy.pdf.PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page) {

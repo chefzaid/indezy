@@ -80,15 +80,6 @@ public class NetworkFeedService {
     }
 
     /**
-     * The **Missions** tab: the missions members pass on, from every member the reader can read (but their own, and those
-     * muted or blocked either way), the newest first, each to add to the reader's pipeline.
-     */
-    @Transactional(readOnly = true)
-    public NetworkDtos.Posts missions(Long userId, int page) {
-        return missions(userId, page, MissionFilters.NONE);
-    }
-
-    /**
      * The filters of the **Missions** tab: a skill the mission asks, its city, at least so many remote days a week, a daily
      * rate it reaches, a start no later than a day, and the missions already in the reader's pipeline left out.
      */
@@ -111,7 +102,11 @@ public class NetworkFeedService {
         }
     }
 
-    /** The **Missions** tab narrowed by its filters, among the latest 500 missions passed on. */
+    /**
+     * The **Missions** tab: the missions members pass on, from every member the reader can read (but their own, and those
+     * muted or blocked either way), the newest first, each to add to the reader's pipeline; narrowed by its filters, among
+     * the latest 500 missions passed on.
+     */
     @Transactional(readOnly = true)
     public NetworkDtos.Posts missions(Long userId, int page, MissionFilters filters) {
         network.requireMember(userId);
@@ -175,17 +170,9 @@ public class NetworkFeedService {
     /** The filters of the search for posts: kinds (none for every kind), the last days (none for any time), the members followed only. */
     public record PostFilters(List<NetworkPostKind> kinds, Integer days, boolean followedOnly) {
 
-        public static final PostFilters NONE = new PostFilters(List.of(), null, false);
-
         public PostFilters {
             kinds = kinds == null ? List.of() : List.copyOf(kinds);
         }
-    }
-
-    /** The search for posts without filters. */
-    @Transactional(readOnly = true)
-    public NetworkDtos.Posts search(Long userId, String typed, int page) {
-        return search(userId, typed, page, PostFilters.NONE);
     }
 
     /**

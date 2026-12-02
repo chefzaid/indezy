@@ -34,11 +34,6 @@ public final class PublicHosts {
     private PublicHosts() {
     }
 
-    /** Whether the server may read {@code host}, resolved by the system's resolver. */
-    public static boolean isPublic(String host) {
-        return isPublic(host, InetAddress::getAllByName);
-    }
-
     /** Whether the server may read {@code host}: a public name, every address of which is public. */
     public static boolean isPublic(String host, Resolver resolver) {
         if (host == null || host.isBlank()) {

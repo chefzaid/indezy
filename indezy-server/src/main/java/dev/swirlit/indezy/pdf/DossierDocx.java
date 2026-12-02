@@ -22,10 +22,6 @@ final class DossierDocx {
     private DossierDocx() {
     }
 
-    static byte[] render(DossierDto dossier, DocumentLanguage language, LocalDate today) {
-        return render(dossier, language, today, DossierLook.CLASSIC);
-    }
-
     static byte[] render(DossierDto dossier, DocumentLanguage language, LocalDate today, DossierLook look) {
         if (look.modern()) {
             return modern(dossier, language, today, look);
