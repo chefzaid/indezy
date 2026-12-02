@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, LOCALE_ID, Output, ViewChild, inject
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe, formatDate } from '@angular/common';
+import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -31,7 +31,7 @@ const FAIR_MATCH = 35;
 /** One mission of the offer feed and what the workspace can do with it. */
 @Component({
   selector: 'app-offer-card',
-  imports: [DatePipe, FormsModule, RouterModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule,
+  imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatMenuModule, MatProgressSpinnerModule, MatTooltipModule, TranslateModule],
   templateUrl: './offer-card.component.html',
   styleUrls: ['./offer-card.component.scss'],
@@ -49,6 +49,8 @@ export class OfferCardComponent {
   @Input() detailsToggle = true;
   /** Can be picked for an action on several offers at once, as in the feed. */
   @Input() selectable = true;
+  /** The level of the offer's title: 3 under the feed's sections, 2 on the offer's own page. */
+  @Input() headingLevel: 2 | 3 = 3;
 
   @Output() readonly toggleDetails = new EventEmitter<Offer>();
   @Output() readonly selectedChange = new EventEmitter<Offer>();

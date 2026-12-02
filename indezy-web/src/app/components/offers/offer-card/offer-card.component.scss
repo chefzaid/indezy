@@ -14,8 +14,10 @@
     border-left-color: var(--app-link);
   }
 
+  // Told by its badge and a dashed outline, its text kept at full contrast (a faded card failed WCAG AA).
   &.expired {
-    opacity: 0.75;
+    border-style: dashed;
+    border-left-color: var(--app-border);
   }
 
   &.selected {

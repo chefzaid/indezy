@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { emptyDashboardStats } from './helpers/workspace';
 import { mockFeed, offer } from './helpers/offer-feed';
+import { wcagViolations } from './helpers/axe';
 
 test('opens an offer\'s own page from the feed and the dashboard, and shares it (en)', async ({ page, context }) => {
   test.setTimeout(60_000);
@@ -38,11 +39,16 @@ test('opens an offer\'s own page from the feed and the dashboard, and shares it 
 
   await expect(page.locator('[data-offer-history]')).toHaveText(/Rate raised from €500 to €550 · Published 3 times in 60 days/);
   await expect(page.locator('[data-offer-history-list] li')).toHaveText([/^Rate raised from €500 to €550, /]);
+  expect(await wcagViolations(page), 'offer page').toEqual([]);
 
   await page.goto('/offers/2');
   await expect(page.locator('[data-offer-expired]')).toContainText('This offer expired on');
+  // Told by its badge and a dashed outline rather than faded, which failed the contrast of its text.
+  await expect(page.locator('mat-card.expired')).toHaveCSS('border-top-style', 'dashed');
+  expect(await wcagViolations(page), 'expired offer').toEqual([]);
   await page.goto('/offers/99');
   await expect(page.getByRole('heading', { name: 'This offer is no longer in the feed' })).toBeVisible();
+  expect(await wcagViolations(page), 'offer gone').toEqual([]);
   await page.getByRole('link', { name: 'See the feed' }).click();
   await expect(page).toHaveURL(/\/offers$/);
 
