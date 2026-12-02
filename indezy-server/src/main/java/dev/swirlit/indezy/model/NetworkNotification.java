@@ -14,6 +14,7 @@ import lombok.Setter;
 @Entity
 @Table(name = "network_notifications", indexes = {
     @Index(name = "idx_network_notifications_recipient", columnList = "recipient_id"),
+    @Index(name = "idx_network_notifications_actor", columnList = "actor_id"),
     @Index(name = "idx_network_notifications_post", columnList = "post_id"),
     @Index(name = "idx_network_notifications_community", columnList = "community_id"),
     @Index(name = "idx_network_notifications_idea", columnList = "idea_id"),

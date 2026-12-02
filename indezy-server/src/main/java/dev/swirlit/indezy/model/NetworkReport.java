@@ -21,7 +21,8 @@ import java.time.Instant;
 @Entity
 @Table(name = "network_reports", indexes = {
     @Index(name = "idx_network_reports_target", columnList = "target_type, target_id"),
-    @Index(name = "idx_network_reports_reporter", columnList = "reporter_id")})
+    @Index(name = "idx_network_reports_reporter", columnList = "reporter_id"),
+    @Index(name = "idx_network_reports_target_user", columnList = "target_user_id")})
 @Getter
 @Setter
 public class NetworkReport extends BaseEntity {

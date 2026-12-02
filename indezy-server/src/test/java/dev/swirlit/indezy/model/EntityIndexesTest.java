@@ -35,13 +35,13 @@ class EntityIndexesTest {
 
     /**
      * Keys never read alone: read after another indexed column (an offer after its site or its workspace, a report's
-     * target after its type, a notification after its recipient), or only followed from the record holding them (a
+     * target after its type), or only followed from the record holding them (a
      * post's pinned comment, a quote's terms file), or not read at all (an idea merged into another).
      */
     private static final Set<String> READ_AFTER_ANOTHER = Set.of("AutopilotPack.offer_id", "CompliancePack.document_id",
         "CvProfile.twin_id", "JobOffer.external_id", "NetworkHeld.post_id", "NetworkHeld.parent_id", "NetworkMember.pinned_post_id",
-        "NetworkMessage.reply_to_id", "NetworkNotification.actor_id", "NetworkPost.pinned_comment_id", "NetworkPost.answer_comment_id",
-        "NetworkReport.target_id", "NetworkReport.target_user_id", "NetworkIdea.merged_into_id", "OfferAppearance.external_id",
+        "NetworkMessage.reply_to_id", "NetworkPost.pinned_comment_id", "NetworkPost.answer_comment_id",
+        "NetworkReport.target_id", "NetworkIdea.merged_into_id", "OfferAppearance.external_id",
         "OfferSkip.external_id", "OfferVerdict.offer_id", "Quote.terms_file_id", "ScheduledContactEmail.cv_profile_id");
 
     @Test
