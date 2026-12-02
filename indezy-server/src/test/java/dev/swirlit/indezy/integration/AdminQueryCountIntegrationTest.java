@@ -1,8 +1,6 @@
 package dev.swirlit.indezy.integration;
 
 import jakarta.persistence.EntityManagerFactory;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -25,13 +23,7 @@ class AdminQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     private EntityManagerFactory entityManagerFactory;
 
     private long statementsFor(Runnable request) {
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.setStatisticsEnabled(true);
-        statistics.clear();
-        request.run();
-        long count = statistics.getPrepareStatementCount();
-        statistics.setStatisticsEnabled(false);
-        return count;
+        return QueryCounts.statementsFor(entityManagerFactory, jdbcTemplate, request);
     }
 
     /** Accounts that sign up, add a client and an opportunity, as members starting out do, and ask support a question. */

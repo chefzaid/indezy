@@ -2,8 +2,6 @@ package dev.swirlit.indezy.integration;
 
 import dev.swirlit.indezy.service.CvProfileService;
 import jakarta.persistence.EntityManagerFactory;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -23,13 +21,7 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     private EntityManagerFactory entityManagerFactory;
 
     private long statementsFor(Runnable request) {
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.setStatisticsEnabled(true);
-        statistics.clear();
-        request.run();
-        long count = statistics.getPrepareStatementCount();
-        statistics.setStatisticsEnabled(false);
-        return count;
+        return QueryCounts.statementsFor(entityManagerFactory, jdbcTemplate, request);
     }
 
     @Test
@@ -136,6 +128,24 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             }
             sharedContact = colleague;
         }
+    }
+
+    /** A session last noted over five minutes ago is noted by the next request: one statement no count may hold. */
+    @Test
+    void leavesTheSessionsNoteOfActivityOutOfTheCounts() {
+        String path = "/clients/by-freelance/" + alice.freelanceId();
+        call(alice, HttpMethod.GET, path, null, String.class);
+        long counted = statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class));
+        jdbcTemplate.update("UPDATE account_sessions SET last_seen_at = ?", java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(6));
+        org.hibernate.stat.Statistics statistics = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+        call(alice, HttpMethod.GET, path, null, String.class);
+        long noted = statistics.getPrepareStatementCount();
+        statistics.setStatisticsEnabled(false);
+        assertThat(noted).isEqualTo(counted + 1);
+        jdbcTemplate.update("UPDATE account_sessions SET last_seen_at = ?", java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(6));
+        assertThat(statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class))).isEqualTo(counted);
     }
 
     @Test

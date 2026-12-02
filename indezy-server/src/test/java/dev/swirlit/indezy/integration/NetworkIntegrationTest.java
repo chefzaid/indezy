@@ -49,7 +49,11 @@ class NetworkIntegrationTest extends TwoAccountsIntegrationTest {
     void suggestsAHandleForALongFirstNameWhoseStartIsTaken() {
         flags.set(FeatureFlag.SOCIAL_NETWORK, true);
         // A first name longer than a handle: the numbered suggestions keep their number.
-        String first = "jean" + java.util.UUID.randomUUID().toString().replaceAll("[^a-f]", "") + "maximilienalexandre";
+        // Each of the identifier's 32 digits as a letter (0-9 as g-p): always 32 letters, where keeping only its own letters
+        // left the name under 30 characters at times.
+        String unique = java.util.UUID.randomUUID().toString().replace("-", "").chars()
+            .mapToObj(digit -> String.valueOf((char) (Character.isDigit(digit) ? 'g' + digit - '0' : digit))).collect(java.util.stream.Collectors.joining());
+        String first = "jean" + unique + "maximilienalexandre";
         Map<String, Object> profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
         profile.putAll(Map.of("firstName", first, "lastName", "Martin"));
         call(alice, HttpMethod.PUT, "/users/profile", profile, Map.class);

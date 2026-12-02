@@ -72,12 +72,28 @@ smoke_curl() {
   done
 }
 
+# Whether the revision Argo CD runs deploys this release: its own commit, or a later commit of the default branch that
+# still pins its images (another commit may reach main before the deployment ends; a later release changes the tags).
+deploys_release() {
+  local revision="$1" kustomization
+  [[ -n "$revision" ]] || return 1
+  [[ "$revision" == "$DEPLOY_REVISION" ]] && return 0
+  git cat-file -e "$revision^{commit}" 2>/dev/null ||
+    git fetch --quiet --no-tags origin "${CI_DEFAULT_BRANCH:-main}" || return 1
+  git merge-base --is-ancestor "$DEPLOY_REVISION" "$revision" 2>/dev/null || return 1
+  kustomization="$(git show "$revision:infra/k8s/kustomization.yaml" 2>/dev/null)" || return 1
+  [[ "$(grep -A1 -E 'name: registry\.swirlit\.dev/swirl/indezy/indezy-(server|web)$' <<<"$kustomization" |
+        grep -cxE "[[:space:]]*newTag: ${APP_VERSION//./\\.}")" -eq 2 ]] || return 1
+  printf 'Argo CD runs %s, a later revision still pinning %s.\n' "$revision" "$APP_VERSION"
+}
+
 deploy_release() {
   if [[ -f release.env ]]; then
     # shellcheck disable=SC1091
     source release.env
   fi
   : "${DEPLOY_REVISION:?DEPLOY_REVISION is required}"
+  : "${APP_VERSION:?APP_VERSION is required}"
 
   DEPLOY_REVISION="$DEPLOY_REVISION" infra/scripts/check-onboarding-revision.sh deploy
   kubectl apply -f infra/argocd/application.yaml
@@ -92,10 +108,10 @@ deploy_release() {
     sync="$(jq -r '.status.sync.status // empty' <<<"$application")"
     health="$(jq -r '.status.health.status // empty' <<<"$application")"
     printf 'Argo CD: revision=%s sync=%s health=%s\n' "${revision:-unknown}" "${sync:-unknown}" "${health:-unknown}"
-    [[ "$revision" == "$DEPLOY_REVISION" && "$sync" == Synced && "$health" == Healthy ]] && break
+    [[ "$sync" == Synced && "$health" == Healthy ]] && deploys_release "$revision" && break
     sleep 10
   done
-  [[ "$revision" == "$DEPLOY_REVISION" && "$sync" == Synced && "$health" == Healthy ]]
+  [[ "$sync" == Synced && "$health" == Healthy ]] && deploys_release "$revision"
   smoke_curl http://indezy-server.apps.svc.cluster.local:8080/api/actuator/health >/dev/null
   smoke_curl http://indezy-web.apps.svc.cluster.local:8080/health >/dev/null
   frontend_index="$(smoke_curl http://indezy-web.apps.svc.cluster.local:8080/)"

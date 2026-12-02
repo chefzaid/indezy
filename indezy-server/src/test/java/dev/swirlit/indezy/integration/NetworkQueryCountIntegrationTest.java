@@ -3,8 +3,6 @@ package dev.swirlit.indezy.integration;
 import dev.swirlit.indezy.model.enums.FeatureFlag;
 import dev.swirlit.indezy.service.FeatureFlagService;
 import jakarta.persistence.EntityManagerFactory;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,13 +36,7 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     private long statementsFor(Runnable request) {
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.setStatisticsEnabled(true);
-        statistics.clear();
-        request.run();
-        long count = statistics.getPrepareStatementCount();
-        statistics.setStatisticsEnabled(false);
-        return count;
+        return QueryCounts.statementsFor(entityManagerFactory, jdbcTemplate, request);
     }
 
     private String join(Account account) {
