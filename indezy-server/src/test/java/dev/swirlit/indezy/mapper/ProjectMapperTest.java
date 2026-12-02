@@ -179,6 +179,14 @@ class ProjectMapperTest {
     }
 
     @Test
+    void toEntity_LeavesTheContractChecklistToItsOwnRequest() {
+        // Sent with a new opportunity, the checklist skipped the checks of PUT /projects/{id}/contract-checks.
+        testProjectDto.setContractChecks(java.util.List.of(new dev.swirlit.indezy.dto.ContractCheckDto(null, true, "x".repeat(600))));
+
+        assertThat(projectMapper.toEntity(testProjectDto).getContractChecks()).isEmpty();
+    }
+
+    @Test
     void toEntity_WithNullProjectDto_ShouldReturnNull() {
         Project result = projectMapper.toEntity(null);
 

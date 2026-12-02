@@ -35,6 +35,8 @@ public interface ProjectMapper {
     @Mapping(target = "archivedAt", ignore = true)
     @Mapping(target = "endedOn", ignore = true)
     @Mapping(target = "endReason", ignore = true)
+    // A new opportunity starts with its contract checklist empty: the checklist is written through its own request only.
+    @Mapping(target = "contractChecks", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "version", ignore = true)
