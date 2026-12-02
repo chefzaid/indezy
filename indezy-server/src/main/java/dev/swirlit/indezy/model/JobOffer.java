@@ -41,9 +41,7 @@ import java.util.Objects;
         @Index(name = "idx_job_offers_publisher_key", columnList = "publisher_key"),
         @Index(name = "idx_job_offers_opening_key", columnList = "opening_key"),
         @Index(name = "idx_job_offers_copy_group", columnList = "copy_group"),
-        @Index(name = "idx_job_offers_company_key", columnList = "company_key"),
-        // The mention indexer reads the offers not indexed yet, every minute: without it, a scan of every offer.
-        @Index(name = "idx_job_offers_mentions_indexed", columnList = "mentions_indexed_at, id")
+        @Index(name = "idx_job_offers_company_key", columnList = "company_key")
     })
 @Getter
 @Setter

@@ -16,7 +16,8 @@ import java.util.List;
  * docs/architecture.md#offer-search-at-scale). Hibernate cannot declare such an index, hence this runner: it does
  * nothing once the index exists, builds it without blocking the collection's writes, and builds again one an
  * interrupted build left invalid. Without the {@code pg_trgm} extension (a role that may not create it) or on another
- * database it changes nothing, and the search still works.
+ * database it changes nothing, and the search still works. It builds the index of the offers whose mentions are still to
+ * read the same way.
  *
  * <p>It also keeps the offers' rows narrow: their description and search text (about 3.5 KB together) go to the table's
  * out-of-line storage from {@value #TOAST_TARGET} bytes on, so the searches that score or count every open offer read a
@@ -29,6 +30,7 @@ import java.util.List;
 public class OfferSearchIndex implements ApplicationRunner {
 
     static final String INDEX = "idx_job_offers_search_text_trgm";
+    static final String MENTIONS_INDEX = "idx_job_offers_mentions_indexed";
     /** The row size from which PostgreSQL moves an offer's long texts out of the row (2,032 bytes by default). */
     static final int TOAST_TARGET = 256;
 
@@ -40,8 +42,12 @@ public class OfferSearchIndex implements ApplicationRunner {
             return;
         }
         narrowRows();
-        List<Boolean> valid = jdbcTemplate.queryForList(
-            "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = ?", Boolean.class, INDEX);
+        searchIndex();
+        mentionsIndex();
+    }
+
+    private void searchIndex() {
+        List<Boolean> valid = validity(INDEX);
         if (valid.contains(Boolean.TRUE)) {
             return;
         }
@@ -58,6 +64,35 @@ public class OfferSearchIndex implements ApplicationRunner {
             log.warn("The offers' trigram search index could not be built; the match score reads every offer's text: {}",
                 e.getMostSpecificCause().getMessage());
         }
+    }
+
+    /**
+     * The offers the mention indexer has yet to read, which it looks for every minute: without the index, a scan of every
+     * offer (10 ms and 3,190 pages for 50,000), with it 2 pages. Built here rather than declared on the entity, whose new
+     * index Hibernate would build at start blocking the collection's writes.
+     */
+    private void mentionsIndex() {
+        List<Boolean> valid = validity(MENTIONS_INDEX);
+        if (valid.contains(Boolean.TRUE)) {
+            return;
+        }
+        try {
+            if (!valid.isEmpty()) {
+                jdbcTemplate.execute("DROP INDEX CONCURRENTLY IF EXISTS " + MENTIONS_INDEX);
+            }
+            long start = System.nanoTime();
+            jdbcTemplate.execute("CREATE INDEX CONCURRENTLY IF NOT EXISTS " + MENTIONS_INDEX + " ON job_offers (mentions_indexed_at, id)");
+            log.info("Built the index of the offers' mentions to read in {} ms", (System.nanoTime() - start) / 1_000_000);
+        } catch (DataAccessException e) {
+            log.warn("The index of the offers' mentions to read could not be built; the indexer reads every offer: {}",
+                e.getMostSpecificCause().getMessage());
+        }
+    }
+
+    /** Whether the index is valid: empty when it does not exist, false when an interrupted build left it invalid. */
+    private List<Boolean> validity(String index) {
+        return jdbcTemplate.queryForList(
+            "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = ?", Boolean.class, index);
     }
 
     /** Sets the offers' row size target once (a short lock taken alongside reads and writes); a refusal only slows the search. */

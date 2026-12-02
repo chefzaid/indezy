@@ -376,7 +376,7 @@ cannot, each doing nothing once the schema is current, in this order:
    in a site column: its offers with what refers to them, runs, skips, copies and workspace exclusions), which
    Hibernate could not load.
 
-`OfferSearchIndex` builds the trigram index, and `JobBoardSourcesBackfill` gives workspaces that lack them the job
+`OfferSearchIndex` builds the trigram index and the index of the offers whose mentions are still to record, and `JobBoardSourcesBackfill` gives workspaces that lack them the job
 boards as sources once the server is ready. The constraint, index and column runners act on PostgreSQL only.
 
 PostgreSQL indexes no foreign key by itself, so the entities declare an index (`@Index`) on every column a record is

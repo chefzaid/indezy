@@ -44,7 +44,7 @@ class OfferSearchIndexTest {
             .when(jdbc).execute("ALTER TABLE job_offers SET (toast_tuple_target = 256)");
         validity();
         index.run(null);
-        verify(jdbc).execute(startsWith("CREATE INDEX CONCURRENTLY"));
+        verify(jdbc).execute(startsWith("CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_job_offers_search_text_trgm"));
     }
 
     @Test
@@ -88,7 +88,33 @@ class OfferSearchIndexTest {
 
         index.run(null);
 
-        verify(jdbc, never()).execute(contains("CREATE INDEX"));
+        verify(jdbc, never()).execute(contains("gin_trgm_ops"));
+        // The mentions' index needs no extension.
+        verify(jdbc).execute("CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_job_offers_mentions_indexed ON job_offers (mentions_indexed_at, id)");
+    }
+
+    @Test
+    void buildsTheMentionsIndexAloneWhenOnlyItIsMissingOrInvalid() {
+        when(jdbc.queryForList(anyString(), eq(Boolean.class), eq(OfferSearchIndex.INDEX))).thenReturn(List.of(true));
+        when(jdbc.queryForList(anyString(), eq(Boolean.class), eq(OfferSearchIndex.MENTIONS_INDEX))).thenReturn(List.of(false));
+
+        index.run(null);
+
+        var order = inOrder(jdbc);
+        order.verify(jdbc).execute("DROP INDEX CONCURRENTLY IF EXISTS idx_job_offers_mentions_indexed");
+        order.verify(jdbc).execute("CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_job_offers_mentions_indexed ON job_offers (mentions_indexed_at, id)");
+        verify(jdbc, never()).execute(contains("pg_trgm"));
+    }
+
+    @Test
+    void goesOnWhenTheMentionsIndexCannotBeBuilt() {
+        validity();
+        doThrow(new DataAccessResourceFailureException("canceling statement due to lock timeout"))
+            .when(jdbc).execute(contains("idx_job_offers_mentions_indexed ON"));
+
+        index.run(null);
+
+        verify(jdbc).execute(contains("gin_trgm_ops"));
     }
 
     @Test
@@ -103,7 +129,9 @@ class OfferSearchIndexTest {
         verify(jdbc, never()).execute(anyString());
     }
 
+    /** Both indexes in the same state. */
     private void validity(Boolean... valid) {
         when(jdbc.queryForList(anyString(), eq(Boolean.class), eq(OfferSearchIndex.INDEX))).thenReturn(List.of(valid));
+        when(jdbc.queryForList(anyString(), eq(Boolean.class), eq(OfferSearchIndex.MENTIONS_INDEX))).thenReturn(List.of(valid));
     }
 }
