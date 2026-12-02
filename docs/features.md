@@ -277,7 +277,7 @@ which skills show and in what order, which [won missions and past positions](#ex
 order and with what wording of their own, and optionally the availability and the daily rate (excluding VAT, 1 to
 10,000 €) its dossier states in a line under the headline, named or anonymized (translated with the rest, the rate
 copied). The facts (dates, clients, roles, stacks, certifications, education) are
-always read from the profile when its [dossier](#dossier-de-competences) is drawn, so a fact fixed once is right in
+always read from the profile when its [dossier](#dossier-de-compétences) is drawn, so a fact fixed once is right in
 every profile; a skill, mission or position since removed from the profile is left out. Each downloads named or
 anonymized, as a PDF or a Word document, in its language (`GET /api/users/cv-profiles/{id}/dossier`). The first one
 is the **default**, changeable (`PUT /api/users/cv-profiles/{id}/default`); the default draws the plain **Dossier de
@@ -393,7 +393,7 @@ schools, each added, changed or deleted in a dialog (`/api/users/experiences` an
 at most, one more refused with 409 and the tab saying so, each workspace's own): a position has a title and a client or employer, a start and an end month (none while
 it runs, and never before the start), what was done (2,000 characters) and the technical environment; a school has its
 name, a degree and the years it started and ended. The running and latest positions come first, then the latest schools.
-The [dossier de compétences](#dossier-de-competences) prints them all after the won missions, the pipeline staying what
+The [dossier de compétences](#dossier-de-compétences) prints them all after the won missions, the pipeline staying what
 was tracked in Indezy (no revenue, season or dashboard figure counts them); the public profile shows those marked **Show
 on my public profile**. The account export carries them as `experiences` and `educations`, and deleting the account
 removes them.
@@ -957,7 +957,7 @@ never saved or sent on its own:
 - **Tailored dossier (AI)** on an opportunity's page (`POST /api/ai/dossier/{projectId}/review?language=FR|EN`), reviewed
   block by block before it is rendered (see **Review a rewritten dossier** below; the one-shot PDF stays in the API as
   `POST /api/ai/dossier/{projectId}?layout=NAMED|ANONYMOUS&language=FR|EN`):
-  the [dossier de compétences](#dossier-de-competences) with its summary rewritten for the opportunity, the
+  the [dossier de compétences](#dossier-de-compétences) with its summary rewritten for the opportunity, the
   skills it asks for first and the descriptions of the 15 latest missions bringing out what matters for it, in the
   dossier's language. The AI only rewords: a skill it names that the profile lacks is dropped, a mission without a
   description gets none, the summary is cut at 900 characters, and the name, contact details and clients are never sent
@@ -984,7 +984,7 @@ never saved or sent on its own:
     is woven into the block by `POST /api/ai/cv/refine` (`WEAVE` with the `answer`), the locked phrases kept. Past
     positions woven this way are saved back with **Apply to my profile** in the whole-CV rewrite.
 - **Rewrite my CV (AI)** at the top of the profile (`POST /api/ai/cv/rewrite`, a positioning of at most 120 characters, a
-  style `IMPACT|CONCISE|TECHNICAL|EXECUTIVE` and a language): the whole [dossier de compétences](#dossier-de-competences)
+  style `IMPACT|CONCISE|TECHNICAL|EXECUTIVE` and a language): the whole [dossier de compétences](#dossier-de-compétences)
   rewritten for that positioning, tied to no opportunity: the headline (120 characters at most), the summary (900), the
   order of the skills and the descriptions of the 15 latest missions and past positions, each shown before and after.
   The AI only rewords, as for the tailored dossier: a skill it names that the profile lacks is dropped and the rest follow,
@@ -1231,7 +1231,7 @@ Indezy" at Indezy's sender address, answers going to the workspace's own address
 it saying who sent it through Indezy. It is recorded as an exchange by email from the freelancer, waiting for an answer,
 its subject as the summary and about the opportunity, so it counts in the follow-ups due; nothing is recorded when
 Resend refuses it. **Send me a copy** (on by default) sends the freelancer the same message without tracking. With
-`dossier: true` the [dossier de compétences](#dossier-de-competences) (named, in the email's language) goes attached.
+`dossier: true` the [dossier de compétences](#dossier-de-compétences) (named, in the email's language) goes attached.
 
 **Email my ESN contacts**, in **Announce my availability (AI)** on the week's goal, lists the contacts with an address at
 the ESNs the workspace had an opportunity with, as the ESN or the client, whose contacts answered it before, or that

@@ -139,7 +139,7 @@ public class DashboardStatsDto {
      * bench. {@code daysUntilEnd} is the number of days from today to {@code endDate}.
      */
     /**
-     * This week's goal against the bench (see docs/features.md#bench-planner): the running mission ending soonest within
+     * This week's goal against the bench (see docs/features.md#dashboard-and-analytics): the running mission ending soonest within
      * 12 weeks ({@code projectId} null between missions, {@code weeksLeft} 0), the opportunities under way and those at
      * the interview or offer stage, those added since Monday, the days since the latest was added (null without one),
      * and how many to add this week.

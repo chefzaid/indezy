@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * What a dossier de compétences shows (see docs/features.md#dossier-de-competences): its author (initials only when
+ * What a dossier de compétences shows (see docs/features.md#dossier-de-compétences): its author (initials only when
  * anonymized, {@code contact} then empty), their summary, skills, languages and valid certifications, and the missions
  * they won, the latest first, each without its client when anonymized, then their past positions (as missions, the employer
  * as the client) and their schools; a CV profile may add the availability it states and its daily rate, excluding tax.

@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * What the AI wrote and read for the workspace, for its data export (see docs/features.md#account): the offers it
+ * What the AI wrote and read for the workspace, for its data export (see docs/features.md#authentication-and-account-access): the offers it
  * triaged and what it said of them, the autopilot's drafts and application packs, and the emails forwarded to the inbox
  * address, as recorded (who sent them, their subject, what was done).
  */

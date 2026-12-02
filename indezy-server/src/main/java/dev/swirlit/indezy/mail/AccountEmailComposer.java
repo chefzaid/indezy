@@ -11,7 +11,7 @@ import java.util.Map;
 import static dev.swirlit.indezy.mail.SavedSearchEmailComposer.escape;
 
 /**
- * The emails of an account signed in with a password (see docs/features.md#sign-in): the link confirming its address
+ * The emails of an account signed in with a password (see docs/features.md#authentication-and-account-access): the link confirming its address
  * after registering, and the link setting a new password. Each says what it is for and that it can be ignored; no tracking.
  */
 @Component

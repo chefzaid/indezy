@@ -31,7 +31,7 @@ import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 
 /**
- * The dossier de compétences (see docs/features.md#dossier-de-competences): the profile, the valid certifications and
+ * The dossier de compétences (see docs/features.md#dossier-de-compétences): the profile, the valid certifications and
  * the won missions as a PDF, named or anonymized, in French or English. Nothing is written by AI here: see
  * {@link dev.swirlit.indezy.ai.DossierAiService} for a dossier tailored to an opportunity.
  */

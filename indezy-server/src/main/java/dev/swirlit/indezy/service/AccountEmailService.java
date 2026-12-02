@@ -28,7 +28,7 @@ import java.util.HexFormat;
 import java.util.Optional;
 
 /**
- * The email links of an account signed in with a password (see docs/features.md#sign-in): confirming its address after
+ * The email links of an account signed in with a password (see docs/features.md#authentication-and-account-access): confirming its address after
  * registering, when {@code indezy.auth.email-verification} requires it (production), and setting a new password. Each
  * link holds a 256-bit secret of which only the SHA-256 is kept; asking again sends one email every two minutes at most,
  * and asking for an unknown address answers the same, so nothing tells whether an account exists.

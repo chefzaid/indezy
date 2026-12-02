@@ -26,7 +26,7 @@ export interface TailoredWording {
 }
 
 /**
- * Downloads the dossier de compétences (see docs/features.md#dossier-de-competences): named or anonymized, in French
+ * Downloads the dossier de compétences (see docs/features.md#dossier-de-compétences): named or anonymized, in French
  * or English, built from the profile, the certifications and the won missions. Given an opportunity or a feed offer, the
  * AI tailors it to that one (see docs/features.md#ai-features), reviewed block by block before it is downloaded; on the
  * profile, to a job posting pasted or read from a PDF.

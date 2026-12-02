@@ -38,7 +38,7 @@ import java.util.Set;
 
 /**
  * What the account did in the member network beyond its posts, comments, likes, follows and messages (see
- * docs/features.md#account): the events it organized and answered, the invitations it sent, whom it blocks or mutes,
+ * docs/features.md#authentication-and-account-access): the events it organized and answered, the invitations it sent, whom it blocks or mutes,
  * what it reported, the follow requests it sent, its communities, its votes, the missions it took, its reactions to
  * messages, the posts it set aside, held for moderation or edited, and its files; never a token nor another's data.
  */
