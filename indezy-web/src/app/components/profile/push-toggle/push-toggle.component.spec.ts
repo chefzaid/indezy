@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
@@ -57,6 +58,15 @@ describe('PushToggleComponent', () => {
     expect(event.source.checked).toBeFalse();
     expect(notifications.error).toHaveBeenCalledWith('profile.push.error');
     expect(component.saving).toBeFalse();
+  });
+
+  it('says push is on in as many browsers as an account keeps when the server refuses one more', async () => {
+    const component = create().componentInstance;
+    push.enable.and.rejectWith(new HttpErrorResponse({ status: 409 }));
+    const event = change(true);
+    await component.toggle(event);
+    expect(event.source.checked).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('profile.push.tooMany');
   });
 
   it('says why push is not available: the browser or the server', () => {

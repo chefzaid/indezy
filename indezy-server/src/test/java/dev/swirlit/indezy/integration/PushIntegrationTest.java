@@ -59,6 +59,30 @@ class PushIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    void keepsTenBrowsersAnAccountAtMostWhetherNewOrMovingFromAnotherAccount() {
+        Long aliceId = jdbcTemplate.queryForObject("SELECT u.id FROM users u WHERE u.email = ?", Long.class, aliceEmail);
+        jdbcTemplate.update("DELETE FROM push_subscriptions WHERE user_id = ?", aliceId);
+        String prefix = "https://fcm.googleapis.com/fcm/send/cap-" + System.nanoTime() + "-";
+        for (int i = 0; i < 10; i++) {
+            assertThat(call(alice, HttpMethod.POST, "/push/subscriptions", subscription(prefix + i), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        }
+        assertThat(call(alice, HttpMethod.POST, "/push/subscriptions", subscription(prefix + "eleventh"), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.CONFLICT);
+        // One of her ten browsers subscribing again is no new one.
+        assertThat(call(alice, HttpMethod.POST, "/push/subscriptions", subscription(prefix + 3), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+        // Bob's browser signed in as Alice would be her eleventh: it stays his.
+        String bobs = prefix + "bob";
+        call(bob, HttpMethod.POST, "/push/subscriptions", subscription(bobs), String.class);
+        assertThat(call(alice, HttpMethod.POST, "/push/subscriptions", subscription(bobs), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM push_subscriptions WHERE user_id = ?", Integer.class, aliceId)).isEqualTo(10);
+        assertThat(jdbcTemplate.queryForObject("SELECT user_id FROM push_subscriptions WHERE endpoint = ?", Long.class, bobs)).isNotEqualTo(aliceId);
+        jdbcTemplate.update("DELETE FROM push_subscriptions WHERE endpoint LIKE ?", prefix + "%");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void turnsEachPushEventOffOrOnForItsAccount() {
         assertThat(call(alice, HttpMethod.GET, "/push/events", null, Map.class).getBody())

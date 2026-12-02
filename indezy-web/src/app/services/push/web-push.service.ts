@@ -50,7 +50,13 @@ export class WebPushService {
       throw new Error('No service worker');
     }
     const subscription = await this.swPush.requestSubscription({ serverPublicKey: publicKey });
-    await firstValueFrom(this.http.post<void>(`${this.API_URL}/subscriptions`, subscription.toJSON()));
+    try {
+      await firstValueFrom(this.http.post<void>(`${this.API_URL}/subscriptions`, subscription.toJSON()));
+    } catch (error) {
+      // A subscription the server refused stays off in the browser too, so the switch reads the same on the next visit.
+      await this.swPush.unsubscribe().catch(() => undefined);
+      throw error;
+    }
   }
 
   /** Forgets the subscription on the server, then in the browser. */

@@ -2071,6 +2071,7 @@
       "enabled": "Les notifications push sont activées dans ce navigateur",
       "disabled": "Les notifications push sont désactivées dans ce navigateur",
       "error": "Les notifications push n'ont pas pu être modifiées dans ce navigateur",
+      "tooMany": "Les notifications push sont déjà activées dans 10 navigateurs : désactivez-les d'abord dans l'un d'eux",
       "unavailable": {
         "browser": "Ce navigateur ne peut pas recevoir les notifications d'Indezy (ou l'application tourne sans son service worker).",
         "server": "Les notifications push ne sont pas encore disponibles.",

@@ -81,8 +81,9 @@ public class PushService {
             throw new IllegalArgumentException("Not the push service of a known browser");
         }
         PushSubscription subscription = subscriptions.findByEndpoint(request.endpoint()).orElseGet(PushSubscription::new);
-        if (subscription.getId() == null && subscriptions.findByUserId(userId).size() >= MAX_PER_ACCOUNT) {
-            throw new IllegalArgumentException("Push is on in " + MAX_PER_ACCOUNT + " browsers already: turn it off in one first");
+        // A browser new to the account counts, whether it is new or moves from another account.
+        if (!userId.equals(subscription.getUserId()) && subscriptions.findByUserId(userId).size() >= MAX_PER_ACCOUNT) {
+            throw new InvalidStateException("Push is on in " + MAX_PER_ACCOUNT + " browsers already: turn it off in one first");
         }
         subscription.setUserId(userId);
         subscription.setEndpoint(request.endpoint());

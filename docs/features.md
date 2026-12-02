@@ -889,7 +889,8 @@ offers for your saved searches", opening the feed; `users.offers_pushed_total`, 
 searches are opened, are only noted). Once push is on, each of the five (network notifications, new messages,
 interviews, follow-ups due, new offers) is turned on or off for the
 account, saved at once and true in every browser it uses (`GET`/`PUT /api/push/events`, `users.push_events_off`); all are
-on until turned off. Each browser keeps its own subscription (ten per account at most), sent to the
+on until turned off. Each browser keeps its own subscription (ten per account at most: an eleventh, new or signed in until then to another
+account, is refused with 409, the switch saying so and turning the browser's subscription back off), sent to the
 server (`POST /api/push/subscriptions`, `/remove`) and dropped once its push service no longer knows it. Pushes are
 encrypted for the browser (RFC 8291) and signed with Indezy's VAPID key (RFC 8292); only the push services of the major
 browsers are accepted as endpoints. Without the server's VAPID keys ([Deployment](./deployment.md#web-push-keys)),

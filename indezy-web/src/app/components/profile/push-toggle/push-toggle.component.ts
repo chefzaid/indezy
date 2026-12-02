@@ -1,4 +1,5 @@
 import { finalize } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -107,12 +108,13 @@ export class PushToggleComponent implements OnInit {
         this.notifications.success('profile.push.disabled');
       }
       this.on = event.checked;
-    } catch {
+    } catch (error) {
       event.source.checked = !event.checked;
       if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
         this.unavailable = 'denied';
       }
-      this.notifications.error('profile.push.error');
+      // 409: push is on in as many browsers as an account keeps.
+      this.notifications.error(error instanceof HttpErrorResponse && error.status === 409 ? 'profile.push.tooMany' : 'profile.push.error');
     } finally {
       this.saving = false;
       this.changes.markForCheck();

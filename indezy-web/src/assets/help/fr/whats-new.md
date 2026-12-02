@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les notifications push dans dix navigateurs, dit clairement
+
+Les notifications push restent activées dans dix navigateurs par compte au plus. Les activer dans un onzième le dit désormais, au lieu d'une erreur vague, et laisse ce navigateur désactivé ; se connecter à un autre compte dans un navigateur ne contourne plus la limite. Voir [Le réseau des membres](/help/network).
+
 ### Pourquoi votre avis attend
 
 Un avis sur une entreprise retenu pour les modérateurs dit désormais ce qui le retient (un lien, un numéro de téléphone, le nom d'un contact…) : renvoyé sans, il est affiché aussitôt. Voir [Clients, ESN et contacts](/help/clients-contacts).

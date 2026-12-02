@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Push in ten browsers, said plainly
+
+Push notifications stay on in ten browsers per account at most. Turning them on in an eleventh now says so, instead of a vague error, and leaves that browser off; signing in to another account in a browser no longer gets past the limit. See [The member network](/help/network).
+
 ### Why your review waits
 
 A review of a company held for the moderators now says what holds it (a link, a phone number, a contact's name…): sent again without, it is shown at once. See [Clients, ESNs and contacts](/help/clients-contacts).

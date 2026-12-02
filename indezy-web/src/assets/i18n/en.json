@@ -2071,6 +2071,7 @@
       "enabled": "Push notifications are on in this browser",
       "disabled": "Push notifications are off in this browser",
       "error": "Push notifications could not be changed in this browser",
+      "tooMany": "Push notifications are on in 10 browsers already: turn them off in one of them first",
       "unavailable": {
         "browser": "This browser cannot receive push notifications from Indezy (or the app runs without its service worker).",
         "server": "Push notifications are not available yet.",

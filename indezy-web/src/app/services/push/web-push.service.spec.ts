@@ -33,11 +33,31 @@ describe('WebPushService', () => {
     kept.flush(null);
     await enabling;
     expect(swPush.requestSubscription).toHaveBeenCalledWith({ serverPublicKey: 'BKey' });
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
 
     const disabling = service.disable();
     await Promise.resolve();
     http.expectOne(`${url}/subscriptions/remove`).flush(null);
     await disabling;
+    expect(swPush.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('turns the browser\'s subscription back off when the server refuses it', async () => {
+    const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/y', toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/y' }) } as
+      unknown as PushSubscription;
+    const swPush = jasmine.createSpyObj('SwPush', ['requestSubscription', 'unsubscribe'], { isEnabled: true, subscription: of(subscription) });
+    swPush.requestSubscription.and.resolveTo(subscription);
+    swPush.unsubscribe.and.rejectWith(new Error('already off'));
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SwPush, useValue: swPush }] });
+    const service = TestBed.inject(WebPushService);
+    const http = TestBed.inject(HttpTestingController);
+
+    const enabling = service.enable('BKey');
+    const refused = expectAsync(enabling).toBeRejectedWith(jasmine.objectContaining({ status: 409 }));
+    await Promise.resolve();
+    await Promise.resolve();
+    http.expectOne(`${url}/subscriptions`).flush({ message: 'Push is on in 10 browsers already' }, { status: 409, statusText: 'Conflict' });
+    await refused;
     expect(swPush.unsubscribe).toHaveBeenCalled();
   });
 
