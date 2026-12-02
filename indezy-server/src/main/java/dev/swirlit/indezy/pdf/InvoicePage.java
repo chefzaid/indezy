@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.pdf;
 
+import dev.swirlit.indezy.util.Plural;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.InvoiceBuyer;
 import dev.swirlit.indezy.model.InvoiceLine;
@@ -140,8 +141,9 @@ final class InvoicePage extends BillingPage {
                 InvoiceLabel.IN_EUROS.format(language, signedEuros(euros.excludingVat()), signedEuros(euros.vat()), signedEuros(euros.total())));
         }
         if (!invoice.isCreditNote() && invoice.getIssueDate() != null && invoice.getDueDate() != null) {
-            mentions.add(InvoiceLabel.PAYMENT.format(language, ChronoUnit.DAYS.between(invoice.getIssueDate(), invoice.getDueDate()),
-                date(invoice.getDueDate())));
+            long days = ChronoUnit.DAYS.between(invoice.getIssueDate(), invoice.getDueDate());
+            mentions.add(days <= 0 ? InvoiceLabel.PAYMENT_ON_RECEIPT.format(language, date(invoice.getDueDate())) :
+                InvoiceLabel.PAYMENT.format(language, Plural.days(language, days), date(invoice.getDueDate())));
         }
         if (seller.getIban() != null && !invoice.isCreditNote()) {
             mentions.add(InvoiceLabel.BANK.format(language, BillingText.groupIban(seller.getIban())) +

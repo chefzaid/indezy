@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.mail;
 
+import dev.swirlit.indezy.util.Plural;
 import dev.swirlit.indezy.dto.OfferDto;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.WorkMode;
@@ -115,7 +116,7 @@ public class SavedSearchEmailComposer {
             facts.add(rate);
         }
         if (offer.durationMonths() != null) {
-            facts.add(SavedSearchEmailLabel.DURATION.format(language, offer.durationMonths()));
+            facts.add(SavedSearchEmailLabel.DURATION.format(language, Plural.count(language, offer.durationMonths(), "mois", "mois", "month", "months")));
         }
         if (offer.match() != null) {
             facts.add(SavedSearchEmailLabel.MATCH.format(language, offer.match().score()));

@@ -86,6 +86,16 @@ class InvoicePdfRendererTest {
     }
 
     @Test
+    void saysPaymentOnReceiptForNoTermAndOneDayInTheSingular() throws IOException {
+        Invoice invoice = invoice(InvoiceStatus.ISSUED);
+        invoice.setDueDate(invoice.getIssueDate());
+        assertThat(text(renderer.render(invoice, company(), buyer()))).contains("Paiement à réception, le 1 décembre 2026")
+            .doesNotContain("0 jour");
+        invoice.setDueDate(invoice.getIssueDate().plusDays(1));
+        assertThat(text(renderer.render(invoice, company(), buyer()))).contains("Paiement à 1 jour, au plus tard le 2 décembre 2026");
+    }
+
+    @Test
     void marksADraftAndGivesItNeitherNumberNorDates() throws IOException {
         InvoiceSeller seller = company();
         seller.setLegalForm(LegalForm.EI);

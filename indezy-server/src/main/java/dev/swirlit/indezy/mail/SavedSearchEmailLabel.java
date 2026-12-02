@@ -16,7 +16,7 @@ enum SavedSearchEmailLabel {
     HYBRID("Hybride", "Hybrid"),
     HYBRID_DAYS("Hybride, %d j de télétravail / sem.", "Hybrid, %d remote days a week"),
     ONSITE("Sur site", "On site"),
-    DURATION("%d mois", "%d months"),
+    DURATION("%s", "%s"),
     MATCH("Correspondance %d %%", "%d%% match"),
     SUSPICIOUS("À vérifier", "To check"),
     WHY("Vous recevez cet email car vous avez demandé à Indezy les nouvelles offres de la recherche « %s ».",

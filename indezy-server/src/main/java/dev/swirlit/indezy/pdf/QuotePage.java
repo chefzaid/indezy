@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.pdf;
 
+import dev.swirlit.indezy.util.Plural;
 import dev.swirlit.indezy.model.InvoiceBuyer;
 import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.InvoiceSeller;
@@ -142,7 +143,8 @@ final class QuotePage extends BillingPage {
             mentions.add(QuoteLabel.DEPOSIT.format(language, quote.getDepositPercent(), euros(deposit)));
         }
         if (paymentTermDays != null) {
-            mentions.add(QuoteLabel.PAYMENT.format(language, paymentTermDays));
+            mentions.add(paymentTermDays <= 0 ? QuoteLabel.PAYMENT_ON_RECEIPT.in(language) :
+                QuoteLabel.PAYMENT.format(language, Plural.days(language, paymentTermDays)));
         }
         mentions.add(InvoiceLabel.penalties(language, seller.getLatePaymentRate()));
         mentions.add(QuoteLabel.FREE.in(language));

@@ -52,7 +52,7 @@ class WeeklyDigestComposerTest {
             List.of(new NetworkDtos.DigestPost("kafka", "Léo Martin", "Retour sur <Kafka> Streams", 12)), null));
 
         assertThat(email.subject()).isEqualTo("Votre semaine Indezy du 26 octobre 2026");
-        assertThat(email.text()).contains("Bonjour Zaid, voici votre semaine", "3 opportunités en cours : 2 premier contact, 1 entretiens, 0 offres",
+        assertThat(email.text()).contains("Bonjour Zaid, voici votre semaine", "3 opportunités en cours : 2 premier contact, 1 entretien, 0 offre",
             "jeu. 29 oct., 14h00 · Entretien <technique> · Lead Java (Acme)", "Léa Martin (Alten), sans réponse depuis 6 jours",
             "Architecte, rien depuis 21 jours", "Factures en retard de paiement",
             "F2026-0003, Alten, 4\u202F200,00\u00A0€, en retard de 12 jours, relancée le 20 octobre 2026", "Dev Kotlin (Thales), fin le 30 novembre 2026", "8 nouvelles offres correspondent",
@@ -119,5 +119,15 @@ class WeeklyDigestComposerTest {
             WeeklyDigestComposer.Week.of(stats), List.of(), 0, List.of(), null)).text())
             .contains("Entre deux missions : ajoutez 8 opportunités cette semaine (0 en cours).");
         assertThat(WeeklyDigestComposer.Week.of(stats).only(java.util.Set.of()).bench()).isNull();
+
+        // One week left and one opportunity to add read in the singular; a mission ending today says so.
+        stats.setBenchPlan(DashboardStatsDto.BenchPlan.builder().projectId(4L).weeksLeft(1).weeklyGoal(1).activeOpportunities(1).build());
+        assertThat(composer.compose(new WeeklyDigestComposer.Digest(7L, "Zaid", "z@example.com", DocumentLanguage.EN, "tok", WEEK,
+            WeeklyDigestComposer.Week.of(stats), List.of(), 0, List.of(), null)).text())
+            .contains("Your mission ends in 1 week: add 1 opportunity this week (1 under way).");
+        stats.setBenchPlan(DashboardStatsDto.BenchPlan.builder().projectId(4L).weeksLeft(0).weeklyGoal(8).activeOpportunities(0).build());
+        assertThat(composer.compose(new WeeklyDigestComposer.Digest(7L, "Zaid", "z@example.com", DocumentLanguage.FR, "tok", WEEK,
+            WeeklyDigestComposer.Week.of(stats), List.of(), 0, List.of(), null)).text())
+            .contains("Votre mission se termine aujourd'hui : ajoutez 8 opportunités cette semaine (0 en cours).");
     }
 }

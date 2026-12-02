@@ -80,7 +80,7 @@ class WeeklyDigestIntegrationTest extends OfferIntegrationTestSupport {
         Email email = sent.getValue();
         assertThat(email.to()).isEqualTo(alice.email());
         assertThat(email.subject()).startsWith("Your Indezy week of");
-        assertThat(email.text()).contains("Technical interview", "Lead Java (Acme)", "1 open opportunities", "1 new offer matches your profile",
+        assertThat(email.text()).contains("Technical interview", "Lead Java (Acme)", "1 open opportunity", "1 new offer matches your profile",
             "Développeur Java Spring");
         assertThat(email.idempotencyKey()).isEqualTo("weekly-digest/" + users.findByEmail(alice.email()).orElseThrow().getId() + "/" + week);
         String unsubscribe = email.headers().get("List-Unsubscribe");
@@ -127,7 +127,7 @@ class WeeklyDigestIntegrationTest extends OfferIntegrationTestSupport {
         assertThat(digests.send(LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))).isEqualTo(1);
         ArgumentCaptor<Email> sent = ArgumentCaptor.forClass(Email.class);
         verify(mailer).send(sent.capture());
-        assertThat(sent.getValue().text()).contains("1 open opportunities").doesNotContain("Technical interview", "new offer");
+        assertThat(sent.getValue().text()).contains("1 open opportunity").doesNotContain("Technical interview", "new offer");
 
         // Only the offers kept, the next week: the new offer and nothing else.
         clearInvocations(mailer);

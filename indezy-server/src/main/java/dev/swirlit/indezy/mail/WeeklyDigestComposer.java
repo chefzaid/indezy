@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.mail;
 
+import dev.swirlit.indezy.util.Plural;
 import dev.swirlit.indezy.dto.DashboardStatsDto;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.OfferDto;
@@ -130,30 +131,34 @@ public class WeeklyDigestComposer {
 
         Map<String, Long> status = stats.projectsByStatus();
         if (stats.open() > 0) {
-            section(html, text, WeeklyDigestLabel.PIPELINE.in(language), List.of(WeeklyDigestLabel.PIPELINE_LINE.format(language, stats.open(),
-                status.getOrDefault("CONTACT", 0L), status.getOrDefault("INTERVIEW", 0L), status.getOrDefault("OFFER", 0L))), item -> null);
+            section(html, text, WeeklyDigestLabel.PIPELINE.in(language), List.of(WeeklyDigestLabel.PIPELINE_LINE.format(language,
+                Plural.count(language, stats.open(), "opportunité", "opportunités", "open opportunity", "open opportunities"),
+                status.getOrDefault("CONTACT", 0L), Plural.count(language, status.getOrDefault("INTERVIEW", 0L), "entretien", "entretiens", "", ""),
+                Plural.count(language, status.getOrDefault("OFFER", 0L), "offre", "offres", "", ""))), item -> null);
         }
         java.time.format.DateTimeFormatter remindedOn = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(language.locale());
         NumberFormat euros = NumberFormat.getCurrencyInstance(language.locale());
         euros.setCurrency(Currency.getInstance("EUR"));
         section(html, text, WeeklyDigestLabel.OVERDUE.in(language), stats.overdueInvoices().stream().limit(ITEMS)
             .map(invoice -> WeeklyDigestLabel.OVERDUE_LINE.format(language, invoice.getNumber(), invoice.getClientName(),
-                euros.format(invoice.getTotal()), invoice.getDaysLate()) + (invoice.getRemindedOn() == null ? "" :
+                euros.format(invoice.getTotal()), Plural.days(language, invoice.getDaysLate())) + (invoice.getRemindedOn() == null ? "" :
                 WeeklyDigestLabel.REMINDED_ON.format(language, invoice.getRemindedOn().format(remindedOn)))).toList(), line -> properties.appUrl() + "/invoices");
         section(html, text, WeeklyDigestLabel.INTERVIEWS.in(language), stats.interviews().stream().limit(ITEMS)
             .map(interview -> interview.getDate().format(moment) + " · " + interview.getTitle() + " · " + who(interview.getRole(),
                 interview.getClientName())).toList(), item -> null);
         section(html, text, WeeklyDigestLabel.FOLLOW_UPS.in(language), stats.followUps().stream().limit(ITEMS)
             .map(followUp -> WeeklyDigestLabel.FOLLOW_UP_LINE.format(language, who(followUp.getName(), followUp.getClientName()),
-                followUp.getDaysWaiting())).toList(), item -> null);
+                Plural.days(language, followUp.getDaysWaiting()))).toList(), item -> null);
         section(html, text, WeeklyDigestLabel.STALE.in(language), stats.stale().stream().limit(ITEMS)
             .map(stale -> WeeklyDigestLabel.STALE_LINE.format(language, who(stale.getRole(), stale.getClientName()),
-                stale.getDaysSinceActivity())).toList(), item -> null);
+                Plural.days(language, stale.getDaysSinceActivity()))).toList(), item -> null);
         Bench bench = stats.bench();
         if (bench != null) {
-            String goal = bench.betweenMissions() ?
-                WeeklyDigestLabel.BENCH_BETWEEN.format(language, bench.weeklyGoal(), bench.activeOpportunities()) :
-                WeeklyDigestLabel.BENCH_ENDS.format(language, bench.weeksLeft(), bench.weeklyGoal(), bench.activeOpportunities());
+            String add = Plural.count(language, bench.weeklyGoal(), "opportunité", "opportunités", "opportunity", "opportunities");
+            String goal = bench.betweenMissions() ? WeeklyDigestLabel.BENCH_BETWEEN.format(language, add, bench.activeOpportunities()) :
+                bench.weeksLeft() == 0 ? WeeklyDigestLabel.BENCH_ENDS_NOW.format(language, add, bench.activeOpportunities()) :
+                WeeklyDigestLabel.BENCH_ENDS.format(language, Plural.count(language, bench.weeksLeft(), "semaine", "semaines", "week", "weeks"),
+                    add, bench.activeOpportunities());
             section(html, text, WeeklyDigestLabel.BENCH.in(language), List.of(goal), line -> properties.appUrl() + "/dashboard");
         }
         section(html, text, WeeklyDigestLabel.ENDING.in(language), stats.ending().stream().limit(ITEMS)
