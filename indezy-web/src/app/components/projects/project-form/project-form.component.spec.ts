@@ -80,6 +80,24 @@ describe('ProjectFormComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/projects', 41]);
   });
 
+  it('fills the working days of the year, its public holidays left out, and of the next one from November', () => {
+    const component = create().componentInstance;
+    const days = component.projectForm.get('daysPerYear')!;
+    jasmine.clock().install();
+    try {
+      // 2026: 261 weekdays, 9 public holidays among them (15 August and 1 November fall on a weekend).
+      jasmine.clock().mockDate(new Date(2026, 5, 1));
+      component.setMaxWorkableDays();
+      expect(days.value).toBe(252);
+      // From November, the mission is likely to run over the next year: 2027's.
+      jasmine.clock().mockDate(new Date(2026, 10, 2));
+      component.setMaxWorkableDays();
+      expect(days.value).toBe(254);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('takes 366 days to bill in a leap year, as the server does', () => {
     const component = create().componentInstance;
     const days = component.projectForm.get('daysPerYear')!;
