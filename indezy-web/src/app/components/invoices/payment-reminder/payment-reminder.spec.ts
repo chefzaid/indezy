@@ -52,6 +52,15 @@ describe('paymentReminder', () => {
     expect(bare).toContain("d'un montant de 7 800,00 €");
     expect(bare).toContain("l'indemnité forfaitaire de 40,00 € pour frais de recouvrement");
     expect(bare).not.toContain('pénalités au taux');
+    // The days late unknown, none is said.
+    expect(bare).toContain('reste impayée.');
+  });
+
+  it('says one day late in the singular', () => {
+    const oneDay = { ...invoice, lateFees: { ...invoice.lateFees!, daysLate: 1 } } as Invoice;
+    expect(reminderText(oneDay, null, '').body).toContain('reste impayée (1 jour de retard).');
+    expect(reminderText({ ...oneDay, language: 'EN' } as Invoice, null, '').body).toContain('is still unpaid (1 day late).');
+    expect(reminderText({ ...oneDay, language: 'EN', remindedOn: '2026-11-10' } as Invoice, null, '').body).toContain('is still unpaid (1 day late).');
   });
 
   it('writes to the invoice\'s client, in its language, and records the day once sent', () => {

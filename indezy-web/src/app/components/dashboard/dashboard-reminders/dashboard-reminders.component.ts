@@ -18,6 +18,7 @@ import {
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { ClientEmailDialogComponent } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { paymentReminder } from '../../invoices/payment-reminder/payment-reminder';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** The status suggestions dismissed on this device, by exchange id. */
 const DISMISSED_KEY = 'indezy.dashboard.dismissedStatusSuggestions';
@@ -43,6 +44,9 @@ function readDismissed(): number[] {
   styleUrls: ['./dashboard-reminders.component.scss']
 })
 export class DashboardRemindersComponent {
+  /** The translation key for a count: its singular, or its form of today ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input() stats: DashboardStatsDto | null = null;
 
   /** Reminder lists show this many rows until the user expands them. */

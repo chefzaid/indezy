@@ -16,7 +16,7 @@
           <a class="reminder-row" routerLink="/invoices">
             <span class="primary">{{ invoice.number }} · {{ invoice.total | number:'1.2-2' }} €</span>
             <span class="secondary">{{ invoice.clientName }}</span>
-            <span class="meta">{{ 'dashboard.charts.daysLate' | translate:{ days: invoice.daysLate } }}
+            <span class="meta">{{ countKey('dashboard.charts.daysLate', invoice.daysLate) | translate:{ days: invoice.daysLate } }}
               @if (invoice.remindedOn) {
                 <span data-reminded-on>· {{ 'invoices.remindedOn' | translate: { date: (invoice.remindedOn | date:'mediumDate') } }}</span>
               }
@@ -64,7 +64,7 @@
             @if (document.label) {
               <span class="secondary">{{ document.label }}</span>
             }
-            <span class="meta">{{ (document.daysLeft < 0 ? 'dashboard.charts.expiredDaysAgo' : 'dashboard.charts.expiresInDays') | translate:{ days: (document.daysLeft < 0 ? -document.daysLeft : document.daysLeft) } }}</span>
+            <span class="meta">{{ (document.daysLeft < 0 ? countKey('dashboard.charts.expiredDaysAgo', -document.daysLeft) : countKey('dashboard.charts.expiresInDays', document.daysLeft, true)) | translate:{ days: (document.daysLeft < 0 ? -document.daysLeft : document.daysLeft) } }}</span>
           </a>
         }
         @if (getExpiringDocuments().length > collapsedSize) {
@@ -127,7 +127,7 @@
         </h3>
         <p class="bench-goal">
           @if (plan.projectId) {
-            {{ 'dashboard.bench.ends' | translate:{ role: plan.role, weeks: plan.weeksLeft, date: (plan.endDate | date:'d MMM') } }}
+            {{ countKey('dashboard.bench.ends', plan.weeksLeft, true) | translate:{ role: plan.role, weeks: plan.weeksLeft, date: (plan.endDate | date:'d MMM') } }}
           } @else {
             {{ 'dashboard.bench.between' | translate }}
           }
@@ -162,7 +162,7 @@
           <a class="reminder-row" [routerLink]="['/projects', mission.projectId]">
             <span class="primary">{{ mission.role }}</span>
             <span class="secondary">{{ mission.clientName }}</span>
-            <span class="meta">{{ 'dashboard.charts.endsInDays' | translate:{ days: mission.daysUntilEnd } }}</span>
+            <span class="meta">{{ countKey('dashboard.charts.endsInDays', mission.daysUntilEnd, true) | translate:{ days: mission.daysUntilEnd } }}</span>
           </a>
         }
         @if (getMissionsEndingSoon().length > collapsedSize) {
@@ -183,7 +183,7 @@
           <a class="reminder-row" [routerLink]="['/projects', renewal.projectId]">
             <span class="primary">{{ renewal.role }}</span>
             <span class="secondary">{{ renewal.clientName }}</span>
-            <span class="meta">{{ 'dashboard.charts.renewsInDays' | translate:{ days: renewal.daysUntilRenewal } }}</span>
+            <span class="meta">{{ countKey('dashboard.charts.renewsInDays', renewal.daysUntilRenewal, true) | translate:{ days: renewal.daysUntilRenewal } }}</span>
           </a>
           @if (renewal.dailyRate) {
             <p class="renewal-rate" [attr.data-renewal-rate]="renewal.projectId">
@@ -271,10 +271,10 @@
               @if (due.writeBackOn) {
                 <span data-write-back>{{ 'dashboard.charts.writeBack' | translate:{ date: (due.writeBackOn | date:'mediumDate') } }}</span>
               } @else {
-                {{ 'dashboard.charts.waitingSince' | translate:{ days: due.daysWaiting, channel: ('contacts.interactions.channels.' + due.channel | translate) } }}
+                {{ countKey('dashboard.charts.waitingSince', due.daysWaiting) | translate:{ days: due.daysWaiting, channel: ('contacts.interactions.channels.' + due.channel | translate) } }}
               }
               @if (due.usualAnswerDays !== null && due.usualAnswerDays !== undefined) {
-                <span class="usual" data-usual-answer>· {{ 'dashboard.charts.usualAnswer' | translate:{ days: due.usualAnswerDays } }}</span>
+                <span class="usual" data-usual-answer>· {{ countKey('dashboard.charts.usualAnswer', due.usualAnswerDays, true) | translate:{ days: due.usualAnswerDays } }}</span>
               }
             </span>
           </a>

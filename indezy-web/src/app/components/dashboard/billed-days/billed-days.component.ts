@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatIconModule } from '@angular/material/icon';
 import { BilledDays } from '../../../models/project.models';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** This year's days of validated activity reports against the profile's yearly target, and the year at this pace. */
 @Component({
@@ -25,7 +26,7 @@ import { BilledDays } from '../../../models/project.models';
       </dl>
       @if (gap(); as gap) {
         <p [class.short]="gap < 0" data-billed-days-gap>
-          {{ (gap < 0 ? 'dashboard.billedDays.short' : 'dashboard.billedDays.ahead') | translate:{ days: abs(gap) } }}
+          {{ countKey(gap < 0 ? 'dashboard.billedDays.short' : 'dashboard.billedDays.ahead', abs(gap)) | translate:{ days: abs(gap) } }}
         </p>
       }
     </section>
@@ -41,6 +42,9 @@ import { BilledDays } from '../../../models/project.models';
   `
 })
 export class BilledDaysComponent {
+  /** The translation key for a count: its singular, or its form of today ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input({ required: true }) days!: BilledDays;
 
   /** The target's share already billed, in whole percents. */

@@ -122,6 +122,9 @@ describe('DashboardRemindersComponent', () => {
 
     expect(rows(card).length).toBe(DashboardRemindersComponent.COLLAPSED_SIZE);
     expect(card.querySelector('.count')!.textContent).toBe('7');
+    // Ending today, tomorrow, then in so many days.
+    expect(rows(card).slice(0, 3).map(row => row.querySelector('.meta')!.textContent!.trim()))
+      .toEqual(['dashboard.charts.endsInDaysToday', 'dashboard.charts.endsInDaysOne', 'dashboard.charts.endsInDays']);
     const toggle = card.querySelector<HTMLButtonElement>('.toggle-btn')!;
     expect(toggle.textContent).toContain('dashboard.showAll');
 
@@ -194,6 +197,13 @@ describe('DashboardRemindersComponent', () => {
     expect(card.textContent).toContain('F2026-0001');
     expect(card.textContent).toContain('Capgemini');
     expect(rows(card).map(row => row.getAttribute('href'))).toEqual(['/invoices']);
+    expect(card.textContent).toContain('dashboard.charts.daysLate');
+    expect(card.textContent).not.toContain('dashboard.charts.daysLateOne');
+
+    const oneDay = section(render({
+      overdueInvoices: [{ invoiceId: 1, number: 'F2026-0001', clientName: 'Capgemini', total: 1500, dueDate: '2026-10-01', daysLate: 1 }]
+    }), 'accent-red');
+    expect(oneDay.textContent).toContain('dashboard.charts.daysLateOne');
   });
 
   it('lists the purchase orders near or over their ceiling, linking to their mission', () => {
