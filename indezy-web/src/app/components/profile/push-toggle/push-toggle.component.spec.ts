@@ -37,6 +37,17 @@ describe('PushToggleComponent', () => {
     return fixture;
   }
 
+  it('follows the browser\'s subscription while shown only', () => {
+    const fixture = create();
+    const subscription = new Subject<boolean>();
+    Object.defineProperty(push, 'subscribed$', { value: subscription });
+    fixture.componentInstance.ngOnInit();
+    subscription.next(true);
+    expect(fixture.componentInstance.on).toBeTrue();
+    fixture.destroy();
+    expect(subscription.observed).toBeFalse();
+  });
+
   const change = (checked: boolean) => ({ checked, source: { checked } }) as unknown as MatSlideToggleChange;
 
   it('turns push on and off in this browser with the server\'s key', async () => {

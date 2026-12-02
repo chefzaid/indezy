@@ -1,6 +1,7 @@
 import { finalize } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
@@ -27,6 +28,7 @@ export class PushToggleComponent implements OnInit {
   private readonly push = inject(WebPushService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   publicKey: string | null = null;
   unavailable: PushUnavailable | null = null;
@@ -46,7 +48,8 @@ export class PushToggleComponent implements OnInit {
     if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
       this.unavailable = 'denied';
     }
-    this.push.subscribed$.subscribe(subscribed => {
+    // The browser's subscription never completes: followed while the switch is shown only.
+    this.push.subscribed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(subscribed => {
       this.on = subscribed;
       this.changes.markForCheck();
     });
