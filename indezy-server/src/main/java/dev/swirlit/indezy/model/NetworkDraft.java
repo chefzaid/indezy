@@ -11,7 +11,11 @@ import java.time.Instant;
 
 /** A post its author keeps to publish later: by hand, or at the time they set. */
 @Entity
-@Table(name = "network_drafts", indexes = @Index(name = "idx_network_drafts_author", columnList = "author_id"))
+@Table(name = "network_drafts", indexes = {
+    @Index(name = "idx_network_drafts_author", columnList = "author_id"),
+    // The scheduled ones due, read every minute.
+    @Index(name = "idx_network_drafts_scheduled", columnList = "scheduled_at")
+})
 @Getter
 @Setter
 public class NetworkDraft extends BaseEntity {
