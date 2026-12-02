@@ -164,7 +164,8 @@ final class DashboardReminders {
     /**
      * Lists signed (WON) missions whose next order-renewal date ({@code startDate} advanced by whole
      * multiples of {@code orderRenewalInMonths}) falls between today and the freelance's notice
-     * period, so the renewal can be confirmed or notice given in time. Soonest first.
+     * period, so the renewal can be confirmed or notice given in time; not archived missions, nor those over by that
+     * date. Soonest first.
      */
     static List<DashboardStatsDto.UpcomingRenewal> buildUpcomingRenewals(
             List<Project> projects, LocalDate today, int noticePeriodInDays) {
@@ -176,15 +177,23 @@ final class DashboardReminders {
             List<Project> projects, LocalDate today, int noticePeriodInDays, Function<Project, OfferRateMarketDto> market) {
         List<DashboardStatsDto.UpcomingRenewal> renewals = new ArrayList<>();
         for (Project project : projects) {
-            if (!ProjectStatus.WON.equals(project.getStatus()) ||
+            if (!ProjectStatus.WON.equals(project.getStatus()) || project.getArchivedAt() != null ||
                 project.getStartDate() == null ||
                 project.getOrderRenewalInMonths() == null ||
                 project.getOrderRenewalInMonths() <= 0) {
                 continue;
             }
-            LocalDate renewalDate = project.getStartDate().plusMonths(project.getOrderRenewalInMonths());
+            // Counted from the start each time, so a mission started on the 31st renews at each period's month end.
+            int period = project.getOrderRenewalInMonths();
+            long periods = 1;
+            LocalDate renewalDate = project.getStartDate().plusMonths(period);
             while (renewalDate.isBefore(today)) {
-                renewalDate = renewalDate.plusMonths(project.getOrderRenewalInMonths());
+                renewalDate = project.getStartDate().plusMonths(period * ++periods);
+            }
+            // A mission over by then, ended or at the end of its duration, is not renewed.
+            LocalDate lastDay = project.lastDay();
+            if (lastDay != null && renewalDate.isAfter(lastDay)) {
+                continue;
             }
             long daysUntilRenewal = ChronoUnit.DAYS.between(today, renewalDate);
             if (daysUntilRenewal <= noticePeriodInDays) {

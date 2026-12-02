@@ -255,6 +255,44 @@ class DashboardRemindersTest extends DashboardStatsTestSupport {
     }
 
     @Test
+    void renewals_CountEachPeriodFromTheStartAndLeaveOutMissionsOverByThen() {
+        Project monthEnd = new Project();
+        monthEnd.setId(1L);
+        monthEnd.setStatus(ProjectStatus.WON);
+        monthEnd.setStartDate(LocalDate.of(2026, 1, 31));
+        monthEnd.setOrderRenewalInMonths(1);
+        Project ending = new Project();
+        ending.setId(2L);
+        ending.setStatus(ProjectStatus.WON);
+        ending.setStartDate(LocalDate.of(2026, 1, 1));
+        ending.setDurationInMonths(3);
+        ending.setOrderRenewalInMonths(1);
+        Project endedEarly = new Project();
+        endedEarly.setId(3L);
+        endedEarly.setStatus(ProjectStatus.WON);
+        endedEarly.setStartDate(LocalDate.of(2026, 1, 1));
+        endedEarly.setOrderRenewalInMonths(1);
+        endedEarly.setEndedOn(LocalDate.of(2026, 3, 20));
+        Project archived = new Project();
+        archived.setId(4L);
+        archived.setStatus(ProjectStatus.WON);
+        archived.setStartDate(LocalDate.of(2026, 1, 1));
+        archived.setOrderRenewalInMonths(1);
+        archived.setArchivedAt(LocalDateTime.of(2026, 3, 1, 0, 0));
+        List<Project> projects = List.of(monthEnd, ending, endedEarly, archived);
+
+        // On 25 March: the month-end mission renews on the 31st (not the 28th, as February's renewal would give); the
+        // others renew on 1 April, after the three-month mission ends (31 March) and after the one ended on the 20th.
+        assertThat(DashboardReminders.buildUpcomingRenewals(projects, LocalDate.of(2026, 3, 25), 30))
+            .extracting(DashboardStatsDto.UpcomingRenewal::getProjectId, DashboardStatsDto.UpcomingRenewal::getRenewalDate)
+            .containsExactly(tuple(1L, LocalDate.of(2026, 3, 31)));
+        // On 25 February: the three-month mission still renews on 1 March, before its end.
+        assertThat(DashboardReminders.buildUpcomingRenewals(projects, LocalDate.of(2026, 2, 25), 10))
+            .extracting(DashboardStatsDto.UpcomingRenewal::getProjectId, DashboardStatsDto.UpcomingRenewal::getRenewalDate)
+            .containsExactly(tuple(1L, LocalDate.of(2026, 2, 28)), tuple(2L, LocalDate.of(2026, 3, 1)), tuple(3L, LocalDate.of(2026, 3, 1)));
+    }
+
+    @Test
     void onThisDay_FindsTheAnniversaryAcrossNewYear() {
         Project lastWinter = new Project();
         lastWinter.setId(1L);
