@@ -31,7 +31,7 @@
         }
       </p>
     }
-    <app-offer-card [offer]="offer" [expanded]="true" [detailsToggle]="false" [selectable]="false" [importing]="importing.has(offer.id)"
+    <app-offer-card [offer]="offer" [headingLevel]="2" [expanded]="true" [detailsToggle]="false" [selectable]="false" [importing]="importing.has(offer.id)"
       (toggleSaved)="actions.toggleSaved($event)" (toggleHidden)="actions.toggleHidden($event)" (opened)="actions.markSeen($event)"
       (importOffer)="actions.importOffer($event)" (blockPublisher)="actions.blockPublisher($event)"
       (saveNote)="actions.saveNote($event.offer, $event.note)" (applyOffer)="actions.applyToOffer($event)"

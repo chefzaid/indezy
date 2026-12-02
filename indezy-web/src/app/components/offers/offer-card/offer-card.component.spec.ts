@@ -77,6 +77,17 @@ describe('OfferCardComponent', () => {
     expect(element(fixture, '[data-fact="commute"]').title).toContain('heure de pointe');
   });
 
+  it('titles the offer a level below the feed\'s sections, or below the page\'s title on its own page', () => {
+    const fixture = create();
+    expect(fixture.nativeElement.querySelector('h3.offer-title')?.textContent).toContain(fixture.componentInstance.offer.title);
+    expect(fixture.nativeElement.querySelector('h2')).toBeNull();
+
+    fixture.componentRef.setInput('headingLevel', 2);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h2.offer-title a')?.textContent).toContain(fixture.componentInstance.offer.title);
+    expect(fixture.nativeElement.querySelector('h3')).toBeNull();
+  });
+
   it('lists the deal-breakers read from the offer', () => {
     const fixture = create(offer({ dealBreakers: ['ON_SITE_ONLY', 'PORTAGE_REQUIRED'] }));
     const breakers = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-offer-deal-breakers] [data-deal-breaker]');

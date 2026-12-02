@@ -54,9 +54,15 @@
     </span>
   </div>
 
-  <h3 class="offer-title">
+  <!-- A level below the feed's sections, the level below the page's title on the offer's own page. -->
+  @if (headingLevel === 2) {
+    <h2 class="offer-title"><ng-container [ngTemplateOutlet]="title"></ng-container></h2>
+  } @else {
+    <h3 class="offer-title"><ng-container [ngTemplateOutlet]="title"></ng-container></h3>
+  }
+  <ng-template #title>
     <a [href]="offer.url" target="_blank" rel="noopener noreferrer" (click)="opened.emit(offer)" data-open-offer>{{ offer.title }}</a>
-  </h3>
+  </ng-template>
   @if (offer.company) {
     <p class="company">
       <a [routerLink]="['/offers/publishers', offer.company]" [attr.aria-label]="'offers.card.publisherPage' | translate: { publisher: offer.company }"
