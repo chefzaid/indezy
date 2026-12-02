@@ -165,7 +165,7 @@ connections take the planner settings the database setup hook gives the applicat
 
 `PostgresSpecificsTest` checks what only PostgreSQL runs, the tests' H2 standing in otherwise: a network event goes out
 as a `NOTIFY` and comes back through `NetworkEventRelay`'s own listening connection (as it does between replicas), and
-`OfferSearchIndex` built the offers' trigram index and set their row size target (`toast_tuple_target = 256`), and that
+`OfferSearchIndex` built the offers' trigram index and the index of those whose mentions are still to record, and set their row size target (`toast_tuple_target = 256`), and that
 `EnumCheckConstraints` and `ColumnLengths` let every enum value (each job board) and every declared length into the schema. It
 carries the JUnit tag `postgres`, left out like `load`, and uses the same disposable database and variables as the load
 test:
@@ -175,7 +175,7 @@ cd indezy-server
 ./mvnw test -Dtest=PostgresSpecificsTest -Dgroups=postgres -Dtest.excludedGroups=none -Djacoco.skip=true
 ```
 
-The last run, on 2026-11-26 (PostgreSQL 16): passed.
+The last run, on 2026-12-02 (PostgreSQL 16, the 50,000 offers of the load database): passed, the mentions' index built at startup in 53 ms.
 
 ## Factur-X Validation
 

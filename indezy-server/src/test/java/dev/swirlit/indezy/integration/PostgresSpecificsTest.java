@@ -59,9 +59,12 @@ class PostgresSpecificsTest {
     }
 
     @Test
-    void buildsTheTrigramIndexAndKeepsTheOffersLongTextsOutOfTheirRows() {
+    void buildsTheOffersIndexesAndKeepsTheOffersLongTextsOutOfTheirRows() {
         assertThat(jdbcTemplate.queryForObject("SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " +
             "WHERE c.relname = 'idx_job_offers_search_text_trgm'", Boolean.class)).isTrue();
+        // The offers whose mentions are still to record, built the same way.
+        assertThat(jdbcTemplate.queryForObject("SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " +
+            "WHERE c.relname = 'idx_job_offers_mentions_indexed'", Boolean.class)).isTrue();
         assertThat(jdbcTemplate.queryForObject("SELECT array_to_string(reloptions, ',') FROM pg_class WHERE relname = 'job_offers'",
             String.class)).contains("toast_tuple_target=256");
         assertThat(Set.of(jdbcTemplate.queryForObject("SELECT extname FROM pg_extension WHERE extname = 'pg_trgm'", String.class)))
