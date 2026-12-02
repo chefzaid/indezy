@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { settleDialog } from './helpers/dialog';
 import { emptyDashboardStats, mockWorkspaceSession } from './helpers/workspace';
 
 for (const language of ['en', 'fr']) {
@@ -74,6 +75,7 @@ test('searches the opportunities and notes by meaning with the AI, and opens wha
   await page.goto('/dashboard');
   await page.locator('body').press('Alt+Shift+KeyS');
   const dialog = page.getByRole('dialog');
+  await settleDialog(page);
   await dialog.getByRole('combobox').fill('missions lost on price');
   await dialog.locator('[data-ai-search-button]').click();
   await expect.poll(() => asked).toEqual(['missions lost on price']);

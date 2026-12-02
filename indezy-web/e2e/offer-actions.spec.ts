@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { settleDialog } from './helpers/dialog';
 import { mockFeed, offer, settle } from './helpers/offer-feed';
 
 test('hides a publisher from an offer and shows it again from the profile (en)', async ({ page }) => {
@@ -178,6 +179,7 @@ test('records an application from an offer and follows it in the applied view (e
   await page.getByRole('menuitem', { name: 'I applied' }).click();
   const dialog = page.getByRole('dialog', { name: 'Record your application' });
   await expect(dialog).toContainText('The mission joins your pipeline at the Contact stage');
+  await settleDialog(page);
   await dialog.getByRole('radio', { name: 'Email' }).check();
   await dialog.getByLabel('Follow up after (days)').fill('5');
   await expect(dialog.locator('[data-follow-up-day]')).toContainText('in your Calendar');

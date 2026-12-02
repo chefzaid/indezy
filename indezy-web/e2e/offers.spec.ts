@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
+import { settleDialog } from './helpers/dialog';
 import { emptyDashboardStats } from './helpers/workspace';
 import { copy, isSearch, mockFeed, settle } from './helpers/offer-feed';
 
@@ -67,6 +68,7 @@ test('browses, filters, saves, hides and imports freelance offers (en)', async (
   await expect(page.locator('[data-nav-badge] [aria-hidden="true"]')).toHaveText('4');
   await expect(page.locator('[data-saved-search="5"] [data-new-count]')).toHaveText('4 new');
   await page.getByRole('button', { name: 'Save this search' }).click();
+  await settleDialog(page);
   await page.getByRole('dialog').getByLabel('Name').fill('Kafka 600+');
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.search-name', { hasText: 'Kafka 600+' })).toBeVisible();
