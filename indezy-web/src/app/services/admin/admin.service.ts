@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { HelpFeedbackTotals, AdminAccount, AdminAccountPage, AdminOverview, FeatureFlag, FeatureState, ModerationQueue, ReportOutcome, ReportsDashboard } from '../../models';
 
 /** The admin console's calls, answered only to the administrators the deployment names. */
@@ -27,7 +28,8 @@ export class AdminService {
 
   /** How the help articles' readers answered Was this helpful? in the last 90 days, the most answered first. */
   helpFeedback(): Observable<HelpFeedbackTotals[]> {
-    return this.http.get<HelpFeedbackTotals[]>(`${this.API_URL}/help-feedback`);
+    // Read beside the page's own content by callers that handle a failure themselves.
+    return this.http.get<HelpFeedbackTotals[]>(`${this.API_URL}/help-feedback`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   features(): Observable<FeatureState[]> {
@@ -40,7 +42,8 @@ export class AdminService {
 
   /** The reports of the last days at a glance. */
   reportsDashboard(days = 90): Observable<ReportsDashboard> {
-    return this.http.get<ReportsDashboard>(`${this.API_URL}/network/reports/dashboard`, { params: new HttpParams().set('days', days) });
+    // Read beside the page's own content by callers that handle a failure themselves.
+    return this.http.get<ReportsDashboard>(`${this.API_URL}/network/reports/dashboard`, { params: new HttpParams().set('days', days), context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The open reports of the member network, the oldest first, and the latest decisions. */

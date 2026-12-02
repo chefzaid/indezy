@@ -71,4 +71,9 @@ describe('UserManagementService', () => {
     expect(http.expectOne(call => call.url.endsWith('/users/dossier') && call.params.get('format') === 'DOCX').request.params.get('layout'))
       .toBe('NAMED');
   });
+
+  it('reads the security settings silently, two-factor shown off when they cannot be read', () => {
+    service.getSecuritySettings().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/security')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  });
 });

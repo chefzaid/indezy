@@ -1,3 +1,4 @@
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { TestBed } from '@angular/core/testing';
 import { HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -91,5 +92,10 @@ describe('BillingService', () => {
     service.stylePreview({} as BillingIdentity).subscribe(preview => pages.push(preview.pages));
     http.expectOne(call => call.url.endsWith('/invoices/style-preview')).flush(new Blob(['png']));
     expect(pages).toEqual([3, 1]);
+  });
+
+  it('reads the Word templates silently, their section showing none when it fails', () => {
+    service.templates().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/billing/templates')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
 });

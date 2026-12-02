@@ -1,3 +1,4 @@
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -46,5 +47,14 @@ describe('AdminService', () => {
     service.releaseReview(9, true, 'Délais de paiement longs.').subscribe();
     expect(http.expectOne(call => call.url.endsWith('/admin/network/held-reviews/9')).request.body)
       .toEqual({ publish: true, text: 'Délais de paiement longs.' });
+  });
+
+  it('reads the help feedback and the reports\' dashboard beside the page, silently', () => {
+    service.helpFeedback().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/admin/help-feedback')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.reportsDashboard(30).subscribe();
+    const dashboard = http.expectOne(call => call.url.endsWith('/admin/network/reports/dashboard'));
+    expect(dashboard.request.params.get('days')).toBe('30');
+    expect(dashboard.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
 });

@@ -90,7 +90,8 @@ export class NetworkMessagesService {
 
   /** Whether the member shows and sees read receipts and who is typing. */
   messaging(): Observable<MessagingSettings> {
-    return this.http.get<MessagingSettings>(`${this.API_URL}/messages/settings`);
+    // Read beside the page's own content by callers that handle a failure themselves.
+    return this.http.get<MessagingSettings>(`${this.API_URL}/messages/settings`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   saveMessaging(settings: Partial<MessagingSettings>): Observable<MessagingSettings> {

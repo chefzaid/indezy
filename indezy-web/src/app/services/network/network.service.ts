@@ -397,7 +397,8 @@ export class NetworkService {
 
   /** The kinds of notification turned off, and those also emailed. */
   notificationSettings(): Observable<NoticeSettings> {
-    return this.http.get<NoticeSettings>(`${this.API_URL}/notifications/settings`);
+    // Read beside the page's own content by callers that handle a failure themselves.
+    return this.http.get<NoticeSettings>(`${this.API_URL}/notifications/settings`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Turns kinds off, and chooses those also emailed (left as they are when none are given). */
@@ -448,7 +449,8 @@ export class NetworkService {
   }
 
   restrictions(): Observable<NetworkRestrictions> {
-    return this.http.get<NetworkRestrictions>(`${this.API_URL}/restrictions`);
+    // Read beside the page's own content by callers that handle a failure themselves.
+    return this.http.get<NetworkRestrictions>(`${this.API_URL}/restrictions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Stops a member following the viewer. */

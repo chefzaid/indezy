@@ -68,7 +68,8 @@ export class BillingService {
   }
 
   templates(): Observable<DocumentTemplate[]> {
-    return this.http.get<DocumentTemplate[]>(`${this.API_URL}/templates`);
+    // Read beside the page's own content by callers that handle a failure themselves.
+    return this.http.get<DocumentTemplate[]>(`${this.API_URL}/templates`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** The placeholders a Word template may hold, listed beside it; none shown when they cannot be read. */

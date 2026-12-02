@@ -96,7 +96,8 @@ export class UserManagementService {
 
   // Security Management
   getSecuritySettings(): Observable<SecuritySettings> {
-    return this.http.get<SecuritySettings>(`${this.API_URL}/security`);
+    // Read beside the page's own content by callers that handle a failure themselves.
+    return this.http.get<SecuritySettings>(`${this.API_URL}/security`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   enableTwoFactor(): Observable<TwoFactorSetup> {

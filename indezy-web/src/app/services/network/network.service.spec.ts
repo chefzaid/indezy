@@ -280,4 +280,15 @@ describe('NetworkService', () => {
     one('DELETE', '/follow-requests/leo_m');
     http.verify();
   });
+
+  it('reads the notification settings and the restrictions beside the page, silently', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(NetworkService);
+    const http = TestBed.inject(HttpTestingController);
+    service.notificationSettings().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/notifications/settings')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.restrictions().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/restrictions')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    http.verify();
+  });
 });

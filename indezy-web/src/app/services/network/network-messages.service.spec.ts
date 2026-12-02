@@ -109,7 +109,9 @@ describe('NetworkMessagesService', () => {
     const service = TestBed.inject(NetworkMessagesService);
     const http = TestBed.inject(HttpTestingController);
     service.messaging().subscribe();
-    http.expectOne(call => call.url.endsWith('/network/messages/settings') && call.method === 'GET').flush({});
+    const read = http.expectOne(call => call.url.endsWith('/network/messages/settings') && call.method === 'GET');
+    expect(read.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    read.flush({});
     service.saveMessaging({ readReceipts: false } as never).subscribe();
     const saved = http.expectOne(call => call.url.endsWith('/network/messages/settings') && call.method === 'PUT');
     expect(saved.request.body).toEqual({ readReceipts: false });
