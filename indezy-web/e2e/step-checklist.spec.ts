@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { settleDialog } from './helpers/dialog';
 import { mockWorkspaceSession } from './helpers/workspace';
 
 test('prepares an interview step from its checklist and its dialog', async ({ page }) => {
@@ -34,6 +35,7 @@ test('prepares an interview step from its checklist and its dialog', async ({ pa
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('checkbox', { name: 'Test the video call' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Add suggested items' }).click();
+  await settleDialog(page);
   await dialog.getByLabel('Something to prepare').fill('Bring the portfolio');
   await dialog.getByLabel('Something to prepare').press('Enter');
   await dialog.getByRole('button', { name: 'Remove "Test the video call"' }).click();

@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { settleDialog } from './helpers/dialog';
 import { isSearch, mockFeed, searchEmails } from './helpers/offer-feed';
 
 const suggestions = {
@@ -58,6 +59,7 @@ test('suggests searches from the profile to preview, save or dismiss (en)', asyn
   await panel.getByRole('button', { name: 'Save the search Java · 600 €/day or more · Full remote' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('textbox')).toHaveValue('Java · 600 €/day or more · Full remote');
+  await settleDialog(page);
   await dialog.getByRole('textbox').fill('Java remote');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('[data-saved-search] .search-name')).toHaveText(['Java remote']);

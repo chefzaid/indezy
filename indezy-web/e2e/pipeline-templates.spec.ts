@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { settleDialog } from './helpers/dialog';
 import { mockWorkspaceSession } from './helpers/workspace';
 
 test('saves an opportunity\'s steps as a template and applies one, its ESN\'s first', async ({ page }) => {
@@ -46,6 +47,7 @@ test('saves an opportunity\'s steps as a template and applies one, its ESN\'s fi
 
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Template name')).toHaveValue('Alten');
+  await settleDialog(page);
   await dialog.getByLabel('Template name').fill('Alten usual');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
