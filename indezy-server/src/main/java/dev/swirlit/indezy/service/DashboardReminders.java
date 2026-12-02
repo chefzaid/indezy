@@ -132,7 +132,7 @@ final class DashboardReminders {
     }
 
     /**
-     * Lists signed (WON) missions whose end date ({@code startDate + durationInMonths}) falls
+     * Lists signed (WON) missions whose last day ({@code startDate + durationInMonths}, the day before) falls
      * between today and {@link #ENDING_SOON_WEEKS} weeks out, so the freelance can restart
      * prospection before the bench. Already-ended missions are excluded; soonest first.
      */
@@ -145,7 +145,8 @@ final class DashboardReminders {
                 project.getStartDate() == null || project.getDurationInMonths() == null) {
                 continue;
             }
-            LocalDate endDate = project.getStartDate().plusMonths(project.getDurationInMonths());
+            // Its last day, as the bench planner and the mission's page give it.
+            LocalDate endDate = project.lastDay();
             long daysUntilEnd = ChronoUnit.DAYS.between(today, endDate);
             if (daysUntilEnd >= 0 && daysUntilEnd <= threshold) {
                 ending.add(DashboardStatsDto.MissionEndingSoon.builder()

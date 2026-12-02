@@ -255,6 +255,24 @@ class DashboardRemindersTest extends DashboardStatsTestSupport {
     }
 
     @Test
+    void missionsEndingSoon_EndOnTheirLastDay() {
+        Project mission = new Project();
+        mission.setId(1L);
+        mission.setStatus(ProjectStatus.WON);
+        mission.setStartDate(LocalDate.of(2026, 1, 1));
+        mission.setDurationInMonths(3);
+
+        // Three months from 1 January end on 31 March, as the bench planner says, still listed on that day.
+        assertThat(DashboardReminders.buildMissionsEndingSoon(List.of(mission), LocalDate.of(2026, 3, 1)))
+            .extracting(DashboardStatsDto.MissionEndingSoon::getEndDate, DashboardStatsDto.MissionEndingSoon::getDaysUntilEnd)
+            .containsExactly(tuple(LocalDate.of(2026, 3, 31), 30L));
+        assertThat(DashboardReminders.buildBenchPlan(List.of(mission), LocalDate.of(2026, 3, 1)).getEndDate())
+            .isEqualTo(LocalDate.of(2026, 3, 31));
+        assertThat(DashboardReminders.buildMissionsEndingSoon(List.of(mission), LocalDate.of(2026, 3, 31))).hasSize(1);
+        assertThat(DashboardReminders.buildMissionsEndingSoon(List.of(mission), LocalDate.of(2026, 4, 1))).isEmpty();
+    }
+
+    @Test
     void renewals_CountEachPeriodFromTheStartAndLeaveOutMissionsOverByThen() {
         Project monthEnd = new Project();
         monthEnd.setId(1L);
