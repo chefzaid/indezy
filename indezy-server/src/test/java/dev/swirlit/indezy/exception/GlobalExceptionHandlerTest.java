@@ -63,6 +63,16 @@ class GlobalExceptionHandlerTest {
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
     @Test
+    void uploadTooLarge_ShouldAnswer413WithoutTheFile() {
+        ResponseEntity<ErrorResponse> response = handler.handleUploadTooLarge(
+            new org.springframework.web.multipart.MaxUploadSizeExceededException(50L * 1024 * 1024));
+
+        assertThat(response.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.CONTENT_TOO_LARGE);
+        assertThat(response.getBody().getError()).isEqualTo("Payload Too Large");
+        assertThat(response.getBody().getMessage()).isEqualTo("The uploaded file is too large");
+    }
+
+    @Test
     void validationError_ShouldLogFieldsAndConstraintsAtWarnWithoutRejectedValues(CapturedOutput output) throws Exception {
         BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new ContactDto(), "contactDto");
         bindingResult.addError(fieldError("email", REJECTED_EMAIL, "Email", "Email should be valid"));

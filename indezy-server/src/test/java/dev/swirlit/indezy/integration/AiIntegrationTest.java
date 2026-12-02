@@ -66,6 +66,27 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
             if ("sk-ant-refused".equals(key)) {
                 status = 401;
                 answer = "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}";
+            } else if (body.contains("You search a French freelance")) {
+                // The records it was given: the note first, then the first opportunity, one invented, the note twice.
+                java.util.regex.Matcher ids = java.util.regex.Pattern.compile("([ON]\\d+) \\|").matcher(body);
+                List<String> given = new java.util.ArrayList<>();
+                while (ids.find()) {
+                    given.add(ids.group(1));
+                }
+                String note = given.stream().filter(id -> id.startsWith("N")).findFirst().orElse("N0");
+                String opportunity = given.stream().filter(id -> id.startsWith("O")).findFirst().orElse("O0");
+                answer = message("{\"found\":[{\"id\":\"" + note + "\",\"why\":\" Kafka was discussed. \"},{\"id\":\"" + opportunity +
+                    "\",\"why\":\"A Kafka mission.\"},{\"id\":\"O999999\",\"why\":\"Invented.\"},{\"id\":\"" + note + "\",\"why\":\"Again.\"}]}",
+                    "end_turn");
+            } else if (body.contains("You adapt the email a French freelance")) {
+                // Each contact given its own message, one unknown contact and one blank message beside them.
+                java.util.regex.Matcher ids = java.util.regex.Pattern.compile("contact id=\\\\\"(\\d+)").matcher(body);
+                StringBuilder messages = new StringBuilder();
+                while (ids.find()) {
+                    messages.append("{\"contactId\":").append(ids.group(1)).append(",\"body\":\" Bonjour, je serai disponible en janvier. \"},");
+                }
+                answer = message("{\"messages\":[" + messages + "{\"contactId\":999999,\"body\":\"Inventé\"},{\"contactId\":null,\"body\":\" \"}]}",
+                    "end_turn");
             } else if (body.contains("PLEASE-REFUSE")) {
                 answer = message("", "refusal");
             } else if (body.contains("You prepare a French freelance IT consultant's application")) {
@@ -402,6 +423,43 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         jdbcTemplate.update("DELETE FROM offer_ai_verdicts WHERE offer_id = ?", offerId);
         jdbcTemplate.update("DELETE FROM job_offer_skills WHERE offer_id = ?", offerId);
         offers.deleteById(offerId);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchesTheWorkspaceByMeaningAndWritesEachContactsProspectionEmail() {
+        call(alice, HttpMethod.PUT, "/ai/key", Map.of("apiKey", "sk-ant-alice-own"), Map.class);
+        // Nothing to search yet: no AI asked.
+        int asked = BODIES.size();
+        assertThat(call(alice, HttpMethod.POST, "/ai/search", Map.of("q", "Kafka"), List.class).getBody()).isEmpty();
+        assertThat(BODIES).hasSize(asked);
+        assertThat(call(alice, HttpMethod.POST, "/ai/search", Map.of("q", " "), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 650, "clientId", aliceClientId,
+            "techStack", "Kafka"), Map.class));
+        long note = idOf(call(alice, HttpMethod.POST, "/projects/" + project + "/notes", Map.of("content", "Parlé de Kafka avec Léa"), Map.class));
+        List<Map<String, Object>> hits = call(alice, HttpMethod.POST, "/ai/search", Map.of("q", "Kafka"), List.class).getBody();
+        // The records the AI named among those given, once each, the invented one left out.
+        assertThat(hits).extracting(hit -> hit.get("kind") + " " + hit.get("why")).containsExactly("NOTE Kafka was discussed.", "OPPORTUNITY A Kafka mission.");
+        assertThat(hits.getFirst()).containsEntry("noteId", (int) note).containsEntry("projectId", (int) project);
+        assertThat(BODIES.getLast()).contains("<question>", "Kafka", "O" + project + " |", "N" + note + " |");
+        // Bob's workspace has none of Alice's records.
+        assertThat(call(bob, HttpMethod.POST, "/ai/search", Map.of("q", "Kafka"), List.class).getBody()).isEmpty();
+
+        // Prospection: an agency's contact with an email gets their own message; a contact who is not one is refused.
+        long agency = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Conseil Exemple", "city", "Lyon", "isFinal", false,
+            "freelanceId", alice.freelanceId()), Map.class));
+        long lea = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Léa", "lastName", "Martin", "email", "lea@conseil.example",
+            "clientId", agency), Map.class));
+        List<Map<String, Object>> written = call(alice, HttpMethod.POST, "/ai/prospection/messages", Map.of("subject", "Disponible en janvier",
+            "body", "Bonjour,\n\nJe serai disponible en janvier.", "contactIds", List.of(lea)), List.class).getBody();
+        assertThat(written).singleElement().satisfies(message -> assertThat(message).containsEntry("contactId", (int) lea)
+            .containsEntry("body", "Bonjour, je serai disponible en janvier."));
+        assertThat(BODIES.getLast()).contains("You adapt the email", "First name: Léa", "Disponible en janvier");
+        assertThat(call(bob, HttpMethod.POST, "/ai/prospection/messages", Map.of("body", "Bonjour", "contactIds", List.of(lea)), String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.POST, "/ai/prospection/messages", Map.of("body", "Bonjour", "contactIds", List.of()), String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
