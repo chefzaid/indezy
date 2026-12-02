@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Réessayer un envoi partiel
 
-Quand une publication envoyée à plusieurs conversations n'a pas pu toutes les atteindre, l'envoyer de nouveau n'atteint plus que celles encore cochées : personne ne la reçoit deux fois. Voir [Le réseau des membres](/help/network).
+Quand une publication envoyée à plusieurs conversations n'a pas pu toutes les atteindre, l'envoyer de nouveau n'atteint plus que celles encore cochées : personne ne la reçoit deux fois. De même, quand le rapprochement d'un relevé bancaire n'a pu marquer payées qu'une partie des factures, celles-ci restent payées sur la page Factures et réessayer ne paie que les autres. Voir [Le réseau des membres](/help/network).
 
 ### Importer un CV, une nouvelle fois
 

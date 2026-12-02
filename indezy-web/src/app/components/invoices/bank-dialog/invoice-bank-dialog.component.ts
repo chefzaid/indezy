@@ -6,7 +6,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { concatMap, from, toArray } from 'rxjs';
+import { concatMap, from, tap, toArray } from 'rxjs';
 
 import { BankMatch, Invoice } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -136,14 +136,19 @@ export class InvoiceBankDialogComponent {
     }
   }
 
-  /** Marks each ticked invoice paid on its credit's day, one after the other, then closes with them. */
+  /**
+   * Marks each ticked invoice paid on its credit's day, one after the other, then closes with them. Each one paid is
+   * kept at once and unticked: when another fails, closing still shows it paid, and trying again pays only the others.
+   */
   markPaid(): void {
-    const chosen = [...this.kept].map(index => this.matches![index]);
+    const chosen = [...this.kept];
     this.saving = true;
-    from(chosen).pipe(concatMap(match => this.invoices.setPaid(match.invoiceId!, match.date)), toArray()).subscribe({
-      next: paid => {
+    from(chosen).pipe(concatMap(index => this.invoices.setPaid(this.matches![index].invoiceId!, this.matches![index].date).pipe(tap(invoice => {
+      this.updated = [...this.updated, invoice];
+      this.kept.delete(index);
+    }))), toArray()).subscribe({
+      next: () => {
         this.saving = false;
-        this.updated = [...this.updated, ...paid];
         this.dialog.close(this.updated);
       },
       error: () => {

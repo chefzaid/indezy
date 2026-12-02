@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### Retrying a partial send
 
-When a post sent to several conversations could not reach all of them, sending again now reaches only those still ticked: nobody gets it twice. See [The member network](/help/network).
+When a post sent to several conversations could not reach all of them, sending again now reaches only those still ticked: nobody gets it twice. Likewise, when matching a bank statement could mark only some invoices paid, those stay paid on the Invoices page and trying again pays only the others. See [The member network](/help/network).
 
 ### Importing a CV, tried again
 

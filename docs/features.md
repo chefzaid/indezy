@@ -1803,7 +1803,8 @@ payment at most (issued, not paid nor credited, not a credit note, issued on or 
 total, in euros for another currency), by the strongest reason first: its number in the label (spaces and dashes
 ignored), then its client's name in the label (each word of three letters or more), then the amount alone when no
 other invoice awaits it. Nothing is recorded: the dialog lists every credit, the matches ticked, and **Mark N invoices
-paid** records each kept one paid on its credit's day (`PUT /api/invoices/{id}/payment`, as by hand). A connection to
+paid** records each kept one paid on its credit's day (`PUT /api/invoices/{id}/payment`, as by hand), unticking each
+once paid: when one fails, those paid stay so on the Invoices page and trying again pays only the others. A connection to
 the bank itself waits on Needs Input **Paid compliance providers**.
 
 ### Quotes

@@ -78,6 +78,23 @@ describe('InvoiceBankDialogComponent', () => {
     expect(component.saving).toBeFalse();
   });
 
+  it('keeps each invoice paid when a later one fails, and pays only the others when tried again', () => {
+    const { component, invoices, dialog } = create();
+    invoices.reconcile.and.returnValue(of(matches));
+    component.match('x');
+    const first = { id: 7, status: 'PAID' } as Invoice;
+    const second = { id: 9, status: 'PAID' } as Invoice;
+    invoices.setPaid.and.returnValues(of(first), throwError(() => new Error('down')), of(second));
+    component.markPaid();
+    expect(component.error).toBe('invoices.bank.saveError');
+    expect(component.updated).toEqual([first]);
+    expect([...component.kept]).toEqual([2]);
+
+    component.markPaid();
+    expect(invoices.setPaid).toHaveBeenCalledTimes(3);
+    expect(dialog.close).toHaveBeenCalledWith([first, second]);
+  });
+
   it('reads the chosen file before matching it', async () => {
     const { component, invoices } = create();
     invoices.reconcile.and.returnValue(of(matches));
