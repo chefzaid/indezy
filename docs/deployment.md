@@ -62,7 +62,7 @@ External Secrets projects these Vault KV paths into `apps` (`infra/k8s/external-
 | `apps/indezy/runtime` | `indezy-server-secret` | `DB_PASSWORD`, `JWT_SECRET` (from `database_password`, `jwt_secret`) | database password and JWT signing secret |
 | `apps/indezy/registry` | `indezy-registry-auth` | `registry`, `username`, `password` (rendered as a docker config) | read-only registry pull credential |
 | `infra/smtp` | `indezy-mail` | `RESEND_API_KEY` (from `password`) | the platform mail relay's Resend key, restricted to swirlit.dev, for Indezy's emails |
-| `infra/postgres` | `indezy-db-admin-credentials` | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | shared administrator, used only by the database setup hook |
+| `apps/indezy/postgres-admin` | `indezy-db-admin-credentials` | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` (`username`, `password`) | Indezy's PostgreSQL provisioning login (`indezy_provisioner`), used only by the database setup hook: it may create Indezy's database and roles and manage `indezy_user`, nothing of other applications. The platform creates it when onboarding reads `postgres` in `infra/onboarding.json`. Elsewhere, any account that may create a database and a role fits. |
 
 Onboarding generates missing `apps/indezy/runtime` fields (24 random bytes for the database password and 48 for the JWT secret, hex encoded) and keeps existing values. Never commit plaintext or base64-encoded secret values. `GOOGLE_MAPS_API_KEY` (commute times) is not projected; add it to the contract before enabling the feature in production.
 
