@@ -7,6 +7,9 @@ import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /** An invoice's amounts: each line's price rounded to the cent, VAT per line, then summed. */
 public record InvoiceTotals(BigDecimal excludingVat, BigDecimal vat, BigDecimal total) {
@@ -45,6 +48,25 @@ public record InvoiceTotals(BigDecimal excludingVat, BigDecimal vat, BigDecimal 
     /** An amount of the invoice's currency in euros, to the cent. */
     public static BigDecimal euros(BigDecimal amount, BigDecimal rate) {
         return amount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * A deposit of {@code percent} on these lines, before VAT and by VAT rate, each to the cent: the lines of its deposit
+     * invoice, whose total the quote announces.
+     */
+    public static Map<BigDecimal, BigDecimal> deposit(List<InvoiceLine> lines, int percent) {
+        BigDecimal share = BigDecimal.valueOf(percent).divide(HUNDRED);
+        Map<BigDecimal, BigDecimal> byRate = lines.stream().collect(Collectors.groupingBy(InvoiceLine::getVatRate, TreeMap::new,
+            Collectors.reducing(BigDecimal.ZERO, InvoiceTotals::lineAmount, BigDecimal::add)));
+        byRate.replaceAll((rate, amount) -> amount.multiply(share).setScale(2, RoundingMode.HALF_UP));
+        return byRate;
+    }
+
+    /** What the deposit invoice of {@code percent} on these lines comes to, VAT included ({@link #deposit}). */
+    public static BigDecimal depositTotal(List<InvoiceLine> lines, int percent) {
+        return deposit(lines, percent).entrySet().stream()
+            .map(rate -> rate.getValue().add(rate.getValue().multiply(rate.getKey()).divide(HUNDRED, 2, RoundingMode.HALF_UP)))
+            .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
 
     /** Quantity times unit price, to the cent. */

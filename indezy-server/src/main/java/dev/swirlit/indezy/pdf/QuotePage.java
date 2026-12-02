@@ -10,7 +10,6 @@ import dev.swirlit.indezy.service.InvoiceTotals;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -131,7 +130,6 @@ final class QuotePage extends BillingPage {
 
     @Override
     List<String> documentMentions() {
-        BigDecimal total = InvoiceTotals.of(quote.getLines()).total();
         List<String> mentions = new ArrayList<>();
         if (vatExempt()) {
             mentions.add(InvoiceLabel.VAT_EXEMPT.in(language));
@@ -139,7 +137,8 @@ final class QuotePage extends BillingPage {
         mentions.add(quote.getValidUntil() == null ? QuoteLabel.VALIDITY_DRAFT.format(language, quote.getValidityDays()) :
             QuoteLabel.VALIDITY.format(language, quote.getValidityDays(), date(quote.getValidUntil())));
         if (quote.getDepositPercent() != null) {
-            BigDecimal deposit = total.multiply(BigDecimal.valueOf(quote.getDepositPercent())).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            // What its deposit invoice will bill, VAT by rate: not the percentage of the total, which can differ by a cent.
+            BigDecimal deposit = InvoiceTotals.depositTotal(quote.getLines(), quote.getDepositPercent());
             mentions.add(QuoteLabel.DEPOSIT.format(language, quote.getDepositPercent(), euros(deposit)));
         }
         if (paymentTermDays != null) {

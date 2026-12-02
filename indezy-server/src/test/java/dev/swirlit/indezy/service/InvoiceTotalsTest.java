@@ -42,6 +42,21 @@ class InvoiceTotalsTest {
     }
 
     @Test
+    void announcesTheDepositItsInvoiceWillBillVatByRate() {
+        List<InvoiceLine> lines = List.of(line("18.5", "550.50", "20"), line("1", "100", "5.5"));
+
+        // 30 % before VAT by rate (3055.28 and 30.00), then the VAT of each line: 3666.34 + 31.65.
+        assertThat(InvoiceTotals.deposit(lines, 30)).containsExactly(java.util.Map.entry(new BigDecimal("5.5"), new BigDecimal("30.00")),
+            java.util.Map.entry(new BigDecimal("20"), new BigDecimal("3055.28")));
+        assertThat(InvoiceTotals.depositTotal(lines, 30)).isEqualByComparingTo("3697.99");
+        // 30 % of the total, as the quote said before, came to a cent less than the deposit invoice then billed.
+        assertThat(InvoiceTotals.of(lines).total().multiply(new BigDecimal("0.30")).setScale(2, java.math.RoundingMode.HALF_UP))
+            .isEqualByComparingTo("3697.98");
+        assertThat(InvoiceTotals.of(List.of(line("1", "3055.28", "20"), line("1", "30.00", "5.5"))).total())
+            .isEqualByComparingTo(InvoiceTotals.depositTotal(lines, 30));
+    }
+
+    @Test
     void sumsNothingToZero() {
         assertThat(InvoiceTotals.of(List.of()).total()).isEqualByComparingTo(BigDecimal.ZERO);
     }

@@ -50,7 +50,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -236,15 +235,13 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceDtos.Invoice depositFromQuote(Long freelanceId, Quote quote) {
-        BigDecimal share = BigDecimal.valueOf(quote.getDepositPercent()).divide(BigDecimal.valueOf(100));
-        Map<BigDecimal, BigDecimal> byRate = quote.getLines().stream().collect(Collectors.groupingBy(InvoiceLine::getVatRate,
-            TreeMap::new, Collectors.reducing(BigDecimal.ZERO, InvoiceTotals::lineAmount, BigDecimal::add)));
+        Map<BigDecimal, BigDecimal> byRate = InvoiceTotals.deposit(quote.getLines(), quote.getDepositPercent());
         boolean english = quote.getLanguage() == DocumentLanguage.EN;
         String description = english ? quote.getDepositPercent() + "% deposit on quote No. " + quote.getNumber() :
             "Acompte de " + quote.getDepositPercent() + " % sur le devis N° " + quote.getNumber();
         List<InvoiceLine> lines = byRate.entrySet().stream().map(rate -> new InvoiceLine(byRate.size() == 1 ? description :
                 description + (english ? " — VAT " : " — TVA ") + rate.getKey().stripTrailingZeros().toPlainString() + " %",
-            BigDecimal.ONE.setScale(2), rate.getValue().multiply(share).setScale(2, RoundingMode.HALF_UP), rate.getKey())).toList();
+            BigDecimal.ONE.setScale(2), rate.getValue(), rate.getKey())).toList();
         return toDto(invoices.save(billing(freelanceId, quote, InvoiceKind.DEPOSIT, lines)));
     }
 
