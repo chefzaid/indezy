@@ -219,7 +219,11 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 
 Each job starts once the jobs in its Needs column are done (a blank Needs column: when the pipeline starts), so the
 two test suites run beside the build, and the package and the release do not wait for the tests, which never gate
-them. The test jobs run with 8 CPUs and 12 GiB (`KUBERNETES_CPU_LIMIT`, `KUBERNETES_MEMORY_LIMIT`), the other jobs with
+them. A push to the default branch first waits 10 minutes (`.settle-default-branch-push` holds
+`01-build` and both `02-test` jobs, and the rest waits on them): a newer push cancels the pipeline before it has used
+the node, so a burst of commits is built and tested once, at its last commit. Before this, an agent pushing every few
+minutes started a full pipeline per commit (483 in the week to 2026-12-02, 472 cancelled part-way), about a CPU-hour
+each. Branches, merge requests, **Run pipeline**, API and scheduled pipelines start at once. The test jobs run with 8 CPUs and 12 GiB (`KUBERNETES_CPU_LIMIT`, `KUBERNETES_MEMORY_LIMIT`), the other jobs with
 the runner's default 4 CPUs and 8 GiB. `infra/scripts/ci-verify.sh` reads the job's CPU quota from its cgroup, as `nproc`
 and Node count the node's 16 threads: the server tests fork one JVM per two CPUs (four at most, their heaps sharing
 60 percent of the memory), Angular's build workers take one CPU less than the job and esbuild's `GOMAXPROCS` as many. A
