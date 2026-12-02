@@ -268,7 +268,7 @@ The member network (`/api/network`) is on unless an administrator turns it off (
 - the network's files are kept in the database ([ADR 0013](./adr/0013-network-files-in-postgresql.md)) and checked on
   upload, their type read from their content, never from the name or what the browser says: images (PNG, JPEG, GIF)
   are decoded (refused beyond 50 million pixels, so that a small file cannot unpack into a huge picture), turned upright
-  and written again at most 2048 pixels wide, keeping none of the original file's metadata (EXIF place, camera, date);
+  and written again at most 2048 pixels on their longest side, keeping none of the original file's metadata (EXIF place, camera, date);
   documents are PDF, OOXML or OpenDocument files, refused with macros (`vbaProject.bin`, `Basic/`, `Scripts/`, or a
   macro-enabled extension) and in the older binary formats, an archive read at most 150 MB unpacked and 5,000 entries; a
   member uploads 60 files a day at most, and attaches only their own files not attached yet; each document is scanned
