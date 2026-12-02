@@ -50,7 +50,7 @@
       <div class="kpi" data-publisher-kpi="age">
         <dt>{{ 'offers.publisher.medianAge' | translate }}</dt>
         <dd>{{ publisher.medianOpenDays !== undefined && publisher.medianOpenDays !== null
-          ? ('offers.publisher.days' | translate: { count: publisher.medianOpenDays }) : ('offers.publisher.none' | translate) }}</dd>
+          ? (countKey('offers.publisher.days', publisher.medianOpenDays) | translate: { count: publisher.medianOpenDays }) : ('offers.publisher.none' | translate) }}</dd>
       </div>
       <div class="kpi" data-publisher-kpi="republished">
         <dt>{{ 'offers.publisher.republished' | translate }}</dt>

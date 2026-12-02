@@ -26,6 +26,7 @@ import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
 import { POST_KIND_ICONS } from '../post-kind/post-kind-fields.component';
 import { finalize } from 'rxjs';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** A piece of a post's text: plain text, a member mentioned, or a #tag. */
 export type PostSegment = { text: string } | { handle: string } | { tag: string };
@@ -65,6 +66,9 @@ export function segments(text: string): PostSegment[] {
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class PostCardComponent implements AfterViewInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly network = inject(NetworkService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);

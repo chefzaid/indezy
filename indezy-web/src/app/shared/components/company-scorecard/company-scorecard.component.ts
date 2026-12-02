@@ -3,6 +3,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { CompanyScorecard } from '../../../models/client.models';
 import { ClientService } from '../../../services/client/client.service';
+import { countKey } from '../../utils/count-key';
 
 /**
  * How a company dealt with the workspace, on its page: the opportunities with it, the offer rate, the process length,
@@ -26,7 +27,7 @@ import { ClientService } from '../../../services/client/client.service';
           @if (scorecard.processDays !== null) {
             <div data-scorecard-process>
               <dt>{{ 'clients.detail.scorecard.process' | translate }}</dt>
-              <dd>{{ 'clients.detail.scorecard.processValue' | translate:{ days: scorecard.processDays, count: scorecard.processes } }}</dd>
+              <dd>{{ countKey('clients.detail.scorecard.processValue', scorecard.processDays) | translate:{ days: scorecard.processDays, count: scorecard.processes } }}</dd>
             </div>
           }
           @if (scorecard.marginMin !== null) {
@@ -39,7 +40,7 @@ import { ClientService } from '../../../services/client/client.service';
           @if (scorecard.answerDays !== null) {
             <div data-scorecard-answer>
               <dt>{{ 'clients.detail.scorecard.answer' | translate }}</dt>
-              <dd>{{ 'clients.detail.scorecard.answerValue' | translate:{ days: scorecard.answerDays } }}</dd>
+              <dd>{{ countKey('clients.detail.scorecard.answerValue', scorecard.answerDays) | translate:{ days: scorecard.answerDays } }}</dd>
             </div>
           }
         </dl>
@@ -85,6 +86,9 @@ import { ClientService } from '../../../services/client/client.service';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class CompanyScorecardComponent implements OnChanges {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /** The client or ESN. */
   @Input() clientId?: number | null;
   scorecard?: CompanyScorecard;

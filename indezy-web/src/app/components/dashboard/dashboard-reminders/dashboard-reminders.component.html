@@ -86,7 +86,7 @@
             <span class="primary">{{ alert.number }} · {{ 'dashboard.charts.percentUsed' | translate:{ percent: alert.percentUsed } }}</span>
             <span class="secondary">{{ alert.projectRole }}</span>
             @if (alert.daysLeft !== null) {
-              <span class="meta">{{ (alert.exceeded ? 'purchaseOrders.daysOver' : 'purchaseOrders.daysLeft') | translate:{ days: (alert.daysLeft < 0 ? -alert.daysLeft : alert.daysLeft) } }}</span>
+              <span class="meta">{{ countKey(alert.exceeded ? 'purchaseOrders.daysOver' : 'purchaseOrders.daysLeft', alert.daysLeft < 0 ? -alert.daysLeft : alert.daysLeft) | translate:{ days: (alert.daysLeft < 0 ? -alert.daysLeft : alert.daysLeft) } }}</span>
             }
           </a>
         }

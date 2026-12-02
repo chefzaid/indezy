@@ -34,7 +34,7 @@
       {{ 'invoices.fromReport' | translate }}
       @if (toInvoice.length > 0) {
         <span class="to-invoice" aria-hidden="true">{{ toInvoice.length }}</span>
-        <span class="cdk-visually-hidden">{{ 'invoices.toInvoice' | translate: { count: toInvoice.length } }}</span>
+        <span class="cdk-visually-hidden">{{ countKey('invoices.toInvoice', toInvoice.length) | translate: { count: toInvoice.length } }}</span>
       }
     </button>
     <button mat-flat-button color="primary" type="button" (click)="write()" data-new-invoice>

@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { InvoiceableReport } from '../../../models';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * The months of activity reports to invoice, each with its days worked times the mission's daily rate; closes with the
@@ -31,7 +32,7 @@ import { InvoiceableReport } from '../../../models';
                 } @else if (!report.clientName) {
                   <span class="missing">{{ 'invoices.fromReportNoClient' | translate }}</span>
                 } @else {
-                  <span class="amount">{{ 'invoices.fromReportAmount' | translate: { days: (report.workedDays | number:'1.0-2'),
+                  <span class="amount">{{ countKey('invoices.fromReportAmount', report.workedDays) | translate: { days: (report.workedDays | number:'1.0-2'),
                     rate: (report.dailyRate | number:'1.0-2'), amount: (report.amount | number:'1.2-2') } }}</span>
                 }
               </span>
@@ -62,6 +63,9 @@ import { InvoiceableReport } from '../../../models';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class InvoiceReportDialogComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   readonly reports = inject<InvoiceableReport[]>(MAT_DIALOG_DATA);
 
   monthOf(report: InvoiceableReport): Date {

@@ -136,7 +136,7 @@
         }
         @if (facts.remoteDays !== null) {
           <div class="fact"><dt><mat-icon aria-hidden="true">home_work</mat-icon><span>{{ 'network.kinds.remote' | translate }}</span></dt>
-            <dd>{{ 'network.kinds.remoteValue' | translate: { days: facts.remoteDays } }}</dd></div>
+            <dd>{{ countKey('network.kinds.remoteValue', facts.remoteDays) | translate: { days: facts.remoteDays } }}</dd></div>
         }
         @if (facts.start) {
           <div class="fact"><dt><mat-icon aria-hidden="true">event</mat-icon>

@@ -65,7 +65,7 @@ describe('PurchaseOrdersCardComponent', () => {
     fixture.detectChanges();
     const other = element.querySelector('[data-order="3"]')!.textContent!;
     expect(other).toContain('Set the mission\'s daily rate');
-    expect(other).toContain('1 days over');
+    expect(other).toContain('1 day over');
     expect(element.querySelector('mat-progress-bar')).toBeNull();
     expect(fixture.componentInstance.percent(order(3, { share: null }))).toBeNull();
   });

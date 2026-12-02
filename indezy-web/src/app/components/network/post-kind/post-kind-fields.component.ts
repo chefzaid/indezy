@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { NewPoll, POST_KINDS, PostDetails, PostKind } from '../../../models';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** The highest daily rate a post names, in euros. */
 export const RATE_MAX = 5000;
@@ -40,6 +41,9 @@ export const POST_KIND_ICONS: Record<PostKind, string> = { POST: 'edit_note', MI
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class PostKindFieldsComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /** A kind and its facts to start from, as when sharing from elsewhere in the app. */
   @Input() initial: { kind: PostKind; details: PostDetails | null } | null = null;
 

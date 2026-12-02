@@ -53,7 +53,7 @@
               }
             }
             @if (order.usage.daysLeft !== null) {
-              <span class="left">{{ (order.usage.daysLeft < 0 ? 'purchaseOrders.daysOver' : 'purchaseOrders.daysLeft') | translate:{ days: (order.usage.daysLeft < 0 ? -order.usage.daysLeft : order.usage.daysLeft) | number:'1.0-2' } }}</span>
+              <span class="left">{{ countKey(order.usage.daysLeft < 0 ? 'purchaseOrders.daysOver' : 'purchaseOrders.daysLeft', (order.usage.daysLeft < 0 ? -order.usage.daysLeft : order.usage.daysLeft)) | translate:{ days: (order.usage.daysLeft < 0 ? -order.usage.daysLeft : order.usage.daysLeft) | number:'1.0-2' } }}</span>
             }
           </p>
           @if (order.usage.level !== 'OK') {

@@ -15,6 +15,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { PurchaseOrderService } from '../../../services/purchase-order/purchase-order.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { PurchaseOrderDialogComponent, PurchaseOrderDialogData } from './purchase-order-dialog/purchase-order-dialog.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** A mission's purchase orders and amendments, each with what its activity reports used of the ceiling. */
 @Component({
@@ -26,6 +27,9 @@ import { PurchaseOrderDialogComponent, PurchaseOrderDialogData } from './purchas
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class PurchaseOrdersCardComponent implements OnChanges {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input({ required: true }) projectId!: number;
 
   private readonly purchaseOrders = inject(PurchaseOrderService);

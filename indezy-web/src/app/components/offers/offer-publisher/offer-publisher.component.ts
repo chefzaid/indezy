@@ -14,6 +14,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { OfferService } from '../../../services/offer/offer.service';
 import { offerRate } from '../../../shared/utils/offer-format';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * What a publisher puts in the feed (`/offers/publishers/{name}`, see docs/features.md#publisher-page): its open
@@ -28,6 +29,9 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OfferPublisherComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   publisher?: OfferPublisher;
   /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
   private reading?: Subscription;

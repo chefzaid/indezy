@@ -33,6 +33,7 @@ import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/
 import { paymentReminder } from './payment-reminder/payment-reminder';
 import { InvoiceReportDialogComponent } from './report-dialog/invoice-report-dialog.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { countKey } from '../../shared/utils/count-key';
 
 export type InvoiceFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'OVERDUE' | 'PAID';
 
@@ -46,6 +47,9 @@ export type InvoiceFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'OVERDUE' | 'PAID';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class InvoicesComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly invoiceService = inject(InvoiceService);
   private readonly billingService = inject(BillingService);
   private readonly clientService = inject(ClientService);

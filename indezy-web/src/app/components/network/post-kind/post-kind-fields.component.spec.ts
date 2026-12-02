@@ -52,6 +52,12 @@ describe('PostKindFieldsComponent', () => {
     expect(component.details.getRawValue().role).toBe('');
   });
 
+  it('names its days in the singular for a poll of one day', () => {
+    const component = create().componentInstance;
+    expect(component.countKey('network.poll.daysValue', component.dayOptions[0])).toBe('network.poll.daysValueOne');
+    expect(en.network.poll.daysValueOne).toBe('1 day');
+  });
+
   it('takes two to four distinct choices for a poll, and its days', () => {
     const fixture = create();
     const component = fixture.componentInstance;
