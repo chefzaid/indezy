@@ -12,7 +12,9 @@ import java.time.Instant;
 /** A call a recruiter booked through the workspace's booking link, until the freelancer cancels it. */
 @Entity
 @Table(name = "bookings", indexes = {
-    @Index(name = "idx_bookings_freelance", columnList = "freelance_id")
+    @Index(name = "idx_bookings_freelance", columnList = "freelance_id"),
+    // The notices job reads the recent bookings not told yet, every minute.
+    @Index(name = "idx_bookings_created", columnList = "created_at")
 })
 @Getter
 @Setter
