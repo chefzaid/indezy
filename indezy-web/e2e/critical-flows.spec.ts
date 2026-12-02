@@ -24,7 +24,7 @@ test('creates an opportunity from the form and opens it', async ({ page }) => {
   await page.locator('.form-actions button[color="primary"]').click();
 
   await expect(page).toHaveURL(/\/projects\/77$/);
-  expect(created).toEqual([expect.objectContaining({ role: 'Kotlin lead', dailyRate: 720, clientId: 3, status: 'CONTACT' })]);
+  await expect.poll(() => created).toEqual([expect.objectContaining({ role: 'Kotlin lead', dailyRate: 720, clientId: 3, status: 'CONTACT' })]);
   await expect(page.getByText('Kotlin lead').first()).toBeVisible();
 });
 

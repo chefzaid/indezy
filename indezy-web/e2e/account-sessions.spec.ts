@@ -47,7 +47,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('dialog').getByRole('button', { name: 'Sign out everywhere else' }).click();
     await expect(page.getByText('Signed out of 1 other sessions')).toBeVisible();
     await expect(list.locator('[data-session]')).toHaveCount(1);
-    expect(calls).toEqual(['DELETE 2', 'end others']);
+    await expect.poll(() => calls).toEqual(['DELETE 2', 'end others']);
   });
 }
 
@@ -102,5 +102,5 @@ test('creates an API token shown once, then revokes it', async ({ page, context 
   await card.getByRole('button', { name: 'Revoke Zapier' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click();
   await expect(card.locator('[data-token]')).toHaveCount(0);
-  expect(requests).toEqual([{ name: 'Zapier', expiresInDays: 90, scopes: [] }, 'DELETE']);
+  await expect.poll(() => requests).toEqual([{ name: 'Zapier', expiresInDays: 90, scopes: [] }, 'DELETE']);
 });

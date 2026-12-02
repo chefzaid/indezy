@@ -93,7 +93,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Leave the network' : 'Quitter le réseau' }).click();
     await expect(page.locator('[data-network-preview]')).toHaveCount(0);
     await expect(tab.locator('[data-network-handle]')).toHaveValue('camille_d');
-    expect(calls).toEqual([{ handle: 'camille_d', fields: { ...fields, location: false, remote: true },
+    await expect.poll(() => calls).toEqual([{ handle: 'camille_d', fields: { ...fields, location: false, remote: true },
       availability: { mode: 'ON_MISSION', date: '2027-03-31' } }, { off: [], emailed: ['LIKE'] }, { typing: false }, 'leave']);
   });
 }
@@ -307,7 +307,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(mine).toContainText('Merci');
     await expect(mine.locator('.mention')).toHaveAttribute('href', '/m/leo_m');
     await expect(page.locator('[data-post]').first()).toHaveAttribute('data-post', '2');
-    expect(posted).toEqual([{ text: 'Merci @leo_m pour le retour sur #Kafka', kind: 'POST', details: null, poll: null,
+    await expect.poll(() => posted).toEqual([{ text: 'Merci @leo_m pour le retour sur #Kafka', kind: 'POST', details: null, poll: null,
       files: [{ id: 21, alt: 'Le tableau blanc de la rétro' }, { id: 22 }] }]);
     await expect(mine.locator('[data-files-images] img')).toHaveAttribute('alt', 'Le tableau blanc de la rétro');
     await expect(mine.locator('[data-files-documents]')).toContainText('retour.pdf');
@@ -463,5 +463,5 @@ test('keeps a draft from the feed, then publishes it from the drafts', async ({ 
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-draft="5"] [data-draft-publish]').click();
   await expect(page.locator('[data-draft="5"]')).toHaveCount(0);
-  expect(asked).toEqual([{ text: 'À relire avant lundi', scheduledAt: null }, 'publish']);
+  await expect.poll(() => asked).toEqual([{ text: 'À relire avant lundi', scheduledAt: null }, 'publish']);
 });

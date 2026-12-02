@@ -49,7 +49,7 @@ test('saves an opportunity\'s steps as a template and applies one, its ESN\'s fi
   await dialog.getByLabel('Template name').fill('Alten usual');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
-  expect(created).toEqual([{ name: 'Alten usual', projectId: 42, clientId: 5 }]);
+  await expect.poll(() => created).toEqual([{ name: 'Alten usual', projectId: 42, clientId: 5 }]);
 
   await page.getByRole('button', { name: 'Templates' }).click();
   await page.getByRole('menuitem', { name: /Alten process/ }).click();

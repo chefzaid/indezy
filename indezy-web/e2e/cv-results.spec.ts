@@ -34,7 +34,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await card.getByRole('radio', { name: en(language) ? '12 months' : '12 mois' }).click();
     await expect(card.locator('[data-cv-results-none]')).toBeVisible();
-    expect(asked).toEqual(['6', '12']);
+    await expect.poll(() => asked).toEqual(['6', '12']);
   });
 }
 

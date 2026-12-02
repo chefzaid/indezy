@@ -45,7 +45,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 
     await expect(dialog.locator('[data-ai-debrief-outcome="NEXT_ROUND"]')).toContainText(en ? 'Another interview is coming' : 'Un autre entretien arrive');
     await expect(dialog.locator('[data-ai-debrief-steps]')).toContainText(en ? 'Send two references' : 'Envoyer deux références');
-    expect(asked).toEqual([{ url: en ? 'EN' : 'FR', body: { notes: en ? 'Good feeling, a technical interview next week.'
+    await expect.poll(() => asked).toEqual([{ url: en ? 'EN' : 'FR', body: { notes: en ? 'Good feeling, a technical interview next week.'
       : 'Bon feeling, un entretien technique la semaine prochaine.' } }]);
     expect(await wcagViolations(page), 'debrief read').toEqual([]);
 
@@ -53,7 +53,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const round = dialog.locator('[data-ai-debrief-round]');
     await round.click();
     await expect(round).toBeDisabled();
-    expect(created).toEqual([{ projectId: 42, title: en ? 'Technical interview' : 'Entretien technique', status: 'TO_PLAN' }]);
+    await expect.poll(() => created).toEqual([{ projectId: 42, title: en ? 'Technical interview' : 'Entretien technique', status: 'TO_PLAN' }]);
     // Already at Interview: no stage to move to for another round.
     await expect(dialog.locator('[data-ai-debrief-move]')).toHaveCount(0);
     await dialog.locator('[data-ai-debrief-note]').click();

@@ -211,7 +211,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await pack.locator('[data-offer-pack-write]').click();
     await expect(pack.locator('[data-offer-pack-message]')).toHaveValue(en ? 'Hello, Kotlin lead available in January.' :
       'Bonjour, lead Kotlin dispo en janvier.');
-    expect(asked).toContain('channel=LINKEDIN');
+    await expect.poll(() => asked).toContain('channel=LINKEDIN');
     await expect(pack).toContainText(en ? 'From January.' : 'Dès janvier.');
     const packAudit = await new AxeBuilder({ page }).include('[data-offer-pack]').withTags(WCAG).analyze();
     expect(packAudit.violations.map(violation => violation.id)).toEqual([]);
@@ -310,7 +310,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-cv-import-apply]').click();
     await expect(dialog).toBeHidden();
-    expect(created).toEqual([{ title: 'AWS Solutions Architect', provider: 'Amazon Web Services', certification: 'AWS Solutions Architect',
+    await expect.poll(() => created).toEqual([{ title: 'AWS Solutions Architect', provider: 'Amazon Web Services', certification: 'AWS Solutions Architect',
       certifiedOn: '2024-03-01', certificationExpiresOn: '2027-03-01' }]);
     expect(careers).toEqual(expect.arrayContaining([expect.objectContaining({ employer: 'Alice Conseil', title: 'Lead Java' }),
       expect.objectContaining({ school: 'INSA Lyon', degree: 'Ingénieure', startYear: 2010, endYear: 2015 })]));

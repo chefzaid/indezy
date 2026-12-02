@@ -43,7 +43,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(card.locator('[data-post-kind-badge="MISSION"]')).toContainText(en ? 'Mission to pass on' : 'Mission à transmettre');
     await expect(card.locator('[data-fact-rate]')).toContainText('600–700 €');
     await expect(card.locator('[data-post-facts]')).toContainText('Java, Kafka');
-    expect(posted).toEqual([{ text: 'Je ne peux pas la prendre', kind: 'MISSION', details: { role: 'Lead Java', rateMin: 600, rateMax: 700,
+    await expect.poll(() => posted).toEqual([{ text: 'Je ne peux pas la prendre', kind: 'MISSION', details: { role: 'Lead Java', rateMin: 600, rateMax: 700,
       city: 'Lyon', remoteDays: null, start: null, client: null, stack: ['Java', 'Kafka'] }, poll: null }]);
     await expect(page.locator('[data-post-facts]')).toHaveCount(1);
   });
@@ -85,7 +85,7 @@ test('asks a poll and votes in another member\'s', async ({ page }) => {
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-publish]').click();
   await expect(page.getByText('Held for review')).toBeVisible();
-  expect(posted).toEqual([{ text: 'Votre langage préféré ?', kind: 'POLL', details: null,
+  await expect.poll(() => posted).toEqual([{ text: 'Votre langage préféré ?', kind: 'POLL', details: null,
     poll: { choices: ['Java', 'Kotlin', 'Scala'], days: 3 } }]);
 });
 
@@ -166,7 +166,7 @@ test('hides a For you post the reader is not interested in, and brings it back o
   await expect(page.locator('[data-post="3"]')).toBeVisible();
   await page.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.locator('[data-post="2"]')).toBeVisible();
-  expect(calls).toEqual(['PUT', 'DELETE']);
+  await expect.poll(() => calls).toEqual(['PUT', 'DELETE']);
 });
 
 test('shows the job boards\' offers matching the profile after the members\' missions', async ({ page }) => {

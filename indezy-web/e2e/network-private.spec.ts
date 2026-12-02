@@ -72,5 +72,5 @@ test('turns the card private from the profile and approves a request to follow',
   await expect(section).toContainText('Requests to follow (1)');
   await section.locator('[data-follow-request="leo_m"] [data-request-approve]').click();
   await expect(section.locator('[data-follow-request]')).toHaveCount(0);
-  expect(calls).toEqual(['true', 'PUT leo_m']);
+  await expect.poll(() => calls).toEqual(['true', 'PUT leo_m']);
 });

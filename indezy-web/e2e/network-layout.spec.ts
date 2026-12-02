@@ -423,7 +423,7 @@ test('marks the notifications read, deletes one and turns a kind off', async ({ 
   await page.locator('[data-notice="FOLLOW"] [data-notice-menu]').click();
   await page.locator('[data-notice-turn-off]').click();
   await expect(page.getByText('You will no longer get these notifications')).toBeVisible();
-  expect(saved).toEqual({ off: ['FOLLOW'], emailed: [] });
+  await expect.poll(() => saved).toEqual({ off: ['FOLLOW'], emailed: [] });
 });
 
 test('measures the strength of one\'s card, each gap one click from where it is set', async ({ page }) => {
@@ -496,7 +496,7 @@ for (const [language, width] of [['fr', 1600], ['en', 390]] as const) {
     await page.locator('[data-community-text]').fill('Qui utilise Kafka Streams ?');
     await page.locator('[data-community-publish]').click();
     await expect(page.locator('[data-post="9"]')).toBeVisible();
-    expect(posted).toEqual([{ text: 'Qui utilise Kafka Streams ?' }]);
+    await expect.poll(() => posted).toEqual([{ text: 'Qui utilise Kafka Streams ?' }]);
     await page.locator('[data-community-remove-post="8"]').click();
     await page.locator('mat-dialog-container button').last().click();
     await expect(page.locator('[data-post="8"]')).toHaveCount(0);

@@ -53,7 +53,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-idea-create]').click();
     await expect(page.locator('[data-idea="15"]')).toBeVisible();
     expect(proposed).toEqual([{ title: 'Export des devis', description: null }]);
-    expect(asked).toContain('Export');
+    await expect.poll(() => asked).toContain('Export');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

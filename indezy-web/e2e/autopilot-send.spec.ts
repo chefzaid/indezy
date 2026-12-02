@@ -49,7 +49,7 @@ for (const language of ['en', 'fr'] as const) {
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Send from Indezy' : 'Envoyer depuis Indezy' }).click();
     await expect(page.getByText(en ? 'Email sent to Inès Roy' : 'E-mail envoyé à Inès Roy')).toBeVisible();
     await expect(queue.locator('[data-autopilot-send="5"]')).toHaveCount(0);
-    expect(sent).toEqual([expect.objectContaining({ projectId: 42, subject: 'Re: Dispo en janvier ?', body: draft.body, track: false,
+    await expect.poll(() => sent).toEqual([expect.objectContaining({ projectId: 42, subject: 'Re: Dispo en janvier ?', body: draft.body, track: false,
       language: en ? 'EN' : 'FR' })]);
     expect(dismissed).toEqual(['DELETE']);
   });

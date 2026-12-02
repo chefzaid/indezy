@@ -187,7 +187,7 @@ test('saves an ESN activity report template from the client form', async ({ page
   await page.getByRole('button', { name: 'Create' }).click();
 
   await expect(page).toHaveURL(/\/clients\/9$/);
-  expect(created).toEqual(expect.objectContaining({
+  await expect.poll(() => created).toEqual(expect.objectContaining({
     companyName: 'Capgemini', isFinal: false, activityReportTitle: 'Monthly timesheet', activityReportLayout: 'CALENDAR_GRID',
     activityReportLanguage: 'EN', activityReportShowsLocation: false, activityReportFooter: 'Return before the 25th'
   }));

@@ -79,7 +79,7 @@ for (const language of ['en', 'fr']) {
     await page.keyboard.press('Alt+Shift+KeyN');
     await refusal.getByRole('button', { name: language === 'en' ? 'Cancel' : 'Annuler', exact: true }).press('Enter');
     await expect(refusal).not.toBeVisible();
-    expect(changes).toEqual(['OFFER']);
+    await expect.poll(() => changes).toEqual(['OFFER']);
     await expect(page).toHaveURL(/\/projects\/42\?focus=status$/);
   });
 }

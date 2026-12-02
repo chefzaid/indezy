@@ -37,12 +37,12 @@ for (const width of [1280, 390]) {
     await preview.locator('[data-section="CLIENTS"] summary').click();
     await expect(preview).toContainText('left out: City is required');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(calls).toEqual(['preview']);
+    await expect.poll(() => calls).toEqual(['preview']);
 
     await page.locator('[data-import-confirm]').click();
     await expect(preview).toContainText('Imported');
     await expect(preview.locator('[data-section="PROJECTS"]')).toContainText('1 added');
     await expect(page.getByText('Data imported')).toBeVisible();
-    expect(calls).toEqual(['preview', 'import']);
+    await expect.poll(() => calls).toEqual(['preview', 'import']);
   });
 }

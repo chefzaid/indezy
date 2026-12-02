@@ -52,7 +52,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('tab', { name: 'Features' }).click();
     await page.getByRole('switch', { name: 'Offer feed' }).click();
     await expect(page.getByText('Feature turned off', { exact: true })).toBeVisible();
-    expect(calls).toEqual(['disable', 'offers false']);
+    await expect.poll(() => calls).toEqual(['disable', 'offers false']);
     if (width === 1280) {
       await expect(page.locator('mat-sidenav a[href="/offers"]')).toHaveCount(0);
       await expect(page.locator('mat-sidenav a[href="/admin"]')).toBeVisible();

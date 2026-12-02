@@ -24,7 +24,7 @@ test('sets a saved search to email its new offers daily (en)', async ({ page }) 
   await dialog.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByText('The new offers of “Java remote” will be emailed daily')).toBeVisible();
-  expect(updates).toEqual([{ frequency: 'DAILY', hour: 7, language: 'EN' }]);
+  await expect.poll(() => updates).toEqual([{ frequency: 'DAILY', hour: 7, language: 'EN' }]);
   await expect(bell).toHaveAttribute('data-search-emails', 'DAILY');
 });
 

@@ -42,7 +42,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(asked).toEqual(['false']);
+    await expect.poll(() => asked).toEqual(['false']);
     await privacy.locator('[data-privacy-elsewhere="contactRetention"] button').click();
     await expect(page.getByRole('tab', { name: en ? 'Preferences' : 'Préférences' })).toHaveAttribute('aria-selected', 'true');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

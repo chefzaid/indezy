@@ -40,7 +40,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(like).toHaveAttribute('data-reaction', 'BRAVO');
     await expect(like).toContainText('👏');
     await expect(page.locator('[data-post="3"] [data-likes]')).toContainText(en ? 'Reactions: 2' : 'Réactions : 2');
-    expect(asked).toEqual(['PUT BRAVO']);
+    await expect.poll(() => asked).toEqual(['PUT BRAVO']);
 
     // Saving shows at once, before the server answers.
     await page.locator('[data-post="3"] [data-bookmark]').click();

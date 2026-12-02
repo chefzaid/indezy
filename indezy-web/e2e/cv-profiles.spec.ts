@@ -67,7 +67,7 @@ for (const language of ['en', 'fr']) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-cv-profile-save]').click();
     await expect(dialog).toHaveCount(0);
-    expect(created).toEqual([{ name: 'Backend Kafka', language: 'FR', headline: 'Lead Kafka', summary: null, skills: ['Java', 'Kafka'],
+    await expect.poll(() => created).toEqual([{ name: 'Backend Kafka', language: 'FR', headline: 'Lead Kafka', summary: null, skills: ['Java', 'Kafka'],
       missions: [{ id: 42, text: 'Real-time payroll flows.' }], positions: null, style: 'MODERN', accent: '#1A73E8', photo: false,
       availability: 'Dès le 5 janvier', dailyRate: 650 }]);
 

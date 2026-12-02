@@ -49,7 +49,7 @@ for (const language of ['en', 'fr']) {
       await dialog.locator('[data-experience-save]').click();
       await expect(dialog).toBeHidden();
       await expect.poll(() => posted.length).toBe(1);
-      expect(posted).toEqual([{ title: 'Lead Java', employer: 'Alice Conseil', startsOn: '2024-01-01', endsOn: null, description: null,
+      await expect.poll(() => posted).toEqual([{ title: 'Lead Java', employer: 'Alice Conseil', startsOn: '2024-01-01', endsOn: null, description: null,
         stack: null, shownPublicly: false }]);
       await expect(section.locator('[data-experience="2"]')).toContainText(language === 'en' ? 'now' : "aujourd'hui");
     });
