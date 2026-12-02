@@ -12,9 +12,8 @@ import {
 import { ProjectService } from '../../services/project/project.service';
 import { ClientService } from '../../services/client/client.service';
 import { NotificationService } from '../../services/notification/notification.service';
-import { ProjectStatus, ProjectDto } from '../../models/project.models';
+import { DAILY_RATE_MAX, ProjectStatus, ProjectDto } from '../../models/project.models';
 import { ClientDto } from '../../models/client.models';
-import { DAILY_RATE_MAX } from '../../models/project.models';
 
 describe('KanbanQuickAddDialogComponent', () => {
   let component: KanbanQuickAddDialogComponent;

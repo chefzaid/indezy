@@ -222,6 +222,30 @@ describe('AuthService', () => {
       expect(() => service.logout()).not.toThrow();
     });
 
+    it('signed in through Keycloak, ends its session too and comes back to the app', () => {
+      const leave = spyOn(service as unknown as { leaveFor(url: string): void }, 'leaveFor');
+      localStorageSpy.and.callFake((key: string) => key === 'indezy.sign-in' ? 'sso' : null);
+      sessionStorage.removeItem('indezy.keycloak-sso-attempt');
+
+      service.logout(true);
+
+      expect(leave).toHaveBeenCalledOnceWith(
+        `https://keycloak.swirlit.dev/oauth2/sign_out?rd=${encodeURIComponent(`${window.location.origin}/`)}`);
+      expect(sessionStorage.getItem('indezy.keycloak-sso-attempt')).toBe('pending');
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      sessionStorage.removeItem('indezy.keycloak-sso-attempt');
+    });
+
+    it('signed in with a password, only shows the login screen even where Keycloak is', () => {
+      const leave = spyOn(service as unknown as { leaveFor(url: string): void }, 'leaveFor');
+      localStorageSpy.and.callFake((key: string) => key === 'indezy.sign-in' ? 'password' : null);
+
+      service.logout(true);
+
+      expect(leave).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login']);
+    });
+
     it('should update currentUser$ to null on logout', () => {
       // Set a user first
       service['currentUserSubject'].next({
@@ -236,6 +260,20 @@ describe('AuthService', () => {
       service.currentUser$.subscribe(user => {
         expect(user).toBeNull();
       });
+    });
+  });
+
+  describe('startSsoLogin', () => {
+    it('leaves for Keycloak\'s sign-in, to come back to the page asked for', () => {
+      const leave = spyOn(service as unknown as { leaveFor(url: string): void }, 'leaveFor');
+      sessionStorage.removeItem('indezy.keycloak-sso-attempt');
+
+      service.startSsoLogin('https://indezy.swirlit.dev/projects?tab=2');
+
+      expect(leave).toHaveBeenCalledOnceWith(
+        `https://keycloak.swirlit.dev/oauth2/start?rd=${encodeURIComponent('https://indezy.swirlit.dev/projects?tab=2')}`);
+      expect(sessionStorage.getItem('indezy.keycloak-sso-attempt')).toBe('pending');
+      sessionStorage.removeItem('indezy.keycloak-sso-attempt');
     });
   });
 

@@ -86,7 +86,8 @@ export class AuthService {
     localStorage.setItem(this.SIGN_IN_KEY, method);
   }
 
-  logout(): void {
+  /** Signs out; a session opened through Keycloak ends there too where Keycloak signs in (production). */
+  logout(keycloak = environment.production): void {
     this.endSession(this.getToken());
     clearOfflineData().catch(() => undefined);
     localStorage.removeItem(this.TOKEN_KEY);
@@ -95,12 +96,9 @@ export class AuthService {
     const throughSso = localStorage.getItem(this.SIGN_IN_KEY) === 'sso';
     localStorage.removeItem(this.SIGN_IN_KEY);
     // Signed in through Keycloak, the platform's session ends too; with a password, the login screen is enough.
-    if (environment.production && throughSso) {
+    if (keycloak && throughSso) {
       sessionStorage.setItem(this.SSO_ATTEMPT_KEY, 'pending');
-      const returnUrl = `${window.location.origin}/`;
-      window.location.assign(
-        `https://keycloak.swirlit.dev/oauth2/sign_out?rd=${encodeURIComponent(returnUrl)}`
-      );
+      this.leaveFor(`https://keycloak.swirlit.dev/oauth2/sign_out?rd=${encodeURIComponent(`${window.location.origin}/`)}`);
     } else {
       this.router.navigate(['/login']);
     }
@@ -179,8 +177,12 @@ export class AuthService {
 
   startSsoLogin(returnUrl = window.location.href): void {
     sessionStorage.setItem(this.SSO_ATTEMPT_KEY, 'pending');
-    const loginUrl = `${this.SSO_START_URL}?rd=${encodeURIComponent(returnUrl)}`;
-    window.location.assign(loginUrl);
+    this.leaveFor(`${this.SSO_START_URL}?rd=${encodeURIComponent(returnUrl)}`);
+  }
+
+  /** Leaves the app for Keycloak's sign-in or sign-out page. */
+  protected leaveFor(url: string): void {
+    window.location.assign(url);
   }
 
   /** Ends the welcome steps, finished or skipped, so the dashboard no longer leads to them. */
