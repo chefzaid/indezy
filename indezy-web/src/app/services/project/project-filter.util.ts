@@ -1,5 +1,6 @@
 import { ProjectDto } from '../../models';
 import { CommuteInfoDto } from '../../models/commute.models';
+import { fromIsoDate, toIsoDate } from '../../shared/locale/app-locale';
 
 export type RateFilterValue = number | string | null;
 
@@ -72,21 +73,37 @@ export function sortProjects(
   });
 }
 
-/** Derives the lifecycle status of a project from its start date and duration. */
+/**
+ * A mission's last day (yyyy-MM-dd), as the server's `Project.lastDay()` gives it: the day it was ended, else its start
+ * plus its duration less a day (a start on the 31st ending at a shorter month's end), else none.
+ */
+export function missionLastDay(project: Pick<ProjectDto, 'startDate' | 'durationInMonths' | 'endedOn'>): string | undefined {
+  if (project.endedOn) {
+    return toIsoDate(project.endedOn);
+  }
+  const start = fromIsoDate(project.startDate);
+  if (!start || !project.durationInMonths) {
+    return undefined;
+  }
+  const month = new Date(start.getFullYear(), start.getMonth() + project.durationInMonths, 1);
+  const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  return toIsoDate(new Date(month.getFullYear(), month.getMonth(), Math.min(start.getDate(), monthEnd) - 1));
+}
+
+/** Derives the lifecycle status of a project from its start date and its last day. */
 export function getProjectStatus(project: ProjectDto, now: Date = new Date()): ProjectStatus {
   if (!project.startDate) {
     return 'unknown';
   }
-  const startDate = new Date(project.startDate);
-  if (startDate > now) {
+  const today = toIsoDate(now);
+  if (project.startDate.substring(0, 10) > today) {
     return 'upcoming';
   }
-  if (!project.durationInMonths) {
+  const last = missionLastDay(project);
+  if (!last) {
     return 'unknown';
   }
-  const endDate = new Date(startDate);
-  endDate.setMonth(endDate.getMonth() + project.durationInMonths);
-  return endDate > now ? 'inProgress' : 'completed';
+  return last >= today ? 'inProgress' : 'completed';
 }
 
 export function countActiveFilters(filters: ProjectFilterValues): number {
@@ -195,14 +212,9 @@ function matchesDateRange(project: ProjectDto, filters: ProjectFilterValues): bo
   return true;
 }
 
-/** Mission end date derived from its start date and duration, or null when either is unknown. */
+/** The mission's last day ({@link missionLastDay}) as a local date, or null when it is unknown. */
 export function getProjectEndDate(project: ProjectDto): Date | null {
-  if (!project.startDate || !project.durationInMonths) {
-    return null;
-  }
-  const endDate = new Date(project.startDate);
-  endDate.setMonth(endDate.getMonth() + project.durationInMonths);
-  return endDate;
+  return fromIsoDate(missionLastDay(project));
 }
 
 function matchesDuration(project: ProjectDto, filters: ProjectFilterValues): boolean {

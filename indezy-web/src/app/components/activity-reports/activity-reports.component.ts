@@ -12,9 +12,10 @@ import { ProjectDto, ProjectStatus } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
+import { missionLastDay } from '../../services/project/project-filter.util';
 import { LoadingComponent } from '../../shared/components/loading/loading.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
-import { fromIsoDate, toIsoDate } from '../../shared/locale/app-locale';
+import { toIsoDate } from '../../shared/locale/app-locale';
 import { ActivityReportCardComponent } from '../projects/activity-report-card/activity-report-card.component';
 import { MissionEndActionComponent } from '../projects/mission-end-action/mission-end-action.component';
 
@@ -80,12 +81,12 @@ export class ActivityReportsComponent implements OnInit {
 
   /** The day the mission ended, else the last day of its duration (yyyy-MM-dd), if known. */
   lastDay(mission: ProjectDto): string | undefined {
-    return lastDayOf(mission);
+    return missionLastDay(mission);
   }
 
   /** Its planned end has passed but it was not ended: likely over, or renewed without its duration updated. */
   plannedEndPassed(mission: ProjectDto): boolean {
-    const last = lastDayOf(mission);
+    const last = missionLastDay(mission);
     return !mission.endedOn && !!last && last < toIsoDate(new Date())!;
   }
 }
@@ -104,13 +105,3 @@ export function activeMissions(projects: ProjectDto[], today: Date): ProjectDto[
     .sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''));
 }
 
-function lastDayOf(mission: ProjectDto): string | undefined {
-  if (mission.endedOn) {
-    return mission.endedOn;
-  }
-  const start = fromIsoDate(mission.startDate);
-  if (!start || !mission.durationInMonths) {
-    return undefined;
-  }
-  return toIsoDate(new Date(start.getFullYear(), start.getMonth() + mission.durationInMonths, start.getDate() - 1));
-}

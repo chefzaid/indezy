@@ -1,6 +1,6 @@
 import { ProjectDto, ProjectStatus } from '../../models';
 import { CommuteInfoDto } from '../../models/commute.models';
-import { countActiveFilters, filterProjects, getProjectEndDate, getProjectStatus, sortProjects } from './project-filter.util';
+import { countActiveFilters, filterProjects, getProjectEndDate, getProjectStatus, missionLastDay, sortProjects } from './project-filter.util';
 
 const project = (overrides: Partial<ProjectDto>): ProjectDto => ({ role: 'Dev', dailyRate: 600, ...overrides });
 
@@ -40,9 +40,19 @@ describe('project filters', () => {
     expect(result.map(p => p.id)).toEqual([2]);
   });
 
-  it('derives the end date from start date and duration', () => {
-    expect(getProjectEndDate(projects[0])?.getMonth()).toBe(6);
+  it('derives the end date from start date and duration: the mission\'s last day', () => {
+    expect(getProjectEndDate(projects[0])).toEqual(new Date(2026, 5, 30));
     expect(getProjectEndDate(projects[2])).toBeNull();
+  });
+
+  it('gives a mission\'s last day as the server does, at a shorter month\'s end and when ended early', () => {
+    expect(missionLastDay({ startDate: '2026-01-01', durationInMonths: 3 })).toBe('2026-03-31');
+    // From 31 January, a month ends on 27 February (28 less a day), not past it in March.
+    expect(missionLastDay({ startDate: '2026-01-31', durationInMonths: 1 })).toBe('2026-02-27');
+    expect(missionLastDay({ startDate: '2026-08-31', durationInMonths: 6 })).toBe('2027-02-27');
+    expect(missionLastDay({ startDate: '2027-11-30', durationInMonths: 3 })).toBe('2028-02-28');
+    expect(missionLastDay({ startDate: '2026-01-01', durationInMonths: 6, endedOn: '2026-02-15' })).toBe('2026-02-15');
+    expect(missionLastDay({ startDate: '2026-01-01' })).toBeUndefined();
   });
 
   it('counts only filters that are applied', () => {
@@ -90,6 +100,10 @@ describe('project filters', () => {
     expect(getProjectStatus(projects[0], new Date('2027-01-01'))).toBe('completed');
     expect(getProjectStatus(projects[2], now)).toBe('unknown');
     expect(getProjectStatus(project({ startDate: '2026-01-01' }), now)).toBe('unknown');
+    // On its last day it is still in progress; ended from its page, it is completed before its planned end.
+    expect(getProjectStatus(projects[0], new Date(2026, 5, 30, 18))).toBe('inProgress');
+    expect(getProjectStatus(projects[0], new Date(2026, 6, 1, 8))).toBe('completed');
+    expect(getProjectStatus(project({ startDate: '2026-01-01', durationInMonths: 6, endedOn: '2026-03-01' }), now)).toBe('completed');
   });
 
   it('sorts rates numerically and text without case differences in either direction', () => {
