@@ -158,7 +158,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
   }
 
   private loadUserSkills(): void {
-    this.userManagementService.getUserProfile()
+    this.userManagementService.getUserProfile(true)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: profile => this.userSkills = profile.skills ?? [],

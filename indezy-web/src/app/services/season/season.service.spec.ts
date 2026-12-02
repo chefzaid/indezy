@@ -3,6 +3,7 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { ALL_SEASONS, SeasonService } from './season.service';
 import { Season } from '../../models/season.models';
 import { environment } from '../../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
 describe('SeasonService', () => {
   let service: SeasonService;
@@ -23,7 +24,11 @@ describe('SeasonService', () => {
     service.getByFreelanceId(7).subscribe(seasons => expect(seasons).toEqual([autumn, spring]));
     const req = httpMock.expectOne(`${environment.apiUrl}/seasons/by-freelance/7`);
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
     req.flush([autumn, spring]);
+    // Read silently where a failure only leaves the filter without seasons.
+    service.getByFreelanceId(7, true).subscribe();
+    expect(httpMock.expectOne(`${environment.apiUrl}/seasons/by-freelance/7`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
 
   it('creates, updates and deletes seasons', () => {

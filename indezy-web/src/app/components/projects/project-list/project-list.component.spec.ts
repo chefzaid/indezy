@@ -102,7 +102,7 @@ describe('ProjectListComponent', () => {
     const fixture = create();
 
     expect(projectService.getByFreelanceId).toHaveBeenCalledWith(7);
-    expect(seasonService.getByFreelanceId).toHaveBeenCalledWith(7);
+    expect(seasonService.getByFreelanceId).toHaveBeenCalledWith(7, true);
     expect(freelanceService.getById).toHaveBeenCalledWith(7);
     expect(titles(fixture)).toEqual(['Architecte Java', 'Développeur Angular', 'Lead Python']);
     const page = text(fixture);

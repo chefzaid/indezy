@@ -76,4 +76,11 @@ describe('UserManagementService', () => {
     service.getSecuritySettings().subscribe();
     expect(http.expectOne(call => call.url.endsWith('/users/security')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
+
+  it('reads the profile, silently beside a page that does without it', () => {
+    service.getUserProfile().subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/profile')).request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    service.getUserProfile(true).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/profile')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  });
 });

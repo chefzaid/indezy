@@ -35,8 +35,9 @@ export class UserManagementService {
   constructor(private readonly http: HttpClient, private readonly sharedReads: SharedReads) {}
 
   // Profile Management
-  getUserProfile(): Observable<UserProfile> {
-    return this.http.get<UserProfile>(`${this.API_URL}/profile`);
+  /** The profile; {@code silent} for a read beside a page that does without it (a match score left at 0). */
+  getUserProfile(silent = false): Observable<UserProfile> {
+    return this.http.get<UserProfile>(`${this.API_URL}/profile`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   updateUserProfile(profile: Partial<UserProfile>): Observable<UserProfile> {

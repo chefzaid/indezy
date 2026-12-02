@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Season } from '../../models/season.models';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
 /** Selection value for "every opportunity, whatever its season". */
 export const ALL_SEASONS = 'all';
@@ -20,8 +21,9 @@ export class SeasonService {
   constructor(private readonly http: HttpClient) {}
 
   /** Seasons of a workspace, most recent first. */
-  getByFreelanceId(freelanceId: number): Observable<Season[]> {
-    return this.http.get<Season[]>(`${this.API_URL}/by-freelance/${freelanceId}`);
+  /** The workspace's seasons; {@code silent} for a read whose caller handles a failure (a filter left without them). */
+  getByFreelanceId(freelanceId: number, silent = false): Observable<Season[]> {
+    return this.http.get<Season[]>(`${this.API_URL}/by-freelance/${freelanceId}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   create(season: Season): Observable<Season> {

@@ -240,7 +240,7 @@ export class ProjectListComponent implements OnInit {
     if (!this.currentUser?.id) {
       return;
     }
-    this.seasonService.getByFreelanceId(this.currentUser.id)
+    this.seasonService.getByFreelanceId(this.currentUser.id, true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: seasons => this.seasons = seasons,
