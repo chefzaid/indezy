@@ -14,8 +14,9 @@ export class CvProfileService {
   /** Emits once a profile was added elsewhere, e.g. saved from a CV rewrite. */
   readonly changed = new Subject<void>();
 
-  list(): Observable<CvProfile[]> {
-    return this.http.get<CvProfile[]>(this.url);
+  /** The profiles; {@code silent} for a background read whose caller handles a failure. */
+  list(silent = false): Observable<CvProfile[]> {
+    return this.http.get<CvProfile[]>(this.url, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
   }
 
   /** The CV profile closest to a feed offer's skills; null without a profile, or when it cannot be read (the pack suggests none). */

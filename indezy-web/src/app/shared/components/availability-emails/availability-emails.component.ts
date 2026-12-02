@@ -338,7 +338,7 @@ export class AvailabilityEmailsComponent implements OnInit {
         this.changes.markForCheck();
       }
     });
-    this.profiles.list().subscribe({
+    this.profiles.list(true).subscribe({
       next: profiles => {
         this.cvProfiles = profiles.filter(profile => !profile.archived);
         this.loadClosestCvs();

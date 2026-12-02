@@ -14,7 +14,11 @@ describe('CvProfileService', () => {
     const details = { name: 'Backend', language: 'FR' as const, headline: null, summary: null, skills: null, missions: null, positions: null };
 
     service.list().subscribe();
-    expect(http.expectOne(call => call.url.endsWith('/users/cv-profiles')).request.method).toBe('GET');
+    const listed = http.expectOne(call => call.url.endsWith('/users/cv-profiles'));
+    expect(listed.request.method).toBe('GET');
+    expect(listed.request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    service.list(true).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/users/cv-profiles')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     let closest: unknown = 'unset';
     service.closestToOffer(9).subscribe(profile => closest = profile);
     http.expectOne(call => call.url.endsWith('/users/cv-profiles/closest') && call.params.get('offerId') === '9').flush(null, { status: 204, statusText: 'No Content' });
