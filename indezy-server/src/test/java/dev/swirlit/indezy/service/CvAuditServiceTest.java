@@ -60,6 +60,20 @@ class CvAuditServiceTest {
     }
 
     @Test
+    void tellsAnEnglishDossierWrittenInFrenchButNotAShortOrMixedText() {
+        DossierDto dossier = dossier("Dix ans de Java et de Kafka pour les banques et les assureurs.", "Lyon", List.of(
+            mission("Lead Java", LocalDate.of(2025, 1, 1), null, "Migration of 40 services to Kafka for the payroll."),
+            mission("Dev Java", LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31), "Kafka et Java pour 12 équipes."),
+            mission("Dev", LocalDate.of(2023, 1, 1), LocalDate.of(2023, 12, 31), "Le service of the bank and des 3 assureurs with la paie.")));
+
+        CvAuditService.Audit audit = CvAuditService.audit(dossier, DocumentLanguage.EN, List.of(), TODAY, TODAY);
+
+        // Only the summary reads as French: the second mission has too few French words to tell, the third mixes both.
+        assertThat(audit.findings()).filteredOn(finding -> finding.check() == CvAuditService.Check.OTHER_LANGUAGE).singleElement()
+            .satisfies(finding -> assertThat(finding.detail()).isEqualTo("FR"));
+    }
+
+    @Test
     void saysWhenTheDossierRunsLongOrMissesItsSummary() {
         String longText = "Migration de services vers Kafka avec 40 équipes. ".repeat(220);
         CvAuditService.Audit audit = CvAuditService.audit(dossier(null, "Lyon", List.of(mission("Lead", LocalDate.of(2025, 1, 1), null, longText))),

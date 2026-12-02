@@ -103,13 +103,18 @@ class CvShareIntegrationTest extends TwoAccountsIntegrationTest {
             List.of("Java")), Map.class);
         long mission = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 650, "status", "WON",
             "clientId", aliceClientId, "startDate", "2025-03-01", "techStack", "Kafka", "description", "Flux."), Map.class));
+        call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Léa", "lastName", "Dupont", "clientId", aliceClientId), Map.class);
         long profile = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "missions",
-            List.of(Map.of("id", mission, "text", "Flux de paie pour Alice Corp, avec 12 équipes."))), Map.class));
+            List.of(Map.of("id", mission, "text", "Flux de paie pour Alice Corp, avec 12 équipes et Lea Dupont."))), Map.class));
 
         Map<String, Object> audit = call(alice, HttpMethod.GET, "/users/cv-profiles/" + profile + "/audit", null, Map.class).getBody();
-        assertThat((List<Map<String, Object>>) audit.get("findings")).first()
+        List<Map<String, Object>> findings = (List<Map<String, Object>>) audit.get("findings");
+        assertThat(findings).first()
             .satisfies(finding -> assertThat(finding).containsEntry("check", "LEAK").containsEntry("severity", "ERROR")
                 .containsEntry("block", "Lead Kafka").containsEntry("detail", "Alice Corp"));
+        // A contact of the workspace is found by their full name and their last name, accents aside.
+        assertThat(findings).filteredOn(finding -> "LEAK".equals(finding.get("check"))).extracting(finding -> finding.get("detail"))
+            .contains("Léa Dupont", "Dupont");
         // Named, the client is meant to be there.
         assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/users/cv-profiles/" + profile + "/audit?layout=NAMED", null, Map.class)
             .getBody().get("findings")).noneSatisfy(finding -> assertThat(finding).containsEntry("check", "LEAK"));
