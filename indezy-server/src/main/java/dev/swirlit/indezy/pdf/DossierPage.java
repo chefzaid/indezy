@@ -2,6 +2,7 @@ package dev.swirlit.indezy.pdf;
 
 import dev.swirlit.indezy.dto.DossierDto;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.util.Plural;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -356,7 +357,7 @@ final class DossierPage {
             details.add(DossierLabel.level(skill.level(), language));
         }
         if (skill.years() != null) {
-            details.add(DossierLabel.YEARS.format(language, skill.years()));
+            details.add(DossierLabel.YEARS.format(language, Plural.count(language, skill.years(), "an", "ans", "year", "years")));
         }
         return details.isEmpty() ? skill.name() : skill.name() + " (" + String.join(", ", details) + ")";
     }

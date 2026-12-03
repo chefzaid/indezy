@@ -30,7 +30,7 @@ class DossierLabelTest {
             assertThat(label.in(DocumentLanguage.EN)).isNotBlank();
         }
         assertThat(DossierLabel.TITLE.in(DocumentLanguage.EN)).isEqualTo("Skills profile");
-        assertThat(DossierLabel.YEARS.format(DocumentLanguage.FR, 3)).isEqualTo("3 an(s)");
+        assertThat(DossierLabel.YEARS.format(DocumentLanguage.FR, "3 ans")).isEqualTo("3 ans");
         assertThat(DossierLabel.STACK.format(DocumentLanguage.EN, "Java, Kafka")).isEqualTo("Environment: Java, Kafka");
         assertThat(DossierLabel.RATE.format(DocumentLanguage.FR, "650")).isEqualTo("TJM : 650 € HT");
     }
