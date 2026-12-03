@@ -3,8 +3,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, of, throwError } from 'rxjs';
-import { AiCvRewrite, CvProfile, CvVersion, ProfileCv } from '../../../models';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { AiCvRewrite, CvProfile, CvVersion, ProfileCv, ProjectDto } from '../../../models';
+import { AuthService } from '../../../services/auth/auth.service';
+import { ProjectService } from '../../../services/project/project.service';
 import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
@@ -29,7 +31,12 @@ describe('AiCvRewriteDialogComponent', () => {
   let cvProfiles: jasmine.SpyObj<CvProfileService> & { changed: Subject<void> };
   let versions: jasmine.SpyObj<CvVersionService> & { changed: Subject<number> };
 
-  function create(data: CvReviewData | null = null, cv: ProfileCv | null = null): { component: AiCvRewriteDialogComponent; element: () => HTMLElement } {
+  let projects: jasmine.SpyObj<ProjectService>;
+
+  function create(data: CvReviewData | null = null, cv: ProfileCv | null = null,
+                  opportunities: Observable<ProjectDto[]> = of([])): { component: AiCvRewriteDialogComponent; element: () => HTMLElement } {
+    projects = jasmine.createSpyObj('ProjectService', ['getByFreelanceId']);
+    projects.getByFreelanceId.and.returnValue(opportunities);
     ai = jasmine.createSpyObj('AiService', ['rewriteCv', 'rewrittenCv', 'approveCv', 'refineCv', 'cvQuestions']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
@@ -40,7 +47,8 @@ describe('AiCvRewriteDialogComponent', () => {
       providers: [{ provide: AiService, useValue: ai }, { provide: NotificationService, useValue: notifications },
         { provide: MatDialogRef, useValue: dialogRef }, { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: ProfileCvService, useValue: { info: () => of(cv) } }, { provide: CvProfileService, useValue: cvProfiles },
-        { provide: CvVersionService, useValue: versions }]
+        { provide: CvVersionService, useValue: versions }, { provide: ProjectService, useValue: projects },
+        { provide: AuthService, useValue: { getUser: () => ({ id: 1 }) } }]
     });
     const fixture = TestBed.createComponent(AiCvRewriteDialogComponent);
     fixture.detectChanges();
@@ -333,8 +341,41 @@ describe('AiCvRewriteDialogComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('cvVersions.limit');
   });
 
-  it('offers no version outside an opportunity', () => {
+  it('offers no version outside an opportunity while the pipeline has none to keep it with', () => {
     const { element } = create({ tailored: { rewrite: REWRITE, language: 'EN' } });
+    expect(projects.getByFreelanceId).toHaveBeenCalledWith(1, true);
     expect(element().querySelector('[data-ai-cv-save-version]')).toBeNull();
+  });
+
+  it('offers no opportunity to keep it with when the pipeline cannot be read', () => {
+    const { component, element } = create({ tailored: { rewrite: REWRITE, language: 'EN' } }, null, throwError(() => new Error('down')));
+    expect(component.opportunities).toEqual([]);
+    expect(element().querySelector('[data-ai-cv-save-version]')).toBeNull();
+  });
+
+  it('keeps a dossier tailored outside an opportunity with the one picked from the pipeline, never an archived one', () => {
+    const { component, element } = create({ tailored: { rewrite: REWRITE, language: 'FR' } }, null,
+      of([{ id: 7, role: 'Lead Kafka', clientName: 'Acme' }, { id: 8, role: 'Old one', archivedAt: '2026-01-01T00:00:00' }] as ProjectDto[]));
+    expect(component.opportunities.map(opportunity => opportunity.id)).toEqual([7]);
+    const save = element().querySelector('[data-ai-cv-keep-with] [data-ai-cv-save-version]') as HTMLButtonElement;
+    expect(save.disabled).toBeTrue();
+    component.saveVersion();
+    expect(versions.create).not.toHaveBeenCalled();
+
+    const changed = jasmine.createSpy('changed');
+    versions.changed.subscribe(changed);
+    versions.create.and.returnValue(of({ id: 1 } as CvVersion));
+    component.keptWith = 7;
+    component.versionLabel = 'Pasted';
+    expect((element().querySelector('[data-ai-cv-keep-with] [data-ai-cv-save-version]') as HTMLButtonElement).disabled).toBeFalse();
+    component.saveVersion();
+    expect(versions.create).toHaveBeenCalledWith(7, jasmine.objectContaining({ headline: 'Lead Java / Kafka' }), 'FR', 'Pasted');
+    expect(notifications.success).toHaveBeenCalledWith('cvVersions.savedWith');
+    expect(changed).toHaveBeenCalledWith(7);
+  });
+
+  it('reads no opportunities for the review tied to one', () => {
+    create({ tailored: { rewrite: REWRITE, language: 'EN' }, projectId: 42 });
+    expect(projects.getByFreelanceId).not.toHaveBeenCalled();
   });
 });

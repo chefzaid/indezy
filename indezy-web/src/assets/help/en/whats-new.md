@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### A tailored posting kept with its opportunity
+
+A dossier tailored to a pasted job posting from the Profile page can now be kept as a version of an opportunity of your pipeline: pick it under **Keep with the opportunity** in the review, then **Keep as a version**. See [Documents](/help/documents).
+
 ### CV versions kept in step
 
 A CV version kept with an opportunity now keeps each mission's text with that mission, even after you win a newer one, and says **To review** with what changed in your profile since it was kept (a mission's dates, a skill removed, a mission added); **Mark as reviewed** once you have looked it over. See [The pipeline](/help/pipeline).

@@ -118,7 +118,7 @@ Pour répondre à une annonce reçue par e-mail ou trouvée sur un site que le f
 3. Choisissez la langue (et, avec un fichier CV conservé, s'il faut reprendre ses détails), puis cliquez sur **Adapter à cette annonce**.
 4. Vérifiez le dossier (voir plus bas), puis téléchargez-le nominatif ou anonymisé.
 
-L'IA réécrit votre résumé, l'ordre de vos compétences et les descriptions de vos missions pour l'annonce, à partir des seuls faits de votre profil. Rien n'est conservé. Pour une offre du flux, utilisez **Dossier adapté (IA)** sur sa page (voir [Offres](/help/offers)).
+L'IA réécrit votre résumé, l'ordre de vos compétences et les descriptions de vos missions pour l'annonce, à partir des seuls faits de votre profil. Rien n'est conservé, sauf si vous choisissez, sous **Garder avec l'opportunité**, l'opportunité de votre pipeline à laquelle l'annonce correspond et cliquez sur **Garder comme version** : la formulation rejoint alors ses **Versions du CV envoyées** (voir [Le pipeline](/help/pipeline)). Pour une offre du flux, utilisez **Dossier adapté (IA)** sur sa page (voir [Offres](/help/offers)).
 
 ## Réécrire votre CV avec l'IA
 

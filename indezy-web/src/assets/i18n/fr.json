@@ -6226,7 +6226,9 @@
       "ITEM_CHANGED": "{{label}} : modifié ({{fields}})",
       "ITEM_REMOVED": "{{label}} ne figure plus dans votre profil : son texte est retiré",
       "ITEM_ADDED": "{{label}} a été ajouté depuis, affiché avec sa propre description"
-    }
+    },
+    "keepWith": "Garder avec l'opportunité",
+    "savedWith": "Gardée avec l'opportunité comme version datée : elle est listée sur sa page"
   },
   "cvHistory": {
     "open": "Historique",

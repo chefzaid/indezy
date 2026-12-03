@@ -118,7 +118,7 @@ To answer a posting you received by email or found on a site the feed does not c
 3. Choose the language (and, with a kept CV file, whether to bring in its details), then click **Tailor to this posting**.
 4. Review the dossier (see below), then download it named or anonymized.
 
-The AI rewrites your summary, the order of your skills and your missions' descriptions for the posting, from your profile's facts only. Nothing is kept. For an offer of the feed, use **Tailored dossier (AI)** on its page (see [Offers](/help/offers)).
+The AI rewrites your summary, the order of your skills and your missions' descriptions for the posting, from your profile's facts only. Nothing is kept unless you pick, under **Keep with the opportunity**, the opportunity of your pipeline the posting is for and click **Keep as a version**: the wording then joins its **CV versions sent** (see [The pipeline](/help/pipeline)). For an offer of the feed, use **Tailored dossier (AI)** on its page (see [Offers](/help/offers)).
 
 ## Rewrite your CV with AI
 
