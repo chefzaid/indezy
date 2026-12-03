@@ -140,9 +140,9 @@ computes the rate medians, and creates a workspace with a profile and offers it 
 the feed's common searches and side requests alone, then sends them 20 at a time over HTTP, 400 searches in all,
 writes the timings to `indezy-server/target/load-test/report.md`, and fails when a request is not answered, when a search
 alone takes 300 ms or more (its median), or when the 95th percentile of the searches under load reaches one second
-(the target set on 2026-11-20 for real use, to revisit with real traffic). The last full run, on 2026-12-02 (PostgreSQL 16, four
-cores): every search alone under 300 ms (Best match 220 ms), the 95th percentile under the one-second target (813 ms), the slowest
-search about 1.2 s; on 2026-11-29, 764 ms and 1.0 s; on 2026-11-25 the 95th percentile was 927 to 1,036 ms over three runs.
+(the target set on 2026-11-20 for real use, to revisit with real traffic). The last full run, on 2026-12-03 with Spring Boot 4.2 (PostgreSQL 16, four
+cores): every search alone under 300 ms (Best match 171 ms), the 95th percentile under the one-second target (680 ms), the slowest
+search 785 ms; on 2026-12-02 with 4.1.3, 813 ms and 1.2 s; on 2026-11-29, 764 ms and 1.0 s; on 2026-11-25 the 95th percentile was 927 to 1,036 ms over three runs.
 
 The test carries the JUnit tag `load`, which `mvn test` and `mvn verify` leave out. It needs a disposable PostgreSQL;
 the offers are kept there for the next run, so only the first run collects them (about three minutes on two cores).

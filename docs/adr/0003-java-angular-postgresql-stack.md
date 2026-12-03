@@ -10,7 +10,7 @@ Indezy needs a stack that supports authenticated CRUD workflows, relational data
 The current repository already uses:
 
 - Java 25
-- Spring Boot 4.1.x
+- Spring Boot 4.2.x
 - Spring Security
 - JPA/Hibernate
 - MapStruct
@@ -22,7 +22,7 @@ The current repository already uses:
 
 ## Decision
 
-Continue with Java 25, Spring Boot 4.1, Angular 22, and PostgreSQL as the primary application stack.
+Continue with Java 25, Spring Boot 4.2, Angular 22, and PostgreSQL as the primary application stack.
 
 Use H2 only for isolated automated tests; local application development and production target PostgreSQL.
 

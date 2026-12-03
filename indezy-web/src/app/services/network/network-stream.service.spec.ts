@@ -53,6 +53,17 @@ describe('NetworkStreamService', () => {
     expect(service.connected).toBeFalse();
   });
 
+  it('reads the fields with the space Spring writes after their colon', async () => {
+    spyOn(window, 'fetch').and.returnValues(
+      Promise.resolve(streamed(['event: ready\ndata: {}\n\n', 'event: message\ndata: {"type":"message","conversationId":7}\n\n'])),
+      new Promise<Response>(() => undefined));
+    const events: NetworkEvent[] = [];
+    service.events.subscribe(event => events.push(event));
+    service.start();
+    await settle();
+    expect(events).toEqual([{ type: 'message', conversationId: 7 }]);
+  });
+
   it('waits longer after each failure, and opens no more once refused or signed out', async () => {
     jasmine.clock().install();
     try {
