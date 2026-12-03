@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Input, afterNextRender, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { NetworkNoticesService } from '../../../services/network/network-notices.service';
 import { NetworkBackComponent } from '../back/network-back.component';
 import { NetworkSearchComponent } from '../search/network-search.component';
+import { keepScrollRoom } from '../../../shared/utils/scroll-room';
 
 /**
  * The network's sections, at the top of each of its pages: its search, then a row of tabs (Home, Messages, Members,
@@ -29,21 +30,7 @@ export class NetworkNavComponent {
   @Input() back = false;
 
   constructor() {
-    const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
-    const destroyRef = inject(DestroyRef);
-    // Held at the top as the page scrolls: what the keyboard reaches scrolls into view below it, never under it (WCAG
-    // 2.4.11), the page keeping room for the row's own height, which changes with the screen's width.
-    afterNextRender(() => {
-      const page = host.closest<HTMLElement>('.app-main-content');
-      if (!page || typeof ResizeObserver === 'undefined') {
-        return;
-      }
-      const observer = new ResizeObserver(() => page.style.scrollPaddingTop = `${host.offsetHeight + 8}px`);
-      observer.observe(host);
-      destroyRef.onDestroy(() => {
-        observer.disconnect();
-        page.style.scrollPaddingTop = '';
-      });
-    });
+    // Held at the top as the page scrolls: what the keyboard reaches scrolls into view below it, never under it.
+    keepScrollRoom('top');
   }
 }
