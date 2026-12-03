@@ -524,6 +524,8 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         ResponseEntity<String> page = exchange("/public/emails/object/" + token, HttpMethod.GET, HttpEntity.EMPTY, String.class);
         assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(page.getBody()).contains("<form method=\"post\"", "Ne plus recevoir");
+        // In French, its English half marked as such for a screen reader.
+        assertThat(page.getBody()).contains("<html lang=\"fr\">", "<p lang=\"en\">Stop receiving emails from", "<span lang=\"en\">Confirm</span>");
         assertThat(call(alice, HttpMethod.GET, "/contacts/" + tom, null, Map.class).getBody().get("doNotContact")).isNotEqualTo(true);
         assertThat(exchange("/public/emails/object/" + token, HttpMethod.POST, HttpEntity.EMPTY, String.class).getBody())
             .contains("Vous ne serez plus contacté");
