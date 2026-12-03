@@ -39,6 +39,6 @@ public class ReplyForwardComposer {
         String text = answer.text() == null ? "" : answer.text().length() > TEXT_MAX ? answer.text().substring(0, TEXT_MAX) + "…" : answer.text();
         String html = "<p style=\"color:" + MUTED + "\">" + escape(note) + "</p><div style=\"white-space:pre-line\">" + escape(text) + "</div>";
         String plain = note + "\n\n" + text;
-        return new Email(answer.to(), subject, html, plain, Map.of(), answer.key(), answer.contactName(), answer.contactAddress(), List.of());
+        return new Email(answer.to(), subject, EmailHtml.document(html, answer.language()), plain, Map.of(), answer.key(), answer.contactName(), answer.contactAddress(), List.of());
     }
 }

@@ -73,7 +73,7 @@ public class BookingEmailComposer {
             .append(escape(why)).append("<br><a href=\"").append(escape(settings)).append("\" style=\"color:").append(MUTED).append("\">")
             .append(escape(change)).append("</a></p>");
         text.append("--\n").append(why).append('\n').append(change).append(": ").append(settings).append('\n');
-        return new Email(recipient, subject, SavedSearchEmailComposer.page(html), text.toString(), Map.of(),
+        return new Email(recipient, subject, EmailHtml.document(SavedSearchEmailComposer.page(html), language), text.toString(), Map.of(),
             "booking-notice/" + booking.getId());
     }
 }

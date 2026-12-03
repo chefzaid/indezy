@@ -25,6 +25,6 @@ public class SupportAnswerEmailComposer {
             "Votre demande « " + subject + " » a une réponse. Lisez-la dans l'application :";
         String action = english ? "Read the answer" : "Lire la réponse";
         String html = "<p>" + escape(line) + "</p><p><a href=\"" + escape(link) + "\">" + escape(action) + "</a></p>";
-        return new Email(to, title, html, line + "\n" + link + "\n", Map.of(), key);
+        return new Email(to, title, EmailHtml.document(html, language), line + "\n" + link + "\n", Map.of(), key);
     }
 }

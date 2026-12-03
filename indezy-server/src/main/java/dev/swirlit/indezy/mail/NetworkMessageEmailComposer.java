@@ -76,6 +76,6 @@ public class NetworkMessageEmailComposer {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("List-Unsubscribe", "<" + properties.appUrl() + "/api/public/network-messages/unsubscribe/" + unread.token() + ">");
         headers.put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
-        return new Email(unread.recipient(), subject, SavedSearchEmailComposer.page(html), text.toString(), headers, unread.key());
+        return new Email(unread.recipient(), subject, EmailHtml.document(SavedSearchEmailComposer.page(html), unread.language()), text.toString(), headers, unread.key());
     }
 }

@@ -201,7 +201,7 @@ public class WeeklyDigestComposer {
         headers.put("List-Unsubscribe", "<" + properties.appUrl() + "/api/public/weekly-digest/unsubscribe/" + digest.token() + ">");
         headers.put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
         return new Email(digest.recipient(), WeeklyDigestLabel.SUBJECT.format(language, digest.week().format(day)),
-            SavedSearchEmailComposer.page(html), text.toString(), headers, "weekly-digest/" + digest.userId() + "/" + digest.week());
+            EmailHtml.document(SavedSearchEmailComposer.page(html), language), text.toString(), headers, "weekly-digest/" + digest.userId() + "/" + digest.week());
     }
 
     /** The member network's sections: the posts of the members followed, the missions matching the card, the week's activity. */

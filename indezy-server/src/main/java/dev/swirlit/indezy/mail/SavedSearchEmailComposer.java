@@ -79,7 +79,7 @@ public class SavedSearchEmailComposer {
             .append(escape(allLabel)).append("</a></p>");
         text.append(allLabel).append(": ").append(all).append("\n\n");
         footer(html, text, name, language, digest.token());
-        return new Email(digest.recipient(), subject, page(html), text.toString(), unsubscribeHeaders(digest.token()),
+        return new Email(digest.recipient(), subject, EmailHtml.document(page(html), language), text.toString(), unsubscribeHeaders(digest.token()),
             "saved-search/" + digest.searchId() + "/" + digest.cutoff().getEpochSecond());
     }
 
@@ -93,7 +93,8 @@ public class SavedSearchEmailComposer {
             .append("<p>").append(escape(body)).append("</p><p style=\"margin:24px 0\"><a href=\"").append(escape(searches))
             .append("\" style=\"color:").append(ACCENT).append("\">").append(escape(action)).append("</a></p>");
         String text = heading + "\n\n" + body + "\n\n" + action + ": " + searches + "\n";
-        return new Email(recipient, SavedSearchEmailLabel.STOPPED_SUBJECT.format(language, searchName), page(html), text, Map.of(),
+        return new Email(recipient, SavedSearchEmailLabel.STOPPED_SUBJECT.format(language, searchName),
+            EmailHtml.document(page(html), language), text, Map.of(),
             "saved-search/" + searchId + "/stopped/" + at.getEpochSecond());
     }
 
