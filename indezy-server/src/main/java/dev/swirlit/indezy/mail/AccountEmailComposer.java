@@ -70,6 +70,7 @@ public class AccountEmailComposer {
             "padding:10px 16px;border-radius:6px;background:" + ACCENT + ";color:#ffffff;text-decoration:none\">" + escape(texts.action()) + "</a></p>" +
             "<p style=\"color:" + MUTED + "\">" + escape(texts.ignore()) + "</p>";
         String text = hello + "\n\n" + texts.lead() + "\n" + link + "\n\n" + texts.ignore();
-        return new Email(to, texts.subject(), html, text, Map.of(), key, null, null, List.of());
+        return new Email(to, texts.subject(), EmailHtml.document(html, english ? DocumentLanguage.EN : DocumentLanguage.FR), text, Map.of(), key, null,
+            null, List.of());
     }
 }

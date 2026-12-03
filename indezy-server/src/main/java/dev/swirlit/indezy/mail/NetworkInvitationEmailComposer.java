@@ -40,7 +40,7 @@ public class NetworkInvitationEmailComposer {
             escape(page) + "\">" + escape(action) + "</a></p><p style=\"color:#6B7280;font-size:12px\">" + escape(never) + "</p>";
         String text = hello + "\n\n" + invite + "\n\n" + free + "\n\n" + action + (english ? ": " : " : ") + page + "\n\n" + never + "\n";
         String unsubscribe = properties.appUrl() + "/api/public/network-invitations/" + token + "/decline";
-        return new Email(to, subject, html, text, Map.of("List-Unsubscribe", "<" + unsubscribe + ">", "List-Unsubscribe-Post",
+        return new Email(to, subject, EmailHtml.document(html, language), text, Map.of("List-Unsubscribe", "<" + unsubscribe + ">", "List-Unsubscribe-Post",
             "List-Unsubscribe=One-Click"), key);
     }
 }

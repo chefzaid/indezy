@@ -47,6 +47,6 @@ public class TestimonialRequestEmailComposer {
         String html = "<p>" + escape(hello) + "</p><p>" + escape(ask) + "</p><p><a href=\"" + escape(link) + "\">" + escape(action) +
             "</a></p><p>" + escape(how) + "</p><p>" + escape(ignore) + "</p>";
         String text = hello + "\n\n" + ask + "\n\n" + action + " : " + link + "\n\n" + how + "\n\n" + ignore + "\n";
-        return new Email(to, subject, html, text, Map.of(), key);
+        return new Email(to, subject, EmailHtml.document(html, language), text, Map.of(), key);
     }
 }

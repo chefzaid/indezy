@@ -60,7 +60,7 @@ public class ContactEmailComposer {
             html.append("<img src=\"").append(escape(pixel(token))).append("\" width=\"1\" height=\"1\" alt=\"\" style=\"display:block;border:0\">");
         }
         String text = body.strip() + "\n\n--\n" + notice + (objection == null ? "" : " " + objection) + "\n";
-        return new Email(to, subject.strip(), html.toString(), text, Map.of(), key, sender.name(), sender.replyTo(), List.of());
+        return new Email(to, subject.strip(), EmailHtml.document(html.toString(), language), text, Map.of(), key, sender.name(), sender.replyTo(), List.of());
     }
 
     /** How to object to prospecting emails, the link following it. */
@@ -78,7 +78,7 @@ public class ContactEmailComposer {
         for (String paragraph : body.strip().split("\\R\\s*\\R")) {
             html.append("<p>").append(escape(paragraph.strip()).replaceAll("\\R", "<br>")).append("</p>");
         }
-        return new Email(to, (english ? "Copy: " : "Copie : ") + subject.strip(), html.toString(), intro + "\n\n" + body.strip() + "\n", Map.of(),
+        return new Email(to, (english ? "Copy: " : "Copie : ") + subject.strip(), EmailHtml.document(html.toString(), language), intro + "\n\n" + body.strip() + "\n", Map.of(),
             key, null, null, List.of());
     }
 

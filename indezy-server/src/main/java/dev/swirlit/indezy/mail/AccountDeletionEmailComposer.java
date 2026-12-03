@@ -39,6 +39,6 @@ public class AccountDeletionEmailComposer {
         String html = "<p>" + escape(hello) + "</p><p>" + escape(held) + "</p><p>" + escape(purge) + "</p><p>" + escape(restore) +
             "</p><p><a href=\"" + escape(link) + "\">" + escape(link) + "</a></p>";
         String text = hello + "\n\n" + held + "\n\n" + purge + "\n\n" + restore + "\n" + link + "\n";
-        return new Email(to, subject, html, text, Map.of(), key);
+        return new Email(to, subject, EmailHtml.document(html, language), text, Map.of(), key);
     }
 }

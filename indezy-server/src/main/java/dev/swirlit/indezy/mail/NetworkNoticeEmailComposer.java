@@ -80,7 +80,7 @@ public class NetworkNoticeEmailComposer {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("List-Unsubscribe", "<" + properties.appUrl() + "/api/public/network-notifications/unsubscribe/" + notices.token() + ">");
         headers.put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
-        return new Email(notices.recipient(), subject, SavedSearchEmailComposer.page(html), text.toString(), headers, notices.key());
+        return new Email(notices.recipient(), subject, EmailHtml.document(SavedSearchEmailComposer.page(html), notices.language()), text.toString(), headers, notices.key());
     }
 
     private static String english(NetworkNotificationType type) {
