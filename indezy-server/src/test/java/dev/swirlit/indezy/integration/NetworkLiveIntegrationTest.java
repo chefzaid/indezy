@@ -83,12 +83,18 @@ class NetworkLiveIntegrationTest extends TwoAccountsIntegrationTest {
         while (true) {
             String line = lines.poll(5, TimeUnit.SECONDS);
             assertThat(line).as("event " + event).isNotNull();
-            if (line.equals("event:" + event)) {
+            if (line.startsWith("event:") && field(line, "event:").equals(event)) {
                 named = true;
             } else if (named && line.startsWith("data:")) {
-                return line.substring("data:".length());
+                return field(line, "data:");
             }
         }
+    }
+
+    /** A line's value as a browser reads it: one space after the field's colon is left out (Spring writes "data: {}"). */
+    private static String field(String line, String name) {
+        String value = line.substring(name.length());
+        return value.startsWith(" ") ? value.substring(1) : value;
     }
 
     @Test
