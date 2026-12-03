@@ -33,6 +33,7 @@ public final class YearlyReviewPdfRenderer {
             }
             PDDocumentInformation information = document.getDocumentInformation();
             information.setTitle(page.title());
+            PdfLanguage.declare(document, language);
             information.setAuthor(review.name());
             information.setCreator("Indezy");
             ByteArrayOutputStream output = new ByteArrayOutputStream();

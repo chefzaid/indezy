@@ -116,6 +116,7 @@ public final class InvoicePdfRenderer {
                 FacturXPdf.apply(document, page.title(), seller.getName() == null ? "" : seller.getName(),
                     FacturXml.of(invoice, seller, buyer), ZonedDateTime.now(PARIS));
             }
+            PdfLanguage.declare(document, invoice.getLanguage());
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             document.save(output);
             return output.toByteArray();

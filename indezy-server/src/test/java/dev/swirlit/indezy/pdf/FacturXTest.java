@@ -50,6 +50,9 @@ class FacturXTest {
 
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertThat(document.getVersion()).isEqualTo(1.7f);
+            // Read in its language, its title shown rather than the file's name.
+            assertThat(document.getDocumentCatalog().getLanguage()).isEqualTo("fr");
+            assertThat(document.getDocumentCatalog().getViewerPreferences().displayDocTitle()).isTrue();
             assertThat(document.getDocumentCatalog().getOutputIntents()).singleElement()
                 .satisfies(intent -> assertThat(intent.getOutputConditionIdentifier()).isEqualTo("sRGB IEC61966-2.1"));
             String xmp = new String(document.getDocumentCatalog().getMetadata().toByteArray(), StandardCharsets.UTF_8);
@@ -173,6 +176,7 @@ class FacturXTest {
         try (PDDocument document = Loader.loadPDF(renderer.render(draft, seller(false), buyer()))) {
             assertThat(document.getDocumentCatalog().getNames()).isNull();
             assertThat(document.getDocumentCatalog().getMetadata()).isNull();
+            assertThat(document.getDocumentCatalog().getLanguage()).isEqualTo("fr");
         }
     }
 
