@@ -16,7 +16,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Alice shares a CV profile through a link an ESN opens without an account; she sees it opened, then revokes it. */
+/** Alice shares a CV profile or a CV version through a link an ESN opens without an account; she sees it opened, then revokes it. */
 class CvShareIntegrationTest extends TwoAccountsIntegrationTest {
 
     private static String text(byte[] pdf) throws IOException {
@@ -127,5 +127,60 @@ class CvShareIntegrationTest extends TwoAccountsIntegrationTest {
             .getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(call(bob, HttpMethod.GET, "/users/cv-profiles/" + profile + "/audit", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sharesACvVersionKeptWithAnOpportunityThroughALink() throws IOException {
+        call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "skills",
+            List.of("Java", "Kafka")), Map.class);
+        call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 650, "status", "WON", "clientId", aliceClientId,
+            "startDate", "2025-03-01", "techStack", "Kafka", "description", "Flux."), Map.class);
+        long opportunity = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Data engineer", "dailyRate", 700, "status", "CONTACT",
+            "clientId", aliceClientId), Map.class));
+        long version = idOf(call(alice, HttpMethod.POST, "/projects/" + opportunity + "/cv-versions", Map.of("label", "ESN Alpha", "language", "EN",
+            "wording", Map.of("headline", "Streaming lead", "skills", List.of("Kafka", "Java"),
+                "missions", List.of(Map.of("number", 1, "description", "Real-time streams for Alice Corp.")))), Map.class));
+
+        // Anonymized, the version's own wording still names the client: refused, and said where.
+        ResponseEntity<Map> refused = call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("versionId", version, "recipient", "ESN Alpha",
+            "layout", "ANONYMOUS"), Map.class);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) refused.getBody().get("message")).contains("still names Alice Corp");
+        // A profile and a version at once, or neither: refused.
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("versionId", version, "profileId", version, "recipient", "ESN"),
+            String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("recipient", "ESN"), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        // Another workspace's version is not found.
+        assertThat(call(bob, HttpMethod.POST, "/users/cv-shares", Map.of("versionId", version, "recipient", "Me"), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+
+        Map<String, Object> created = call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("versionId", version, "recipient", "ESN Alpha"),
+            Map.class).getBody();
+        String token = (String) created.get("token");
+        assertThat((Map<String, Object>) created.get("share")).containsEntry("versionId", (int) version)
+            .containsEntry("projectId", (int) opportunity).containsEntry("profileName", "ESN Alpha").containsEntry("profileId", null);
+
+        // Opened without an account: the version's wording, in its language, drawn from the profile's facts.
+        assertThat(exchange("/public/cv-shares", HttpMethod.GET, linked(token), Map.class).getBody()).containsEntry("name", "Alice Martin")
+            .containsEntry("headline", "Streaming lead").containsEntry("language", "EN");
+        assertThat(text(exchange("/public/cv-shares/dossier", HttpMethod.GET, linked(token), byte[].class).getBody()))
+            .contains("Streaming lead", "Real-time streams for Alice Corp.");
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).singleElement()
+            .satisfies(share -> assertThat(share).containsEntry("profileName", "ESN Alpha").containsEntry("openCount", 1)
+                .containsEntry("downloadCount", 1));
+
+        // The version deleted takes its links with it; so does the opportunity, with its versions.
+        call(alice, HttpMethod.DELETE, "/projects/" + opportunity + "/cv-versions/" + version, null, String.class);
+        assertThat(exchange("/public/cv-shares", HttpMethod.GET, linked(token), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).isEmpty();
+        long again = idOf(call(alice, HttpMethod.POST, "/projects/" + opportunity + "/cv-versions", Map.of("wording", Map.of("headline", "Lead",
+            "skills", List.of("Kafka"), "missions", List.of())), Map.class));
+        String other = (String) call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("versionId", again, "recipient", "ESN Beta"), Map.class)
+            .getBody().get("token");
+        call(alice, HttpMethod.DELETE, "/projects/" + opportunity, null, String.class);
+        assertThat(exchange("/public/cv-shares", HttpMethod.GET, linked(other), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).isEmpty();
     }
 }

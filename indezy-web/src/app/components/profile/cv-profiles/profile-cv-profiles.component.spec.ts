@@ -163,7 +163,7 @@ describe('ProfileCvProfilesComponent', () => {
   it('opens the share dialog for a profile', () => {
     const { component } = create();
     component.share(BACKEND);
-    expect(dialog.open).toHaveBeenCalledWith(CvShareDialogComponent, jasmine.objectContaining({ data: { profile: BACKEND } }));
+    expect(dialog.open).toHaveBeenCalledWith(CvShareDialogComponent, jasmine.objectContaining({ data: { name: BACKEND.name, cv: { profileId: BACKEND.id } } }));
   });
 
   it('opens the check of a profile', () => {

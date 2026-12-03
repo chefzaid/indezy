@@ -7,6 +7,7 @@ import { CvVersionService } from '../../../services/cv-profile/cv-version.servic
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CvVersionsComponent } from './cv-versions.component';
+import { CvShareDialogComponent } from '../../profile/cv-profiles/cv-share-dialog.component';
 
 const VERSION: CvVersion = { id: 3, projectId: 42, label: 'Sent to ESN Alpha', language: 'FR', createdAt: '2026-11-28T10:00:00',
   wording: { headline: 'Lead Kafka', summary: null, skills: [], missions: [], positions: [] } };
@@ -113,5 +114,15 @@ describe('CvVersionsComponent', () => {
     component.versions = [VERSION];
     component.compare(VERSION);
     expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('shares a version through a link of its own, named by its label, else its headline, else as a tailored dossier', () => {
+    const { component } = create();
+    component.share(VERSION);
+    expect(dialog.open).toHaveBeenCalledWith(CvShareDialogComponent, jasmine.objectContaining({ data: { name: 'Sent to ESN Alpha', cv: { versionId: 3 } } }));
+    component.share({ ...VERSION, label: null });
+    expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual({ name: 'Lead Kafka', cv: { versionId: 3 } });
+    component.share({ ...VERSION, label: null, wording: { ...VERSION.wording, headline: null } });
+    expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual({ name: 'cvVersions.untitled', cv: { versionId: 3 } });
   });
 });

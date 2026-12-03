@@ -3,11 +3,11 @@ import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { CreatedCvShare, CvShare, PublicCvShare } from '../../models';
+import { CreatedCvShare, CvShare, CvShareTarget, PublicCvShare } from '../../models';
 
 export const CV_TOKEN_HEADER = 'X-Cv-Token';
 
-/** The links CV profiles are shared through, and what such a link shows without an account. */
+/** The links CV profiles and CV versions are shared through, and what such a link shows without an account. */
 @Injectable({ providedIn: 'root' })
 export class CvShareService {
   private readonly http = inject(HttpClient);
@@ -17,8 +17,8 @@ export class CvShareService {
     return this.http.get<CvShare[]>(`${this.url}/users/cv-shares`);
   }
 
-  create(profileId: number, recipient: string, layout: 'NAMED' | 'ANONYMOUS', days: number): Observable<CreatedCvShare> {
-    return this.http.post<CreatedCvShare>(`${this.url}/users/cv-shares`, { profileId, recipient, layout, days });
+  create(cv: CvShareTarget, recipient: string, layout: 'NAMED' | 'ANONYMOUS', days: number): Observable<CreatedCvShare> {
+    return this.http.post<CreatedCvShare>(`${this.url}/users/cv-shares`, { ...cv, recipient, layout, days });
   }
 
   revoke(id: number): Observable<CvShare> {

@@ -15,7 +15,7 @@ import { aiErrorKey } from '../../../services/ai/ai.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { CvProfileDialogComponent } from './cv-profile-dialog.component';
-import { CvShareDialogComponent } from './cv-share-dialog.component';
+import { CvShareData, CvShareDialogComponent } from './cv-share-dialog.component';
 import { CvAuditDialogComponent } from './cv-audit-dialog.component';
 import { CvHistoryDialogComponent } from './cv-history-dialog.component';
 
@@ -181,7 +181,8 @@ export class ProfileCvProfilesComponent implements OnInit {
 
   /** Shares the profile through a link of its own, or revokes one of its links. */
   share(profile: CvProfile): void {
-    this.dialog.open(CvShareDialogComponent, { data: { profile }, width: '600px', maxWidth: '95vw' });
+    const data: CvShareData = { name: profile.name, cv: { profileId: profile.id } };
+    this.dialog.open(CvShareDialogComponent, { data, width: '600px', maxWidth: '95vw' });
   }
 
   duplicate(profile: CvProfile): void {

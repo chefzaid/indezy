@@ -84,7 +84,7 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", "2026-10-01", "channel", "EMAIL",
                 "direction", "INCOMING", "summary", "Point", "projectId", project), Map.class);
             // A CV version of the mission each time (30 at most per opportunity), each with what changed since, for their list.
-            idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/cv-versions", Map.of("wording", Map.of("headline", "Lead " + index,
+            long version = idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/cv-versions", Map.of("wording", Map.of("headline", "Lead " + index,
                 "skills", List.of("Kafka"), "missions", List.of(Map.of("number", 1, "description", "Texte " + index)))), Map.class));
             // A note and an exchange with a different contact on the mission each time, for the lists of one opportunity's notes and exchanges.
             idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/notes", Map.of("content", "Point " + index), Map.class));
@@ -103,10 +103,10 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
                 long profile = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Profil " + index, "headline", "Lead Java"), Map.class));
                 firstProfile = firstProfile == 0 ? profile : firstProfile;
             }
-            // 20 links at most are open at once.
+            // 20 links at most are open at once: one in two shares a CV version, named by its label.
             if (index < 20) {
-                assertThat(call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("profileId", firstProfile, "recipient", "ESN " + index, "days", 7),
-                    Map.class).getStatusCode().is2xxSuccessful()).isTrue();
+                assertThat(call(alice, HttpMethod.POST, "/users/cv-shares", Map.of(index % 2 == 0 ? "profileId" : "versionId",
+                    index % 2 == 0 ? firstProfile : version, "recipient", "ESN " + index, "days", 7), Map.class).getStatusCode().is2xxSuccessful()).isTrue();
             }
             idOf(call(alice, HttpMethod.POST, "/users/educations", Map.of("school", "École " + index, "degree", "Master"), Map.class));
             idOf(call(alice, HttpMethod.POST, "/email-templates", Map.of("name", "Relance " + index, "subject", "Point", "body", "Bonjour"), Map.class));

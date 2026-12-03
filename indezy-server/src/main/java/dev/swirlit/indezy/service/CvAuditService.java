@@ -90,6 +90,13 @@ public class CvAuditService {
         return audit(dossier, language, sensitive, freelances.findAvailabilityDate(freelanceId).orElse(null), LocalDate.now(clock.withZone(PARIS)));
     }
 
+    /** What an anonymized dossier, as drawn, still names of what it must not (a CV version's, before it is shared). */
+    @Transactional(readOnly = true)
+    public List<String> leaks(Long userId, Long freelanceId, DossierDto anonymized) {
+        return audit(anonymized, DocumentLanguage.FR, sensitive(userId, freelanceId), null, LocalDate.now(clock.withZone(PARIS))).findings().stream()
+            .filter(finding -> finding.check() == Check.LEAK).map(Finding::detail).toList();
+    }
+
     /** What an anonymized dossier must not name: the workspace's clients and contacts, the employers, the freelancer's name and contact. */
     private List<String> sensitive(Long userId, Long freelanceId) {
         DossierDto named = dossiers.dossier(userId, freelanceId, DossierLayout.NAMED);

@@ -109,7 +109,7 @@ class WorkspaceLimitsTest {
         CvProfileDtos.Profile profile = mock(CvProfileDtos.Profile.class);
         when(profile.id()).thenReturn(5L);
         when(profiles.list(WORKSPACE)).thenReturn(List.of(profile));
-        CvShareService service = spy(new CvShareService(shares, profiles, mock(CvAuditService.class), Clock.systemUTC(), null));
+        CvShareService service = spy(new CvShareService(shares, profiles, mock(CvAuditService.class), null, Clock.systemUTC(), null));
         CvShareDtos.Share open = mock(CvShareDtos.Share.class);
         when(open.active()).thenReturn(true);
         CvShareDtos.Share closed = mock(CvShareDtos.Share.class);
@@ -117,7 +117,7 @@ class WorkspaceLimitsTest {
         listed.add(closed);
         doReturn(listed).when(service).list(WORKSPACE);
 
-        assertThatThrownBy(() -> service.create(4L, WORKSPACE, new CvShareDtos.ShareRequest(5L, "Alten", null, 7)))
+        assertThatThrownBy(() -> service.create(4L, WORKSPACE, new CvShareDtos.ShareRequest(5L, "Alten", null, 7, null)))
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("20 links");
         verify(shares, never()).save(any());
     }
@@ -145,7 +145,7 @@ class WorkspaceLimitsTest {
     void keepsThirtyCvVersionsAnOpportunity() {
         CvVersionRepository versions = mock(CvVersionRepository.class);
         when(versions.countByProjectId(3L)).thenReturn((long) CvVersionService.VERSIONS_MAX);
-        CvVersionService service = new CvVersionService(versions, null, null, null, null);
+        CvVersionService service = new CvVersionService(versions, null, null, null, null, null);
         assertThatThrownBy(() -> service.create(1L, WORKSPACE, 3L, new CvVersionService.VersionRequest(null, DocumentLanguage.FR, null)))
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("30 CV versions");
         verify(versions, never()).save(any());

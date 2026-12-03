@@ -327,7 +327,14 @@ logs. Whoever opens it, without an account, sees whose CV (initials only when an
 (`GET /api/public/cv-shares`), and downloads it as a PDF or a Word document (`GET /api/public/cv-shares/dossier`), drawn
 from the profile as it is then. Each opening and download is counted on the link, listed in the profile's **Share by
 link** dialog (`GET /api/users/cv-shares`), and **Revoke** (`PUT /api/users/cv-shares/{id}/revoke`), once confirmed, closes it for good;
-an unknown, expired or revoked link answers 404. Deleting a profile deletes its links.
+an unknown, expired or revoked link answers 404. Deleting a profile deletes its links. A CV version kept with an
+opportunity (see **CV versions** below) is shared the same way from its menu on the opportunity's page (`versionId` in
+place of `profileId`, one of the two; the anonymized one refused when its own wording still names a client or a
+contact): the link draws the version's wording, in its language, over the profile's facts as they are then, and is
+listed under the version's label (`versionId` and `projectId` on each link). Deleting the version, or the opportunity
+with its versions, deletes their links. The links' `profile_id` became optional for this: `NullableColumns` drops
+`NOT NULL` at startup, on PostgreSQL, from a column the entities now map as optional (Hibernate's `ddl-auto: update`
+never relaxes one; never on a primary key, never the other way).
 
 **Check this CV** (`GET /api/users/cv-profiles/{id}/audit?layout=ANONYMOUS|NAMED`, no AI) checks the profile's dossier as
 drawn, the most serious finding first: for an anonymized one, any workspace client, contact (full name or last name),

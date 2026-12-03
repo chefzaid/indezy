@@ -13,7 +13,8 @@ import lombok.Setter;
 import java.time.Instant;
 
 /**
- * A CV profile shared through a link of its own for a few days (see docs/features.md#cv-profiles): viewed and
+ * A CV profile, or a CV version kept with an opportunity, shared through a link of its own for a few days (see
+ * docs/features.md#cv-profiles): viewed and
  * downloaded without an account, as a PDF or a Word document, named or anonymized as chosen. Only the SHA-256 of the
  * link's token is kept; the freelancer can revoke the link, and each opening and download is counted.
  */
@@ -21,7 +22,8 @@ import java.time.Instant;
 @Table(name = "cv_shares", indexes = {
     @Index(name = "idx_cv_shares_freelance", columnList = "freelance_id"),
     @Index(name = "idx_cv_shares_user", columnList = "user_id"),
-    @Index(name = "idx_cv_shares_profile", columnList = "profile_id")
+    @Index(name = "idx_cv_shares_profile", columnList = "profile_id"),
+    @Index(name = "idx_cv_shares_version", columnList = "version_id")
 })
 @Getter
 @Setter
@@ -34,8 +36,13 @@ public class CvShare extends BaseEntity {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "profile_id", nullable = false)
+    /** The CV profile shared, or none when the link shares a CV version. */
+    @Column(name = "profile_id")
     private Long profileId;
+
+    /** The CV version shared (see {@link CvVersion}), or none when the link shares a CV profile. */
+    @Column(name = "version_id")
+    private Long versionId;
 
     /** Who the link is for, as the freelancer names them (an ESN, a recruiter). */
     @Column(name = "recipient", nullable = false, length = 120)

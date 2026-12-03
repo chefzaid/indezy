@@ -10,23 +10,29 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { CvProfile, CvShare } from '../../../models';
+import { CvShare, CvShareTarget } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
 
 
+/** What the dialog shares, and the name it is shown under. */
+export interface CvShareData {
+  name: string;
+  cv: CvShareTarget;
+}
+
 /**
- * Shares a CV profile through a link of its own (see docs/features.md#cv-profiles): for whom, named or anonymized, for
- * how many days; the link is shown once, to copy. Lists the profile's links with their openings, to revoke one.
+ * Shares a CV profile, or a CV version kept with an opportunity, through a link of its own (see docs/features.md#cv-profiles): for whom, named or anonymized, for
+ * how many days; the link is shown once, to copy. Lists its links with their openings, to revoke one.
  */
 @Component({
   selector: 'app-cv-share-dialog',
   imports: [DatePipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatSelectModule, TranslateModule],
   template: `
-    <h2 mat-dialog-title>{{ 'cvShares.title' | translate:{ name: profile.name } }}</h2>
+    <h2 mat-dialog-title>{{ 'cvShares.title' | translate:{ name: data.name } }}</h2>
     <mat-dialog-content>
       <p class="hint">{{ 'cvShares.hint' | translate }}</p>
       @if (link) {
@@ -117,7 +123,7 @@ export class CvShareDialogComponent {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly copier = inject(CopyService);
   private readonly changes = inject(ChangeDetectorRef);
-  readonly profile = inject<{ profile: CvProfile }>(MAT_DIALOG_DATA).profile;
+  readonly data = inject<CvShareData>(MAT_DIALOG_DATA);
 
   readonly dayChoices = [3, 7, 14, 30];
   recipient = '';
@@ -137,7 +143,8 @@ export class CvShareDialogComponent {
   private load(): void {
     this.service.list().subscribe({
       next: shares => {
-        this.shares = shares.filter(share => share.profileId === this.profile.id);
+        const cv = this.data.cv;
+        this.shares = shares.filter(share => 'profileId' in cv ? share.profileId === cv.profileId : share.versionId === cv.versionId);
         this.changes.markForCheck();
       },
       error: () => this.notifications.error('cvShares.loadError')
@@ -150,7 +157,7 @@ export class CvShareDialogComponent {
       return;
     }
     this.sharing = true;
-    this.service.create(this.profile.id, recipient, this.layout, this.days).subscribe({
+    this.service.create(this.data.cv, recipient, this.layout, this.days).subscribe({
       next: created => {
         this.sharing = false;
         this.link = { recipient: created.share.recipient, url: `${globalThis.location.origin}/shared-cv#${created.token}` };

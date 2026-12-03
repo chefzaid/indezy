@@ -145,10 +145,13 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         projectService.delete(1L);
 
         // Then
-        InOrder order = inOrder(projectNoteRepository, projectAttachmentRepository, activityReportRepository, jobOfferStateRepository,
-            projectRepository);
+        InOrder order = inOrder(projectNoteRepository, projectAttachmentRepository, cvShareRepository, cvVersionRepository, activityReportRepository,
+            jobOfferStateRepository, projectRepository);
         order.verify(projectNoteRepository).deleteByProjectId(1L);
         order.verify(projectAttachmentRepository).deleteByProjectId(1L);
+        // The links sharing its CV versions first, then the versions.
+        order.verify(cvShareRepository).deleteByVersionsOfProject(1L);
+        order.verify(cvVersionRepository).deleteByProjectId(1L);
         order.verify(activityReportRepository).deleteByProjectId(1L);
         order.verify(jobOfferStateRepository).clearImportedProject(1L);
         order.verify(projectRepository).deleteById(1L);

@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Une version du CV partagée par lien
+
+Une version du CV gardée avec une opportunité a désormais **Partager par lien** dans son menu, comme les profils de CV : l'ESN ou le recruteur ouvre exactement cette version et la télécharge en PDF ou en Word sans compte, chaque ouverture comptée, jusqu'à ce que le lien expire ou que vous le révoquiez. Voir [Le pipeline](/help/pipeline).
+
 ### Une annonce adaptée gardée avec son opportunité
 
 Un dossier adapté à une annonce collée depuis la page Profil peut désormais être gardé comme version d'une opportunité de votre pipeline : choisissez-la sous **Garder avec l'opportunité** dans la relecture, puis **Garder comme version**. Voir [Documents](/help/documents).

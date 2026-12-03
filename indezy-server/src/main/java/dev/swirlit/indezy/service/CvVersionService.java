@@ -3,12 +3,14 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.ai.CvRewriteAiService;
 import dev.swirlit.indezy.dto.CareerDtos;
 import dev.swirlit.indezy.dto.CvProfileDtos;
+import dev.swirlit.indezy.dto.DossierDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.CvVersion;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierFormat;
 import dev.swirlit.indezy.model.enums.DossierLayout;
+import dev.swirlit.indezy.repository.CvShareRepository;
 import dev.swirlit.indezy.repository.CvVersionRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -41,6 +43,7 @@ public class CvVersionService {
     private final CvRewriteAiService rewrites;
     private final CvProfileService profiles;
     private final CareerService career;
+    private final CvShareRepository shares;
 
     /** A version to keep: its label (none for the date only), its language, the wording kept in the review. */
     public record VersionRequest(@Size(max = CvVersion.LABEL_MAX) String label, DocumentLanguage language,
@@ -114,7 +117,29 @@ public class CvVersionService {
     /** The version's dossier, named or anonymized, as a PDF or a Word document, drawn from the profile's facts now. */
     @Transactional(readOnly = true)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long projectId, Long id, DossierLayout layout, DossierFormat format) {
-        Version version = dto(owned(projectId, id), anchors(freelanceId), null);
+        return render(userId, freelanceId, dto(owned(projectId, id), anchors(freelanceId), null), layout, format);
+    }
+
+    /** A version of the workspace, whichever opportunity it was kept with (a link sharing it names only the version). */
+    @Transactional(readOnly = true)
+    public Version find(Long freelanceId, Long id) {
+        return dto(versions.findById(id).filter(version -> version.getFreelanceId().equals(freelanceId))
+            .orElseThrow(() -> new ResourceNotFoundException("CV version not found")), anchors(freelanceId), null);
+    }
+
+    /** The version's dossier as it reads, named or anonymized, from the profile's facts now. */
+    @Transactional(readOnly = true)
+    public DossierDto shapedDossier(Long userId, Long freelanceId, Long id, DossierLayout layout) {
+        return CvRewriteAiService.applied(dossiers.dossier(userId, freelanceId, layout), find(freelanceId, id).wording());
+    }
+
+    /** A version of the workspace's dossier, as {@link #file} draws it. */
+    @Transactional(readOnly = true)
+    public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long id, DossierLayout layout, DossierFormat format) {
+        return render(userId, freelanceId, find(freelanceId, id), layout, format);
+    }
+
+    private ActivityReportService.PdfFile render(Long userId, Long freelanceId, Version version, DossierLayout layout, DossierFormat format) {
         return dossiers.render(CvRewriteAiService.applied(dossiers.dossier(userId, freelanceId, layout), version.wording()), version.language(),
             format);
     }
@@ -127,7 +152,10 @@ public class CvVersionService {
 
     @Transactional
     public void delete(Long projectId, Long id) {
-        versions.delete(owned(projectId, id));
+        CvVersion version = owned(projectId, id);
+        // Its links go with it: they would only answer "invalid or expired".
+        shares.deleteByVersionId(version.getId());
+        versions.delete(version);
     }
 
     private CvVersion owned(Long projectId, Long id) {

@@ -7,7 +7,7 @@ import { of, throwError } from 'rxjs';
 import { CvProfile, CvShare } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { CvShareDialogComponent } from './cv-share-dialog.component';
+import { CvShareData, CvShareDialogComponent } from './cv-share-dialog.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 const PROFILE = { id: 3, name: 'Backend' } as CvProfile;
@@ -20,9 +20,9 @@ describe('CvShareDialogComponent', () => {
   let clipboard: jasmine.SpyObj<Clipboard>;
   let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
 
-  function create(): { component: CvShareDialogComponent; element: HTMLElement; detect: () => void } {
+  function create(data: CvShareData = { name: PROFILE.name, cv: { profileId: PROFILE.id } }): { component: CvShareDialogComponent; element: HTMLElement; detect: () => void } {
     service = jasmine.createSpyObj('CvShareService', ['list', 'create', 'revoke']);
-    service.list.and.returnValue(of([SHARE, { ...SHARE, id: 6, profileId: 4 }]));
+    service.list.and.returnValue(of([SHARE, { ...SHARE, id: 6, profileId: 4 }, { ...SHARE, id: 8, profileId: null, versionId: 9, projectId: 42 }]));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
     clipboard.copy.and.returnValue(true);
@@ -31,7 +31,7 @@ describe('CvShareDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [CvShareDialogComponent, TranslateModule.forRoot()],
       providers: [{ provide: CvShareService, useValue: service }, { provide: NotificationService, useValue: notifications },
-        { provide: Clipboard, useValue: clipboard }, { provide: MAT_DIALOG_DATA, useValue: { profile: PROFILE } },
+        { provide: Clipboard, useValue: clipboard }, { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: ConfirmDialogService, useValue: confirmDialog }]
     });
     const fixture = TestBed.createComponent(CvShareDialogComponent);
@@ -45,6 +45,17 @@ describe('CvShareDialogComponent', () => {
     expect(element.querySelector('[data-cv-share="5"]')?.textContent).toContain('ESN Alpha');
   });
 
+  it('shares a CV version kept with an opportunity, listing only its own links', () => {
+    const { component, element } = create({ name: 'ESN Alpha', cv: { versionId: 9 } });
+    expect(element.querySelector('h2')?.textContent).toContain('cvShares.title');
+    expect(component.shares.map(share => share.id)).toEqual([8]);
+    service.create.and.returnValue(of({ share: { ...SHARE, id: 7, profileId: null, versionId: 9, projectId: 42 }, token: 'version-token' }));
+    component.recipient = 'Recruiter';
+    component.share();
+    expect(service.create).toHaveBeenCalledWith({ versionId: 9 }, 'Recruiter', 'NAMED', 7);
+    expect(component.link?.url).toBe(`${location.origin}/shared-cv#version-token`);
+  });
+
   it('makes a link for the recipient chosen and shows it once, to copy', () => {
     const { component, element, detect } = create();
     service.create.and.returnValue(of({ share: SHARE, token: 'secret-token' }));
@@ -52,7 +63,7 @@ describe('CvShareDialogComponent', () => {
     component.layout = 'ANONYMOUS';
     component.days = 14;
     component.share();
-    expect(service.create).toHaveBeenCalledWith(3, 'ESN Alpha', 'ANONYMOUS', 14);
+    expect(service.create).toHaveBeenCalledWith({ profileId: 3 }, 'ESN Alpha', 'ANONYMOUS', 14);
     expect(component.link).toEqual({ recipient: 'ESN Alpha', url: `${location.origin}/shared-cv#secret-token` });
     detect();
     expect((element.querySelector('[data-cv-share-url]') as HTMLInputElement).value).toContain('#secret-token');

@@ -68,6 +68,7 @@ public class ProjectService {
     private final ProjectReferralRepository projectReferralRepository;
     private final JobOfferStateRepository jobOfferStateRepository;
     private final dev.swirlit.indezy.repository.CvVersionRepository cvVersionRepository;
+    private final dev.swirlit.indezy.repository.CvShareRepository cvShareRepository;
     private final ProjectMapper projectMapper;
     private final SeasonService seasonService;
 
@@ -310,6 +311,7 @@ public class ProjectService {
         projectNoteRepository.deleteByProjectId(id);
         projectChatMessageRepository.deleteByProjectId(id);
         projectAttachmentRepository.deleteByProjectId(id);
+        cvShareRepository.deleteByVersionsOfProject(id);
         cvVersionRepository.deleteByProjectId(id);
         activityReportRepository.deleteByProjectId(id);
         purchaseOrderRepository.deleteByProjectId(id);
