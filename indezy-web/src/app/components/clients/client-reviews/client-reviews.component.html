@@ -12,7 +12,7 @@
             <div><dt>{{ 'clients.reviews.ratings.processRating' | translate }}</dt><dd>{{ average('processAverage') | number:'1.1-1' }} / 5</dd></div>
             <div><dt>{{ 'clients.reviews.ratings.rateRating' | translate }}</dt><dd>{{ average('rateAverage') | number:'1.1-1' }} / 5</dd></div>
           </dl>
-          <p class="hint">{{ 'clients.reviews.count' | translate: { count: company.count } }}</p>
+          <p class="hint">{{ countKey('clients.reviews.count', company.count) | translate: { count: company.count } }}</p>
           <ul class="list">
             @for (review of company.reviews; track review.id) {
               <li [attr.data-review]="review.id">

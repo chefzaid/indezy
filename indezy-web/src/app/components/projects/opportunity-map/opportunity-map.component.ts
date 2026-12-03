@@ -13,6 +13,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { CommuteService } from '../../../services/commute/commute.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * OpenStreetMap's standard tiles, used under its tile usage policy: no key, its attribution shown. ngsw-bypass keeps
@@ -40,6 +41,9 @@ const FRANCE: L.LatLngTuple = [46.6, 2.4];
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class OpportunityMapComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly commute = inject(CommuteService);
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);

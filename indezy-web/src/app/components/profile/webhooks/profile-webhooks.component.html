@@ -31,7 +31,7 @@
             · {{ 'profile.webhooks.lastDelivery' | translate:{ date: (webhook.lastDeliveryAt | date:'medium'), status: webhook.lastStatus || '—' } }}
           }
           @if (webhook.consecutiveFailures > 0) {
-            · <span class="failures">{{ 'profile.webhooks.failures' | translate:{ count: webhook.consecutiveFailures } }}</span>
+            · <span class="failures">{{ countKey('profile.webhooks.failures', webhook.consecutiveFailures) | translate:{ count: webhook.consecutiveFailures } }}</span>
           }
         </p>
         <p class="events">

@@ -28,7 +28,7 @@ describe('PaymentDelayComponent', () => {
 
   it('says how the client pays, late or on time', () => {
     const late = show(3).querySelector('[data-payment-delay]')!;
-    expect(late.textContent).toContain('Pays in 52 days on average, 12 days late (4 paid invoice(s))');
+    expect(late.textContent).toContain('Pays in 52 days on average, 12 days late (paid invoices: 4)');
     expect(late.classList).toContain('late');
     expect(show(5).querySelector('[data-payment-delay]')!.textContent).toContain('on time');
   });

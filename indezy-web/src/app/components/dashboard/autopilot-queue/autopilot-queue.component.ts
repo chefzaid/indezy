@@ -11,6 +11,7 @@ import { ContactService } from '../../../services/contact/contact.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
 import { CopyService } from '../../../shared/services/copy.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** How many prepared offers the dashboard lists. */
 export const PREPARED_SHOWN = 5;
@@ -26,7 +27,7 @@ export const PREPARED_SHOWN = 5;
     @if (queue && (triaged.length || drafts.length || packs.length)) {
       <section class="autopilot" data-autopilot-queue aria-labelledby="autopilot-title">
         <h3 id="autopilot-title"><mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ 'dashboard.autopilot.title' | translate }}</h3>
-        <p data-autopilot-summary>{{ (queue.on ? 'dashboard.autopilot.summary' : 'dashboard.autopilot.summaryDrafts') |
+        <p data-autopilot-summary>{{ (queue.on ? 'dashboard.autopilot.summary' : countKey('dashboard.autopilot.summaryDrafts', drafts.length)) |
           translate:{ count: triaged.length, fit: fit, drafts: drafts.length, packs: packs.length } }}</p>
         <ul>
           @for (offer of shown; track offer.offerId) {
@@ -196,6 +197,9 @@ export const PREPARED_SHOWN = 5;
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class AutopilotQueueComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly ai = inject(AiService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly copier = inject(CopyService);

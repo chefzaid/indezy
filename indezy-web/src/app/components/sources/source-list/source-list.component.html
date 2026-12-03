@@ -1,7 +1,7 @@
 <div class="source-list-container">
   <app-page-header icon="source" [title]="'sources.title' | translate" [subtitle]="'sources.subtitle' | translate">
     @if (!isLoading) {
-      <span class="results-count" role="status">{{ 'sources.resultsCount' | translate:{ count: filteredSources.length } }}</span>
+      <span class="results-count" role="status">{{ countKey('sources.resultsCount', filteredSources.length) | translate:{ count: filteredSources.length } }}</span>
     }
     <button mat-flat-button color="primary" (click)="onCreate()">
       <mat-icon>add</mat-icon>

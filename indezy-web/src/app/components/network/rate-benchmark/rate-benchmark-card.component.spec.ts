@@ -47,7 +47,7 @@ describe('RateBenchmarkCardComponent', () => {
     fixture.detectChanges();
     expect(benchmark.figure).toHaveBeenCalledWith('Java', 'SENIOR', 'REMOTE');
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('[data-benchmark-too-few]')?.textContent).toContain('2 freelancer(s) for these choices');
+    expect(element.querySelector('[data-benchmark-too-few]')?.textContent).toContain('2 freelancers for these choices');
     expect(element.querySelector('[data-benchmark-share]')).toBeNull();
     fixture.componentInstance.choose({ skill: 'React' });
     expect(benchmark.figure).toHaveBeenCalledWith('React', 'SENIOR', 'REMOTE');

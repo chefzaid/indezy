@@ -44,7 +44,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 
     await expect.poll(() => renames).toEqual([{ from: 'Kafka', to: 'Apache Kafka' }]);
     await expect(dialog).toBeHidden();
-    await expect(page.getByText(en ? 'Tag renamed on 3 project(s)' : 'Tag renommé sur 3 projet(s)')).toBeVisible();
+    await expect(page.getByText(en ? 'Tag renamed on 3 projects' : 'Tag renommé sur 3 projets')).toBeVisible();
     await expect(page.locator('.skill-tags mat-chip')).toHaveText(['Java', 'Apache Kafka']);
   });
 }

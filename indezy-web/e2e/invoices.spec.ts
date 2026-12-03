@@ -201,7 +201,7 @@ for (const width of [1280, 390]) {
     const dialog = page.getByRole('dialog');
     await dialog.locator('[data-bank-file]').setInputFiles({ name: 'releve.csv', mimeType: 'text/csv',
       buffer: Buffer.from('Date;Libellé;Montant\n20/11/2026;VIR SEPA FACT F2026 0001;1 234,56\n') });
-    await expect(dialog.locator('[data-bank-summary]')).toHaveText('2 crédit(s) lu(s), 1 rapproché(s) d\'une facture.');
+    await expect(dialog.locator('[data-bank-summary]')).toHaveText('Crédits lus : 2, rapprochés d\'une facture : 1.');
     await expect.poll(() => statement).toContain('VIR SEPA FACT F2026 0001');
     await expect(dialog.locator('[data-bank-credit="0"]')).toContainText('Son numéro est dans le libellé');
     await expect(dialog.locator('[data-bank-credit="1"]')).toContainText('Aucune facture trouvée');

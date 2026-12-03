@@ -13,6 +13,7 @@ import { GlobalSearchService } from '../../services/search/global-search.service
 import { AiService } from '../../services/ai/ai.service';
 import { AiSearchHit } from '../../models/ai.models';
 import { TextPart, highlight } from '../../shared/utils/highlight';
+import { countKey } from '../../shared/utils/count-key';
 
 export const MIN_QUERY = 2;
 type Kind = keyof GlobalSearchResult;
@@ -47,6 +48,9 @@ const KINDS: { kind: Kind; icon: string; link: (hit: SearchHit) => (string | num
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class GlobalSearchDialogComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly searchService = inject(GlobalSearchService);
   private readonly ai = inject(AiService);
   private readonly router = inject(Router);

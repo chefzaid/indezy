@@ -14,6 +14,7 @@ import { Education, PublicProfile } from '../../models';
 import { PublicProfileService } from '../../services/public-profile/public-profile.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
+import { countKey } from '../../shared/utils/count-key';
 
 /** A freelancer's public profile, opened from its link without an account. */
 @Component({
@@ -25,6 +26,9 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class PublicProfileComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly route = inject(ActivatedRoute);
   private readonly profiles = inject(PublicProfileService);
   private readonly title = inject(Title);

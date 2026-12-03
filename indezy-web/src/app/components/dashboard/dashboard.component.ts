@@ -27,6 +27,7 @@ import { Season } from '../../models/season.models';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../shared/charts/chart-theme';
+import { countKey } from '../../shared/utils/count-key';
 
 Chart.register(...registerables);
 
@@ -56,6 +57,9 @@ type ViewMode = 'overview' | 'kanban';
     styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /** Remembers whether the user last looked at the overview or the pipeline board. */
   static readonly VIEW_MODE_KEY = 'indezy-dashboard-view';
   currentUser: User | null = null;

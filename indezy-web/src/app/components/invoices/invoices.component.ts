@@ -161,7 +161,7 @@ export class InvoicesComponent implements OnInit {
         if (paid?.length) {
           const byId = new Map(paid.map(invoice => [invoice.id, invoice]));
           this.invoices = this.invoices.map(item => byId.get(item.id) ?? item);
-          this.notifications.success('invoices.bank.done', 4000, { count: paid.length });
+          this.notifications.success(countKey('invoices.bank.done', paid.length), 4000, { count: paid.length });
         }
       });
   }

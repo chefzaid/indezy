@@ -28,7 +28,7 @@ describe('CompanyScorecardComponent', () => {
 
   it('sums up the opportunities with the company, each figure once backed', () => {
     const element = show(3);
-    expect(element.querySelector('[data-scorecard-opportunities]')!.textContent).toContain('4 opportunities, 1 won, 2 open');
+    expect(element.querySelector('[data-scorecard-opportunities]')!.textContent).toContain('Opportunities: 4, won: 1, open: 2');
     expect(element.querySelector('[data-scorecard-offer-rate]')!.textContent).toContain('67 % of those past the interviews');
     expect(element.querySelector('[data-scorecard-process]')!.textContent).toContain('15 days to the outcome (median of 2)');
     expect(element.querySelector('[data-scorecard-margin]')!.textContent).toContain("20 to 29 % of the client's rate (2 missions)");

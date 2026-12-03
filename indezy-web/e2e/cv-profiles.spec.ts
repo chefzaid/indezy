@@ -99,7 +99,7 @@ for (const language of ['en', 'fr']) {
     });
     await page.reload();
     const review = card.locator('[data-cv-profile-review="7"]');
-    await expect(review).toContainText(language === 'en' ? 'Lead Kafka: its dates changed' : 'Lead Kafka : dates modifié(s)');
+    await expect(review).toContainText(language === 'en' ? 'Lead Kafka: its dates changed' : 'Lead Kafka : modifié (dates)');
     const reviewAudit = await new AxeBuilder({ page }).include('[data-cv-profiles]').withTags(WCAG).analyze();
     expect(reviewAudit.violations.map(violation => violation.id)).toEqual([]);
     await review.locator('[data-cv-profile-reviewed="7"]').click();

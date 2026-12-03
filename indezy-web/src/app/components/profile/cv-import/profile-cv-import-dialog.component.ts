@@ -494,7 +494,8 @@ export class ProfileCvImportDialogComponent {
     this.saving = true;
     forkJoin(additions).subscribe({
       next: () => {
-        this.notifications.success(keeping && additions.length === 1 ? 'profile.cvImport.cvKept' : 'profile.cvImport.recordsAdded', undefined,
+        this.notifications.success(keeping && additions.length === 1 ? 'profile.cvImport.cvKept' :
+          countKey('profile.cvImport.recordsAdded', additions.length - (keeping ? 1 : 0)), undefined,
           { count: additions.length - (keeping ? 1 : 0) });
         this.career.changed.next();
         this.cvs.changed.next();

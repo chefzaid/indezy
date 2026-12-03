@@ -48,6 +48,7 @@ import { saveBlob } from '../../../shared/utils/download-file';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { CopyService } from '../../../shared/services/copy.service';
 import { missionLastDay } from '../../../services/project/project-filter.util';
+import { countKey } from '../../../shared/utils/count-key';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
   ONSITE: 'business',
@@ -167,7 +168,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       link: this.link
     };
     return { subject: this.translate.instant('activityReports.link.emailSubject', params),
-      body: this.translate.instant('activityReports.link.emailBody', params) };
+      body: this.translate.instant(countKey('activityReports.link.emailBody', this.liveTotals.worked), params) };
   }
 
   get mailtoHref(): string {

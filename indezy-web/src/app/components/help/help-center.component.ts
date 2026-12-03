@@ -15,6 +15,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { HELP_ARTICLES, HELP_SECTIONS, HelpArticle, HelpSection } from './help-articles';
 import { HelpHit, HelpSearchService } from './help-search.service';
+import { countKey } from '../../shared/utils/count-key';
 
 /**
  * The help center (`/help`, open without an account): how Indezy works, area by area, each article with screenshots; a
@@ -29,6 +30,9 @@ import { HelpHit, HelpSearchService } from './help-search.service';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class HelpCenterComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly searcher = inject(HelpSearchService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);

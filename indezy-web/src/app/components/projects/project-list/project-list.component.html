@@ -220,7 +220,7 @@
 
   <!-- Projects Grid -->
   <!-- Told as the filters narrow the list, none matching included (the count below is shown only with results). -->
-  <span class="cdk-visually-hidden" role="status">@if (!isLoading) {{{ 'projects.resultsCount' | translate:{ count: filteredProjects.length } }}}</span>
+  <span class="cdk-visually-hidden" role="status">@if (!isLoading) {{{ countKey('projects.resultsCount', filteredProjects.length) | translate:{ count: filteredProjects.length } }}}</span>
   @if (!isLoading && filteredProjects.length > 0) {
     @if (selection.size > 0) {
       <app-project-selection-bar [projectIds]="selection.ids" (done)="loadProjects(true)" (clear)="selection.clear()">
@@ -230,7 +230,7 @@
       <mat-checkbox class="select-page" [checked]="selection.hasAll(pagedProjectIds)" [indeterminate]="selection.hasSome(pagedProjectIds)"
         (change)="selection.toggleAll(pagedProjectIds)" [aria-label]="'common.selection.selectAll' | translate">
       </mat-checkbox>
-      {{ 'projects.resultsCount' | translate:{ count: filteredProjects.length } }}
+      {{ countKey('projects.resultsCount', filteredProjects.length) | translate:{ count: filteredProjects.length } }}
     </div>
     <div class="projects-grid">
       @for (project of pagedProjects; track project.id) {

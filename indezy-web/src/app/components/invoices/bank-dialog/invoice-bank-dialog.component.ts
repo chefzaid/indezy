@@ -10,6 +10,7 @@ import { concatMap, from, tap, toArray } from 'rxjs';
 
 import { BankMatch, Invoice } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** A statement this large at most is read (the server takes 2 MB). */
 export const STATEMENT_MAX_BYTES = 2_000_000;
@@ -62,7 +63,7 @@ export const STATEMENT_MAX_BYTES = 2_000_000;
     <mat-dialog-actions align="end">
       <button mat-button type="button" [mat-dialog-close]="updated">{{ 'common.close' | translate }}</button>
       <button mat-flat-button color="primary" type="button" [disabled]="!kept.size || saving" (click)="markPaid()" data-bank-mark-paid>
-        {{ 'invoices.bank.markPaid' | translate:{ count: kept.size } }}
+        {{ countKey('invoices.bank.markPaid', kept.size) | translate:{ count: kept.size } }}
       </button>
     </mat-dialog-actions>
   `,
@@ -81,6 +82,9 @@ export const STATEMENT_MAX_BYTES = 2_000_000;
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class InvoiceBankDialogComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly invoices = inject(InvoiceService);
   private readonly dialog = inject(MatDialogRef<InvoiceBankDialogComponent, Invoice[]>);
   private readonly changes = inject(ChangeDetectorRef);

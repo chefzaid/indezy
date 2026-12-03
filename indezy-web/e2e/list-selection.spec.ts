@@ -43,7 +43,7 @@ for (const language of ['en', 'fr']) {
     await page.getByRole('checkbox', { name: `${select} Java developer` }).check();
     await page.getByRole('checkbox', { name: `${select} Cloud architect` }).check();
     const bar = page.getByRole('toolbar');
-    await expect(bar).toContainText(en ? '2 selected' : '2 sélectionnée(s)');
+    await expect(bar).toContainText(en ? '2 selected' : '2 sélectionnées');
 
     await bar.getByRole('button', { name: en ? 'Add a tag' : 'Ajouter un tag' }).click();
     await expect(bar.getByRole('textbox')).toBeFocused();
@@ -62,11 +62,11 @@ for (const language of ['en', 'fr']) {
     await page.goto('/clients');
     await page.getByRole('checkbox', { name: en ? 'Select all' : 'Tout sélectionner' }).check();
     const clientBar = page.getByRole('toolbar');
-    await expect(clientBar).toContainText(en ? '2 selected' : '2 sélectionné(s)');
+    await expect(clientBar).toContainText(en ? '2 selected' : '2 sélectionnés');
     await clientBar.getByRole('button', { name: en ? 'Delete' : 'Supprimer' }).click();
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Delete' : 'Supprimer' }).click();
-    await expect(page.getByText(en ? '1 clients deleted; 1 kept because missions are linked to them'
-      : '1 client(s) supprimé(s) ; 1 conservé(s) car des missions y sont liées')).toBeVisible();
+    await expect(page.getByText(en ? 'Clients deleted: 1; kept because missions are linked to them: 1'
+      : 'Clients supprimés : 1 ; conservés car des missions y sont liées : 1')).toBeVisible();
     expect(deletedClients.sort()).toEqual([1, 2]);
     await expect(page.locator('tr.client-row')).toHaveCount(1);
   });

@@ -38,11 +38,11 @@ describe('InvoiceBankDialogComponent', () => {
     component.match('Date;Libellé;Montant');
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('[data-bank-summary]')!.textContent).toContain('3 credit(s) read, 2 matched with an invoice.');
+    expect(element.querySelector('[data-bank-summary]')!.textContent).toContain('Credits read: 3, matched with an invoice: 2.');
     expect(element.querySelector('[data-bank-credit="0"]')!.textContent).toContain('Its number is in the label');
     expect(element.querySelector('[data-bank-credit="1"]')!.textContent).toContain('No invoice found');
     expect([...component.kept]).toEqual([0, 2]);
-    expect(element.querySelector('[data-bank-mark-paid]')!.textContent).toContain('Mark 2 invoice(s) paid');
+    expect(element.querySelector('[data-bank-mark-paid]')!.textContent).toContain('Mark 2 invoices paid');
 
     component.toggle(2);
     expect([...component.kept]).toEqual([0]);

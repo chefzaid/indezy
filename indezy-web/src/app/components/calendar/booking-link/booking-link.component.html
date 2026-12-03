@@ -8,7 +8,7 @@
       @if (page.settings.enabled && url) {
         <code class="url" data-booking-url>{{ url }}</code>
         <p class="summary">
-          {{ 'booking.summary' | translate:{ minutes: page.settings.durationMinutes, days: page.settings.windows.length } }}
+          {{ countKey('booking.summary', page.settings.windows.length) | translate:{ minutes: page.settings.durationMinutes, days: page.settings.windows.length } }}
         </p>
       } @else {
         <p class="summary" data-booking-off>{{ 'booking.off' | translate }}</p>

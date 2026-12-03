@@ -67,7 +67,7 @@ describe('CalendarComponent', () => {
     expect(element.querySelector('[data-calendar-month]')!.getAttribute('aria-live')).toBe('polite');
     expect(element.querySelectorAll('.week').length).toBe(5);
     const day = element.querySelector('[data-calendar-day="2026-10-20"]')!;
-    expect(day.querySelector('.cdk-visually-hidden')!.textContent).toBe('Tuesday, October 20, 2026: 4 step(s)');
+    expect(day.querySelector('.cdk-visually-hidden')!.textContent).toBe('Tuesday, October 20, 2026: 4 steps');
     expect(Array.from(day.querySelectorAll('.day-step')).map(text)).toEqual(['09:30 Call', '14:00 Technical test', '16:00 Client']);
     expect(text(day.querySelector('.day-more')!)).toBe('+1');
     expect(element.querySelectorAll('.day.out').length).toBe(4);

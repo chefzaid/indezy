@@ -66,7 +66,7 @@
                     <span class="skill-detail">· {{ 'profile.skillLevels.' + skill.level | translate }}</span>
                   }
                   @if (skill.years !== undefined && skill.years !== null) {
-                    <span class="skill-detail">· {{ 'publicProfile.years' | translate:{ count: skill.years } }}</span>
+                    <span class="skill-detail">· {{ countKey('publicProfile.years', skill.years) | translate:{ count: skill.years } }}</span>
                   }
                 </mat-chip>
               }

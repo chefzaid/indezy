@@ -214,7 +214,7 @@ const MEMBER_MISSIONS = 5;
               <span class="results">{{ 'availabilityEmails.results' | translate:{ sent: campaign.sent, answered: campaign.answered,
                 opportunities: campaign.opportunities, interviews: campaign.interviews ?? 0, won: campaign.won } }}
                 @if (campaign.interested) {
-                  · <span data-campaign-interested>{{ 'availabilityEmails.interested' | translate:{ count: campaign.interested } }}</span>
+                  · <span data-campaign-interested>{{ countKey('availabilityEmails.interested', campaign.interested) | translate:{ count: campaign.interested } }}</span>
                 }
                 @if (campaign.waiting) {
                   · {{ 'availabilityEmails.stillWaiting' | translate:{ count: campaign.waiting } }}
@@ -544,7 +544,7 @@ export class AvailabilityEmailsComponent implements OnInit {
     this.contacts.scheduleReminders(campaignId, recipients.map(recipient => ({ contactId: recipient.id, subject,
       body: this.personalise(this.reminderBody, recipient) })), this.language).subscribe({
       next: planned => {
-        this.notifications.info('availabilityEmails.remindersPlanned', 6000, { count: planned.length });
+        this.notifications.info(countKey('availabilityEmails.remindersPlanned', planned.length), 6000, { count: planned.length });
         this.loadWaiting();
       },
       error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'availabilityEmails.waitingLimit' :

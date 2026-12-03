@@ -26,7 +26,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect(page).toHaveURL(/\/projects\/map$/);
     const map = page.locator('[data-map]');
     await expect(map.locator('path.leaflet-interactive')).toHaveCount(3);
-    await expect(page.locator('[data-map-summary]')).toContainText(language === 'en' ? '2 opportunity(ies) placed' : '2 opportunité(s) placée(s)');
+    await expect(page.locator('[data-map-summary]')).toContainText(language === 'en' ? '2 opportunities placed' : '2 opportunités placées');
     await expect(page.locator('.leaflet-control-attribution')).toContainText('OpenStreetMap');
     await page.screenshot({ path: test.info().outputPath('map.png') });
 

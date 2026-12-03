@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Counts in plain words
+
+Counts now read as you would write them, "1 project" or "3 projects", instead of "3 project(s)", in English and in French; a line giving several counts says each one, as in "Credits read: 3, matched with an invoice: 2". See [Getting started](/help/getting-started).
+
 ### Too late to edit a message, said plainly
 
 Saving an edit or deleting a message after its 15 minutes now says the time is over, instead of calling the conversation closed or asking to try again; an edit's text stays in the field to send as a new message. See [The member network](/help/network).

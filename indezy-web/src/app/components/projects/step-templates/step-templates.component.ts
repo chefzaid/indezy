@@ -11,6 +11,7 @@ import { PipelineTemplateService } from '../../../services/pipeline-template/pip
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { TemplateSaveDialogComponent } from '../template-save-dialog/template-save-dialog.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * The steps card's templates menu: applies a saved recruitment process to the opportunity (its client's or ESN's
@@ -24,6 +25,9 @@ import { TemplateSaveDialogComponent } from '../template-save-dialog/template-sa
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class StepTemplatesComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input({ required: true }) project!: ProjectDto;
   /** Whether the opportunity has steps to save. */
   @Input() hasSteps = false;
@@ -58,7 +62,7 @@ export class StepTemplatesComponent {
     this.templateService.apply(template.id, this.project.id!).subscribe({
       next: steps => {
         this.notificationService.successText(
-          this.translate.instant('steps.templates.applied', { count: steps.length, name: template.name }), 3000);
+          this.translate.instant(countKey('steps.templates.applied', steps.length), { count: steps.length, name: template.name }), 3000);
         this.applied.emit();
       },
       error: () => this.notificationService.error('steps.templates.applyError')

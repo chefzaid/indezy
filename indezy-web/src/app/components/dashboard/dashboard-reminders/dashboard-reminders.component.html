@@ -326,7 +326,7 @@
           <a class="reminder-row" [routerLink]="getOnThisDayLink(item)">
             <span class="primary">{{ item.label }}</span>
             <span class="secondary">{{ item.subLabel }}</span>
-            <span class="meta">{{ 'dashboard.charts.yearsAgo' | translate:{ years: item.yearsAgo } }}</span>
+            <span class="meta">{{ countKey('dashboard.charts.yearsAgo', item.yearsAgo) | translate:{ years: item.yearsAgo } }}</span>
           </a>
         }
         @if (getOnThisDay().length > collapsedSize) {

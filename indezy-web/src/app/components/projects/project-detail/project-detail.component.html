@@ -402,7 +402,7 @@
               {{ 'steps.sectionTitle' | translate }}
               @if (project.totalSteps) {
                 <span class="steps-summary">
-                  {{ 'steps.summary' | translate:{ done: project.completedSteps || 0, total: project.totalSteps } }}
+                  {{ countKey('steps.summary', project.completedSteps || 0) | translate:{ done: project.completedSteps || 0, total: project.totalSteps } }}
                 </span>
               }
             </mat-card-title>

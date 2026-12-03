@@ -45,6 +45,7 @@ import { DossierButtonComponent } from './dossier-button/dossier-button.componen
 import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.component';
 import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { BIO_MAX } from '../../shared/utils/text-limits';
+import { countKey } from '../../shared/utils/count-key';
 
 /** The tabs before **Network** (personal information to billing), the public page aside when it shows. */
 const PROFILE_TABS_BEFORE_NETWORK = 7;
@@ -64,6 +65,9 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
     styleUrls: ['./profile.component.scss']
 })
 export class ProfileComponent implements OnInit, LeavesUnsaved {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /**
    * Whether leaving would lose what was typed and not saved, each saved by its button: the profile and the preferences,
    * and in the tabs opened, the billing identity, the public page's settings, a template being written, the network's

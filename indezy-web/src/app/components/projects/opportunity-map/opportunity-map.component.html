@@ -16,7 +16,7 @@
 
   @if (data) {
     <p class="map-summary" data-map-summary>
-      {{ 'projects.map.placed' | translate:{ count: data.pins.length } }}
+      {{ countKey('projects.map.placed', data.pins.length) | translate:{ count: data.pins.length } }}
       @if (data.unplaced > 0) {
         · {{ 'projects.map.unplaced' | translate:{ count: data.unplaced } }}
       }

@@ -90,7 +90,7 @@ describe('InvoicesComponent', () => {
     expect(row.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ')).toContain('1,000.00 $');
     expect(row.querySelector('[data-in-euros]')?.textContent?.trim()).toBe('≈ 920.00 €');
     expect(row.querySelector('[data-late-fees]')?.textContent?.replace(/\s+/g, ' ').trim())
-      .toBe('3 day(s) late: interest 0.82 $ and recovery indemnity 40.00 €');
+      .toBe('3 days late: interest 0.82 $ and recovery indemnity 40.00 €');
     expect(fixture.nativeElement.querySelector('[data-invoice="2"] [data-in-euros]')).toBeNull();
     expect(fixture.componentInstance.outstanding).toBe(2920);
     expect(fixture.componentInstance.overdue).toBe(920);
@@ -116,7 +116,7 @@ describe('InvoicesComponent', () => {
     expect(element.querySelector('[data-invoice="3"]')?.textContent).toContain('Overdue');
     // What the overdue invoice is owed on top: the interest at its rate and the indemnity.
     expect(element.querySelector('[data-invoice="3"] [data-late-fees]')?.textContent?.replace(/\s+/g, ' ').trim())
-      .toBe('12 day(s) late: interest 2.00 € and recovery indemnity 40.00 €');
+      .toBe('12 days late: interest 2.00 € and recovery indemnity 40.00 €');
     expect(element.querySelector('[data-invoice="1"] [data-late-fees]')).toBeNull();
     const shown = (filter: string) => {
       component.filter = filter as never;
@@ -129,7 +129,7 @@ describe('InvoicesComponent', () => {
     expect(shown('PAID')).toEqual([4]);
     fixture.detectChanges();
     // A screen reader hears how many invoices the filter leaves.
-    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 invoice(s)');
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 invoice');
     expect(shown('ALL')).toEqual([1, 2, 3, 4]);
     fixture.detectChanges();
     // An overdue invoice's payment reminder, for one of its client's contacts.
@@ -218,7 +218,7 @@ describe('InvoicesComponent', () => {
     closing([{ ...issued, status: 'PAID', paidOn: '2026-11-20' }]);
     component.matchStatement();
     expect(component.invoices.find(item => item.id === issued.id)?.status).toBe('PAID');
-    expect(notifications.success).toHaveBeenCalledWith('invoices.bank.done', 4000, { count: 1 });
+    expect(notifications.success).toHaveBeenCalledWith('invoices.bank.doneOne', 4000, { count: 1 });
   });
 
   it('counts the months of activity reports to invoice and drafts the one picked', () => {

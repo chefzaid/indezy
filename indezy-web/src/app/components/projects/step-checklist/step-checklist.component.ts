@@ -6,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { InterviewStepDto } from '../../../models';
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * A step's preparation checklist on the project's timeline: how much is ready, and each item ticked at once and saved
@@ -19,6 +20,9 @@ import { NotificationService } from '../../../services/notification/notification
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class StepChecklistComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input({ required: true }) step!: InterviewStepDto;
   /** The step as saved, with its checklist. */
   @Output() readonly saved = new EventEmitter<InterviewStepDto>();

@@ -74,6 +74,7 @@ import { DossierButtonComponent } from '../../profile/dossier-button/dossier-but
 import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
 import { AiChatComponent } from './ai-chat/ai-chat.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { countKey } from '../../../shared/utils/count-key';
 
 @Component({
     selector: 'app-project-detail',
@@ -105,6 +106,9 @@ import { TranslatedTitleStrategy } from '../../../shared/services/translated-tit
     styleUrls: ['./project-detail.component.scss']
 })
 export class ProjectDetailComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /** Names the browser tab after the record shown. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
   @ViewChild('statusTrigger') private statusTrigger?: MatMenuTrigger;
@@ -184,7 +188,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
           .pipe(takeUntil(this.destroy$))
           .subscribe({
             next: count => {
-              this.notificationService.success('projects.skills.renameSuccess', 3000, { count });
+              this.notificationService.success(countKey('projects.skills.renameSuccess', count), 3000, { count });
               this.loadProject();
             },
             error: (error: HttpErrorResponse) =>

@@ -53,7 +53,7 @@ for (const width of [1280, 390]) {
     await expect(link).toContainText('/documents-pack#e2e-pack-token');
     await link.locator('[data-copy-link]').click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('/documents-pack#e2e-pack-token');
-    await expect(page.locator('[data-pack="9"]')).toContainText('opened 0 time(s)');
+    await expect(page.locator('[data-pack="9"]')).toContainText('opened 0 times');
     const pageAudit = await new AxeBuilder({ page }).include('.compliance-page').withTags(WCAG).analyze();
     expect(pageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

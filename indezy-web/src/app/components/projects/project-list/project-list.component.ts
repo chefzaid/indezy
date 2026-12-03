@@ -48,6 +48,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { CardCommute, byProject, cardCommutes } from './project-list-commutes';
 import { ProjectAdvancedFiltersComponent } from './advanced-filters/project-advanced-filters.component';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
+import { countKey } from '../../../shared/utils/count-key';
 
 @Component({
   providers: [TRANSLATED_PAGINATOR],
@@ -81,6 +82,9 @@ import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-
     styleUrls: ['./project-list.component.scss', './project-list-rates.component.scss']
 })
 export class ProjectListComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @ViewChild('projectSearch') private projectSearch?: ElementRef<HTMLInputElement>;
   private readonly injector = inject(Injector);
   private readonly shortcuts = inject(KeyboardShortcutsService);

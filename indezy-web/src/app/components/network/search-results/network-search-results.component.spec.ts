@@ -67,7 +67,7 @@ describe('NetworkSearchResultsComponent', () => {
     expect(element.querySelector('[data-search-mutual="paul_d"]')).toBeNull();
     expect(element.querySelector('[data-search-follow="paul_d"]')?.textContent).toContain('Ask to follow');
     // A screen reader hears what the search found, more posts coming.
-    expect(element.querySelector('[data-search-status]')?.textContent?.trim()).toBe('Found: 24 member(s), 4+ post(s), 2 tag(s).');
+    expect(element.querySelector('[data-search-status]')?.textContent?.trim()).toBe('Found — members: 24, posts: 4+, tags: 2.');
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     (element.querySelector('[data-search-all-members]') as HTMLButtonElement).click();
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { tab: 'members' }, queryParamsHandling: 'merge' }));

@@ -38,6 +38,7 @@ import {
 import { EnterOpensDirective } from '../../shared/directives/enter-opens.directive';
 import { CommuteService } from '../../services/commute/commute.service';
 import { commuteDistance, commuteRange } from '../../shared/utils/trip-time';
+import { countKey } from '../../shared/utils/count-key';
 
 @Component({
   selector: 'app-kanban-board',
@@ -61,6 +62,9 @@ import { commuteDistance, commuteRange } from '../../shared/utils/trip-time';
   styleUrls: ['./kanban-board.component.scss']
 })
 export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /** Season whose pipeline is shown; null or undefined shows every opportunity. */
   @Input() seasonId: number | null = null;
 

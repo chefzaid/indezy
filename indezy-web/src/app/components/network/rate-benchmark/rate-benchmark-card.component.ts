@@ -6,6 +6,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { RateBenchmarkService, RateFigure, RateRegion, RateSeniority, RateSkills } from '../../../services/rate-benchmark/rate-benchmark.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * The network's rate benchmark, beside the feed: a skill backed by enough freelancers, for a seniority and a region or all
@@ -19,6 +20,9 @@ import { RateBenchmarkService, RateFigure, RateRegion, RateSeniority, RateSkills
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class RateBenchmarkCardComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly benchmark = inject(RateBenchmarkService);
   private readonly changes = inject(ChangeDetectorRef);
 
