@@ -16,7 +16,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
-import { AiCvItem, AiCvRefinement, AiCvReviewed, AiCvRewrite, AiCvStyle, DocumentLanguage } from '../../../models';
+import { AiCvItem, AiCvRefinement, AiCvReviewed, AiCvRewrite, AiCvStyle, DocumentLanguage, ProjectDto } from '../../../models';
+import { AuthService } from '../../../services/auth/auth.service';
+import { ProjectService } from '../../../services/project/project.service';
 import { AiService, aiBlobErrorKey, aiErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
@@ -93,6 +95,8 @@ export class AiCvRewriteDialogComponent {
   private readonly cvFiles = inject(ProfileCvService);
   private readonly cvProfiles = inject(CvProfileService);
   private readonly versions = inject(CvVersionService);
+  private readonly auth = inject(AuthService);
+  private readonly projects = inject(ProjectService);
   /** The name to save the review under as a CV profile. */
   profileName = '';
   savingProfile = false;
@@ -130,6 +134,7 @@ export class AiCvRewriteDialogComponent {
   constructor() {
     if (this.data.tailored) {
       this.show(this.data.tailored.rewrite);
+      this.loadOpportunities();
     } else {
       this.cvFiles.info().subscribe({
         next: cv => {
@@ -368,6 +373,24 @@ export class AiCvRewriteDialogComponent {
   readonly projectId = this.data.projectId ?? null;
   versionLabel = this.data.versionLabel ?? '';
   savingVersion = false;
+  /** Tailored outside an opportunity (a pasted posting, a feed offer): the pipeline's opportunities, one to keep it with. */
+  opportunities: ProjectDto[] = [];
+  keptWith: number | null = null;
+
+  /** The pipeline's opportunities, read in the background: none read, none offered. */
+  private loadOpportunities(): void {
+    const freelanceId = this.auth.getUser()?.id;
+    if (this.projectId !== null || !freelanceId) {
+      return;
+    }
+    this.projects.getByFreelanceId(freelanceId, true).subscribe({
+      next: projects => {
+        this.opportunities = projects.filter(project => !project.archivedAt && project.id !== undefined);
+        this.changes.markForCheck();
+      },
+      error: () => this.opportunities = []
+    });
+  }
 
   /** The wording kept, as the dossier is drawn from it. */
   private reviewed(): AiCvReviewed {
@@ -382,7 +405,7 @@ export class AiCvRewriteDialogComponent {
 
   /** Keeps the wording as reviewed with the opportunity, dated, to download again later. */
   saveVersion(): void {
-    const projectId = this.projectId;
+    const projectId = this.projectId ?? this.keptWith;
     if (projectId === null || this.savingVersion) {
       return;
     }
@@ -390,7 +413,7 @@ export class AiCvRewriteDialogComponent {
     this.versions.create(projectId, this.reviewed(), this.language, this.versionLabel.trim() || null).subscribe({
       next: () => {
         this.savingVersion = false;
-        this.notifications.success('cvVersions.saved');
+        this.notifications.success(this.projectId === null ? 'cvVersions.savedWith' : 'cvVersions.saved');
         this.versions.changed.next(projectId);
         this.changes.markForCheck();
       },

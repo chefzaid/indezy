@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Une annonce adaptée gardée avec son opportunité
+
+Un dossier adapté à une annonce collée depuis la page Profil peut désormais être gardé comme version d'une opportunité de votre pipeline : choisissez-la sous **Garder avec l'opportunité** dans la relecture, puis **Garder comme version**. Voir [Documents](/help/documents).
+
 ### Les versions du CV gardées à jour
 
 Une version du CV gardée avec une opportunité garde désormais le texte de chaque mission avec cette mission, même après en avoir gagné une plus récente, et indique **À revoir** avec ce qui a changé dans votre profil depuis (les dates d'une mission, une compétence retirée, une mission ajoutée) ; **Marquer comme revu** une fois que vous l'avez relue. Voir [Le pipeline](/help/pipeline).

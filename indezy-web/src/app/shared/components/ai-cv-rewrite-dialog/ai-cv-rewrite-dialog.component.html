@@ -149,6 +149,25 @@
           </button>
         </div>
       }
+      @if (projectId === null && tailored && opportunities.length) {
+        <div class="save-profile" data-ai-cv-keep-with>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="opportunity">
+            <mat-label>{{ 'cvVersions.keepWith' | translate }}</mat-label>
+            <mat-select [(ngModel)]="keptWith" data-ai-cv-keep-with-opportunity>
+              @for (opportunity of opportunities; track opportunity.id) {
+                <mat-option [value]="opportunity.id">{{ opportunity.role }}@if (opportunity.clientName) { · {{ opportunity.clientName }} }</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'cvVersions.label' | translate }}</mat-label>
+            <input matInput [(ngModel)]="versionLabel" maxlength="80" [placeholder]="'cvVersions.labelHint' | translate" data-ai-cv-version-label>
+          </mat-form-field>
+          <button mat-stroked-button type="button" (click)="saveVersion()" [disabled]="keptWith === null || savingVersion" data-ai-cv-save-version>
+            <mat-icon>history_edu</mat-icon>{{ 'cvVersions.save' | translate }}
+          </button>
+        </div>
+      }
       @if (!tailored) {
         <div class="save-profile">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">

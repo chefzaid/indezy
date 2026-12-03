@@ -146,5 +146,25 @@ for (const language of ['en', 'fr']) {
     await page.locator('[data-ai-cv-pdf="ANONYMOUS"]').click();
     expect((await download).suggestedFilename()).toBe('skills-profile-anonymous-tailored.pdf');
     expect(reviewed!.missions).toEqual([{ number: 1, description: 'Migration vers Kafka, au cœur du SI.' }]);
+
+    // Kept with the opportunity the posting is for, picked from the pipeline.
+    const kept: { projectId: string; body: Record<string, unknown> }[] = [];
+    await page.route(/\/api\/projects\/43\/cv-versions$/, route => {
+      kept.push({ projectId: '43', body: route.request().postDataJSON() });
+      return route.fulfill({ status: 201, json: { id: 5, projectId: 43, createdAt: '2026-12-03T10:00:00', ...route.request().postDataJSON() } });
+    });
+    const keepWith = review.locator('[data-ai-cv-keep-with]');
+    await expect(keepWith.locator('[data-ai-cv-save-version]')).toBeDisabled();
+    await keepWith.locator('[data-ai-cv-keep-with-opportunity]').click();
+    await page.getByRole('option', { name: 'Data engineer · Acme' }).click();
+    await keepWith.locator('[data-ai-cv-version-label]').fill('Assureur');
+    await keepWith.locator('[data-ai-cv-save-version]').click();
+    await expect.poll(() => kept.length).toBe(1);
+    expect(kept[0].body).toEqual(expect.objectContaining({ label: 'Assureur', language: 'EN' }));
+    await expect(page.getByText(language === 'en' ? 'Kept with the opportunity as a dated version' : 'Gardée avec l\'opportunité comme version datée'))
+      .toBeVisible();
+    await settleDialog(page);
+    const keptAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
+    expect(keptAudit.violations.map(violation => violation.id)).toEqual([]);
   });
 }

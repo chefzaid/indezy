@@ -384,7 +384,9 @@ against the profile as it is now and under the version's label, to edit, refine 
 with another version** shows two versions side by side, picked from the opportunity's, block by block as the dossier
 reads them (the headline, the summary, the skills order, each mission and position): the words only the first has
 struck through, the ones only the second has marked, the blocks worded the same only counted. A dossier tailored to a
-feed offer is kept as a version too, once the offer is added with **Add to pipeline with this pack**. Each version keeps
+feed offer is kept as a version too, once the offer is added with **Add to pipeline with this pack**; one tailored to a
+pasted posting from the profile is kept with an opportunity picked in its review (**Keep with the opportunity**, those
+not archived). Each version keeps
 which won mission and past position each text was written for (the missions are listed newest first, so a mission won
 since would otherwise shift the texts), and the facts its wording relied on: listed, a version whose facts changed since
 shows **To review** with what changed (a skill it orders gone or one added, a certification, a worded mission's or
