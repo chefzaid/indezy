@@ -15,6 +15,7 @@ import { NetworkStreamService } from '../../../services/network/network-stream.s
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { MessageThreadComponent } from '../messages/message-thread.component';
 import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
+import { keepScrollRoom } from '../../../shared/utils/scroll-room';
 
 /** How often the corner reads the conversations again, for who is online and, while the stream is closed, new messages. */
 export const DOCK_REFRESH_MS = 30_000;
@@ -62,6 +63,11 @@ export class MessengerDockComponent implements OnInit {
   windows: ChatWindow[] = [];
   /** On the Messages page, which shows the conversations already. */
   onMessagesPage = false;
+
+  constructor() {
+    // The bar's head stays on the bottom edge of every page: what the keyboard reaches scrolls above it, never under it.
+    keepScrollRoom('bottom', host => host.querySelector<HTMLElement>('.bar-head'));
+  }
 
   ngOnInit(): void {
     // Before the first navigation ends (the app just opened on a page), the router's URL is still "/": the address says.
