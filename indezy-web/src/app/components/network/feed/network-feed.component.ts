@@ -29,6 +29,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { FilePickerComponent } from '../files/file-picker.component';
 import { PostCardComponent } from '../post-card/post-card.component';
+import { keepScrollRoom } from '../../../shared/utils/scroll-room';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
 import { suggestionReason } from '../side/suggestion-reason';
@@ -103,6 +104,11 @@ export class NetworkFeedComponent implements OnInit {
   me: MemberCard | null = null;
   /** Whether the composer shows the time to publish the post on its own. */
   scheduling = false;
+
+  constructor() {
+    // On a phone, the button that writes a post floats over the bottom right: what the keyboard reaches scrolls above it.
+    keepScrollRoom('bottom', host => host.querySelector<HTMLElement>('.fab'));
+  }
 
   ngOnInit(): void {
     this.prefill();
