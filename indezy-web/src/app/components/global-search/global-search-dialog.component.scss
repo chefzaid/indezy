@@ -8,6 +8,12 @@
   mat-icon {
     color: var(--app-text-muted);
   }
+
+  // The field draws no outline of its own: the box tells where the focus is (WCAG 2.4.7).
+  &:focus-within {
+    border-bottom-color: var(--app-link);
+    box-shadow: inset 0 -1px 0 var(--app-link);
+  }
 }
 
 .search-input {
