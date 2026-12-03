@@ -1,5 +1,7 @@
 package dev.swirlit.indezy.pdf;
 
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
+
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -247,8 +249,9 @@ final class DocxDocument {
         "\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" " +
         "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"";
 
-    /** The document as a {@code .docx} file. */
-    byte[] save(String title, String author) {
+    /** The document as a {@code .docx} file, its text marked as written in {@code language} (spelling, screen readers). */
+    byte[] save(String title, String author, DocumentLanguage language) {
+        String lang = language == DocumentLanguage.EN ? "en-GB" : "fr-FR";
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             put(zip, "[Content_Types].xml", contentTypes());
@@ -258,7 +261,7 @@ final class DocxDocument {
                 "Target=\"docProps/core.xml\"/></Relationships>");
             put(zip, "docProps/core.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><cp:coreProperties " +
                 "xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">" +
-                "<dc:title>" + escape(title) + "</dc:title><dc:creator>" + escape(author) + "</dc:creator></cp:coreProperties>");
+                "<dc:title>" + escape(title) + "</dc:title><dc:language>" + lang + "</dc:language><dc:creator>" + escape(author) + "</dc:creator></cp:coreProperties>");
             put(zip, "word/_rels/document.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"" +
                 RELATIONSHIPS + "\"><Relationship Id=\"rIdStyles\" Type=\"" + OFFICE + "/styles\" Target=\"styles.xml\"/>" +
                 "<Relationship Id=\"rIdFooter\" Type=\"" + OFFICE + "/footer\" Target=\"footer1.xml\"/>" +
@@ -268,7 +271,7 @@ final class DocxDocument {
                 "</Relationships>");
             put(zip, "word/styles.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles xmlns:w=\"" + WORD + "\">" +
                 "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"" + escape(font) + "\" w:hAnsi=\"" + escape(font) + "\" w:cs=\"" +
-                escape(font) + "\"/><w:sz w:val=\"" + BODY + "\"/><w:lang w:val=\"fr-FR\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>" +
+                escape(font) + "\"/><w:sz w:val=\"" + BODY + "\"/><w:lang w:val=\"" + lang + "\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>" +
                 "<w:spacing w:after=\"40\" w:line=\"252\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>");
             put(zip, "word/footer1.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"" + WORD + "\"" + PART_NAMESPACES + ">" +
                 zoneParagraph(zones.footerLeft(), zones.footerCenter(), zones.footerRight() == null ? "{{page}}" : zones.footerRight()) +

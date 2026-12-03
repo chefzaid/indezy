@@ -72,7 +72,7 @@ final class BillingDocx {
                 docx.paragraph(List.of(new DocxDocument.Run(paragraph.strip(), false, DocxDocument.SMALL, null)), DocxDocument.Align.LEFT, 100);
             }
         }
-        return docx.save(title, page.seller.getName() == null ? "" : page.seller.getName());
+        return docx.save(title, page.seller.getName() == null ? "" : page.seller.getName(), page.language);
     }
 
     /** The lines, then the totals under them. */

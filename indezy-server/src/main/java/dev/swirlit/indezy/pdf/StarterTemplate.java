@@ -105,7 +105,7 @@ public final class StarterTemplate {
             }
         }
         String title = quote ? (english ? "Quote template" : "Modèle de devis") : (english ? "Invoice template" : "Modèle de facture");
-        return docx.save(title, seller.getName() == null ? "" : seller.getName());
+        return docx.save(title, seller.getName() == null ? "" : seller.getName(), language);
     }
 
     /** The lines table, its row repeated for each line, then the totals; {@code band} fills the header row and the amount due. */
