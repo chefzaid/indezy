@@ -6228,7 +6228,8 @@
       "ITEM_ADDED": "{{label}} was added since, shown with its own description"
     },
     "keepWith": "Keep with the opportunity",
-    "savedWith": "Kept with the opportunity as a dated version: it is listed on its page"
+    "savedWith": "Kept with the opportunity as a dated version: it is listed on its page",
+    "sharedWith": "Shared by link with {{recipients}}"
   },
   "cvHistory": {
     "open": "History",

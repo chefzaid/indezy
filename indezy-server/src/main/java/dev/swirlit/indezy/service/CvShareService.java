@@ -42,7 +42,7 @@ public class CvShareService {
     private final Transactions transactions;
 
     /** The profiles' names and the versions shared, to name each link by. */
-    private record Names(Map<Long, String> profiles, Map<Long, CvVersionService.Version> versions) {
+    private record Names(Map<Long, String> profiles, Map<Long, CvVersionService.Named> versions) {
     }
 
     @Transactional(readOnly = true)
@@ -50,9 +50,8 @@ public class CvShareService {
         List<CvShare> links = shares.findByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
         Map<Long, String> profileNames = profiles.list(freelanceId).stream()
             .collect(Collectors.toMap(CvProfileDtos.Profile::id, CvProfileDtos.Profile::name, (first, second) -> first));
-        Map<Long, CvVersionService.Version> shared = links.stream().anyMatch(share -> share.getVersionId() != null) ?
-            versions.export(freelanceId).stream().collect(Collectors.toMap(CvVersionService.Version::id, version -> version, (first, second) -> first)) :
-            Map.of();
+        Map<Long, CvVersionService.Named> shared = links.stream().anyMatch(share -> share.getVersionId() != null) ?
+            versions.named(freelanceId) : Map.of();
         Names names = new Names(profileNames, shared);
         return links.stream().map(share -> dto(share, names)).toList();
     }
@@ -90,7 +89,7 @@ public class CvShareService {
         share.setTokenHash(Tokens.sha256Hex(token));
         share.setExpiresAt(clock.instant().plus(Duration.ofDays(request.days() == null ? DEFAULT_DAYS : request.days())));
         Names names = profile != null ? new Names(Map.of(profile.id(), profile.name()), Map.of()) :
-            new Names(Map.of(), Map.of(version.id(), version));
+            new Names(Map.of(), Map.of(version.id(), new CvVersionService.Named(version.label(), version.projectId())));
         return new CvShareDtos.CreatedShare(dto(shares.save(share), names), token);
     }
 
@@ -164,7 +163,7 @@ public class CvShareService {
 
     private CvShareDtos.Share dto(CvShare share, Names names) {
         boolean active = share.getRevokedAt() == null && share.getExpiresAt().isAfter(clock.instant());
-        CvVersionService.Version version = share.getVersionId() == null ? null : names.versions().get(share.getVersionId());
+        CvVersionService.Named version = share.getVersionId() == null ? null : names.versions().get(share.getVersionId());
         String name = share.getVersionId() == null ? names.profiles().get(share.getProfileId()) : version == null ? null : version.label();
         return new CvShareDtos.Share(share.getId(), share.getProfileId(), name, share.getRecipient(), share.getLayout(),
             share.getCreatedAt(), share.getExpiresAt(), share.getRevokedAt(), active, share.getOpenCount(), share.getDownloadCount(),

@@ -13,8 +13,9 @@ export class CvShareService {
   private readonly http = inject(HttpClient);
   private readonly url = environment.apiUrl;
 
-  list(): Observable<CvShare[]> {
-    return this.http.get<CvShare[]>(`${this.url}/users/cv-shares`);
+  /** The workspace's links; {@code silent} for a read in the background, which says nothing when it fails. */
+  list(silent = false): Observable<CvShare[]> {
+    return this.http.get<CvShare[]>(`${this.url}/users/cv-shares`, silent ? { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) } : {});
   }
 
   create(cv: CvShareTarget, recipient: string, layout: 'NAMED' | 'ANONYMOUS', days: number): Observable<CreatedCvShare> {
