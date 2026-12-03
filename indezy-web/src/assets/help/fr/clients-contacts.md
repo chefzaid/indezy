@@ -30,7 +30,7 @@ La page l'indique alors avec la date de l'annonce. Seul le SIREN est envoyé. Un
 
 ## Les délais de paiement
 
-Dès qu'un client a des factures payées, sa page dit comment il paie vraiment, par exemple « Paie en 52 jours en moyenne, avec 12 jours de retard (4 facture(s) payée(s)) ». La même phrase apparaît sur les opportunités qu'il paie. Voir [Devis et factures](/help/invoices-quotes).
+Dès qu'un client a des factures payées, sa page dit comment il paie vraiment, par exemple « Paie en 52 jours en moyenne, avec 12 jours de retard (factures payées : 4) ». La même phrase apparaît sur les opportunités qu'il paie. Voir [Devis et factures](/help/invoices-quotes).
 
 ## Les avis des membres
 

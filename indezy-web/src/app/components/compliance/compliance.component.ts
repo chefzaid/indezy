@@ -22,6 +22,7 @@ import { ComplianceShareDialogComponent, ComplianceShareDialogData } from './sha
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TrainingsSectionComponent } from './trainings/trainings-section.component';
 import { mailtoLink } from '../../shared/utils/email-template';
+import { countKey } from '../../shared/utils/count-key';
 
 /** The link just created, shown until the page is left: its token is given only once. */
 export interface SharedLink {
@@ -42,6 +43,9 @@ export interface SharedLink {
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ComplianceComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly compliance = inject(ComplianceService);
   private readonly dialog = inject(MatDialog);
   private readonly confirm = inject(ConfirmDialogService);

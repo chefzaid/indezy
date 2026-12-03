@@ -75,7 +75,7 @@
           <mat-card class="pack" [attr.data-pack]="pack.id">
             <div class="text">
               <h3>{{ pack.recipient }}</h3>
-              <span class="file">{{ 'compliance.linkDocuments' | translate:{ count: packDocuments(pack).length } }}</span>
+              <span class="file">{{ countKey('compliance.linkDocuments', packDocuments(pack).length) | translate:{ count: packDocuments(pack).length } }}</span>
               <span class="dates">
                 @if (pack.revokedAt) {
                   {{ 'compliance.revokedOn' | translate:{ date: (pack.revokedAt | date:'mediumDate') } }}
@@ -84,7 +84,7 @@
                 } @else {
                   {{ 'compliance.expiredOn' | translate:{ date: (pack.expiresAt | date:'mediumDate') } }}
                 }
-                · {{ 'compliance.opened' | translate:{ count: pack.openCount } }}
+                · {{ countKey('compliance.opened', pack.openCount) | translate:{ count: pack.openCount } }}
               </span>
             </div>
             @if (pack.active) {

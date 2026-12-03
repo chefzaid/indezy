@@ -1,5 +1,5 @@
-<div class="selection-bar" role="toolbar" [attr.aria-label]="'kanban.selection.count' | translate:{ count: projectIds.length }">
-  <span class="selection-count">{{ 'kanban.selection.count' | translate:{ count: projectIds.length } }}</span>
+<div class="selection-bar" role="toolbar" [attr.aria-label]="countKey('kanban.selection.count', projectIds.length) | translate:{ count: projectIds.length }">
+  <span class="selection-count">{{ countKey('kanban.selection.count', projectIds.length) | translate:{ count: projectIds.length } }}</span>
   <button mat-stroked-button type="button" [matMenuTriggerFor]="statusMenu" [disabled]="busy">
     <mat-icon>drive_file_move</mat-icon>
     {{ 'kanban.selection.moveTo' | translate }}

@@ -4,6 +4,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { EsnFigures, EsnScorecardService } from '../../../services/esn-scorecard/esn-scorecard.service';
 import { EsnFiguresComponent } from './esn-figures.component';
+import { countKey } from '../../utils/count-key';
 
 /**
  * An ESN's scorecard across members, on its page: its figures once five freelancers back them, else how many do;
@@ -20,7 +21,7 @@ import { EsnFiguresComponent } from './esn-figures.component';
           <p data-members-scorecard-count>{{ 'esnScorecard.backedBy' | translate:{ count: figures.freelancers } }}</p>
           <app-esn-figures [figures]="figures"></app-esn-figures>
         } @else {
-          <p data-members-scorecard-too-few>{{ 'esnScorecard.tooFew' | translate:{ count: figures.freelancers, threshold: figures.threshold } }}</p>
+          <p data-members-scorecard-too-few>{{ countKey('esnScorecard.tooFew', figures.freelancers) | translate:{ count: figures.freelancers, threshold: figures.threshold } }}</p>
         }
         <p class="hint">{{ (figures.sharing ? 'esnScorecard.yoursCount' : 'esnScorecard.yoursLeftOut') | translate }}
           <a routerLink="/profile" [queryParams]="{ tab: 'privacy' }">{{ 'esnScorecard.privacy' | translate }}</a></p>
@@ -50,6 +51,9 @@ import { EsnFiguresComponent } from './esn-figures.component';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class MembersScorecardComponent implements OnChanges {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /** The ESN, in the workspace. */
   @Input() clientId?: number | null;
   figures?: EsnFigures;

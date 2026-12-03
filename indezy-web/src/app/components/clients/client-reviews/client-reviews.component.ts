@@ -18,6 +18,7 @@ import { NetworkReviewService } from '../../../services/network-review/network-r
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ReportDialogComponent } from '../../network/report-dialog/report-dialog.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 export type ReviewRating = 'paymentRating' | 'processRating' | 'rateRating';
 
@@ -34,6 +35,9 @@ export type ReviewRating = 'paymentRating' | 'processRating' | 'rateRating';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ClientReviewsComponent implements OnChanges {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input({ required: true }) clientId!: number;
 
   private readonly reviewService = inject(NetworkReviewService);

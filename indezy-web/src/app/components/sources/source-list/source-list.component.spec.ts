@@ -61,7 +61,7 @@ describe('SourceListComponent', () => {
     expect(sources.getByFreelanceId).toHaveBeenCalledWith(7);
     expect(fixture.componentInstance.isLoading).toBeFalse();
     const page = text(fixture);
-    expect(page).toContain('3 source(s)');
+    expect(page).toContain('3 sources');
     expect(page).toContain('Malt');
     expect(page).toContain('Job board');
     expect(page).toContain('Social media');

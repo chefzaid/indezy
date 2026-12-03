@@ -38,7 +38,7 @@
           <p data-benchmark-range>{{ 'network.benchmark.range' | translate: { low: (figure.low | number:'1.0-0'), high: (figure.high | number:'1.0-0'),
             count: figure.freelancers } }}</p>
         } @else {
-          <p data-benchmark-too-few>{{ 'network.benchmark.tooFew' | translate: { count: figure.freelancers, threshold: figure.threshold } }}</p>
+          <p data-benchmark-too-few>{{ countKey('network.benchmark.tooFew', figure.freelancers) | translate: { count: figure.freelancers, threshold: figure.threshold } }}</p>
         }
       }
     }

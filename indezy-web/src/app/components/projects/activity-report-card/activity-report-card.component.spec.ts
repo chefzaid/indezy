@@ -213,7 +213,7 @@ describe('ActivityReportCardComponent', () => {
 
     const mailto = decodeURIComponent(component.mailtoHref);
     expect(mailto).toContain('subject=Compte rendu d\'activité de Novembre 2026 – Développeur Java');
-    expect(mailto).toContain('1 jour(s) travaillé(s)');
+    expect(mailto).toContain('1 jour travaillé');
     expect(mailto).toContain(component.link!);
 
     // Emailed to one of the approver's contacts (the ESN when there is one), greeted by name and signed.

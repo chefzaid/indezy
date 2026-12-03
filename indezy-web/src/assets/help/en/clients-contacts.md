@@ -30,7 +30,7 @@ The page then says so, with the announcement's date. Only the SIREN is sent. A c
 
 ## Payment delays
 
-Once a client has paid invoices, its page says how it really pays, for example "Pays in 52 days on average, 12 days late (4 paid invoice(s))". The same line shows on the opportunities it pays for. See [Quotes and invoices](/help/invoices-quotes).
+Once a client has paid invoices, its page says how it really pays, for example "Pays in 52 days on average, 12 days late (paid invoices: 4)". The same line shows on the opportunities it pays for. See [Quotes and invoices](/help/invoices-quotes).
 
 ## Reviews by members
 

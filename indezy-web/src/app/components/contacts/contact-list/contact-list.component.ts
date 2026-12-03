@@ -51,6 +51,9 @@ import { countKey } from '../../../shared/utils/count-key';
     styleUrls: ['./contact-list.component.scss']
 })
 export class ContactListComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   contacts: ContactDto[] = [];
   filteredContacts: ContactDto[] = [];
   clients: ClientDto[] = [];

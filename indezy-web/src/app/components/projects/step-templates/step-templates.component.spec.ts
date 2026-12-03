@@ -65,7 +65,7 @@ describe('StepTemplatesComponent', () => {
 
     expect(templates.apply).toHaveBeenCalledWith(2, 8);
     expect(applied).toBe(1);
-    expect(notifications.successText).toHaveBeenCalledWith('2 step(s) added from "Alten process"', 3000);
+    expect(notifications.successText).toHaveBeenCalledWith('2 steps added from "Alten process"', 3000);
   });
 
   it('opens the save dialog with the opportunity', () => {

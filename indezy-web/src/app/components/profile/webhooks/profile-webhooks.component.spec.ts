@@ -45,7 +45,7 @@ describe('ProfileWebhooksComponent', () => {
 
   it('lists the webhooks with their state and failures', () => {
     const element: HTMLElement = create().nativeElement;
-    expect(element.querySelector('[data-webhook="1"]')!.textContent).toContain('2 failure(s) in a row');
+    expect(element.querySelector('[data-webhook="1"]')!.textContent).toContain('2 failures in a row');
     expect(element.querySelector('[data-webhook="1"]')!.textContent).toContain('Invoice paid');
     expect(element.querySelector('[data-webhook="2"]')!.textContent).toContain('Off');
     expect((element.querySelector('[data-webhook="2"] [data-ping]') as HTMLButtonElement).disabled).toBeTrue();

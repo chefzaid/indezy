@@ -41,7 +41,7 @@
               <p class="season-dates">
                 {{ season.startDate | date:'mediumDate' }} –
                 {{ season.endDate ? (season.endDate | date:'mediumDate') : ('seasons.ongoing' | translate) }}
-                · {{ 'seasons.dayCount' | translate: { count: seasonDays(season) } }}
+                · {{ countKey('seasons.dayCount', seasonDays(season)) | translate: { count: seasonDays(season) } }}
               </p>
             </div>
           </div>

@@ -174,7 +174,7 @@ describe('ProfileCvImportDialogComponent', () => {
     component.apply();
     expect(trainings.create).toHaveBeenCalledOnceWith({ title: 'PSM I', provider: 'Scrum.org', certification: 'PSM I',
       certifiedOn: '2019-01-01', certificationExpiresOn: '2029-01-01' });
-    expect(notifications.success).toHaveBeenCalledWith('profile.cvImport.recordsAdded', undefined, { count: 1 });
+    expect(notifications.success).toHaveBeenCalledWith('profile.cvImport.recordsAddedOne', undefined, { count: 1 });
     expect(dialogRef.close).toHaveBeenCalledWith({});
   });
 

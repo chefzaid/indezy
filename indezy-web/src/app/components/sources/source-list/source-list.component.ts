@@ -21,6 +21,7 @@ import { SourceDto, SourceType } from '../../../models/source.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 @Component({
   selector: 'app-source-list',
@@ -43,6 +44,9 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
   styleUrls: ['./source-list.component.scss']
 })
 export class SourceListComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   sources: SourceDto[] = [];
   filteredSources: SourceDto[] = [];
   isLoading = false;

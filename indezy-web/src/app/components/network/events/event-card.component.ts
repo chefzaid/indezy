@@ -9,6 +9,7 @@ import { MeetupAttendance, NetworkMeetup } from '../../../models';
 import { NetworkMeetupsService } from '../../../services/network/network-meetups.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * An event as the lists show it: its date, title, time and place (or Online), its tags, who organizes it, how many go,
@@ -22,6 +23,9 @@ import { MemberAvatarComponent } from '../avatar/member-avatar.component';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class EventCardComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly meetups = inject(NetworkMeetupsService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);

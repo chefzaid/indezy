@@ -68,6 +68,9 @@ const DEFAULT_FILTERS: ClientFilterValues = {
     styleUrls: ['./client-list.component.scss']
 })
 export class ClientListComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   clients: ClientDto[] = [];
   filteredClients: ClientDto[] = [];
   pagedClients: ClientDto[] = [];

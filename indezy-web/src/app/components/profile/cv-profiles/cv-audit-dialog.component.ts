@@ -8,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { CvAudit, CvAuditFinding, CvProfile } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * A CV profile's dossier checked before it goes out (see docs/features.md#cv-profiles), named or anonymized, without AI:
@@ -26,7 +27,7 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
       @if (!audit) {
         <div class="busy"><mat-spinner diameter="28" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else {
-        <p class="pages" data-cv-audit-pages>{{ 'cvAudit.pages' | translate:{ count: audit.pages } }}</p>
+        <p class="pages" data-cv-audit-pages>{{ countKey('cvAudit.pages', audit.pages) | translate:{ count: audit.pages } }}</p>
         @if (!audit.findings.length) {
           <p class="clean" role="status" data-cv-audit-clean><mat-icon aria-hidden="true">verified</mat-icon>{{ 'cvAudit.clean' | translate }}</p>
         }
@@ -61,6 +62,9 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class CvAuditDialogComponent {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly service = inject(CvProfileService);
   private readonly changes = inject(ChangeDetectorRef);
   readonly profile = inject<{ profile: CvProfile }>(MAT_DIALOG_DATA).profile;

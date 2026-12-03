@@ -12,6 +12,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { BookingSettingsDialogComponent } from './booking-settings-dialog.component';
 import { CopyService } from '../../../shared/services/copy.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /** The booking link under the calendar: its address to share, its settings, and the calls booked, each cancellable. */
 @Component({
@@ -22,6 +23,9 @@ import { CopyService } from '../../../shared/services/copy.service';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class BookingLinkComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   /** A call was cancelled or the link changed: the calendar reads its calls again. */
   @Output() readonly changed = new EventEmitter<void>();
 

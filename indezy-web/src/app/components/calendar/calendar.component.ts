@@ -17,6 +17,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { toIsoDate } from '../../shared/locale/app-locale';
 import { CalendarDay, UpcomingItem, monthGrid, monthKey, monthOf, upcoming } from './calendar-month';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { countKey } from '../../shared/utils/count-key';
 
 /** The calendar's two views: the month grid, or the list of what is still to come. */
 export type CalendarView = 'month' | 'upcoming';
@@ -35,6 +36,9 @@ export type CalendarView = 'month' | 'upcoming';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class CalendarComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   readonly statusColors = STEP_STATUS_COLORS;
   /** Steps a day shows before "+n" on wide screens. */
   readonly perDay = 3;

@@ -24,7 +24,7 @@ for (const width of [1280, 390]) {
     await page.goto('/calendar?month=2026-10');
     await expect(page.getByText('October 2026')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole('gridcell', { name: /^Tuesday, October 20, 2026: 2 step\(s\)/ }).click();
+    await page.getByRole('gridcell', { name: /^Tuesday, October 20, 2026: 2 steps/ }).click();
     const detail = page.locator('.day-detail');
     await expect(detail).toContainText('09:30');
     await expect(detail).toContainText('Technical test');
@@ -33,7 +33,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Next month' }).click();
     await expect(page).toHaveURL(/month=2026-11/);
     await expect(page.getByText('November 2026')).toBeVisible();
-    await page.getByRole('gridcell', { name: /^Tuesday, November 3, 2026: 1 step\(s\)/ }).click();
+    await page.getByRole('gridcell', { name: /^Tuesday, November 3, 2026: 1 step\b/ }).click();
     await page.getByRole('link', { name: /Client interview/ }).click();
     await expect(page).toHaveURL(/\/projects\/42$/);
   });

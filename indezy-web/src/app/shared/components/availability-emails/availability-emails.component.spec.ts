@@ -137,7 +137,7 @@ describe('AvailabilityEmailsComponent', () => {
     // Only Léa's email went: only she is reminded, her name in place.
     expect(contacts.scheduleReminders).toHaveBeenCalledWith(3, [{ contactId: 1, subject: 'Re : Disponible',
       body: 'Bonjour Léa, je reviens vers vous.' }], 'FR');
-    expect(notifications.info).toHaveBeenCalledWith('availabilityEmails.remindersPlanned', 6000, { count: 1 });
+    expect(notifications.info).toHaveBeenCalledWith('availabilityEmails.remindersPlannedOne', 6000, { count: 1 });
 
     contacts.scheduleReminders.calls.reset();
     component.remind = false;

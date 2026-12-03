@@ -41,7 +41,7 @@
       <span class="count" data-event-going>
         {{ (meetup.going === 1 ? 'network.events.goingOne' : 'network.events.goingMany') | translate: { count: meetup.going } }}
         @if (meetup.interested) {
-          · {{ 'network.events.interestedCount' | translate: { count: meetup.interested } }}
+          · {{ countKey('network.events.interestedCount', meetup.interested) | translate: { count: meetup.interested } }}
         }
       </span>
     </div>

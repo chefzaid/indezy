@@ -9,7 +9,7 @@ test('says how a client pays, on its page and on its opportunity', async ({ page
     { clientId: 3, paidInvoices: 4, averageDays: 52, averageDaysLate: 12 }] }));
 
   await page.goto('/clients/3');
-  await expect(page.locator('[data-payment-delay]')).toHaveText(/Pays in 52 days on average, 12 days late \(4 paid invoice\(s\)\)/);
+  await expect(page.locator('[data-payment-delay]')).toHaveText(/Pays in 52 days on average, 12 days late \(paid invoices: 4\)/);
   await page.goto('/projects/42');
   await expect(page.locator('[data-payment-delay]')).toContainText('12 days late');
 });

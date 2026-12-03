@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les nombres dits simplement
+
+Les nombres se lisent désormais comme on les écrirait, « 1 mission » ou « 3 missions », au lieu de « 3 mission(s) », en français comme en anglais ; une ligne qui donne plusieurs nombres les dit chacun, comme « Crédits lus : 3, rapprochés d'une facture : 2 ». Voir [Prise en main](/help/getting-started).
+
 ### Trop tard pour modifier un message, dit clairement
 
 Enregistrer une modification ou supprimer un message après ses 15 minutes dit désormais que le délai est passé, au lieu d'annoncer la conversation fermée ou de proposer de réessayer ; le texte modifié reste dans le champ pour l'envoyer comme nouveau message. Voir [Le réseau des membres](/help/network).

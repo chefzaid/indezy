@@ -136,7 +136,7 @@
                     @if (getDaysSinceActivity(card) !== null) {
                       <div class="card-aging"
                         [class.stale]="isStale(card)"
-                        [matTooltip]="'kanban.lastActivity' | translate:{ days: getDaysSinceActivity(card) }">
+                        [matTooltip]="countKey('kanban.lastActivity', getDaysSinceActivity(card)) | translate:{ days: getDaysSinceActivity(card) }">
                         <mat-icon>{{ isStale(card) ? 'hourglass_bottom' : 'schedule' }}</mat-icon>
                         <span>{{ 'kanban.daysAgo' | translate:{ days: getDaysSinceActivity(card) } }}</span>
                       </div>

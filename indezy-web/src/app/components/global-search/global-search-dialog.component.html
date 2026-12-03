@@ -17,7 +17,7 @@
     } @else if (empty) {
       {{ 'globalSearch.empty' | translate:{ query: query.value.trim() } }}
     } @else if (result) {
-      {{ 'globalSearch.found' | translate:{ count: options.length } }}
+      {{ countKey('globalSearch.found', options.length) | translate:{ count: options.length } }}
     }
   </div>
   @if (failed) {

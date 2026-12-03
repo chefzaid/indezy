@@ -95,7 +95,7 @@ describe('QuotesComponent', () => {
     fixture.detectChanges();
     expect(element.querySelectorAll('[data-quote]').length).toBe(1);
     // A screen reader hears how many quotes the filter leaves.
-    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 quote(s)');
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 quote');
   });
 
   it('follows up a sent quote, for one of its client\'s contacts', () => {

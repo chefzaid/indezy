@@ -25,6 +25,7 @@ import { billingId, compactId } from '../../../shared/utils/billing-validators';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { saveBlob } from '../../../shared/utils/download-file';
+import { countKey } from '../../../shared/utils/count-key';
 
 const COMPANIES: LegalForm[] = ['EURL', 'SASU', 'SARL', 'SAS'];
 
@@ -48,6 +49,9 @@ export const PREVIEW_MAX_PAGES = 6;
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProfileBillingComponent implements OnInit, OnDestroy {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly billing = inject(BillingService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);

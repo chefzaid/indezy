@@ -51,7 +51,7 @@ describe('BookingLinkComponent', () => {
   it('shows the link to share and the calls to come, and copies the link', () => {
     const { element } = create();
     expect(element.querySelector('[data-booking-url]')!.textContent).toBe(`${location.origin}/book/abc123`);
-    expect(element.textContent).toContain('30-minute calls, 1 day(s) a week.');
+    expect(element.textContent).toContain('30-minute calls, 1 day a week.');
     expect(element.querySelector('[data-booking="2"]')).toBeNull();
     expect(element.querySelector('[data-booking="3"]')!.textContent).toContain('Mission Java');
 

@@ -224,7 +224,7 @@
                       <mat-label>{{ 'profile.contactRetention' | translate }}</mat-label>
                       <mat-select formControlName="contactRetentionYears" data-contact-retention>
                         @for (years of retentionYears; track years) {
-                          <mat-option [value]="years">{{ (years ? 'profile.retentionYears' : 'profile.retentionNever') | translate:{ years } }}</mat-option>
+                          <mat-option [value]="years">{{ (years ? countKey('profile.retentionYears', years) : 'profile.retentionNever') | translate:{ years } }}</mat-option>
                         }
                       </mat-select>
                       <mat-hint>{{ 'profile.contactRetentionHint' | translate }}</mat-hint>

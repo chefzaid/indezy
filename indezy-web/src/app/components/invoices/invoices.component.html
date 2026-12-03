@@ -74,7 +74,7 @@
       <mat-button-toggle [value]="option">{{ 'invoices.filters.' + option | translate }}</mat-button-toggle>
     }
   </mat-button-toggle-group>
-  <span class="cdk-visually-hidden" role="status">@if (!loading) {{{ 'invoices.resultsCount' | translate:{ count: shown.length } }}}</span>
+  <span class="cdk-visually-hidden" role="status">@if (!loading) {{{ countKey('invoices.resultsCount', shown.length) | translate:{ count: shown.length } }}}</span>
 
   @if (loading) {
     <div class="loading"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
@@ -117,10 +117,10 @@
             @if (invoice.lateFees; as fees) {
               <span class="late" data-late-fees>
                 @if (fees.interest !== null) {
-                  {{ 'invoices.lateFees' | translate: { days: fees.daysLate, interest: (fees.interest | number:'1.2-2') + ' ' + symbol(invoice),
+                  {{ countKey('invoices.lateFees', fees.daysLate) | translate: { days: fees.daysLate, interest: (fees.interest | number:'1.2-2') + ' ' + symbol(invoice),
                     indemnity: (fees.indemnity | number:'1.2-2') } }}
                 } @else {
-                  {{ 'invoices.lateFeesNoRate' | translate: { days: fees.daysLate, indemnity: (fees.indemnity | number:'1.2-2') } }}
+                  {{ countKey('invoices.lateFeesNoRate', fees.daysLate) | translate: { days: fees.daysLate, indemnity: (fees.indemnity | number:'1.2-2') } }}
                 }
               </span>
             }

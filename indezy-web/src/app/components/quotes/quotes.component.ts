@@ -28,6 +28,7 @@ import { changedMeanwhile } from '../invoices/invoice-errors';
 import { quoteErrorKey } from './quote-errors';
 import { ClientEmailDialogComponent } from '../../shared/components/client-email-dialog/client-email-dialog.component';
 import { quoteFollowUp } from './quote-follow-up';
+import { countKey } from '../../shared/utils/count-key';
 
 export type QuoteFilter = 'ALL' | 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REFUSED';
 
@@ -41,6 +42,9 @@ export type QuoteFilter = 'ALL' | 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REFUSED';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class QuotesComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly quoteService = inject(QuoteService);
   private readonly billingService = inject(BillingService);
   private readonly clientService = inject(ClientService);

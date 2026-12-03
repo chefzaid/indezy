@@ -67,7 +67,7 @@ describe('HelpCenterComponent', () => {
     // How many is said in a region kept on the page, the list itself not read out.
     const status = fixture.nativeElement.querySelector('[data-help-status]') as HTMLElement;
     expect(status.getAttribute('role')).toBe('status');
-    expect(status.textContent).toContain(`${hits.length} article(s) found.`);
+    expect(status.textContent).toContain(hits.length === 1 ? '1 article found.' : `${hits.length} articles found.`);
     expect(fixture.nativeElement.querySelector('[data-help-results]').getAttribute('aria-live')).toBeNull();
     fixture.componentInstance.query.setValue('zzzz');
     tick(200);

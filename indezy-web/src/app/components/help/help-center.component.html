@@ -19,7 +19,7 @@
   <!-- Said as it changes, without reading the whole list. -->
   <p class="cdk-visually-hidden" role="status" data-help-status>
     @if (hits !== null) {
-      {{ hits.length ? ('help.found' | translate: { count: hits.length }) : ('help.noResult' | translate) }}
+      {{ hits.length ? (countKey('help.found', hits.length) | translate: { count: hits.length }) : ('help.noResult' | translate) }}
     }
   </p>
   @if (hits !== null) {

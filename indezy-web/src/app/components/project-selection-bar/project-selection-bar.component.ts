@@ -32,6 +32,9 @@ import { countKey } from '../../shared/utils/count-key';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProjectSelectionBarComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   @Input({ required: true }) projectIds: number[] = [];
   /** The opportunities were changed or deleted: the page reloads and clears its selection. */
   @Output() readonly done = new EventEmitter<void>();

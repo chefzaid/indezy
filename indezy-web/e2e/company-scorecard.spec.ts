@@ -15,8 +15,8 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
 
     await page.goto('/clients/3');
     const scorecard = page.locator('[data-company-scorecard]');
-    await expect(scorecard.locator('[data-scorecard-opportunities]')).toHaveText(en ? '4 opportunities, 1 won, 2 open'
-      : '4 opportunité(s) : 1 gagnée(s), 2 en cours');
+    await expect(scorecard.locator('[data-scorecard-opportunities]')).toHaveText(en ? 'Opportunities: 4, won: 1, open: 2'
+      : 'Opportunités : 4, gagnées : 1, en cours : 2');
     await expect(scorecard.locator('[data-scorecard-margin] dd')).toHaveText(en ? "20 to 29 % of the client's rate (2 missions)"
       : '20 à 29 % du tarif client (2 missions)');
     await expect(scorecard.locator('[data-scorecard-answer] dd')).toHaveText(en ? 'in 3 days usually' : 'en 3 jours d\'habitude');

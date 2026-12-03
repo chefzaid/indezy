@@ -16,6 +16,7 @@ import { WebhookService } from '../../../services/webhook/webhook.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { finalize } from 'rxjs';
 import { CopyService } from '../../../shared/services/copy.service';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * Webhooks: HTTPS addresses of the freelancer's own tools, told of the chosen events with a signature made with a secret
@@ -30,6 +31,9 @@ import { CopyService } from '../../../shared/services/copy.service';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProfileWebhooksComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   static readonly MAX_WEBHOOKS = 5;
   readonly events = WEBHOOK_EVENTS;
 

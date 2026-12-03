@@ -34,7 +34,7 @@
               [class.selected]="day.key === selected?.key" [attr.aria-selected]="day.key === selected?.key"
               [attr.aria-current]="day.key === todayKey ? 'date' : null" (click)="select(day)">
               <!-- The name is this text: the previews only repeat it in short, so none is read on its own. -->
-              <span class="cdk-visually-hidden">{{ 'calendar.dayLabel' | translate:{ date: (day.date | date:'fullDate'), count: day.steps.length + day.bookings.length } }}</span>
+              <span class="cdk-visually-hidden">{{ countKey('calendar.dayLabel', day.steps.length + day.bookings.length) | translate:{ date: (day.date | date:'fullDate'), count: day.steps.length + day.bookings.length } }}</span>
               <span class="day-number" aria-hidden="true">{{ day.date | date:'d' }}</span>
               @for (step of day.steps.slice(0, perDay); track step.id) {
                 <span class="day-step" aria-hidden="true" [style.--status-color]="statusColors[step.status]">

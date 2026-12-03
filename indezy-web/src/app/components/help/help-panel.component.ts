@@ -13,6 +13,7 @@ import { MarkdownViewComponent, articleLanguage } from '../../shared/components/
 import { HELP_ARTICLES, HelpArticle } from './help-articles';
 import { HelpHit, HelpSearchService } from './help-search.service';
 import type { HelpPanelData } from './help-panel.service';
+import { countKey } from '../../shared/utils/count-key';
 
 /** The help article of each page of the app, by the first segments of its address; the getting started one elsewhere. */
 const ARTICLE_BY_PATH: readonly [RegExp, string][] = [
@@ -57,7 +58,7 @@ export function helpArticleFor(url: string): HelpArticle {
       </mat-form-field>
       <p class="cdk-visually-hidden" role="status" data-help-panel-status>
         @if (hits !== null) {
-          {{ hits.length ? ('help.found' | translate: { count: hits.length }) : ('help.noResult' | translate) }}
+          {{ hits.length ? (countKey('help.found', hits.length) | translate: { count: hits.length }) : ('help.noResult' | translate) }}
         }
       </p>
       @if (hits !== null) {
@@ -111,6 +112,9 @@ export function helpArticleFor(url: string): HelpArticle {
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class HelpPanelComponent implements OnInit {
+  /** The translation key for a count: its singular for one ({@link countKey}). */
+  readonly countKey = countKey;
+
   private readonly data = inject<HelpPanelData>(MAT_DIALOG_DATA);
   /** The article shown: the one opened on at first, then one found by the search. */
   article: HelpArticle = HELP_ARTICLES.find(article => article.slug === this.data.slug) ?? HELP_ARTICLES[0];
