@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
   test(`invites a contact to the network from their page (${language}, ${width}px)`, async ({ page }) => {
@@ -23,6 +23,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 }
 
 test('reads an invitation without an account and declines every invitation', async ({ page }) => {
+  await darkThemeChosen(page);
   await page.setViewportSize({ width: 390, height: 844 });
   let declined = false;
   const tokens: (string | null)[] = [];

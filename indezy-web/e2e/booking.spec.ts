@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
@@ -69,6 +69,8 @@ for (const width of [1280, 390]) {
 
 test('books a call without an account, and says when the link does not work', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // A browser where the dark theme was chosen while signed in: the public page is read in it too.
+  await darkThemeChosen(page);
   const booked: unknown[] = [];
   await page.route('**/api/public/booking/*', route => {
     if (!route.request().url().endsWith('/good')) {
@@ -83,6 +85,7 @@ test('books a call without an account, and says when the link does not work', as
   });
 
   await page.goto('/book/good');
+  await expect(page.locator('html')).toHaveClass(/dark-theme/);
   // Without an account the page speaks French until the visitor switches.
   await expect(page.getByRole('heading', { name: 'Appel avec Alice' })).toBeVisible();
   await expect(page.locator('main')).toContainText('Réservez un appel de 30 minutes avec Alice Martin.');

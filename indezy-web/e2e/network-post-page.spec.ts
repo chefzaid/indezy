@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, themeByWidth } from './helpers/workspace';
 
 const leo = { handle: 'leo_m', firstName: 'Léo', lastName: 'Martin', avatar: null, headline: 'Data engineer', stack: [], city: null,
   remote: false, availability: null, availabilityDate: null, languages: [], verified: false };
@@ -13,6 +13,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const en = language === 'en';
     await page.setViewportSize({ width, height: 900 });
     await mockWorkspaceSession(page, language);
+    await themeByWidth(page, language, width);
     await page.route('**/api/users/capabilities', route => route.fulfill({ json: { admin: false, features: { SOCIAL_NETWORK: true } } }));
     await page.route('**/api/network/notifications/unread', route => route.fulfill({ json: { unread: 1 } }));
     await page.route('**/api/network/notifications/read', route => route.fulfill({ status: 204 }));

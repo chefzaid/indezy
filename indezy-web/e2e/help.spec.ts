@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { wcagViolations } from './helpers/axe';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 
 const SLUGS = ['getting-started', 'account', 'shortcuts', 'faq', 'offers', 'pipeline', 'clients-contacts', 'calendar', 'activity-reports',
@@ -104,6 +104,7 @@ test('reads the help and the legal texts without an account, linked from the pre
 });
 
 test('opens the help in the language of its address for a visitor', async ({ page }) => {
+  await darkThemeChosen(page);
   await page.goto('/en/help/offers');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('[data-help-read="offers"] h1')).toHaveText('The offer feed');

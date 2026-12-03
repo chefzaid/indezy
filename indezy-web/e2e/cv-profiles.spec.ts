@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
@@ -210,6 +210,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 }
 
 test('opens a shared CV without an account, and says when the link no longer opens', async ({ page }) => {
+  await darkThemeChosen(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const tokens: (string | undefined)[] = [];
   await page.route('**/api/public/cv-shares', route => {

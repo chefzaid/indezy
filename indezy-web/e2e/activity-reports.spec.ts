@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { wcagViolations } from './helpers/axe';
 
@@ -143,6 +143,7 @@ for (const language of ['en', 'fr'] as const) {
 }
 
 test('explains an expired validation link and switches its language', async ({ page }) => {
+  await darkThemeChosen(page);
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem('indezy-lang', 'fr');
