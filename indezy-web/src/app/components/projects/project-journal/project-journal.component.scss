@@ -70,6 +70,20 @@
       overflow-wrap: anywhere;
       color: var(--app-text);
     }
+
+    .journal-cv {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      color: var(--app-text-muted);
+      font-size: .875rem;
+
+      mat-icon { width: 18px; height: 18px; font-size: 18px; }
+      // The phrase starts lowercase to follow a sentence elsewhere: here it starts the line.
+      span { display: inline-block; }
+      span::first-letter { text-transform: uppercase; }
+    }
   }
 
   .journal-empty {

@@ -52,9 +52,39 @@ public class ContactInteractionService {
     private final ProjectRepository projects;
     private final Clock clock;
 
+    private dev.swirlit.indezy.repository.CvProfileRepository cvProfiles;
+    private dev.swirlit.indezy.repository.CvVersionRepository cvVersions;
+
+    /** The CV profiles and versions, to name the one each email carried; without them, only its kind is said. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setCvs(dev.swirlit.indezy.repository.CvProfileRepository profiles, dev.swirlit.indezy.repository.CvVersionRepository versions) {
+        this.cvProfiles = profiles;
+        this.cvVersions = versions;
+    }
+
+    /** The names of the CV profiles and the labels of the CV versions the emails carried, by id. */
+    record CvNames(Map<Long, String> profiles, Map<Long, String> versions) {
+
+        static final CvNames NONE = new CvNames(Map.of(), Map.of());
+    }
+
+    /** Read at once for a list of exchanges: one query for the profiles and one for the versions, only when an email carried one. */
+    private CvNames cvNames(List<ContactInteraction> list) {
+        java.util.Set<Long> profileIds = list.stream().map(ContactInteraction::getCvProfileId).filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        java.util.Set<Long> versionIds = list.stream().map(ContactInteraction::getCvVersionId).filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Map<Long, String> profiles = profileIds.isEmpty() || cvProfiles == null ? Map.of() : cvProfiles.findAllById(profileIds).stream()
+            .collect(Collectors.toMap(dev.swirlit.indezy.model.CvProfile::getId, profile -> profile.getName() == null ? "" : profile.getName()));
+        Map<Long, String> versions = versionIds.isEmpty() || cvVersions == null ? Map.of() : cvVersions.findAllById(versionIds).stream()
+            .collect(Collectors.toMap(dev.swirlit.indezy.model.CvVersion::getId, version -> version.getLabel() == null ? "" : version.getLabel()));
+        return new CvNames(profiles, versions);
+    }
+
     @Transactional(readOnly = true)
     public ContactInteractionsDto list(Long contactId) {
-        return summarize(interactions.findByContactIdOrderByOccurredOnDescIdDesc(contactId));
+        List<ContactInteraction> found = interactions.findByContactIdOrderByOccurredOnDescIdDesc(contactId);
+        return summarize(found, cvNames(found));
     }
 
     public ContactInteractionDto create(Long contactId, ContactInteractionDto request) {
@@ -100,7 +130,9 @@ public class ContactInteractionService {
     /** The exchanges about opportunity {@code projectId}, with whom, newest first. */
     @Transactional(readOnly = true)
     public List<ContactInteractionDto> listForProject(Long projectId) {
-        return interactions.findByProjectIdOrderByOccurredOnDescIdDesc(projectId).stream().map(ContactInteractionService::toDto).toList();
+        List<ContactInteraction> found = interactions.findByProjectIdOrderByOccurredOnDescIdDesc(projectId);
+        CvNames names = cvNames(found);
+        return found.stream().map(interaction -> toDto(interaction, names)).toList();
     }
 
     /** The exchanges with {@code contactIds} recorded after {@code since}, by contact. */
@@ -272,6 +304,10 @@ public class ContactInteractionService {
 
     /** {@code newestFirst} with the latest day, the response rate and the preferred channel read from it. */
     static ContactInteractionsDto summarize(List<ContactInteraction> newestFirst) {
+        return summarize(newestFirst, CvNames.NONE);
+    }
+
+    static ContactInteractionsDto summarize(List<ContactInteraction> newestFirst, CvNames names) {
         int asked = 0;
         int answered = 0;
         // The channels the contact answered or wrote first on, newest first, and how often.
@@ -300,12 +336,16 @@ public class ContactInteractionService {
             }
         }
         return new ContactInteractionsDto(
-            newestFirst.stream().map(ContactInteractionService::toDto).toList(),
+            newestFirst.stream().map(interaction -> toDto(interaction, names)).toList(),
             newestFirst.isEmpty() ? null : newestFirst.getFirst().getOccurredOn(),
             asked,
             answered,
             asked == 0 ? null : Math.round(answered * 100f / asked),
             preferred);
+    }
+
+    private static String blankless(String name) {
+        return name == null || name.isBlank() ? null : name;
     }
 
     private ContactInteraction fill(ContactInteraction interaction, ContactInteractionDto request) {
@@ -335,13 +375,21 @@ public class ContactInteractionService {
     }
 
     static ContactInteractionDto toDto(ContactInteraction interaction) {
+        return toDto(interaction, CvNames.NONE);
+    }
+
+    static ContactInteractionDto toDto(ContactInteraction interaction, CvNames names) {
         Project project = interaction.getProject();
+        ContactInteractionDto.SentCv cv = interaction.getCvVersionId() != null ?
+            new ContactInteractionDto.SentCv("VERSION", blankless(names.versions().get(interaction.getCvVersionId()))) :
+            interaction.getCvProfileId() != null ?
+                new ContactInteractionDto.SentCv("PROFILE", blankless(names.profiles().get(interaction.getCvProfileId()))) : null;
         return new ContactInteractionDto(interaction.getId(), interaction.getContact().getId(), interaction.getContact().getFullName(),
             interaction.getOccurredOn(), interaction.getChannel(), interaction.getDirection(), interaction.getReplied(),
             interaction.getSummary(), project == null ? null : project.getId(), project == null ? null : project.getRole(),
             interaction.getEmailSentAt() == null ? null : new ContactInteractionDto.SentEmail(interaction.getEmailSentAt(),
                 interaction.getEmailToken() != null, interaction.getEmailOpenedAt(),
-                interaction.getEmailOpens() == null ? 0 : interaction.getEmailOpens()), interaction.getReplyKind(),
+                interaction.getEmailOpens() == null ? 0 : interaction.getEmailOpens(), cv), interaction.getReplyKind(),
             interaction.getWriteBackOn());
     }
 }

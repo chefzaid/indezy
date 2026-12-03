@@ -141,6 +141,11 @@
               @if (entry.exchange.summary) {
                 <div class="journal-content">{{ entry.exchange.summary }}</div>
               }
+              @if (entry.exchange.email?.cv; as cv) {
+                <div class="journal-cv" [attr.data-journal-cv]="entry.exchange.id">
+                  <mat-icon aria-hidden="true">attach_file</mat-icon><span>{{ ('contacts.interactions.sentEmail.' + (cv.kind === 'VERSION' ? 'cvVersion' : 'cvProfile') + (cv.name ? '' : 'Unnamed')) | translate:{ name: cv.name } }}</span>
+                </div>
+              }
             </div>
           }
         }

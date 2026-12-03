@@ -156,6 +156,9 @@
                       {{ 'contacts.interactions.sentEmail.notOpened' | translate }}
                     }
                   }
+                  @if (email.cv; as cv) {
+                    · <span data-sent-email-cv>{{ ('contacts.interactions.sentEmail.' + (cv.kind === 'VERSION' ? 'cvVersion' : 'cvProfile') + (cv.name ? '' : 'Unnamed')) | translate:{ name: cv.name } }}</span>
+                  }
                 </p>
               }
             </div>

@@ -1062,7 +1062,11 @@
       "sentEmail": {
         "sent": "Envoyé depuis Indezy",
         "opened": "Ouvert {{count}} fois, la première le {{date}}",
-        "notOpened": "Pas encore ouvert"
+        "notOpened": "Pas encore ouvert",
+        "cvProfile": "avec le profil de CV {{name}}",
+        "cvProfileUnnamed": "avec un profil de CV",
+        "cvVersion": "avec la version du CV {{name}}",
+        "cvVersionUnnamed": "avec une version du CV de l'opportunité"
       }
     },
     "confirmBulkDelete": "Supprimer ces {{count}} contacts et leurs échanges ?",

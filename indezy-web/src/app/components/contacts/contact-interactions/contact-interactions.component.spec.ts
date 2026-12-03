@@ -99,6 +99,17 @@ describe('ContactInteractionsComponent', () => {
     expect(lines[2]).not.toContain('notOpened');
   });
 
+  it('says which CV an email carried: a profile or a version, by its name, else by its kind', () => {
+    const email = { sentAt: '2026-11-20T09:00:00Z', tracked: false, opens: 0 };
+    const exchange = (id: number, cv: { kind: 'PROFILE' | 'VERSION'; name: string | null } | null): ContactInteraction => ({ id,
+      occurredOn: '2026-11-20', channel: 'EMAIL', direction: 'OUTGOING', replied: null, summary: 'Relance', email: { ...email, cv } });
+    create(of({ ...history, interactions: [exchange(20, { kind: 'VERSION', name: 'ESN Alpha' }), exchange(21, { kind: 'PROFILE', name: null }),
+      exchange(22, null)] }));
+
+    const cvs = Array.from(element().querySelectorAll('[data-sent-email]')).map(line => line.querySelector('[data-sent-email-cv]')?.textContent ?? null);
+    expect(cvs).toEqual(['contacts.interactions.sentEmail.cvVersion', 'contacts.interactions.sentEmail.cvProfileUnnamed', null]);
+  });
+
   it('shows how the AI sorted an answer that came back through Indezy', () => {
     const answer: ContactInteraction = { id: 12, occurredOn: '2026-11-22', channel: 'EMAIL', direction: 'INCOMING', replied: null,
       summary: 'Pas de besoin', replyKind: 'DO_NOT_CONTACT' };
