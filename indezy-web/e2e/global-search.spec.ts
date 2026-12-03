@@ -40,6 +40,8 @@ for (const language of ['en', 'fr']) {
     const dialog = page.getByRole('dialog');
     const input = dialog.getByRole('combobox');
     await expect(input).toBeFocused();
+    // The field draws no outline of its own: its box shows where the focus is.
+    await expect(dialog.locator('.search-box')).not.toHaveCSS('box-shadow', 'none');
     await input.fill('helene');
     await expect(dialog.getByRole('option')).toHaveCount(4);
     await expect(dialog.locator('mark')).toHaveText(['Hélène', 'Hélène', 'Hélène', 'helene']);
