@@ -15,6 +15,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { saveBlob } from '../../../shared/utils/download-file';
 import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/components/ai-cv-rewrite-dialog/ai-cv-rewrite-dialog.component';
 import { CvVersionCompareData, CvVersionCompareDialogComponent } from './cv-version-compare-dialog.component';
+import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/cv-share-dialog.component';
 
 /**
  * The CV versions kept with an opportunity (see docs/features.md#cv-profiles): the dossier tailored to it as it was
@@ -65,6 +66,9 @@ import { CvVersionCompareData, CvVersionCompareDialogComponent } from './cv-vers
                   <span>{{ 'cvProfiles.download.' + choice.layout + '_' + choice.format | translate }}</span>
                 </button>
               }
+              <button mat-menu-item type="button" (click)="share(version)" data-cv-version-share>
+                <mat-icon>link</mat-icon><span>{{ 'cvShares.open' | translate }}</span>
+              </button>
               <mat-divider></mat-divider>
               <button mat-menu-item type="button" (click)="remove(version)" data-cv-version-delete><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
             </mat-menu>
@@ -159,6 +163,12 @@ export class CvVersionsComponent implements OnInit {
     }
     const data: CvVersionCompareData = { projectId: this.projectId, versions: this.versions, left: other.id, right: version.id };
     this.dialog.open(CvVersionCompareDialogComponent, { data, width: '960px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+  }
+
+  /** Shares the version through a link of its own, so an ESN gets that exact CV; or revokes one of its links. */
+  share(version: CvVersion): void {
+    const data: CvShareData = { name: version.label || version.wording.headline || this.i18n.instant('cvVersions.untitled'), cv: { versionId: version.id } };
+    this.dialog.open(CvShareDialogComponent, { data, width: '600px', maxWidth: '95vw' });
   }
 
   remove(version: CvVersion): void {

@@ -78,3 +78,43 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(flag).toHaveCount(0);
   });
 }
+
+for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
+  test(`shares a CV version through a link of its own, listing its links only (${language}, ${width}px)`, async ({ page }) => {
+    const en = language === 'en';
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route(/\/api\/projects\/42\/cv-versions$/, route => route.fulfill({ json: versions }));
+    const link = (id: number, extra: object) => ({ id, profileId: null, profileName: 'ESN Beta', recipient: 'Recruiter', layout: 'NAMED',
+      createdAt: '2026-11-28T08:00:00', expiresAt: '2026-12-05T08:00:00Z', revokedAt: null, active: true, openCount: 3, downloadCount: 1,
+      lastOpenedAt: null, versionId: 2, projectId: 42, ...extra });
+    const shared: unknown[] = [];
+    await page.route(/\/api\/users\/cv-shares$/, route => {
+      if (route.request().method() === 'POST') {
+        shared.push(route.request().postDataJSON());
+        return route.fulfill({ status: 201, json: { token: 'e2e-version-token', share: link(9, { recipient: 'ESN Beta' }) } });
+      }
+      // Another version's link and a profile's are not this version's.
+      return route.fulfill({ json: [link(5, {}), link(6, { versionId: 1, recipient: 'Other' }), link(7, { versionId: null, profileId: 3 })] });
+    });
+
+    await page.goto('/projects/42');
+    await page.locator('[data-cv-version-menu="2"]').click();
+    await page.locator('[data-cv-version-share]').click();
+    const dialog = page.locator('mat-dialog-container');
+    await expect(dialog.locator('h2')).toContainText('ESN Beta');
+    await expect(dialog.locator('[data-cv-share]')).toHaveCount(1);
+    await expect(dialog.locator('[data-cv-share="5"]')).toContainText('Recruiter');
+    await settleDialog(page);
+    await dialog.locator('[data-cv-share-recipient]').fill('ESN Beta');
+    await dialog.locator('[data-cv-share-create]').click();
+    await expect(dialog.locator('[data-cv-share-url]')).toHaveValue(/\/shared-cv#e2e-version-token$/);
+    await expect.poll(() => shared).toEqual([{ versionId: 2, recipient: 'ESN Beta', layout: 'NAMED', days: 7 }]);
+    await settleDialog(page);
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(WCAG).analyze();
+    expect(audit.violations.map(violation => violation.id)).toEqual([]);
+    await dialog.getByRole('button', { name: en ? 'Close' : 'Fermer' }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+}

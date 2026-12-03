@@ -12,8 +12,11 @@ describe('CvShareService', () => {
 
     service.list().subscribe();
     http.expectOne(call => call.url.endsWith('/users/cv-shares') && call.method === 'GET');
-    service.create(3, 'ESN', 'ANONYMOUS', 7).subscribe();
+    service.create({ profileId: 3 }, 'ESN', 'ANONYMOUS', 7).subscribe();
     expect(http.expectOne(call => call.method === 'POST').request.body).toEqual({ profileId: 3, recipient: 'ESN', layout: 'ANONYMOUS', days: 7 });
+    // A CV version kept with an opportunity is shared the same way.
+    service.create({ versionId: 9 }, 'ESN', 'NAMED', 3).subscribe();
+    expect(http.expectOne(call => call.method === 'POST').request.body).toEqual({ versionId: 9, recipient: 'ESN', layout: 'NAMED', days: 3 });
     service.revoke(5).subscribe();
     http.expectOne(call => call.url.endsWith('/users/cv-shares/5/revoke'));
     service.open('secret').subscribe();

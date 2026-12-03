@@ -84,6 +84,9 @@ abstract class ProjectServiceTestSupport {
     @Mock
     protected dev.swirlit.indezy.repository.CvVersionRepository cvVersionRepository;
 
+    @Mock
+    protected dev.swirlit.indezy.repository.CvShareRepository cvShareRepository;
+
     @InjectMocks
     ProjectService projectService;
 

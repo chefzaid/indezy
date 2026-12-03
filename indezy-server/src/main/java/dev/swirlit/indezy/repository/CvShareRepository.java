@@ -21,6 +21,13 @@ public interface CvShareRepository extends JpaRepository<CvShare, Long> {
 
     void deleteByProfileId(Long profileId);
 
+    void deleteByVersionId(Long versionId);
+
+    /** The links of an opportunity's CV versions, when it is deleted with them. */
+    @Modifying
+    @Query("DELETE FROM CvShare s WHERE s.versionId IN (SELECT v.id FROM CvVersion v WHERE v.projectId = :projectId)")
+    int deleteByVersionsOfProject(@Param("projectId") Long projectId);
+
     /** Counts an opening in the database itself, so that two at once both count and neither fails on the row's version. */
     @Modifying
     @Query("UPDATE CvShare s SET s.openCount = s.openCount + 1, s.lastOpenedAt = :now WHERE s.id = :id")

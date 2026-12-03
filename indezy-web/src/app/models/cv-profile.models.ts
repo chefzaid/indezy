@@ -68,10 +68,18 @@ export interface CvProfileSources {
 }
 
 /** A link a CV profile is shared through. */
+/** What a link shares: a CV profile, or a CV version kept with an opportunity. */
+export type CvShareTarget = { profileId: number } | { versionId: number };
+
 export interface CvShare {
   id: number;
-  profileId: number;
+  /** The profile shared, or null when the link shares a CV version. */
+  profileId: number | null;
+  /** The profile's name, or the version's label. */
   profileName: string | null;
+  /** The version shared and the opportunity it was kept with, when the link shares one. */
+  versionId?: number | null;
+  projectId?: number | null;
   recipient: string;
   layout: 'NAMED' | 'ANONYMOUS';
   createdAt: string;
