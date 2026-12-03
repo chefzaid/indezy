@@ -6215,7 +6215,18 @@
     "position": "Poste : {{title}}",
     "removed": "Seulement dans la première version :",
     "added": "Seulement dans la seconde version :",
-    "loadError": "Les versions du CV n'ont pas pu être chargées"
+    "loadError": "Les versions du CV n'ont pas pu être chargées",
+    "toReview": "À revoir : des faits sur lesquels repose sa rédaction ont changé depuis",
+    "reviewError": "La version du CV n'a pas pu être marquée comme revue. Veuillez réessayer.",
+    "changes": {
+      "SKILL_REMOVED": "{{label}} ne figure plus dans vos compétences",
+      "SKILL_ADDED": "{{label}} a été ajoutée à vos compétences, affichée après celles que cette version ordonne",
+      "CERTIFICATION_ADDED": "Nouvelle certification : {{label}}",
+      "CERTIFICATION_REMOVED": "{{label}} n'est plus une certification valide",
+      "ITEM_CHANGED": "{{label}} : modifié ({{fields}})",
+      "ITEM_REMOVED": "{{label}} ne figure plus dans votre profil : son texte est retiré",
+      "ITEM_ADDED": "{{label}} a été ajouté depuis, affiché avec sa propre description"
+    }
   },
   "cvHistory": {
     "open": "Historique",

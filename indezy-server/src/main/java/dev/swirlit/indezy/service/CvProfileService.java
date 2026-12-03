@@ -112,11 +112,17 @@ public class CvProfileService {
      * added that a profile choosing its missions or positions does not show.
      */
     static List<CvProfileDtos.Change> changes(CvProfileDtos.Facts was, CvProfileDtos.Facts now, CvProfileDtos.Profile profile) {
+        return changes(was, now, profile.skills(), profile.missions(), profile.positions());
+    }
+
+    /** As above, for wording that shows {@code skills} in its order and words {@code missions} and {@code positions} (null: all, unworded). */
+    static List<CvProfileDtos.Change> changes(CvProfileDtos.Facts was, CvProfileDtos.Facts now, List<String> skills, List<CvProfileDtos.Item> missions,
+                                              List<CvProfileDtos.Item> positions) {
         List<CvProfileDtos.Change> changes = new ArrayList<>();
-        if (profile.skills() != null) {
+        if (skills != null) {
             List<String> current = now.skills().stream().map(skill -> skill.toLowerCase(Locale.ROOT)).toList();
             List<String> before = was.skills().stream().map(skill -> skill.toLowerCase(Locale.ROOT)).toList();
-            profile.skills().stream().filter(skill -> before.contains(skill.toLowerCase(Locale.ROOT)) && !current.contains(skill.toLowerCase(Locale.ROOT)))
+            skills.stream().filter(skill -> before.contains(skill.toLowerCase(Locale.ROOT)) && !current.contains(skill.toLowerCase(Locale.ROOT)))
                 .forEach(skill -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.SKILL_REMOVED, skill, null)));
             now.skills().stream().filter(skill -> !before.contains(skill.toLowerCase(Locale.ROOT)))
                 .forEach(skill -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.SKILL_ADDED, skill, null)));
@@ -125,8 +131,8 @@ public class CvProfileService {
             .forEach(certification -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_ADDED, certification, null)));
         was.certifications().stream().filter(certification -> !now.certifications().contains(certification))
             .forEach(certification -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_REMOVED, certification, null)));
-        items(changes, "mission", profile.missions(), was, now);
-        items(changes, "position", profile.positions(), was, now);
+        items(changes, "mission", missions, was, now);
+        items(changes, "position", positions, was, now);
         return changes;
     }
 

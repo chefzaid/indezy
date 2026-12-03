@@ -6215,7 +6215,18 @@
     "position": "Position: {{title}}",
     "removed": "Only in the first version:",
     "added": "Only in the second version:",
-    "loadError": "The CV versions could not be loaded"
+    "loadError": "The CV versions could not be loaded",
+    "toReview": "To review: facts its wording relies on changed since it was kept",
+    "reviewError": "The CV version could not be marked as reviewed. Please try again.",
+    "changes": {
+      "SKILL_REMOVED": "{{label}} is no longer in your skills",
+      "SKILL_ADDED": "{{label}} was added to your skills, shown after the ones this version orders",
+      "CERTIFICATION_ADDED": "New certification: {{label}}",
+      "CERTIFICATION_REMOVED": "{{label}} is no longer a valid certification",
+      "ITEM_CHANGED": "{{label}}: its {{fields}} changed",
+      "ITEM_REMOVED": "{{label}} is no longer in your profile: its text is left out",
+      "ITEM_ADDED": "{{label}} was added since, shown with its own description"
+    }
   },
   "cvHistory": {
     "open": "History",

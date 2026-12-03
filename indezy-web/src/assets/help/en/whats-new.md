@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### CV versions kept in step
+
+A CV version kept with an opportunity now keeps each mission's text with that mission, even after you win a newer one, and says **To review** with what changed in your profile since it was kept (a mission's dates, a skill removed, a mission added); **Mark as reviewed** once you have looked it over. See [The pipeline](/help/pipeline).
+
 ### Counts in plain words
 
 Counts now read as you would write them, "1 project" or "3 projects", instead of "3 project(s)", in English and in French; a line giving several counts says each one, as in "Credits read: 3, matched with an invoice: 2". See [Getting started](/help/getting-started).

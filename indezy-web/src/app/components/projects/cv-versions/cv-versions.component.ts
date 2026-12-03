@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, switchMap } from 'rxjs';
 import { CvVersion } from '../../../models';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
@@ -33,6 +33,20 @@ import { CvVersionCompareData, CvVersionCompareDialogComponent } from './cv-vers
             <div class="text">
               <strong>{{ version.label || (version.wording.headline ?? ('cvVersions.untitled' | translate)) }}</strong>
               <span class="muted">{{ version.createdAt | date:'medium' }} · {{ version.language }}</span>
+              @if (version.changes?.length) {
+                <div class="review" role="status" [attr.data-cv-version-review]="version.id">
+                  <p><mat-icon aria-hidden="true">update</mat-icon><strong>{{ 'cvVersions.toReview' | translate }}</strong></p>
+                  <ul>
+                    @for (change of version.changes; track $index) {
+                      <li>{{ 'cvVersions.changes.' + change.kind | translate:{ label: change.label ?? '', fields: fields(change.fields) } }}</li>
+                    }
+                  </ul>
+                  <button mat-button type="button" (click)="restore(version)">{{ 'cvVersions.restore' | translate }}</button>
+                  <button mat-button type="button" (click)="markReviewed(version)" [attr.data-cv-version-reviewed]="version.id">
+                    {{ 'cvProfiles.markReviewed' | translate }}
+                  </button>
+                </div>
+              }
             </div>
             <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'cvVersions.actions' | translate:{ date: (version.createdAt | date:'medium') }"
               [attr.data-cv-version-menu]="version.id">
@@ -62,10 +76,15 @@ import { CvVersionCompareData, CvVersionCompareDialogComponent } from './cv-vers
   styles: [`
     .versions { margin: 16px 0; }
     h2 { margin: 0 0 4px; font-size: 1.05rem; }
-    .entry { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+    .entry { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
     .text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .muted { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
     mat-icon { color: var(--mat-sys-primary); }
+    .entry > mat-icon, .entry > button { margin-top: 4px; }
+    .review { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent); }
+    .review p { display: flex; align-items: center; gap: 6px; margin: 0; }
+    .review mat-icon { width: 18px; height: 18px; font-size: 18px; color: var(--mat-sys-tertiary); }
+    .review ul { margin: 4px 0; padding-left: 24px; font-size: .875rem; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
@@ -78,6 +97,7 @@ export class CvVersionsComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
+  private readonly i18n = inject(TranslateService);
 
   readonly downloads: { layout: 'NAMED' | 'ANONYMOUS'; format: 'PDF' | 'DOCX' }[] = [
     { layout: 'NAMED', format: 'PDF' }, { layout: 'ANONYMOUS', format: 'PDF' }, { layout: 'NAMED', format: 'DOCX' }, { layout: 'ANONYMOUS', format: 'DOCX' }
@@ -114,6 +134,19 @@ export class CvVersionsComponent implements OnInit {
         this.dialog.open(AiCvRewriteDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
       },
       error: () => this.notifications.error('cvVersions.loadError')
+    });
+  }
+
+  /** The facts of an item that changed, as words: "dates, stack". */
+  fields(fields: string[]): string {
+    return fields.map(field => this.i18n.instant('cvProfiles.fields.' + field)).join(', ');
+  }
+
+  /** The version's wording looked over: in step with the profile's facts again. */
+  markReviewed(version: CvVersion): void {
+    this.service.reviewed(this.projectId, version.id).subscribe({
+      next: () => this.load(),
+      error: () => this.notifications.error('cvVersions.reviewError')
     });
   }
 

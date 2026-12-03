@@ -23,6 +23,8 @@ describe('CvVersionService', () => {
     expect(dossier.request.responseType).toBe('blob');
     service.review(42, 3).subscribe();
     expect(http.expectOne(call => call.method === 'GET' && call.url.endsWith('/projects/42/cv-versions/3/review'))).toBeTruthy();
+    service.reviewed(42, 3).subscribe();
+    expect(http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/projects/42/cv-versions/3/reviewed'))).toBeTruthy();
     service.remove(42, 3).subscribe();
     expect(http.expectOne(call => call.method === 'DELETE').request.url).toContain('/projects/42/cv-versions/3');
     http.verify();

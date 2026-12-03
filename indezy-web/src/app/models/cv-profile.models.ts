@@ -122,6 +122,8 @@ export interface CvVersion {
   createdAt: string;
   wording: { headline: string | null; summary: string | null; skills: string[]; missions: { number: number; description: string }[];
     positions: { number: number; description: string }[] };
+  /** What changed since it was kept, or last marked as reviewed, in the facts its wording relies on. */
+  changes?: CvProfileChange[];
 }
 
 

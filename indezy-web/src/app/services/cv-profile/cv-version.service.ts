@@ -32,6 +32,11 @@ export class CvVersionService {
     return this.http.get<AiCvRewrite>(`${this.url}/${projectId}/cv-versions/${id}/review`);
   }
 
+  /** The version's wording looked over against the profile's facts now: in step with them again. */
+  reviewed(projectId: number, id: number): Observable<CvVersion> {
+    return this.http.put<CvVersion>(`${this.url}/${projectId}/cv-versions/${id}/reviewed`, null);
+  }
+
   remove(projectId: number, id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${projectId}/cv-versions/${id}`);
   }

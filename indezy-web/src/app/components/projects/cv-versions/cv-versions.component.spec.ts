@@ -18,7 +18,7 @@ describe('CvVersionsComponent', () => {
   let dialog: jasmine.SpyObj<MatDialog>;
 
   function create(versions: CvVersion[] = [VERSION]): { component: CvVersionsComponent; element: () => HTMLElement } {
-    service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove', 'review']), { changed: new Subject<number>() });
+    service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove', 'review', 'reviewed']), { changed: new Subject<number>() });
     service.list.and.returnValue(of(versions));
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
@@ -44,6 +44,25 @@ describe('CvVersionsComponent', () => {
     expect(service.list).toHaveBeenCalledTimes(1);
     service.changed.next(42);
     expect(service.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('says what changed in the facts a version relies on, until it is marked as reviewed', () => {
+    const flagged: CvVersion = { ...VERSION, changes: [{ kind: 'ITEM_CHANGED', label: 'Lead Kafka', fields: ['dates', 'stack'] },
+      { kind: 'ITEM_ADDED', label: 'Architecte data', fields: [] }] };
+    const { component, element } = create([flagged, { ...VERSION, id: 4, changes: [] }]);
+    const review = element().querySelector('[data-cv-version-review="3"]');
+    expect(review?.querySelectorAll('li').length).toBe(2);
+    expect(review?.querySelector('li')?.textContent).toContain('cvVersions.changes.ITEM_CHANGED');
+    expect(element().querySelector('[data-cv-version-review="4"]')).toBeNull();
+    expect(component.fields(['dates', 'stack'])).toBe('cvProfiles.fields.dates, cvProfiles.fields.stack');
+
+    service.reviewed.and.returnValue(of({ ...VERSION, changes: [] }));
+    (element().querySelector('[data-cv-version-reviewed="3"]') as HTMLButtonElement).click();
+    expect(service.reviewed).toHaveBeenCalledWith(42, 3);
+    expect(service.list).toHaveBeenCalledTimes(2);
+    service.reviewed.and.returnValue(throwError(() => new Error('down')));
+    component.markReviewed(flagged);
+    expect(notifications.error).toHaveBeenCalledWith('cvVersions.reviewError');
   });
 
   it('shows nothing without a version', () => {
