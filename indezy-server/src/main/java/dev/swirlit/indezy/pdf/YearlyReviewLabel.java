@@ -28,7 +28,7 @@ enum YearlyReviewLabel {
     LOST_REASONS("Raisons des refus : %s", "Why they were declined: %s"),
     SKILLS_TITLE("Compétences les plus demandées", "Skills most asked for"),
     NO_SKILLS("Aucune compétence citée par les opportunités de l'année.", "No skill named by the year's opportunities."),
-    SKILL("%s : %d opportunité(s)", "%s: %d opportunit(ies)"),
+    SKILL("%s : %s", "%s: %s"),
     NETWORK_TITLE("Réseau", "Network"),
     NETWORK("%d nouveaux clients · %d nouvelles ESN · %d nouveaux contacts · %d échanges",
         "%d new clients · %d new agencies · %d new contacts · %d exchanges"),

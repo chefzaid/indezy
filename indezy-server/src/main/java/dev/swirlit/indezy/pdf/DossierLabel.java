@@ -9,7 +9,8 @@ enum DossierLabel {
     CONTACT("Contact", "Contact"),
     SUMMARY("Profil", "Summary"),
     SKILLS("Compétences", "Skills"),
-    YEARS("%d an(s)", "%d year(s)"),
+    /** Years of a skill, counted with {@link dev.swirlit.indezy.util.Plural}. */
+    YEARS("%s", "%s"),
     LANGUAGES("Langues", "Languages"),
     CERTIFICATIONS("Certifications", "Certifications"),
     MISSIONS("Expériences", "Experience"),

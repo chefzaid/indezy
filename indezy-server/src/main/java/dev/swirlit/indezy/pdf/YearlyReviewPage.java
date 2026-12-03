@@ -4,6 +4,7 @@ import dev.swirlit.indezy.dto.YearlyReviewDto;
 import dev.swirlit.indezy.dto.YearlyReviewDto.Mission;
 import dev.swirlit.indezy.dto.YearlyReviewDto.Totals;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.util.Plural;
 
 import java.io.IOException;
 import java.text.NumberFormat;
@@ -136,7 +137,8 @@ final class YearlyReviewPage {
             line(YearlyReviewLabel.NO_SKILLS.in(language));
         }
         for (YearlyReviewDto.SkillCount skill : review.topSkills()) {
-            line("• " + YearlyReviewLabel.SKILL.format(language, skill.skill(), skill.count()));
+            line("• " + YearlyReviewLabel.SKILL.format(language, skill.skill(),
+                Plural.count(language, skill.count(), "opportunité", "opportunités", "opportunity", "opportunities")));
         }
     }
 

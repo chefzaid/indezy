@@ -40,7 +40,7 @@ class DossierPdfRendererTest {
         String text = text(renderer.render(dossier("Banque Exemple", null), DocumentLanguage.FR, TODAY));
 
         assertThat(text).contains("Alice Martin", "Dossier de compétences", "Lead Java · Paris", "alice@example.com",
-            "Java (expert, 15 an(s)) · Kafka", "Français, Anglais", "CKA", "Lead Java · Banque Exemple", "Mars 2025 – février 2026",
+            "Java (expert, 15 ans) · Kafka", "Français, Anglais", "CKA", "Lead Java · Banque Exemple", "Mars 2025 – février 2026",
             "depuis Mars 2026", "Environnement : Java 21, Kafka", "Généré par Indezy le 14 novembre 2026");
     }
 
@@ -92,7 +92,7 @@ class DossierPdfRendererTest {
         String text = document.replaceAll("<[^>]+>", "");
 
         assertThat(text).contains("Alice Martin", "Dossier de compétences", "Lead Java · Paris", "alice@example.com",
-            "Java (expert, 15 an(s)) · Kafka", "Français, Anglais", "CKA", "Lead Java · Client communiqué sur demande",
+            "Java (expert, 15 ans) · Kafka", "Français, Anglais", "CKA", "Lead Java · Client communiqué sur demande",
             "Mars 2025 – février 2026", "Refonte du SI de paiement.", "Environnement : Java 21, Kafka", "Généré par Indezy le 14 novembre 2026");
         assertThat(new String(parts.get("docProps/core.xml"), java.nio.charset.StandardCharsets.UTF_8)).contains("Alice Martin");
     }
@@ -138,7 +138,7 @@ class DossierPdfRendererTest {
             areas.addRegion("side", new java.awt.geom.Rectangle2D.Float(0, 0, DossierPage.SIDEBAR, 842));
             areas.addRegion("main", new java.awt.geom.Rectangle2D.Float(DossierPage.SIDEBAR, 0, 595 - DossierPage.SIDEBAR, 842));
             areas.extractRegions(document.getPage(0));
-            assertThat(areas.getTextForRegion("side")).contains("CONTACT", "alice@example.com", "Paris", "COMPÉTENCES", "Java (expert, 15 an(s))",
+            assertThat(areas.getTextForRegion("side")).contains("CONTACT", "alice@example.com", "Paris", "COMPÉTENCES", "Java (expert, 15 ans)",
                 "LANGUES", "Anglais", "CKA").doesNotContain("Refonte");
             assertThat(areas.getTextForRegion("main")).contains("Alice Martin", "Lead Java", "Profil", "Quinze ans de Java", "Expériences",
                 "Lead Java · Banque Exemple", "Refonte du SI de paiement.", "Généré par Indezy").doesNotContain("alice@example.com");
