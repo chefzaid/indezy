@@ -176,7 +176,7 @@ public class ContactEmailScheduleService {
             return null;
         }
         return new Due(email.getUserId(), email.getFreelanceId(), contact.getId(), new ContactEmailService.Message(null, email.getSubject(),
-            email.getBody(), false, false, email.getLanguage(), email.isDossier(), email.getCampaignId(), email.getCvProfileId()));
+            email.getBody(), false, false, email.getLanguage(), email.isDossier(), email.getCampaignId(), email.getCvProfileId(), null));
     }
 
     private static boolean ofCampaign(ContactInteraction exchange, Long campaignId) {

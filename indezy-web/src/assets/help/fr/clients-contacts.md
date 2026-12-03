@@ -63,7 +63,7 @@ La page en déduit le **Dernier contact**, le **Taux de réponse** et le **Canal
 
 ## Écrire à un contact depuis Indezy
 
-Dans **Écrire un e-mail** sur une opportunité, **Envoyer depuis Indezy** envoie le message au contact choisi, en votre nom (« Votre nom via Indezy ») : sa réponse arrive directement à votre adresse, et l'e-mail est noté dans les **Échanges** du contact comme un e-mail de votre part en attente de réponse, il apparaît donc dans les relances à faire. **M'envoyer une copie** vous envoie le même message.
+Dans **Écrire un e-mail** sur une opportunité, **Envoyer depuis Indezy** envoie le message au contact choisi, en votre nom (« Votre nom via Indezy ») : sa réponse arrive directement à votre adresse, et l'e-mail est noté dans les **Échanges** du contact comme un e-mail de votre part en attente de réponse, il apparaît donc dans les relances à faire. **M'envoyer une copie** vous envoie le même message. **Joindre mon CV (PDF)** ajoute votre CV : la dernière version du CV de l'opportunité si elle en garde une (vous pouvez en choisir une autre, ou le profil de CV le plus proche de l'opportunité), sinon ce profil le plus proche.
 
 Cochez **Me prévenir à son ouverture** pour savoir quand il le lit : l'e-mail l'indique en pied de message, et l'échange affiche **Ouvert 2 fois, la première le…** ou **Pas encore ouvert**. Certaines messageries chargent les images d'elles-mêmes et d'autres jamais : prenez-le comme une indication. Les ouvertures sont comptées pendant 30 jours. Jusqu'à 50 e-mails par jour partent d'Indezy ; au-delà, utilisez votre messagerie.
 

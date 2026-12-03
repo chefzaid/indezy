@@ -57,6 +57,22 @@
         <mat-checkbox formControlName="track" data-email-track>{{ 'emails.send.track' | translate }}</mat-checkbox>
         <p class="send-hint">{{ 'emails.send.trackHint' | translate }}</p>
         <mat-checkbox formControlName="copy" data-email-copy>{{ 'emails.send.copy' | translate }}</mat-checkbox>
+        <mat-checkbox formControlName="dossier" data-email-dossier>{{ 'emails.send.dossier' | translate }}</mat-checkbox>
+        @if (form.value.dossier) {
+          @if (versions.length) {
+            <mat-form-field appearance="outline" class="cv-choice" subscriptSizing="dynamic">
+              <mat-label>{{ 'emails.send.cv' | translate }}</mat-label>
+              <mat-select formControlName="cv" data-email-cv>
+                @for (version of versions; track version.id) {
+                  <mat-option [value]="version.id">{{ version.label || version.wording.headline || ('cvVersions.untitled' | translate) }} · {{ version.createdAt | date:'mediumDate' }}</mat-option>
+                }
+                <mat-option value="closest">{{ 'emails.send.closestCv' | translate }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+          } @else {
+            <p class="send-hint">{{ 'emails.send.dossierHint' | translate }}</p>
+          }
+        }
       </div>
     }
   </form>

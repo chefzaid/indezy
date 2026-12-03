@@ -6,9 +6,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
-import { ContactDto, ProjectDto } from '../../../models';
+import { ContactDto, CvVersion, ProjectDto } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { ContactService } from '../../../services/contact/contact.service';
+import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { EmailTemplateService } from '../../../services/email-template/email-template.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
@@ -28,6 +29,7 @@ describe('ProjectEmailDialogComponent', () => {
   let contactsWithBasis = false;
   let dialogRef: jasmine.SpyObj<MatDialogRef<ProjectEmailDialogComponent>>;
   let ai: jasmine.SpyObj<AiService>;
+  let versions: jasmine.SpyObj<CvVersionService>;
 
   function create(setup: () => void = () => undefined, data: object = project): ComponentFixture<ProjectEmailDialogComponent> {
     registerLocaleData(localeFr);
@@ -43,6 +45,8 @@ describe('ProjectEmailDialogComponent', () => {
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     ai = jasmine.createSpyObj('AiService', ['polish']);
+    versions = jasmine.createSpyObj('CvVersionService', ['list']);
+    versions.list.and.returnValue(of([]));
     setup();
     TestBed.configureTestingModule({
       imports: [ProjectEmailDialogComponent, TranslateModule.forRoot()],
@@ -54,7 +58,8 @@ describe('ProjectEmailDialogComponent', () => {
         { provide: UserManagementService, useValue: users },
         { provide: NotificationService, useValue: notifications },
         { provide: MatDialogRef, useValue: dialogRef },
-        { provide: AiService, useValue: ai }
+        { provide: AiService, useValue: ai },
+        { provide: CvVersionService, useValue: versions }
       ]
     });
     const translate = TestBed.inject(TranslateService);
@@ -203,6 +208,42 @@ describe('ProjectEmailDialogComponent', () => {
       copy: true, language: 'FR' }));
     expect(notifications.success).toHaveBeenCalledWith('emails.send.sent', undefined, { name: 'Léa Martin' });
     expect(dialogRef.close).toHaveBeenCalledWith(true);
+  });
+
+  it('attaches the opportunity\'s latest CV version when asked, or the closest profile when picked instead', () => {
+    const kept = (id: number, label: string | null): CvVersion => ({ id, projectId: 8, label, language: 'FR', createdAt: '2026-11-28T10:00:00',
+      wording: { headline: 'Lead Java', summary: null, skills: [], missions: [], positions: [] } });
+    const fixture = create(() => {
+      contacts.emailStatus.and.returnValue(of({ available: true, sentToday: 0, dailyMax: 50 }));
+      versions.list.and.returnValue(of([kept(4, 'ESN Alten'), kept(2, null)]));
+    });
+    const component = fixture.componentInstance;
+    expect(versions.list).toHaveBeenCalledWith(8);
+    contacts.sendEmail.and.returnValue(of({ id: 1, occurredOn: '2026-11-22', channel: 'EMAIL', direction: 'OUTGOING' }));
+    component.form.patchValue({ template: 'own-5' });
+    component.fill();
+    // Not asked: no CV goes, and none is offered.
+    expect(fixture.nativeElement.querySelector('[data-email-cv]')).toBeNull();
+    component.send();
+    expect(contacts.sendEmail.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ dossier: false, cvVersionId: null }));
+
+    component.form.patchValue({ dossier: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-email-cv]')).not.toBeNull();
+    component.send();
+    expect(contacts.sendEmail.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ dossier: true, cvVersionId: 4 }));
+    component.form.patchValue({ cv: 'closest' });
+    component.send();
+    expect(contacts.sendEmail.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ dossier: true, cvVersionId: null }));
+  });
+
+  it('attaches the closest CV profile when the opportunity keeps no version, or they cannot be read', () => {
+    const fixture = create(() => versions.list.and.returnValue(throwError(() => new Error('down'))));
+    fixture.componentInstance.form.patchValue({ dossier: true });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.versions).toEqual([]);
+    expect(fixture.componentInstance.form.value.cv).toBe('closest');
+    expect(fixture.nativeElement.querySelector('[data-email-cv]')).toBeNull();
   });
 
   it('sends nothing with a variable left, and says why a send failed', () => {

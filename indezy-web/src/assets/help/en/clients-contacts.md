@@ -63,7 +63,7 @@ The page works out the **Last contact**, the **Response rate** and the **Preferr
 
 ## Email a contact from Indezy
 
-In **Write an email** on an opportunity, **Send from Indezy** sends the message to the contact chosen, in your name ("Your name via Indezy"): their answer comes straight to your own address, and the email is recorded in the contact's **Exchanges** as an email from you waiting for an answer, so it shows in the follow-ups due. **Send me a copy** sends you the same message.
+In **Write an email** on an opportunity, **Send from Indezy** sends the message to the contact chosen, in your name ("Your name via Indezy"): their answer comes straight to your own address, and the email is recorded in the contact's **Exchanges** as an email from you waiting for an answer, so it shows in the follow-ups due. **Send me a copy** sends you the same message. **Attach my CV (PDF)** adds your CV: the opportunity's latest CV version when it keeps one (you can pick another, or the CV profile closest to the opportunity), else that closest profile.
 
 Tick **Tell me when it is opened** to know when they read it: the email says so at its foot, and the exchange shows **Opened 2×, first on…** or **Not opened yet**. Some mail apps load images on their own and others never, so take it as a hint. Opens are counted for 30 days. Up to 50 emails a day go from Indezy; beyond, use your mail app.
 

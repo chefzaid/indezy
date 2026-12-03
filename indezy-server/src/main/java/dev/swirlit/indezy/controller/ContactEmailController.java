@@ -52,7 +52,7 @@ public class ContactEmailController {
     /** An email to a contact. */
     public record SendRequest(Long projectId, @NotBlank @Size(max = ContactEmailService.SUBJECT_MAX) String subject,
                               @NotBlank @Size(max = ContactEmailService.BODY_MAX) String body, Boolean track, Boolean copy,
-                              DocumentLanguage language, Boolean dossier, Long campaignId, Long cvProfileId) {
+                              DocumentLanguage language, Boolean dossier, Long campaignId, Long cvProfileId, Long cvVersionId) {
 
         // Spring MVC logs bodies through toString at DEBUG: never the subject or the message.
         @Override
@@ -76,7 +76,7 @@ public class ContactEmailController {
         Long campaign = request.campaignId() == null ? null : campaigns.require(workspace, request.campaignId());
         return emails.send(SecurityUtils.getCurrentUserId(), workspace, contactId, new ContactEmailService.Message(
             request.projectId(), request.subject(), request.body(), Boolean.TRUE.equals(request.track()), Boolean.TRUE.equals(request.copy()),
-            request.language(), Boolean.TRUE.equals(request.dossier()), campaign, request.cvProfileId()));
+            request.language(), Boolean.TRUE.equals(request.dossier()), campaign, request.cvProfileId(), request.cvVersionId()));
     }
 
     /** The CV profile an email would carry, when there is one. */

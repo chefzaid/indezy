@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, LOCALE_ID, OnInit, inject } from '@angular/core';
-import { formatDate, formatNumber } from '@angular/common';
+import { DatePipe, formatDate, formatNumber } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -13,7 +13,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, OperatorFunction } from 'rxjs';
 
-import { ContactDto, EmailTemplate, ProjectDto } from '../../../models';
+import { ContactDto, CvVersion, EmailTemplate, ProjectDto } from '../../../models';
+import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { ContactEmailStatus } from '../../../models/contact.models';
 import { AI_POLISH_TONES, AiPolishTone } from '../../../models/ai.models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
@@ -50,7 +51,7 @@ interface TemplateChoice {
  */
 @Component({
   selector: 'app-project-email-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
+  imports: [DatePipe, ReactiveFormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatMenuModule, MatSelectModule, TranslateModule],
   templateUrl: './project-email-dialog.component.html',
   styles: [`
@@ -59,6 +60,7 @@ interface TemplateChoice {
     .polish { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -4px 0 12px; }
     .polish-note { color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
     .send-options { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
+    .cv-choice { margin: 4px 0 4px 40px; max-width: calc(100% - 40px); }
     .send-hint { margin: 0 0 0 40px; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
     .refused { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; color: var(--app-warning, #b26a00); font-size: .875rem; }
   `],
@@ -76,6 +78,9 @@ export class ProjectEmailDialogComponent implements OnInit {
   /** The subject and message before the last polish, to undo it. */
   beforePolish: { subject: string; body: string } | null = null;
   private readonly ai = inject(AiService);
+  private readonly cvVersions = inject(CvVersionService);
+  /** The CV versions kept with the opportunity, the latest first: the one attached to an email is picked among them. */
+  versions: CvVersion[] = [];
   private profile: UserProfile | null = null;
   private readonly dialogRef = inject<MatDialogRef<ProjectEmailDialogComponent>>(MatDialogRef, { optional: true });
 
@@ -91,7 +96,7 @@ export class ProjectEmailDialogComponent implements OnInit {
     private readonly changes: ChangeDetectorRef
   ) {
     this.form = fb.group({ template: [project.draft ? DRAFT : BUILT_IN_EMAILS.includes(project.emailTemplate ?? '') ? project.emailTemplate : BUILT_IN_EMAILS[0]],
-      recipient: [null], subject: [''], body: [''], track: [false], copy: [true] });
+      recipient: [null], subject: [''], body: [''], track: [false], copy: [true], dossier: [false], cv: ['closest'] });
     // A click beside the window or Escape asks before losing what was typed.
     askBeforeClosing(this.dialogRef, () => this.form.dirty);
   }
@@ -101,6 +106,16 @@ export class ProjectEmailDialogComponent implements OnInit {
       this.sending = status;
       this.changes.markForCheck();
     });
+    // The CV attached is the opportunity's latest version when it keeps one; without, the profile closest to it.
+    if (this.project.id) {
+      this.cvVersions.list(this.project.id).pipe(catchError(() => of([]))).subscribe(versions => {
+        this.versions = versions;
+        if (versions.length) {
+          this.form.controls['cv'].setValue(versions[0].id);
+        }
+        this.changes.markForCheck();
+      });
+    }
     let failed = false;
     const recover = <T>(fallback: T): OperatorFunction<T, T> => catchError(() => {
       failed = true;
@@ -202,8 +217,10 @@ export class ProjectEmailDialogComponent implements OnInit {
     }
     this.sendingNow = true;
     const value = this.form.value;
+    const dossier = !!value.dossier;
     this.contactService.sendEmail(recipient.id, { projectId: this.project.id ?? null, subject: value.subject, body: value.body,
-      track: !!value.track, copy: !!value.copy, language: this.translate.currentLang === 'en' ? 'EN' : 'FR' }).subscribe({
+      track: !!value.track, copy: !!value.copy, language: this.translate.currentLang === 'en' ? 'EN' : 'FR', dossier,
+      cvVersionId: dossier && typeof value.cv === 'number' ? value.cv : null }).subscribe({
       next: () => {
         this.sendingNow = false;
         this.notificationService.success('emails.send.sent', undefined, { name: `${recipient.firstName ?? ''} ${recipient.lastName ?? ''}`.trim() });

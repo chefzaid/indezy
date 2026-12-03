@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Your CV with an opportunity's email
+
+**Write an email** on an opportunity now offers **Attach my CV (PDF)** when sending from Indezy: the CV version kept with the opportunity goes, the latest first, or the CV profile closest to it. See [Clients, ESNs and contacts](/help/clients-contacts).
+
 ### A CV version shared by link
 
 A CV version kept with an opportunity now has **Share by link** in its menu, as CV profiles do: the ESN or recruiter opens that exact version and downloads it as a PDF or a Word document without an account, each opening counted, until the link expires or you revoke it; the version then says who it was shared with and how often it was opened. See [The pipeline](/help/pipeline).

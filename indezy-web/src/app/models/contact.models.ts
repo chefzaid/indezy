@@ -95,6 +95,8 @@ export interface ContactEmailRequest {
   campaignId?: number | null;
   /** The CV profile attached as the dossier; none for the one closest to what their company asks for. */
   cvProfileId?: number | null;
+  /** The CV version of the opportunity attached as the dossier, before any profile. */
+  cvVersionId?: number | null;
 }
 
 /** A prospection campaign and what came of it: emails sent and waiting, answers, opportunities opened since, missions won. */

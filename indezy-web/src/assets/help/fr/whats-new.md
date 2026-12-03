@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Votre CV avec l'e-mail d'une opportunité
+
+**Écrire un e-mail** sur une opportunité propose désormais **Joindre mon CV (PDF)** à l'envoi depuis Indezy : la version du CV gardée avec l'opportunité part, la plus récente d'abord, ou le profil de CV le plus proche. Voir [Clients, ESN et contacts](/help/clients-contacts).
+
 ### Une version du CV partagée par lien
 
 Une version du CV gardée avec une opportunité a désormais **Partager par lien** dans son menu, comme les profils de CV : l'ESN ou le recruteur ouvre exactement cette version et la télécharge en PDF ou en Word sans compte, chaque ouverture comptée, jusqu'à ce que le lien expire ou que vous le révoquiez ; la version indique alors avec qui elle a été partagée et combien de fois elle a été ouverte. Voir [Le pipeline](/help/pipeline).
