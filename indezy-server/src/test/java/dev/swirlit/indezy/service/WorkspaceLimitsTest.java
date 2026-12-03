@@ -145,8 +145,8 @@ class WorkspaceLimitsTest {
     void keepsThirtyCvVersionsAnOpportunity() {
         CvVersionRepository versions = mock(CvVersionRepository.class);
         when(versions.countByProjectId(3L)).thenReturn((long) CvVersionService.VERSIONS_MAX);
-        CvVersionService service = new CvVersionService(versions, null, null);
-        assertThatThrownBy(() -> service.create(WORKSPACE, 3L, new CvVersionService.VersionRequest(null, DocumentLanguage.FR, null)))
+        CvVersionService service = new CvVersionService(versions, null, null, null, null);
+        assertThatThrownBy(() -> service.create(1L, WORKSPACE, 3L, new CvVersionService.VersionRequest(null, DocumentLanguage.FR, null)))
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("30 CV versions");
         verify(versions, never()).save(any());
     }

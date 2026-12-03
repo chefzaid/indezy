@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les versions du CV gardées à jour
+
+Une version du CV gardée avec une opportunité garde désormais le texte de chaque mission avec cette mission, même après en avoir gagné une plus récente, et indique **À revoir** avec ce qui a changé dans votre profil depuis (les dates d'une mission, une compétence retirée, une mission ajoutée) ; **Marquer comme revu** une fois que vous l'avez relue. Voir [Le pipeline](/help/pipeline).
+
 ### Les nombres dits simplement
 
 Les nombres se lisent désormais comme on les écrirait, « 1 mission » ou « 3 missions », au lieu de « 3 mission(s) », en français comme en anglais ; une ligne qui donne plusieurs nombres les dit chacun, comme « Crédits lus : 3, rapprochés d'une facture : 2 ». Voir [Prise en main](/help/getting-started).

@@ -57,6 +57,31 @@ class CvVersionIntegrationTest extends TwoAccountsIntegrationTest {
                 .containsEntry("id", (int) project));
         assertThat(call(bob, HttpMethod.GET, versions + "/" + id + "/review", null, String.class).getStatusCode())
             .isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);
+        assertThat((List<Map<String, Object>>) listed.get(1).get("changes")).isEmpty();
+
+        // A newer mission won since lists first: the kept text stays with the mission it was written for, and the version
+        // says what changed in the facts it relies on, until marked as reviewed.
+        long newer = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Architecte data", "dailyRate", 700, "status", "WON",
+            "clientId", aliceClientId, "startDate", "2026-06-01", "techStack", "Spark", "description", "Lac de données."), Map.class));
+        call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail, "position", "Développeuse",
+            "skills", List.of("Kafka")), Map.class);
+        Map<String, Object> again = call(alice, HttpMethod.GET, versions + "/" + id + "/review", null, Map.class).getBody();
+        assertThat((List<Map<String, Object>>) again.get("missions")).extracting(mission -> mission.get("id"), mission -> mission.get("after"))
+            .containsExactly(org.assertj.core.groups.Tuple.tuple((int) newer, "Lac de données."), org.assertj.core.groups.Tuple.tuple((int) project, "Flux temps réel."));
+        assertThat(text(call(alice, HttpMethod.GET, versions + "/" + id + "/dossier", null, byte[].class).getBody()))
+            .contains("Flux temps réel.", "Lac de données.");
+        Map<String, Object> flagged = ((List<Map<String, Object>>) call(alice, HttpMethod.GET, versions, null, List.class).getBody()).get(1);
+        assertThat(((Map<String, Object>) flagged.get("wording")).get("missions")).isEqualTo(List.of(Map.of("number", 2, "description", "Flux temps réel.")));
+        assertThat((List<Map<String, Object>>) flagged.get("changes")).extracting(change -> change.get("kind"), change -> change.get("label"))
+            .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple("SKILL_REMOVED", "Java"),
+                org.assertj.core.groups.Tuple.tuple("ITEM_ADDED", "Architecte data"));
+        Map<String, Object> reviewed = call(alice, HttpMethod.PUT, versions + "/" + id + "/reviewed", null, Map.class).getBody();
+        assertThat((List<Object>) reviewed.get("changes")).isEmpty();
+        Map<String, Object> inStep = ((List<Map<String, Object>>) call(alice, HttpMethod.GET, versions, null, List.class).getBody()).get(1);
+        assertThat((List<Object>) inStep.get("changes")).isEmpty();
+        assertThat(((Map<String, Object>) inStep.get("wording")).get("missions")).isEqualTo(List.of(Map.of("number", 2, "description", "Flux temps réel.")));
+        assertThat(call(bob, HttpMethod.PUT, versions + "/" + id + "/reviewed", null, String.class).getStatusCode())
+            .isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);
 
         assertThat(call(bob, HttpMethod.GET, versions, null, String.class).getStatusCode()).isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);
         assertThat(call(bob, HttpMethod.POST, versions, Map.of("wording", Map.of()), String.class).getStatusCode())

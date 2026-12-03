@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.ai.CvRewriteAiService;
+import dev.swirlit.indezy.dto.CareerDtos;
+import dev.swirlit.indezy.dto.CvProfileDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.CvVersion;
@@ -17,11 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * CV versions (see docs/features.md#cv-profiles): the wording of a dossier tailored to an opportunity, saved and dated
- * with it, each save a new version, drawn again from the profile's facts as they are when it is downloaded.
+ * with it, each save a new version, drawn again from the profile's facts as they are when it is downloaded. Each text
+ * stays with the mission or position it was written for, and a version whose facts changed since is flagged to review.
  */
 @Service
 @RequiredArgsConstructor
@@ -34,30 +39,56 @@ public class CvVersionService {
     private final CvVersionRepository versions;
     private final DossierService dossiers;
     private final CvRewriteAiService rewrites;
+    private final CvProfileService profiles;
+    private final CareerService career;
 
     /** A version to keep: its label (none for the date only), its language, the wording kept in the review. */
     public record VersionRequest(@Size(max = CvVersion.LABEL_MAX) String label, DocumentLanguage language,
                                  @NotNull @Valid CvRewriteAiService.Reviewed wording) {
     }
 
-    /** A version kept, with its wording. */
+    /**
+     * A version kept, with its wording, its texts numbered as the missions and positions are listed now; and what changed
+     * since in the facts it relies on (listed with the opportunity's versions only).
+     */
     public record Version(Long id, Long projectId, String label, DocumentLanguage language, LocalDateTime createdAt,
-                          CvRewriteAiService.Reviewed wording) {
+                          CvRewriteAiService.Reviewed wording, List<CvProfileDtos.Change> changes) {
+
+        public Version {
+            changes = changes == null ? List.of() : List.copyOf(changes);
+        }
     }
 
+    /** The won missions' and past positions' ids, in the order the dossier lists them: text {@code n} is the {@code n}th's. */
+    record Anchors(List<Long> missions, List<Long> positions) {
+
+        Anchors {
+            missions = missions == null ? List.of() : List.copyOf(missions);
+            positions = positions == null ? List.of() : List.copyOf(positions);
+        }
+    }
+
+    /** The opportunity's versions, the latest first, each with what changed since in the facts it relies on. */
     @Transactional(readOnly = true)
-    public List<Version> list(Long projectId) {
-        return versions.findByProjectIdOrderByCreatedAtDescIdDesc(projectId).stream().map(CvVersionService::dto).toList();
+    public List<Version> list(Long userId, Long freelanceId, Long projectId) {
+        List<CvVersion> kept = versions.findByProjectIdOrderByCreatedAtDescIdDesc(projectId);
+        if (kept.isEmpty()) {
+            return List.of();
+        }
+        Anchors now = anchors(freelanceId);
+        CvProfileDtos.Facts facts = kept.stream().anyMatch(version -> version.getFacts() != null) ? profiles.facts(userId, freelanceId) : null;
+        return kept.stream().map(version -> dto(version, now, facts)).toList();
     }
 
     /** All the workspace's versions, for its data export. */
     @Transactional(readOnly = true)
     public List<Version> export(Long freelanceId) {
-        return versions.findByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId).stream().map(CvVersionService::dto).toList();
+        Anchors now = anchors(freelanceId);
+        return versions.findByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId).stream().map(version -> dto(version, now, null)).toList();
     }
 
     @Transactional
-    public Version create(Long freelanceId, Long projectId, VersionRequest request) {
+    public Version create(Long userId, Long freelanceId, Long projectId, VersionRequest request) {
         if (versions.countByProjectId(projectId) >= VERSIONS_MAX) {
             throw new InvalidStateException("This opportunity already keeps " + VERSIONS_MAX + " CV versions: delete one first");
         }
@@ -67,13 +98,23 @@ public class CvVersionService {
         version.setLabel(request.label() == null || request.label().isBlank() ? null : request.label().strip());
         version.setLanguage(request.language() == null ? DocumentLanguage.FR : request.language());
         version.setWording(JSON.writeValueAsString(request.wording()));
-        return dto(versions.save(version));
+        stamp(version, userId, freelanceId);
+        return dto(versions.save(version), anchors(freelanceId), null);
+    }
+
+    /** The wording looked over against the facts as they are now: the version is in step again, its texts with the same items. */
+    @Transactional
+    public Version reviewed(Long userId, Long freelanceId, Long projectId, Long id) {
+        CvVersion version = owned(projectId, id);
+        version.setWording(JSON.writeValueAsString(wording(version, anchors(freelanceId))));
+        stamp(version, userId, freelanceId);
+        return dto(version, anchors(freelanceId), null);
     }
 
     /** The version's dossier, named or anonymized, as a PDF or a Word document, drawn from the profile's facts now. */
     @Transactional(readOnly = true)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long projectId, Long id, DossierLayout layout, DossierFormat format) {
-        Version version = dto(owned(projectId, id));
+        Version version = dto(owned(projectId, id), anchors(freelanceId), null);
         return dossiers.render(CvRewriteAiService.applied(dossiers.dossier(userId, freelanceId, layout), version.wording()), version.language(),
             format);
     }
@@ -81,7 +122,7 @@ public class CvVersionService {
     /** The version's wording as a review again, against the profile as it is now, to edit and keep as a new version. */
     @Transactional(readOnly = true)
     public CvRewriteAiService.CvRewrite review(Long userId, Long freelanceId, Long projectId, Long id) {
-        return rewrites.restored(userId, freelanceId, dto(owned(projectId, id)).wording());
+        return rewrites.restored(userId, freelanceId, dto(owned(projectId, id), anchors(freelanceId), null).wording());
     }
 
     @Transactional
@@ -93,8 +134,52 @@ public class CvVersionService {
         return versions.findByIdAndProjectId(id, projectId).orElseThrow(() -> new ResourceNotFoundException("CV version not found"));
     }
 
-    private static Version dto(CvVersion version) {
+    private Anchors anchors(Long freelanceId) {
+        return new Anchors(dossiers.missionIds(freelanceId), career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList());
+    }
+
+    private void stamp(CvVersion version, Long userId, Long freelanceId) {
+        version.setAnchors(JSON.writeValueAsString(anchors(freelanceId)));
+        version.setFacts(JSON.writeValueAsString(profiles.facts(userId, freelanceId)));
+    }
+
+    /** {@code facts}: the profile's now, to tell what changed since the version was kept; null to leave it out. */
+    private static Version dto(CvVersion version, Anchors now, CvProfileDtos.Facts facts) {
+        CvRewriteAiService.Reviewed kept = JSON.readValue(version.getWording(), CvRewriteAiService.Reviewed.class);
+        Anchors anchors = version.getAnchors() == null ? null : JSON.readValue(version.getAnchors(), Anchors.class);
+        List<CvProfileDtos.Change> changes = facts == null || version.getFacts() == null || anchors == null ? List.of() :
+            CvProfileService.changes(JSON.readValue(version.getFacts(), CvProfileDtos.Facts.class), facts,
+                kept.skills().isEmpty() ? null : kept.skills(), items(kept.missions(), anchors.missions()), items(kept.positions(), anchors.positions()));
         return new Version(version.getId(), version.getProjectId(), version.getLabel(), version.getLanguage(), version.getCreatedAt(),
-            JSON.readValue(version.getWording(), CvRewriteAiService.Reviewed.class));
+            anchors == null ? kept : renumbered(kept, anchors, now), changes);
+    }
+
+    private static CvRewriteAiService.Reviewed wording(CvVersion version, Anchors now) {
+        CvRewriteAiService.Reviewed kept = JSON.readValue(version.getWording(), CvRewriteAiService.Reviewed.class);
+        return version.getAnchors() == null ? kept : renumbered(kept, JSON.readValue(version.getAnchors(), Anchors.class), now);
+    }
+
+    /** The wording with each text numbered as its mission or position is listed now; a text whose item is gone is left out. */
+    static CvRewriteAiService.Reviewed renumbered(CvRewriteAiService.Reviewed wording, Anchors kept, Anchors now) {
+        return new CvRewriteAiService.Reviewed(wording.headline(), wording.summary(), wording.skills(),
+            renumbered(wording.missions(), kept.missions(), now.missions()), renumbered(wording.positions(), kept.positions(), now.positions()));
+    }
+
+    private static List<CvRewriteAiService.Text> renumbered(List<CvRewriteAiService.Text> texts, List<Long> kept, List<Long> now) {
+        List<CvRewriteAiService.Text> found = new ArrayList<>();
+        for (CvRewriteAiService.Text text : texts) {
+            Long id = text == null || text.number() < 1 || text.number() > kept.size() ? null : kept.get(text.number() - 1);
+            int index = id == null ? -1 : now.indexOf(id);
+            if (index >= 0) {
+                found.add(new CvRewriteAiService.Text(index + 1, text.description()));
+            }
+        }
+        return found;
+    }
+
+    /** The items the texts word, by their ids when kept. */
+    private static List<CvProfileDtos.Item> items(List<CvRewriteAiService.Text> texts, List<Long> kept) {
+        return texts.stream().filter(Objects::nonNull).filter(text -> text.number() >= 1 && text.number() <= kept.size())
+            .map(text -> new CvProfileDtos.Item(kept.get(text.number() - 1), text.description())).toList();
     }
 }

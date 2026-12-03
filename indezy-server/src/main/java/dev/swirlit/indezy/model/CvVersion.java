@@ -42,4 +42,16 @@ public class CvVersion extends BaseEntity {
     /** The wording kept, as the review's JSON. */
     @Column(name = "wording", nullable = false, columnDefinition = "TEXT")
     private String wording;
+
+    /**
+     * Which won mission and past position each numbered text of the wording was written for, by id, as JSON: the
+     * missions are listed newest first, so a mission won since would otherwise take the texts of the ones after it.
+     * None for a version kept before 2026-12-03, its texts read by their number.
+     */
+    @Column(name = "anchors", columnDefinition = "TEXT")
+    private String anchors;
+
+    /** The profile's facts the wording relied on when kept or last reviewed, as JSON, to flag the version to review. */
+    @Column(name = "facts", columnDefinition = "TEXT")
+    private String facts;
 }

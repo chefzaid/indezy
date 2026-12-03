@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -36,7 +37,7 @@ public class CvVersionController {
     @GetMapping("/projects/{projectId}/cv-versions")
     public List<CvVersionService.Version> list(@PathVariable Long projectId) {
         accessGuard.requireProject(projectId);
-        return versions.list(projectId);
+        return versions.list(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId);
     }
 
     @Operation(summary = "Keep the wording of a dossier tailored to the opportunity as a dated version", description = "30 at most per opportunity")
@@ -44,7 +45,14 @@ public class CvVersionController {
     @ResponseStatus(HttpStatus.CREATED)
     public CvVersionService.Version create(@PathVariable Long projectId, @Valid @RequestBody CvVersionService.VersionRequest request) {
         accessGuard.requireProject(projectId);
-        return versions.create(accessGuard.requireWorkspace(null), projectId, request);
+        return versions.create(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, request);
+    }
+
+    @Operation(summary = "Mark a CV version as reviewed against the profile's facts now", description = "Its texts stay with the same missions")
+    @PutMapping("/projects/{projectId}/cv-versions/{id}/reviewed")
+    public CvVersionService.Version reviewed(@PathVariable Long projectId, @PathVariable Long id) {
+        accessGuard.requireProject(projectId);
+        return versions.reviewed(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, id);
     }
 
     @Operation(summary = "A CV version's dossier, drawn from the profile's facts now, as a PDF or an editable Word document")

@@ -47,3 +47,34 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-ai-cv-version-label]')).toHaveValue('ESN Alpha');
   });
 }
+
+for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
+  test(`flags a CV version whose facts changed since it was kept, until marked as reviewed (${language}, ${width}px)`, async ({ page }) => {
+    const en = language === 'en';
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    let reviewed = false;
+    const marked: string[] = [];
+    await page.route(/\/api\/projects\/42\/cv-versions$/, route => route.fulfill({ json: [{ ...versions[0], changes: reviewed ? [] : [
+      { kind: 'ITEM_CHANGED', label: 'Lead Kafka', fields: ['dates'] }, { kind: 'ITEM_ADDED', label: 'Architecte data', fields: [] }] }, versions[1]] }));
+    await page.route(/\/api\/projects\/42\/cv-versions\/2\/reviewed$/, route => {
+      marked.push(route.request().method());
+      reviewed = true;
+      return route.fulfill({ json: { ...versions[0], changes: [] } });
+    });
+
+    await page.goto('/projects/42');
+    const flag = page.locator('[data-cv-version-review="2"]');
+    await expect(flag).toContainText(en ? 'Lead Kafka: its dates changed' : 'Lead Kafka : modifié (dates)');
+    await expect(flag).toContainText(en ? 'Architecte data was added since' : 'Architecte data a été ajouté depuis');
+    await expect(page.locator('[data-cv-version-review="1"]')).toHaveCount(0);
+    const audit = await new AxeBuilder({ page }).include('[data-cv-versions]').withTags(WCAG).analyze();
+    expect(audit.violations.map(violation => violation.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await page.locator('[data-cv-version-reviewed="2"]').click();
+    await expect.poll(() => marked).toEqual(['PUT']);
+    await expect(flag).toHaveCount(0);
+  });
+}
