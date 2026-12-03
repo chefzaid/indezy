@@ -69,6 +69,7 @@ public final class DossierPdfRenderer {
             }
             PDDocumentInformation information = document.getDocumentInformation();
             information.setTitle(page.title());
+            PdfLanguage.declare(document, language);
             information.setAuthor(dossier.name());
             information.setCreator("Indezy");
             ByteArrayOutputStream output = new ByteArrayOutputStream();

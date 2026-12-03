@@ -83,6 +83,7 @@ public final class ConversationPdfRenderer {
             }
             PDDocumentInformation information = document.getDocumentInformation();
             information.setTitle(title);
+            PdfLanguage.declare(document, language);
             information.setAuthor(conversation.readerName());
             information.setCreator("Indezy");
             ByteArrayOutputStream output = new ByteArrayOutputStream();

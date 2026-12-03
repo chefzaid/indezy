@@ -37,6 +37,7 @@ public final class ActivityReportPdfRenderer {
             }
             PDDocumentInformation information = document.getDocumentInformation();
             information.setTitle(page.title() + " - " + page.monthTitle());
+            PdfLanguage.declare(document, report.template().language());
             information.setAuthor(report.consultantName());
             information.setCreator("Indezy");
             ByteArrayOutputStream output = new ByteArrayOutputStream();

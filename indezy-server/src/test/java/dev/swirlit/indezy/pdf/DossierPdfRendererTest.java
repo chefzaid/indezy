@@ -36,6 +36,17 @@ class DossierPdfRendererTest {
     }
 
     @Test
+    void saysTheDossiersLanguageAndShowsItsTitle() throws IOException {
+        try (PDDocument french = Loader.loadPDF(renderer.render(dossier("Banque Exemple", null), DocumentLanguage.FR, TODAY));
+             PDDocument english = Loader.loadPDF(renderer.render(dossier("Banque Exemple", null), DocumentLanguage.EN, TODAY))) {
+            assertThat(french.getDocumentCatalog().getLanguage()).isEqualTo("fr");
+            assertThat(english.getDocumentCatalog().getLanguage()).isEqualTo("en");
+            assertThat(english.getDocumentCatalog().getViewerPreferences().displayDocTitle()).isTrue();
+            assertThat(english.getDocumentInformation().getTitle()).isNotBlank();
+        }
+    }
+
+    @Test
     void writesTheProfileSkillsCertificationsAndMissionsInFrench() throws IOException {
         String text = text(renderer.render(dossier("Banque Exemple", null), DocumentLanguage.FR, TODAY));
 

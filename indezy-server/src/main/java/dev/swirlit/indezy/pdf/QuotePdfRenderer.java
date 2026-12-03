@@ -116,6 +116,7 @@ public final class QuotePdfRenderer {
             }
             PDDocumentInformation information = document.getDocumentInformation();
             information.setTitle(page.title());
+            PdfLanguage.declare(document, quote.getLanguage());
             information.setAuthor(seller.getName());
             information.setCreator("Indezy");
             ByteArrayOutputStream output = new ByteArrayOutputStream();
