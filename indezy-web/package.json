@@ -1,6 +1,6 @@
 {
   "name": "indezy-web",
-  "version": "1.38.56",
+  "version": "1.39.0",
   "description": "Job tracking application for freelancers - Frontend",
   "scripts": {
     "ng": "ng",
