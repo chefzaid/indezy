@@ -50,7 +50,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await dialog.locator('[data-expense-vat]').fill('20');
     await expect(dialog.locator('[data-vat-too-high]')).toHaveCount(0);
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-save-expense]').click();
 
@@ -59,7 +59,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect.poll(() => created).toEqual([{ spentOn: `${year}-03-12`, label: en ? 'Train to Lyon' : 'Train pour Lyon', category: 'TRAVEL', amount: 120, vat: 20,
       projectId: null, notes: null }]);
     await expect(dialog).toHaveCount(0);
-    const pageAudit = await new AxeBuilder({ page }).include('.expenses-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const pageAudit = await new AxeBuilder({ page }).include('.expenses-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(pageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

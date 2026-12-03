@@ -35,7 +35,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-report-option="SPAM"]').click();
     await dialog.locator('[data-report-details]').fill('Publicité');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -93,7 +93,7 @@ for (const width of [1280, 390]) {
     await expect(report.locator('[data-report-count]')).toContainText('2 reports');
     await report.locator('[data-report-note]').fill('Spam commercial');
     await expect(page.locator('[data-dashboard-companies]')).toContainText('Capgemini');
-    const audit = await new AxeBuilder({ page }).include('app-admin-moderation').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    const audit = await new AxeBuilder({ page }).include('app-admin-moderation').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

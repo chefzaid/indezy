@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'];
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
   test(`ranks the CV profiles by the answers their emails got (${language}, ${width}px)`, async ({ page }) => {

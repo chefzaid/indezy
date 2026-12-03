@@ -53,7 +53,7 @@ for (const [language, width] of [['en', 1440], ['fr', 1100]] as const) {
     await field.press('Enter');
     await expect.poll(() => sent).toEqual(['Avec plaisir, parlons-en']);
     await expect(chat.locator('[data-message="2"]')).toContainText('Avec plaisir, parlons-en');
-    const audit = await new AxeBuilder({ page }).include('[data-messenger-dock]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-messenger-dock]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath(`messenger-${width}.png`) });
 

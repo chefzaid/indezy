@@ -85,7 +85,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await typing.click();
     await expect(typing).toHaveAttribute('aria-checked', 'false');
     const audit = await new AxeBuilder({ page }).include('[data-profile-network]').include('[data-network-notices]').include('[data-network-messaging]')
-      .include('[data-network-preview]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+      .include('[data-network-preview]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -144,7 +144,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-followers]').click();
     await expect(page.locator('[data-member-list="followers"]')).toContainText('Inès Bernard');
     await expect(page.locator('[data-member-list="followers"] a')).toHaveAttribute('href', '/m/ines_b');
-    const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -201,7 +201,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-directory-member="leo_m"]')).toHaveAttribute('href', '/m/leo_m');
     // The filter's request goes after its button shows pressed: waited for, not read at once.
     await expect.poll(() => asked.at(-1)).toBe('page=0&skill=Kafka&availability=LISTENING');
-    const audit = await new AxeBuilder({ page }).include('app-member-directory').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-member-directory').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -254,14 +254,14 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-suggestion="ines_b"]')).toContainText(en ? 'Also on Kafka' : 'Aussi sur Kafka');
     await expect(page.locator('[data-benchmark-median]')).toContainText(en ? '650 € a day' : '650 € par jour');
     if (await page.locator('[data-rate-benchmark]').isVisible()) {
-      const benchmarkAudit = await new AxeBuilder({ page }).include('[data-rate-benchmark]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+      const benchmarkAudit = await new AxeBuilder({ page }).include('[data-rate-benchmark]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
         .analyze();
       expect(benchmarkAudit.violations.map(violation => violation.id)).toEqual([]);
     }
     // The ESN scorecards beside it: the ESN named, its figures from six freelancers' records.
     if (await page.locator('[data-esn-scorecards]').isVisible()) {
       await expect(page.locator('[data-esn-scorecard="Conseil Exemple"] [data-esn-margin]')).toContainText(en ? '18 to 25 %' : '18 à 25 %');
-      const esnAudit = await new AxeBuilder({ page }).include('[data-esn-scorecards]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+      const esnAudit = await new AxeBuilder({ page }).include('[data-esn-scorecards]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
         .analyze();
       expect(esnAudit.violations.map(violation => violation.id)).toEqual([]);
     }
@@ -313,7 +313,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(mine.locator('[data-files-documents]')).toContainText('retour.pdf');
     await expect(mine.locator('[data-files-documents]')).toContainText(en ? 'PDF · 820 KB · 4 pages' : 'PDF · 820 KB · 4 pages');
     await expect(page.locator('[data-feed-members]')).toHaveAttribute('href', '/network/members');
-    const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -344,7 +344,7 @@ test('finds the saved posts by tag on the saved tab of the reader\'s page', asyn
   await page.locator('[data-saved-tag="kafka"]').click();
   await expect(page.locator('[data-post]')).toHaveCount(1);
   await expect(page.locator('[data-post="1"]')).toContainText('Retour');
-  const audit = await new AxeBuilder({ page }).include('app-saved-posts').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-saved-posts').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -381,7 +381,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-tag-posts] [data-post="3"]')).toBeVisible();
     await page.locator('[data-follow-tag]').click();
     await expect(page.locator('[data-follow-tag]')).toContainText(en ? 'Unfollow the tag' : 'Ne plus suivre le tag');
-    const audit = await new AxeBuilder({ page }).include('app-tag-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-tag-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // Back returns to the feed the tag was reached from.
@@ -419,7 +419,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-notice="LIKE"]')).toContainText(en ? 'Léo and 2 others liked your post' : 'Léo et 2 autres ont aimé votre publication');
     await expect(page.locator('[data-notice="FOLLOW"]')).toContainText(en ? 'Paul started following you' : 'Paul vous suit désormais');
     await expect.poll(() => unread).toBe(0);
-    const audit = await new AxeBuilder({ page }).include('app-network-notifications').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-network-notifications').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
   });
 }
@@ -459,7 +459,7 @@ test('keeps a draft from the feed, then publishes it from the drafts', async ({ 
   await expect(page).toHaveURL(/\/m\/camille\?tab=drafts$/);
   await expect(page.locator('[data-draft="5"]')).toContainText('À relire avant lundi');
   expect(await wcagViolations(page), 'drafts').toEqual([]);
-  const audit = await new AxeBuilder({ page }).include('app-network-drafts').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-network-drafts').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-draft="5"] [data-draft-publish]').click();
   await expect(page.locator('[data-draft="5"]')).toHaveCount(0);

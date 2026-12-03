@@ -31,7 +31,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await expect.poll(() => saves.length).toBe(2);
     expect(saves[1]).toEqual([{ point: 'PAYMENT_TERMS', checked: true, note: '45 jours fin de mois' },
       { point: 'NOTICE_PERIOD', checked: true, note: '15 jours' }]);
-    const audit = await new AxeBuilder({ page }).include('[data-contract-checklist]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-contract-checklist]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

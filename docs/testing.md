@@ -99,8 +99,9 @@ No spec needs the backend: each intercepts the API with `page.route`. `e2e/helpe
 session (`mockWorkspaceSession`), `e2e/helpers/workspace-data.ts` answers every call with a small workspace (calls it
 does not list answer an empty list), and `e2e/helpers/offer-feed.ts` serves the offer feed. Most specs run on a desktop
 and on a phone, many in both languages; several audit the page or dialog they open with `@axe-core/playwright`.
-`accessibility.spec.ts` runs the WCAG 2.1 A and AA rules on every main page, in the light theme on a desktop and the
-dark theme on a phone, and expects no violation.
+`accessibility.spec.ts` runs the WCAG 2.1 and 2.2 A and AA rules on every main page, in the light theme on a desktop and the
+dark theme on a phone, and expects no violation; every other audit runs the same rules (2.2 adds the 24-pixel minimum
+target size, 2.5.8), and the public pages are audited in the dark theme too.
 
 ## Reader Canaries
 

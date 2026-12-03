@@ -54,7 +54,7 @@ for (const width of [1280, 390]) {
     const confirm = dialog.getByRole('button', { name: 'Confirm' });
     await expect(confirm).toBeEnabled();
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations).toEqual([]);
     expect(await page.evaluate(() => document.querySelector('mat-dialog-container')!.scrollWidth <= window.innerWidth)).toBe(true);
     await dialog.screenshot({ path: test.info().outputPath(`refusal-dialog-${width}.png`) });

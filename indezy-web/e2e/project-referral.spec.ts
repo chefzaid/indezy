@@ -33,7 +33,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await card.locator('[data-referral-amount]').fill('20');
     await card.locator('[data-referral-status]').click();
     await page.getByRole('option', { name: en ? 'Due' : 'À régler' }).click();
-    const audit = await new AxeBuilder({ page }).include('app-referral-card').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-referral-card').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await card.locator('[data-referral-save]').click();
     await expect(card.locator('[data-referral-who]')).toContainText(en ? 'Referred by @leo_m' : 'Recommandée par @leo_m');

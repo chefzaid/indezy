@@ -29,12 +29,12 @@ for (const width of [1280, 390]) {
     const card = page.locator('[data-notifications]');
     // The weekly digest, booked calls, network messages (the network is on), the new offers badge and browser notifications.
     await expect(card.getByRole('switch')).toHaveCount(5);
-    const audit = await new AxeBuilder({ page }).include('[data-notifications]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-notifications]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await card.getByRole('switch', { name: 'Email me a weekly digest' }).click();
     await expect(page.getByText('Notifications updated successfully')).toBeVisible();
     await card.getByRole('checkbox', { name: 'Opportunities gone quiet' }).uncheck();
-    const sectionsAudit = await new AxeBuilder({ page }).include('[data-notifications]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const sectionsAudit = await new AxeBuilder({ page }).include('[data-notifications]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(sectionsAudit.violations.map(violation => violation.id)).toEqual([]);
     await card.getByRole('switch', { name: 'Count new offers next to Offers in the menu' }).click();
     await card.getByRole('switch', { name: 'Email me each call booked' }).click();

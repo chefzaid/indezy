@@ -16,7 +16,7 @@ const PAGES = ['/dashboard', '/projects', '/projects/42', '/projects/new', '/cli
  * heading levels without a gap), one line each, empty when it breaks none.
  */
 async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   return results.violations.flatMap(violation => violation.nodes.map(node =>
     `${violation.id} (${violation.impact}): ${node.target.join(' ')}`));
 }
@@ -104,7 +104,7 @@ test('says which language is chosen in its menu, each named in its own language 
   await expect(page.getByRole('menuitemradio', { name: 'Français' })).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('menuitemradio', { name: 'Français' }).locator('[lang="fr"]')).toHaveCount(1);
   // The menu itself; the overlay holding it lies outside the page's landmarks, as every menu's does.
-  const menu = await new AxeBuilder({ page }).include('.mat-mdc-menu-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const menu = await new AxeBuilder({ page }).include('.mat-mdc-menu-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']).analyze();
   expect(menu.violations.map(violation => violation.id)).toEqual([]);
 });
 

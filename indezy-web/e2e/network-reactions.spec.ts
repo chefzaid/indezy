@@ -34,7 +34,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await like.press('ArrowUp');
     await expect(page.locator('[data-react]')).toHaveCount(5);
     await expect(page.locator('[data-react="LIKE"]')).toBeFocused();
-    const audit = await new AxeBuilder({ page }).include('.reaction-menu').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('.reaction-menu').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-react="BRAVO"]').click();
     await expect(like).toHaveAttribute('data-reaction', 'BRAVO');

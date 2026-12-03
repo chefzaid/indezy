@@ -31,7 +31,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.goto('/support?page=/invoices');
     await expect(page.locator('[data-support-answer]')).toContainText(en ? 'From Profile → Account.' : 'Depuis Profil → Compte.');
     await expect(page.locator('[data-support-context]')).toContainText('/invoices');
-    const audit = await new AxeBuilder({ page }).include('.support-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('.support-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-support-subject]').fill('PDF');
     await page.locator('[data-support-description]').fill('Blank');

@@ -32,7 +32,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await text.pressSequentially('Merci @cam');
     await expect(page.locator('[data-mention-choice]')).toHaveCount(2);
     const audit = await new AxeBuilder({ page }).include('[data-composer]').include('[data-mention-list]')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await text.press('ArrowDown');
     await text.press('Enter');

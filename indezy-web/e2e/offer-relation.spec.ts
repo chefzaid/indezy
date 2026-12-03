@@ -23,7 +23,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-offer="3"] [data-offer-unanswered]')).toHaveAccessibleDescription(/4 messages/);
     await expect(page.locator('[data-offer="3"] [data-offer-worked-with]')).toHaveCount(0);
     await expect(page.locator('[data-offer="3"] [data-offer-end-client]')).toContainText('Airbus');
-    const audit = await new AxeBuilder({ page }).include('[data-offer="2"]').include('[data-offer="3"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-offer="2"]').include('[data-offer="3"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
   });
 }

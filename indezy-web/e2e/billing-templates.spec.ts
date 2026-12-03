@@ -60,7 +60,7 @@ for (const language of ['en', 'fr']) {
       // Audited once the starter menu is gone and the section done moving: a colour caught mid-fade fails the contrast check.
       await expect(page.locator('.mat-mdc-menu-panel')).toHaveCount(0);
       await section.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined))));
-      const audit = await new AxeBuilder({ page }).include('[data-billing-templates]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+      const audit = await new AxeBuilder({ page }).include('[data-billing-templates]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
         .analyze();
       expect(audit.violations.map(violation => violation.id)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -73,7 +73,7 @@ for (const language of ['en', 'fr']) {
       await page.reload();
       await expect(page.locator('h1')).toContainText(language === 'en' ? 'Document templates' : 'Modèles de documents');
       await expect(page.locator('table').first()).toContainText('{{document.number}}');
-      const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+      const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
       expect(audit.violations.map(violation => violation.id)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });

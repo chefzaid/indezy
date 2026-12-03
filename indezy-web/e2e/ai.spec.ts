@@ -5,7 +5,7 @@ import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 import { mockFeed } from './helpers/offer-feed';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'];
 const status = { available: true, reason: null, ownKey: false, model: null, spentUsd: 0.4, limitUsd: 2,
   models: { POSTING: 'claude-haiku-5-5', TRIAGE: 'claude-haiku-5-5', MESSAGE: 'claude-sonnet-5-5', DOSSIER: 'claude-sonnet-5-5',
     FIT: 'claude-opus-5-5', CHAT: 'claude-opus-5-5' } };

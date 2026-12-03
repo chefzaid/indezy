@@ -57,7 +57,7 @@ for (const [language, width] of [['en', 1920], ['fr', 1366], ['en', 390]] as con
       expect((await me.boundingBox())!.x).toBeLessThan(feed.x);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-network-feed').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
 
     // The search suggests members and tags; a member picked opens their page.
@@ -79,7 +79,7 @@ for (const [language, width] of [['en', 1920], ['fr', 1366], ['en', 390]] as con
     await expect(page.locator('[data-search-result-member="leo_m"]')).toBeVisible();
     await expect(page.locator('[data-search-result-tag="java"]')).toBeVisible();
     await expect(page.locator('[data-search-posts]')).toContainText('Retour sur Kafka en prod');
-    const results = await new AxeBuilder({ page }).include('app-network-search-results').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    const results = await new AxeBuilder({ page }).include('app-network-search-results').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
       .analyze();
     expect(results.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -132,7 +132,7 @@ for (const [language, width] of [['fr', 1600], ['en', 390]] as const) {
     await filter('unread').click();
     await expect(page.locator('[data-notice="MENTION"]')).toBeVisible();
     await expect(page.locator('[data-notice]')).toHaveCount(1);
-    const audit = await new AxeBuilder({ page }).include('app-network-notifications').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    const audit = await new AxeBuilder({ page }).include('app-network-notifications').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -174,7 +174,7 @@ for (const [language, width] of [['fr', 1600], ['en', 390]] as const) {
     await page.locator('[data-tab-recommendations]').click();
     await expect(page.locator('[data-recommendation]')).toContainText('CTO, Acme');
     await expect(page.locator('[data-ask-recommendation]')).toHaveCount(0);
-    const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -217,7 +217,7 @@ test('tells a member who viewed their page, and browses privately', async ({ pag
   await expect(page).toHaveURL(/tab=viewers/);
   await expect(page.locator('[data-viewer="leo_m"]')).toBeVisible();
   await expect(page.locator('[data-viewers-anonymous]')).toContainText('1 member browsing privately');
-  const audit = await new AxeBuilder({ page }).include('app-network-viewers').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-network-viewers').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-private-viewing] button').click();
   await expect(page.locator('[data-viewer]')).toHaveCount(0);
@@ -255,7 +255,7 @@ test('shows an author their post\'s analytics and their activity, and counts oth
   await page.locator('[data-post="3"] [data-post-insights]').click();
   await expect(page.locator('[data-post-figures]')).toContainText('130');
   await expect(page.locator('[data-post-figures]')).toContainText('Membres atteints');
-  const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 
   // Another member's post shown in the feed is counted for its author; one's own is not.
@@ -291,7 +291,7 @@ test('shows the post a member pinned first, their About section and the missions
   await expect(page.locator('[data-post]').first()).toHaveAttribute('data-post', '5');
   await expect(page.locator('[data-post="5"] [data-post-pinned]')).toContainText('Épinglé');
   await expect(page.locator('[data-post]')).toHaveCount(2);
-  const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-member-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -329,7 +329,7 @@ test('sends a post in a message, read there as the post\'s card', async ({ page 
   await page.locator('[data-send-target="mines_b"] input').check();
   await page.locator('[data-send-note]').fill('À lire');
   await settleDialog(page);
-  const audit = await new AxeBuilder({ page }).include('app-send-post-dialog').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-send-post-dialog').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-send-submit]').click();
   await expect(page.getByText('Sent in 2 conversations')).toBeVisible();
@@ -368,7 +368,7 @@ test('narrows the search results with filters, and offers the last searches', as
   await page.locator('[data-filter-city]').fill('Lyon');
   await page.locator('[data-filter-city]').press('Enter');
   await expect.poll(() => asked.at(-1)).toContain('city=Lyon');
-  const audit = await new AxeBuilder({ page }).include('app-network-search-results').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+  const audit = await new AxeBuilder({ page }).include('app-network-search-results').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
     .analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-search-tab="posts"]').click();
@@ -413,7 +413,7 @@ test('marks the notifications read, deletes one and turns a kind off', async ({ 
   await expect(page.locator('li.unread')).toHaveCount(2);
   await page.locator('[data-notices-mark-all]').click();
   await expect(page.locator('li.unread')).toHaveCount(0);
-  const audit = await new AxeBuilder({ page }).include('app-network-notifications').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+  const audit = await new AxeBuilder({ page }).include('app-network-notifications').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
     .analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-notice="MENTION"] [data-notice-menu]').click();
@@ -443,7 +443,7 @@ test('measures the strength of one\'s card, each gap one click from where it is 
   await expect(strength).toContainText('Force de votre carte');
   await expect(strength.locator('[data-strength-gap="city"]')).toContainText('Afficher votre ville');
   await expect(strength.locator('[data-strength-gap="about"] a')).toHaveAttribute('href', '/profile?tab=network');
-  const audit = await new AxeBuilder({ page }).include('app-card-strength').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-card-strength').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -486,7 +486,7 @@ for (const [language, width] of [['fr', 1600], ['en', 390]] as const) {
     await page.locator('[data-community-new]').click();
     await page.locator('[data-community-name]').fill('Kafka');
     await page.locator('[data-community-description]').fill('Streams et brokers');
-    const audit = await new AxeBuilder({ page }).include('app-network-communities').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    const audit = await new AxeBuilder({ page }).include('app-network-communities').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
       .analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-community-create]').click();
@@ -501,7 +501,7 @@ for (const [language, width] of [['fr', 1600], ['en', 390]] as const) {
     await page.locator('mat-dialog-container button').last().click();
     await expect(page.locator('[data-post="8"]')).toHaveCount(0);
     expect(removed).toBe(true);
-    const pageAudit = await new AxeBuilder({ page }).include('app-network-community').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    const pageAudit = await new AxeBuilder({ page }).include('app-network-community').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
       .analyze();
     expect(pageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -549,7 +549,7 @@ test('names a post\'s community in the home feed, asks to join a private communi
   await page.locator('[data-community-tab-requests]').click();
   await page.locator('[data-community-accept="zoe_l"]').click();
   await expect(page.locator('[data-community-request]')).toHaveCount(0);
-  const audit = await new AxeBuilder({ page }).include('app-network-community').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-network-community').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -582,7 +582,7 @@ test('says one is open to work in one click, the badge on one\'s photo, and find
   await expect(page.locator('[data-open-to-work]').first()).toBeVisible();
   await page.locator('[data-directory-now]').click();
   await expect.poll(() => asked.at(-1)).toContain('now=true');
-  const audit = await new AxeBuilder({ page }).include('app-member-directory').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('app-member-directory').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
 
@@ -605,7 +605,7 @@ test('narrows the Missions tab with its filters', async ({ page }) => {
   await page.locator('[data-mission-filter-remote="3"]').click();
   await page.locator('[data-mission-filter-hide-taken]').click();
   await expect.poll(() => asked.at(-1)).toMatch(/remote=3.*hideTaken=true/);
-  const audit = await new AxeBuilder({ page }).include('[data-mission-filters]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('[data-mission-filters]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-mission-filter-clear]').click();
   await expect.poll(() => asked.at(-1)).toBe('?page=0');

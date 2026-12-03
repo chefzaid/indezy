@@ -43,7 +43,7 @@ for (const language of ['en', 'fr']) {
     await expect(card.locator('[data-billed-days-billed]')).toContainText('/ 200 (21 %)');
     await expect(card.locator('[data-billed-days-projected]')).toHaveText('154');
     await expect(card.locator('[data-billed-days-gap]')).toContainText('46');
-    const audit = await new AxeBuilder({ page }).include('[data-billed-days]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-billed-days]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
   });
 }
