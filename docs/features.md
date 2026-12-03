@@ -1250,7 +1250,8 @@ Resend refuses it. **Send me a copy** (on by default) sends the freelancer the s
 **Attach my CV (PDF)** in **Write an email** asks for it; when the opportunity keeps CV versions, its latest one is
 picked first (`cvVersionId`, in the version's own language), or **The CV profile closest to this opportunity**. A version
 deleted since, or not the opportunity's, gives way to the closest profile, and the exchange keeps which version went
-(`contact_interactions.cv_version_id`).
+(`contact_interactions.cv_version_id`). A contact's **Exchanges** and the opportunity's journal then say which CV each
+email carried (`email.cv`: `PROFILE` or `VERSION` and its name, read for all the exchanges at once).
 
 **Email my ESN contacts**, in **Announce my availability (AI)** on the week's goal, lists the contacts with an address at
 the ESNs the workspace had an opportunity with, as the ESN or the client, whose contacts answered it before, or that

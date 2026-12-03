@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Votre CV avec l'e-mail d'une opportunité
 
-**Écrire un e-mail** sur une opportunité propose désormais **Joindre mon CV (PDF)** à l'envoi depuis Indezy : la version du CV gardée avec l'opportunité part, la plus récente d'abord, ou le profil de CV le plus proche. Voir [Clients, ESN et contacts](/help/clients-contacts).
+**Écrire un e-mail** sur une opportunité propose désormais **Joindre mon CV (PDF)** à l'envoi depuis Indezy : la version du CV gardée avec l'opportunité part, la plus récente d'abord, ou le profil de CV le plus proche ; les échanges du contact et le journal de l'opportunité indiquent ensuite quel CV chaque e-mail portait. Voir [Clients, ESN et contacts](/help/clients-contacts).
 
 ### Une version du CV partagée par lien
 

@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### Your CV with an opportunity's email
 
-**Write an email** on an opportunity now offers **Attach my CV (PDF)** when sending from Indezy: the CV version kept with the opportunity goes, the latest first, or the CV profile closest to it. See [Clients, ESNs and contacts](/help/clients-contacts).
+**Write an email** on an opportunity now offers **Attach my CV (PDF)** when sending from Indezy: the CV version kept with the opportunity goes, the latest first, or the CV profile closest to it; the contact's exchanges and the opportunity's journal then say which CV each email carried. See [Clients, ESNs and contacts](/help/clients-contacts).
 
 ### A CV version shared by link
 

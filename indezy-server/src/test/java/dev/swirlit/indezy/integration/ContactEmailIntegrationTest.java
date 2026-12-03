@@ -235,6 +235,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void attachesTheCvProfileClosestToWhatTheEmailIsAboutOrTheOneChosen() throws Exception {
         Map<String, Object> profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
         profile.put("skills", List.of("Java", "Kafka", "Angular"));
@@ -274,6 +275,10 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(jdbcTemplate.queryForList("SELECT cv_profile_id FROM contact_interactions WHERE contact_id = ? ORDER BY id", Long.class, contact))
             .containsExactly(jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class), backend,
                 jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class));
+        // Each named in the exchanges by the profile it carried, the newest first.
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/contacts/" + contact + "/interactions", null, Map.class).getBody()
+            .get("interactions")).extracting(exchange -> ((Map<String, Object>) exchange.get("email")).get("cv")).containsExactly(
+                Map.of("kind", "PROFILE", "name", "Front"), Map.of("kind", "PROFILE", "name", "Backend"), Map.of("kind", "PROFILE", "name", "Front"));
         call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", java.time.LocalDate.now().toString(),
             "channel", "EMAIL", "direction", "INCOMING", "summary", "Intéressée"), Map.class);
         call(alice, HttpMethod.POST, "/projects", Map.of("role", "Lead Kafka", "dailyRate", 650, "status", "WON", "clientId", client,
@@ -307,6 +312,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void attachesTheCvVersionOfTheOpportunityChosenAndKeepsWhichOneWent() throws Exception {
         Map<String, Object> profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
         profile.put("skills", List.of("Java", "Kafka"));
@@ -339,6 +345,12 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         // Each email kept with the version it carried, for what was sent with the opportunity.
         assertThat(jdbcTemplate.queryForList("SELECT cv_version_id FROM contact_interactions WHERE contact_id = ? ORDER BY id", Long.class, contact))
             .containsExactly(version, null);
+        // The exchanges say which CV each email carried, by the version's label; the one drawn from the dossier says none.
+        Map<String, Object> listed = call(alice, HttpMethod.GET, "/contacts/" + contact + "/interactions", null, Map.class).getBody();
+        assertThat((List<Map<String, Object>>) listed.get("interactions")).extracting(exchange -> ((Map<String, Object>) exchange.get("email")).get("cv"))
+            .containsExactly(null, Map.of("kind", "VERSION", "name", "ESN Data"));
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/projects/" + project + "/interactions", null, List.class).getBody())
+            .extracting(exchange -> ((Map<String, Object>) exchange.get("email")).get("cv")).containsExactly(null, Map.of("kind", "VERSION", "name", "ESN Data"));
     }
 
     private static String pdfText(byte[] pdf) throws java.io.IOException {

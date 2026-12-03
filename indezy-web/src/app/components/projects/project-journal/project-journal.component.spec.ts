@@ -95,6 +95,13 @@ describe('ProjectJournalComponent', () => {
     expect(element().textContent).not.toContain('projects.notes.empty');
   });
 
+  it('says which CV an email about the opportunity carried', () => {
+    create(mission, () => undefined, of([{ ...call, channel: 'EMAIL', email: { sentAt: '2026-10-20T09:00:00Z', tracked: false, opens: 0,
+      cv: { kind: 'VERSION', name: 'ESN Alpha' } } }, { ...call, id: 31, channel: 'EMAIL' }]));
+    expect(element().querySelector('[data-journal-cv="30"]')?.textContent).toContain('contacts.interactions.sentEmail.cvVersion');
+    expect(element().querySelector('[data-journal-cv="31"]')).toBeNull();
+  });
+
   it('reports notes or exchanges that could not be loaded', () => {
     create(mission, () => projectService.getProjectNotes.and.returnValue(throwError(() => new Error('down'))),
       throwError(() => new Error('down')));

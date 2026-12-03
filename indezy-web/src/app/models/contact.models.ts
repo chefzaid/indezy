@@ -72,6 +72,8 @@ export interface SentEmail {
   tracked: boolean;
   openedAt?: string | null;
   opens: number;
+  /** The CV it carried, drawn from a CV profile or a CV version, by its name or label (none when gone or unnamed). */
+  cv?: { kind: 'PROFILE' | 'VERSION'; name: string | null } | null;
 }
 
 /** Whether email can go from Indezy, and how many went for the workspace in the last 24 hours. */
