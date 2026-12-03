@@ -4,11 +4,12 @@ import { expect, test } from './fixtures';
 import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
+import { offer } from './helpers/offer-feed';
 
 /** The app's main pages, each audited once its content is shown. */
 const PAGES = ['/dashboard', '/projects', '/projects/42', '/projects/new', '/clients', '/clients/3', '/contacts', '/contacts/2',
   '/sources', '/calendar', '/archive', '/review', '/profile', '/offers', '/welcome', '/p/workspace-test', '/admin',
-  '/invoices', '/quotes', '/expenses', '/documents', '/timeline', '/activity-reports', '/offers/sites'];
+  '/invoices', '/quotes', '/expenses', '/documents', '/timeline', '/activity-reports', '/offers/sites', '/offers/1', '/offers/2'];
 
 /**
  * The WCAG 2.1 A and AA rules a page breaks, and axe's best practices (one main landmark, everything in a landmark,
@@ -47,12 +48,20 @@ for (const { language, theme, phone } of [
         disabledAt: '2026-10-01T10:00:00Z', deleted: false, admin: false },
       { id: 1, email: 'workspace@example.test', firstName: 'Workspace', lastName: 'Test', createdAt: '2026-01-01T10:00:00Z',
         disabledAt: null, deleted: false, admin: true }], total: 2, page: 0, size: 20 } }));
+    // An offer's own page, and an expired one: its card told by a badge and a dashed outline, at full contrast.
+    await page.route(/\/api\/offers\/1$/, route => route.fulfill({ json: offer(1, { description: 'Refonte complète du SI bancaire.' }) }));
+    await page.route(/\/api\/offers\/2$/, route => route.fulfill({ json: offer(2, { expired: true,
+      expiresAt: new Date(Date.now() - 86_400_000).toISOString(), description: 'Plateforme data.' }) }));
     await page.route('**/api/admin/features', route => route.fulfill({ json: [
       { flag: 'OFFER_FEED', enabled: true }, { flag: 'DATA_IMPORT', enabled: false }] }));
 
     for (const path of PAGES) {
       await page.goto(path);
       await settled(page);
+      if (path === '/offers/2') {
+        // The expired offer itself was audited, not the page saying an offer is gone.
+        await expect(page.locator('[data-offer-expired]')).toBeVisible();
+      }
       expect(await violations(page), path).toEqual([]);
       // Spoken in the language shown (WCAG 3.1.1): the page does not stay marked French in English.
       await expect(page.locator('html'), path).toHaveAttribute('lang', language);
