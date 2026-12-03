@@ -75,3 +75,24 @@ test('keeps what the keyboard reaches out from under the messenger corner (1280p
   const reached = (await target.boundingBox())!;
   expect(reached.y + reached.height).toBeLessThanOrEqual(held.y);
 });
+
+test('keeps what the keyboard reaches out from under the button that writes a post (390px)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await mockWorkspaceSession(page, 'en');
+  await page.route('**/api/users/capabilities', route => route.fulfill({ json: { admin: false, features: { SOCIAL_NETWORK: true } } }));
+  await page.route('**/api/network/feed?**', route => route.fulfill({ json: { posts: Array.from({ length: 20 }, (_, index) => post(index + 1)),
+    page: 0, more: false } }));
+
+  await page.goto('/network');
+  await expect(page.locator('[data-post="20"]')).toBeAttached();
+  const fab = page.locator('[data-composer-fab]');
+  await expect(fab).toBeVisible();
+  await expect.poll(() => page.locator('.app-main-content').evaluate(element => element.style.scrollPaddingBottom)).not.toBe('');
+  await page.locator('.app-main-content').evaluate(element => element.scrollTo(0, 0));
+  // Going down, the next focus scrolls to the bottom edge, where the button floats.
+  const link = page.locator('[data-post="8"] [data-post-permalink]');
+  await link.evaluate(element => element.scrollIntoView({ block: 'end' }));
+  const floating = (await fab.boundingBox())!;
+  const reached = (await link.boundingBox())!;
+  expect(reached.y + reached.height).toBeLessThanOrEqual(floating.y);
+});
