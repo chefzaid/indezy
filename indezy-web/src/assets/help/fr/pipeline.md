@@ -36,7 +36,7 @@ Chaque opportunité est à l'une de ces six étapes, une colonne chacune :
 
 1. Cliquez sur **Nouvelle mission** pour en créer une, ou sur **Depuis le lien d'une offre** pour partir d'une annonce (voir [Offres](/help/offers)).
 2. Filtrez par mots, TJM, mode de travail, technologies, étape, saison, dates, durée, client ou **Archive**. Les filtres restent dans l'adresse de la page.
-3. **Exporter le récapitulatif** télécharge en CSV les opportunités qui démarrent cette année.
+3. **Exporter le récapitulatif** télécharge en CSV les opportunités qui démarrent cette année, en français, avec des points-virgules comme les tableurs français les attendent.
 4. **Carte** affiche les opportunités sur une carte, autour de votre domicile.
 
 ## Archiver une opportunité

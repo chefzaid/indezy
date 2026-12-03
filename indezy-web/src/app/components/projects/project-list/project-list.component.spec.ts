@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { FreelanceDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
 import { Season } from '../../../models/season.models';
@@ -304,9 +304,13 @@ describe('ProjectListComponent', () => {
         .find(button => button.textContent!.includes('projects.exportSummary'))!;
       exportButton.click();
 
-      expect(projectService.downloadYearlySummary).toHaveBeenCalledWith(7, year);
+      // In the interface's language: French unless it is English.
+      expect(projectService.downloadYearlySummary).toHaveBeenCalledWith(7, year, 'FR');
       expect(createUrl).toHaveBeenCalledWith(blob);
       expect(downloaded).toBe(`indezy-summary-${year}.csv`);
+      spyOn(TestBed.inject(TranslateService), 'getCurrentLang').and.returnValue('en');
+      exportButton.click();
+      expect(projectService.downloadYearlySummary).toHaveBeenCalledWith(7, year, 'EN');
     });
 
     it('reports a summary that could not be exported', () => {

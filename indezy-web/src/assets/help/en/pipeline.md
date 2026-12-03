@@ -36,7 +36,7 @@ Each opportunity sits at one of these six stages, one column each:
 
 1. Click **New project** to create one, or **From an offer link** to start from a job ad (see [Offers](/help/offers)).
 2. Filter by words, daily rate, work mode, technologies, stage, season, dates, duration, client or **Archive**. Filters stay in the page's address.
-3. **Export summary** downloads the opportunities starting this year as CSV.
+3. **Export summary** downloads the opportunities starting this year as CSV, in the interface's language.
 4. **Map** shows the opportunities on a map around your home.
 
 ## Archive an opportunity
