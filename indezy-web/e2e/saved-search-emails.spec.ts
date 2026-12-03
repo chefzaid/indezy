@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { darkThemeChosen } from './helpers/workspace';
 import { mockFeed, savedSearch, searchEmails } from './helpers/offer-feed';
 import { wcagViolations } from './helpers/axe';
 
@@ -29,6 +30,7 @@ test('sets a saved search to email its new offers daily (en)', async ({ page }) 
 });
 
 test('stops a saved search\'s emails from their link without an account (fr)', async ({ page }) => {
+  await darkThemeChosen(page);
   const tokens: (string | null)[] = [];
   await page.addInitScript(() => localStorage.setItem('indezy-lang', 'fr'));
   await page.route('**/api/public/saved-search-emails', route => {

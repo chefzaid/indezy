@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
+import { darkThemeChosen } from './helpers/workspace';
 
 const report = {
   quarter: '2026-Q3', from: '2026-07-01', to: '2026-09-30', offers: 120, threshold: 10, overall: { offers: 120, median: 600, low: 520, high: 680 },
@@ -10,6 +11,9 @@ const report = {
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
   test(`reads the quarterly market report without an account (${language}, ${width}px)`, async ({ page }) => {
+    if (language === 'fr') {
+      await darkThemeChosen(page);
+    }
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(lang => localStorage.setItem('indezy-lang', lang), language);
     const asked: string[] = [];

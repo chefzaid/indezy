@@ -29,3 +29,14 @@ export async function themeByWidth(page: Page, language: 'en' | 'fr', width: num
   await page.route('**/api/users/preferences', route => route.fulfill({ json: { theme: width < 900 ? 'dark' : 'light', language,
     inactivityDays: 14 } }));
 }
+
+/** A browser where the dark theme was chosen while signed in: a public page opened in it is read in that theme too. */
+export async function darkThemeChosen(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('indezy-theme', 'dark');
+    } catch {
+      // A sandboxed document (a shared file served on its own) has no storage: nothing to theme there.
+    }
+  });
+}

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 
 test('asks an external person by email for a testimonial, then shows it once written', async ({ page }) => {
@@ -50,6 +50,9 @@ test('asks an external person by email for a testimonial, then shows it once wri
 
 for (const { language, width } of [{ language: 'en', width: 1280 }, { language: 'fr', width: 390 }]) {
   test(`writes a testimonial through its link, without an account (${language})`, async ({ page, context }) => {
+    if (language === 'fr') {
+      await darkThemeChosen(page);
+    }
     await page.setViewportSize({ width, height: 900 });
     await context.addInitScript(lang => localStorage.setItem('indezy-lang', lang), language);
     let answered = false;

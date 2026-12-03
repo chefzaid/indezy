@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { wcagViolations } from './helpers/axe';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, themeByWidth } from './helpers/workspace';
 
 const leo = { handle: 'leo_m', firstName: 'Léo', lastName: 'Martin', avatar: null, headline: 'Data engineer', stack: [], city: null,
   remote: false, availability: null, availabilityDate: null, languages: [], verified: false };
@@ -13,6 +13,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const en = language === 'en';
     await page.setViewportSize({ width, height: 900 });
     await mockWorkspaceSession(page, language);
+    await themeByWidth(page, language, width);
     await page.route('**/api/users/capabilities', route => route.fulfill({ json: { admin: false, features: { SOCIAL_NETWORK: true } } }));
     let followed = false;
     const follows: string[] = [];
@@ -27,6 +28,10 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 
     await page.goto('/network/tags/kafka');
     await expect(page.locator('[data-tag-page="kafka"]')).toBeVisible();
+    if (width < 900) {
+      // Audited in the dark theme on a phone.
+      await expect(page.locator('html')).toHaveClass(/dark-theme/);
+    }
     await expect(page.locator('[data-tag-posts] [data-post="7"]')).toContainText('Retour sur');
     await expect(page.locator('[data-tag-members]')).toContainText('Léo Martin');
     expect(await wcagViolations(page), 'tag page').toEqual([]);

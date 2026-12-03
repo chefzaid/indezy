@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
-import { mockWorkspaceSession } from './helpers/workspace';
+import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
@@ -61,6 +61,7 @@ for (const width of [1280, 390]) {
 }
 
 test('opens shared documents without an account, and says when the link no longer works', async ({ page }) => {
+  await darkThemeChosen(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const tokens: (string | undefined)[] = [];
   await page.route('**/api/public/compliance-packs', route => {
