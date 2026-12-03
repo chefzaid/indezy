@@ -83,6 +83,9 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
                 "email", "c" + index + "@client.example", "clientId", client), Map.class));
             call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", "2026-10-01", "channel", "EMAIL",
                 "direction", "INCOMING", "summary", "Point", "projectId", project), Map.class);
+            // A CV version of the mission each time (30 at most per opportunity), each with what changed since, for their list.
+            idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/cv-versions", Map.of("wording", Map.of("headline", "Lead " + index,
+                "skills", List.of("Kafka"), "missions", List.of(Map.of("number", 1, "description", "Texte " + index)))), Map.class));
             // A note and an exchange with a different contact on the mission each time, for the lists of one opportunity's notes and exchanges.
             idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/notes", Map.of("content", "Point " + index), Map.class));
             idOf(call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", "2026-10-01", "channel", "PHONE",
@@ -168,7 +171,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         seed(0, 10);
         List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations",
             "/interview-steps/by-project/" + sharedProject + "/ordered", "/projects/" + mission + "/activity-reports",
-            "/projects/" + mission + "/purchase-orders", "/projects/" + mission + "/notes", "/projects/" + mission + "/interactions");
+            "/projects/" + mission + "/purchase-orders", "/projects/" + mission + "/notes", "/projects/" + mission + "/interactions",
+            "/projects/" + mission + "/cv-versions");
         paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
