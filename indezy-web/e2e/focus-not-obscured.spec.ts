@@ -50,3 +50,28 @@ for (const width of [1280, 390]) {
     expect(reached.y + reached.height).toBeLessThanOrEqual(held.y);
   });
 }
+
+test('keeps what the keyboard reaches out from under the messenger corner (1280px)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await mockFeed(page, 'en');
+  await page.route('**/api/users/capabilities', route => route.fulfill({ json: { admin: false, features: { SOCIAL_NETWORK: true } } }));
+  await page.route('**/api/network/conversations/unread', route => route.fulfill({ json: { conversations: 0 } }));
+  await page.route('**/api/network/notifications/unread', route => route.fulfill({ json: { unread: 0 } }));
+  await page.route('**/api/network/conversations?**', route => route.fulfill({ json: [] }));
+  await page.route(/\/api\/offers(\?.*)?$/, route => route.fulfill({ json: { content: Array.from({ length: 12 }, (_, index) => offer(index + 1)),
+    page: 0, size: 20, totalElements: 12, totalPages: 1, distanceAvailable: false, matchAvailable: false } }));
+
+  await page.goto('/offers');
+  const cards = page.locator('[data-offer]');
+  await expect(cards).toHaveCount(12);
+  const head = page.locator('[data-messenger-dock] [data-dock-toggle]');
+  await expect(head).toBeVisible();
+  // The corner's head rests on the bottom edge of every page: going down, the next focus scrolls just above it.
+  await expect.poll(() => page.locator('.app-main-content').evaluate(element => element.style.scrollPaddingBottom)).not.toBe('');
+  await page.locator('.app-main-content').evaluate(element => element.scrollTo(0, 0));
+  const target = cards.nth(7).getByRole('checkbox');
+  await target.evaluate(element => element.scrollIntoView({ block: 'end' }));
+  const held = (await head.boundingBox())!;
+  const reached = (await target.boundingBox())!;
+  expect(reached.y + reached.height).toBeLessThanOrEqual(held.y);
+});
