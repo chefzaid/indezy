@@ -10,6 +10,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, switchMap } from 'rxjs';
 import { CvVersion } from '../../../models';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
+import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { saveBlob } from '../../../shared/utils/download-file';
@@ -34,6 +35,13 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
             <div class="text">
               <strong>{{ version.label || (version.wording.headline ?? ('cvVersions.untitled' | translate)) }}</strong>
               <span class="muted">{{ version.createdAt | date:'medium' }} · {{ version.language }}</span>
+              @if (shared[version.id]; as links) {
+                <span class="muted shared" [attr.data-cv-version-shared]="version.id">
+                  <mat-icon aria-hidden="true">link</mat-icon>
+                  {{ 'cvVersions.sharedWith' | translate:{ recipients: links.recipients } }} ·
+                  {{ 'cvShares.seen' | translate:{ opens: links.opens, downloads: links.downloads } }}
+                </span>
+              }
               @if (version.changes?.length) {
                 <div class="review" role="status" [attr.data-cv-version-review]="version.id">
                   <p><mat-icon aria-hidden="true">update</mat-icon><strong>{{ 'cvVersions.toReview' | translate }}</strong></p>
@@ -85,6 +93,8 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
     .muted { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
     mat-icon { color: var(--mat-sys-primary); }
     .entry > mat-icon, .entry > button { margin-top: 4px; }
+    .shared { display: flex; align-items: center; gap: 4px; }
+    .shared mat-icon { width: 18px; height: 18px; font-size: 18px; }
     .review { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent); }
     .review p { display: flex; align-items: center; gap: 6px; margin: 0; }
     .review mat-icon { width: 18px; height: 18px; font-size: 18px; color: var(--mat-sys-tertiary); }
@@ -102,11 +112,14 @@ export class CvVersionsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly i18n = inject(TranslateService);
+  private readonly shares = inject(CvShareService);
 
   readonly downloads: { layout: 'NAMED' | 'ANONYMOUS'; format: 'PDF' | 'DOCX' }[] = [
     { layout: 'NAMED', format: 'PDF' }, { layout: 'ANONYMOUS', format: 'PDF' }, { layout: 'NAMED', format: 'DOCX' }, { layout: 'ANONYMOUS', format: 'DOCX' }
   ];
   versions: CvVersion[] = [];
+  /** Who each version was shared with by link, and how often those links were opened and downloaded. */
+  shared: Record<number, { recipients: string; opens: number; downloads: number }> = {};
 
   ngOnInit(): void {
     this.load();
@@ -118,8 +131,34 @@ export class CvVersionsComponent implements OnInit {
       next: versions => {
         this.versions = versions;
         this.changes.markForCheck();
+        if (versions.length) {
+          this.loadShared();
+        }
       },
       error: () => this.versions = []
+    });
+  }
+
+  /** The links sharing the versions, read in the background: without them, the versions are listed as they are. */
+  private loadShared(): void {
+    this.shares.list(true).subscribe({
+      next: links => {
+        const ids = new Set(this.versions.map(version => version.id));
+        const shared: typeof this.shared = {};
+        for (const link of links) {
+          if (!link.versionId || !ids.has(link.versionId)) {
+            continue;
+          }
+          const entry = shared[link.versionId] ??= { recipients: '', opens: 0, downloads: 0 };
+          const recipients = entry.recipients ? entry.recipients.split(', ') : [];
+          entry.recipients = recipients.includes(link.recipient) ? entry.recipients : [...recipients, link.recipient].join(', ');
+          entry.opens += link.openCount;
+          entry.downloads += link.downloadCount;
+        }
+        this.shared = shared;
+        this.changes.markForCheck();
+      },
+      error: () => this.shared = {}
     });
   }
 
@@ -168,7 +207,7 @@ export class CvVersionsComponent implements OnInit {
   /** Shares the version through a link of its own, so an ESN gets that exact CV; or revokes one of its links. */
   share(version: CvVersion): void {
     const data: CvShareData = { name: version.label || version.wording.headline || this.i18n.instant('cvVersions.untitled'), cv: { versionId: version.id } };
-    this.dialog.open(CvShareDialogComponent, { data, width: '600px', maxWidth: '95vw' });
+    this.dialog.open(CvShareDialogComponent, { data, width: '600px', maxWidth: '95vw' }).afterClosed().subscribe(() => this.loadShared());
   }
 
   remove(version: CvVersion): void {

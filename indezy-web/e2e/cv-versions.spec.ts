@@ -100,6 +100,11 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     });
 
     await page.goto('/projects/42');
+    // Each version says who it was shared with, and how often.
+    await expect(page.locator('[data-cv-version-shared="2"]')).toContainText(en ? 'Shared by link with Recruiter' : 'Partagée par lien avec Recruiter');
+    await expect(page.locator('[data-cv-version-shared="1"]')).toContainText('Other');
+    const listAudit = await new AxeBuilder({ page }).include('[data-cv-versions]').withTags(WCAG).analyze();
+    expect(listAudit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-cv-version-menu="2"]').click();
     await page.locator('[data-cv-version-share]').click();
     const dialog = page.locator('mat-dialog-container');

@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### A CV version shared by link
 
-A CV version kept with an opportunity now has **Share by link** in its menu, as CV profiles do: the ESN or recruiter opens that exact version and downloads it as a PDF or a Word document without an account, each opening counted, until the link expires or you revoke it. See [The pipeline](/help/pipeline).
+A CV version kept with an opportunity now has **Share by link** in its menu, as CV profiles do: the ESN or recruiter opens that exact version and downloads it as a PDF or a Word document without an account, each opening counted, until the link expires or you revoke it; the version then says who it was shared with and how often it was opened. See [The pipeline](/help/pipeline).
 
 ### A tailored posting kept with its opportunity
 

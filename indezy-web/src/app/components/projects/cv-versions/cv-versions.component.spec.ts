@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, of, throwError } from 'rxjs';
-import { CvVersion } from '../../../models';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { CvShare, CvVersion } from '../../../models';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
+import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CvVersionsComponent } from './cv-versions.component';
@@ -17,17 +18,21 @@ describe('CvVersionsComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let dialog: jasmine.SpyObj<MatDialog>;
+  let shares: jasmine.SpyObj<CvShareService>;
 
-  function create(versions: CvVersion[] = [VERSION]): { component: CvVersionsComponent; element: () => HTMLElement } {
+  function create(versions: CvVersion[] = [VERSION], links: Observable<CvShare[]> = of([])): { component: CvVersionsComponent; element: () => HTMLElement } {
     service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove', 'review', 'reviewed']), { changed: new Subject<number>() });
     service.list.and.returnValue(of(versions));
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
+    shares = jasmine.createSpyObj('CvShareService', ['list']);
+    shares.list.and.returnValue(links);
     TestBed.configureTestingModule({
       imports: [CvVersionsComponent, TranslateModule.forRoot()],
       providers: [{ provide: CvVersionService, useValue: service }, { provide: NotificationService, useValue: notifications },
-        { provide: ConfirmDialogService, useValue: confirm }, { provide: MatDialog, useValue: dialog }]
+        { provide: ConfirmDialogService, useValue: confirm }, { provide: MatDialog, useValue: dialog }, { provide: CvShareService, useValue: shares }]
     });
     const fixture = TestBed.createComponent(CvVersionsComponent);
     fixture.componentRef.setInput('projectId', 42);
@@ -124,5 +129,28 @@ describe('CvVersionsComponent', () => {
     expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual({ name: 'Lead Kafka', cv: { versionId: 3 } });
     component.share({ ...VERSION, label: null, wording: { ...VERSION.wording, headline: null } });
     expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual({ name: 'cvVersions.untitled', cv: { versionId: 3 } });
+  });
+
+  it('says who each version was shared with by link, and how often those links were opened, read in the background', () => {
+    const link = (id: number, extra: Partial<CvShare>): CvShare => ({ id, profileId: null, profileName: null, recipient: 'ESN Beta', layout: 'NAMED',
+      createdAt: '2026-11-28T08:00:00', expiresAt: '2026-12-05T08:00:00Z', revokedAt: null, active: true, openCount: 2, downloadCount: 1,
+      lastOpenedAt: null, versionId: 3, projectId: 42, ...extra });
+    const { component, element } = create([VERSION, { ...VERSION, id: 4 }], of([link(1, {}), link(2, { recipient: 'Recruiter', openCount: 1 }),
+      link(3, { recipient: 'ESN Beta', downloadCount: 0 }), link(4, { versionId: 99 }), link(5, { versionId: null, profileId: 7 })]));
+    expect(shares.list).toHaveBeenCalledWith(true);
+    // Each recipient once, the openings and downloads of all its links added up; another version's and a profile's left out.
+    expect(component.shared).toEqual({ 3: { recipients: 'ESN Beta, Recruiter', opens: 5, downloads: 2 } });
+    const line = element().querySelector('[data-cv-version-shared="3"]')?.textContent ?? '';
+    expect(line).toContain('cvVersions.sharedWith');
+    expect(element().querySelector('[data-cv-version-shared="4"]')).toBeNull();
+  });
+
+  it('lists the versions as they are when their links cannot be read, and reads them again once one is shared', () => {
+    const { component, element } = create([VERSION], throwError(() => new Error('down')));
+    expect(component.shared).toEqual({});
+    expect(element().querySelector('[data-cv-version]')).not.toBeNull();
+    shares.list.and.returnValue(of([]));
+    component.share(VERSION);
+    expect(shares.list).toHaveBeenCalledTimes(2);
   });
 });

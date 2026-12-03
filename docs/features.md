@@ -331,7 +331,9 @@ an unknown, expired or revoked link answers 404. Deleting a profile deletes its 
 opportunity (see **CV versions** below) is shared the same way from its menu on the opportunity's page (`versionId` in
 place of `profileId`, one of the two; the anonymized one refused when its own wording still names a client or a
 contact): the link draws the version's wording, in its language, over the profile's facts as they are then, and is
-listed under the version's label (`versionId` and `projectId` on each link). Deleting the version, or the opportunity
+listed under the version's label (`versionId` and `projectId` on each link); each version on the opportunity's page says
+who it was shared with and how often its links were opened and downloaded (read in the background, left out when it
+cannot be read). Deleting the version, or the opportunity
 with its versions, deletes their links. The links' `profile_id` became optional for this: `NullableColumns` drops
 `NOT NULL` at startup, on PostgreSQL, from a column the entities now map as optional (Hibernate's `ddl-auto: update`
 never relaxes one; never on a primary key, never the other way).

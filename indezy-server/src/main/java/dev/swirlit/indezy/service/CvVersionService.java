@@ -23,7 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * CV versions (see docs/features.md#cv-profiles): the wording of a dossier tailored to an opportunity, saved and dated
@@ -118,6 +120,17 @@ public class CvVersionService {
     @Transactional(readOnly = true)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long projectId, Long id, DossierLayout layout, DossierFormat format) {
         return render(userId, freelanceId, dto(owned(projectId, id), anchors(freelanceId), null), layout, format);
+    }
+
+    /** A version's label and the opportunity it was kept with, to name a link sharing it by. */
+    public record Named(String label, Long projectId) {
+    }
+
+    /** The workspace's versions by id, named, without reading their wording. */
+    @Transactional(readOnly = true)
+    public Map<Long, Named> named(Long freelanceId) {
+        return versions.findByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId).stream()
+            .collect(Collectors.toMap(CvVersion::getId, version -> new Named(version.getLabel(), version.getProjectId()), (first, second) -> first));
     }
 
     /** A version of the workspace, whichever opportunity it was kept with (a link sharing it names only the version). */
