@@ -93,7 +93,10 @@ class AccountingExportIntegrationTest extends TwoAccountsIntegrationTest {
             "startDate", today.toString()), Map.class);
         ResponseEntity<String> summary = call(alice, HttpMethod.GET, "/projects/export/csv/" + alice.freelanceId(), null, String.class);
         assertThat(summary.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
-        assertThat(summary.getBody()).contains("Audit,WON,\"'=HYPERLINK(\"\"https://evil.example\"\")\",");
+        // In French by default, as a French spreadsheet opens it; in English when asked.
+        assertThat(summary.getBody()).contains("Audit;Accepté;\"'=HYPERLINK(\"\"https://evil.example\"\")\";");
+        assertThat(call(alice, HttpMethod.GET, "/projects/export/csv/" + alice.freelanceId() + "?language=EN", null, String.class).getBody())
+            .contains("Audit,Accepted,\"'=HYPERLINK(\"\"https://evil.example\"\")\",");
 
         // Another year holds nothing; Bob's export holds none of Alice's; a year or format out of range is refused.
         assertThat(new String(call(alice, HttpMethod.GET, "/invoices/export/" + (year - 1), null, byte[].class).getBody(),

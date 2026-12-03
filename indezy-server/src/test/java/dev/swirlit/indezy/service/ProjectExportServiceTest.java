@@ -3,6 +3,7 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.Source;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.ProjectRepository;
@@ -37,7 +38,7 @@ class ProjectExportServiceTest {
         when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(in2025, in2024));
 
         // When
-        String csv = projectExportService.buildYearlySummaryCsv(1L, 2025);
+        String csv = projectExportService.buildYearlySummaryCsv(1L, 2025, DocumentLanguage.EN);
 
         // Then only the 2025 row plus header and totals are present.
         String[] lines = csv.split("\r\n");
@@ -45,7 +46,7 @@ class ProjectExportServiceTest {
         assertThat(lines[0]).isEqualTo(
             "Role,Status,Client,Source,Work mode,Start date,Duration (months)," +
             "Daily rate (EUR),Days per year,Estimated revenue (EUR)");
-        assertThat(lines[1]).isEqualTo("Backend Dev,WON,Acme,Malt,REMOTE,2025-03-01,6,600,220,66000");
+        assertThat(lines[1]).isEqualTo("Backend Dev,Accepted,Acme,Malt,Remote,2025-03-01,6,600,220,66000");
         assertThat(lines[2]).isEqualTo("Total,,,,,,,,,66000");
     }
 
@@ -57,12 +58,12 @@ class ProjectExportServiceTest {
         when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(project));
 
         // When no year is given, all projects are exported.
-        String csv = projectExportService.buildYearlySummaryCsv(1L, null);
+        String csv = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.EN);
 
         // Then the comma-containing field is wrapped in quotes and empty fields stay blank.
         String[] lines = csv.split("\r\n");
         assertThat(lines).hasSize(3);
-        assertThat(lines[1]).isEqualTo("\"Lead, Platform\",CONTACT,Acme,,,2025-05-01,,700,,");
+        assertThat(lines[1]).isEqualTo("\"Lead, Platform\",Contact,Acme,,,2025-05-01,,700,,");
         assertThat(lines[2]).isEqualTo("Total,,,,,,,,,0");
     }
 
@@ -73,10 +74,25 @@ class ProjectExportServiceTest {
             null, new MissionTerms(LocalDate.of(2025, 5, 1), null, 700, null));
         when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(project));
 
-        String[] lines = projectExportService.buildYearlySummaryCsv(1L, null).split("\r\n");
+        String[] lines = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.EN).split("\r\n");
 
         // Then each starts with an apostrophe, so the cell stays text, quoted where it holds a comma or quotes.
-        assertThat(lines[1]).isEqualTo("'@SUM(A1),WON,\"'=HYPERLINK(\"\"https://evil.example\"\",\"\"Open\"\")\",'+33 Malt,,2025-05-01,,700,,");
+        assertThat(lines[1]).isEqualTo("'@SUM(A1),Accepted,\"'=HYPERLINK(\"\"https://evil.example\"\",\"\"Open\"\")\",'+33 Malt,,2025-05-01,,700,,");
+    }
+
+    @Test
+    void buildYearlySummaryCsv_InFrench_ShouldUseFrenchNamesAndSemicolons() {
+        Project project = project("Lead Java; Kafka", ProjectStatus.WITHDRAWN, "Acme", "Malt",
+            WorkMode.HYBRID, new MissionTerms(LocalDate.of(2025, 3, 1), 6, 600, 220));
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(project));
+
+        String[] lines = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.FR).split("\r\n");
+
+        // As a French spreadsheet opens it: semicolons, French headers and names, a semicolon in a field quoted.
+        assertThat(lines[0]).isEqualTo("Poste;Statut;Client;Source;Mode de travail;Date de début;Durée (mois);TJM (EUR);Jours par an;" +
+            "Chiffre d'affaires estimé (EUR)");
+        assertThat(lines[1]).isEqualTo("\"Lead Java; Kafka\";Désisté;Acme;Malt;Hybride;2025-03-01;6;600;220;66000");
+        assertThat(lines[2]).isEqualTo("Total;;;;;;;;;66000");
     }
 
     /** Schedule and pricing of a test mission, the inputs of its estimated revenue. */

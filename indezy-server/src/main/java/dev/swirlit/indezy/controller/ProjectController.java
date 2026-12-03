@@ -17,6 +17,7 @@ import dev.swirlit.indezy.service.NonSolicitationService;
 import dev.swirlit.indezy.service.ProjectBulkService;
 import dev.swirlit.indezy.service.ProjectExportService;
 import dev.swirlit.indezy.service.ProjectService;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -205,17 +206,18 @@ public class ProjectController {
         return nonSolicitationService.forFreelance(freelanceId, LocalDate.now(PARIS));
     }
 
-    @Operation(summary = "Accountant CSV summary", description = "All projects, or those of one year")
+    @Operation(summary = "Accountant CSV summary", description = "All projects, or those of one year; in French with semicolons, in English with commas")
     @GetMapping("/export/csv/{freelanceId}")
     public ResponseEntity<String> exportYearlySummary(@PathVariable Long freelanceId,
-                                                      @RequestParam(required = false) @Min(2000) @Max(2100) Integer year) {
+                                                      @RequestParam(required = false) @Min(2000) @Max(2100) Integer year,
+                                                      @RequestParam(defaultValue = "FR") DocumentLanguage language) {
         accessGuard.requireFreelance(freelanceId);
         String filename = "indezy-summary-" + (year != null ? year : "all") + ".csv";
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
             .header(HttpHeaders.CACHE_CONTROL, "no-store")
             .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
-            .body(projectExportService.buildYearlySummaryCsv(freelanceId, year));
+            .body(projectExportService.buildYearlySummaryCsv(freelanceId, year, language));
     }
 
     /** Optional references of a project must belong to the caller's workspace. */

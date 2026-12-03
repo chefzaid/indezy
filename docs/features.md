@@ -1070,7 +1070,7 @@ from off-peak to rush hour (`≈ 18 min – 26 min by car · ≈ 42 min – 48 m
 [Commute-Time Sorting](#commute-time-sorting). The page shows the place under **Mission location**.
 
 The list's filters (words, rate range, work mode, technologies, stage, season, dates, duration, client, **Archive**) and
-sort live in the page's address, so a view can be bookmarked or shared. **Export summary** downloads the opportunities
+sort live in the page's address, so a view can be bookmarked or shared. **Export summary** downloads, in the interface's language (in French with semicolons, as a French spreadsheet opens it), the opportunities
 starting this year as CSV.
 
 | Stage | Column (French / English) |

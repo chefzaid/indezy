@@ -328,12 +328,13 @@ export class ProjectListComponent implements OnInit {
     });
   }
 
-  /** Downloads a CSV summary of the current year's projects for the accountant. */
+  /** Downloads a CSV summary of the current year's projects for the accountant, in the interface's language. */
   exportSummary(): void {
     if (!this.currentUser?.id) {return;}
 
     const year = new Date().getFullYear();
-    this.projectService.downloadYearlySummary(this.currentUser.id, year).subscribe({
+    const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
+    this.projectService.downloadYearlySummary(this.currentUser.id, year, language).subscribe({
       next: (blob) => saveBlob(blob, `indezy-summary-${year}.csv`),
       error: () => this.notificationService.error('projects.exportError')
     });
