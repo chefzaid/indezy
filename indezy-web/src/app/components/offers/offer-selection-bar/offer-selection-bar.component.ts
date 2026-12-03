@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import { OfferStateUpdate, OfferView } from '../../../models/offer.models';
+import { keepScrollRoom } from '../../../shared/utils/scroll-room';
 
 /** What can be done to every selected offer at once. */
 export type OfferBulkAction = { update: OfferStateUpdate } | 'add';
@@ -21,6 +22,11 @@ export type OfferBulkAction = { update: OfferStateUpdate } | 'add';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OfferSelectionBarComponent {
+  constructor() {
+    // Held at the bottom while the list scrolls: what the keyboard reaches scrolls into view above it, never under it.
+    keepScrollRoom('bottom');
+  }
+
   @Input({ required: true }) count = 0;
   /** Offers on the page. */
   @Input({ required: true }) pageCount = 0;

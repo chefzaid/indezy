@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { mockFeed, offer } from './helpers/offer-feed';
 import { mockWorkspaceSession } from './helpers/workspace';
 
 const leo = { handle: 'leo_m', firstName: 'Léo', lastName: 'Martin', avatar: null, headline: 'Data engineer', stack: [], city: null,
@@ -24,5 +25,28 @@ for (const width of [1280, 390]) {
     await link.evaluate(element => element.scrollIntoView({ block: 'start' }));
     const row = (await page.locator('app-network-nav').boundingBox())!;
     expect((await link.boundingBox())!.y).toBeGreaterThanOrEqual(row.y + row.height);
+  });
+}
+
+for (const width of [1280, 390]) {
+  test(`keeps what the keyboard reaches out from under the offers' selection bar (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await mockFeed(page, 'en');
+    await page.route(/\/api\/offers(\?.*)?$/, route => route.fulfill({ json: { content: Array.from({ length: 12 }, (_, index) => offer(index + 1)),
+      page: 0, size: 20, totalElements: 12, totalPages: 1, distanceAvailable: false, matchAvailable: false } }));
+
+    await page.goto('/offers');
+    const cards = page.locator('[data-offer]');
+    await expect(cards).toHaveCount(12);
+    await cards.first().getByRole('checkbox').check();
+    const bar = page.locator('app-offer-selection-bar');
+    await expect(bar).toBeVisible();
+    await page.locator('.app-main-content').evaluate(element => element.scrollTo(0, 0));
+    // Going down, the next focus scrolls to the bottom edge, where the bar is held.
+    const target = cards.nth(7).getByRole('checkbox');
+    await target.evaluate(element => element.scrollIntoView({ block: 'end' }));
+    const held = (await bar.boundingBox())!;
+    const reached = (await target.boundingBox())!;
+    expect(reached.y + reached.height).toBeLessThanOrEqual(held.y);
   });
 }
