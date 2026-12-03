@@ -29,7 +29,8 @@ import java.time.LocalDate;
     @Index(name = "idx_contact_interactions_contact", columnList = "contact_id, occurred_on"),
     @Index(name = "idx_contact_interactions_project", columnList = "project_id"),
     @Index(name = "idx_contact_interactions_campaign", columnList = "campaign_id"),
-    @Index(name = "idx_contact_interactions_cv_profile", columnList = "cv_profile_id")
+    @Index(name = "idx_contact_interactions_cv_profile", columnList = "cv_profile_id"),
+    @Index(name = "idx_contact_interactions_cv_version", columnList = "cv_version_id")
 })
 @Getter
 @Setter
@@ -88,6 +89,10 @@ public class ContactInteraction extends BaseEntity {
     /** The CV profile the email carried as its dossier; none without a dossier, or when no CV profile was drawn. */
     @Column(name = "cv_profile_id")
     private Long cvProfileId;
+
+    /** The CV version of the opportunity the email carried as its dossier, when one was chosen ({@link CvVersion}). */
+    @Column(name = "cv_version_id")
+    private Long cvVersionId;
 
     /** When the tracked email was first seen opened. */
     // Counted by ContactInteractionRepository.emailOpened alone: a save of the exchange never writes back an older count.

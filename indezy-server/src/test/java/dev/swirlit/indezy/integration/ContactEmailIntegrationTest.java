@@ -306,6 +306,41 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             .containsEntry("archived", true);
     }
 
+    @Test
+    void attachesTheCvVersionOfTheOpportunityChosenAndKeepsWhichOneWent() throws Exception {
+        Map<String, Object> profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
+        profile.put("skills", List.of("Java", "Kafka"));
+        call(alice, HttpMethod.PUT, "/users/profile", profile, Map.class);
+        long client = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "ESN Data", "city", "Lyon", "isFinal", false,
+            "freelanceId", alice.freelanceId()), Map.class));
+        long contact = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Inès", "lastName", "Data", "email", "ines@data.example",
+            "clientId", client), Map.class));
+        long project = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Data engineer", "dailyRate", 650, "status", "CONTACT",
+            "clientId", client, "techStack", "Kafka"), Map.class));
+        long other = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Autre", "dailyRate", 600, "status", "CONTACT",
+            "clientId", client), Map.class));
+        Map<String, Object> wording = Map.of("headline", "Ingénieur streaming", "skills", List.of("Kafka"), "missions", List.of());
+        long version = idOf(call(alice, HttpMethod.POST, "/projects/" + project + "/cv-versions", Map.of("label", "ESN Data", "wording", wording),
+            Map.class));
+        long othersVersion = idOf(call(alice, HttpMethod.POST, "/projects/" + other + "/cv-versions", Map.of("wording",
+            Map.of("headline", "Titre d'une autre", "skills", List.of(), "missions", List.of())), Map.class));
+
+        when(mailer.configured()).thenReturn(true);
+        sendsOutsideTransactions("e-10");
+        call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Candidature", "body", "Bonjour Inès,",
+            "dossier", true, "language", "FR", "projectId", project, "cvVersionId", version), Map.class);
+        // Another opportunity's version gives way to the dossier, as a version deleted since would.
+        call(alice, HttpMethod.POST, "/contacts/" + contact + "/emails", Map.of("subject", "Encore", "body", "Bonjour Inès,",
+            "dossier", true, "language", "FR", "projectId", project, "cvVersionId", othersVersion), Map.class);
+        ArgumentCaptor<Email> emails = ArgumentCaptor.forClass(Email.class);
+        verify(mailer, org.mockito.Mockito.times(2)).send(emails.capture());
+        assertThat(pdfText(emails.getAllValues().get(0).attachments().getFirst().content())).contains("Ingénieur streaming");
+        assertThat(pdfText(emails.getAllValues().get(1).attachments().getFirst().content())).doesNotContain("Titre d'une autre");
+        // Each email kept with the version it carried, for what was sent with the opportunity.
+        assertThat(jdbcTemplate.queryForList("SELECT cv_version_id FROM contact_interactions WHERE contact_id = ? ORDER BY id", Long.class, contact))
+            .containsExactly(version, null);
+    }
+
     private static String pdfText(byte[] pdf) throws java.io.IOException {
         try (org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
             return new org.apache.pdfbox.text.PDFTextStripper().getText(document);

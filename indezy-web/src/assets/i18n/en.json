@@ -3159,6 +3159,10 @@
       "track": "Tell me when it is opened",
       "trackHint": "The email says so to its recipient, and opens are counted for 30 days.",
       "copy": "Send me a copy",
+      "dossier": "Attach my CV (PDF)",
+      "cv": "CV attached",
+      "closestCv": "The CV profile closest to this opportunity",
+      "dossierHint": "The CV profile closest to this opportunity goes, or your dossier when you keep none.",
       "sent": "Email sent to {{name}}.",
       "dailyLimit": "Up to 50 emails a day go from Indezy: send this one from your mail app.",
       "error": "The email could not be sent: try again in a moment, or open it in your mail app."

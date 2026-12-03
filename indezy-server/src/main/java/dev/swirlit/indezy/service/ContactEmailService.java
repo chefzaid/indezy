@@ -90,7 +90,7 @@ public class ContactEmailService {
      * dossier de compétences attached or not.
      */
     public record Message(Long projectId, String subject, String body, boolean track, boolean copy, DocumentLanguage language,
-                          boolean dossier, Long campaignId, Long cvProfileId) {
+                          boolean dossier, Long campaignId, Long cvProfileId, Long cvVersionId) {
 
         // Spring MVC logs bodies through toString at DEBUG: never the subject or the message.
         @Override
@@ -135,6 +135,14 @@ public class ContactEmailService {
     @Autowired(required = false)
     void setCvProfiles(CvProfileService service) {
         this.cvProfiles = service;
+    }
+
+    private CvVersionService cvVersions;
+
+    /** The CV versions kept with the opportunities, to attach the one chosen; without them, a profile is. */
+    @Autowired(required = false)
+    void setCvVersions(CvVersionService service) {
+        this.cvVersions = service;
     }
 
     /** The feed's offers, to find the companies posting missions for the profile; without them, none is. */
@@ -425,8 +433,9 @@ public class ContactEmailService {
         Email email = composer.compose(contact.getEmail().strip(), subject, message.body(), new ContactEmailComposer.Sender(name,
             replyTo), language, new ContactEmailComposer.Delivery(interaction.getEmailToken(), key, interaction.getObjectionToken()));
         if (message.dossier() && userId != null) {
-            Attached dossier = attached(userId, freelanceId, contact, message.projectId(), message.cvProfileId(), language);
+            Attached dossier = attached(userId, freelanceId, contact, message, language);
             interaction.setCvProfileId(dossier.profileId());
+            interaction.setCvVersionId(dossier.versionId());
             email = email.withAttachments(List.of(new Email.Attachment(dossier.file().fileName(), "application/pdf", dossier.file().content())));
         }
         Email copy = message.copy() && freelance.getEmail() != null ?
@@ -434,16 +443,23 @@ public class ContactEmailService {
         return new Prepared(email, interaction.getId(), ContactInteractionService.toDto(interaction), copy);
     }
 
-    /**
-     * The CV attached to an email: the CV profile chosen, else the one closest to what the contact's company asked for in
-     * the missions it posted lately and the opportunity's stack (in the email's language, its twin when it has one), else
-     * the dossier focused on those skills.
-     */
-    /** The dossier attached to an email, and the CV profile it was drawn from; none for the profile's own dossier. */
-    private record Attached(ActivityReportService.PdfFile file, Long profileId) {
+    /** The dossier attached to an email, and the CV profile or CV version it was drawn from; neither for the profile's own dossier. */
+    private record Attached(ActivityReportService.PdfFile file, Long profileId, Long versionId) {
     }
 
-    private Attached attached(Long userId, Long freelanceId, Contact contact, Long projectId, Long cvProfileId, DocumentLanguage language) {
+    /**
+     * The CV attached to an email: the CV version of the opportunity chosen (in its own language), else the CV profile
+     * chosen, else the one closest to what the contact's company asked for in the missions it posted lately and the
+     * opportunity's stack (in the email's language, its twin when it has one), else the dossier focused on those skills.
+     */
+    private Attached attached(Long userId, Long freelanceId, Contact contact, Message message, DocumentLanguage language) {
+        Long projectId = message.projectId();
+        Long cvProfileId = message.cvProfileId();
+        // A version deleted since it was chosen, or not the opportunity's, gives way to a profile; asked beforehand, as below.
+        if (message.cvVersionId() != null && projectId != null && cvVersions != null && cvVersions.exists(freelanceId, projectId, message.cvVersionId())) {
+            return new Attached(cvVersions.file(userId, freelanceId, projectId, message.cvVersionId(), DossierLayout.NAMED, DossierFormat.PDF), null,
+                message.cvVersionId());
+        }
         Set<String> asked = askedFor(contact, projectId);
         // A profile deleted since it was chosen, or not the workspace's, gives way to the closest one. Asked beforehand: a
         // ResourceNotFoundException thrown inside the profiles' transaction would mark this one rollback-only, the email
@@ -453,9 +469,10 @@ public class ContactEmailService {
             chosen = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
         }
         if (chosen != null) {
-            return new Attached(cvProfiles.fileWithin(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen);
+            return new Attached(cvProfiles.fileWithin(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen, null);
         }
-        return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED), asked), language), null);
+        return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED), asked), language), null,
+            null);
     }
 
     /** The skills a contact's company asked for lately, and the opportunity's stack when the email is about one. */

@@ -122,6 +122,12 @@ public class CvVersionService {
         return render(userId, freelanceId, dto(owned(projectId, id), anchors(freelanceId), null), layout, format);
     }
 
+    /** Whether the version is one of the opportunity's in the workspace; asked rather than thrown inside another transaction. */
+    @Transactional(readOnly = true)
+    public boolean exists(Long freelanceId, Long projectId, Long id) {
+        return versions.findByIdAndProjectId(id, projectId).filter(version -> version.getFreelanceId().equals(freelanceId)).isPresent();
+    }
+
     /** A version's label and the opportunity it was kept with, to name a link sharing it by. */
     public record Named(String label, Long projectId) {
     }

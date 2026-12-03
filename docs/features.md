@@ -1247,6 +1247,10 @@ it saying who sent it through Indezy. It is recorded as an exchange by email fro
 its subject as the summary and about the opportunity, so it counts in the follow-ups due; nothing is recorded when
 Resend refuses it. **Send me a copy** (on by default) sends the freelancer the same message without tracking. With
 `dossier: true` the [dossier de compétences](#dossier-de-compétences) (named, in the email's language) goes attached.
+**Attach my CV (PDF)** in **Write an email** asks for it; when the opportunity keeps CV versions, its latest one is
+picked first (`cvVersionId`, in the version's own language), or **The CV profile closest to this opportunity**. A version
+deleted since, or not the opportunity's, gives way to the closest profile, and the exchange keeps which version went
+(`contact_interactions.cv_version_id`).
 
 **Email my ESN contacts**, in **Announce my availability (AI)** on the week's goal, lists the contacts with an address at
 the ESNs the workspace had an opportunity with, as the ESN or the client, whose contacts answered it before, or that

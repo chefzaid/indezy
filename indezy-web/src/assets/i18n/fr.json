@@ -3159,6 +3159,10 @@
       "track": "Me prévenir à son ouverture",
       "trackHint": "L'e-mail l'indique à son destinataire, et les ouvertures sont comptées pendant 30 jours.",
       "copy": "M'envoyer une copie",
+      "dossier": "Joindre mon CV (PDF)",
+      "cv": "CV joint",
+      "closestCv": "Le profil de CV le plus proche de cette opportunité",
+      "dossierHint": "Le profil de CV le plus proche de cette opportunité part, ou votre dossier si vous n'en gardez aucun.",
       "sent": "E-mail envoyé à {{name}}.",
       "dailyLimit": "Jusqu'à 50 e-mails par jour partent d'Indezy : envoyez celui-ci depuis votre messagerie.",
       "error": "L'e-mail n'a pas pu partir : réessayez dans un instant, ou ouvrez-le dans votre messagerie."
