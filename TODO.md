@@ -1,5 +1,33 @@
 # TODO
 
+## Top priority (owner, 2026-12-03)
+
+The owner's top priority: take these before every other section, after the SonarQube quality gate entry at the top of **Bugs to fix**. Take BoondManager's handling of activity reports (CRA) and expense reports (notes de frais) as the reference for both.
+
+### Activity reports (CRA)
+
+- [ ] Day kinds in dropdowns instead of every button at once (`indezy-web/src/app/components/projects/activity-report-card/`, the `activityReports.brushes`: on-site day, remote day, on-site half day, remote half day, absence, half-day absence and clear, all shown side by side). Show two dropdown buttons and **Effacer** (Clear): **Ouvré** (Worked) with **Sur site** (On site) and **Télétravail** (Remote), and **Absence** with **Journée entière** (Full day) and **Demi-journée** (Half day). A worked day says nothing about the place unless one of its options is picked: it is the default, and **Remplir les jours ouvrés** (Fill working days) fills the month with it. Only choosing **Sur site** or **Télétravail** records the place. Clicking a day a second time makes it a half day of the same kind. The server needs a worked day without a place (`ActivityDayType` has only `ONSITE` and `REMOTE` today): totals, the PDF grid, the validation page and the invoiced days count it as worked, and give the on-site/remote split only for the days that say it; existing reports keep their days.
+- [ ] Two half days on the same day. A day holds one entry today, so two half days cannot add up to a full day (half a day on site and half a day remote, or half worked and half absent). Give each day a morning and an afternoon, each with its own kind, and carry them through the totals, the PDF, the validation page, the invoice's days and the yearly kilometres.
+- [ ] The activity report cards change height (from one month to the next, five or six week rows, and with the link, comment and validation panels shown or not), so the page jumps. Size every card for the largest case so they keep one height.
+- [ ] Validation once a report is sent. Today **Envoyer pour validation** (Submit for validation) shows a link, once, for the freelancer to copy or send from their own mailbox. Instead: when an administrator on the same platform can validate it, they do so in Indezy; otherwise Indezy itself emails the contact attached to the mission (sales, manager, or whoever is set as validator) a link to **Valider** (Validate) or **Demander des corrections** (Request corrections), the latter with a text box describing the corrections to make (required). The freelancer is notified either way, and a report sent back for corrections reopens with the request shown above it. A mission without such a contact asks for one before sending.
+- [ ] The activity report PDF with the freelancer's company branding. The PDF exists and follows the template set on the client's record; give it the logo and company details (name, address, SIRET, VAT number, contact) the way invoices and quotes show them, from the same company settings.
+
+### Expense reports (notes de frais)
+
+- [ ] Rename **Dépenses** (Expenses) to **Notes de frais** (Expense reports) everywhere: menu, page, dialogs, notices, exports and help.
+- [ ] Expense reports by month, like the activity reports: the page moves month by month (it shows a year today) and lists that month's expenses. Remove the **Objet** (Subject, `expenses.label`, required today) field: the month and the category organize them.
+- [ ] Mileage allowances (indemnités kilométriques) as a category, computed automatically from the official kilometre scale (barème kilométrique, published each year by the tax administration and applied by URSSAF): by vehicle type (car, motorcycle, moped), fiscal horsepower and the year's distance band, with the 20% increase for electric vehicles. The member enters the date, the trip or the kilometres and the vehicle (kept in the profile); the amount follows, and the year's total is recomputed when its distance changes band. Prefill trips from the missions' commute distances that the professional kilometres already compute (`ProfessionalKilometresService`). The owner allowed impots.gouv.fr for reading the scale (Needs Input, 2026-11-24).
+- [ ] Rebillable to the client or not: an expense marked rebillable, with its mission, goes on that month's invoice to the client; one that is not stays an internal cost.
+- [ ] The expense dialog's labels and hints display badly: the **Date** and **Catégorie** (Category) labels, among others, do not show correctly. Fix every field of the dialog, in both languages and both themes.
+- [ ] Every usual category, telework included. There are seven today (travel, meals, equipment, software, training, office, insurance). Add at least: transport (train, plane, taxi or ride-hailing, public transport, car rental, fuel, tolls, parking), accommodation, meals alone and with clients, mileage allowances, telework (a share of rent, energy, internet, phone, furniture), IT hardware, software and subscriptions, office supplies, training, books and documentation, coworking, phone and internet, insurance, bank fees, professional fees (accountant), postage, and other.
+- [ ] VAT computed automatically: the member picks the rate among the French ones (20%, 10%, 5.5%, 2.1% and 0%) and the VAT amount follows from the amount including tax; today the VAT amount is typed by hand.
+- [ ] A supporting document (receipt or invoice) is required for every expense except mileage allowances, and is the dialog's first field.
+- [ ] Read the supporting document as soon as it is uploaded (OCR on the image or PDF) and prefill the date, amount, VAT rate and amount, merchant and a suggested category, for the member to check before saving.
+
+### Menu
+
+- [ ] Reorder the menu (`menuItems` in `indezy-web/src/app/app.component.ts`, today CRA, Factures, Devis, Dépenses): **CRA**, **Notes de frais**, **Factures**, **Devis**.
+
 ## Bugs to fix
 
 Bugs, failing checks, security findings and code smells found while working on another task. Each entry names the file or area, what is wrong, and how to reproduce it.
