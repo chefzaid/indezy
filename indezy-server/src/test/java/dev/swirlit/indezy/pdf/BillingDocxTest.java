@@ -148,7 +148,7 @@ public class BillingDocxTest {
         DocxDocument docx = new DocxDocument("Liberation Sans", (String) null);
         docx.picture(new byte[] {1, 2, 3}, 100, 40, DocxDocument.Align.LEFT);
         docx.paragraph("Bonjour", false, DocxDocument.BODY, DocxDocument.Align.CENTER);
-        assertThat(new String(docx.save("t", "a"), StandardCharsets.ISO_8859_1)).doesNotContain("media/logo");
+        assertThat(new String(docx.save("t", "a", dev.swirlit.indezy.model.enums.DocumentLanguage.FR), StandardCharsets.ISO_8859_1)).doesNotContain("media/logo");
     }
 
     @Test

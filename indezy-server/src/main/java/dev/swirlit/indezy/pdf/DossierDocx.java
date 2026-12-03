@@ -82,7 +82,7 @@ final class DossierDocx {
         docx.paragraph("", false, DocxDocument.BODY, DocxDocument.Align.LEFT);
         docx.paragraph(List.of(new DocxDocument.Run(DossierLabel.FOOTER.format(language,
             today.format(DateTimeFormatter.ofPattern("d MMMM yyyy", language.locale()))), false, DocxDocument.SMALL, GREY)), DocxDocument.Align.LEFT, 0);
-        return docx.save(DossierLabel.TITLE.in(language) + " – " + dossier.name(), dossier.name());
+        return docx.save(DossierLabel.TITLE.in(language) + " – " + dossier.name(), dossier.name(), language);
     }
 
     /** The photo's box at the top right, in points. */
@@ -145,7 +145,7 @@ final class DossierDocx {
         docx.table(new int[] {SIDEBAR, DocxDocument.CONTENT_WIDTH - SIDEBAR}, List.of(List.of(
             new DocxDocument.Cell(side, DocxDocument.Align.LEFT, look.tint().substring(1)), new DocxDocument.Cell(main, DocxDocument.Align.LEFT))),
             false, false, false, accent);
-        return docx.save(DossierLabel.TITLE.in(language) + " – " + dossier.name(), dossier.name());
+        return docx.save(DossierLabel.TITLE.in(language) + " – " + dossier.name(), dossier.name(), language);
     }
 
     /** A block of the left column, left out when it has nothing to say. */
