@@ -215,11 +215,11 @@ public class ContactEmailController {
     public ResponseEntity<String> objectionPage(@PathVariable String token) {
         java.util.Optional<ContactEmailService.Objection> objection = validToken(token) ? emails.objection(token) : java.util.Optional.empty();
         if (objection.isEmpty()) {
-            return objectionAnswer(HttpStatus.NOT_FOUND, "Lien inconnu", "Ce lien n'existe pas ou plus. / This link does not exist.", null);
+            return objectionAnswer(HttpStatus.NOT_FOUND, "Lien inconnu", "Ce lien n'existe pas ou plus.", "This link does not exist.", null);
         }
         String sender = ContactEmailPages.escape(objection.get().senderName());
-        return objectionAnswer(HttpStatus.OK, "Ne plus être contacté", "Ne plus recevoir d'e-mail de " + sender + " ? / Stop receiving emails from " +
-            sender + "?", token);
+        return objectionAnswer(HttpStatus.OK, "Ne plus être contacté", "Ne plus recevoir d'e-mail de " + sender + " ?",
+            "Stop receiving emails from " + sender + "?", token);
     }
 
     @Operation(summary = "Object to being contacted again through a prospecting email's link",
@@ -227,19 +227,19 @@ public class ContactEmailController {
     @org.springframework.web.bind.annotation.PostMapping(value = "/public/emails/object/{token}", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> object(@PathVariable String token) {
         if (!validToken(token) || !emails.object(token)) {
-            return objectionAnswer(HttpStatus.NOT_FOUND, "Lien inconnu", "Ce lien n'existe pas ou plus. / This link does not exist.", null);
+            return objectionAnswer(HttpStatus.NOT_FOUND, "Lien inconnu", "Ce lien n'existe pas ou plus.", "This link does not exist.", null);
         }
-        return objectionAnswer(HttpStatus.OK, "C'est noté", "Vous ne serez plus contacté. / You will not be contacted again.", null);
+        return objectionAnswer(HttpStatus.OK, "C'est noté", "Vous ne serez plus contacté.", "You will not be contacted again.", null);
     }
 
     private static boolean validToken(String token) {
         return token.length() == 43 && token.matches("[A-Za-z0-9_-]+");
     }
 
-    private static ResponseEntity<String> objectionAnswer(HttpStatus status, String title, String message, String formToken) {
+    private static ResponseEntity<String> objectionAnswer(HttpStatus status, String title, String french, String english, String formToken) {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_HTML)
             .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'")
-            .header("X-Robots-Tag", "noindex").body(ContactEmailPages.page(title, message, formToken));
+            .header("X-Robots-Tag", "noindex").body(ContactEmailPages.page(title, french, english, formToken));
     }
 
     @Operation(summary = "The tracking image of an email sent through Indezy", description = "Counts an open; the same image for any token")
