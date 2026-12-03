@@ -31,6 +31,9 @@ for (const width of [1280, 390]) {
     await card.getByLabel('HTTPS address').fill('http://hooks.example.com/indezy');
     await card.getByLabel('HTTPS address').blur();
     await expect(card.locator('mat-error')).toHaveText('An https:// address');
+    // Audited once it has faded in: halfway, its text is still pale.
+    await card.locator('mat-form-field', { has: page.locator('mat-error') }).evaluate(field =>
+      Promise.all(field.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined))));
     const errorAudit = await new AxeBuilder({ page }).include('[data-webhooks]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(errorAudit.violations.map(violation => violation.id)).toEqual([]);
     await card.getByLabel('HTTPS address').fill('https://hooks.example.com/indezy');
