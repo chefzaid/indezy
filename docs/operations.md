@@ -91,8 +91,10 @@ lockouts and duplicate registrations are logged at `WARN` without the email: to
 spot a brute-force attempt, count the `Login rejected: invalid credentials` and
 `Login blocked after too many failed attempts` lines over time.
 
-The repository-owned **Indezy — Application Logs** Kibana dashboard is imported
-with the platform-managed least-privilege dashboard bootstrap credential. It is
+The repository-owned **Indezy — Application Logs** Kibana dashboard lives in a
+ConfigMap labeled `swirl-cloud.io/kibana-saved-objects`, which the platform's
+application discovery imports within a minute of a sync; the application holds
+no Kibana credential. It is
 fixed to `indezy-server` and `indezy-web`, separates warnings/errors from the
 complete recent stream, defaults to the last 24 hours, and refreshes every 30
 seconds.
