@@ -15,7 +15,7 @@ for (const language of ['en', 'fr']) {
 
     await page.goto('/profile');
     await page.locator('[data-dossier]').click();
-    const audit = await new AxeBuilder({ page }).include('.mat-mdc-menu-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('.mat-mdc-menu-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     const download = page.waitForEvent('download');
     await page.locator('[data-dossier-choice="ANONYMOUS-EN"]').click();

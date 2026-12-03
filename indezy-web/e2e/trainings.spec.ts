@@ -35,7 +35,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
     await page.getByRole('option', { name: 'FIF PL' }).click();
     await dialog.locator('[data-training-deadline]').fill('2026-11-26');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-save-training]').click();
 
@@ -45,7 +45,7 @@ for (const { language, width, theme } of [{ language: 'en', width: 1280, theme: 
       fund: 'FIF_PL', fundingStatus: 'TO_REQUEST', fundingDeadline: '2026-11-26' }));
     await expect(card.locator('[data-training-funding]')).toHaveClass(/due/);
     await expect(card.locator('[data-training-validity]')).toBeVisible();
-    const pageAudit = await new AxeBuilder({ page }).include('[data-trainings]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const pageAudit = await new AxeBuilder({ page }).include('[data-trainings]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(pageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -65,6 +65,6 @@ test('points out a funding request due on the dashboard, and shows a valid certi
     languages: [], availableNow: true, certifications: ['CKA'] } }));
   await page.goto('/p/alice');
   await expect(page.locator('[data-certifications]')).toContainText('CKA');
-  const audit = await new AxeBuilder({ page }).include('[data-certifications]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).include('[data-certifications]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });

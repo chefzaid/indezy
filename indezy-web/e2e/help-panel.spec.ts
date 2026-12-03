@@ -16,7 +16,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const panel = page.getByRole('dialog');
     await expect(panel.locator('[data-help-panel] [data-markdown]')).toContainText(en ? 'Read the feed' : 'Lire le fil');
     await settleDialog(page);
-    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     // A search over all the help, its result opening in the panel.
     await panel.locator('[data-help-panel-search]').fill(en ? 'invoice' : 'facture');

@@ -36,7 +36,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       await card.locator(`[data-rating="${rating}"]`).getByRole('radio', { name: value, exact: true }).click();
     }
     await card.locator('[data-review-text]').fill(en ? 'Paid very late, call them at 06 12 34 56 78.' : 'Payé très en retard, appelez le 06 12 34 56 78.');
-    const audit = await new AxeBuilder({ page }).include('[data-client-reviews]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-client-reviews]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await card.locator('[data-save-review]').click();
     await expect(card.locator('[data-my-review-status="HELD"]')).toBeVisible();

@@ -31,7 +31,7 @@ for (const width of [1280, 390]) {
     await card.getByLabel('HTTPS address').fill('http://hooks.example.com/indezy');
     await card.getByLabel('HTTPS address').blur();
     await expect(card.locator('mat-error')).toHaveText('An https:// address');
-    const errorAudit = await new AxeBuilder({ page }).include('[data-webhooks]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const errorAudit = await new AxeBuilder({ page }).include('[data-webhooks]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(errorAudit.violations.map(violation => violation.id)).toEqual([]);
     await card.getByLabel('HTTPS address').fill('https://hooks.example.com/indezy');
     await card.locator('[data-event="OPPORTUNITY_STATUS_CHANGED"]').getByRole('checkbox').uncheck();
@@ -39,7 +39,7 @@ for (const width of [1280, 390]) {
     await card.locator('[data-add-webhook]').click();
     await expect(card.locator('[data-webhook-secret]')).toHaveText('f'.repeat(64));
     await expect(card.locator('[data-webhook="3"]')).toContainText('Invoice issued');
-    const audit = await new AxeBuilder({ page }).include('[data-webhooks]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-webhooks]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await card.getByRole('button', { name: 'Done' }).click();
     await expect(card.locator('[data-webhook-secret]')).toHaveCount(0);

@@ -39,7 +39,7 @@ test('reads an invitation without an account and declines every invitation', asy
   });
   await page.goto('/network-invitation#tok');
   await expect(page.locator('h1')).toContainText('Alice Martin');
-  const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-invitation-decline]').click();
   await expect(page.locator('[data-invitation-declined]')).toBeVisible();

@@ -111,7 +111,7 @@ for (const width of [1280, 390]) {
       footer: 'alice.dev · 06 12 34 56 78', font: 'CUSTOM', theme: 'MODERN', quoteTheme: 'CLASSIC',
       bodyBlocks: ['LINES', 'NOTES', 'MENTIONS'], footerRight: 'Page {{page}}/{{pages}}', pageHeaderRight: '{{document.title}} {{document.number}}',
       blockStyles: { NOTES: { size: 'SMALL', align: 'LEFT', framed: true, shaded: false, color: 'TEXT', bold: true, family: 'DOCUMENT' } } })]);
-    const audit = await new AxeBuilder({ page }).include('[data-billing]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-billing]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

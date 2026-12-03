@@ -33,7 +33,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-account-delete-submit]')).toBeDisabled();
     await page.locator('[data-account-delete-email]').fill('workspace@example.test');
     const audit = await new AxeBuilder({ page }).include('[data-account-deletion]').include('[data-account-delete-confirm]')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-account-delete-submit]').click();
     await expect.poll(() => asked).toEqual([{ confirmation: 'workspace@example.test' }]);
@@ -48,7 +48,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-restore-account]').click();
     await expect(page).toHaveURL(/\/dashboard$/);
     expect(signIns.at(-1)).toEqual(expect.objectContaining({ email: 'workspace@example.test', restore: true }));
-    const holdAudit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const holdAudit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(holdAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

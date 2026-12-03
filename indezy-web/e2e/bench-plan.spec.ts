@@ -22,7 +22,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(card).toContainText(en ? 'Add 3 opportunities this week.' : 'Ajoutez 3 opportunités cette semaine.');
     await expect(card.locator('.count')).toHaveText('1/3');
     await expect(page.locator('[data-usual-answer]')).toContainText(en ? 'usually answers in 3 days' : 'répond en général en 3 jours');
-    const audit = await new AxeBuilder({ page }).include('[data-bench-plan]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const audit = await new AxeBuilder({ page }).include('[data-bench-plan]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -78,7 +78,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(dialog.locator('[data-ai-availability-linkedin]')).toHaveValue(en ? 'Available from February.' : 'Disponible en février.');
     await expect(dialog.locator('[data-ai-availability-from]')).toContainText('2027');
     await settleDialog(page);
-    const dialogAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const dialogAudit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(dialogAudit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-ai-availability-draft]').click();
     await expect.poll(() => drafts.length).toBe(1);
@@ -87,7 +87,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     // The ESN contacts worked with, written to once ticked, the dossier attached.
     await dialog.locator('[data-availability-emails] summary').click();
     await expect(dialog.locator('[data-availability-emails-body]')).toHaveValue(new RegExp(en ? 'Free on 1 February' : 'Dispo le 1er février'));
-    const emailsAudit = await new AxeBuilder({ page }).include('[data-availability-emails]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const emailsAudit = await new AxeBuilder({ page }).include('[data-availability-emails]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(emailsAudit.violations.map(violation => violation.id)).toEqual([]);
     await expect(dialog.locator('[data-availability-emails-send]')).toBeDisabled();
     await expect(dialog.locator('[data-availability-recipient="7"] [data-recipient-postings]'))
@@ -111,7 +111,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     // The CV attached: for each target the closest to what its company asks for, changed for her.
     const targetCv = dialog.locator('[data-recipient-cv="7"]');
     await expect(targetCv).toContainText('Front Angular');
-    const targetAudit = await new AxeBuilder({ page }).include('[data-availability-emails]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+    const targetAudit = await new AxeBuilder({ page }).include('[data-availability-emails]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(targetAudit.violations.map(violation => violation.id)).toEqual([]);
     await targetCv.click();
     await page.getByRole('option', { name: 'Backend Kafka' }).click();

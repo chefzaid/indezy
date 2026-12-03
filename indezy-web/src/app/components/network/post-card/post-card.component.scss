@@ -79,7 +79,13 @@ header {
   white-space: nowrap;
 }
 
+// A short time ("2h") is a small link: it keeps a target of 24 pixels at least (WCAG 2.5.8).
 .permalink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   color: inherit;
   text-decoration: none;
 
