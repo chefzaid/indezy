@@ -31,9 +31,10 @@ describe('activity calendar util', () => {
     expect(weeks[0]).toEqual([null, null, null, null, null, null, '2026-11-01']);
     expect(weeks[1][0]).toBe('2026-11-02');
     expect(weeks[5]).toEqual(['2026-11-30', null, null, null, null, null, null]);
-    // 1 February 2027 is a Monday: four full weeks.
-    expect(monthWeeks(2027, 2).length).toBe(4);
+    // 1 February 2027 is a Monday: four full weeks, then two empty ones so every month keeps one height.
+    expect(monthWeeks(2027, 2).length).toBe(6);
     expect(monthWeeks(2027, 2)[0][0]).toBe('2027-02-01');
+    expect(monthWeeks(2027, 2)[4]).toEqual([null, null, null, null, null, null, null]);
   });
 
   it('tells weekends apart whatever the browser time zone', () => {

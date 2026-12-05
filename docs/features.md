@@ -1712,7 +1712,9 @@ An accepted mission's page has an **Activity reports** card for the monthly comp
   and the half absence, and the totals, the invoice's days and the kilometres add the halves. **Fill business days** fills the empty business days with
   days worked, without saying where (`WORKED`); only a place picked records it. Weekends and French public holidays are
   shaded. Totals (days, on site, remote, absences, amount before VAT) update as you type; the on-site and remote ones,
-  the PDF's split and the professional kilometres count only the days that say where.
+  the PDF's split and the professional kilometres count only the days that say where. The card keeps one height from
+  month to month, sized for its tallest (a rejected month: every calendar shows six weeks, and the room of the reason,
+  the brushes and the comment is kept), its actions at the foot, so the page does not jump.
 - **Send for approval** locks the month and shows a validation link once, valid 30 days, to copy or to **Send by email**
   to one of the ESN's contacts (else the client's) through the client email dialog: mail app, copy, or sent from Indezy. The client or ESN opens it
   without an account, signs with their name and approves, or rejects with a reason; a month is answered once.

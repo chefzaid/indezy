@@ -421,6 +421,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/utils/form-payload',
   'shared/utils/highlight',
   'shared/utils/id-selection',
+  'shared/utils/keep-tallest-height',
   'shared/utils/login-destination',
   'shared/utils/money',
   'shared/utils/offer-format',

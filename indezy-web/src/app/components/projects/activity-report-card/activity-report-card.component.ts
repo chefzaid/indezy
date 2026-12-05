@@ -50,6 +50,7 @@ import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shar
 import { CopyService } from '../../../shared/services/copy.service';
 import { missionLastDay } from '../../../services/project/project-filter.util';
 import { countKey } from '../../../shared/utils/count-key';
+import { keepTallestHeight } from '../../../shared/utils/keep-tallest-height';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
   WORKED: 'work',
@@ -120,6 +121,11 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   /** The validation link, known only right after it was issued. */
   link?: string;
   linkExpiresAt?: string;
+
+  constructor() {
+    // Past the heights its styles hold for the tallest month, the card keeps the tallest it has been.
+    keepTallestHeight();
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     const previous = changes['project']?.previousValue as ProjectDto | undefined;

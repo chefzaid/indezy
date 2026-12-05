@@ -155,6 +155,71 @@ for (const language of ['en', 'fr'] as const) {
   });
 }
 
+for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  test(`keeps the activity report card at one height from month to month (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date('2026-12-15T10:00:00'));
+    await mockWorkspaceSession(page, 'fr');
+    await page.route('**/api/users/preferences', route => route.fulfill({ json: { theme: 'light', language: 'fr' } }));
+    await page.route('**/api/users/profile', route => route.fulfill({ json: { id: 1, skills: [] } }));
+    await page.route('**/api/projects/42', route => route.fulfill({ json: {
+      id: 42, role: 'Java developer', status: 'WON', clientId: 3, clientName: 'Société Générale', middlemanId: 5,
+      middlemanName: 'Capgemini', dailyRate: 600, workMode: 'HYBRID', startDate: '2026-09-01', durationInMonths: 6
+    } }));
+    await page.route('**/api/projects/42/notes', route => route.fulfill({ json: [] }));
+    await page.route('**/api/interview-steps/**', route => route.fulfill({ json: [] }));
+    await page.route('**/api/projects/42/purchase-orders', route => route.fulfill({ json: [] }));
+    const days = (month: number): Day[] =>
+      [2, 3, 4].map(day => ({ date: `2026-${String(month).padStart(2, '0')}-0${day}`, type: 'WORKED', halfDay: false }));
+    const decided = { validatorName: 'Jean-Marc Dupont', decidedAt: '2026-11-03T10:00:00Z' };
+    const mission = { missionStart: '2026-09-01', missionEnd: '2027-02-28' };
+    const months: Record<string, ReturnType<typeof report>> = {
+      '2026/9': report('VALIDATED', days(9), { id: 9, ...mission, month: 9, ...decided,
+        decisionComment: 'Merci, conforme au bon de commande. Le pont du 10 est bien noté côté client.' }),
+      '2026/10': report('REJECTED', days(10), { id: 10, ...mission, month: 10, ...decided, comment: 'Formation le 4',
+        decisionComment: 'Le 3 était férié côté client : merci de le retirer et de renvoyer le compte rendu avant le 25.' }),
+      '2026/11': report('SUBMITTED', days(11), { id: 11, ...mission, linkExpiresAt: '2026-12-01T10:00:00Z' }),
+      '2026/12': report('DRAFT', [], { id: 12, ...mission, month: 12 }),
+      '2027/2': report('DRAFT', [], { id: 14, ...mission, year: 2027, month: 2 })
+    };
+    await page.route('**/api/projects/42/activity-reports', route => route.fulfill({ json: Object.values(months) }));
+    await page.route(/\/api\/projects\/42\/activity-reports\/\d+\/\d+$/, route => {
+      const [year, month] = new URL(route.request().url()).pathname.split('/').slice(-2);
+      return route.fulfill({ json: months[`${year}/${month}`] ?? report('DRAFT', [], { ...mission, year: Number(year), month: Number(month) }) });
+    });
+    await page.route('**/api/projects/42/activity-reports/2026/12/submit', route => route.fulfill({ json: {
+      token: 'e2e-link-token', expiresAt: '2026-12-31T10:00:00Z', report: { ...months['2026/12'], status: 'SUBMITTED' }
+    } }));
+
+    await page.goto('/projects/42');
+    const card = page.locator('app-activity-report-card mat-card');
+    const heading = page.locator('app-activity-report-card .month-label');
+    await expect(heading).toHaveText('Décembre 2026');
+    const heights: Record<string, number> = {};
+    const measure = async (name: string): Promise<void> => {
+      await expect(card.locator('mat-progress-bar')).toHaveCount(0);
+      heights[name] = Math.round((await card.boundingBox())!.height);
+    };
+    await measure('draft');
+    for (const [month, name] of [['Novembre 2026', 'submitted'], ['Octobre 2026', 'rejected'], ['Septembre 2026', 'validated']]) {
+      await card.getByRole('button', { name: 'Mois précédent' }).click();
+      await expect(heading).toHaveText(month);
+      await measure(name);
+    }
+    await page.locator('app-activity-report-card .saved-month', { hasText: 'Février 2027' }).click();
+    await expect(heading).toHaveText('Février 2027');
+    await measure('four weeks');
+    await page.locator('app-activity-report-card .saved-month', { hasText: 'Décembre 2026' }).click();
+    await expect(heading).toHaveText('Décembre 2026');
+    await card.getByRole('button', { name: 'Remplir les jours ouvrés' }).click();
+    await card.getByRole('button', { name: 'Envoyer pour validation' }).click();
+    await expect(card.locator('[data-validation-link]')).toBeVisible();
+    await measure('link shown');
+
+    expect(new Set(Object.values(heights)).size, JSON.stringify(heights)).toBe(1);
+  });
+}
+
 test('explains an expired validation link and switches its language', async ({ page }) => {
   await darkThemeChosen(page);
   await page.addInitScript(() => {
