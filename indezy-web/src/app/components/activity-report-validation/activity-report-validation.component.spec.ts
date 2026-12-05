@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import fr from '../../../assets/i18n/fr.json';
@@ -29,7 +29,8 @@ describe('ActivityReportValidationComponent', () => {
     };
   }
 
-  function create(fragment: string | null, loaded?: PublicActivityReport | HttpErrorResponse): ComponentFixture<ActivityReportValidationComponent> {
+  function create(fragment: string | null, loaded?: PublicActivityReport | HttpErrorResponse,
+                  decision?: string): ComponentFixture<ActivityReportValidationComponent> {
     registerLocaleData(localeFr);
     service = jasmine.createSpyObj('ActivityReportService', ['getPublicReport', 'downloadPublicPdf', 'decide']);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
@@ -38,7 +39,7 @@ describe('ActivityReportValidationComponent', () => {
       imports: [ActivityReportValidationComponent, TranslateModule.forRoot()],
       providers: [
         { provide: LOCALE_ID, useValue: 'fr-FR' },
-        { provide: ActivatedRoute, useValue: { snapshot: { fragment } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { fragment, queryParamMap: convertToParamMap(decision ? { decision } : {}) } } },
         { provide: ActivityReportService, useValue: service },
         { provide: NotificationService, useValue: notifications }
       ]
@@ -65,7 +66,7 @@ describe('ActivityReportValidationComponent', () => {
 
     expect(service.getPublicReport).toHaveBeenCalledWith('link-token');
     expect(text(fixture)).toContain('Validation du compte rendu d\'activité');
-    expect(text(fixture)).toContain('Zoé Martin vous demande de valider son compte rendu d\'activité de Novembre 2026.');
+    expect(text(fixture)).toContain('Zoé Martin vous demande de valider son compte rendu d\'activité de Novembre 2026, ou de demander des corrections.');
     expect(text(fixture)).toContain('ESN / intermédiaire Capgemini');
     expect(text(fixture)).toContain('Jours travaillés 1,5');
     expect(text(fixture)).toContain('Télétravail 0,5');
@@ -118,7 +119,7 @@ describe('ActivityReportValidationComponent', () => {
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 
-  it('needs a reason to reject', () => {
+  it('needs the corrections to make to request them', () => {
     const fixture = create('link-token');
     service.decide.and.returnValue(of(view({
       status: 'REJECTED', validatorName: 'Jean Dupont', decidedAt: '2026-12-01T09:42:00Z', decisionComment: 'Le 11 est férié'
@@ -127,14 +128,28 @@ describe('ActivityReportValidationComponent', () => {
     fillName(fixture, 'Jean Dupont');
     fixture.componentInstance.reject();
     expect(service.decide).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain('Indiquez le motif du refus');
+    expect(text(fixture)).toContain('Indiquez les corrections à apporter');
 
     fillName(fixture, 'Jean Dupont', 'Le 11 est férié');
     fixture.componentInstance.reject();
 
     expect(service.decide).toHaveBeenCalledWith('link-token', { approved: false, validatorName: 'Jean Dupont', comment: 'Le 11 est férié' });
-    expect(text(fixture)).toContain('Compte rendu refusé');
-    expect(text(fixture)).toContain('Motif : Le 11 est férié');
+    expect(text(fixture)).toContain('Corrections demandées');
+    expect(text(fixture)).toContain('Corrections à apporter : Le 11 est férié');
+  });
+
+  it('starts at the corrections to describe, or at the name, as chosen in the email', async () => {
+    const corrections = create('link-token', undefined, 'corrections');
+    await corrections.whenStable();
+    expect(text(corrections)).toContain('Indiquez les corrections à apporter, puis signez de votre nom.');
+    expect(document.activeElement).toBe(corrections.nativeElement.querySelector('textarea'));
+    corrections.destroy();
+    TestBed.resetTestingModule();
+
+    const approve = create('link-token', undefined, 'approve');
+    await approve.whenStable();
+    expect(text(approve)).not.toContain('puis signez de votre nom');
+    expect(document.activeElement).toBe(approve.nativeElement.querySelector('input[autocomplete="name"]'));
   });
 
   it('reloads the report when someone else answered first, and reports other failures', () => {

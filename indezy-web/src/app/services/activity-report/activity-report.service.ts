@@ -38,8 +38,15 @@ export class ActivityReportService {
   }
 
   /** Locks the report and answers its validation link token, shown once. */
-  submit(projectId: number, year: number, month: number): Observable<ActivityReportLink> {
-    return this.http.post<ActivityReportLink>(`${this.monthUrl(projectId, year, month)}/submit`, null);
+  /** A contact given becomes the mission's validator, emailed the link. */
+  submit(projectId: number, year: number, month: number, validatorContactId?: number): Observable<ActivityReportLink> {
+    return this.http.post<ActivityReportLink>(`${this.monthUrl(projectId, year, month)}/submit`,
+      validatorContactId ? { validatorContactId } : null);
+  }
+
+  /** Chooses or changes who validates the mission's reports; the month as it now reads. */
+  setValidator(projectId: number, year: number, month: number, contactId: number | null): Observable<ActivityReport> {
+    return this.http.put<ActivityReport>(`${this.monthUrl(projectId, year, month)}/validator`, { contactId });
   }
 
   /** Replaces the link of a submitted report; the previous one stops working. */

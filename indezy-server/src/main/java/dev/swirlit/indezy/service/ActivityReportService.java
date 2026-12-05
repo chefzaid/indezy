@@ -9,11 +9,13 @@ import dev.swirlit.indezy.dto.ActivityReportLinkDto;
 import dev.swirlit.indezy.dto.ActivityReportUpdateRequest;
 import dev.swirlit.indezy.dto.PublicActivityReportDto;
 import dev.swirlit.indezy.dto.PublicHolidayDto;
+import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.ActivityReport;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
@@ -24,6 +26,7 @@ import dev.swirlit.indezy.pdf.ActivityReportDocument;
 import dev.swirlit.indezy.pdf.ActivityReportPdfRenderer;
 import dev.swirlit.indezy.pdf.ActivityReportTemplate;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.util.FrenchPublicHolidays;
 import dev.swirlit.indezy.util.Tokens;
@@ -66,6 +69,7 @@ public class ActivityReportService {
 
     private final ActivityReportRepository activityReportRepository;
     private final ProjectRepository projectRepository;
+    private final ContactRepository contactRepository;
     private final ActivityReportPdfRenderer pdfRenderer;
     private final Clock clock;
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
@@ -84,14 +88,15 @@ public class ActivityReportService {
 
     @Autowired
     public ActivityReportService(ActivityReportRepository activityReportRepository, ProjectRepository projectRepository,
-                                 ActivityReportPdfRenderer pdfRenderer) {
-        this(activityReportRepository, projectRepository, pdfRenderer, Clock.systemUTC());
+                                 ContactRepository contactRepository, ActivityReportPdfRenderer pdfRenderer) {
+        this(activityReportRepository, projectRepository, contactRepository, pdfRenderer, Clock.systemUTC());
     }
 
     ActivityReportService(ActivityReportRepository activityReportRepository, ProjectRepository projectRepository,
-                          ActivityReportPdfRenderer pdfRenderer, Clock clock) {
+                          ContactRepository contactRepository, ActivityReportPdfRenderer pdfRenderer, Clock clock) {
         this.activityReportRepository = activityReportRepository;
         this.projectRepository = projectRepository;
+        this.contactRepository = contactRepository;
         this.pdfRenderer = pdfRenderer;
         this.clock = clock;
     }
@@ -140,7 +145,18 @@ public class ActivityReportService {
 
     /** Locks the report and issues its validation link, replacing an earlier decision. */
     public ActivityReportLinkDto submit(Long projectId, YearMonth month) {
+        return submit(projectId, month, null);
+    }
+
+    /**
+     * Locks the report and issues its validation link, replacing an earlier decision; a contact given becomes the
+     * mission's validator first, emailed the link (by {@link ActivityReportEmails}, once this transaction is over).
+     */
+    public ActivityReportLinkDto submit(Long projectId, YearMonth month, Long validatorContactId) {
         Project project = findProject(projectId);
+        if (validatorContactId != null) {
+            project.setActivityValidator(validatorContact(project, validatorContactId));
+        }
         ActivityReport report = requireReport(projectId, month);
         if (!report.getStatus().isEditable()) {
             throw new InvalidStateException(ErrorMessages.ACTIVITY_REPORT_LOCKED);
@@ -151,6 +167,64 @@ public class ActivityReportService {
         ActivityReportLinkDto link = issueLink(project, report);
         webhooks.publish(workspaceOf(project), WebhookEvent.ACTIVITY_REPORT_SUBMITTED, WebhookPayloads.report(report));
         return link;
+    }
+
+    /** Chooses, changes or forgets ({@code contactId} null) who validates the mission's reports; the month as it now reads. */
+    public ActivityReportDto setValidator(Long projectId, YearMonth month, Long contactId) {
+        Project project = findProject(projectId);
+        project.setActivityValidator(contactId == null ? null : validatorContact(project, contactId));
+        log.info("Set the activity report validator of project {}", projectId);
+        return findReport(projectId, month).map(report -> toDto(project, report, true)).orElseGet(() -> calendar(project, month, true));
+    }
+
+    /** What the email asking the validator to answer says, and to whom; empty for a mission without a validator to email. */
+    public record LinkNotice(String contactFirstName, String contactEmail, String consultantName, String consultantEmail,
+                             String missionRole, String companyName, YearMonth month, double workedDays, PdfFile pdf) {
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<LinkNotice> linkNotice(Long projectId, YearMonth month) {
+        Project project = findProject(projectId);
+        Contact contact = project.getActivityValidator();
+        if (contact == null || contact.getEmail() == null || contact.getEmail().isBlank()) {
+            return Optional.empty();
+        }
+        ActivityReport report = requireReport(projectId, month);
+        return Optional.of(new LinkNotice(contact.getFirstName(), contact.getEmail().strip(), fullName(project.getFreelance()),
+            project.getFreelance().getEmail(), project.getRole(), approverOf(project).getCompanyName(), month, report.getWorkedDays(),
+            renderPdf(report)));
+    }
+
+    /** What the freelancer is told of the validator's answer; empty when the link leads nowhere. */
+    public record DecisionNotice(String freelancerEmail, String missionRole, String companyName, YearMonth month, boolean approved,
+                                 String validatorName, String comment) {
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DecisionNotice> decisionNotice(String token) {
+        ActivityReport report = findByToken(token);
+        Project project = report.getProject();
+        if (report.getStatus() != ActivityReportStatus.VALIDATED && report.getStatus() != ActivityReportStatus.REJECTED) {
+            return Optional.empty();
+        }
+        return Optional.of(new DecisionNotice(project.getFreelance().getEmail(), project.getRole(), approverOf(project).getCompanyName(),
+            report.getPeriod(), report.getStatus() == ActivityReportStatus.VALIDATED, report.getValidatorName(), report.getDecisionComment()));
+    }
+
+    /** Who validates the month: the ESN when the mission has one, else the client. */
+    private static Client approverOf(Project project) {
+        return project.getMiddleman() != null ? project.getMiddleman() : project.getClient();
+    }
+
+    /** One of the workspace's own contacts, with an email address to send the link to. */
+    private Contact validatorContact(Project project, Long contactId) {
+        Contact contact = contactRepository.findById(contactId)
+            .filter(found -> found.getFreelance() != null && Objects.equals(found.getFreelance().getId(), project.getFreelance().getId()))
+            .orElseThrow(() -> new FieldRejectedException("validatorContactId", ErrorMessages.ACTIVITY_REPORT_VALIDATOR_UNKNOWN));
+        if (contact.getEmail() == null || contact.getEmail().isBlank()) {
+            throw new FieldRejectedException("validatorContactId", ErrorMessages.ACTIVITY_REPORT_VALIDATOR_WITHOUT_EMAIL);
+        }
+        return contact;
     }
 
     /** Replaces the validation link of a submitted report, for instance when the first one was lost. */
@@ -324,6 +398,9 @@ public class ActivityReportService {
         dto.setMissionEnd(project.lastDay());
         if (forFreelance) {
             dto.setProjectId(project.getId());
+            Contact validator = project.getActivityValidator();
+            dto.setValidatorContactId(validator != null ? validator.getId() : null);
+            dto.setValidatorContactName(validator != null ? validator.getFullName() : null);
             dto.setDailyRate(project.getDailyRate());
             dto.setAmount(project.getDailyRate() != null ? 0.0 : null);
         }

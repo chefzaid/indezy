@@ -61,6 +61,9 @@ export interface ActivityReport {
   amount?: number;
   missionStart?: string;
   missionEnd?: string;
+  /** The mission's validator, emailed the validation link when the report is sent. */
+  validatorContactId?: number;
+  validatorContactName?: string;
   submittedAt?: string;
   linkExpiresAt?: string;
   validatorName?: string;
@@ -78,6 +81,8 @@ export interface ActivityReportLink {
   token: string;
   expiresAt: string;
   report: ActivityReport;
+  /** The validator the link was emailed to; absent when it was not sent, for the freelancer to pass on. */
+  emailedTo?: string;
 }
 
 /** What the client or ESN sees through the validation link. */

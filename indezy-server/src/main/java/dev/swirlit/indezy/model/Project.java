@@ -11,6 +11,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+import org.hibernate.annotations.OptimisticLock;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -24,7 +27,8 @@ import java.util.List;
     @Index(name = "idx_projects_client", columnList = "client_id"),
     @Index(name = "idx_projects_middleman", columnList = "middleman_id"),
     @Index(name = "idx_projects_season", columnList = "season_id"),
-    @Index(name = "idx_projects_source", columnList = "source_id")
+    @Index(name = "idx_projects_source", columnList = "source_id"),
+    @Index(name = "idx_projects_activity_validator", columnList = "activity_validator_id")
 })
 @Getter
 @Setter
@@ -175,6 +179,17 @@ public class Project extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "source_id")
     private Source source;
+
+    /**
+     * Who validates the mission's activity reports, emailed each month's validation link: one of the workspace's contacts,
+     * chosen on the first submission; deleting the contact forgets it. Chosen from the activity report card, it leaves
+     * the mission's version alone, so a project form open meanwhile still saves.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "activity_validator_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @OptimisticLock(excluded = true)
+    private Contact activityValidator;
 
     /** Job-hunting season the opportunity belongs to; null for opportunities outside any season. */
     @ManyToOne(fetch = FetchType.LAZY)

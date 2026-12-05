@@ -40,14 +40,14 @@ enum ActivityReportLabel {
     CLIENT_SIGNATURE("Validation du client", "Client approval"),
     SIGNATURE_HINT("Nom, date et signature", "Name, date and signature"),
     VALIDATED_BY("Validé électroniquement par %s", "Approved electronically by %s"),
-    REJECTED_BY("Refusé par %s", "Rejected by %s"),
+    REJECTED_BY("Corrections demandées par %s", "Corrections requested by %s"),
     DECIDED_AT("le %s à %s (heure de Paris)", "on %s at %s (Paris time)"),
-    REASON("Motif : %s", "Reason: %s"),
+    REASON("Corrections à apporter : %s", "Corrections to make: %s"),
     VALIDATOR_COMMENT("Commentaire : %s", "Comment: %s"),
     STATUS_DRAFT("Brouillon", "Draft"),
     STATUS_SUBMITTED("En attente de validation", "Awaiting approval"),
     STATUS_VALIDATED("Validé", "Approved"),
-    STATUS_REJECTED("Refusé", "Rejected");
+    STATUS_REJECTED("Corrections demandées", "Corrections requested");
 
     private final String french;
     private final String english;

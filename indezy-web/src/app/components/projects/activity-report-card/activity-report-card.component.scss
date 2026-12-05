@@ -6,29 +6,29 @@
   container-type: inline-size;
 }
 
-// Sized for its tallest month, a rejected one (its reason, the brushes, the comment and every action), at the card's
-// width, as its text wraps: the page keeps still from month to month, the actions at the foot, the room left above
-// them. Measured by e2e/activity-reports.spec.ts; past these, the card keeps the tallest height it has reached
-// (keepTallestHeight). Side by side, two cards share the taller height.
+// Sized for its tallest month, one sent back for corrections (the request, the brushes, the comment and every
+// action), at the card's width, as its text wraps: the page keeps still from month to month, the actions at the foot,
+// the room left above them. Measured by e2e/activity-reports.spec.ts; past these, the card keeps the tallest height it
+// has reached (keepTallestHeight). Side by side, two cards share the taller height.
 $heights-by-width: (
-  312px: 1765px,
-  326px: 1697px,
-  336px: 1649px,
-  351px: 1579px,
-  366px: 1533px,
-  376px: 1473px,
-  436px: 1345px,
-  456px: 1277px,
-  516px: 1257px,
-  552px: 1238px,
-  736px: 1178px,
-  812px: 1110px,
-  912px: 1064px
+  312px: 1865px,
+  326px: 1817px,
+  336px: 1777px,
+  351px: 1707px,
+  366px: 1641px,
+  376px: 1553px,
+  436px: 1417px,
+  456px: 1369px,
+  516px: 1329px,
+  552px: 1310px,
+  728px: 1230px,
+  788px: 1182px,
+  888px: 1116px
 );
 
 .activity-card {
   flex: 1;
-  min-height: 1813px;
+  min-height: 1913px;
 }
 
 @each $width, $height in $heights-by-width {
@@ -222,6 +222,22 @@ mat-card-content {
 
   .hint {
     margin: 0;
+    color: var(--app-text-muted);
+  }
+
+  .emailed {
+    margin: 0;
+  }
+}
+
+.validator {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+
+  mat-icon {
     color: var(--app-text-muted);
   }
 }

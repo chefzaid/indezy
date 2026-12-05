@@ -12,6 +12,7 @@ import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.pdf.ActivityReportPdfRenderer;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.util.Tokens;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,8 +39,9 @@ abstract class ActivityReportServiceTestSupport {
 
     final ActivityReportRepository reportRepository = mock(ActivityReportRepository.class);
     final ProjectRepository projectRepository = mock(ProjectRepository.class);
+    final ContactRepository contactRepository = mock(ContactRepository.class);
     final ActivityReportPdfRenderer pdfRenderer = mock(ActivityReportPdfRenderer.class);
-    final ActivityReportService service = new ActivityReportService(reportRepository, projectRepository, pdfRenderer,
+    final ActivityReportService service = new ActivityReportService(reportRepository, projectRepository, contactRepository, pdfRenderer,
         Clock.fixed(NOW, ZoneOffset.UTC));
 
     Project project;

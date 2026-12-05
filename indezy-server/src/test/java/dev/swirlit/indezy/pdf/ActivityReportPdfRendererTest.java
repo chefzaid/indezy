@@ -63,12 +63,12 @@ class ActivityReportPdfRendererTest {
         assertThat(pdf.pageSize().getWidth()).isEqualTo(PDRectangle.A4.getHeight());
         assertThat(pdf.pages()).isEqualTo(1);
         assertThat(pdf.text())
-            .contains("Monthly timesheet", "November 2026", "Rejected")
+            .contains("Monthly timesheet", "November 2026", "Corrections requested")
             .contains("Agency / intermediary", "Assignment", "from 01/11/2026 to 30/11/2026")
             .contains("Worked", "Location", "Absence", "O: on site · R: remote · H: public holiday · 0.5: half day")
             .contains("Public holidays: 01/11/2026 All Saints' Day, 11/11/2026 Armistice Day")
             .contains("Days worked: 18.5", "of which 16 on site and 2.5 remote", "Business days in the month: 20")
-            .contains("Rejected by Jean-Marc Dupont", "on 01/12/2026 at 10:42 (Paris time)", "Reason: The 20th was worked")
+            .contains("Corrections requested by Jean-Marc Dupont", "on 01/12/2026 at 10:42 (Paris time)", "Corrections to make: The 20th was worked")
             .doesNotContain("Retour avant");
         assertThat(pdf.title()).isEqualTo("Monthly timesheet - November 2026");
     }

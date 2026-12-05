@@ -51,6 +51,12 @@ import { CopyService } from '../../../shared/services/copy.service';
 import { missionLastDay } from '../../../services/project/project-filter.util';
 import { countKey } from '../../../shared/utils/count-key';
 import { keepTallestHeight } from '../../../shared/utils/keep-tallest-height';
+import {
+  ActivityValidatorChoice,
+  ActivityValidatorDialogComponent,
+  ActivityValidatorDialogData,
+  ValidatorCompany
+} from './activity-validator-dialog.component';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
   WORKED: 'work',
@@ -120,6 +126,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   isBusy = false;
   /** The validation link, known only right after it was issued. */
   link?: string;
+  /** The validator the link was just emailed to. */
+  emailedTo?: string;
   linkExpiresAt?: string;
 
   constructor() {
@@ -275,11 +283,58 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   /** Saves pending changes, then locks the month and shows its validation link. */
+  /**
+   * Sends the month for validation, to the mission's validator; a mission without one asks for one first, or to send
+   * without an email, the link then shown to pass on.
+   */
   submit(): void {
+    if (this.report?.validatorContactId) {
+      this.send();
+      return;
+    }
+    this.askValidator(true).subscribe(choice => {
+      if (choice) {
+        this.send(choice.contactId ?? undefined);
+      }
+    });
+  }
+
+  /** Chooses or changes who validates the mission's reports, kept for the months to come. */
+  chooseValidator(): void {
+    this.askValidator(false).pipe(
+      switchMap(choice => choice?.contactId ? this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId) : of(null)),
+      takeUntil(this.destroy$)
+    ).subscribe({
+      next: month => {
+        if (month && this.report) {
+          // The days being recorded stay as they are.
+          this.report = { ...this.report, validatorContactId: month.validatorContactId, validatorContactName: month.validatorContactName };
+          this.notifications.success('activityReports.validator.saved');
+        }
+      },
+      error: () => this.notifications.error('activityReports.validator.saveError')
+    });
+  }
+
+  private askValidator(sending: boolean): Observable<ActivityValidatorChoice | undefined> {
+    // The ESN first, the one who validates when the mission has one.
+    const companies: ValidatorCompany[] = [];
+    if (this.project.middlemanId) {
+      companies.push({ id: this.project.middlemanId, name: this.project.middlemanName ?? '' });
+    }
+    if (this.project.clientId) {
+      companies.push({ id: this.project.clientId, name: this.project.clientName ?? '' });
+    }
+    const data: ActivityValidatorDialogData = { companies, contactId: this.report?.validatorContactId, sending };
+    return this.dialog.open<ActivityValidatorDialogComponent, ActivityValidatorDialogData, ActivityValidatorChoice>(
+      ActivityValidatorDialogComponent, { data, width: '600px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed();
+  }
+
+  private send(validatorContactId?: number): void {
     this.isBusy = true;
     this.saveChanges()
       .pipe(
-        switchMap(() => this.reports.submit(this.project.id!, this.year, this.month)),
+        switchMap(() => this.reports.submit(this.project.id!, this.year, this.month, validatorContactId)),
         takeUntil(this.destroy$)
       )
       .subscribe({
@@ -363,6 +418,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   private loadMonth(): void {
     this.isLoading = true;
     this.link = undefined;
+    this.emailedTo = undefined;
     this.reports.getReport(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
       next: report => {
         this.applyReport(report);
@@ -403,6 +459,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     const path = this.location.prepareExternalUrl('/activity-report');
     this.link = `${new URL(path, this.document.baseURI).href}#${link.token}`;
     this.linkExpiresAt = link.expiresAt;
+    this.emailedTo = link.emailedTo;
     this.isBusy = false;
     this.loadSavedReports();
   }

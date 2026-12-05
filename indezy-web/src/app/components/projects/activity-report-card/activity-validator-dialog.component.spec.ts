@@ -1,0 +1,106 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
+import fr from '../../../../assets/i18n/fr.json';
+import { ContactDto } from '../../../models';
+import { AuthService } from '../../../services/auth/auth.service';
+import { ContactService } from '../../../services/contact/contact.service';
+import { NotificationService } from '../../../services/notification/notification.service';
+import { ActivityValidatorDialogComponent, ActivityValidatorDialogData } from './activity-validator-dialog.component';
+
+describe('ActivityValidatorDialogComponent', () => {
+  let contacts: jasmine.SpyObj<ContactService>;
+  let notifications: jasmine.SpyObj<NotificationService>;
+  let dialogRef: jasmine.SpyObj<MatDialogRef<ActivityValidatorDialogComponent>>;
+
+  const jean: ContactDto = { id: 12, firstName: 'Jean', lastName: 'Dupont', email: 'jean@capgemini.example', clientId: 5 };
+  const nameless: ContactDto = { id: 13, firstName: 'Léa', lastName: 'Martin', email: null, clientId: 3, clientName: 'Société Générale' };
+
+  function create(data: Partial<ActivityValidatorDialogData> = {}, byClient: Record<number, ContactDto[] | Error> = { 5: [jean], 3: [nameless] }):
+    ComponentFixture<ActivityValidatorDialogComponent> {
+    contacts = jasmine.createSpyObj('ContactService', ['getByClientId', 'create']);
+    contacts.getByClientId.and.callFake((clientId: number) => {
+      const found = byClient[clientId];
+      return found instanceof Error ? throwError(() => found) : of(found ?? []);
+    });
+    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    TestBed.configureTestingModule({
+      imports: [ActivityValidatorDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { companies: [{ id: 5, name: 'Capgemini' }, { id: 3, name: 'Société Générale' }], sending: true, ...data } },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ContactService, useValue: contacts },
+        { provide: NotificationService, useValue: notifications },
+        { provide: AuthService, useValue: { getUser: () => ({ id: 1 }) } }
+      ]
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('fr', fr);
+    translate.use('fr');
+    const fixture = TestBed.createComponent(ActivityValidatorDialogComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function text(fixture: ComponentFixture<ActivityValidatorDialogComponent>): string {
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).innerText.replace(/\s+/g, ' ');
+  }
+
+  it('lists the ESN and client contacts, those without an email disabled, the first with one chosen', () => {
+    const fixture = create();
+
+    expect(contacts.getByClientId).toHaveBeenCalledWith(5, true);
+    expect(contacts.getByClientId).toHaveBeenCalledWith(3, true);
+    expect(text(fixture)).toContain('Jean Dupont · jean@capgemini.example · Capgemini');
+    expect(text(fixture)).toContain('Léa Martin · sans e-mail · Société Générale');
+    expect(fixture.nativeElement.querySelector('[data-validator-contact="13"] input').disabled).toBeTrue();
+
+    (fixture.nativeElement.querySelector('[data-validator-confirm]') as HTMLButtonElement).click();
+    expect(dialogRef.close).toHaveBeenCalledWith({ contactId: 12, name: 'Jean Dupont' });
+  });
+
+  it('sends without an email when asked, an option only on sending', () => {
+    const fixture = create();
+    (fixture.nativeElement.querySelector('[data-validator-without]') as HTMLButtonElement).click();
+    expect(dialogRef.close).toHaveBeenCalledWith({ contactId: null });
+    TestBed.resetTestingModule();
+
+    const choosing = create({ sending: false, contactId: 12 });
+    expect(choosing.nativeElement.querySelector('[data-validator-without]')).toBeNull();
+    expect(text(choosing)).toContain('Enregistrer');
+    expect(choosing.componentInstance.form.controls.contactId.value).toBe(12);
+  });
+
+  it('adds the validator as a new contact when none has an email', () => {
+    const fixture = create({}, { 5: [], 3: [nameless] });
+    const component = fixture.componentInstance;
+    expect(text(fixture)).toContain('Aucun contact avec une adresse e-mail chez Capgemini, Société Générale');
+    expect(component.form.controls.contactId.value).toBe(component.newContact);
+    expect(component.canConfirm).toBeFalse();
+
+    component.form.controls.added.patchValue({ firstName: ' Paul ', lastName: '', email: 'paul@capgemini.example' });
+    contacts.create.and.returnValue(of({ ...jean, id: 20, firstName: 'Paul', lastName: null }));
+    component.confirm();
+
+    expect(contacts.create).toHaveBeenCalledWith({ firstName: 'Paul', lastName: null, email: 'paul@capgemini.example', clientId: 5,
+      freelanceId: 1 });
+    expect(dialogRef.close).toHaveBeenCalledWith({ contactId: 20, name: 'Paul' });
+  });
+
+  it('says when the contacts could not be read or the contact not added', () => {
+    const fixture = create({}, { 5: new Error('down'), 3: [] });
+    const component = fixture.componentInstance;
+    expect(text(fixture)).toContain('Les contacts n\'ont pas pu être chargés');
+
+    component.form.controls.added.patchValue({ firstName: 'Paul', email: 'paul@capgemini.example' });
+    contacts.create.and.returnValue(throwError(() => new Error('down')));
+    component.confirm();
+
+    expect(notifications.error).toHaveBeenCalledWith('activityReports.validator.contactError');
+    expect(component.isSaving).toBeFalse();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+});

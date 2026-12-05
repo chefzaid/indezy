@@ -22,9 +22,9 @@ Les week-ends et les jours fériés français sont grisés. Les totaux se metten
 ## Envoyer pour validation
 
 1. Une fois le mois complet, cliquez sur **Envoyer pour validation**.
-2. Le mois est verrouillé et passe **En attente de validation**.
-3. Le **Lien de validation** s'affiche une seule fois. Cliquez sur **Copier le lien**, ou sur **Envoyer par e-mail** : choisissez un contact de l'ESN (ou du client), et le message, qui le salue par son nom, s'ouvre dans votre messagerie ou part depuis Indezy.
-4. Ou adressez vous-même le lien copié à votre contact chez le client ou l'ESN.
+2. La première fois, Indezy demande qui valide les CRA de la mission : choisissez un contact de l'ESN (ou du client) ayant une adresse e-mail, ou ajoutez-en un. Il est gardé pour les mois suivants ; **Changer**, à côté de **Validation :** sur la carte, en choisit un autre. **Envoyer sans e-mail** envoie le mois sans e-mail.
+3. Le mois est verrouillé et passe **En attente de validation**. Indezy envoie au valideur le mois avec son PDF et deux liens, **Valider** et **Demander des corrections** ; sa réponse vous est envoyée par e-mail.
+4. Le **Lien de validation** s'affiche aussi une seule fois, au besoin. Cliquez sur **Copier le lien**, ou sur **Envoyer par e-mail** : le message, qui salue votre contact par son nom, s'ouvre dans votre messagerie ou part depuis Indezy.
 
 Le lien reste valable 30 jours. Si vous l'avez perdu, cliquez sur **Générer un nouveau lien** : l'ancien cesse de fonctionner.
 
@@ -35,9 +35,9 @@ Le lien reste valable 30 jours. Si vous l'avez perdu, cliquez sur **Générer un
 Votre interlocuteur ouvre le lien sans créer de compte. Il voit le consultant, la mission, le client, l'ESN, la période, les jours et votre commentaire.
 
 1. Il saisit **Votre nom et prénom**, qui vaut signature.
-2. Il clique sur **Valider le compte rendu**, ou sur **Refuser** en indiquant le motif.
+2. Il clique sur **Valider le compte rendu**, ou sur **Demander des corrections** en indiquant lesquelles.
 
-Un mois ne reçoit qu'une réponse. Sur votre carte, le statut devient **Validé** (« Validé par … le … ») ou **Refusé** avec le motif. Pour un mois refusé, corrigez-le puis renvoyez-le pour validation.
+Un mois ne reçoit qu'une réponse, qui vous est envoyée par e-mail. Sur votre carte, le statut devient **Validé** (« Validé par … le … ») ou **Corrections demandées**, les corrections à apporter affichées au-dessus du mois, rouvert : corrigez-le, puis renvoyez-le pour validation.
 
 Il s'agit d'une signature électronique simple, pas d'une signature électronique qualifiée.
 

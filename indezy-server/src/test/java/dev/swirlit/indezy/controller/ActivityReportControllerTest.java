@@ -132,7 +132,7 @@ class ActivityReportControllerTest {
     void submitAndRenewLink_ShouldAnswerTheTokenOnce() throws Exception {
         ActivityReportLinkDto link = new ActivityReportLinkDto("token-value", Instant.parse("2026-12-03T10:00:00Z"),
             report(ActivityReportStatus.SUBMITTED));
-        when(activityReportService.submit(7L, NOVEMBER)).thenReturn(link);
+        when(activityReportService.submit(7L, NOVEMBER, null)).thenReturn(link);
         when(activityReportService.renewLink(7L, NOVEMBER)).thenReturn(link);
 
         mockMvc.perform(post(BASE + "/2026/11/submit"))
@@ -143,6 +143,31 @@ class ActivityReportControllerTest {
         mockMvc.perform(post(BASE + "/2026/11/link"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.token").value("token-value"));
+    }
+
+    @Test
+    void submit_WithAValidator_ShouldMakeThemTheMissionsValidator() throws Exception {
+        ActivityReportLinkDto link = new ActivityReportLinkDto("token-value", Instant.parse("2026-12-03T10:00:00Z"),
+            report(ActivityReportStatus.SUBMITTED));
+        when(activityReportService.submit(7L, NOVEMBER, 12L)).thenReturn(link);
+
+        mockMvc.perform(post(BASE + "/2026/11/submit").contentType(MediaType.APPLICATION_JSON).content("{\"validatorContactId\":12}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token").value("token-value"));
+        verify(activityReportService).submit(7L, NOVEMBER, 12L);
+    }
+
+    @Test
+    void setValidator_ShouldAnswerTheMonthWithTheValidator() throws Exception {
+        ActivityReportDto draft = report(ActivityReportStatus.DRAFT);
+        draft.setValidatorContactId(12L);
+        draft.setValidatorContactName("Jean Dupont");
+        when(activityReportService.setValidator(7L, NOVEMBER, 12L)).thenReturn(draft);
+
+        mockMvc.perform(put(BASE + "/2026/11/validator").contentType(MediaType.APPLICATION_JSON).content("{\"contactId\":12}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.validatorContactId").value(12))
+            .andExpect(jsonPath("$.validatorContactName").value("Jean Dupont"));
     }
 
     @Test

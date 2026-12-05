@@ -3,6 +3,7 @@ import { expect, test } from './fixtures';
 import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { wcagViolations } from './helpers/axe';
+import { settleDialog } from './helpers/dialog';
 
 interface Day { date: string; type: string; halfDay: boolean; period?: string }
 
@@ -25,25 +26,32 @@ const texts = {
   en: {
     fill: 'Fill business days', remote: 'Remote', halfDay: 'Half day', submit: 'Send for approval', worked: 'Days worked',
     awaiting: 'Awaiting approval', copy: 'Copy link', thirteenth: /November 13, 2026/, page: 'Activity report approval',
-    name: 'Your full name', comment: 'Comment (required to reject)', reject: 'Reject', reasonRequired: 'Give the reason for the rejection',
-    approve: 'Approve the report', approved: 'Activity report approved', invalid: 'Invalid or expired link'
+    name: 'Your full name', reject: 'Request corrections', reasonRequired: 'Say which corrections to make',
+    approve: 'Approve the report', approved: 'Activity report approved', invalid: 'Invalid or expired link', send: 'Send',
+    emailed: 'Emailed to Paul Durand with the PDF', approval: 'Approval: Paul Durand',
+    correctionsAsked: 'Say which corrections to make, then sign with your name.'
   },
   fr: {
     fill: 'Remplir les jours ouvrés', remote: 'Télétravail', halfDay: 'Demi-journée', submit: 'Envoyer pour validation',
     worked: 'Jours travaillés', awaiting: 'En attente de validation', copy: 'Copier le lien', thirteenth: /13 novembre 2026/,
-    page: 'Validation du compte rendu d\'activité', name: 'Votre nom et prénom', comment: 'Commentaire (obligatoire en cas de refus)',
-    reject: 'Refuser', reasonRequired: 'Indiquez le motif du refus', approve: 'Valider le compte rendu',
-    approved: 'Compte rendu validé', invalid: 'Lien invalide ou expiré'
+    page: 'Validation du compte rendu d\'activité', name: 'Votre nom et prénom',
+    reject: 'Demander des corrections', reasonRequired: 'Indiquez les corrections à apporter', approve: 'Valider le compte rendu',
+    approved: 'Compte rendu validé', invalid: 'Lien invalide ou expiré', send: 'Envoyer',
+    emailed: 'Envoyé par e-mail à Paul Durand, avec le PDF', approval: 'Validation : Paul Durand',
+    correctionsAsked: 'Indiquez les corrections à apporter, puis signez de votre nom.'
   }
 };
 
-async function mockMission(page: Page, language: string): Promise<{ saved: () => Day[] }> {
+async function mockMission(page: Page, language: string): Promise<{ saved: () => Day[]; submitted: () => unknown }> {
   let savedDays: Day[] = [];
+  let submitted: unknown;
   let status = 'DRAFT';
   await page.route('**/api/users/preferences', route => route.fulfill({ json: { theme: 'light', language } }));
   await page.route('**/api/users/profile', route => route.fulfill({ json: { id: 1, skills: [] } }));
   await page.route('**/api/contacts/by-client/5', route => route.fulfill({ json: [
     { id: 8, firstName: 'Paul', lastName: 'Durand', email: 'paul@capgemini.example', clientId: 5, clientName: 'Capgemini' }] }));
+  await page.route('**/api/contacts/by-client/3', route => route.fulfill({ json: [
+    { id: 9, firstName: 'Léa', lastName: 'Martin', clientId: 3, clientName: 'Société Générale' }] }));
   await page.route('**/api/projects/42', route => route.fulfill({ json: {
     id: 42, role: 'Java developer', status: 'WON', clientId: 3, clientName: 'Société Générale', middlemanId: 5, middlemanName: 'Capgemini',
     dailyRate: 600, workMode: 'HYBRID', startDate: '2026-11-01', durationInMonths: 1
@@ -61,11 +69,13 @@ async function mockMission(page: Page, language: string): Promise<{ saved: () =>
   });
   await page.route('**/api/projects/42/activity-reports/2026/11/submit', route => {
     status = 'SUBMITTED';
+    submitted = route.request().postDataJSON();
     return route.fulfill({ json: {
-      token: 'e2e-link-token', expiresAt: '2026-12-31T10:00:00Z', report: report(status, savedDays)
+      token: 'e2e-link-token', expiresAt: '2026-12-31T10:00:00Z', emailedTo: 'Paul Durand',
+      report: report(status, savedDays, { validatorContactId: 8, validatorContactName: 'Paul Durand' })
     } });
   });
-  return { saved: () => savedDays };
+  return { saved: () => savedDays, submitted: () => submitted };
 }
 
 for (const language of ['en', 'fr'] as const) {
@@ -95,8 +105,17 @@ for (const language of ['en', 'fr'] as const) {
     await expect(card.locator('[data-total="worked"]')).toHaveText(language === 'en' ? '19.5' : '19,5');
     await card.screenshot({ path: test.info().outputPath(`activity-report-${language}.png`) });
 
+    // The first month sent asks who validates: the ESN's contact with an email, the client's one without disabled.
     await card.getByRole('button', { name: t.submit }).click();
+    const chooser = page.getByRole('dialog');
+    await settleDialog(page);
+    await expect(chooser.locator('[data-validator-contact="9"] input')).toBeDisabled();
+    expect(await wcagViolations(page), 'validator dialog').toEqual([]);
+    await chooser.getByRole('button', { name: t.send, exact: true }).click();
     await expect(card.locator('[data-report-status]')).toHaveText(t.awaiting);
+    await expect.poll(() => mission.submitted()).toEqual({ validatorContactId: 8 });
+    await expect(card.locator('[data-emailed-to]')).toContainText(t.emailed);
+    await expect(card.locator('[data-validator]')).toContainText(t.approval);
     expect(mission.saved()).toHaveLength(21);
     expect(mission.saved().filter(day => day.date === '2026-11-13')).toEqual([
       { date: '2026-11-13', type: 'REMOTE', halfDay: true, period: 'MORNING' },
@@ -135,8 +154,11 @@ for (const language of ['en', 'fr'] as const) {
         report: report('VALIDATED', mission.saved(), { validatorName: 'Jean Dupont', decidedAt: '2026-12-01T09:42:00Z' })
       } });
     });
-    await validator.goto(link);
+    // Opened from the email's Request corrections link: the page starts at the corrections to describe.
+    await validator.goto(link.replace('#', '?decision=corrections#'));
     await expect(validator.getByRole('heading', { name: t.page })).toBeVisible();
+    await expect(validator.locator('[data-corrections-asked]')).toHaveText(t.correctionsAsked);
+    await expect(validator.locator('textarea')).toBeFocused();
     await expect(validator.locator('[data-total="worked"]')).toHaveText(language === 'en' ? '19.5' : '19,5');
     await expect(validator.locator('app-activity-calendar button')).toHaveCount(0);
     // The page a client opens: read and decided by anyone, so audited too.
@@ -144,7 +166,7 @@ for (const language of ['en', 'fr'] as const) {
 
     await validator.getByLabel(t.name).fill('Jean Dupont');
     await validator.getByRole('button', { name: t.reject }).click();
-    await expect(validator.getByText(t.reasonRequired)).toBeVisible();
+    await expect(validator.locator('mat-error', { hasText: t.reasonRequired })).toBeVisible();
     expect(decision).toBeUndefined();
     await validator.getByRole('button', { name: t.approve }).click();
     await expect(validator.getByRole('heading', { name: t.approved })).toBeVisible();
@@ -172,7 +194,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     const days = (month: number): Day[] =>
       [2, 3, 4].map(day => ({ date: `2026-${String(month).padStart(2, '0')}-0${day}`, type: 'WORKED', halfDay: false }));
     const decided = { validatorName: 'Jean-Marc Dupont', decidedAt: '2026-11-03T10:00:00Z' };
-    const mission = { missionStart: '2026-09-01', missionEnd: '2027-02-28' };
+    const mission = { missionStart: '2026-09-01', missionEnd: '2027-02-28', validatorContactId: 8, validatorContactName: 'Jean-Marc Dupont' };
     const months: Record<string, ReturnType<typeof report>> = {
       '2026/9': report('VALIDATED', days(9), { id: 9, ...mission, month: 9, ...decided,
         decisionComment: 'Merci, conforme au bon de commande. Le pont du 10 est bien noté côté client.' }),

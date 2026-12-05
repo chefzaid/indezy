@@ -126,7 +126,7 @@ class ActivityReportValidationServiceTest extends ActivityReportServiceTestSuppo
 
         assertThatThrownBy(() -> service.decide("valid-token", decision(false, "Jean Dupont", " ")))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("A rejection needs a reason");
+            .hasMessage("Say which corrections to make");
         assertThat(submitted.getStatus()).isEqualTo(ActivityReportStatus.SUBMITTED);
     }
 

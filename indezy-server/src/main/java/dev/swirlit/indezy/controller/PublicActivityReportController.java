@@ -2,6 +2,7 @@ package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.ActivityReportDecisionRequest;
 import dev.swirlit.indezy.dto.PublicActivityReportDto;
+import dev.swirlit.indezy.service.ActivityReportEmails;
 import dev.swirlit.indezy.service.ActivityReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -27,6 +28,7 @@ public class PublicActivityReportController {
     private static final String TOKEN_DESCRIPTION = "Token of the validation link, from the part of the link after #";
 
     private final ActivityReportService activityReportService;
+    private final ActivityReportEmails emails;
 
     @Operation(summary = "Open a report to validate", description = "The mission, consultant and month behind the link")
     @GetMapping
@@ -44,13 +46,16 @@ public class PublicActivityReportController {
         return PdfResponses.attachment(activityReportService.renderPublicPdf(token));
     }
 
-    @Operation(summary = "Approve or reject the report",
-        description = "Signed with the validator's name; a rejection needs a reason. A report is decided once.")
+    @Operation(summary = "Validate the report or request corrections",
+        description = "Signed with the validator's name; a request for corrections says which. A report is decided once, and the freelancer is " +
+            "emailed the answer.")
     @PostMapping("/decision")
     public PublicActivityReportDto decide(
             @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token,
             @Valid @RequestBody ActivityReportDecisionRequest request) {
         log.debug("POST /public/activity-reports/decision");
-        return activityReportService.decide(token, request);
+        PublicActivityReportDto decided = activityReportService.decide(token, request);
+        emails.sendDecision(token);
+        return decided;
     }
 }

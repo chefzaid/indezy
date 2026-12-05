@@ -3,6 +3,7 @@ package dev.swirlit.indezy.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.OptimisticLock;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -23,8 +24,10 @@ public abstract class BaseEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /** Follows the other changes: a change of fields left out of the version (see {@code @OptimisticLock}) leaves it too. */
     @LastModifiedDate
     @Column(name = "updated_at")
+    @OptimisticLock(excluded = true)
     private LocalDateTime updatedAt;
 
     @Version
