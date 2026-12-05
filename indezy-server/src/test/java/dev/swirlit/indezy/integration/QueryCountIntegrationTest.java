@@ -90,7 +90,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/notes", Map.of("content", "Point " + index), Map.class));
             idOf(call(alice, HttpMethod.POST, "/contacts/" + contact + "/interactions", Map.of("occurredOn", "2026-10-01", "channel", "PHONE",
                 "direction", "OUTGOING", "summary", "Suivi", "projectId", mission), Map.class));
-            call(alice, HttpMethod.POST, "/expenses", Map.of("label", "Train " + index, "amount", 40, "spentOn", "2026-10-02", "category", "TRAVEL"),
+            call(alice, HttpMethod.POST, "/expenses", Map.of("label", "Train " + index, "amount", 40, "spentOn", "2026-10-02", "category", "TRAVEL",
+                "receiptId", receipt(alice)),
                 Map.class);
             Map<String, Object> line = Map.of("description", "Audit " + index, "quantity", 2, "unitPrice", 600, "vatRate", 20);
             call(alice, HttpMethod.POST, "/invoices", Map.of("clientId", client, "projectId", project, "language", "FR", "lines", List.of(line)), Map.class);

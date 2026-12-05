@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### A receipt for each expense
+
+An expense report now starts with its **receipt or invoice**, a PDF or a photo, required for every expense but a mileage allowance; see it again from the dialog or the expense's menu (**See the receipt**). The expenses written before read **no receipt** until you add one. See [Quotes and invoices](/help/invoices-quotes).
+
 ### The VAT of your expenses, computed
 
 An expense report now takes its **VAT rate**, 20 %, 10 %, 5.5 %, 2.1 % or 0 %, and computes the VAT from the amount: no more VAT to work out from the receipt. A new expense suggests its category's usual rate, 10 % for a train or a restaurant, none for insurance; **Several rates or other** still lets you type the VAT of a receipt mixing rates. See [Quotes and invoices](/help/invoices-quotes).

@@ -1953,7 +1953,12 @@ Val-de-Marne (94), an individual business the 15th (last name A to H) or the 17t
 ### Expense Reports
 
 **Expense reports** (**Notes de frais**, `/expenses`, in the menu after **Activity reports**) records the business
-expenses month by month, as the activity reports go: the date, a category picked by group, none beforehand
+expenses month by month, as the activity reports go: first its receipt or invoice, required for every expense but a
+mileage allowance (a PDF, PNG, JPEG or WebP file of 10 MB at most, its type read from its content; uploaded on its own,
+`POST /api/expenses/receipts`, then named by the expense saved, `receiptId`, and shown in the page from the dialog or the
+expense's menu; a receipt replaced or an expense deleted takes its file along, one no expense took for a day goes at
+night, and a workspace holds 20 waiting at most; an expense written before receipts were asked reads **no receipt**
+until one is added), the date, a category picked by group, none beforehand
 (transport: train, plane, taxi or ride-hailing, public transport, car rental, fuel, tolls, parking, other travel;
 accommodation, meals alone and with clients, mileage allowances; workplace: telework, coworking, IT hardware, software
 and subscriptions, office supplies, phone and internet; services: training, books and documentation, insurance, bank

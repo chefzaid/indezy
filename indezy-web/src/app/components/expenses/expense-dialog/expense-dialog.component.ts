@@ -1,15 +1,24 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import { EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ProjectDto, USUAL_VAT_RATES, VAT_RATES, vatOf } from '../../../models';
+import {
+  EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ProjectDto, RECEIPT_TYPES, USUAL_VAT_RATES, VAT_RATES, needsReceipt,
+  vatOf
+} from '../../../models';
+import { ExpenseService } from '../../../services/expense/expense.service';
+import { NotificationService } from '../../../services/notification/notification.service';
+import { AttachmentPreviewDialogComponent } from '../../projects/project-attachments/attachment-preview-dialog.component';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface ExpenseDialogData {
@@ -20,18 +29,31 @@ export interface ExpenseDialogData {
   draft?: ExpenseDraft;
   /** The day a new expense starts on: within the month shown; today when none. */
   spentOn?: string;
+  /** The receipt of what was written and not saved. */
+  receipt?: ExpenseReceipt | null;
+}
+
+/** Shows a receipt in the page, read with the session's credentials; says so when it cannot be read. */
+export function showReceipt(receipt: ExpenseReceipt, expenses: ExpenseService, dialog: MatDialog, notifications: NotificationService): void {
+  expenses.receiptContent(receipt.id).subscribe({
+    next: blob => dialog.open(AttachmentPreviewDialogComponent, {
+      data: { fileName: receipt.fileName, contentType: receipt.contentType || blob.type, blob }, maxWidth: '96vw'
+    }),
+    error: () => notifications.error('expenses.receiptLoadError')
+  });
 }
 
 /** A French VAT rate, or the VAT typed: several rates on one receipt, or another country's. */
 export type VatRateChoice = number | 'other';
 
 /**
- * Writes an expense: when, its category, how much VAT included, its VAT rate and the VAT it computes (or the VAT typed),
+ * Writes an expense: its receipt first (required but for a mileage allowance), when, its category, how much VAT included, its VAT rate and the VAT it computes (or the VAT typed),
  * optionally its mission and notes. The month and the category organize them; an expense written with a label keeps it.
  */
 @Component({
   selector: 'app-expense-dialog',
-  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslateModule],
+  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule,
+    MatSelectModule, TranslateModule],
   templateUrl: './expense-dialog.component.html',
   styleUrls: ['./expense-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -49,8 +71,20 @@ export class ExpenseDialogComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly expenses = inject(ExpenseService);
+  private readonly dialog = inject(MatDialog);
+  private readonly notifications = inject(NotificationService);
   readonly categoryGroups = EXPENSE_CATEGORY_GROUPS;
   readonly vatRates = VAT_RATES;
+  readonly receiptTypes = RECEIPT_TYPES;
+
+  /** The receipt added, or the expense's; null until one is. */
+  receipt: ExpenseReceipt | null = null;
+  isUploading = false;
+  /** Why the file picked was not added, as a translation key. */
+  receiptError: string | null = null;
+  /** Saving was tried: a receipt still missing is said. */
+  triedSaving = false;
 
   readonly form = this.fb.group({
     spentOn: [this.data.spentOn ?? new Date().toLocaleDateString('sv'), Validators.required],
@@ -63,7 +97,8 @@ export class ExpenseDialogComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    const expense: ExpenseDraft | undefined = this.data.draft ?? this.data.expense;
+    this.receipt = this.data.draft ? this.data.receipt ?? null : this.data.expense?.receipt ?? null;
+    const expense: Omit<ExpenseDraft, 'receiptId'> | undefined = this.data.draft ?? this.data.expense;
     if (expense) {
       this.form.patchValue({ spentOn: expense.spentOn, category: expense.category, amount: expense.amount,
         vatRate: expense.vatRate ?? this.rateMatching(expense.amount, expense.vat), vat: expense.vat || null,
@@ -84,6 +119,44 @@ export class ExpenseDialogComponent implements OnInit {
           this.form.controls.vat.setValue(this.computedVat);
         }
       });
+  }
+
+  /** Whether the category asks for a receipt: every one but a mileage allowance. */
+  get needsReceipt(): boolean {
+    return needsReceipt(this.form.controls.category.value);
+  }
+
+  get receiptMissing(): boolean {
+    return this.needsReceipt && !this.receipt;
+  }
+
+  /** Adds the file picked as the receipt, replacing the one before. */
+  pickReceipt(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    this.isUploading = true;
+    this.receiptError = null;
+    this.expenses.uploadReceipt(file).subscribe({
+      next: receipt => {
+        this.receipt = receipt;
+        this.isUploading = false;
+        this.form.markAsDirty();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.isUploading = false;
+        this.receiptError = error.status === 409 ? 'expenses.receiptTooMany' : 'expenses.receiptRefused';
+      }
+    });
+  }
+
+  viewReceipt(): void {
+    if (this.receipt) {
+      showReceipt(this.receipt, this.expenses, this.dialog, this.notifications);
+    }
   }
 
   /** An expense written before the rates: the rate its VAT was computed at, when one gives it to the cent; else typed. */
@@ -119,7 +192,8 @@ export class ExpenseDialogComponent implements OnInit {
   }
 
   save(): void {
-    if (this.form.invalid || this.vatTooHigh) {
+    this.triedSaving = true;
+    if (this.form.invalid || this.vatTooHigh || this.isUploading || this.receiptMissing) {
       this.form.markAllAsTouched();
       return;
     }
@@ -130,7 +204,7 @@ export class ExpenseDialogComponent implements OnInit {
       amount: Number(value.amount),
       vat: typed ? (value.vat === null || value.vat === undefined ? null : Number(value.vat)) : this.computedVat,
       vatRate: typed ? null : value.vatRate as number, projectId: value.projectId ?? null,
-      notes: value.notes?.trim() || null
+      notes: value.notes?.trim() || null, receiptId: this.receipt?.id ?? null
     });
   }
 }

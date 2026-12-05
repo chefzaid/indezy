@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Un justificatif pour chaque frais
+
+Une note de frais commence désormais par son **justificatif**, ticket ou facture, en PDF ou en photo, obligatoire pour chaque frais sauf les indemnités kilométriques ; revoyez-le depuis la fenêtre ou le menu du frais (**Voir le justificatif**). Les frais saisis avant indiquent **sans justificatif** jusqu'à ce que vous en ajoutiez un. Voir [Devis et factures](/help/invoices-quotes).
+
 ### La TVA de vos frais, calculée
 
 Une note de frais prend désormais son **taux de TVA**, 20 %, 10 %, 5,5 %, 2,1 % ou 0 %, et calcule la TVA à partir du montant : plus de TVA à retrouver sur le justificatif. Un nouveau frais propose le taux habituel de sa catégorie, 10 % pour un train ou un restaurant, aucun pour une assurance ; **Plusieurs taux ou autre** permet toujours de saisir la TVA d'un ticket mêlant plusieurs taux. Voir [Devis et factures](/help/invoices-quotes).

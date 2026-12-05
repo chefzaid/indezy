@@ -1,0 +1,56 @@
+package dev.swirlit.indezy.repository;
+
+import dev.swirlit.indezy.model.ExpenseReceipt;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+public interface ExpenseReceiptRepository extends JpaRepository<ExpenseReceipt, Long> {
+
+    /** A receipt without its content. */
+    interface Summary {
+        Long getId();
+
+        Long getExpenseId();
+
+        String getFileName();
+
+        String getContentType();
+
+        long getSizeBytes();
+    }
+
+    @Query("SELECT r.id AS id, r.expenseId AS expenseId, r.fileName AS fileName, r.contentType AS contentType, " +
+        "r.sizeBytes AS sizeBytes FROM ExpenseReceipt r WHERE r.expenseId IN :expenseIds")
+    List<Summary> findSummariesByExpenseIdIn(@Param("expenseIds") Collection<Long> expenseIds);
+
+    @Query("SELECT r.id AS id, r.expenseId AS expenseId, r.fileName AS fileName, r.contentType AS contentType, " +
+        "r.sizeBytes AS sizeBytes FROM ExpenseReceipt r WHERE r.id = :id AND r.freelanceId = :freelanceId")
+    Optional<Summary> findSummary(@Param("id") Long id, @Param("freelanceId") Long freelanceId);
+
+    Optional<ExpenseReceipt> findByIdAndFreelanceId(Long id, Long freelanceId);
+
+    long countByFreelanceIdAndExpenseIdIsNull(Long freelanceId);
+
+    @Modifying
+    @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId = :expenseId AND r.id <> :kept")
+    int deleteOthersOf(@Param("expenseId") Long expenseId, @Param("kept") Long kept);
+
+    @Modifying
+    @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId = :expenseId")
+    int deleteOfExpense(@Param("expenseId") Long expenseId);
+
+    @Modifying
+    @Query("UPDATE ExpenseReceipt r SET r.expenseId = :expenseId WHERE r.id = :id")
+    int attach(@Param("id") Long id, @Param("expenseId") Long expenseId);
+
+    @Modifying
+    @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId IS NULL AND r.createdAt < :before")
+    int deleteUnattachedBefore(@Param("before") LocalDateTime before);
+}

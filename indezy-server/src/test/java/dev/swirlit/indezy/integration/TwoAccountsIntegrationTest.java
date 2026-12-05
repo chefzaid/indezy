@@ -7,6 +7,7 @@ import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -15,7 +16,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.util.LinkedMultiValueMap;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 
@@ -93,6 +96,26 @@ abstract class TwoAccountsIntegrationTest {
         headers.setBearerAuth(account.token());
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
+    }
+
+    /** Uploads a receipt, a small PDF by default, for an expense to be saved with; its id. */
+    protected long receipt(Account account) {
+        return ((Number) uploadReceipt(account, "ticket.pdf", "%PDF-1.4 receipt".getBytes(StandardCharsets.US_ASCII), Map.class)
+            .getBody().get("id")).longValue();
+    }
+
+    protected <T> ResponseEntity<T> uploadReceipt(Account account, String name, byte[] content, Class<T> type) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(account.token());
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("file", new ByteArrayResource(content) {
+            @Override
+            public String getFilename() {
+                return name;
+            }
+        });
+        return restTemplate.exchange(url("/expenses/receipts"), HttpMethod.POST, new HttpEntity<>(form, headers), type);
     }
 
     protected <T> ResponseEntity<T> exchange(String path, HttpMethod method, HttpEntity<?> request, Class<T> type) {

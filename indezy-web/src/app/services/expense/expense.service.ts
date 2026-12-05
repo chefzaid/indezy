@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Expense, ExpenseDraft, ExpenseSummary } from '../../models';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
+import { Expense, ExpenseDraft, ExpenseReceipt, ExpenseSummary } from '../../models';
 
 /** The workspace's business expenses and what they change in its net income. */
 @Injectable({
@@ -26,6 +27,19 @@ export class ExpenseService {
 
   update(id: number, draft: ExpenseDraft): Observable<Expense> {
     return this.http.put<Expense>(`${this.API_URL}/${id}`, draft);
+  }
+
+  /** Keeps a receipt for an expense about to be saved with it; a refusal is told in the dialog, not as a notice. */
+  uploadReceipt(file: File): Observable<ExpenseReceipt> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<ExpenseReceipt>(`${this.API_URL}/receipts`, form,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  /** A receipt's content, read with the session's credentials so it can be shown. */
+  receiptContent(id: number): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/receipts/${id}/content`, { responseType: 'blob' });
   }
 
   delete(id: number): Observable<void> {

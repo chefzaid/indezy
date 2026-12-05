@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.integration;
 
+import dev.swirlit.indezy.service.ExpenseService;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 
@@ -12,6 +14,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** A workspace's expenses and what they change in its net income by its status, over HTTP. */
 class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
+
+    @Autowired
+    private ExpenseService expenseService;
 
     /** A year no calendar reaches is refused as such, not as an error of the server reckoning its dates. */
     @Test
@@ -30,20 +35,23 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
         long mission = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Java lead", "dailyRate", 600, "status", "WON",
             "clientId", aliceClientId, "freelanceId", alice.freelanceId()), Map.class));
         Map<String, Object> train = new HashMap<>(Map.of("spentOn", "2026-03-12", "label", " Train to Lyon ", "category", "TRAVEL",
-            "amount", 120, "vat", 20, "projectId", mission));
+            "amount", 120, "vat", 20, "projectId", mission, "receiptId", receipt(alice)));
         // Written without a label, as the month and the category now organize them.
-        Map<String, Object> laptop = Map.of("spentOn", "2026-03-02", "label", " ", "category", "EQUIPMENT", "amount", 1200, "vat", 200);
+        Map<String, Object> laptop = Map.of("spentOn", "2026-03-02", "label", " ", "category", "EQUIPMENT", "amount", 1200, "vat", 200,
+            "receiptId", receipt(alice));
         Map<String, Object> created = call(alice, HttpMethod.POST, "/expenses", train, Map.class).getBody();
         long trainId = ((Number) created.get("id")).longValue();
         assertThat(created).containsEntry("label", "Train to Lyon").containsEntry("amount", 120.0).containsEntry("projectRole", "Java lead");
         call(alice, HttpMethod.POST, "/expenses", laptop, Map.class);
         // One of the categories added since the first seven, in a schema whose check constraint predates it.
-        assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2025-12-30", "category", "TELEWORK", "amount", 40), Map.class)
+        assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2025-12-30", "category", "TELEWORK", "amount", 40,
+            "receiptId", receipt(alice)), Map.class)
             .getBody()).containsEntry("category", "TELEWORK");
 
         // More VAT than the amount, or a mission of another workspace, is refused; Bob sees nothing of Alice's.
         Map<String, Object> wrong = new HashMap<>(train);
         wrong.put("vat", 500);
+        wrong.put("receiptId", receipt(alice));
         assertThat(call(alice, HttpMethod.POST, "/expenses", wrong, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         long bobClient = idOf(call(bob, HttpMethod.POST, "/clients", Map.of("companyName", "Bob Corp", "city", "Lyon", "isFinal", true,
             "freelanceId", bob.freelanceId()), Map.class));
@@ -91,7 +99,7 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
 
         // With a French rate, the VAT follows from the amount, whatever VAT is sent; another rate is refused.
         Map<String, Object> hotel = new HashMap<>(Map.of("spentOn", "2025-11-04", "category", "ACCOMMODATION", "amount", 84, "vat", 50,
-            "vatRate", 10));
+            "vatRate", 10, "receiptId", receipt(alice)));
         assertThat(call(alice, HttpMethod.POST, "/expenses", hotel, Map.class).getBody()).containsEntry("vat", 7.64)
             .containsEntry("vatRate", 10.0);
         hotel.put("vatRate", 7);
@@ -111,5 +119,62 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.DELETE, "/projects/" + mission, null, String.class);
         assertThat(call(alice, HttpMethod.DELETE, "/expenses/" + trainId, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(call(alice, HttpMethod.GET, "/expenses?year=2026", null, List.class).getBody()).hasSize(1);
+    }
+
+    /**
+     * Every expense but a mileage allowance holds its receipt, a PDF or an image uploaded first and read back as it was;
+     * another workspace neither reads nor takes it, one expense's is not another's, and a receipt replaced, an expense
+     * deleted or a receipt no expense took for a day goes.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void keepsEachExpensesReceipt() {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13};
+        Map<String, Object> uploaded = uploadReceipt(alice, "C:\\scans\\ticket.png", png, Map.class).getBody();
+        assertThat(uploaded).containsEntry("fileName", "ticket.png").containsEntry("contentType", "image/png").containsEntry("sizeBytes", 12);
+        long ticket = ((Number) uploaded.get("id")).longValue();
+        assertThat(uploadReceipt(alice, "notes.txt", "Train".getBytes(), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(uploadReceipt(alice, "empty.pdf", new byte[0], String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // None but for a mileage allowance; Bob takes none of Alice's.
+        Map<String, Object> train = new HashMap<>(Map.of("spentOn", "2026-04-02", "category", "TRAIN", "amount", 84, "vatRate", 10));
+        assertThat(call(alice, HttpMethod.POST, "/expenses", train, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-04-03", "category", "MILEAGE", "amount", 30), Map.class)
+            .getBody()).containsEntry("receipt", null);
+        train.put("receiptId", ticket);
+        assertThat(call(bob, HttpMethod.POST, "/expenses", train, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(bob, HttpMethod.GET, "/expenses/receipts/" + ticket + "/content", null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+        Map<String, Object> created = call(alice, HttpMethod.POST, "/expenses", train, Map.class).getBody();
+        long trainId = ((Number) created.get("id")).longValue();
+        assertThat((Map<String, Object>) created.get("receipt")).containsEntry("id", (int) ticket).containsEntry("fileName", "ticket.png");
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/expenses?year=2026", null, List.class).getBody())
+            .extracting(expense -> expense.get("receipt") == null ? null : ((Map<String, Object>) expense.get("receipt")).get("fileName"))
+            .containsExactlyInAnyOrder("ticket.png", null);
+        var content = call(alice, HttpMethod.GET, "/expenses/receipts/" + ticket + "/content", null, byte[].class);
+        assertThat(content.getBody()).isEqualTo(png);
+        assertThat(content.getHeaders().getContentType()).hasToString("image/png");
+
+        // Taken, it is no other expense's; replaced, the first goes; deleted with its expense.
+        Map<String, Object> other = new HashMap<>(train);
+        other.put("spentOn", "2026-04-05");
+        assertThat(call(alice, HttpMethod.POST, "/expenses", other, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        long scan = receipt(alice);
+        train.put("receiptId", scan);
+        assertThat((Map<String, Object>) call(alice, HttpMethod.PUT, "/expenses/" + trainId, train, Map.class).getBody().get("receipt"))
+            .containsEntry("id", (int) scan);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM expense_receipts WHERE id = ?", Integer.class, ticket)).isZero();
+        call(alice, HttpMethod.DELETE, "/expenses/" + trainId, null, String.class);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM expense_receipts WHERE id = ?", Integer.class, scan)).isZero();
+
+        // Twenty waiting at most; those no expense took for a day go at night.
+        for (int index = 0; index < 20; index++) {
+            receipt(alice);
+        }
+        assertThat(uploadReceipt(alice, "one-more.pdf", "%PDF-1.4".getBytes(), String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        jdbcTemplate.update("UPDATE expense_receipts SET created_at = created_at - INTERVAL '2' DAY WHERE freelance_id = ?", alice.freelanceId());
+        expenseService.dropUnattachedReceipts();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM expense_receipts WHERE freelance_id = ?", Integer.class,
+            alice.freelanceId())).isZero();
     }
 }

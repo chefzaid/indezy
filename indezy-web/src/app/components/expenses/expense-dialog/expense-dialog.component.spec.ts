@@ -1,25 +1,42 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
 
-import { Expense, ProjectDto, ExpenseDraft } from '../../../models';
-import { ExpenseDialogComponent, ExpenseDialogData } from './expense-dialog.component';
+import { Expense, ExpenseReceipt, ProjectDto, ExpenseDraft } from '../../../models';
+import { ExpenseService } from '../../../services/expense/expense.service';
+import { NotificationService } from '../../../services/notification/notification.service';
+import { AttachmentPreviewDialogComponent } from '../../projects/project-attachments/attachment-preview-dialog.component';
+import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expense-dialog.component';
 
 describe('ExpenseDialogComponent', () => {
   let close: jasmine.Spy;
+  let expenses: jasmine.SpyObj<ExpenseService>;
+  let notifications: jasmine.SpyObj<NotificationService>;
+  let fixture: ComponentFixture<ExpenseDialogComponent>;
   const projects = [{ id: 8, role: 'Java lead' }] as ProjectDto[];
+  const ticket: ExpenseReceipt = { id: 4, fileName: 'ticket.pdf', contentType: 'application/pdf', sizeBytes: 900 };
 
   function create(data: Partial<ExpenseDialogData> = {}): ExpenseDialogComponent {
     close = jasmine.createSpy('close');
+    expenses = jasmine.createSpyObj('ExpenseService', ['uploadReceipt', 'receiptContent']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error']);
     TestBed.configureTestingModule({
       imports: [ExpenseDialogComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        { provide: MAT_DIALOG_DATA, useValue: { projects, ...data } }, { provide: MatDialogRef, useValue: { close } }]
+        { provide: MAT_DIALOG_DATA, useValue: { projects, ...data } }, { provide: MatDialogRef, useValue: { close } },
+        { provide: ExpenseService, useValue: expenses }, { provide: NotificationService, useValue: notifications }]
     });
-    const fixture = TestBed.createComponent(ExpenseDialogComponent);
+    fixture = TestBed.createComponent(ExpenseDialogComponent);
     fixture.detectChanges();
     return fixture.componentInstance;
+  }
+
+  /** Picks a file as the receipt, as the file input does. */
+  function pick(component: ExpenseDialogComponent, file?: File): void {
+    component.pickReceipt({ target: { files: file ? [file] : [], value: 'C:\\fakepath\\x' } } as unknown as Event);
   }
 
   it('writes a new expense without a label, dated today by default', () => {
@@ -34,9 +51,64 @@ describe('ExpenseDialogComponent', () => {
     expect(close).not.toHaveBeenCalled();
     component.form.patchValue({ category: 'TRAVEL' });
     component.save();
+    // Not without its receipt, which comes first.
+    expect(close).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[data-expense-receipt-missing]')).not.toBeNull();
+    expect(element.querySelector('form')?.firstElementChild?.hasAttribute('data-expense-receipt-field')).toBeTrue();
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    pick(component, new File(['%PDF'], 'ticket.pdf'));
+    expect(component.form.dirty).toBeTrue();
+    fixture.detectChanges();
+    expect(element.querySelector('[data-expense-receipt-name]')?.textContent).toContain('ticket.pdf');
+    expect(element.querySelector('[data-expense-receipt-missing]')).toBeNull();
+    component.save();
     // The VAT follows from the normal rate.
     expect(close).toHaveBeenCalledWith({ spentOn: '2026-03-12', label: null, category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20,
-      projectId: 8, notes: null });
+      projectId: 8, notes: null, receiptId: 4 });
+  });
+
+  it('says why a file was not added as the receipt, and keeps the one before', () => {
+    const component = create({ expense: { id: 4, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
+      projectId: null, projectRole: null, notes: null, receipt: ticket } });
+    pick(component);
+    expect(expenses.uploadReceipt).not.toHaveBeenCalled();
+    expenses.uploadReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    pick(component, new File(['x'], 'notes.txt'));
+    expect(component.receiptError).toBe('expenses.receiptRefused');
+    expect(component.isUploading).toBeFalse();
+    expenses.uploadReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    pick(component, new File(['%PDF'], 'one-more.pdf'));
+    expect(component.receiptError).toBe('expenses.receiptTooMany');
+    expect(component.receipt).toEqual(ticket);
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ receiptId: 4 }));
+  });
+
+  it('saves a mileage allowance without a receipt', () => {
+    const component = create();
+    component.form.patchValue({ category: 'MILEAGE', amount: 30 });
+    expect(component.needsReceipt).toBeFalse();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.receipt-label')?.textContent).toContain('expenses.receiptOptional');
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ category: 'MILEAGE', vat: 0, vatRate: 0, receiptId: null }));
+  });
+
+  it('shows the receipt added, or says it could not be read', () => {
+    const component = create({ expense: { id: 4, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
+      projectId: null, projectRole: null, notes: null, receipt: ticket } });
+    expenses.receiptContent.and.returnValue(throwError(() => new Error('down')));
+    component.viewReceipt();
+    expect(expenses.receiptContent).toHaveBeenCalledWith(4);
+    expect(notifications.error).toHaveBeenCalledWith('expenses.receiptLoadError');
+
+    const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    expenses.receiptContent.and.returnValue(of(new Blob(['png'], { type: 'image/png' })));
+    showReceipt({ ...ticket, contentType: '' }, expenses, dialog, notifications);
+    expect(dialog.open).toHaveBeenCalledWith(AttachmentPreviewDialogComponent, jasmine.objectContaining({
+      data: jasmine.objectContaining({ fileName: 'ticket.pdf', contentType: 'image/png' }) }));
   });
 
   it('computes the VAT from the rate, the category suggesting it until one is picked', () => {
@@ -56,6 +128,7 @@ describe('ExpenseDialogComponent', () => {
     component.form.controls.vatRate.setValue(2.1);
     component.form.controls.vatRate.markAsDirty();
     component.form.patchValue({ category: 'MEALS' });
+    component.receipt = ticket;
     expect(component.form.value.vatRate).toBe(2.1);
     component.save();
     expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ category: 'MEALS', amount: 84, vat: 1.73, vatRate: 2.1 }));
@@ -74,6 +147,7 @@ describe('ExpenseDialogComponent', () => {
 
   it('takes the VAT typed with several rates or another, never more than the amount it is part of', () => {
     const component = create();
+    component.receipt = ticket;
     component.form.patchValue({ category: 'TELEWORK', amount: 100, vatRate: 'other' });
     // Typed, the VAT starts from the one computed last.
     expect(component.form.value.vat).toBe(16.67);
@@ -93,7 +167,7 @@ describe('ExpenseDialogComponent', () => {
 
   it('changes an expense, keeping the label it was written with and its rate', () => {
     const expense: Expense = { id: 4, spentOn: '2026-02-01', label: 'Coworking', category: 'OFFICE', amount: 250, vat: 41.67, vatRate: 20,
-      projectId: null, projectRole: null, notes: 'February' };
+      projectId: null, projectRole: null, notes: 'February', receipt: ticket };
     const component = create({ expense });
     expect(component.form.value.vatRate).toBe(20);
     // Its category changed, the rate stays.
@@ -101,12 +175,12 @@ describe('ExpenseDialogComponent', () => {
     expect(component.form.value.vatRate).toBe(20);
     component.save();
     expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ label: 'Coworking', category: 'BOOKS', notes: 'February', vat: 41.67,
-      vatRate: 20 }));
+      vatRate: 20, receiptId: 4 }));
   });
 
   it('finds the rate of an expense written before the rates, or keeps its VAT typed', () => {
     const older: Expense = { id: 5, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: null,
-      projectId: null, projectRole: null, notes: null };
+      projectId: null, projectRole: null, notes: null, receipt: null };
     expect(create({ expense: older }).form.value.vatRate).toBe(10);
     TestBed.resetTestingModule();
     expect(create({ expense: { ...older, vat: 0 } }).form.value.vatRate).toBe(0);
@@ -118,8 +192,10 @@ describe('ExpenseDialogComponent', () => {
 
   it('opens again with what was written and not saved', () => {
     const draft: ExpenseDraft = { spentOn: '2026-03-04', label: 'Train Lyon', category: 'TRAVEL', amount: 84, vat: 7.64, vatRate: 10,
-      projectId: null, notes: 'Client meeting' };
-    const component = create({ draft });
+      projectId: null, notes: 'Client meeting', receiptId: 4 };
+    // With the receipt it was written with, its name shown again.
+    const component = create({ draft, receipt: ticket, expense: { ...draft, vat: 7.64, id: 2, projectRole: null, receipt: null } });
+    expect(component.receipt).toEqual(ticket);
     component.save();
     expect(close).toHaveBeenCalledWith(draft);
   });

@@ -17,7 +17,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
     let expenses: Record<string, unknown>[] = [{ id: 1, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200,
-      vat: 200, vatRate: 20, projectId: null, projectRole: null, notes: null }];
+      vat: 200, vatRate: 20, projectId: null, projectRole: null, notes: null, receipt: null }];
     const created: unknown[] = [];
     const summary = () => {
       const total = expenses.reduce((sum, expense) => sum + (expense['amount'] as number), 0);
@@ -26,19 +26,24 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
         reversionRate: 60, months: months(total), byCategory: Object.fromEntries(expenses.map(expense => [expense['category'], expense['amount']])) };
     };
     await page.route(/\/api\/expenses\/summary\/\d+$/, route => route.fulfill({ json: summary() }));
+    const billet = { id: 9, fileName: 'billet.pdf', contentType: 'application/pdf', sizeBytes: 8 };
+    await page.route('**/api/expenses/receipts', route => route.fulfill({ status: 201, json: billet }));
+    await page.route('**/api/expenses/receipts/9/content', route => route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' }));
     await page.route(/\/api\/expenses(\?year=\d+)?$/, route => {
       if (route.request().method() === 'GET') {
         return route.fulfill({ json: expenses });
       }
       const body = route.request().postDataJSON();
       created.push(body);
-      const expense = { id: 2, ...body, vat: body.vat ?? 0, projectRole: null };
+      const expense = { id: 2, ...body, vat: body.vat ?? 0, projectRole: null, receipt: body.receiptId === 9 ? billet : null };
       expenses = [expense, ...expenses];
       return route.fulfill({ status: 201, json: expense });
     });
 
     await page.goto('/expenses');
     await expect(page.locator('[data-expense="1"]')).toContainText(en ? 'Laptop' : 'Laptop');
+    // Written before receipts were asked, it holds none.
+    await expect(page.locator('[data-expense="1"] [data-expense-no-receipt]')).toHaveText(en ? 'no receipt' : 'sans justificatif');
     await expect(page.locator('[data-expense-net-cost]')).toContainText(en ? '600.00' : '600,00');
     await expect(page.locator('[data-expense-treatment="DEDUCTIBLE"]')).toContainText(en ? 'lower your taxable profit' : 'réduisent votre bénéfice');
 
@@ -47,6 +52,15 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(dialog.getByRole('heading', { name: en ? 'New expense report' : 'Nouvelle note de frais' })).toBeVisible();
     await expect(dialog.locator('input[type="date"]')).toHaveValue(today.toLocaleDateString('sv'));
     await dialog.locator('input[type="date"]').fill(day(1));
+    // The receipt comes first, and is asked for before saving.
+    await settleDialog(page);
+    await dialog.locator('[data-save-expense]').click();
+    await expect(dialog.locator('[data-expense-receipt-missing]')).toHaveText(en ? 'Add this expense\'s receipt or invoice.'
+      : 'Ajoutez le ticket ou la facture de ce frais.');
+    await dialog.locator('[data-expense-receipt-input]').setInputFiles({ name: 'billet.pdf', mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4') });
+    await expect(dialog.locator('[data-expense-receipt-name]')).toHaveText('billet.pdf');
+    await expect(dialog.locator('[data-expense-receipt-missing]')).toHaveCount(0);
     // The categories come by group, none picked beforehand.
     await dialog.locator('[data-expense-category]').click();
     await expect(page.getByRole('group', { name: en ? 'Transport' : 'Transport' })).toBeVisible();
@@ -81,9 +95,16 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-expense="2"]')).toContainText('Train');
     await expect(page.locator('[data-expense-total]')).toContainText(en ? '1,320.00' : '1 320,00');
     await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAIN', amount: 120, vat: 10.91,
-      vatRate: 10, projectId: null, notes: null }]);
+      vatRate: 10, projectId: null, notes: null, receiptId: 9 }]);
     await expect(page.locator('[data-expense-month-heading]')).toContainText(en ? '€1,320.00 incl. VAT' : '1 320,00 € TTC');
     await expect(dialog).toHaveCount(0);
+    await expect(page.locator('[data-expense="2"] [data-expense-no-receipt]')).toHaveCount(0);
+    // Its receipt, shown in the page.
+    await page.locator('[data-expense="2"] button[mat-icon-button]').click();
+    await page.locator('[data-expense-view-receipt]').click();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'billet.pdf' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     const pageAudit = await new AxeBuilder({ page }).include('.expenses-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(pageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

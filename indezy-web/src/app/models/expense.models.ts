@@ -37,6 +37,22 @@ export function vatOf(amount: number, rate: number): number {
 /** What expenses change in the net income, by legal status. */
 export type ExpenseTreatment = 'FLAT_ALLOWANCE' | 'DEDUCTIBLE' | 'REIMBURSED' | 'RECORDED';
 
+/** An expense's receipt or invoice, a PDF or an image, without its content. */
+export interface ExpenseReceipt {
+  id: number;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+/** The receipt files the server takes, as the file picker offers them. */
+export const RECEIPT_TYPES = 'application/pdf,image/png,image/jpeg,image/webp';
+
+/** Every expense holds its receipt but a mileage allowance, computed rather than paid. */
+export function needsReceipt(category: ExpenseCategory | null): boolean {
+  return category !== 'MILEAGE';
+}
+
 export interface Expense {
   id: number;
   spentOn: string;
@@ -51,6 +67,8 @@ export interface Expense {
   projectId: number | null;
   projectRole: string | null;
   notes: string | null;
+  /** Its receipt; none for a mileage allowance, or an expense written before receipts were asked. */
+  receipt: ExpenseReceipt | null;
 }
 
 export interface ExpenseDraft {
@@ -64,6 +82,8 @@ export interface ExpenseDraft {
   vatRate: number | null;
   projectId: number | null;
   notes: string | null;
+  /** The receipt uploaded for it; required but for a mileage allowance. */
+  receiptId: number | null;
 }
 
 /** A year's expenses and what they change in the net income under the workspace's status. */

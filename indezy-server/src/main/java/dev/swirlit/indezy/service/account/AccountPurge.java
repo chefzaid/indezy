@@ -32,7 +32,7 @@ public class AccountPurge {
         "interview_steps", "scheduled_contact_emails", "prospection_campaigns", "contact_interactions", "contact_relations", "project_attachments", "project_notes", "project_chat_messages",
         "purchase_orders", "project_referrals", "project_contract_checks", "project_documents", "job_offer_states", "offer_ai_verdicts", "autopilot_drafts", "inbox_emails",
         "autopilot_packs", "invoice_lines", "invoices",
-        "invoice_counters", "activity_reports", "quote_lines", "quotes", "quote_counters", "expenses", "testimonials", "projects",
+        "invoice_counters", "activity_reports", "quote_lines", "quotes", "quote_counters", "expense_receipts", "expenses", "testimonials", "projects",
         "pipeline_template_steps", "pipeline_templates", "contacts", "clients", "sources", "seasons", "email_templates",
         "offer_board_visits", "offer_publisher_blocks", "offer_site_exclusions", "offer_suggestion_dismissals",
         "saved_offer_searches", "trainings", "profile_experiences", "profile_educations", "profile_cvs", "cv_shares", "cv_profile_revisions", "cv_profiles",
@@ -184,6 +184,7 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM quote_lines WHERE quote_id IN (SELECT id FROM quotes WHERE freelance_id = ?)", f);
         rows += jdbc.update("DELETE FROM quotes WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM quote_counters WHERE freelance_id = ?", f);
+        rows += jdbc.update("DELETE FROM expense_receipts WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM expenses WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM testimonials WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM projects WHERE freelance_id = ?", f);

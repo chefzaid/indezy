@@ -24,15 +24,15 @@ describe('ExpensesComponent', () => {
   const month = today.getMonth();
   const day = (dayOfMonth: number, monthIndex = month) => `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
   const train: Expense = { id: 1, spentOn: day(1), label: null, category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20, projectId: 8,
-    projectRole: 'Java lead', notes: 'Client meeting' };
+    projectRole: 'Java lead', notes: 'Client meeting', receipt: { id: 5, fileName: 'billet.pdf', contentType: 'application/pdf', sizeBytes: 900 } };
   const laptop: Expense = { id: 2, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200, vat: 200, vatRate: 20,
-    projectId: null, projectRole: null, notes: null };
+    projectId: null, projectRole: null, notes: null, receipt: null };
   const months = Array.from({ length: 12 }, (_, index) => index === month ? 1320 : 0);
   const summary: ExpenseSummary = { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE', total: 1320, vat: 220, deductible: 1100, netCost: 660,
     reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 } };
 
   function create(): ComponentFixture<ExpensesComponent> {
-    expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete']);
+    expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete', 'receiptContent']);
     expenses.list.and.returnValue(of([train, laptop]));
     expenses.summary.and.returnValue(of(summary));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
@@ -132,7 +132,7 @@ describe('ExpensesComponent', () => {
     const component = fixture.componentInstance;
     const earlier = new Date(year, month - 1, 1);
     const draft = { spentOn: earlier.toLocaleDateString('sv'), label: null, category: 'TRAINING', amount: 40, vat: null, vatRate: 20,
-      projectId: null, notes: null };
+      projectId: null, notes: null, receiptId: 6 };
     dialog.open.and.returnValue({ afterClosed: () => of(draft) } as MatDialogRef<unknown>);
     expenses.create.and.returnValue(of({ ...train, id: 3 }));
     component.write();
@@ -163,14 +163,16 @@ describe('ExpensesComponent', () => {
     component.changeMonth(-12);
     expect(notifications.error).toHaveBeenCalledWith('expenses.loadError');
     expect(component.loading).toBeFalse();
-    // The dialog opens again with what was written, closed the second time.
+    // The dialog opens again with what was written and its receipt, closed the second time.
     let opened = 0;
-    dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? { label: 'x' } : undefined) }) as never);
+    const receipt = { id: 6, fileName: 'ticket.jpg', contentType: 'image/jpeg', sizeBytes: 300 };
+    dialog.open.and.callFake(() => ({ afterClosed: () => of(++opened === 1 ? { label: 'x' } : undefined), componentInstance: { receipt } }) as never);
     expenses.create.and.returnValue(throwError(() => new Error('down')));
     component.write();
     expect(notifications.error).toHaveBeenCalledWith('expenses.saveError');
     expect(dialog.open).toHaveBeenCalledTimes(2);
     expect((dialog.open.calls.mostRecent().args[1] as { data: { draft: unknown } }).data.draft).toEqual({ label: 'x' });
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { receipt: unknown } }).data.receipt).toEqual(receipt);
     expect(expenses.create).toHaveBeenCalledTimes(1);
   });
 
@@ -181,5 +183,26 @@ describe('ExpensesComponent', () => {
     const effect: HTMLElement = fixture.nativeElement.querySelector('[data-expense-treatment="RECORDED"]');
     expect(effect.textContent).toContain('No legal status set');
     expect(effect.querySelector('a')?.getAttribute('href')).toBe('/profile?tab=billing');
+  });
+
+  it('shows the receipt of an expense, and says which hold none', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const element: HTMLElement = fixture.nativeElement;
+    // The laptop, written before receipts were asked, holds none; a mileage allowance needs none.
+    expect(element.querySelector('[data-expense="2"] [data-expense-no-receipt]')?.textContent).toContain('no receipt');
+    expect(element.querySelector('[data-expense="1"] [data-expense-no-receipt]')).toBeNull();
+    expect(component.lacksReceipt({ ...laptop, category: 'MILEAGE' })).toBeFalse();
+
+    expenses.receiptContent.and.returnValue(of(new Blob(['%PDF'])));
+    component.viewReceipt(train);
+    expect(expenses.receiptContent).toHaveBeenCalledWith(5);
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { fileName: string; contentType: string } }).data)
+      .toEqual(jasmine.objectContaining({ fileName: 'billet.pdf', contentType: 'application/pdf' }));
+    component.viewReceipt(laptop);
+    expect(expenses.receiptContent).toHaveBeenCalledTimes(1);
+    expenses.receiptContent.and.returnValue(throwError(() => new Error('down')));
+    component.viewReceipt(train);
+    expect(notifications.error).toHaveBeenCalledWith('expenses.receiptLoadError');
   });
 });

@@ -25,7 +25,7 @@ class UserDataExportTablesTest {
         entry("network_comment_likes", "networkActivity"), entry("network_bookmarks", "networkActivity"), entry("network_follows", "networkActivity"),
         entry("network_tag_follows", "networkActivity"), entry("network_conversation_members", "networkMessagesSent"),
         entry("network_reviews", "networkReviews"), entry("network_drafts", "networkDrafts"), entry("invoices", "invoices"),
-        entry("invoice_lines", "invoices"), entry("quotes", "quotes"), entry("quote_lines", "quotes"), entry("expenses", "expenses"),
+        entry("invoice_lines", "invoices"), entry("quotes", "quotes"), entry("quote_lines", "quotes"), entry("expenses", "expenses"), entry("expense_receipts", "expenses"),
         entry("projects", "projects"), entry("project_contract_checks", "projects"), entry("project_notes", "projectNotes"),
         entry("project_chat_messages", "aiConversations"), entry("interview_steps", "projects"),
         entry("interview_step_checklist", "projects"), entry("project_referrals", "projectReferrals"), entry("seasons", "seasons"),

@@ -1,6 +1,31 @@
 <h2 mat-dialog-title>{{ (data.expense ? 'expenses.editTitle' : 'expenses.newTitle') | translate }}</h2>
 <mat-dialog-content>
   <form [formGroup]="form" id="expense-form" (ngSubmit)="save()">
+    <div class="receipt" [class.missing]="triedSaving && receiptMissing" data-expense-receipt-field>
+      <input #receiptInput type="file" class="file-input" [accept]="receiptTypes" (change)="pickReceipt($event)" tabindex="-1"
+        aria-hidden="true" data-expense-receipt-input>
+      <mat-icon aria-hidden="true">receipt_long</mat-icon>
+      <div class="receipt-text">
+        <span class="receipt-label">{{ (needsReceipt ? 'expenses.receipt' : 'expenses.receiptOptional') | translate }}</span>
+        @if (receipt) {
+          <button type="button" class="receipt-name" (click)="viewReceipt()" [title]="'expenses.viewReceipt' | translate"
+            data-expense-receipt-name>{{ receipt.fileName || ('expenses.receiptAdded' | translate) }}</button>
+        } @else {
+          <span class="receipt-hint">{{ 'expenses.receiptHint' | translate }}</span>
+        }
+      </div>
+      @if (isUploading) {
+        <mat-spinner diameter="20" [attr.aria-label]="'expenses.receiptUploading' | translate"></mat-spinner>
+      }
+      <button mat-stroked-button type="button" (click)="receiptInput.click()" [disabled]="isUploading" data-expense-receipt>
+        <mat-icon>upload_file</mat-icon>{{ (receipt ? 'expenses.replaceReceipt' : 'expenses.addReceipt') | translate }}
+      </button>
+    </div>
+    @if (receiptError) {
+      <p class="error" role="alert" data-expense-receipt-error>{{ receiptError | translate }}</p>
+    } @else if (triedSaving && receiptMissing) {
+      <p class="error" role="alert" data-expense-receipt-missing>{{ 'expenses.receiptRequired' | translate }}</p>
+    }
     <div class="row">
       <mat-form-field appearance="outline" class="grow">
         <mat-label>{{ 'expenses.spentOn' | translate }}</mat-label>

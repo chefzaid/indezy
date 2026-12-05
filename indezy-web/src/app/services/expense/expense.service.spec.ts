@@ -10,7 +10,8 @@ describe('ExpenseService', () => {
   let service: ExpenseService;
   let http: HttpTestingController;
   const url = `${environment.apiUrl}/expenses`;
-  const draft: ExpenseDraft = { spentOn: '2026-03-12', label: 'Train', category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20, projectId: null, notes: null };
+  const draft: ExpenseDraft = { spentOn: '2026-03-12', label: 'Train', category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20, projectId: null,
+    notes: null, receiptId: 3 };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
@@ -34,5 +35,16 @@ describe('ExpenseService', () => {
     expect(http.expectOne(`${url}/4`).request.method).toBe('PUT');
     service.delete(4).subscribe();
     expect(http.expectOne(`${url}/4`).request.method).toBe('DELETE');
+  });
+
+  it('uploads a receipt and reads its content', () => {
+    service.uploadReceipt(new File(['%PDF'], 'ticket.pdf')).subscribe();
+    const upload = http.expectOne({ method: 'POST', url: `${url}/receipts` });
+    expect((upload.request.body as FormData).get('file')).toEqual(jasmine.any(File));
+    upload.flush({ id: 3, fileName: 'ticket.pdf', contentType: 'application/pdf', sizeBytes: 4 });
+    service.receiptContent(3).subscribe();
+    const content = http.expectOne({ method: 'GET', url: `${url}/receipts/3/content` });
+    expect(content.request.responseType).toBe('blob');
+    content.flush(new Blob(['%PDF']));
   });
 });

@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.ExpenseDtos;
+import dev.swirlit.indezy.model.ExpenseReceipt;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.ExpenseService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,6 +11,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,7 +23,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 /** A workspace's business expenses and what they change in its net income. Each one answers 404 to another workspace. */
@@ -56,6 +61,21 @@ public class ExpenseController {
     @PutMapping("/{id}")
     public ExpenseDtos.Expense update(@PathVariable Long id, @Valid @RequestBody ExpenseDtos.Draft draft) {
         return expenses.update(workspace(), id, draft);
+    }
+
+    @Operation(summary = "Add a receipt, a PDF, PNG, JPEG or WebP file of up to 10 MB, for an expense to be saved with it")
+    @PostMapping(value = "/receipts", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ExpenseDtos.Receipt uploadReceipt(@RequestParam("file") MultipartFile file) throws IOException {
+        return expenses.uploadReceipt(workspace(), file);
+    }
+
+    /** A receipt's content, shown in the page; its type is the one read from its content, and it may run nothing. */
+    @Operation(summary = "A receipt's content")
+    @GetMapping("/receipts/{receiptId}/content")
+    public ResponseEntity<byte[]> receipt(@PathVariable Long receiptId) {
+        ExpenseReceipt receipt = expenses.receipt(workspace(), receiptId);
+        return DocumentResponses.of(receipt.getFileName(), receipt.getContentType(), receipt.getContent(), true);
     }
 
     @Operation(summary = "Delete an expense")

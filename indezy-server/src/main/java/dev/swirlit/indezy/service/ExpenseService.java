@@ -1,29 +1,42 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.ExpenseDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.Expense;
+import dev.swirlit.indezy.model.ExpenseReceipt;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ExpenseCategory;
 import dev.swirlit.indezy.model.enums.ExpenseTreatment;
 import dev.swirlit.indezy.model.enums.LegalForm;
+import dev.swirlit.indezy.repository.ExpenseReceiptRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.util.AttachmentTypes;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -42,16 +55,27 @@ public class ExpenseService {
     /** The French VAT rates, in percent: normal, intermediate, reduced, special and none. */
     static final List<BigDecimal> VAT_RATES = Stream.of("20", "10", "5.5", "2.1", "0").map(BigDecimal::new).toList();
 
+    /** The receipts a workspace may hold before saving their expenses. */
+    static final int MAX_UNATTACHED_RECEIPTS = 20;
+    /** How long a receipt no expense took is kept. */
+    static final Duration KEPT_UNATTACHED = Duration.ofDays(1);
+    private static final Set<String> RECEIPT_TYPES = Set.of("application/pdf", "image/png", "image/jpeg", "image/webp");
+
     private final ExpenseRepository expenses;
+    private final ExpenseReceiptRepository receipts;
     private final FreelanceRepository freelances;
     private final ProjectRepository projects;
+    private final Clock clock;
 
     /** The workspace's expenses of a year, the latest first, or all of them. */
     @Transactional(readOnly = true)
     public List<ExpenseDtos.Expense> list(Long freelanceId, Integer year) {
         List<Expense> found = year == null ? expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(freelanceId) :
             expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
-        return found.stream().map(ExpenseService::toDto).toList();
+        Map<Long, ExpenseDtos.Receipt> byExpense = found.isEmpty() ? Map.of() :
+            receipts.findSummariesByExpenseIdIn(found.stream().map(Expense::getId).toList()).stream()
+                .collect(Collectors.toMap(ExpenseReceiptRepository.Summary::getExpenseId, ExpenseService::toDto));
+        return found.stream().map(expense -> toDto(expense, byExpense.get(expense.getId()))).toList();
     }
 
     @Transactional
@@ -59,19 +83,95 @@ public class ExpenseService {
         Expense expense = new Expense();
         expense.setFreelanceId(freelanceId);
         write(expense, draft);
-        return toDto(expenses.save(expense));
+        ExpenseDtos.Receipt receipt = receiptFor(freelanceId, null, draft);
+        Expense saved = expenses.save(expense);
+        attach(saved.getId(), receipt);
+        return toDto(saved, receipt);
     }
 
     @Transactional
     public ExpenseDtos.Expense update(Long freelanceId, Long id, ExpenseDtos.Draft draft) {
         Expense expense = expense(freelanceId, id);
         write(expense, draft);
-        return toDto(expense);
+        ExpenseDtos.Receipt receipt = receiptFor(freelanceId, id, draft);
+        attach(id, receipt);
+        return toDto(expense, receipt);
     }
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        expenses.delete(expense(freelanceId, id));
+        Expense expense = expense(freelanceId, id);
+        receipts.deleteOfExpense(id);
+        expenses.delete(expense);
+    }
+
+    /**
+     * Keeps a receipt for an expense to be saved: a PDF, PNG, JPEG or WebP file of 10 MB at most, its type read from
+     * its content. It is the workspace's until an expense takes it, at most {@value #MAX_UNATTACHED_RECEIPTS} waiting.
+     */
+    @Transactional(rollbackFor = IOException.class)
+    public ExpenseDtos.Receipt uploadReceipt(Long freelanceId, MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException(ErrorMessages.ATTACHMENT_EMPTY);
+        }
+        if (file.getSize() > ExpenseReceipt.MAX_BYTES) {
+            throw new IllegalArgumentException("A receipt is 10 MB at most");
+        }
+        if (receipts.countByFreelanceIdAndExpenseIdIsNull(freelanceId) >= MAX_UNATTACHED_RECEIPTS) {
+            throw new InvalidStateException("Save the expenses of the receipts already added first");
+        }
+        byte[] content = file.getBytes();
+        String name = ProjectAttachmentService.fileName(file.getOriginalFilename());
+        AttachmentTypes.Type type = AttachmentTypes.detect(name, content).filter(found -> RECEIPT_TYPES.contains(found.contentType()))
+            .orElseThrow(() -> new IllegalArgumentException("A receipt is a PDF, PNG, JPEG or WebP file"));
+        ExpenseReceipt receipt = new ExpenseReceipt();
+        receipt.setFreelanceId(freelanceId);
+        receipt.setFileName(name);
+        receipt.setContentType(type.contentType());
+        receipt.setSizeBytes(content.length);
+        receipt.setContent(content);
+        ExpenseReceipt saved = receipts.save(receipt);
+        return new ExpenseDtos.Receipt(saved.getId(), name, type.contentType(), content.length);
+    }
+
+    /** A receipt of the workspace, with its content. */
+    @Transactional(readOnly = true)
+    public ExpenseReceipt receipt(Long freelanceId, Long receiptId) {
+        return receipts.findByIdAndFreelanceId(receiptId, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Receipt not found"));
+    }
+
+    /** Drops every night the receipts uploaded more than a day ago that no expense took. */
+    @Scheduled(cron = "0 35 3 * * *", zone = "Europe/Paris")
+    @Transactional
+    public void dropUnattachedReceipts() {
+        receipts.deleteUnattachedBefore(LocalDateTime.now(clock).minus(KEPT_UNATTACHED));
+    }
+
+    /**
+     * The receipt a draft names, the workspace's and free or already this expense's; none only for a mileage allowance,
+     * computed rather than paid.
+     */
+    private ExpenseDtos.Receipt receiptFor(Long freelanceId, Long expenseId, ExpenseDtos.Draft draft) {
+        if (draft.receiptId() == null) {
+            if (draft.category() != ExpenseCategory.MILEAGE) {
+                throw new IllegalArgumentException("A receipt is required, except for a mileage allowance");
+            }
+            return null;
+        }
+        return receipts.findSummary(draft.receiptId(), freelanceId)
+            .filter(found -> found.getExpenseId() == null || found.getExpenseId().equals(expenseId))
+            .map(ExpenseService::toDto)
+            .orElseThrow(() -> new ResourceNotFoundException("Receipt not found"));
+    }
+
+    /** The expense's receipt is this one, the one it replaces deleted. */
+    private void attach(Long expenseId, ExpenseDtos.Receipt receipt) {
+        if (receipt == null) {
+            receipts.deleteOfExpense(expenseId);
+            return;
+        }
+        receipts.deleteOthersOf(expenseId, receipt.id());
+        receipts.attach(receipt.id(), expenseId);
     }
 
     /** The year's totals by month and category, and what they change in the net income under the workspace's status. */
@@ -150,8 +250,12 @@ public class ExpenseService {
         return amount.multiply(rate).divide(HUNDRED.add(rate), 2, RoundingMode.HALF_UP);
     }
 
-    static ExpenseDtos.Expense toDto(Expense expense) {
+    static ExpenseDtos.Expense toDto(Expense expense, ExpenseDtos.Receipt receipt) {
         return new ExpenseDtos.Expense(expense.getId(), expense.getSpentOn(), expense.getLabel(), expense.getCategory(), expense.getAmount(),
-            expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes());
+            expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes(), receipt);
+    }
+
+    private static ExpenseDtos.Receipt toDto(ExpenseReceiptRepository.Summary receipt) {
+        return new ExpenseDtos.Receipt(receipt.getId(), receipt.getFileName(), receipt.getContentType(), receipt.getSizeBytes());
     }
 }

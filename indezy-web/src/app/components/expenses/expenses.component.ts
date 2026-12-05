@@ -10,14 +10,14 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, forkJoin } from 'rxjs';
 
-import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseSummary, ProjectStatus } from '../../models';
+import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseSummary, ProjectStatus, needsReceipt } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ExpenseService } from '../../services/expense/expense.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
-import { ExpenseDialogComponent, ExpenseDialogData } from './expense-dialog/expense-dialog.component';
+import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expense-dialog/expense-dialog.component';
 
 /**
  * The workspace's expense reports, month by month as the activity reports go: the month's expenses, and the year's
@@ -115,7 +115,18 @@ export class ExpensesComponent implements OnInit {
     return this.isThisMonth ? new Date().toLocaleDateString('sv') : `${this.year}-${String(this.month + 1).padStart(2, '0')}-01`;
   }
 
-  write(expense?: Expense, written?: ExpenseDraft): void {
+  /** An expense that should hold a receipt and holds none, written before receipts were asked. */
+  lacksReceipt(expense: Expense): boolean {
+    return !expense.receipt && needsReceipt(expense.category);
+  }
+
+  viewReceipt(expense: Expense): void {
+    if (expense.receipt) {
+      showReceipt(expense.receipt, this.expenseService, this.dialog, this.notifications);
+    }
+  }
+
+  write(expense?: Expense, written?: ExpenseDraft, writtenReceipt?: ExpenseReceipt | null): void {
     const freelanceId = this.auth.getUser()?.id;
     if (!freelanceId) {
       return;
@@ -123,15 +134,16 @@ export class ExpensesComponent implements OnInit {
     this.projectService.getByFreelanceId(freelanceId).subscribe({
       next: projects => {
         const data: ExpenseDialogData = { projects: projects.filter(project => project.status === ProjectStatus.WON || project.id === expense?.projectId),
-          expense, draft: written, spentOn: expense ? undefined : this.newExpenseDay() };
-        this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '96vw', autoFocus: false })
-          .afterClosed().subscribe((draft?: ExpenseDraft) => {
-            if (draft) {
-              // Refused or not saved, the dialog opens again with what was written; saved, its month is shown.
-              this.apply(expense ? this.expenseService.update(expense.id, draft) : this.expenseService.create(draft),
-                expense ? 'expenses.saved' : 'expenses.created', () => this.write(expense, draft), draft.spentOn);
-            }
-          });
+          expense, draft: written, receipt: writtenReceipt, spentOn: expense ? undefined : this.newExpenseDay() };
+        const ref = this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '96vw', autoFocus: false });
+        ref.afterClosed().subscribe((draft?: ExpenseDraft) => {
+          if (draft) {
+            // Refused or not saved, the dialog opens again with what was written, its receipt too; saved, its month is shown.
+            const receipt = ref.componentInstance?.receipt;
+            this.apply(expense ? this.expenseService.update(expense.id, draft) : this.expenseService.create(draft),
+              expense ? 'expenses.saved' : 'expenses.created', () => this.write(expense, draft, receipt), draft.spentOn);
+          }
+        });
       },
       error: () => this.notifications.error('expenses.loadError')
     });

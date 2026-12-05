@@ -20,6 +20,56 @@ form {
   }
 }
 
+// The receipt comes first: its name, or what to add, and the button that picks it.
+.receipt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px dashed var(--mat-sys-outline-variant);
+  border-radius: 8px;
+
+  &.missing {
+    border-color: var(--app-danger);
+  }
+
+  .file-input {
+    display: none;
+  }
+
+  .receipt-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .receipt-label {
+    font-weight: 500;
+  }
+
+  .receipt-hint {
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.875rem;
+  }
+
+  .receipt-name {
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--mat-sys-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: start;
+    text-decoration: underline;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+}
+
 .full {
   width: 100%;
 }
