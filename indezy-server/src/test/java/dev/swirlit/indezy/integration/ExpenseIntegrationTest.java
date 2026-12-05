@@ -31,7 +31,8 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
             "clientId", aliceClientId, "freelanceId", alice.freelanceId()), Map.class));
         Map<String, Object> train = new HashMap<>(Map.of("spentOn", "2026-03-12", "label", " Train to Lyon ", "category", "TRAVEL",
             "amount", 120, "vat", 20, "projectId", mission));
-        Map<String, Object> laptop = Map.of("spentOn", "2026-03-02", "label", "Laptop", "category", "EQUIPMENT", "amount", 1200, "vat", 200);
+        // Written without a label, as the month and the category now organize them.
+        Map<String, Object> laptop = Map.of("spentOn", "2026-03-02", "label", " ", "category", "EQUIPMENT", "amount", 1200, "vat", 200);
         Map<String, Object> created = call(alice, HttpMethod.POST, "/expenses", train, Map.class).getBody();
         long trainId = ((Number) created.get("id")).longValue();
         assertThat(created).containsEntry("label", "Train to Lyon").containsEntry("amount", 120.0).containsEntry("projectRole", "Java lead");
@@ -55,7 +56,7 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
 
         // The year's list, the latest first.
         assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/expenses?year=2026", null, List.class).getBody())
-            .extracting(expense -> expense.get("label")).containsExactly("Train to Lyon", "Laptop");
+            .extracting(expense -> expense.get("label")).containsExactly("Train to Lyon", null);
         assertThat(call(alice, HttpMethod.GET, "/expenses", null, List.class).getBody()).hasSize(3);
 
         // No status yet: only recorded, at their full cost.

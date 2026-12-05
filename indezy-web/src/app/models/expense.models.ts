@@ -11,7 +11,8 @@ export type ExpenseTreatment = 'FLAT_ALLOWANCE' | 'DEDUCTIBLE' | 'REIMBURSED' | 
 export interface Expense {
   id: number;
   spentOn: string;
-  label: string;
+  /** What it was for, as expenses were once written; null for those the month and category organize. */
+  label: string | null;
   category: ExpenseCategory;
   /** What was paid, VAT included. */
   amount: number;
@@ -23,7 +24,8 @@ export interface Expense {
 
 export interface ExpenseDraft {
   spentOn: string;
-  label: string;
+  /** Kept as it was on an expense that has one; null otherwise. */
+  label: string | null;
   category: ExpenseCategory;
   amount: number;
   vat: number | null;

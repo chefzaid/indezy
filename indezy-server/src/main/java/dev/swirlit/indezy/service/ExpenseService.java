@@ -120,7 +120,7 @@ public class ExpenseService {
             throw new IllegalArgumentException("The VAT cannot exceed the amount it is part of");
         }
         expense.setSpentOn(draft.spentOn());
-        expense.setLabel(draft.label().strip());
+        expense.setLabel(draft.label() == null || draft.label().isBlank() ? null : draft.label().strip());
         expense.setCategory(draft.category());
         expense.setAmount(draft.amount().setScale(2, RoundingMode.HALF_UP));
         expense.setVat(vat.setScale(2, RoundingMode.HALF_UP));

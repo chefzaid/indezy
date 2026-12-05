@@ -1952,10 +1952,14 @@ Val-de-Marne (94), an individual business the 15th (last name A to H) or the 17t
 
 ### Expense Reports
 
-**Expense reports** (**Notes de frais**, `/expenses`, in the menu after **Activity reports**) records the business expenses of a year: the date, what for,
-a category (travel, meals, equipment, software, training, office, insurance, fees, other), the amount VAT included, the
-VAT it includes (never more than the amount), optionally a won mission and notes. The page totals the year, its VAT and
-what the expenses cost net, by month and by category, and says what they change under the legal status of
+**Expense reports** (**Notes de frais**, `/expenses`, in the menu after **Activity reports**) records the business
+expenses month by month, as the activity reports go: the date, a category (travel, meals, equipment, software,
+training, office, insurance, fees, other), the amount VAT included, the VAT it includes (never more than the amount),
+optionally a won mission and notes. The month and the category organize them: the label they were once written with
+is optional (`label`, kept on the expenses that have one and shown first). The page moves from month to month (never
+past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved
+is shown) and lists that month's expenses with their total; it totals the year, its VAT and what the expenses cost
+net, by month (each month a button that shows it) and by category, and says what they change under the legal status of
 **Profile → Billing** (`GET /api/expenses/summary/{year}`):
 
 - **Micro-entreprise**: not deductible, the flat allowance on the turnover already counts them; they cost their full amount.

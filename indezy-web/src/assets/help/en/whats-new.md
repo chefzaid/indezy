@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### Expense reports, after the activity reports
 
-**Expenses** is now **Expense reports**, right after **Activity reports** in the menu and before **Invoices** and **Quotes**. See [Quotes and invoices](/help/invoices-quotes).
+**Expenses** is now **Expense reports**, right after **Activity reports** in the menu and before **Invoices** and **Quotes**. The page now goes month by month, as the activity reports do, listing that month's expenses with their total, and an expense no longer needs a title: its month and category organize it. See [Quotes and invoices](/help/invoices-quotes).
 
 ### Your company on your activity reports
 
