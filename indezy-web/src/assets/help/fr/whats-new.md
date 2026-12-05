@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Des jours ouvrés, le lieu seulement quand vous le voulez
 
-Les jours d'un CRA sont désormais **Ouvrés** par défaut, sans préciser le lieu : **Remplir les jours ouvrés** en remplit le mois, et **Sur site** ou **Télétravail**, dans le menu **Ouvré**, note le lieu quand il compte. **Absence** a son propre menu, journée entière ou demi-journée, et un jour touché à nouveau devient une demi-journée. Voir [Les CRA](/help/activity-reports).
+Les jours d'un CRA sont désormais **Ouvrés** par défaut, sans préciser le lieu : **Remplir les jours ouvrés** en remplit le mois, et **Sur site** ou **Télétravail**, dans le menu **Ouvré**, note le lieu quand il compte. **Absence** a son propre menu, journée entière ou demi-journée, et un jour touché à nouveau devient une demi-journée. Un jour tient désormais un matin et un après-midi de leurs propres types : une demi-journée sur site et une en télétravail, ou une travaillée et une d'absence, coupé en diagonale dans le calendrier et imprimé ainsi dans le PDF. Voir [Les CRA](/help/activity-reports).
 
 ### Votre CV avec l'e-mail d'une opportunité
 

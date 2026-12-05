@@ -4,7 +4,7 @@ import { mockWorkspaceSession, darkThemeChosen } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { wcagViolations } from './helpers/axe';
 
-interface Day { date: string; type: string; halfDay: boolean }
+interface Day { date: string; type: string; halfDay: boolean; period?: string }
 
 const holidays = [{ date: '2026-11-01', holiday: 'ALL_SAINTS' }, { date: '2026-11-11', holiday: 'ARMISTICE' }];
 
@@ -23,13 +23,13 @@ function report(status: string, days: Day[], extra: Record<string, unknown> = {}
 
 const texts = {
   en: {
-    fill: 'Fill business days', remote: 'Remote', submit: 'Send for approval', worked: 'Days worked',
+    fill: 'Fill business days', remote: 'Remote', halfDay: 'Half day', submit: 'Send for approval', worked: 'Days worked',
     awaiting: 'Awaiting approval', copy: 'Copy link', thirteenth: /November 13, 2026/, page: 'Activity report approval',
     name: 'Your full name', comment: 'Comment (required to reject)', reject: 'Reject', reasonRequired: 'Give the reason for the rejection',
     approve: 'Approve the report', approved: 'Activity report approved', invalid: 'Invalid or expired link'
   },
   fr: {
-    fill: 'Remplir les jours ouvrés', remote: 'Télétravail', submit: 'Envoyer pour validation',
+    fill: 'Remplir les jours ouvrés', remote: 'Télétravail', halfDay: 'Demi-journée', submit: 'Envoyer pour validation',
     worked: 'Jours travaillés', awaiting: 'En attente de validation', copy: 'Copier le lien', thirteenth: /13 novembre 2026/,
     page: 'Validation du compte rendu d\'activité', name: 'Votre nom et prénom', comment: 'Commentaire (obligatoire en cas de refus)',
     reject: 'Refuser', reasonRequired: 'Indiquez le motif du refus', approve: 'Valider le compte rendu',
@@ -87,13 +87,21 @@ for (const language of ['en', 'fr'] as const) {
     await page.getByRole('menuitemradio', { name: t.remote }).click();
     await card.getByRole('button', { name: t.thirteenth }).click();
     await card.getByRole('button', { name: t.thirteenth }).click();
+    // Its afternoon, a half day of absence.
+    await card.locator('[data-brush-kind="absence"]').click();
+    await page.getByRole('menuitemradio', { name: t.halfDay }).click();
+    await card.getByRole('button', { name: t.thirteenth }).click();
+    await expect(card.locator('[data-date="2026-11-13"]')).toHaveAttribute('data-type', 'SPLIT');
     await expect(card.locator('[data-total="worked"]')).toHaveText(language === 'en' ? '19.5' : '19,5');
     await card.screenshot({ path: test.info().outputPath(`activity-report-${language}.png`) });
 
     await card.getByRole('button', { name: t.submit }).click();
     await expect(card.locator('[data-report-status]')).toHaveText(t.awaiting);
-    expect(mission.saved()).toHaveLength(20);
-    expect(mission.saved().find(day => day.date === '2026-11-13')).toEqual({ date: '2026-11-13', type: 'REMOTE', halfDay: true });
+    expect(mission.saved()).toHaveLength(21);
+    expect(mission.saved().filter(day => day.date === '2026-11-13')).toEqual([
+      { date: '2026-11-13', type: 'REMOTE', halfDay: true, period: 'MORNING' },
+      { date: '2026-11-13', type: 'ABSENCE', halfDay: true, period: 'AFTERNOON' }
+    ]);
     expect(mission.saved().some(day => day.date === '2026-11-11')).toBe(false);
     expect(mission.saved().find(day => day.date === '2026-11-12')).toEqual({ date: '2026-11-12', type: 'WORKED', halfDay: false });
     await card.getByRole('button', { name: t.copy }).click();

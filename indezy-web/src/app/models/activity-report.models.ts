@@ -21,11 +21,19 @@ export const ACTIVITY_REPORT_STATUS_COLORS: Record<ActivityReportStatus, string>
   REJECTED: '#b91c1c'
 };
 
-/** One recorded day; days without an entry were not worked. Dates are ISO `yyyy-MM-dd`. */
+/** The half of a day a half-day entry covers. */
+export type ActivityDayPeriod = 'MORNING' | 'AFTERNOON';
+
+/**
+ * One recorded entry of a day: the full day, or its morning or afternoon, a day holding at most one of each; days
+ * without an entry were not worked. Dates are ISO `yyyy-MM-dd`.
+ */
 export interface ActivityReportDay {
   date: string;
   type: ActivityDayType;
   halfDay: boolean;
+  /** The half a half day covers; the server tells it of every half day. */
+  period?: ActivityDayPeriod | null;
 }
 
 export interface PublicHoliday {

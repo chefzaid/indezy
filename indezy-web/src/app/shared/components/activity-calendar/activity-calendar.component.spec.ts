@@ -23,7 +23,10 @@ describe('ActivityCalendarComponent', () => {
     fixture.componentRef.setInput('days', [
       { date: '2026-11-02', type: 'ONSITE', halfDay: false },
       { date: '2026-11-13', type: 'REMOTE', halfDay: true },
-      { date: '2026-11-20', type: 'ABSENCE', halfDay: false }
+      { date: '2026-11-20', type: 'ABSENCE', halfDay: false },
+      // Listed afternoon first: shown morning first all the same.
+      { date: '2026-11-23', type: 'ABSENCE', halfDay: true, period: 'AFTERNOON' },
+      { date: '2026-11-23', type: 'ONSITE', halfDay: true, period: 'MORNING' }
     ]);
     fixture.componentRef.setInput('holidays', [{ date: '2026-11-11', holiday: 'ARMISTICE' }]);
     fixture.componentRef.setInput('missionStart', '2026-11-02');
@@ -49,6 +52,18 @@ describe('ActivityCalendarComponent', () => {
     expect(day(fixture, '2026-11-07').classList).toContain('off');
     expect(day(fixture, '2026-11-01').classList).toContain('outside');
     expect(fixture.nativeElement.querySelector('button.day')).toBeNull();
+  });
+
+  it('shows a day of two halves split on its diagonal, each half in its colour', () => {
+    const fixture = render('fr', false);
+    const split = day(fixture, '2026-11-23');
+
+    expect(split.getAttribute('data-type')).toBe('SPLIT');
+    expect(split.classList).not.toContain('half');
+    expect([...split.querySelectorAll('[data-half-type]')].map(icon => icon.getAttribute('data-half-type'))).toEqual(['ONSITE', 'ABSENCE']);
+    expect(split.style.getPropertyValue('--morning')).toBe('var(--ONSITE)');
+    expect(split.style.getPropertyValue('--afternoon')).toBe('var(--ABSENCE)');
+    expect(split.textContent).toContain('lundi 23 novembre 2026 : matin sur site, après-midi absent');
   });
 
   it('describes each day in French for screen readers', () => {

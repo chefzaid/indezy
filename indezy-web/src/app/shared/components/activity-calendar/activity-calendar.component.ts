@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ActivityReportDay, PublicHoliday } from '../../../models/activity-report.models';
 import { fromIsoDate } from '../../locale/app-locale';
-import { dayState, isWeekend, isWithinMission, monthWeeks } from './activity-calendar.util';
+import { dayParts, dayState, isWeekend, isWithinMission, monthWeeks } from './activity-calendar.util';
 
 /** One day of the month as shown: what was recorded, and why it is not a business day. */
 interface CalendarCell {
@@ -15,6 +15,8 @@ interface CalendarCell {
   icon?: string;
   halfDay: boolean;
   type?: string;
+  /** A day of two halves: the morning's kind and icon, then the afternoon's. */
+  halves?: { type: string; icon: string }[];
   holidayKey?: string;
   off: boolean;
   outsideMission: boolean;
@@ -53,10 +55,9 @@ export class ActivityCalendarComponent implements OnChanges {
   ngOnChanges(): void {
     // 2024-01-01 was a Monday.
     this.weekdayNames = Array.from({ length: 7 }, (_, index) => formatDate(new Date(2024, 0, 1 + index), 'EEE', this.locale));
-    const recorded = new Map(this.days.map(day => [day.date, day]));
     const holidays = new Map(this.holidays.map(holiday => [holiday.date, holiday.holiday]));
     this.weeks = monthWeeks(this.year, this.month)
-      .map(week => week.map(date => date ? this.cell(date, recorded.get(date), holidays.get(date)) : null));
+      .map(week => week.map(date => date ? this.cell(date, dayParts(this.days, date), holidays.get(date)) : null));
   }
 
   toggle(cell: CalendarCell): void {
@@ -65,22 +66,30 @@ export class ActivityCalendarComponent implements OnChanges {
     }
   }
 
-  private cell(date: string, day: ActivityReportDay | undefined, holiday: string | undefined): CalendarCell {
+  private cell(date: string, parts: ActivityReportDay[], holiday: string | undefined): CalendarCell {
+    const [day] = parts;
+    const split = parts.length === 2;
     const stateKey = day ? `activityReports.days.${dayState(day)}` : undefined;
     const holidayKey = holiday ? `activityReports.holidays.${holiday}` : undefined;
     const outsideMission = !isWithinMission(date, this.missionStart, this.missionEnd);
-    const details = [stateKey ?? 'activityReports.calendar.notWorked', holidayKey,
+    // A day of two halves tells each: "morning: day on site, afternoon: absence".
+    const recorded = split
+      ? parts.map(part => this.translate.instant(`activityReports.calendar.${part.period === 'AFTERNOON' ? 'afternoon' : 'morning'}`,
+        { state: this.translate.instant(`activityReports.calendar.halfKinds.${part.type}`) })).join(', ')
+      : this.translate.instant(stateKey ?? 'activityReports.calendar.notWorked');
+    const details = [recorded, ...[holidayKey,
       !holiday && isWeekend(date) ? 'activityReports.calendar.weekend' : undefined,
       outsideMission ? 'activityReports.calendar.outsideMission' : undefined]
       .filter((key): key is string => !!key)
-      .map(key => this.translate.instant(key));
+      .map(key => this.translate.instant(key))];
     return {
       date,
       dayNumber: Number(date.substring(8)),
       stateKey,
-      icon: day ? TYPE_ICONS[day.type] : undefined,
-      halfDay: !!day?.halfDay,
-      type: day?.type,
+      icon: day && !split ? TYPE_ICONS[day.type] : undefined,
+      halfDay: !!day?.halfDay && !split,
+      type: split ? 'SPLIT' : day?.type,
+      halves: split ? parts.map(part => ({ type: part.type, icon: TYPE_ICONS[part.type] })) : undefined,
       holidayKey,
       off: isWeekend(date) || !!holiday,
       outsideMission,

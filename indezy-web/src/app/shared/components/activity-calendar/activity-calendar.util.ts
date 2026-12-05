@@ -1,8 +1,9 @@
-import { ActivityReportDay, ActivityDayType, PublicHoliday } from '../../../models/activity-report.models';
+import { ActivityDayPeriod, ActivityReportDay, ActivityDayType, PublicHoliday } from '../../../models/activity-report.models';
 
 /**
  * What tapping a day records: a day worked (saying where or not), a full or half day of absence, or nothing. Tapping
- * a day of the same kind again makes it a half day, once more clears it.
+ * a day of the same kind again makes it a half day (its morning), once more clears it; a half day tapped with another
+ * kind takes it for its other half.
  */
 export type DayBrush = 'WORKED' | 'ONSITE' | 'REMOTE' | 'ABSENCE' | 'HALF_ABSENCE' | 'CLEAR';
 
@@ -57,21 +58,43 @@ export function isWithinMission(date: string, missionStart?: string, missionEnd?
   return (!missionStart || date >= missionStart) && (!missionEnd || date <= missionEnd);
 }
 
-/**
- * Records the brush on the date: a day of another kind (or none) takes the brush's; a full day of the same kind becomes
- * a half day, and a half day of it is cleared, as the clear brush clears any.
- */
+/** Records the brush on the date (see {@link DayBrush}); the clear brush clears the day. */
 export function applyBrush(days: ActivityReportDay[], date: string, brush: DayBrush): ActivityReportDay[] {
   const others = days.filter(day => day.date !== date);
   if (brush === 'CLEAR') {
     return others;
   }
   const entry = BRUSH_ENTRIES[brush];
-  const existing = days.find(day => day.date === date);
-  if (existing?.type === entry.type) {
-    return existing.halfDay ? others : sortByDate([...others, { date, type: entry.type, halfDay: true }]);
+  return sortByDate([...others, ...tapped(date, days.filter(day => day.date === date), entry.type, entry.halfDay)]);
+}
+
+/** A day's entries once tapped with a kind, a half-day brush recording half a day where a full-day one records it all. */
+function tapped(date: string, parts: ActivityReportDay[], type: ActivityDayType, halfBrush: boolean): ActivityReportDay[] {
+  const half = (kind: ActivityDayType, period: ActivityDayPeriod): ActivityReportDay => ({ date, type: kind, halfDay: true, period });
+  if (!parts.length) {
+    return halfBrush ? [half(type, 'MORNING')] : [{ date, type, halfDay: false }];
   }
-  return sortByDate([...others, { date, ...entry }]);
+  const [first] = parts;
+  if (parts.length === 1 && !first.halfDay) {
+    if (first.type === type) {
+      return [half(type, 'MORNING')];
+    }
+    // A day worked tapped with a half-day absence: worked in the morning, absent in the afternoon.
+    return halfBrush ? [half(first.type, 'MORNING'), half(type, 'AFTERNOON')] : [{ date, type, halfDay: false }];
+  }
+  if (parts.length === 1) {
+    const period = first.period ?? 'MORNING';
+    return first.type === type ? [] : [half(first.type, period), half(type, period === 'MORNING' ? 'AFTERNOON' : 'MORNING')];
+  }
+  // Two halves: the half-day absence tapped again leaves the other half, any other kind starts the day over.
+  const match = parts.find(part => part.type === type);
+  return halfBrush && match ? parts.filter(part => part !== match) : [{ date, type, halfDay: false }];
+}
+
+/** The entries recorded on a date, the full day or the morning before the afternoon. */
+export function dayParts(days: ActivityReportDay[], date: string): ActivityReportDay[] {
+  return days.filter(day => day.date === date)
+    .sort((first, second) => (first.period === 'AFTERNOON' ? 1 : 0) - (second.period === 'AFTERNOON' ? 1 : 0));
 }
 
 /** Records every empty business day of the month within the mission with a full day of the given type. */
@@ -104,8 +127,10 @@ export function dayState(day: ActivityReportDay): DayState {
   return `${prefix}${day.type}` as DayState;
 }
 
+/** By date, a morning before its afternoon. */
 function sortByDate(days: ActivityReportDay[]): ActivityReportDay[] {
-  return [...days].sort((first, second) => first.date.localeCompare(second.date));
+  const half = (day: ActivityReportDay): number => day.period === 'AFTERNOON' ? 1 : 0;
+  return [...days].sort((first, second) => first.date.localeCompare(second.date) || half(first) - half(second));
 }
 
 function isoDate(year: number, month: number, day: number): string {

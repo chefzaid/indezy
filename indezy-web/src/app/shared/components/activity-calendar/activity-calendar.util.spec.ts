@@ -56,21 +56,48 @@ describe('activity calendar util', () => {
       { date: '2026-11-02', type: 'WORKED', halfDay: false },
       { date: '2026-11-03', type: 'ONSITE', halfDay: false }
     ]);
-    days = applyBrush(days, '2026-11-03', 'HALF_ABSENCE');
-    expect(days[1]).toEqual({ date: '2026-11-03', type: 'ABSENCE', halfDay: true });
-    expect(applyBrush(days, '2026-11-02', 'CLEAR')).toEqual([{ date: '2026-11-03', type: 'ABSENCE', halfDay: true }]);
+    days = applyBrush(days, '2026-11-03', 'ABSENCE');
+    expect(days[1]).toEqual({ date: '2026-11-03', type: 'ABSENCE', halfDay: false });
+    expect(applyBrush(days, '2026-11-02', 'CLEAR')).toEqual([{ date: '2026-11-03', type: 'ABSENCE', halfDay: false }]);
     expect(applyBrush(days, '2026-11-02', 'REMOTE')[0]).toEqual({ date: '2026-11-02', type: 'REMOTE', halfDay: false });
   });
 
   it('makes a day of the same kind a half day, then clears it', () => {
     let days = applyBrush([], '2026-11-02', 'WORKED');
     days = applyBrush(days, '2026-11-02', 'WORKED');
-    expect(days).toEqual([{ date: '2026-11-02', type: 'WORKED', halfDay: true }]);
+    expect(days).toEqual([{ date: '2026-11-02', type: 'WORKED', halfDay: true, period: 'MORNING' }]);
     expect(applyBrush(days, '2026-11-02', 'WORKED')).toEqual([]);
     // A full day of absence tapped with the half-day brush becomes half a day, as with the full-day one.
     expect(applyBrush(applyBrush([], '2026-11-02', 'ABSENCE'), '2026-11-02', 'HALF_ABSENCE'))
-      .toEqual([{ date: '2026-11-02', type: 'ABSENCE', halfDay: true }]);
+      .toEqual([{ date: '2026-11-02', type: 'ABSENCE', halfDay: true, period: 'MORNING' }]);
     expect(applyBrush(applyBrush([], '2026-11-02', 'HALF_ABSENCE'), '2026-11-02', 'ABSENCE')).toEqual([]);
+  });
+
+  it('gives a half day another kind for its other half, a day holding a morning and an afternoon', () => {
+    // Half a day on site, the afternoon remote.
+    let days = applyBrush(applyBrush([], '2026-11-02', 'ONSITE'), '2026-11-02', 'ONSITE');
+    days = applyBrush(days, '2026-11-02', 'REMOTE');
+    expect(days).toEqual([
+      { date: '2026-11-02', type: 'ONSITE', halfDay: true, period: 'MORNING' },
+      { date: '2026-11-02', type: 'REMOTE', halfDay: true, period: 'AFTERNOON' }
+    ]);
+    expect(totals(days)).toEqual({ worked: 1, onsite: 0.5, remote: 0.5, absence: 0 });
+    // A day worked tapped with a half-day absence: worked in the morning, absent in the afternoon.
+    const halfAbsent = applyBrush(applyBrush([], '2026-11-03', 'WORKED'), '2026-11-03', 'HALF_ABSENCE');
+    expect(halfAbsent).toEqual([
+      { date: '2026-11-03', type: 'WORKED', halfDay: true, period: 'MORNING' },
+      { date: '2026-11-03', type: 'ABSENCE', halfDay: true, period: 'AFTERNOON' }
+    ]);
+    // Tapped with the half-day absence again, the afternoon goes; with another kind, the day starts over.
+    expect(applyBrush(halfAbsent, '2026-11-03', 'HALF_ABSENCE')).toEqual([{ date: '2026-11-03', type: 'WORKED', halfDay: true, period: 'MORNING' }]);
+    expect(applyBrush(days, '2026-11-02', 'REMOTE')).toEqual([{ date: '2026-11-02', type: 'REMOTE', halfDay: false }]);
+    // An afternoon given first keeps its half, the new half taking the morning; other days stay as they are.
+    const afternoon: ActivityReportDay = { date: '2026-11-04', type: 'REMOTE', halfDay: true, period: 'AFTERNOON' };
+    expect(applyBrush([afternoon, ...halfAbsent], '2026-11-04', 'HALF_ABSENCE')).toEqual([
+      ...halfAbsent,
+      { date: '2026-11-04', type: 'ABSENCE', halfDay: true, period: 'MORNING' },
+      afternoon
+    ]);
   });
 
   it('fills the empty business days within the mission, skipping weekends, holidays and recorded days', () => {

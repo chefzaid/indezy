@@ -5,6 +5,11 @@
   --onsite: var(--app-link);
   --remote: var(--app-teal);
   --absence: var(--app-warning);
+  // The same colours by kind, for the two halves of a day.
+  --WORKED: var(--worked);
+  --ONSITE: var(--onsite);
+  --REMOTE: var(--remote);
+  --ABSENCE: var(--absence);
 }
 
 .calendar {
@@ -92,6 +97,16 @@ button.day {
 .day.half {
   border-style: dashed;
 }
+
+// The morning above the diagonal, the afternoon below.
+.day[data-type='SPLIT'] {
+  border-color: var(--morning) var(--afternoon) var(--afternoon) var(--morning);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--morning) 14%, var(--app-surface)) 50%,
+    color-mix(in srgb, var(--afternoon) 14%, var(--app-surface)) 50%);
+}
+
+.day-state.halves mat-icon:first-child { color: var(--morning); }
+.day-state.halves mat-icon:last-child { color: var(--afternoon); }
 
 .day-number {
   font-size: 0.8rem;
