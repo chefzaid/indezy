@@ -23,10 +23,10 @@ describe('ExpensesComponent', () => {
   const year = today.getFullYear();
   const month = today.getMonth();
   const day = (dayOfMonth: number, monthIndex = month) => `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
-  const train: Expense = { id: 1, spentOn: day(1), label: null, category: 'TRAVEL', amount: 120, vat: 20, projectId: 8,
+  const train: Expense = { id: 1, spentOn: day(1), label: null, category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20, projectId: 8,
     projectRole: 'Java lead', notes: 'Client meeting' };
-  const laptop: Expense = { id: 2, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200, vat: 200, projectId: null,
-    projectRole: null, notes: null };
+  const laptop: Expense = { id: 2, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200, vat: 200, vatRate: 20,
+    projectId: null, projectRole: null, notes: null };
   const months = Array.from({ length: 12 }, (_, index) => index === month ? 1320 : 0);
   const summary: ExpenseSummary = { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE', total: 1320, vat: 220, deductible: 1100, netCost: 660,
     reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 } };
@@ -131,8 +131,8 @@ describe('ExpensesComponent', () => {
     const fixture = create();
     const component = fixture.componentInstance;
     const earlier = new Date(year, month - 1, 1);
-    const draft = { spentOn: earlier.toLocaleDateString('sv'), label: null, category: 'TRAINING', amount: 40, vat: null, projectId: null,
-      notes: null };
+    const draft = { spentOn: earlier.toLocaleDateString('sv'), label: null, category: 'TRAINING', amount: 40, vat: null, vatRate: 20,
+      projectId: null, notes: null };
     dialog.open.and.returnValue({ afterClosed: () => of(draft) } as MatDialogRef<unknown>);
     expenses.create.and.returnValue(of({ ...train, id: 3 }));
     component.write();

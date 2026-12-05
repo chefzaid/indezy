@@ -28,11 +28,20 @@
         <span matTextSuffix>€</span>
         <mat-error>{{ 'expenses.amountError' | translate }}</mat-error>
       </mat-form-field>
+      <mat-form-field appearance="outline" class="rate">
+        <mat-label>{{ 'expenses.vatRate' | translate }}</mat-label>
+        <mat-select formControlName="vatRate" data-expense-vat-rate>
+          @for (rate of vatRates; track rate) {
+            <mat-option [value]="rate">{{ rateLabel(rate) }}</mat-option>
+          }
+          <mat-option value="other">{{ 'expenses.vatRateOther' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
       <mat-form-field appearance="outline" class="grow" subscriptSizing="dynamic">
         <mat-label>{{ 'expenses.vat' | translate }}</mat-label>
-        <input matInput type="number" formControlName="vat" min="0" step="0.01" data-expense-vat>
+        <input matInput type="number" formControlName="vat" min="0" step="0.01" [readonly]="!vatTyped" data-expense-vat>
         <span matTextSuffix>€</span>
-        <mat-hint>{{ 'expenses.vatHint' | translate }}</mat-hint>
+        <mat-hint>{{ (vatTyped ? 'expenses.vatHint' : 'expenses.vatComputedHint') | translate }}</mat-hint>
       </mat-form-field>
     </div>
     @if (vatTooHigh) {

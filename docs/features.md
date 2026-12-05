@@ -1957,8 +1957,13 @@ expenses month by month, as the activity reports go: the date, a category picked
 (transport: train, plane, taxi or ride-hailing, public transport, car rental, fuel, tolls, parking, other travel;
 accommodation, meals alone and with clients, mileage allowances; workplace: telework, coworking, IT hardware, software
 and subscriptions, office supplies, phone and internet; services: training, books and documentation, insurance, bank
-fees, professional fees, postage; other), the amount VAT included, the VAT it includes (never more than the amount),
-optionally a won mission and notes. The month and the category organize them: the label they were once written with
+fees, professional fees, postage; other), the amount VAT included, its VAT rate among the French ones (20, 10, 5.5, 2.1
+or 0 %, `vatRate`), from which the VAT it includes is computed (amount × rate / (100 + rate), to the cent, by the server
+whatever VAT is sent), optionally a won mission and notes. A new expense takes its category's usual rate until one is
+picked (10 % for passenger transport, hotels and restaurants, 5.5 % for books, none for insurance, bank fees, postage and
+mileage allowances, 20 % otherwise); **Several rates or other** (a receipt mixing rates, another country's) takes the
+VAT typed instead, never more than the amount. An expense written before the rates opens on the rate its VAT matches to
+the cent, or with its VAT typed. The month and the category organize them: the label they were once written with
 is optional (`label`, kept on the expenses that have one and shown first). The page moves from month to month (never
 past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved
 is shown) and lists that month's expenses with their total; it totals the year, its VAT and what the expenses cost

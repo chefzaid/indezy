@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### La TVA de vos frais, calculée
+
+Une note de frais prend désormais son **taux de TVA**, 20 %, 10 %, 5,5 %, 2,1 % ou 0 %, et calcule la TVA à partir du montant : plus de TVA à retrouver sur le justificatif. Un nouveau frais propose le taux habituel de sa catégorie, 10 % pour un train ou un restaurant, aucun pour une assurance ; **Plusieurs taux ou autre** permet toujours de saisir la TVA d'un ticket mêlant plusieurs taux. Voir [Devis et factures](/help/invoices-quotes).
+
 ### Les notes de frais, après les CRA
 
 **Dépenses** devient **Notes de frais**, juste après **CRA** dans le menu et avant **Factures** et **Devis**. La page avance désormais mois par mois, comme les CRA, et liste les frais du mois avec leur total ; un frais n'a plus besoin d'objet : son mois et sa catégorie le rangent, parmi 26 catégories par groupe, du train, du taxi ou des péages au télétravail, au coworking et aux frais bancaires. Voir [Devis et factures](/help/invoices-quotes).

@@ -17,7 +17,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
     let expenses: Record<string, unknown>[] = [{ id: 1, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200,
-      vat: 200, projectId: null, projectRole: null, notes: null }];
+      vat: 200, vatRate: 20, projectId: null, projectRole: null, notes: null }];
     const created: unknown[] = [];
     const summary = () => {
       const total = expenses.reduce((sum, expense) => sum + (expense['amount'] as number), 0);
@@ -52,10 +52,19 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.getByRole('group', { name: en ? 'Transport' : 'Transport' })).toBeVisible();
     await page.getByRole('option', { name: en ? 'Train' : 'Train', exact: true }).click();
     await dialog.locator('[data-expense-amount]').fill('120');
+    // A train ticket's usual rate, 10%, and the VAT it computes; or the VAT typed, never more than the amount.
+    await expect(dialog.locator('[data-expense-vat-rate]')).toContainText(en ? '10%' : '10 %');
+    await expect(dialog.locator('[data-expense-vat]')).toHaveValue('10.91');
+    await dialog.locator('[data-expense-vat-rate]').click();
+    await page.getByRole('option', { name: en ? 'Several rates or other' : 'Plusieurs taux ou autre' }).click();
+    // The list closed before it is opened again.
+    await expect(page.getByRole('listbox')).toHaveCount(0);
     await dialog.locator('[data-expense-vat]').fill('200');
     await expect(dialog.locator('[data-vat-too-high]')).toBeVisible();
-    await dialog.locator('[data-expense-vat]').fill('20');
+    await dialog.locator('[data-expense-vat-rate]').click();
+    await page.getByRole('option', { name: en ? '10%' : '10 %', exact: true }).click();
     await expect(dialog.locator('[data-vat-too-high]')).toHaveCount(0);
+    await expect(dialog.locator('[data-expense-vat]')).toHaveValue('10.91');
     await settleDialog(page);
     // The labels show whole: the date's, floating on its border, inside the scrolling content, and the VAT's hint
     // above the mission field rather than over it.
@@ -63,7 +72,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const dateLabel = await dialog.locator('mat-form-field').first().locator('mat-label').boundingBox();
     expect(dateLabel!.y).toBeGreaterThanOrEqual(content!.y);
     const hint = await dialog.locator('mat-hint').boundingBox();
-    const mission = await dialog.locator('mat-form-field').filter({ has: page.locator('mat-select:not([data-expense-category])') }).boundingBox();
+    const mission = await dialog.locator('mat-form-field').filter({ has: page.locator('mat-select:not([data-expense-category], [data-expense-vat-rate])') }).boundingBox();
     expect(hint!.y + hint!.height).toBeLessThanOrEqual(mission!.y);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
@@ -71,8 +80,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 
     await expect(page.locator('[data-expense="2"]')).toContainText('Train');
     await expect(page.locator('[data-expense-total]')).toContainText(en ? '1,320.00' : '1 320,00');
-    await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAIN', amount: 120, vat: 20,
-      projectId: null, notes: null }]);
+    await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAIN', amount: 120, vat: 10.91,
+      vatRate: 10, projectId: null, notes: null }]);
     await expect(page.locator('[data-expense-month-heading]')).toContainText(en ? '€1,320.00 incl. VAT' : '1 320,00 € TTC');
     await expect(dialog).toHaveCount(0);
     const pageAudit = await new AxeBuilder({ page }).include('.expenses-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();

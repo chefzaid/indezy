@@ -45,6 +45,13 @@ public class Expense extends BaseEntity {
     @Column(name = "vat", precision = 12, scale = 2)
     private BigDecimal vat;
 
+    /**
+     * The French VAT rate it was charged at, in percent (20, 10, 5.5, 2.1 or 0), from which its VAT is computed; null when
+     * its VAT was typed: several rates on one receipt, another country's, or an expense written before the rates.
+     */
+    @Column(name = "vat_rate", precision = 4, scale = 1)
+    private BigDecimal vatRate;
+
     /** The mission it was spent for, held by id like an invoice's, so deleting the mission keeps the expense. */
     @Column(name = "project_id")
     private Long projectId;

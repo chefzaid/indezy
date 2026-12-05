@@ -21,8 +21,10 @@ public final class ExpenseDtos {
     }
 
     /**
-     * An expense as written: when, its category, how much VAT included, its VAT, optionally its mission and notes; the
-     * label it was once required with is optional, kept on the expenses that have one.
+     * An expense as written: when, its category, how much VAT included, its VAT rate or its VAT, optionally its mission and
+     * notes; the label it was once required with is optional, kept on the expenses that have one. With a rate (one of the
+     * French ones, {@code ExpenseService.VAT_RATES}), the VAT is computed from the amount and the {@code vat} given is
+     * ignored; without one, the VAT is the one given.
      */
     public record Draft(
         @NotNull LocalDate spentOn,
@@ -30,12 +32,13 @@ public final class ExpenseDtos {
         @NotNull ExpenseCategory category,
         @NotNull @DecimalMin("0.01") @DecimalMax("999999.99") @Digits(integer = 6, fraction = 2) BigDecimal amount,
         @DecimalMin("0") @Digits(integer = 6, fraction = 2) BigDecimal vat,
+        @DecimalMin("0") @DecimalMax("20") @Digits(integer = 2, fraction = 1) BigDecimal vatRate,
         Long projectId,
         @Size(max = 500) String notes) {
     }
 
     public record Expense(Long id, LocalDate spentOn, String label, ExpenseCategory category, BigDecimal amount, BigDecimal vat,
-                          Long projectId, String projectRole, String notes) {
+                          BigDecimal vatRate, Long projectId, String projectRole, String notes) {
     }
 
     /**

@@ -89,11 +89,25 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.GET, "/expenses/summary/2026", null, Map.class).getBody()).containsEntry("treatment", "REIMBURSED")
             .containsEntry("deductible", 1320.0).containsEntry("netCost", 792.0);
 
+        // With a French rate, the VAT follows from the amount, whatever VAT is sent; another rate is refused.
+        Map<String, Object> hotel = new HashMap<>(Map.of("spentOn", "2025-11-04", "category", "ACCOMMODATION", "amount", 84, "vat", 50,
+            "vatRate", 10));
+        assertThat(call(alice, HttpMethod.POST, "/expenses", hotel, Map.class).getBody()).containsEntry("vat", 7.64)
+            .containsEntry("vatRate", 10.0);
+        hotel.put("vatRate", 7);
+        assertThat(call(alice, HttpMethod.POST, "/expenses", hotel, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        hotel.put("vatRate", 25);
+        assertThat(call(alice, HttpMethod.POST, "/expenses", hotel, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
         // Changed, then deleted; the mission's deletion keeps the expense.
         train.put("amount", 150);
         train.put("projectId", null);
+        train.put("vatRate", 5.5);
         assertThat(call(alice, HttpMethod.PUT, "/expenses/" + trainId, train, Map.class).getBody()).containsEntry("amount", 150.0)
-            .containsEntry("projectId", null);
+            .containsEntry("projectId", null).containsEntry("vat", 7.82).containsEntry("vatRate", 5.5);
+        train.remove("vatRate");
+        assertThat(call(alice, HttpMethod.PUT, "/expenses/" + trainId, train, Map.class).getBody()).containsEntry("vat", 20.0)
+            .containsEntry("vatRate", null);
         call(alice, HttpMethod.DELETE, "/projects/" + mission, null, String.class);
         assertThat(call(alice, HttpMethod.DELETE, "/expenses/" + trainId, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(call(alice, HttpMethod.GET, "/expenses?year=2026", null, List.class).getBody()).hasSize(1);

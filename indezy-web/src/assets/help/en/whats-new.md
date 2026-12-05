@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### The VAT of your expenses, computed
+
+An expense report now takes its **VAT rate**, 20 %, 10 %, 5.5 %, 2.1 % or 0 %, and computes the VAT from the amount: no more VAT to work out from the receipt. A new expense suggests its category's usual rate, 10 % for a train or a restaurant, none for insurance; **Several rates or other** still lets you type the VAT of a receipt mixing rates. See [Quotes and invoices](/help/invoices-quotes).
+
 ### Expense reports, after the activity reports
 
 **Expenses** is now **Expense reports**, right after **Activity reports** in the menu and before **Invoices** and **Quotes**. The page now goes month by month, as the activity reports do, listing that month's expenses with their total, and an expense no longer needs a title: its month and category organize it, among 26 categories by group, from the train, taxi or tolls to telework, coworking and bank fees. See [Quotes and invoices](/help/invoices-quotes).

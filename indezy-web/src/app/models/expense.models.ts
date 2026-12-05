@@ -16,6 +16,24 @@ export const EXPENSE_CATEGORY_GROUPS: { group: string; categories: ExpenseCatego
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = EXPENSE_CATEGORY_GROUPS.flatMap(group => group.categories);
 
+/** The French VAT rates, in percent: normal, intermediate, reduced, special and none. */
+export const VAT_RATES = [20, 10, 5.5, 2.1, 0] as const;
+
+/**
+ * The rate a new expense of a category usually bears in France, when not the normal 20%: passenger transport, hotels and
+ * restaurants at 10%, books at 5.5%, insurance, bank fees, stamps and mileage allowances without VAT. A suggestion: the
+ * receipt says.
+ */
+export const USUAL_VAT_RATES: Partial<Record<ExpenseCategory, number>> = {
+  TRAIN: 10, PLANE: 10, TAXI: 10, PUBLIC_TRANSPORT: 10, ACCOMMODATION: 10, MEALS: 10, CLIENT_MEALS: 10, BOOKS: 5.5,
+  INSURANCE: 0, BANK_FEES: 0, POSTAGE: 0, MILEAGE: 0
+};
+
+/** The VAT an amount including tax holds at a rate, to the cent: amount × rate / (100 + rate). */
+export function vatOf(amount: number, rate: number): number {
+  return Math.round(amount * rate / (100 + rate) * 100) / 100;
+}
+
 /** What expenses change in the net income, by legal status. */
 export type ExpenseTreatment = 'FLAT_ALLOWANCE' | 'DEDUCTIBLE' | 'REIMBURSED' | 'RECORDED';
 
@@ -28,6 +46,8 @@ export interface Expense {
   /** What was paid, VAT included. */
   amount: number;
   vat: number;
+  /** The French rate its VAT was computed at; null when the VAT was typed (several rates, another country's, or older). */
+  vatRate: number | null;
   projectId: number | null;
   projectRole: string | null;
   notes: string | null;
@@ -39,7 +59,9 @@ export interface ExpenseDraft {
   label: string | null;
   category: ExpenseCategory;
   amount: number;
+  /** The VAT typed, when no rate is given; with one, the server computes it. */
   vat: number | null;
+  vatRate: number | null;
   projectId: number | null;
   notes: string | null;
 }
