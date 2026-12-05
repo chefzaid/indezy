@@ -1,4 +1,4 @@
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { LOCALE_ID } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -16,6 +16,7 @@ import { ActivityReportService } from '../../../services/activity-report/activit
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ActivityReportCardComponent } from './activity-report-card.component';
+import { ActivityValidatorDialogData } from './activity-validator-dialog.component';
 
 describe('ActivityReportCardComponent', () => {
   let service: jasmine.SpyObj<ActivityReportService>;
@@ -42,7 +43,7 @@ describe('ActivityReportCardComponent', () => {
   function create(project: ProjectDto = mission, current: ActivityReport = report()): ComponentFixture<ActivityReportCardComponent> {
     registerLocaleData(localeFr);
     service = jasmine.createSpyObj('ActivityReportService',
-      ['getReports', 'getReport', 'save', 'submit', 'renewLink', 'reopen', 'downloadPdf']);
+      ['getReports', 'getReport', 'save', 'submit', 'setValidator', 'renewLink', 'reopen', 'downloadPdf']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
@@ -216,12 +217,12 @@ describe('ActivityReportCardComponent', () => {
 
   it('saves pending changes before submitting, then shows the link to copy or email', () => {
     jasmine.clock().mockDate(new Date(2026, 10, 15));
-    const fixture = create();
+    const fixture = create(mission, report({ validatorContactId: 12, validatorContactName: 'Jean Dupont' }));
     const component = fixture.componentInstance;
     const saved = report({ id: 7, days: [{ date: '2026-11-02', type: 'ONSITE', halfDay: false }], workedDays: 1 });
     service.save.and.returnValue(of(saved));
     const link: ActivityReportLink = {
-      token: 'secret-token', expiresAt: '2026-12-15T10:00:00Z', report: { ...saved, status: 'SUBMITTED' }
+      token: 'secret-token', expiresAt: '2026-12-15T10:00:00Z', report: { ...saved, status: 'SUBMITTED' }, emailedTo: 'Jean Dupont'
     };
     service.submit.and.returnValue(of(link));
     clipboard.copy.and.returnValue(true);
@@ -230,9 +231,10 @@ describe('ActivityReportCardComponent', () => {
     button(fixture, 'Envoyer pour validation').click();
 
     expect(service.save).toHaveBeenCalled();
-    expect(service.submit).toHaveBeenCalledWith(42, 2026, 11);
+    expect(service.submit).toHaveBeenCalledWith(42, 2026, 11, undefined);
     expect(component.link).toMatch(/\/activity-report#secret-token$/);
     expect(text(fixture)).toContain('En attente de validation');
+    expect(text(fixture)).toContain('Envoyé par e-mail à Jean Dupont, avec le PDF');
     expect(text(fixture)).toContain('Copiez-le maintenant');
     const input = fixture.nativeElement.querySelector('[data-validation-link]') as HTMLInputElement;
     expect(input.value).toBe(component.link!);
@@ -263,13 +265,74 @@ describe('ActivityReportCardComponent', () => {
 
   it('submits a saved month without saving it again and reports a failed submission', () => {
     jasmine.clock().mockDate(new Date(2026, 10, 15));
-    const fixture = create(mission, report({ id: 7, days: [{ date: '2026-11-02', type: 'ONSITE', halfDay: false }] }));
+    const fixture = create(mission, report({ id: 7, days: [{ date: '2026-11-02', type: 'ONSITE', halfDay: false }], validatorContactId: 12 }));
     service.submit.and.returnValue(throwError(() => new Error('down')));
 
     fixture.componentInstance.submit();
 
     expect(service.save).not.toHaveBeenCalled();
     expect(notifications.error).toHaveBeenCalledWith('activityReports.submitError');
+  });
+
+  it('asks who validates the reports before sending the first one, or to send it without an email', () => {
+    jasmine.clock().mockDate(new Date(2026, 10, 15));
+    const fixture = create(mission, report({ id: 7, days: [{ date: '2026-11-02', type: 'WORKED', halfDay: false }] }));
+    const saved = report({ id: 7, status: 'SUBMITTED', validatorContactId: 12, validatorContactName: 'Jean Dupont' });
+    service.submit.and.returnValue(of({ token: 'secret-token', expiresAt: '2026-12-15T10:00:00Z', report: saved }));
+    const chosen: { answer?: unknown } = {};
+    const open = spyOn(TestBed.inject(MatDialog), 'open').and.callFake(() => ({ afterClosed: () => of(chosen.answer) }) as MatDialogRef<unknown>);
+    expect(text(fixture)).toContain('Validation : À choisir');
+
+    // Cancelled: nothing is sent.
+    fixture.componentInstance.submit();
+    expect(service.submit).not.toHaveBeenCalled();
+    const data = open.calls.mostRecent().args[1]!.data as ActivityValidatorDialogData;
+    expect(data.companies).toEqual([{ id: 5, name: 'Capgemini' }, { id: 3, name: 'Société Générale' }]);
+    expect(data.sending).toBeTrue();
+
+    chosen.answer = { contactId: 12, name: 'Jean Dupont' };
+    fixture.componentInstance.submit();
+    expect(service.submit).toHaveBeenCalledWith(42, 2026, 11, 12);
+    expect(text(fixture)).toContain('Validation : Jean Dupont');
+    // The link was not emailed (no mail relay): shown to pass on, without saying it went.
+    expect(fixture.nativeElement.querySelector('[data-emailed-to]')).toBeNull();
+  });
+
+  it('sends without an email when asked, the link shown to pass on', () => {
+    jasmine.clock().mockDate(new Date(2026, 10, 15));
+    const fixture = create(mission, report({ id: 7, days: [{ date: '2026-11-02', type: 'WORKED', halfDay: false }] }));
+    service.submit.and.returnValue(of({ token: 'secret-token', expiresAt: '2026-12-15T10:00:00Z', report: report({ id: 7, status: 'SUBMITTED' }) }));
+    spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => of({ contactId: null }) } as MatDialogRef<unknown>);
+
+    fixture.componentInstance.submit();
+
+    expect(service.submit).toHaveBeenCalledWith(42, 2026, 11, undefined);
+    expect(fixture.componentInstance.link).toMatch(/#secret-token$/);
+  });
+
+  it('changes who validates the reports, keeping the days being recorded', () => {
+    jasmine.clock().mockDate(new Date(2026, 10, 15));
+    const fixture = create(mission, report({ id: 7, validatorContactId: 12, validatorContactName: 'Jean Dupont' }));
+    const component = fixture.componentInstance;
+    component.onDayToggled('2026-11-02');
+    const open = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue(
+      { afterClosed: () => of({ contactId: 13, name: 'Léa Martin' }) } as MatDialogRef<unknown>);
+    service.setValidator.and.returnValue(of(report({ id: 7, validatorContactId: 13, validatorContactName: 'Léa Martin' })));
+
+    button(fixture, 'Changer').click();
+
+    const data = open.calls.mostRecent().args[1]!.data as ActivityValidatorDialogData;
+    expect(data.contactId).toBe(12);
+    expect(data.sending).toBeFalse();
+    expect(service.setValidator).toHaveBeenCalledWith(42, 2026, 11, 13);
+    expect(text(fixture)).toContain('Validation : Léa Martin');
+    expect(component.days.length).toBe(1);
+    expect(component.dirty).toBeTrue();
+    expect(notifications.success).toHaveBeenCalledWith('activityReports.validator.saved');
+
+    service.setValidator.and.returnValue(throwError(() => new Error('down')));
+    component.chooseValidator();
+    expect(notifications.error).toHaveBeenCalledWith('activityReports.validator.saveError');
   });
 
   it('offers a new link for a submitted month whose link is no longer on screen', () => {
@@ -369,8 +432,8 @@ describe('ActivityReportCardComponent', () => {
       id: 7, status: 'REJECTED', validatorName: 'Jean Dupont', decidedAt: '2026-12-01T09:42:00Z', decisionComment: 'Le 11 est férié'
     }));
 
-    expect(text(fixture)).toContain('Refusé par Jean Dupont');
-    expect(text(fixture)).toContain('Motif : Le 11 est férié');
+    expect(text(fixture)).toContain('Corrections demandées par Jean Dupont');
+    expect(text(fixture)).toContain('Corrections à apporter : Le 11 est férié');
     expect(fixture.componentInstance.editable).toBeTrue();
   });
 

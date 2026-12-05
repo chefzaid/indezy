@@ -178,6 +178,9 @@
       @if (report.status === 'SUBMITTED') {
         <section class="link-panel" [attr.aria-label]="'activityReports.link.title' | translate">
           <h4><mat-icon>link</mat-icon>{{ 'activityReports.link.title' | translate }}</h4>
+          @if (link && emailedTo) {
+            <p class="emailed" role="status" data-emailed-to>{{ 'activityReports.link.emailedTo' | translate:{ name: emailedTo } }}</p>
+          }
           @if (link) {
             <mat-form-field appearance="outline" class="link-field" subscriptSizing="dynamic">
               <mat-label>{{ 'activityReports.link.title' | translate }}</mat-label>
@@ -210,6 +213,15 @@
           }
         </section>
       }
+
+      <p class="validator" data-validator>
+        <mat-icon aria-hidden="true">how_to_reg</mat-icon>
+        <span>{{ 'activityReports.validator.label' | translate }}
+          <strong>{{ report.validatorContactName || ('activityReports.validator.none' | translate) }}</strong></span>
+        <button mat-button type="button" (click)="chooseValidator()" [disabled]="isBusy" data-choose-validator>
+          {{ (report.validatorContactName ? 'activityReports.validator.change' : 'activityReports.validator.choose') | translate }}
+        </button>
+      </p>
 
       <div class="actions footer-actions">
         @if (report.id) {

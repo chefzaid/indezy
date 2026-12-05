@@ -57,6 +57,7 @@ class ActivityReportIntegrationTest {
     private Account alice;
     private Account bob;
     private long projectId;
+    private long esnId;
 
     @BeforeEach
     void setUp() {
@@ -71,6 +72,7 @@ class ActivityReportIntegrationTest {
             Map.class);
         assertThat(esn.getBody()).containsEntry("activityReportLayout", "CALENDAR_GRID")
             .containsEntry("activityReportShowsLocation", false).containsEntry("activityReportLanguage", "EN");
+        esnId = id(esn);
         projectId = id(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Développeur Java", "dailyRate", 600,
             "status", "WON", "clientId", clientId, "middlemanId", id(esn), "startDate", "2026-09-01", "durationInMonths", 6),
             Map.class));
@@ -132,6 +134,41 @@ class ActivityReportIntegrationTest {
 
         // The token itself never reaches the logs, even with Spring MVC at DEBUG.
         assertThat(output.getAll()).doesNotContain(token);
+    }
+
+    @Test
+    void theValidatorIsChosenOnSendingAmongTheWorkspacesContactsAndForgottenWithTheContact() {
+        call(alice, HttpMethod.PUT, reports() + NOVEMBER, Map.of("days", List.of(day("2026-11-02", "WORKED", false))), Map.class);
+        long jean = id(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Jean", "lastName", "Dupont", "email", "jean@esn.example",
+            "clientId", esnId, "freelanceId", alice.freelanceId()), Map.class));
+        long nameless = id(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Léa", "clientId", esnId, "freelanceId",
+            alice.freelanceId()), Map.class));
+        long bobsClient = id(call(bob, HttpMethod.POST, "/clients", Map.of("companyName", "Bob Corp", "city", "Lyon", "isFinal", true,
+            "freelanceId", bob.freelanceId()), Map.class));
+        long bobs = id(call(bob, HttpMethod.POST, "/contacts", Map.of("firstName", "Paul", "email", "paul@bob.example",
+            "clientId", bobsClient, "freelanceId", bob.freelanceId()), Map.class));
+
+        // Another workspace's contact, or one without an address, is refused and the month stays a draft.
+        assertThat(call(alice, HttpMethod.POST, reports() + NOVEMBER + "/submit", Map.of("validatorContactId", bobs), String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.PUT, reports() + NOVEMBER + "/validator", Map.of("contactId", nameless), String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.GET, reports() + NOVEMBER, null, Map.class).getBody()).containsEntry("status", "DRAFT")
+            .containsEntry("validatorContactId", null);
+
+        Object version = call(alice, HttpMethod.GET, "/projects/" + projectId, null, Map.class).getBody().get("version");
+        Map link = call(alice, HttpMethod.POST, reports() + NOVEMBER + "/submit", Map.of("validatorContactId", jean), Map.class).getBody();
+        // The mission's version stays: a project form open meanwhile still saves.
+        assertThat(call(alice, HttpMethod.GET, "/projects/" + projectId, null, Map.class).getBody()).containsEntry("version", version);
+        // Without a mail relay in tests, the link is shown to pass on.
+        assertThat(link).containsEntry("emailedTo", null);
+        assertThat((Map) link.get("report")).containsEntry("validatorContactId", (int) jean).containsEntry("validatorContactName", "Jean Dupont");
+        // The next month knows the mission's validator.
+        assertThat(call(alice, HttpMethod.GET, reports() + "/2026/12", null, Map.class).getBody())
+            .containsEntry("validatorContactName", "Jean Dupont");
+
+        call(alice, HttpMethod.DELETE, "/contacts/" + jean, null, Void.class);
+        assertThat(call(alice, HttpMethod.GET, reports() + NOVEMBER, null, Map.class).getBody()).containsEntry("validatorContactId", null);
     }
 
     @Test

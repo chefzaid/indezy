@@ -1,0 +1,198 @@
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
+import { MatSelectModule } from '@angular/material/select';
+import { TranslateModule } from '@ngx-translate/core';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { ContactDto } from '../../../models';
+import { AuthService } from '../../../services/auth/auth.service';
+import { ContactService } from '../../../services/contact/contact.service';
+import { NotificationService } from '../../../services/notification/notification.service';
+
+/** A company whose contacts may validate the reports: the ESN, then the client. */
+export interface ValidatorCompany {
+  id: number;
+  name: string;
+}
+
+export interface ActivityValidatorDialogData {
+  companies: ValidatorCompany[];
+  /** The mission's validator, preselected. */
+  contactId?: number;
+  /** Asked on sending the report: it can then go without an email, the link shown to pass on. */
+  sending: boolean;
+}
+
+/** The contact chosen, or null to send without an email; the dialog answers nothing when cancelled. */
+export interface ActivityValidatorChoice {
+  contactId: number | null;
+  name?: string;
+}
+
+const NEW_CONTACT = -1;
+
+/**
+ * Who validates a mission's activity reports (see docs/features.md#activity-reports): one of the contacts of its ESN or
+ * client with an email address, or a new one added here, emailed each month's validation link and PDF.
+ */
+@Component({
+  selector: 'app-activity-validator-dialog',
+  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatRadioModule, MatSelectModule,
+    TranslateModule],
+  template: `
+    <h2 mat-dialog-title>{{ 'activityReports.validator.title' | translate }}</h2>
+    <mat-dialog-content>
+      <p class="intro">{{ 'activityReports.validator.intro' | translate }}</p>
+      @if (contactsFailed) {
+        <p class="hint" role="status" data-validator-contacts-failed>{{ 'activityReports.validator.contactsFailed' | translate }}</p>
+      } @else if (loaded && !withEmail) {
+        <p class="hint" role="status" data-validator-no-contact>
+          {{ 'activityReports.validator.noContact' | translate:{ companies: companyNames } }}
+        </p>
+      }
+      <form [formGroup]="form" class="validator-form">
+        <mat-radio-group formControlName="contactId" class="contacts" [attr.aria-label]="'activityReports.validator.title' | translate">
+          @for (contact of contacts; track contact.id) {
+            <mat-radio-button [value]="contact.id" [disabled]="!contact.email" [attr.data-validator-contact]="contact.id">
+              {{ contact.firstName }} {{ contact.lastName }}
+              <span class="detail">· {{ contact.email || ('activityReports.validator.withoutEmail' | translate) }} · {{ contact.clientName }}</span>
+            </mat-radio-button>
+          }
+          <mat-radio-button [value]="newContact" data-validator-new>{{ 'activityReports.validator.newContact' | translate }}</mat-radio-button>
+        </mat-radio-group>
+        @if (form.controls.contactId.value === newContact) {
+          <div class="new-contact" formGroupName="added">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'activityReports.validator.firstName' | translate }}</mat-label>
+              <input matInput formControlName="firstName" autocomplete="off" maxlength="100" data-validator-first-name>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'activityReports.validator.lastName' | translate }}</mat-label>
+              <input matInput formControlName="lastName" autocomplete="off" maxlength="100">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'activityReports.validator.email' | translate }}</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="off" maxlength="255" data-validator-email>
+            </mat-form-field>
+            @if (data.companies.length > 1) {
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'activityReports.validator.company' | translate }}</mat-label>
+                <mat-select formControlName="clientId">
+                  @for (company of data.companies; track company.id) {
+                    <mat-option [value]="company.id">{{ company.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+          </div>
+        }
+      </form>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button type="button" mat-dialog-close>{{ 'common.cancel' | translate }}</button>
+      @if (data.sending) {
+        <button mat-stroked-button type="button" (click)="sendWithout()" [disabled]="isSaving" data-validator-without>
+          {{ 'activityReports.validator.sendWithout' | translate }}
+        </button>
+      }
+      <button mat-flat-button color="primary" type="button" (click)="confirm()" [disabled]="!canConfirm || isSaving" data-validator-confirm>
+        {{ (data.sending ? 'activityReports.validator.send' : 'activityReports.validator.save') | translate }}
+      </button>
+    </mat-dialog-actions>
+  `,
+  styles: [`
+    .intro { margin: 0 0 12px; }
+    .hint { margin: 0 0 12px; color: var(--app-text-muted); font-size: .875rem; }
+    .validator-form { display: flex; flex-direction: column; min-width: min(520px, 80vw); }
+    .contacts { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 8px; }
+    .detail { color: var(--app-text-muted); font-size: .875rem; }
+    .new-contact { display: flex; flex-direction: column; padding-left: 8px; }
+  `],
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class ActivityValidatorDialogComponent implements OnInit {
+  readonly data = inject<ActivityValidatorDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject(MatDialogRef<ActivityValidatorDialogComponent, ActivityValidatorChoice>);
+  private readonly contactService = inject(ContactService);
+  private readonly auth = inject(AuthService);
+  private readonly notifications = inject(NotificationService);
+  private readonly changes = inject(ChangeDetectorRef);
+
+  readonly newContact = NEW_CONTACT;
+  contacts: ContactDto[] = [];
+  loaded = false;
+  contactsFailed = false;
+  isSaving = false;
+
+  readonly form = inject(FormBuilder).nonNullable.group({
+    contactId: [null as number | null, Validators.required],
+    added: inject(FormBuilder).nonNullable.group({
+      firstName: ['', Validators.required],
+      lastName: [''],
+      email: ['', [Validators.required, Validators.email]],
+      clientId: [this.data.companies[0]?.id ?? 0, Validators.required]
+    })
+  });
+
+  ngOnInit(): void {
+    const reads: Observable<ContactDto[]>[] = this.data.companies.map(company => this.contactService.getByClientId(company.id, true).pipe(
+      map(contacts => contacts.map(contact => ({ ...contact, clientName: contact.clientName ?? company.name }))),
+      catchError(() => {
+        this.contactsFailed = true;
+        return of([]);
+      })));
+    forkJoin(reads.length ? reads : [of([])]).subscribe(lists => {
+      this.contacts = lists.flat();
+      this.loaded = true;
+      const preferred = this.contacts.find(contact => contact.id === this.data.contactId && contact.email)
+        ?? this.contacts.find(contact => contact.email);
+      this.form.controls.contactId.setValue(preferred?.id ?? NEW_CONTACT);
+      this.changes.markForCheck();
+    });
+  }
+
+  get withEmail(): boolean {
+    return this.contacts.some(contact => !!contact.email);
+  }
+
+  get companyNames(): string {
+    return this.data.companies.map(company => company.name).join(', ');
+  }
+
+  get canConfirm(): boolean {
+    const chosen = this.form.controls.contactId.value;
+    return chosen !== null && (chosen !== NEW_CONTACT || this.form.controls.added.valid);
+  }
+
+  sendWithout(): void {
+    this.dialogRef.close({ contactId: null });
+  }
+
+  confirm(): void {
+    const chosen = this.form.controls.contactId.value;
+    if (!this.canConfirm || chosen === null) {
+      return;
+    }
+    if (chosen !== NEW_CONTACT) {
+      const contact = this.contacts.find(candidate => candidate.id === chosen);
+      this.dialogRef.close({ contactId: chosen, name: [contact?.firstName, contact?.lastName].filter(Boolean).join(' ') });
+      return;
+    }
+    const { firstName, lastName, email, clientId } = this.form.controls.added.getRawValue();
+    this.isSaving = true;
+    this.contactService.create({ firstName: firstName.trim(), lastName: lastName.trim() || null, email: email.trim(), clientId,
+      freelanceId: this.auth.getUser()?.id })
+      .subscribe({
+        next: created => this.dialogRef.close({ contactId: created.id!, name: [created.firstName, created.lastName].filter(Boolean).join(' ') }),
+        error: () => {
+          this.isSaving = false;
+          this.notifications.error('activityReports.validator.contactError');
+          this.changes.markForCheck();
+        }
+      });
+  }
+}

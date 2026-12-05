@@ -19,4 +19,11 @@ public class ActivityReportLinkDto {
     private String token;
     private Instant expiresAt;
     private ActivityReportDto report;
+    /** The validator the link was emailed to; null when it was not sent, for the freelancer to pass on. */
+    @ToString.Exclude
+    private String emailedTo;
+
+    public ActivityReportLinkDto(String token, Instant expiresAt, ActivityReportDto report) {
+        this(token, expiresAt, report, null);
+    }
 }

@@ -2,8 +2,11 @@ package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.ActivityReportDto;
 import dev.swirlit.indezy.dto.ActivityReportLinkDto;
+import dev.swirlit.indezy.dto.ActivityReportSubmitRequest;
 import dev.swirlit.indezy.dto.ActivityReportUpdateRequest;
+import dev.swirlit.indezy.dto.ActivityReportValidatorRequest;
 import dev.swirlit.indezy.service.AccessGuard;
+import dev.swirlit.indezy.service.ActivityReportEmails;
 import dev.swirlit.indezy.service.ActivityReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,6 +29,7 @@ import java.util.List;
 public class ActivityReportController {
 
     private final ActivityReportService activityReportService;
+    private final ActivityReportEmails emails;
     private final AccessGuard accessGuard;
 
     @Operation(summary = "List activity reports", description = "The mission's saved reports, latest month first")
@@ -58,22 +62,38 @@ public class ActivityReportController {
     }
 
     @Operation(summary = "Submit for validation",
-        description = "Locks the report and returns its validation link token, shown only once and valid for 30 days")
+        description = "Locks the report and returns its validation link token, shown only once and valid for 30 days. The contact given " +
+            "becomes the mission's validator; the validator is emailed the link, with the PDF, and emailedTo names them.")
     @PostMapping("/{year}/{month}/submit")
     public ActivityReportLinkDto submit(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
-                                        @PathVariable @Min(1) @Max(12) int month) {
+                                        @PathVariable @Min(1) @Max(12) int month,
+                                        @RequestBody(required = false) ActivityReportSubmitRequest request) {
         log.debug("POST /projects/{}/activity-reports/{}/{}/submit", projectId, year, month);
         accessGuard.requireProject(projectId);
-        return activityReportService.submit(projectId, YearMonth.of(year, month));
+        YearMonth period = YearMonth.of(year, month);
+        ActivityReportLinkDto link = activityReportService.submit(projectId, period, request == null ? null : request.getValidatorContactId());
+        return emails.sendLink(projectId, period, link);
     }
 
-    @Operation(summary = "Renew the validation link", description = "Replaces the link of a submitted report; the old one stops working")
+    @Operation(summary = "Renew the validation link",
+        description = "Replaces the link of a submitted report; the old one stops working, and the validator is emailed the new one")
     @PostMapping("/{year}/{month}/link")
     public ActivityReportLinkDto renewLink(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
                                            @PathVariable @Min(1) @Max(12) int month) {
         log.debug("POST /projects/{}/activity-reports/{}/{}/link", projectId, year, month);
         accessGuard.requireProject(projectId);
-        return activityReportService.renewLink(projectId, YearMonth.of(year, month));
+        YearMonth period = YearMonth.of(year, month);
+        return emails.sendLink(projectId, period, activityReportService.renewLink(projectId, period));
+    }
+
+    @Operation(summary = "Choose who validates the reports",
+        description = "One of the workspace's contacts with an email address, emailed the links of the mission's reports; none forgets it")
+    @PutMapping("/{year}/{month}/validator")
+    public ActivityReportDto setValidator(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
+                                          @PathVariable @Min(1) @Max(12) int month, @RequestBody ActivityReportValidatorRequest request) {
+        log.debug("PUT /projects/{}/activity-reports/{}/{}/validator", projectId, year, month);
+        accessGuard.requireProject(projectId);
+        return activityReportService.setValidator(projectId, YearMonth.of(year, month), request.getContactId());
     }
 
     @Operation(summary = "Reopen a report", description = "Back to draft: revokes the link and clears any approval or rejection")

@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, OnDestroy, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, ElementRef, Injector, LOCALE_ID, OnDestroy, OnInit, afterNextRender, inject, viewChild
+} from '@angular/core';
 import { DecimalPipe, formatDate } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -22,8 +24,10 @@ import { saveBlob } from '../../shared/utils/download-file';
 
 /**
  * The page a client or ESN opens from an activity report's validation link, without an account: the month as the
- * consultant recorded it, the PDF, and the approval or rejection signed with the validator's name. The link token
- * comes after the # of the link, so it never reaches a server log.
+ * consultant recorded it, the PDF, and the approval or the corrections asked, signed with the validator's name. The link
+ * token comes after the # of the link, so it never reaches a server log. The email's two links open it with
+ * `?decision=approve` or `?decision=corrections`: the page then starts at the name, or at the corrections to describe;
+ * the answer is given here, so a link followed by a mail scanner decides nothing.
  */
 @Component({
   selector: 'app-activity-report-validation',
@@ -50,6 +54,12 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   private readonly reports = inject(ActivityReportService);
   private readonly notifications = inject(NotificationService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly injector = inject(Injector);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+  private readonly commentInput = viewChild<ElementRef<HTMLTextAreaElement>>('commentInput');
+
+  /** What the validator chose in the email, the page starting there. */
+  readonly intent = this.route.snapshot.queryParamMap.get('decision');
   private readonly destroy$ = new Subject<void>();
 
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -84,6 +94,10 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
       next: view => {
         this.view = view;
         this.isLoading = false;
+        if (view.report.status === 'SUBMITTED' && (this.intent === 'approve' || this.intent === 'corrections')) {
+          afterNextRender(() => (this.intent === 'corrections' ? this.commentInput() : this.nameInput())?.nativeElement.focus(),
+            { injector: this.injector });
+        }
       },
       error: (error: HttpErrorResponse) => {
         this.isLoading = false;
@@ -115,7 +129,7 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
     this.decide(true);
   }
 
-  /** A rejection needs a reason, asked in the comment field. */
+  /** A request for corrections says which, in the comment field. */
   reject(): void {
     const comment = this.form.controls.comment;
     if (!comment.value.trim()) {

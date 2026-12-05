@@ -26,6 +26,6 @@ class ActivityReportLabelTest {
     @Test
     void namesEachStatus() {
         assertThat(Arrays.stream(ActivityReportStatus.values()).map(status -> ActivityReportLabel.of(status).in(DocumentLanguage.FR)))
-            .containsExactlyInAnyOrder("Brouillon", "En attente de validation", "Validé", "Refusé");
+            .containsExactlyInAnyOrder("Brouillon", "En attente de validation", "Validé", "Corrections demandées");
     }
 }

@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les CRA envoyés à leur valideur
+
+**Envoyer pour validation** demande désormais, la première fois, qui valide les CRA de la mission, parmi les contacts de l'ESN et du client. Indezy lui envoie ensuite chaque mois par e-mail, avec son PDF et deux liens, **Valider** et **Demander des corrections**, et vous envoie sa réponse ; un mois renvoyé affiche les corrections à apporter. Voir [Les CRA](/help/activity-reports).
+
 ### Des jours ouvrés, le lieu seulement quand vous le voulez
 
 Les jours d'un CRA sont désormais **Ouvrés** par défaut, sans préciser le lieu : **Remplir les jours ouvrés** en remplit le mois, et **Sur site** ou **Télétravail**, dans le menu **Ouvré**, note le lieu quand il compte. **Absence** a son propre menu, journée entière ou demi-journée, et un jour touché à nouveau devient une demi-journée. Un jour tient désormais un matin et un après-midi de leurs propres types : une demi-journée sur site et une en télétravail, ou une travaillée et une d'absence, coupé en diagonale dans le calendrier et imprimé ainsi dans le PDF. La carte garde désormais une seule hauteur d'un mois à l'autre : la page ne saute plus. Voir [Les CRA](/help/activity-reports).

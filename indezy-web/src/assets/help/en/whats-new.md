@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Activity reports emailed to their approver
+
+**Send for approval** now asks, the first time, who approves the assignment's reports, among the ESN's and the client's contacts. Indezy then emails them each month with its PDF and two links, **Validate** and **Request corrections**, and emails you their answer; a month sent back shows the corrections to make. See [Activity reports](/help/activity-reports).
+
 ### Days worked, saying where only when you want
 
 An activity report's days now read **Worked** by default, without saying where: **Fill business days** fills the month with them, and **On site** or **Remote**, in the **Worked** menu, records the place when it matters. **Absence** has its own menu, full or half day, and a day tapped again becomes a half day. A day now holds a morning and an afternoon of their own kinds: half on site and half remote, or half worked and half absent, split on its diagonal in the calendar and printed so in the PDF. The card now keeps one height from month to month, so the page no longer jumps. See [Activity reports](/help/activity-reports).

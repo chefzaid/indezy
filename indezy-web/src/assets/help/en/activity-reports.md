@@ -22,9 +22,9 @@ Weekends and French public holidays are shaded. Totals update as you type: **Day
 ## Send for approval
 
 1. Once the month is complete, click **Send for approval**.
-2. The month is locked and becomes **Awaiting approval**.
-3. The **Approval link** is shown once. Click **Copy link**, or **Send by email**: pick a contact of the ESN (or of the client), and the message, greeting them by name, opens in your mail app or goes from Indezy.
-4. Or send the copied link to your contact at the client or ESN yourself.
+2. The first time, Indezy asks who approves the assignment's reports: pick a contact of the ESN (or of the client) with an email address, or add one. They are kept for the months to come; **Change**, next to **Approval:** on the card, picks someone else. **Send without email** sends the month without one.
+3. The month is locked and becomes **Awaiting approval**. Indezy emails the approver the month with its PDF and two links, **Validate** and **Request corrections**; you are emailed their answer.
+4. The **Approval link** is also shown once, should you need it. Click **Copy link**, or **Send by email**: the message, greeting your contact by name, opens in your mail app or goes from Indezy.
 
 The link stays valid 30 days. If you lost it, click **Generate a new link**: the old one stops working.
 
@@ -35,9 +35,9 @@ The link stays valid 30 days. If you lost it, click **Generate a new link**: the
 Your contact opens the link without creating an account. They see the consultant, the assignment, the client, the agency, the period, the days and your comment.
 
 1. They enter **Your full name**, which serves as a signature.
-2. They click **Approve the report**, or **Reject** with a reason.
+2. They click **Approve the report**, or **Request corrections**, saying which.
 
-A month gets one answer only. On your card, the status becomes **Approved** ("Approved by … on …") or **Rejected** with the reason. For a rejected month, fix it, then send it for approval again.
+A month gets one answer only, and you are emailed it. On your card, the status becomes **Approved** ("Approved by … on …") or **Corrections requested**, the corrections to make shown above the month, which is open again: correct it, then send it for approval again.
 
 This is a simple electronic signature, not a qualified electronic signature.
 

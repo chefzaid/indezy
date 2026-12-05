@@ -74,16 +74,19 @@
           @case ('SUBMITTED') {
             <form class="decision" [formGroup]="form" (ngSubmit)="approve()">
               <h2>{{ 'activityReports.validation.yourAnswer' | translate }}</h2>
+              @if (intent === 'corrections') {
+                <p class="notice" data-corrections-asked>{{ 'activityReports.validation.correctionsAsked' | translate }}</p>
+              }
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'activityReports.validation.yourName' | translate }}</mat-label>
-                <input matInput formControlName="validatorName" maxlength="120" autocomplete="name">
+                <input #nameInput matInput formControlName="validatorName" maxlength="120" autocomplete="name">
                 @if (form.controls.validatorName.invalid) {
                   <mat-error>{{ 'activityReports.validation.yourNameRequired' | translate }}</mat-error>
                 }
               </mat-form-field>
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'activityReports.validation.yourComment' | translate }}</mat-label>
-                <textarea matInput formControlName="comment" rows="3" maxlength="1000"></textarea>
+                <textarea #commentInput matInput formControlName="comment" rows="3" maxlength="1000"></textarea>
                 @if (form.controls.comment.hasError('reasonRequired')) {
                   <mat-error>{{ 'activityReports.validation.reasonRequired' | translate }}</mat-error>
                 }

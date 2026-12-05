@@ -1713,16 +1713,24 @@ An accepted mission's page has an **Activity reports** card for the monthly comp
   days worked, without saying where (`WORKED`); only a place picked records it. Weekends and French public holidays are
   shaded. Totals (days, on site, remote, absences, amount before VAT) update as you type; the on-site and remote ones,
   the PDF's split and the professional kilometres count only the days that say where. The card keeps one height from
-  month to month, sized for its tallest (a rejected month: every calendar shows six weeks, and the room of the reason,
-  the brushes and the comment is kept), its actions at the foot, so the page does not jump.
-- **Send for approval** locks the month and shows a validation link once, valid 30 days, to copy or to **Send by email**
-  to one of the ESN's contacts (else the client's) through the client email dialog: mail app, copy, or sent from Indezy. The client or ESN opens it
-  without an account, signs with their name and approves, or rejects with a reason; a month is answered once.
-  **Generate a new link** replaces a lost one; **Reopen to edit** returns the month to draft and stops its link.
+  month to month, sized for its tallest (a month sent back for corrections: every calendar shows six weeks, and the
+  room of the request, the brushes and the comment is kept), its actions at the foot, so the page does not jump.
+- **Send for approval** locks the month and issues a validation link, valid 30 days. The mission's validator, one of
+  the workspace's contacts with an email address (`Project.activityValidator`), is asked for on the first sending,
+  among the ESN's and the client's contacts or added there, and kept for the months to come (**Approval:** on the card,
+  **Change**; deleting the contact forgets it); **Send without email** goes without one. Indezy emails the validator the
+  month with its PDF and two links, **Validate** and **Request corrections**, from the freelancer (answers go to them),
+  once the month is saved (`ActivityReportEmails`); the links open the validation page at the name or at the
+  corrections to describe (`?decision=`), the answer given there, so a mail scanner following a link decides nothing.
+  The link is also shown once, to copy or to **Send by email** through the client email dialog. The client or ESN
+  opens it without an account, signs with their name and validates, or requests corrections, saying which; a month is
+  answered once, and the freelancer is emailed the answer. A month sent back shows the corrections to make above it and
+  is open again. **Generate a new link** replaces a lost one, emailed to the validator too; **Reopen to edit** returns
+  the month to draft and stops its link.
 - **Download PDF** follows the template of the mission's ESN, else its client (title, portrait day list or landscape
   month grid, language, on-site / remote split, footer), and prints who answered and when, a simple electronic
   signature.
-- A month with days worked, unless rejected, can be [invoiced](#invoices).
+- A month with days worked, unless sent back for corrections, can be [invoiced](#invoices).
 
 **End the mission** records the day it ended and why; its reports, the CRA page, the dashboard, the yearly review and
 the bench time then use that day as its last. **Resume** undoes it.
