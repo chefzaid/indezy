@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ActivityReportDay, PublicHoliday } from '../../../models/activity-report.models';
 import { fromIsoDate } from '../../locale/app-locale';
-import { brushOf, isWeekend, isWithinMission, monthWeeks } from './activity-calendar.util';
+import { dayState, isWeekend, isWithinMission, monthWeeks } from './activity-calendar.util';
 
 /** One day of the month as shown: what was recorded, and why it is not a business day. */
 interface CalendarCell {
@@ -21,7 +21,7 @@ interface CalendarCell {
   description: string;
 }
 
-const TYPE_ICONS: Record<string, string> = { ONSITE: 'business', REMOTE: 'home', ABSENCE: 'event_busy' };
+const TYPE_ICONS: Record<string, string> = { WORKED: 'work', ONSITE: 'business', REMOTE: 'home', ABSENCE: 'event_busy' };
 
 /**
  * A month of an activity report, Monday first: recorded days with their location or absence, weekends and public
@@ -66,7 +66,7 @@ export class ActivityCalendarComponent implements OnChanges {
   }
 
   private cell(date: string, day: ActivityReportDay | undefined, holiday: string | undefined): CalendarCell {
-    const stateKey = day ? `activityReports.brushes.${brushOf(day)}` : undefined;
+    const stateKey = day ? `activityReports.days.${dayState(day)}` : undefined;
     const holidayKey = holiday ? `activityReports.holidays.${holiday}` : undefined;
     const outsideMission = !isWithinMission(date, this.missionStart, this.missionEnd);
     const details = [stateKey ?? 'activityReports.calendar.notWorked', holidayKey,

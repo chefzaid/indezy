@@ -56,6 +56,8 @@ class ProfessionalKilometresServiceTest {
         if (halfOnsite) {
             days.add(new ActivityDay(LocalDate.of(year, month, 28), ActivityDayType.ONSITE, true));
         }
+        // Worked without saying where: no trip is counted for it.
+        days.add(new ActivityDay(LocalDate.of(year, month, 25), ActivityDayType.WORKED, false));
         report.setDays(days);
         return report;
     }

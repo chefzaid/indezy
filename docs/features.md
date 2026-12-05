@@ -1703,9 +1703,12 @@ the browser allows its address, asked when the options are saved. Publishing it 
 An accepted mission's page has an **Activity reports** card for the monthly compte rendu d'activité, and **Timesheets**
 (`/activity-reports`) lists the missions in progress with theirs.
 
-- Pick full or half days on site, remote or absent and tap the days; **Fill business days** fills the empty business
-  days by the work mode. Weekends and French public holidays are shaded. Totals (days, on site, remote, absences,
-  amount before VAT) update as you type.
+- Pick what to record from two menus, **Worked** (the default, a day worked without saying where, or **On site** or
+  **Remote**) and **Absence** (**Full day** or **Half day**), or **Clear**, then tap the days: a day of the same kind
+  tapped again becomes a half day, once more it is cleared. **Fill business days** fills the empty business days with
+  days worked, without saying where (`WORKED`); only a place picked records it. Weekends and French public holidays are
+  shaded. Totals (days, on site, remote, absences, amount before VAT) update as you type; the on-site and remote ones,
+  the PDF's split and the professional kilometres count only the days that say where.
 - **Send for approval** locks the month and shows a validation link once, valid 30 days, to copy or to **Send by email**
   to one of the ESN's contacts (else the client's) through the client email dialog: mail app, copy, or sent from Indezy. The client or ESN opens it
   without an account, signs with their name and approves, or rejects with a reason; a month is answered once.

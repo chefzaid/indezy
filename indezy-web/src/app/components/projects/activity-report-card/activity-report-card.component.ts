@@ -14,7 +14,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -38,8 +38,9 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ActivityCalendarComponent } from '../../../shared/components/activity-calendar/activity-calendar.component';
 import {
-  DAY_BRUSHES,
+  ABSENCE_BRUSHES,
   DayBrush,
+  WORK_BRUSHES,
   applyBrush,
   fillBusinessDays,
   totals
@@ -51,10 +52,9 @@ import { missionLastDay } from '../../../services/project/project-filter.util';
 import { countKey } from '../../../shared/utils/count-key';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
+  WORKED: 'work',
   ONSITE: 'business',
   REMOTE: 'home',
-  HALF_ONSITE: 'business',
-  HALF_REMOTE: 'home',
   ABSENCE: 'event_busy',
   HALF_ABSENCE: 'event_busy',
   CLEAR: 'backspace'
@@ -72,7 +72,7 @@ const BRUSH_ICONS: Record<DayBrush, string> = {
     MatCardModule,
     MatButtonModule,
     MatIconModule,
-    MatChipsModule,
+    MatMenuModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
@@ -100,7 +100,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   private readonly locale = inject(LOCALE_ID);
   private readonly destroy$ = new Subject<void>();
 
-  readonly brushes = DAY_BRUSHES;
+  readonly workBrushes = WORK_BRUSHES;
+  readonly absenceBrushes = ABSENCE_BRUSHES;
   readonly brushIcons = BRUSH_ICONS;
   readonly statusColors = ACTIVITY_REPORT_STATUS_COLORS;
 
@@ -111,7 +112,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   days: ActivityReportDay[] = [];
   comment = '';
   savedReports: ActivityReport[] = [];
-  brush: DayBrush = 'ONSITE';
+  /** A day worked without saying where, unless a place is picked. */
+  brush: DayBrush = 'WORKED';
   dirty = false;
   isLoading = false;
   isBusy = false;
@@ -124,7 +126,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (!this.project?.id || previous?.id === this.project.id) {
       return;
     }
-    this.brush = this.project.workMode === 'REMOTE' ? 'REMOTE' : 'ONSITE';
+    this.brush = 'WORKED';
     const start = this.initialMonth();
     this.year = start.year;
     this.month = start.month;
@@ -135,6 +137,15 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  /** Whether the brush records a day worked, saying where or not. */
+  get workBrush(): boolean {
+    return WORK_BRUSHES.includes(this.brush);
+  }
+
+  get absenceBrush(): boolean {
+    return ABSENCE_BRUSHES.includes(this.brush);
   }
 
   get editable(): boolean {
@@ -235,8 +246,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (!this.report) {
       return;
     }
-    const type = this.project.workMode === 'REMOTE' ? 'REMOTE' : 'ONSITE';
-    this.days = fillBusinessDays(this.days, this.year, this.month, this.report.publicHolidays, type,
+    // Days worked, saying nothing of where: only a place picked says it.
+    this.days = fillBusinessDays(this.days, this.year, this.month, this.report.publicHolidays, 'WORKED',
       this.report.missionStart, this.report.missionEnd);
     this.dirty = true;
   }

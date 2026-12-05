@@ -2381,14 +2381,28 @@
       "REJECTED": "Refusé"
     },
     "brushLabel": "Choisissez ce que vous saisissez, puis touchez les jours :",
+    "brushHint": "Touchez à nouveau un jour pour en faire une demi-journée, une fois de plus pour l'effacer.",
     "brushes": {
+      "WORKED": "Sans préciser le lieu",
+      "ONSITE": "Sur site",
+      "REMOTE": "Télétravail",
+      "ABSENCE": "Journée entière",
+      "HALF_ABSENCE": "Demi-journée",
+      "CLEAR": "Effacer"
+    },
+    "kinds": {
+      "worked": "Ouvré",
+      "absence": "Absence"
+    },
+    "days": {
+      "WORKED": "Journée travaillée",
+      "HALF_WORKED": "Demi-journée travaillée",
       "ONSITE": "Journée sur site",
-      "REMOTE": "Journée en télétravail",
       "HALF_ONSITE": "Demi-journée sur site",
+      "REMOTE": "Journée en télétravail",
       "HALF_REMOTE": "Demi-journée en télétravail",
       "ABSENCE": "Absence",
-      "HALF_ABSENCE": "Demi-journée d'absence",
-      "CLEAR": "Effacer"
+      "HALF_ABSENCE": "Demi-journée d'absence"
     },
     "fill": "Remplir les jours ouvrés",
     "clearAll": "Tout effacer",

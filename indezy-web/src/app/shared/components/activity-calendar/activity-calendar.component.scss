@@ -1,6 +1,7 @@
 // Text colours of the theme, which read at 4.5:1 on the days' tints in either theme.
 :host {
   display: block;
+  --worked: var(--app-positive);
   --onsite: var(--app-link);
   --remote: var(--app-teal);
   --absence: var(--app-warning);
@@ -68,6 +69,11 @@ button.day {
   opacity: 0.55;
 }
 
+.day[data-type='WORKED'] {
+  border-color: var(--worked);
+  background: color-mix(in srgb, var(--worked) 14%, var(--app-surface));
+}
+
 .day[data-type='ONSITE'] {
   border-color: var(--onsite);
   background: color-mix(in srgb, var(--onsite) 14%, var(--app-surface));
@@ -104,6 +110,7 @@ button.day {
   }
 }
 
+.day[data-type='WORKED'] .day-state { color: var(--worked); }
 .day[data-type='ONSITE'] .day-state { color: var(--onsite); }
 .day[data-type='REMOTE'] .day-state { color: var(--remote); }
 .day[data-type='ABSENCE'] .day-state { color: var(--absence); }

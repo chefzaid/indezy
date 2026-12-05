@@ -1,7 +1,7 @@
 import { ActivityReportDay, PublicHoliday } from '../../../models/activity-report.models';
 import {
   applyBrush,
-  brushOf,
+  dayState,
   fillBusinessDays,
   isWeekend,
   isWithinMission,
@@ -49,18 +49,28 @@ describe('activity calendar util', () => {
     expect(isWithinMission('2026-11-04', undefined, '2026-11-03')).toBeFalse();
   });
 
-  it('records a brush on a day, replaces another entry, and removes it when applied again or cleared', () => {
+  it('records a brush on a day, replaces another kind, and clears it when cleared', () => {
     let days: ActivityReportDay[] = applyBrush([], '2026-11-03', 'ONSITE');
-    days = applyBrush(days, '2026-11-02', 'HALF_REMOTE');
+    days = applyBrush(days, '2026-11-02', 'WORKED');
     expect(days).toEqual([
-      { date: '2026-11-02', type: 'REMOTE', halfDay: true },
+      { date: '2026-11-02', type: 'WORKED', halfDay: false },
       { date: '2026-11-03', type: 'ONSITE', halfDay: false }
     ]);
     days = applyBrush(days, '2026-11-03', 'HALF_ABSENCE');
     expect(days[1]).toEqual({ date: '2026-11-03', type: 'ABSENCE', halfDay: true });
-    expect(applyBrush(days, '2026-11-03', 'HALF_ABSENCE').length).toBe(1);
     expect(applyBrush(days, '2026-11-02', 'CLEAR')).toEqual([{ date: '2026-11-03', type: 'ABSENCE', halfDay: true }]);
     expect(applyBrush(days, '2026-11-02', 'REMOTE')[0]).toEqual({ date: '2026-11-02', type: 'REMOTE', halfDay: false });
+  });
+
+  it('makes a day of the same kind a half day, then clears it', () => {
+    let days = applyBrush([], '2026-11-02', 'WORKED');
+    days = applyBrush(days, '2026-11-02', 'WORKED');
+    expect(days).toEqual([{ date: '2026-11-02', type: 'WORKED', halfDay: true }]);
+    expect(applyBrush(days, '2026-11-02', 'WORKED')).toEqual([]);
+    // A full day of absence tapped with the half-day brush becomes half a day, as with the full-day one.
+    expect(applyBrush(applyBrush([], '2026-11-02', 'ABSENCE'), '2026-11-02', 'HALF_ABSENCE'))
+      .toEqual([{ date: '2026-11-02', type: 'ABSENCE', halfDay: true }]);
+    expect(applyBrush(applyBrush([], '2026-11-02', 'HALF_ABSENCE'), '2026-11-02', 'ABSENCE')).toEqual([]);
   });
 
   it('fills the empty business days within the mission, skipping weekends, holidays and recorded days', () => {
@@ -73,7 +83,7 @@ describe('activity calendar util', () => {
     ]);
     expect(filled[1]).toEqual(recorded[0]);
     expect(filled[0]).toEqual({ date: '2026-11-02', type: 'REMOTE', halfDay: false });
-    expect(fillBusinessDays([], 2026, 11, novemberHolidays, 'ONSITE').length).toBe(20);
+    expect(fillBusinessDays([], 2026, 11, novemberHolidays, 'WORKED').length).toBe(20);
   });
 
   it('adds up worked, on-site, remote and absent days with half days', () => {
@@ -81,13 +91,16 @@ describe('activity calendar util', () => {
       { date: '2026-11-02', type: 'ONSITE', halfDay: false },
       { date: '2026-11-03', type: 'REMOTE', halfDay: true },
       { date: '2026-11-04', type: 'ABSENCE', halfDay: true },
-      { date: '2026-11-05', type: 'ONSITE', halfDay: true }
-    ])).toEqual({ worked: 2, onsite: 1.5, remote: 0.5, absence: 0.5 });
+      { date: '2026-11-05', type: 'ONSITE', halfDay: true },
+      // Worked without saying where: in the days worked, in neither place.
+      { date: '2026-11-06', type: 'WORKED', halfDay: false }
+    ])).toEqual({ worked: 3, onsite: 1.5, remote: 0.5, absence: 0.5 });
     expect(totals([])).toEqual({ worked: 0, onsite: 0, remote: 0, absence: 0 });
   });
 
-  it('names the brush of a recorded day', () => {
-    expect(brushOf({ date: '2026-11-02', type: 'REMOTE', halfDay: true })).toBe('HALF_REMOTE');
-    expect(brushOf({ date: '2026-11-02', type: 'ABSENCE', halfDay: false })).toBe('ABSENCE');
+  it('names what a recorded day reads', () => {
+    expect(dayState({ date: '2026-11-02', type: 'REMOTE', halfDay: true })).toBe('HALF_REMOTE');
+    expect(dayState({ date: '2026-11-02', type: 'WORKED', halfDay: true })).toBe('HALF_WORKED');
+    expect(dayState({ date: '2026-11-02', type: 'ABSENCE', halfDay: false })).toBe('ABSENCE');
   });
 });

@@ -2,7 +2,8 @@
 
 export type ActivityReportStatus = 'DRAFT' | 'SUBMITTED' | 'VALIDATED' | 'REJECTED';
 
-export type ActivityDayType = 'ONSITE' | 'REMOTE' | 'ABSENCE';
+/** A day worked without saying where (the default), on site, remote, or an absence. */
+export type ActivityDayType = 'WORKED' | 'ONSITE' | 'REMOTE' | 'ABSENCE';
 
 export type ActivityReportLayout = 'DAILY_TABLE' | 'CALENDAR_GRID';
 

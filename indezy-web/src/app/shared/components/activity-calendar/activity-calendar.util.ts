@@ -1,15 +1,24 @@
 import { ActivityReportDay, ActivityDayType, PublicHoliday } from '../../../models/activity-report.models';
 
-/** What tapping a day records: a full or half day on site, remote or absent, or nothing. */
-export type DayBrush = 'ONSITE' | 'REMOTE' | 'HALF_ONSITE' | 'HALF_REMOTE' | 'ABSENCE' | 'HALF_ABSENCE' | 'CLEAR';
+/**
+ * What tapping a day records: a day worked (saying where or not), a full or half day of absence, or nothing. Tapping
+ * a day of the same kind again makes it a half day, once more clears it.
+ */
+export type DayBrush = 'WORKED' | 'ONSITE' | 'REMOTE' | 'ABSENCE' | 'HALF_ABSENCE' | 'CLEAR';
 
-export const DAY_BRUSHES: DayBrush[] = ['ONSITE', 'REMOTE', 'HALF_ONSITE', 'HALF_REMOTE', 'ABSENCE', 'HALF_ABSENCE', 'CLEAR'];
+/** The brushes of a day worked: without saying where (the default), on site, remote. */
+export const WORK_BRUSHES: DayBrush[] = ['WORKED', 'ONSITE', 'REMOTE'];
+
+/** The brushes of an absence: a full day, a half day. */
+export const ABSENCE_BRUSHES: DayBrush[] = ['ABSENCE', 'HALF_ABSENCE'];
+
+/** What a recorded day reads: its kind, and whether it covers half the day. */
+export type DayState = 'WORKED' | 'HALF_WORKED' | 'ONSITE' | 'HALF_ONSITE' | 'REMOTE' | 'HALF_REMOTE' | 'ABSENCE' | 'HALF_ABSENCE';
 
 const BRUSH_ENTRIES: Record<Exclude<DayBrush, 'CLEAR'>, { type: ActivityDayType; halfDay: boolean }> = {
+  WORKED: { type: 'WORKED', halfDay: false },
   ONSITE: { type: 'ONSITE', halfDay: false },
   REMOTE: { type: 'REMOTE', halfDay: false },
-  HALF_ONSITE: { type: 'ONSITE', halfDay: true },
-  HALF_REMOTE: { type: 'REMOTE', halfDay: true },
   ABSENCE: { type: 'ABSENCE', halfDay: false },
   HALF_ABSENCE: { type: 'ABSENCE', halfDay: true }
 };
@@ -48,7 +57,10 @@ export function isWithinMission(date: string, missionStart?: string, missionEnd?
   return (!missionStart || date >= missionStart) && (!missionEnd || date <= missionEnd);
 }
 
-/** Records the brush on the date; the same brush again, or the clear brush, removes the entry. */
+/**
+ * Records the brush on the date: a day of another kind (or none) takes the brush's; a full day of the same kind becomes
+ * a half day, and a half day of it is cleared, as the clear brush clears any.
+ */
 export function applyBrush(days: ActivityReportDay[], date: string, brush: DayBrush): ActivityReportDay[] {
   const others = days.filter(day => day.date !== date);
   if (brush === 'CLEAR') {
@@ -56,15 +68,15 @@ export function applyBrush(days: ActivityReportDay[], date: string, brush: DayBr
   }
   const entry = BRUSH_ENTRIES[brush];
   const existing = days.find(day => day.date === date);
-  if (existing && existing.type === entry.type && existing.halfDay === entry.halfDay) {
-    return others;
+  if (existing?.type === entry.type) {
+    return existing.halfDay ? others : sortByDate([...others, { date, type: entry.type, halfDay: true }]);
   }
   return sortByDate([...others, { date, ...entry }]);
 }
 
 /** Records every empty business day of the month within the mission with a full day of the given type. */
 export function fillBusinessDays(days: ActivityReportDay[], year: number, month: number, holidays: PublicHoliday[],
-                                 type: 'ONSITE' | 'REMOTE', missionStart?: string, missionEnd?: string): ActivityReportDay[] {
+                                 type: Exclude<ActivityDayType, 'ABSENCE'>, missionStart?: string, missionEnd?: string): ActivityReportDay[] {
   const recorded = new Set(days.map(day => day.date));
   const holidayDates = new Set(holidays.map(holiday => holiday.date));
   const added = monthDates(year, month)
@@ -86,10 +98,10 @@ export function totals(days: ActivityReportDay[]): ActivityTotals {
   };
 }
 
-/** The brush matching a recorded day, to describe it. */
-export function brushOf(day: ActivityReportDay): Exclude<DayBrush, 'CLEAR'> {
+/** What a recorded day reads, to describe it. */
+export function dayState(day: ActivityReportDay): DayState {
   const prefix = day.halfDay ? 'HALF_' : '';
-  return `${prefix}${day.type}` as Exclude<DayBrush, 'CLEAR'>;
+  return `${prefix}${day.type}` as DayState;
 }
 
 function sortByDate(days: ActivityReportDay[]): ActivityReportDay[] {

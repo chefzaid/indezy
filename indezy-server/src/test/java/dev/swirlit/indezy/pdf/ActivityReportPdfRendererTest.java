@@ -85,6 +85,21 @@ class ActivityReportPdfRendererTest {
     }
 
     @Test
+    void daysWorkedWithoutSayingWhere_ShouldCountAsWorkedWithoutAPlace() throws IOException {
+        List<ActivityDay> days = List.of(new ActivityDay(NOVEMBER.atDay(2), ActivityDayType.WORKED, false),
+            new ActivityDay(NOVEMBER.atDay(3), ActivityDayType.WORKED, true),
+            new ActivityDay(NOVEMBER.atDay(4), ActivityDayType.ONSITE, false));
+        ActivityReportDocument some = new ActivityReportDocument(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null);
+        ActivityReportDocument none = new ActivityReportDocument(template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days.subList(0, 2), null, ActivityReportStatus.DRAFT, null, null, null);
+
+        // The split tells only the days that say where; a month that says it of none has none, and no place in its grid.
+        assertThat(render(some).text()).contains("Jours travaillés : 2,5", "dont 1 sur site et 0 en télétravail");
+        assertThat(render(none).text()).contains("Jours travaillés : 1,5").doesNotContain("dont", "Sur site", "Télétravail");
+    }
+
+    @Test
     void submittedReport_ShouldWaitForASignatureWithoutDecision() throws IOException {
         ActivityReportDocument document = new ActivityReportDocument(template(ActivityReportLayout.DAILY_TABLE, true,
             DocumentLanguage.EN), "Zoé", "Acme", null, "Developer", NOVEMBER, List.of(), null,

@@ -131,8 +131,8 @@ describe('ActivityReportCardComponent', () => {
 
     component.fill();
     expect(component.days.length).toBe(20);
-    expect(component.days.every(day => day.type === 'ONSITE')).toBeTrue();
-    component.brush = 'HALF_REMOTE';
+    expect(component.days.every(day => day.type === 'WORKED')).toBeTrue();
+    // A worked day tapped again is half a day.
     component.onDayToggled('2026-11-13');
     component.brush = 'ABSENCE';
     component.onDayToggled('2026-11-20');
@@ -144,20 +144,51 @@ describe('ActivityReportCardComponent', () => {
     expect(component.days).toEqual([]);
   });
 
-  it('fills remote days for a remote mission', () => {
+  it('fills days worked without saying where, even for a remote mission', () => {
     jasmine.clock().mockDate(new Date(2026, 10, 15));
     const fixture = create({ ...mission, workMode: 'REMOTE' } as ProjectDto);
 
-    expect(fixture.componentInstance.brush).toBe('REMOTE');
+    expect(fixture.componentInstance.brush).toBe('WORKED');
     fixture.componentInstance.fill();
-    expect(fixture.componentInstance.days[0].type).toBe('REMOTE');
+    expect(fixture.componentInstance.days[0].type).toBe('WORKED');
+  });
+
+  it('picks the place of a worked day and the length of an absence from their menus', async () => {
+    jasmine.clock().mockDate(new Date(2026, 10, 15));
+    const fixture = create();
+    const button = (selector: string): HTMLButtonElement => fixture.nativeElement.querySelector(selector);
+    const menuItem = (brush: string): HTMLButtonElement => document.querySelector(`.mat-mdc-menu-panel [data-brush="${brush}"]`)!;
+
+    button('[data-brush-kind="worked"]').click();
+    fixture.detectChanges();
+    expect(menuItem('WORKED').getAttribute('aria-checked')).toBe('true');
+    menuItem('ONSITE').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.brush).toBe('ONSITE');
+    expect(button('[data-brush-kind="worked"]').textContent).toContain('Ouvré · Sur site');
+    expect(button('[data-brush-kind="worked"]').classList).toContain('chosen');
+
+    button('[data-brush-kind="absence"]').click();
+    fixture.detectChanges();
+    menuItem('HALF_ABSENCE').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.brush).toBe('HALF_ABSENCE');
+    expect(button('[data-brush-kind="absence"]').textContent).toContain('Absence · Demi-journée');
+    expect(button('[data-brush-kind="worked"]').classList).not.toContain('chosen');
+
+    button('[data-brush="CLEAR"]').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.brush).toBe('CLEAR');
+    expect(button('[data-brush="CLEAR"]').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('saves the days and the trimmed comment', () => {
     jasmine.clock().mockDate(new Date(2026, 10, 15));
     const fixture = create();
     const component = fixture.componentInstance;
-    const day = { date: '2026-11-02', type: 'ONSITE' as const, halfDay: false };
+    const day = { date: '2026-11-02', type: 'WORKED' as const, halfDay: false };
     service.save.and.returnValue(of(report({ id: 7, days: [day], comment: 'Formation', workedDays: 1 })));
     component.onDayToggled('2026-11-02');
     component.comment = '  Formation  ';

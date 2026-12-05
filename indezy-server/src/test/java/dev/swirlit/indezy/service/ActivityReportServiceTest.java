@@ -71,6 +71,21 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
     }
 
     @Test
+    void saveReport_DaysWorkedWithoutSayingWhere_ShouldCountAsWorkedInNeitherPlace() {
+        when(reportRepository.findByProjectIdAndReportYearAndReportMonth(PROJECT_ID, 2026, 11)).thenReturn(Optional.empty());
+
+        ActivityReportDto saved = service.saveReport(PROJECT_ID, NOVEMBER, request(null,
+            day(2, ActivityDayType.WORKED, false), day(3, ActivityDayType.WORKED, true), day(4, ActivityDayType.REMOTE, false)));
+
+        assertThat(saved.getDays()).extracting(ActivityDayDto::getType)
+            .containsExactly(ActivityDayType.WORKED, ActivityDayType.WORKED, ActivityDayType.REMOTE);
+        assertThat(saved.getWorkedDays()).isEqualTo(2.5);
+        assertThat(saved.getOnsiteDays()).isZero();
+        assertThat(saved.getRemoteDays()).isEqualTo(1);
+        assertThat(saved.getAmount()).isEqualTo(1500);
+    }
+
+    @Test
     void saveReport_ShouldCreateTheReportWithSortedDaysTotalsAndAmount() {
         when(reportRepository.findByProjectIdAndReportYearAndReportMonth(PROJECT_ID, 2026, 11)).thenReturn(Optional.empty());
 
