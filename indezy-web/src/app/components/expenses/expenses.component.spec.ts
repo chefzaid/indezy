@@ -81,7 +81,7 @@ describe('ExpensesComponent', () => {
     expenses.list.and.returnValue(of([]));
     component.changeYear(-1);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.empty')?.textContent).toContain(`No expense in ${year - 2}.`);
+    expect(fixture.nativeElement.querySelector('.empty')?.textContent).toContain(`No expense report in ${year - 2}.`);
     const shown = fixture.nativeElement.querySelector('[data-expense-year-value]') as HTMLElement;
     expect(shown.textContent?.trim()).toBe(`${year - 2}`);
     expect(shown.getAttribute('aria-live')).toBe('polite');

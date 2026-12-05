@@ -94,7 +94,7 @@
     "quotes": "Quotes",
     "network": "Network",
     "help": "Help",
-    "expenses": "Expenses"
+    "expenses": "Expense reports"
   },
   "archive": {
     "title": "Archive",
@@ -5475,11 +5475,11 @@
     "privacy": "Privacy policy"
   },
   "expenses": {
-    "title": "Expenses",
+    "title": "Expense reports",
     "subtitle": "Your business expenses, and what they change in your net income under your status",
-    "new": "Add an expense",
-    "newTitle": "New expense",
-    "editTitle": "Change the expense",
+    "new": "Add an expense report",
+    "newTitle": "New expense report",
+    "editTitle": "Change the expense report",
     "spentOn": "Date",
     "category": "Category",
     "label": "What for",
@@ -5505,15 +5505,15 @@
     },
     "byMonth": "By month",
     "byCategory": "By category",
-    "none": "No expense in {{year}}.",
+    "none": "No expense report in {{year}}.",
     "includingVat": "of which VAT {{vat}} €",
     "actions": "Actions for {{name}}",
-    "created": "Expense added",
-    "saved": "Expense saved",
-    "deleted": "Expense deleted",
-    "deleteConfirm": "Delete this expense?",
-    "loadError": "The expenses could not be loaded",
-    "saveError": "The expense could not be saved",
+    "created": "Expense report added",
+    "saved": "Expense report saved",
+    "deleted": "Expense report deleted",
+    "deleteConfirm": "Delete this expense report?",
+    "loadError": "The expense reports could not be loaded",
+    "saveError": "The expense report could not be saved",
     "categories": {
       "TRAVEL": "Travel",
       "MEALS": "Meals",

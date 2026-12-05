@@ -32,6 +32,7 @@ import dev.swirlit.indezy.util.FrenchPublicHolidays;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.extern.slf4j.Slf4j;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -448,8 +449,19 @@ public class ActivityReportService {
         ActivityReportDocument document = new ActivityReportDocument(templateOf(project), fullName(project.getFreelance()),
             project.getClient().getCompanyName(), project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null,
             project.getRole(), report.getPeriod(), report.getDays(), report.getComment(), report.getStatus(),
-            report.getValidatorName(), report.getDecidedAt(), report.getDecisionComment());
+            report.getValidatorName(), report.getDecidedAt(), report.getDecisionComment(),
+            company(project.getFreelance(), templateOf(project).language()));
         return new PdfFile(fileName(project, report.getPeriod()), pdfRenderer.render(document));
+    }
+
+    /** The freelancer's company as the invoices print it, from the same company settings, and their email and phone. */
+    static ActivityReportDocument.Company company(Freelance freelance, DocumentLanguage language) {
+        String contact = Stream.of(freelance.getEmail(), freelance.getPhone())
+            .filter(part -> part != null && !part.isBlank())
+            .map(String::strip)
+            .collect(Collectors.joining(" · "));
+        return ActivityReportDocument.Company.of(InvoiceService.seller(BillingIdentityService.toDto(freelance)),
+            contact.isEmpty() ? null : contact, language);
     }
 
     /** The template of the mission's ESN when it has one, otherwise of its final client. */

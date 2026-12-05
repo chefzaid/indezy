@@ -1,11 +1,14 @@
 package dev.swirlit.indezy.pdf;
 
+import dev.swirlit.indezy.model.DocumentLogo;
 import dev.swirlit.indezy.model.enums.ActivityReportLayout;
+import dev.swirlit.indezy.repository.DocumentLogoRepository;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -24,6 +27,13 @@ public final class ActivityReportPdfRenderer {
 
     private final byte[] regularFont = PdfFonts.read(PdfFonts.REGULAR);
     private final byte[] boldFont = PdfFonts.read(PdfFonts.BOLD);
+    private DocumentLogoRepository logos;
+
+    /** Where the company logos are read, as for the invoices; without it, as in tests, reports print none. */
+    @Autowired(required = false)
+    public void setLogos(DocumentLogoRepository logos) {
+        this.logos = logos;
+    }
 
     public byte[] render(ActivityReportDocument report) {
         boolean grid = report.template().layout() == ActivityReportLayout.CALENDAR_GRID;
@@ -32,7 +42,8 @@ public final class ActivityReportPdfRenderer {
             PDFont bold = PDType0Font.load(document, new ByteArrayInputStream(boldFont));
             ActivityReportPage page;
             try (PdfPageWriter writer = new PdfPageWriter(document, grid ? LANDSCAPE : PDRectangle.A4, regular, bold)) {
-                page = new ActivityReportPage(writer, report);
+                page = new ActivityReportPage(writer, report, logoOf(report.company()));
+                writer.zones(page.zones());
                 page.write();
             }
             PDDocumentInformation information = document.getDocumentInformation();
@@ -46,5 +57,10 @@ public final class ActivityReportPdfRenderer {
         } catch (IOException e) {
             throw new UncheckedIOException("Could not render the activity report", e);
         }
+    }
+
+    private byte[] logoOf(ActivityReportDocument.Company company) {
+        return logos == null || company == null || company.logoId() == null ? null :
+            logos.findById(company.logoId()).map(DocumentLogo::getContent).orElse(null);
     }
 }

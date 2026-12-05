@@ -112,6 +112,11 @@ abstract class BillingPage {
 
     /** The seller's name as printed, "EI" after it for an individual business. */
     String sellerName() {
+        return sellerName(seller, language);
+    }
+
+    /** A seller's name as invoices, quotes and activity reports print it, "EI" after it for an individual business. */
+    static String sellerName(InvoiceSeller seller, DocumentLanguage language) {
         return seller.getName() + (seller.getLegalForm() != null && seller.getLegalForm().isIndividual() ? InvoiceLabel.INDIVIDUAL.in(language) : "");
     }
 
@@ -236,14 +241,33 @@ abstract class BillingPage {
 
     /** The seller's lines under its name: the header line, address, legal form and capital, SIRET and VAT number. */
     List<String> sellerLines() {
+        return sellerLines(seller, language);
+    }
+
+    /** A seller's lines under its name, as invoices and quotes print them: where it is, then its legal mentions. */
+    static List<String> sellerLines(InvoiceSeller seller, DocumentLanguage language) {
+        List<String> lines = new ArrayList<>(sellerAddressLines(seller));
+        lines.addAll(sellerLegalLines(seller, language));
+        return lines;
+    }
+
+    /** A seller's header line and address. */
+    static List<String> sellerAddressLines(InvoiceSeller seller) {
         List<String> lines = new ArrayList<>();
         if (seller.getHeader() != null && !seller.getHeader().isBlank()) {
             lines.add(seller.getHeader().strip());
         }
         lines.addAll(splitLines(seller.getAddress()));
+        return lines;
+    }
+
+    /** A seller's legal mentions: legal form and capital with the registration for a company, SIRET and VAT number. */
+    static List<String> sellerLegalLines(InvoiceSeller seller, DocumentLanguage language) {
+        List<String> lines = new ArrayList<>();
         if (seller.getLegalForm() != null && seller.getLegalForm().isCompany()) {
             lines.add(seller.getShareCapital() == null ? seller.getLegalForm().name() :
-                InvoiceLabel.CAPITAL.format(language, seller.getLegalForm().name(), euros(BigDecimal.valueOf(seller.getShareCapital()))));
+                InvoiceLabel.CAPITAL.format(language, seller.getLegalForm().name(), amount(BigDecimal.valueOf(seller.getShareCapital()),
+                    "EUR", language.locale())));
             if (seller.getRegistration() != null) {
                 lines.add(seller.getRegistration());
             }
@@ -556,6 +580,10 @@ abstract class BillingPage {
     }
 
     private String amount(BigDecimal amount, String currency) {
+        return amount(amount, currency, locale);
+    }
+
+    private static String amount(BigDecimal amount, String currency, Locale locale) {
         NumberFormat format = NumberFormat.getCurrencyInstance(locale);
         format.setCurrency(Currency.getInstance(currency));
         return plainSpaces(format.format(amount));
