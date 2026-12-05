@@ -230,7 +230,8 @@ final class ActivityReportPage {
         writer.moveDown(ROW + 6);
         String worked = ActivityReportLabel.WORKED_TOTAL.format(language, number(report.workedDays()));
         writer.text(writer.left(), writer.cursor(), worked, true, 10);
-        if (template.showsLocation() && report.workedDays() > 0) {
+        // The split of the days that say where they were worked; a month that says it of none has none.
+        if (template.showsLocation() && report.daysOf(ActivityDayType.ONSITE) + report.daysOf(ActivityDayType.REMOTE) > 0) {
             writer.text(writer.left() + writer.textWidth(worked, true, 10) + 6, writer.cursor(),
                 ActivityReportLabel.WORKED_SPLIT.format(language, number(report.daysOf(ActivityDayType.ONSITE)),
                     number(report.daysOf(ActivityDayType.REMOTE))), false, 10);
@@ -324,13 +325,21 @@ final class ActivityReportPage {
         return FrenchPublicHolidays.isWeekend(date) || holidays.containsKey(date);
     }
 
+    /** Where the day was worked, or nothing for a day that does not say. */
     private String locationLabel(ActivityDayType type) {
-        return (type == ActivityDayType.ONSITE ? ActivityReportLabel.ONSITE : ActivityReportLabel.REMOTE).in(language);
+        return switch (type) {
+            case ONSITE -> ActivityReportLabel.ONSITE.in(language);
+            case REMOTE -> ActivityReportLabel.REMOTE.in(language);
+            default -> "";
+        };
     }
 
     private String locationCode(ActivityDayType type) {
-        return (type == ActivityDayType.ONSITE ? ActivityReportLabel.GRID_ONSITE_CODE : ActivityReportLabel.GRID_REMOTE_CODE)
-            .in(language);
+        return switch (type) {
+            case ONSITE -> ActivityReportLabel.GRID_ONSITE_CODE.in(language);
+            case REMOTE -> ActivityReportLabel.GRID_REMOTE_CODE.in(language);
+            default -> "";
+        };
     }
 
     private String weekday(LocalDate date, TextStyle style) {

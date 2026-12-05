@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Des jours ouvrés, le lieu seulement quand vous le voulez
+
+Les jours d'un CRA sont désormais **Ouvrés** par défaut, sans préciser le lieu : **Remplir les jours ouvrés** en remplit le mois, et **Sur site** ou **Télétravail**, dans le menu **Ouvré**, note le lieu quand il compte. **Absence** a son propre menu, journée entière ou demi-journée, et un jour touché à nouveau devient une demi-journée. Voir [Les CRA](/help/activity-reports).
+
 ### Votre CV avec l'e-mail d'une opportunité
 
 **Écrire un e-mail** sur une opportunité propose désormais **Joindre mon CV (PDF)** à l'envoi depuis Indezy : la version du CV gardée avec l'opportunité part, la plus récente d'abord, ou le profil de CV le plus proche ; les échanges du contact et le journal de l'opportunité indiquent ensuite quel CV chaque e-mail portait. Voir [Clients, ESN et contacts](/help/clients-contacts).

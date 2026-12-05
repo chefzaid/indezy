@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Days worked, saying where only when you want
+
+An activity report's days now read **Worked** by default, without saying where: **Fill business days** fills the month with them, and **On site** or **Remote**, in the **Worked** menu, records the place when it matters. **Absence** has its own menu, full or half day, and a day tapped again becomes a half day. See [Activity reports](/help/activity-reports).
+
 ### Your CV with an opportunity's email
 
 **Write an email** on an opportunity now offers **Attach my CV (PDF)** when sending from Indezy: the CV version kept with the opportunity goes, the latest first, or the CV profile closest to it; the contact's exchanges and the opportunity's journal then say which CV each email carried. See [Clients, ESNs and contacts](/help/clients-contacts).

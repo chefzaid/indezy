@@ -2381,14 +2381,28 @@
       "REJECTED": "Rejected"
     },
     "brushLabel": "Choose what you record, then tap the days:",
+    "brushHint": "Tap a day again to make it a half day, once more to clear it.",
     "brushes": {
-      "ONSITE": "Full day on site",
-      "REMOTE": "Full day remote",
-      "HALF_ONSITE": "Half day on site",
-      "HALF_REMOTE": "Half day remote",
-      "ABSENCE": "Absence",
-      "HALF_ABSENCE": "Half day absence",
+      "WORKED": "Without saying where",
+      "ONSITE": "On site",
+      "REMOTE": "Remote",
+      "ABSENCE": "Full day",
+      "HALF_ABSENCE": "Half day",
       "CLEAR": "Clear"
+    },
+    "kinds": {
+      "worked": "Worked",
+      "absence": "Absence"
+    },
+    "days": {
+      "WORKED": "Day worked",
+      "HALF_WORKED": "Half day worked",
+      "ONSITE": "Day on site",
+      "HALF_ONSITE": "Half day on site",
+      "REMOTE": "Remote day",
+      "HALF_REMOTE": "Remote half day",
+      "ABSENCE": "Absence",
+      "HALF_ABSENCE": "Half day of absence"
     },
     "fill": "Fill business days",
     "clearAll": "Clear all",

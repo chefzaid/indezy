@@ -88,9 +88,26 @@ mat-card-content {
   gap: 4px;
 }
 
-.brush-label {
+.brush-label,
+.brush-hint {
   font-size: 0.85rem;
   color: var(--app-text-muted);
+}
+
+.brush-hint {
+  margin: 0;
+}
+
+.brush-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// The brush in use reads filled.
+.brush.chosen {
+  background: var(--app-selected-bg);
+  border-color: currentColor;
 }
 
 .totals {

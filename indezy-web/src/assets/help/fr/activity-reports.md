@@ -9,9 +9,9 @@ Passez d'un mois à l'autre avec **Mois précédent** et **Mois suivant**. **Moi
 
 ## Remplir le mois
 
-1. Choisissez ce que vous saisissez : **Journée sur site**, **Journée en télétravail**, **Demi-journée sur site**, **Demi-journée en télétravail**, **Absence**, **Demi-journée d'absence** ou **Effacer**.
-2. Touchez les jours concernés dans le calendrier.
-3. Ou cliquez sur **Remplir les jours ouvrés** pour remplir d'un coup les jours ouvrés vides selon le mode de travail de la mission. **Tout effacer** repart de zéro.
+1. Choisissez ce que vous saisissez : **Ouvré** (par défaut, sans préciser le lieu), ou dans son menu **Sur site** ou **Télétravail** ; **Absence**, avec **Journée entière** ou **Demi-journée** dans son menu ; ou **Effacer**.
+2. Touchez les jours concernés dans le calendrier. Touchez à nouveau un jour pour en faire une demi-journée du même type, une fois de plus pour l'effacer.
+3. Ou cliquez sur **Remplir les jours ouvrés** pour remplir d'un coup les jours ouvrés vides de jours travaillés, sans préciser le lieu. **Tout effacer** repart de zéro.
 4. Ajoutez au besoin un **Commentaire pour le valideur**, par exemple un pont posé en accord avec le manager.
 5. Cliquez sur **Enregistrer**.
 

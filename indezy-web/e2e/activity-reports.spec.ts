@@ -23,13 +23,13 @@ function report(status: string, days: Day[], extra: Record<string, unknown> = {}
 
 const texts = {
   en: {
-    fill: 'Fill business days', halfRemote: 'Half day remote', submit: 'Send for approval', worked: 'Days worked',
+    fill: 'Fill business days', remote: 'Remote', submit: 'Send for approval', worked: 'Days worked',
     awaiting: 'Awaiting approval', copy: 'Copy link', thirteenth: /November 13, 2026/, page: 'Activity report approval',
     name: 'Your full name', comment: 'Comment (required to reject)', reject: 'Reject', reasonRequired: 'Give the reason for the rejection',
     approve: 'Approve the report', approved: 'Activity report approved', invalid: 'Invalid or expired link'
   },
   fr: {
-    fill: 'Remplir les jours ouvrés', halfRemote: 'Demi-journée en télétravail', submit: 'Envoyer pour validation',
+    fill: 'Remplir les jours ouvrés', remote: 'Télétravail', submit: 'Envoyer pour validation',
     worked: 'Jours travaillés', awaiting: 'En attente de validation', copy: 'Copier le lien', thirteenth: /13 novembre 2026/,
     page: 'Validation du compte rendu d\'activité', name: 'Votre nom et prénom', comment: 'Commentaire (obligatoire en cas de refus)',
     reject: 'Refuser', reasonRequired: 'Indiquez le motif du refus', approve: 'Valider le compte rendu',
@@ -81,7 +81,11 @@ for (const language of ['en', 'fr'] as const) {
     const card = page.locator('app-activity-report-card');
     await expect(card.getByRole('heading', { name: language === 'en' ? 'November 2026' : 'Novembre 2026' })).toBeVisible();
     await card.getByRole('button', { name: t.fill }).click();
-    await card.getByRole('option', { name: t.halfRemote }).click();
+    // The filled days say nothing of where; the 13th is picked remote, then tapped again to make it half a day.
+    expect(mission.saved()).toHaveLength(0);
+    await card.locator('[data-brush-kind="worked"]').click();
+    await page.getByRole('menuitemradio', { name: t.remote }).click();
+    await card.getByRole('button', { name: t.thirteenth }).click();
     await card.getByRole('button', { name: t.thirteenth }).click();
     await expect(card.locator('[data-total="worked"]')).toHaveText(language === 'en' ? '19.5' : '19,5');
     await card.screenshot({ path: test.info().outputPath(`activity-report-${language}.png`) });
@@ -91,6 +95,7 @@ for (const language of ['en', 'fr'] as const) {
     expect(mission.saved()).toHaveLength(20);
     expect(mission.saved().find(day => day.date === '2026-11-13')).toEqual({ date: '2026-11-13', type: 'REMOTE', halfDay: true });
     expect(mission.saved().some(day => day.date === '2026-11-11')).toBe(false);
+    expect(mission.saved().find(day => day.date === '2026-11-12')).toEqual({ date: '2026-11-12', type: 'WORKED', halfDay: false });
     await card.getByRole('button', { name: t.copy }).click();
     const link = await page.evaluate(() => navigator.clipboard.readText());
     expect(link).toBe('http://127.0.0.1:4200/activity-report#e2e-link-token');

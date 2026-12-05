@@ -68,17 +68,46 @@
       }
 
       @if (editable) {
-        <div class="brushes">
+        <div class="brushes" role="group" aria-labelledby="activity-brush-label">
           <span class="brush-label" id="activity-brush-label">{{ 'activityReports.brushLabel' | translate }}</span>
-          <mat-chip-listbox [value]="brush" (change)="brush = $event.value ?? brush" [hideSingleSelectionIndicator]="true"
-            aria-labelledby="activity-brush-label">
-            @for (option of brushes; track option) {
-              <mat-chip-option [value]="option" [attr.data-brush]="option">
-                <mat-icon matChipAvatar>{{ brushIcons[option] }}</mat-icon>
+          <div class="brush-buttons">
+            <button mat-stroked-button type="button" class="brush" [class.chosen]="workBrush" [matMenuTriggerFor]="workMenu"
+              data-brush-kind="worked">
+              <mat-icon>{{ brushIcons[workBrush ? brush : 'WORKED'] }}</mat-icon>
+              {{ 'activityReports.kinds.worked' | translate }}@if (brush === 'ONSITE' || brush === 'REMOTE') { · {{ 'activityReports.brushes.' + brush | translate }}}
+              <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+            </button>
+            <button mat-stroked-button type="button" class="brush" [class.chosen]="absenceBrush" [matMenuTriggerFor]="absenceMenu"
+              data-brush-kind="absence">
+              <mat-icon>{{ brushIcons.ABSENCE }}</mat-icon>
+              {{ 'activityReports.kinds.absence' | translate }}@if (brush === 'HALF_ABSENCE') { · {{ 'activityReports.brushes.HALF_ABSENCE' | translate }}}
+              <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+            </button>
+            <button mat-stroked-button type="button" class="brush" [class.chosen]="brush === 'CLEAR'" [attr.aria-pressed]="brush === 'CLEAR'"
+              (click)="brush = 'CLEAR'" data-brush="CLEAR">
+              <mat-icon>{{ brushIcons.CLEAR }}</mat-icon>
+              {{ 'activityReports.brushes.CLEAR' | translate }}
+            </button>
+          </div>
+          <mat-menu #workMenu="matMenu">
+            @for (option of workBrushes; track option) {
+              <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="brush === option" (click)="brush = option"
+                [attr.data-brush]="option">
+                <mat-icon>{{ brush === option ? 'check' : brushIcons[option] }}</mat-icon>
                 {{ 'activityReports.brushes.' + option | translate }}
-              </mat-chip-option>
+              </button>
             }
-          </mat-chip-listbox>
+          </mat-menu>
+          <mat-menu #absenceMenu="matMenu">
+            @for (option of absenceBrushes; track option) {
+              <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="brush === option" (click)="brush = option"
+                [attr.data-brush]="option">
+                <mat-icon>{{ brush === option ? 'check' : brushIcons[option] }}</mat-icon>
+                {{ 'activityReports.brushes.' + option | translate }}
+              </button>
+            }
+          </mat-menu>
+          <p class="brush-hint">{{ 'activityReports.brushHint' | translate }}</p>
         </div>
       }
 
