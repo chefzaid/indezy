@@ -61,7 +61,7 @@ for (const language of ['en', 'fr'] as const) {
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
     await page.goto('/expenses');
-    const expense = page.locator('mat-dialog-container').filter({ has: page.locator('[data-expense-label]') });
+    const expense = page.locator('mat-dialog-container').filter({ has: page.locator('[data-expense-amount]') });
 
     // Untouched, Escape closes it at once.
     await page.locator('[data-new-expense]').click();
@@ -72,12 +72,12 @@ for (const language of ['en', 'fr'] as const) {
     // Typed in, a click beside it asks first; staying keeps what was typed.
     await page.locator('[data-new-expense]').click();
     await settleDialog(page);
-    await page.locator('[data-expense-label]').fill('Train Paris-Lyon');
+    await page.locator('[data-expense-notes]').fill('Train Paris-Lyon');
     await page.locator('.cdk-overlay-backdrop').first().click({ position: { x: 5, y: 5 } });
     const question = page.getByRole('dialog').filter({ hasText: en ? 'Leave without saving?' : 'Quitter sans enregistrer ?' });
     await expect(question).toBeVisible();
     await question.getByRole('button', { name: en ? 'Stay on the page' : 'Rester sur la page' }).click();
-    await expect(page.locator('[data-expense-label]')).toHaveValue('Train Paris-Lyon');
+    await expect(page.locator('[data-expense-notes]')).toHaveValue('Train Paris-Lyon');
 
     await expect(question).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -91,10 +91,10 @@ for (const language of ['en', 'fr'] as const) {
       ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback());
     await page.locator('[data-new-expense]').click();
     await settleDialog(page);
-    await page.locator('[data-expense-label]').fill('Train Paris-Lyon');
+    await page.locator('[data-expense-notes]').fill('Train Paris-Lyon');
     await page.locator('[data-expense-amount]').fill('120');
     await page.locator('[data-save-expense]').click();
-    await expect(page.locator('[data-expense-label]')).toHaveValue('Train Paris-Lyon');
+    await expect(page.locator('[data-expense-notes]')).toHaveValue('Train Paris-Lyon');
     await settleDialog(page);
     await page.locator('.cdk-overlay-backdrop').first().click({ position: { x: 5, y: 5 } });
     await expect(question).toBeVisible();
