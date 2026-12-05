@@ -52,12 +52,36 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.PUT, "/projects/" + project + "/activity-reports/2026/10", Map.of("days", List.of(
             Map.of("date", "2026-10-01", "type", "ONSITE", "halfDay", false), Map.of("date", "2026-10-02", "type", "REMOTE", "halfDay", false))),
             Map.class);
-        Map<String, Object> draft = call(alice, HttpMethod.POST, "/invoices/from-report", Map.of("projectId", project, "year", 2026, "month", 10),
-            Map.class).getBody();
-        assertThat(draft).containsEntry("language", "FR").containsEntry("totalExcludingVat", 1400.0).containsEntry("total", 1540.0);
-        assertThat((List<Map<String, Object>>) draft.get("lines")).singleElement().satisfies(line -> assertThat(line)
+        // The month's expenses to rebill follow the days, before VAT at the invoice's rate; not those kept, nor another month's.
+        Map<String, Object> train = new HashMap<>(Map.of("spentOn", "2026-10-05", "category", "TRAIN", "amount", 84, "vatRate", 10,
+            "projectId", project, "rebillable", true, "receiptId", receipt(alice)));
+        long trainId = idOf(call(alice, HttpMethod.POST, "/expenses", train, Map.class));
+        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-10-06", "category", "ACCOMMODATION", "amount", 110, "vatRate", 10,
+            "projectId", project, "receiptId", receipt(alice)), Map.class);
+        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-11-02", "category", "TAXI", "amount", 30, "vatRate", 10,
+            "projectId", project, "rebillable", true, "receiptId", receipt(alice)), Map.class);
+        assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-10-07", "category", "PARKING", "amount", 12,
+            "rebillable", true, "receiptId", receipt(alice)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Map<String, Object> fromReport = Map.of("projectId", project, "year", 2026, "month", 10);
+        Map<String, Object> draft = call(alice, HttpMethod.POST, "/invoices/from-report", fromReport, Map.class).getBody();
+        assertThat(draft).containsEntry("language", "FR").containsEntry("totalExcludingVat", 1476.36);
+        assertThat((List<Map<String, Object>>) draft.get("lines")).satisfiesExactly(line -> assertThat(line)
             .containsEntry("description", "Prestation : Architecte — octobre 2026").containsEntry("quantity", 2.0)
-            .containsEntry("unitPrice", 700.0).containsEntry("vatRate", 10.0));
+            .containsEntry("unitPrice", 700.0).containsEntry("vatRate", 10.0), line -> assertThat(line)
+            .containsEntry("description", "Frais refacturés : Train du 5 octobre 2026").containsEntry("quantity", 1.0)
+            .containsEntry("unitPrice", 76.36).containsEntry("vatRate", 10.0));
+
+        // Rebilled, it stays as invoiced until the draft is deleted, which frees it for the next one.
+        long invoice = ((Number) draft.get("id")).longValue();
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/expenses?year=2026", null, List.class).getBody())
+            .filteredOn(expense -> expense.get("id").equals((int) trainId)).singleElement()
+            .satisfies(expense -> assertThat(expense).containsEntry("rebillable", true).containsEntry("invoiceId", (int) invoice));
+        assertThat(call(alice, HttpMethod.PUT, "/expenses/" + trainId, train, String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(alice, HttpMethod.DELETE, "/expenses/" + trainId, null, String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        call(alice, HttpMethod.DELETE, "/invoices/" + invoice, null, String.class);
+        assertThat(call(alice, HttpMethod.PUT, "/expenses/" + trainId, train, Map.class).getBody()).containsEntry("invoiceId", null);
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.POST, "/invoices/from-report", fromReport, Map.class).getBody().get("lines"))
+            .hasSize(2);
     }
 
     @Test

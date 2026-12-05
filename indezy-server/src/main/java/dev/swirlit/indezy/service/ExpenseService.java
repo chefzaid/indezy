@@ -91,7 +91,7 @@ public class ExpenseService {
 
     @Transactional
     public ExpenseDtos.Expense update(Long freelanceId, Long id, ExpenseDtos.Draft draft) {
-        Expense expense = expense(freelanceId, id);
+        Expense expense = unbilled(expense(freelanceId, id));
         write(expense, draft);
         ExpenseDtos.Receipt receipt = receiptFor(freelanceId, id, draft);
         attach(id, receipt);
@@ -100,7 +100,7 @@ public class ExpenseService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        Expense expense = expense(freelanceId, id);
+        Expense expense = unbilled(expense(freelanceId, id));
         receipts.deleteOfExpense(id);
         expenses.delete(expense);
     }
@@ -213,6 +213,14 @@ public class ExpenseService {
         return new ExpenseDtos.Summary(year, form, treatment, total, vat, deductible, netCost, reversion, months, byCategory);
     }
 
+    /** An expense rebilled on an invoice stays as invoiced: deleting the draft frees it. */
+    private static Expense unbilled(Expense expense) {
+        if (expense.getInvoiceId() != null) {
+            throw new InvalidStateException("This expense is rebilled on an invoice: delete its draft to change it");
+        }
+        return expense;
+    }
+
     private Expense expense(Long freelanceId, Long id) {
         return expenses.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
     }
@@ -233,6 +241,11 @@ public class ExpenseService {
         expense.setVat(vat.setScale(2, RoundingMode.HALF_UP));
         expense.setVatRate(rate == null ? null : rate.setScale(1, RoundingMode.HALF_UP));
         expense.setNotes(draft.notes() == null || draft.notes().isBlank() ? null : draft.notes().strip());
+        boolean rebillable = Boolean.TRUE.equals(draft.rebillable());
+        if (rebillable && draft.projectId() == null) {
+            throw new IllegalArgumentException("Only an expense of a mission is rebilled to its client");
+        }
+        expense.setRebillable(rebillable);
         if (draft.projectId() == null) {
             expense.setProjectId(null);
             expense.setProjectRole(null);
@@ -252,7 +265,8 @@ public class ExpenseService {
 
     static ExpenseDtos.Expense toDto(Expense expense, ExpenseDtos.Receipt receipt) {
         return new ExpenseDtos.Expense(expense.getId(), expense.getSpentOn(), expense.getLabel(), expense.getCategory(), expense.getAmount(),
-            expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes(), receipt);
+            expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes(), receipt,
+            expense.isRebillable(), expense.getInvoiceId());
     }
 
     private static ExpenseDtos.Receipt toDto(ExpenseReceiptRepository.Summary receipt) {

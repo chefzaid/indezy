@@ -12,6 +12,7 @@ import dev.swirlit.indezy.model.enums.QuoteStatus;
 import dev.swirlit.indezy.pdf.InvoicePdfRenderer;
 import dev.swirlit.indezy.pdf.QuotePdfRenderer;
 import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InvoiceCounterRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
@@ -43,7 +44,7 @@ class QuoteBillingTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-14T10:00:00Z"), ZoneOffset.UTC);
     private final InvoiceService invoices = new InvoiceService(invoiceRepository, mock(InvoiceCounterRepository.class),
         mock(ClientRepository.class), mock(ProjectRepository.class), mock(FreelanceRepository.class), mock(ActivityReportService.class),
-        mock(InvoicePdfRenderer.class), clock);
+        mock(InvoicePdfRenderer.class), clock, mock(ExpenseRepository.class));
     private final QuoteService quoteService = new QuoteService(quotes, mock(QuoteCounterRepository.class), mock(ClientRepository.class),
         mock(ProjectRepository.class), mock(FreelanceRepository.class), invoices, invoiceRepository, mock(QuotePdfRenderer.class), clock);
     private Quote quote;

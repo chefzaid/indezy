@@ -8,6 +8,7 @@ import dev.swirlit.indezy.dto.InvoiceDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.InvoiceBuyer;
 import dev.swirlit.indezy.model.InvoiceCounter;
@@ -26,6 +27,7 @@ import dev.swirlit.indezy.pdf.InvoicePdfRenderer;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InvoiceCounterRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
@@ -79,6 +81,7 @@ public class InvoiceService {
     private final ActivityReportService activityReports;
     private final InvoicePdfRenderer pdf;
     private final Clock clock;
+    private final ExpenseRepository expenses;
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private DocumentTemplateService templates;
 
@@ -162,8 +165,9 @@ public class InvoiceService {
 
     /**
      * A draft of a month's activity report: the days worked at the mission's daily rate, billed to the ESN when the
-     * mission has one, else to the client, in the language of its activity reports. Any month with days worked can be
-     * invoiced, validated or not (clients often approve in their own tools), except a rejected one. One invoice per report.
+     * mission has one, else to the client, in the language of its activity reports, followed by the mission's expenses
+     * of the month to rebill, not rebilled yet. Any month with days worked can be invoiced, validated or not (clients
+     * often approve in their own tools), except a rejected one. One invoice per report.
      */
     @Transactional
     public InvoiceDtos.Invoice fromReport(Long freelanceId, InvoiceDtos.FromReport request) {
@@ -200,10 +204,28 @@ public class InvoiceService {
         invoice.setPeriodStart(month.atDay(1));
         invoice.setPeriodEnd(month.atEndOfMonth());
         invoice.setLanguage(language);
-        invoice.setLines(List.of(new InvoiceLine(description, BigDecimal.valueOf(report.getWorkedDays()).setScale(2),
+        List<InvoiceLine> lines = new ArrayList<>(List.of(new InvoiceLine(description, BigDecimal.valueOf(report.getWorkedDays()).setScale(2),
             BigDecimal.valueOf(project.getDailyRate()).setScale(2), vatRate.setScale(2))));
+        List<Expense> rebilled = expenses.findToRebill(project.getId(), month.atDay(1), month.atEndOfMonth());
+        rebilled.forEach(expense -> lines.add(rebilling(expense, language, seller.vatExempt(), vatRate)));
+        invoice.setLines(lines);
         invoice.setNotes(seller.invoiceNotes());
-        return toDto(invoices.save(invoice));
+        Invoice saved = invoices.save(invoice);
+        rebilled.forEach(expense -> expense.setInvoiceId(saved.getId()));
+        return toDto(saved);
+    }
+
+    /**
+     * A line rebilling an expense to the client: its amount before VAT, at the invoice's VAT rate, when the seller charges
+     * VAT (and recovers the expense's); its whole amount without VAT when exempt, as no VAT was recovered.
+     */
+    static InvoiceLine rebilling(Expense expense, DocumentLanguage language, boolean vatExempt, BigDecimal vatRate) {
+        String date = expense.getSpentOn().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(language.locale()));
+        String what = expense.getCategory().label(language) + (expense.getLabel() == null ? "" : " (" + expense.getLabel() + ")");
+        String description = language == DocumentLanguage.EN ? "Expense rebilled: " + what + ", " + date :
+            "Frais refacturés : " + what + " du " + date;
+        BigDecimal price = vatExempt ? expense.getAmount() : expense.getAmount().subtract(expense.getVat());
+        return new InvoiceLine(description, BigDecimal.ONE.setScale(2), price.setScale(2, RoundingMode.HALF_UP), vatRate.setScale(2));
     }
 
     /**
@@ -311,6 +333,7 @@ public class InvoiceService {
     @Transactional
     public void delete(Long freelanceId, Long id) {
         invoices.delete(draft(freelanceId, id));
+        expenses.release(id);
     }
 
     /**

@@ -1968,7 +1968,13 @@ whatever VAT is sent), optionally a won mission and notes. A new expense takes i
 picked (10 % for passenger transport, hotels and restaurants, 5.5 % for books, none for insurance, bank fees, postage and
 mileage allowances, 20 % otherwise); **Several rates or other** (a receipt mixing rates, another country's) takes the
 VAT typed instead, never more than the amount. An expense written before the rates opens on the rate its VAT matches to
-the cent, or with its VAT typed. The month and the category organize them: the label they were once written with
+the cent, or with its VAT typed. An expense of a mission can be **rebilled to the client** (`rebillable`): the invoice
+drafted from the mission's activity report of that month (`POST /api/invoices/from-report`) adds a line per expense to
+rebill and not rebilled yet, after the days ("Frais refacturés : Train du 5 octobre 2026", or "Expense rebilled: …" in
+English), at its amount before VAT and the invoice's VAT rate when the seller charges VAT (the expense's VAT recovered),
+its whole amount without VAT when exempt. Rebilled, the expense records its invoice (`invoiceId`, **refacturé** in the
+list) and can be neither changed nor deleted until that draft is deleted, which frees it for the next one; the others
+stay an internal cost (**à refacturer** until invoiced). The month and the category organize them: the label they were once written with
 is optional (`label`, kept on the expenses that have one and shown first). The page moves from month to month (never
 past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved
 is shown) and lists that month's expenses with their total; it totals the year, its VAT and what the expenses cost

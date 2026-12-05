@@ -70,6 +70,16 @@ form {
   }
 }
 
+.rebillable {
+  margin: -8px 0 12px;
+
+  .rebillable-hint {
+    margin: 0 0 0 40px;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.875rem;
+  }
+}
+
 .full {
   width: 100%;
 }

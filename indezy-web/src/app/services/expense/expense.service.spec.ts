@@ -11,7 +11,7 @@ describe('ExpenseService', () => {
   let http: HttpTestingController;
   const url = `${environment.apiUrl}/expenses`;
   const draft: ExpenseDraft = { spentOn: '2026-03-12', label: 'Train', category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20, projectId: null,
-    notes: null, receiptId: 3 };
+    notes: null, receiptId: 3, rebillable: false };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

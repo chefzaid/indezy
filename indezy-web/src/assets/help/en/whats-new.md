@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Expenses rebilled to the client
+
+An expense of a mission can now be **rebilled to the client**: the invoice created from that mission's activity report of the month adds it after the days worked, before VAT at the invoice's rate (or in full when you are exempt from VAT). See [Quotes and invoices](/help/invoices-quotes).
+
 ### A receipt for each expense
 
 An expense report now starts with its **receipt or invoice**, a PDF or a photo, required for every expense but a mileage allowance; see it again from the dialog or the expense's menu (**See the receipt**). The expenses written before read **no receipt** until you add one. See [Quotes and invoices](/help/invoices-quotes).

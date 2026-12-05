@@ -9,6 +9,7 @@ import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.pdf.InvoicePdfRenderer;
 import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InvoiceCounterRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
@@ -34,7 +35,8 @@ class InvoiceOverdueTest {
     private final InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
     private final InvoiceService invoices = new InvoiceService(invoiceRepository, mock(InvoiceCounterRepository.class),
         mock(ClientRepository.class), mock(ProjectRepository.class), mock(FreelanceRepository.class), mock(ActivityReportService.class),
-        mock(InvoicePdfRenderer.class), Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC));
+        mock(InvoicePdfRenderer.class), Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC),
+        mock(ExpenseRepository.class));
 
     private static Invoice invoice(long id, String number, InvoiceCurrency currency, String rate, String price) {
         Invoice invoice = new Invoice();

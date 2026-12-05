@@ -17,7 +17,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
     let expenses: Record<string, unknown>[] = [{ id: 1, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200,
-      vat: 200, vatRate: 20, projectId: null, projectRole: null, notes: null, receipt: null }];
+      vat: 200, vatRate: 20, projectId: null, projectRole: null, notes: null, receipt: null,
+      rebillable: false, invoiceId: null }];
     const created: unknown[] = [];
     const summary = () => {
       const total = expenses.reduce((sum, expense) => sum + (expense['amount'] as number), 0);
@@ -35,7 +36,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       }
       const body = route.request().postDataJSON();
       created.push(body);
-      const expense = { id: 2, ...body, vat: body.vat ?? 0, projectRole: null, receipt: body.receiptId === 9 ? billet : null };
+      const expense = { id: 2, ...body, vat: body.vat ?? 0, projectRole: null, receipt: body.receiptId === 9 ? billet : null,
+        invoiceId: null };
       expenses = [expense, ...expenses];
       return route.fulfill({ status: 201, json: expense });
     });
@@ -95,7 +97,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-expense="2"]')).toContainText('Train');
     await expect(page.locator('[data-expense-total]')).toContainText(en ? '1,320.00' : '1 320,00');
     await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAIN', amount: 120, vat: 10.91,
-      vatRate: 10, projectId: null, notes: null, receiptId: 9 }]);
+      vatRate: 10, projectId: null, notes: null, receiptId: 9, rebillable: false }]);
     await expect(page.locator('[data-expense-month-heading]')).toContainText(en ? '€1,320.00 incl. VAT' : '1 320,00 € TTC');
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('[data-expense="2"] [data-expense-no-receipt]')).toHaveCount(0);

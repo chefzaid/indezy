@@ -4,6 +4,7 @@ import { merge } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -52,7 +53,7 @@ export type VatRateChoice = number | 'other';
  */
 @Component({
   selector: 'app-expense-dialog',
-  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule,
+  imports: [ReactiveFormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule,
     MatSelectModule, TranslateModule],
   templateUrl: './expense-dialog.component.html',
   styleUrls: ['./expense-dialog.component.scss'],
@@ -93,6 +94,7 @@ export class ExpenseDialogComponent implements OnInit {
     vatRate: [20 as VatRateChoice, Validators.required],
     vat: [null as number | null, [Validators.min(0)]],
     projectId: [null as number | null],
+    rebillable: [false],
     notes: ['', Validators.maxLength(500)]
   });
 
@@ -102,7 +104,7 @@ export class ExpenseDialogComponent implements OnInit {
     if (expense) {
       this.form.patchValue({ spentOn: expense.spentOn, category: expense.category, amount: expense.amount,
         vatRate: expense.vatRate ?? this.rateMatching(expense.amount, expense.vat), vat: expense.vat || null,
-        projectId: expense.projectId, notes: expense.notes ?? '' });
+        projectId: expense.projectId, rebillable: expense.rebillable, notes: expense.notes ?? '' });
     } else {
       // A new expense takes its category's usual rate, until a rate is picked.
       this.form.controls.category.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(category => {
@@ -204,7 +206,9 @@ export class ExpenseDialogComponent implements OnInit {
       amount: Number(value.amount),
       vat: typed ? (value.vat === null || value.vat === undefined ? null : Number(value.vat)) : this.computedVat,
       vatRate: typed ? null : value.vatRate as number, projectId: value.projectId ?? null,
-      notes: value.notes?.trim() || null, receiptId: this.receipt?.id ?? null
+      notes: value.notes?.trim() || null, receiptId: this.receipt?.id ?? null,
+      // Rebilled only to a mission's client.
+      rebillable: !!value.projectId && !!value.rebillable
     });
   }
 }

@@ -17,7 +17,8 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "expenses", indexes = {
     @Index(name = "idx_expenses_freelance_date", columnList = "freelance_id, spent_on"),
-    @Index(name = "idx_expenses_project", columnList = "project_id")
+    @Index(name = "idx_expenses_project", columnList = "project_id"),
+    @Index(name = "idx_expenses_invoice", columnList = "invoice_id")
 })
 @Getter
 @Setter
@@ -61,6 +62,18 @@ public class Expense extends BaseEntity {
 
     @Column(name = "notes", length = 500)
     private String notes;
+
+    /** Rebilled to the mission's client on the month's invoice; otherwise an internal cost. Null in a schema before it. */
+    @Column(name = "rebillable")
+    private Boolean rebillable;
+
+    /** The invoice it was rebilled on; null until the month's invoice is drafted, and again if that draft is deleted. */
+    @Column(name = "invoice_id")
+    private Long invoiceId;
+
+    public boolean isRebillable() {
+        return Boolean.TRUE.equals(rebillable);
+    }
 
     public BigDecimal getVat() {
         return vat == null ? BigDecimal.ZERO.setScale(2) : vat;

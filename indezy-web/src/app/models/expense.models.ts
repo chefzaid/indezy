@@ -69,6 +69,10 @@ export interface Expense {
   notes: string | null;
   /** Its receipt; none for a mileage allowance, or an expense written before receipts were asked. */
   receipt: ExpenseReceipt | null;
+  /** Rebilled to the mission's client on the month's invoice; otherwise an internal cost. */
+  rebillable: boolean;
+  /** The invoice it was rebilled on: it stays as invoiced until that draft is deleted. */
+  invoiceId: number | null;
 }
 
 export interface ExpenseDraft {
@@ -84,6 +88,8 @@ export interface ExpenseDraft {
   notes: string | null;
   /** The receipt uploaded for it; required but for a mileage allowance. */
   receiptId: number | null;
+  /** Rebilled to the mission's client: only with a mission. */
+  rebillable: boolean;
 }
 
 /** A year's expenses and what they change in the net income under the workspace's status. */

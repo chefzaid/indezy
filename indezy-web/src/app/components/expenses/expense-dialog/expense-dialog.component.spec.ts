@@ -66,12 +66,30 @@ describe('ExpenseDialogComponent', () => {
     component.save();
     // The VAT follows from the normal rate.
     expect(close).toHaveBeenCalledWith({ spentOn: '2026-03-12', label: null, category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20,
-      projectId: 8, notes: null, receiptId: 4 });
+      projectId: 8, notes: null, receiptId: 4, rebillable: false });
+  });
+
+  it('rebills an expense to the client of its mission only', () => {
+    const component = create();
+    component.receipt = ticket;
+    component.form.patchValue({ category: 'TRAIN', amount: 84 });
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[data-expense-rebillable]')).toBeNull();
+    component.form.patchValue({ projectId: 8, rebillable: true });
+    fixture.detectChanges();
+    expect(element.querySelector('[data-expense-rebillable]')).not.toBeNull();
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ projectId: 8, rebillable: true }));
+    // Its mission taken off, it is not rebilled.
+    component.form.patchValue({ projectId: null });
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ projectId: null, rebillable: false }));
   });
 
   it('says why a file was not added as the receipt, and keeps the one before', () => {
     const component = create({ expense: { id: 4, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
-      projectId: null, projectRole: null, notes: null, receipt: ticket } });
+      projectId: null, projectRole: null, notes: null, receipt: ticket, rebillable: false, invoiceId: null } });
     pick(component);
     expect(expenses.uploadReceipt).not.toHaveBeenCalled();
     expenses.uploadReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
@@ -98,7 +116,7 @@ describe('ExpenseDialogComponent', () => {
 
   it('shows the receipt added, or says it could not be read', () => {
     const component = create({ expense: { id: 4, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
-      projectId: null, projectRole: null, notes: null, receipt: ticket } });
+      projectId: null, projectRole: null, notes: null, receipt: ticket, rebillable: false, invoiceId: null } });
     expenses.receiptContent.and.returnValue(throwError(() => new Error('down')));
     component.viewReceipt();
     expect(expenses.receiptContent).toHaveBeenCalledWith(4);
@@ -167,7 +185,8 @@ describe('ExpenseDialogComponent', () => {
 
   it('changes an expense, keeping the label it was written with and its rate', () => {
     const expense: Expense = { id: 4, spentOn: '2026-02-01', label: 'Coworking', category: 'OFFICE', amount: 250, vat: 41.67, vatRate: 20,
-      projectId: null, projectRole: null, notes: 'February', receipt: ticket };
+      projectId: null, projectRole: null, notes: 'February', receipt: ticket,
+      rebillable: false, invoiceId: null };
     const component = create({ expense });
     expect(component.form.value.vatRate).toBe(20);
     // Its category changed, the rate stays.
@@ -180,7 +199,7 @@ describe('ExpenseDialogComponent', () => {
 
   it('finds the rate of an expense written before the rates, or keeps its VAT typed', () => {
     const older: Expense = { id: 5, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: null,
-      projectId: null, projectRole: null, notes: null, receipt: null };
+      projectId: null, projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null };
     expect(create({ expense: older }).form.value.vatRate).toBe(10);
     TestBed.resetTestingModule();
     expect(create({ expense: { ...older, vat: 0 } }).form.value.vatRate).toBe(0);
@@ -192,9 +211,10 @@ describe('ExpenseDialogComponent', () => {
 
   it('opens again with what was written and not saved', () => {
     const draft: ExpenseDraft = { spentOn: '2026-03-04', label: 'Train Lyon', category: 'TRAVEL', amount: 84, vat: 7.64, vatRate: 10,
-      projectId: null, notes: 'Client meeting', receiptId: 4 };
+      projectId: null, notes: 'Client meeting', receiptId: 4, rebillable: false };
     // With the receipt it was written with, its name shown again.
-    const component = create({ draft, receipt: ticket, expense: { ...draft, vat: 7.64, id: 2, projectRole: null, receipt: null } });
+    const component = create({ draft, receipt: ticket, expense: { ...draft, vat: 7.64, id: 2, projectRole: null, receipt: null,
+      invoiceId: null } });
     expect(component.receipt).toEqual(ticket);
     component.save();
     expect(close).toHaveBeenCalledWith(draft);

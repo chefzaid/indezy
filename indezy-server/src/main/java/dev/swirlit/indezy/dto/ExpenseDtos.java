@@ -25,7 +25,7 @@ public final class ExpenseDtos {
      * notes; the label it was once required with is optional, kept on the expenses that have one. With a rate (one of the
      * French ones, {@code ExpenseService.VAT_RATES}), the VAT is computed from the amount and the {@code vat} given is
      * ignored; without one, the VAT is the one given. The receipt, uploaded first, is required except for a mileage
-     * allowance.
+     * allowance. A rebillable expense, of a mission, goes on that mission's invoice of its month.
      */
     public record Draft(
         @NotNull LocalDate spentOn,
@@ -36,7 +36,8 @@ public final class ExpenseDtos {
         @DecimalMin("0") @DecimalMax("20") @Digits(integer = 2, fraction = 1) BigDecimal vatRate,
         Long projectId,
         @Size(max = 500) String notes,
-        Long receiptId) {
+        Long receiptId,
+        Boolean rebillable) {
     }
 
     /** An expense's receipt or invoice, without its content. */
@@ -44,7 +45,8 @@ public final class ExpenseDtos {
     }
 
     public record Expense(Long id, LocalDate spentOn, String label, ExpenseCategory category, BigDecimal amount, BigDecimal vat,
-                          BigDecimal vatRate, Long projectId, String projectRole, String notes, Receipt receipt) {
+                          BigDecimal vatRate, Long projectId, String projectRole, String notes, Receipt receipt,
+                          boolean rebillable, Long invoiceId) {
     }
 
     /**

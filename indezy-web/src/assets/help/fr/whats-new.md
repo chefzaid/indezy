@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Des frais refacturés au client
+
+Un frais d'une mission peut désormais être **refacturé au client** : la facture créée depuis le CRA du mois de cette mission l'ajoute après les jours travaillés, hors TVA au taux de la facture (ou en entier si vous êtes exonéré de TVA). Voir [Devis et factures](/help/invoices-quotes).
+
 ### Un justificatif pour chaque frais
 
 Une note de frais commence désormais par son **justificatif**, ticket ou facture, en PDF ou en photo, obligatoire pour chaque frais sauf les indemnités kilométriques ; revoyez-le depuis la fenêtre ou le menu du frais (**Voir le justificatif**). Les frais saisis avant indiquent **sans justificatif** jusqu'à ce que vous en ajoutiez un. Voir [Devis et factures](/help/invoices-quotes).

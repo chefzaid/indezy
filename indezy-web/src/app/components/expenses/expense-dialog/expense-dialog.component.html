@@ -81,6 +81,12 @@
         }
       </mat-select>
     </mat-form-field>
+    @if (form.controls.projectId.value) {
+      <div class="rebillable">
+        <mat-checkbox formControlName="rebillable" data-expense-rebillable>{{ 'expenses.rebillable' | translate }}</mat-checkbox>
+        <p class="rebillable-hint">{{ 'expenses.rebillableHint' | translate }}</p>
+      </div>
+    }
     <mat-form-field appearance="outline" class="full">
       <mat-label>{{ 'expenses.notes' | translate }}</mat-label>
       <textarea matInput formControlName="notes" rows="2" maxlength="500" data-expense-notes></textarea>

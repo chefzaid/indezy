@@ -134,3 +134,12 @@
   font-size: 1rem;
   font-weight: 500;
 }
+
+// Why a rebilled expense cannot be changed, in its menu.
+.menu-note {
+  max-width: 260px;
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+}

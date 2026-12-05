@@ -119,6 +119,11 @@
                 @if (expense.notes) {
                   · {{ expense.notes }}
                 }
+                @if (expense.invoiceId) {
+                  · <span class="rebill" data-expense-rebilled>{{ 'expenses.rebilledTag' | translate }}</span>
+                } @else if (expense.rebillable) {
+                  · <span class="rebill" data-expense-rebillable>{{ 'expenses.rebillableTag' | translate }}</span>
+                }
                 @if (lacksReceipt(expense)) {
                   · <span class="no-receipt" data-expense-no-receipt>{{ 'expenses.noReceipt' | translate }}</span>
                 }
@@ -135,8 +140,12 @@
                   <mat-icon>receipt_long</mat-icon>{{ 'expenses.viewReceipt' | translate }}
                 </button>
               }
-              <button mat-menu-item type="button" (click)="write(expense)"><mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}</button>
-              <button mat-menu-item type="button" (click)="remove(expense)"><mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}</button>
+              @if (expense.invoiceId) {
+                <p class="menu-note" data-expense-locked>{{ 'expenses.rebilledLocked' | translate }}</p>
+              } @else {
+                <button mat-menu-item type="button" (click)="write(expense)"><mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}</button>
+                <button mat-menu-item type="button" (click)="remove(expense)"><mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}</button>
+              }
             </mat-menu>
           </li>
         }
