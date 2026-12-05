@@ -51,11 +51,11 @@ Click **Download PDF**. The document follows the template set on the mission's E
 - the split between on site and remote;
 - a footer note.
 
-The PDF prints who answered and when. The template is set in the client's form: see [Clients, ESNs and contacts](/help/clients-contacts).
+The PDF prints who answered and when. Your company heads it as on your invoices, from your billing identity: your logo, name, tagline, address, email and phone beside the title, and your legal mentions (legal form and capital, registration, SIRET, VAT number) at the foot of the page; see [Quotes and invoices](/help/invoices-quotes). The template is set in the client's form: see [Clients, ESNs and contacts](/help/clients-contacts).
 
 ## Invoice the month
 
-A month with days worked, unless rejected, can be invoiced once. Click **Create the invoice** on the card: Indezy drafts an invoice of the days worked × the daily rate. What comes next is in [Quotes and invoices](/help/invoices-quotes).
+A month with days worked, unless sent back for corrections, can be invoiced once. Click **Create the invoice** on the card: Indezy drafts an invoice of the days worked × the daily rate. What comes next is in [Quotes and invoices](/help/invoices-quotes).
 
 ## End a mission
 

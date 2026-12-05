@@ -111,9 +111,9 @@ For an accepted quote:
 
 The page totals the sent quotes awaiting an answer and the share of answered quotes accepted.
 
-## Expenses
+## Expense reports
 
-**Expenses**, in the menu, records your business expenses: the date, what for, a category, the amount VAT included and the VAT it includes, optionally a mission. The page totals the year by month and by category, and says what your expenses change under your status, set in **Profile → Billing**:
+**Expense reports**, in the menu after **Activity reports**, records your business expenses: the date, what for, a category, the amount VAT included and the VAT it includes, optionally a mission. The page totals the year by month and by category, and says what your expenses change under your status, set in **Profile → Billing**:
 
 - in a **micro-entreprise**, nothing: the flat allowance on your turnover already counts them, so they cost their full amount;
 - in an **EI au réel** or a **company** (EURL, SASU, SARL, SAS), they lower your taxable profit (less the VAT you recover if you charge VAT), so they cost you only the share you would have kept, at your reversion rate;

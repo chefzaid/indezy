@@ -1,8 +1,10 @@
 package dev.swirlit.indezy.pdf;
 
 import dev.swirlit.indezy.model.ActivityDay;
+import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -11,7 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Everything an activity report PDF prints, read from the report, its mission and the client's template. */
+/**
+ * Everything an activity report PDF prints, read from the report, its mission and the client's template, and the
+ * freelancer's company as the invoices print it.
+ */
 public record ActivityReportDocument(
         ActivityReportTemplate template,
         String consultantName,
@@ -24,10 +29,36 @@ public record ActivityReportDocument(
         ActivityReportStatus status,
         String validatorName,
         Instant decidedAt,
-        String decisionComment) {
+        String decisionComment,
+        Company company) {
 
     public ActivityReportDocument {
         days = List.copyOf(days);
+    }
+
+    /** The same report with the freelancer's company at its top. */
+    public ActivityReportDocument withCompany(Company printed) {
+        return new ActivityReportDocument(template, consultantName, clientName, middlemanName, missionRole, month, days, comment,
+            status, validatorName, decidedAt, decisionComment, printed);
+    }
+
+    /**
+     * The freelancer's company on the report, as the invoices print their seller from the same company settings: its
+     * name, its header line and address, its legal mentions (legal form and capital, registration, SIRET, VAT number),
+     * its logo ({@code DocumentLogo}, null for none) and how to reach the freelancer (null for nothing).
+     */
+    public record Company(String name, List<String> addressLines, List<String> legalLines, Long logoId, String contact) {
+
+        public Company {
+            addressLines = List.copyOf(addressLines);
+            legalLines = List.copyOf(legalLines);
+        }
+
+        /** The seller's name and lines as the invoices print them in this language. */
+        public static Company of(InvoiceSeller seller, String contact, DocumentLanguage language) {
+            return new Company(BillingPage.sellerName(seller, language), BillingPage.sellerAddressLines(seller),
+                BillingPage.sellerLegalLines(seller, language), seller.getLogoId(), contact);
+        }
     }
 
     /** Each recorded date's entries: its full day, or its morning before its afternoon. */

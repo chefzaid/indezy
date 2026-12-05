@@ -2,17 +2,27 @@ package dev.swirlit.indezy.pdf;
 
 import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.DocumentLogo;
+import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportLayout;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.LegalForm;
+import dev.swirlit.indezy.repository.DocumentLogoRepository;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -20,8 +30,11 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class ActivityReportPdfRendererTest {
 
@@ -91,9 +104,9 @@ class ActivityReportPdfRendererTest {
             new ActivityDay(NOVEMBER.atDay(3), ActivityDayType.WORKED, true),
             new ActivityDay(NOVEMBER.atDay(4), ActivityDayType.ONSITE, false));
         ActivityReportDocument some = new ActivityReportDocument(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
-            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null);
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null, null);
         ActivityReportDocument none = new ActivityReportDocument(template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
-            "Zoé", "Acme", null, "Développeur", NOVEMBER, days.subList(0, 2), null, ActivityReportStatus.DRAFT, null, null, null);
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days.subList(0, 2), null, ActivityReportStatus.DRAFT, null, null, null, null);
 
         // The split tells only the days that say where; a month that says it of none has none, and no place in its grid.
         assertThat(render(some).text()).contains("Jours travaillés : 2,5", "dont 1 sur site et 0 en télétravail");
@@ -107,9 +120,9 @@ class ActivityReportPdfRendererTest {
             new ActivityDay(NOVEMBER.atDay(3), ActivityDayType.WORKED, true, ActivityDayPeriod.MORNING),
             new ActivityDay(NOVEMBER.atDay(3), ActivityDayType.ABSENCE, true, ActivityDayPeriod.AFTERNOON));
         ActivityReportDocument table = new ActivityReportDocument(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
-            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null);
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null, null);
         ActivityReportDocument grid = new ActivityReportDocument(template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
-            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null);
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null, null);
 
         assertThat(render(table).text()).contains("Sur site / Télétravail", "Absence (demi-journée)", "Jours travaillés : 1,5",
             "dont 0,5 sur site et 0,5 en télétravail", "Absences : 0,5");
@@ -120,7 +133,7 @@ class ActivityReportPdfRendererTest {
     void submittedReport_ShouldWaitForASignatureWithoutDecision() throws IOException {
         ActivityReportDocument document = new ActivityReportDocument(template(ActivityReportLayout.DAILY_TABLE, true,
             DocumentLanguage.EN), "Zoé", "Acme", null, "Developer", NOVEMBER, List.of(), null,
-            ActivityReportStatus.SUBMITTED, null, null, null);
+            ActivityReportStatus.SUBMITTED, null, null, null, null);
 
         Rendered pdf = render(document);
 
@@ -134,12 +147,68 @@ class ActivityReportPdfRendererTest {
         String comment = "Mission 李 avec un émoji 🚀. " + "Une longue explication du mois. ".repeat(40) + longWord;
         ActivityReportDocument document = new ActivityReportDocument(template(ActivityReportLayout.DAILY_TABLE, true,
             DocumentLanguage.FR), "Consultant 李", "Client", null, "Rôle " + "très long ".repeat(30), NOVEMBER, days(),
-            comment, ActivityReportStatus.VALIDATED, "Validateur", DECIDED_AT, "Commentaire ".repeat(40));
+            comment, ActivityReportStatus.VALIDATED, "Validateur", DECIDED_AT, "Commentaire ".repeat(40), null);
 
         Rendered pdf = render(document);
 
         assertThat(pdf.pages()).isEqualTo(2);
         assertThat(pdf.text()).contains("Consultant ?", "Mission ? avec un émoji ?", "…").doesNotContain("李");
+    }
+
+    @Test
+    void company_ShouldPrintTheLogoNameAndContactBesideTheTitleAndTheLegalMentionsInTheFooterOnBothLayouts() throws IOException {
+        InvoiceSeller seller = new InvoiceSeller();
+        seller.setName("Lefèvre Conseil");
+        seller.setLegalForm(LegalForm.SASU);
+        seller.setShareCapital(1000);
+        seller.setRegistration("RCS Paris 123 456 789");
+        seller.setAddress("12 rue des Lilas\n75011 Paris");
+        seller.setSiret("12345678900012");
+        seller.setVatNumber("FR12123456789");
+        seller.setLogoId(7L);
+        DocumentLogo logo = new DocumentLogo();
+        logo.setContent(png());
+        DocumentLogoRepository logos = mock(DocumentLogoRepository.class);
+        when(logos.findById(7L)).thenReturn(Optional.of(logo));
+        renderer.setLogos(logos);
+        ActivityReportDocument.Company company = ActivityReportDocument.Company.of(seller, "zoe@lefevre.example · 06 12 34 56 78",
+            DocumentLanguage.FR);
+
+        for (ActivityReportLayout layout : ActivityReportLayout.values()) {
+            ActivityReportDocument plain = document(template(layout, true, DocumentLanguage.FR), ActivityReportStatus.VALIDATED, null);
+            byte[] bytes = renderer.render(plain.withCompany(company));
+
+            try (PDDocument pdf = Loader.loadPDF(bytes)) {
+                String text = new PDFTextStripper().getText(pdf).replaceAll("[ \\t]+", " ");
+                assertThat(pdf.getNumberOfPages()).as(layout.name()).isEqualTo(1);
+                assertThat(text).contains("Lefèvre Conseil", "12 rue des Lilas", "75011 Paris", "SASU au capital de 1 000,00 €",
+                    "RCS Paris 123 456 789", "SIRET : 12345678900012", "N° TVA intracommunautaire : FR12123456789",
+                    "zoe@lefevre.example · 06 12 34 56 78", "Compte rendu d'activité");
+                assertThat(text.indexOf("zoe@lefevre.example")).isLessThan(text.indexOf("Consultant"));
+                // The legal mentions sit in the footer, on one line.
+                assertThat(text).contains("SASU au capital de 1 000,00 € · RCS Paris 123 456 789 · SIRET : 12345678900012 · " +
+                    "N° TVA intracommunautaire : FR12123456789");
+                assertThat(images(pdf.getPage(0).getResources())).isEqualTo(1);
+            }
+        }
+    }
+
+    @Test
+    void company_WithoutALogo_ShouldPrintItsDetailsOnly() throws IOException {
+        InvoiceSeller seller = new InvoiceSeller();
+        seller.setName("Zoé Lefèvre");
+        seller.setLegalForm(LegalForm.MICRO_ENTREPRISE);
+        seller.setVatExempt(true);
+        seller.setVatNumber("FR12123456789");
+        ActivityReportDocument plain = document(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.EN),
+            ActivityReportStatus.DRAFT, null);
+
+        byte[] bytes = renderer.render(plain.withCompany(ActivityReportDocument.Company.of(seller, null, DocumentLanguage.EN)));
+
+        try (PDDocument pdf = Loader.loadPDF(bytes)) {
+            assertThat(new PDFTextStripper().getText(pdf)).contains("Zoé Lefèvre EI").doesNotContain("FR12123456789");
+            assertThat(images(pdf.getPage(0).getResources())).isZero();
+        }
     }
 
     @Test
@@ -166,7 +235,7 @@ class ActivityReportPdfRendererTest {
     private static ActivityReportDocument document(ActivityReportTemplate template, ActivityReportStatus status, String decision) {
         return new ActivityReportDocument(template, "Zoé Lefèvre-Dubœuf", "Société Générale", "Capgemini",
             "Développeur Java / Spring Boot", NOVEMBER, days(), "Pont du 10 posé avec le manager.", status,
-            "Jean-Marc Dupont", DECIDED_AT, decision);
+            "Jean-Marc Dupont", DECIDED_AT, decision, null);
     }
 
     /** Weekdays except the 11th (Armistice): remote on Fridays, a half day on the 13th, an absence on the 20th. */
@@ -190,6 +259,24 @@ class ActivityReportPdfRendererTest {
             return new Rendered(text, pdf.getNumberOfPages(), pdf.getPage(0).getMediaBox(),
                 pdf.getDocumentInformation().getTitle());
         }
+    }
+
+    private static int images(PDResources resources) throws IOException {
+        int count = 0;
+        for (COSName name : resources.getXObjectNames()) {
+            if (resources.getXObject(name) instanceof PDImageXObject) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** A small opaque PNG. */
+    private static byte[] png() throws IOException {
+        BufferedImage image = new BufferedImage(120, 40, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        return output.toByteArray();
     }
 
     private record Rendered(String text, int pages, PDRectangle pageSize, String title) {

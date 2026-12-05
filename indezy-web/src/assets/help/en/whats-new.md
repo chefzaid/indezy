@@ -2,6 +2,14 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Expense reports, after the activity reports
+
+**Expenses** is now **Expense reports**, right after **Activity reports** in the menu and before **Invoices** and **Quotes**. See [Quotes and invoices](/help/invoices-quotes).
+
+### Your company on your activity reports
+
+An activity report's PDF now carries your company as your invoices do, from your billing identity: your logo, name, address, email and phone beside the title, and your legal mentions (SIRET, VAT number, capital) at the foot of the page. The month still fits one page. See [Activity reports](/help/activity-reports).
+
 ### Activity reports emailed to their approver
 
 **Send for approval** now asks, the first time, who approves the assignment's reports, among the ESN's and the client's contacts. Indezy then emails them each month with its PDF and two links, **Validate** and **Request corrections**, and emails you their answer; a month sent back shows the corrections to make. See [Activity reports](/help/activity-reports).

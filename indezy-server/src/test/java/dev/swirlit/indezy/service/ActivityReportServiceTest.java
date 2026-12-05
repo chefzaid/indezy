@@ -8,11 +8,15 @@ import dev.swirlit.indezy.dto.PublicHolidayDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ActivityReport;
+import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.PublicHoliday;
+import dev.swirlit.indezy.pdf.ActivityReportDocument;
 import dev.swirlit.indezy.util.Tokens;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,6 +37,35 @@ import static org.mockito.Mockito.when;
 
 /** Recording, saving, submitting, renewing and reopening a mission's monthly activity reports. */
 class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
+
+    @Test
+    void company_ShouldBeTheInvoicesSellerWithTheFreelancersEmailAndPhone() {
+        Freelance freelance = new Freelance();
+        freelance.setFirstName("Zoé");
+        freelance.setLastName("Lefèvre");
+        freelance.setEmail(" zoe@lefevre.example ");
+        freelance.setPhone("06 12 34 56 78");
+        BillingIdentity billing = new BillingIdentity();
+        billing.setLegalName("Lefèvre Conseil");
+        billing.setSiret("12345678900012");
+        billing.setLogoId(7L);
+        freelance.setBilling(billing);
+
+        ActivityReportDocument.Company company = ActivityReportService.company(freelance, DocumentLanguage.FR);
+
+        assertThat(company.name()).isEqualTo("Lefèvre Conseil");
+        assertThat(company.legalLines()).containsExactly("SIRET : 12345678900012");
+        assertThat(company.logoId()).isEqualTo(7L);
+        assertThat(company.contact()).isEqualTo("zoe@lefevre.example · 06 12 34 56 78");
+
+        freelance.setBilling(null);
+        freelance.setEmail(null);
+        freelance.setPhone(" ");
+        ActivityReportDocument.Company unset = ActivityReportService.company(freelance, DocumentLanguage.EN);
+        assertThat(unset.name()).isEqualTo("Zoé Lefèvre");
+        assertThat(unset.legalLines()).isEmpty();
+        assertThat(unset.contact()).isNull();
+    }
 
     @Test
     void getReport_WithoutSavedReport_ShouldAnswerTheMonthsCalendarAsAnEmptyDraft() {

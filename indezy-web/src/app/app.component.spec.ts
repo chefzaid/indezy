@@ -206,7 +206,7 @@ describe('AppComponent offer alerts', () => {
     user$.next({ id: 1, email: 'john@example.com', firstName: 'John', lastName: 'Doe' });
     fixture.detectChanges();
     expect(menuRoutes(fixture)).toEqual(['/dashboard', '/calendar', '/offers', '/projects', '/network', '/clients', '/contacts',
-      '/sources', '/review', '/activity-reports', '/invoices', '/quotes', '/expenses', '/documents', '/archive', '/help']);
+      '/sources', '/review', '/activity-reports', '/expenses', '/invoices', '/quotes', '/documents', '/archive', '/help']);
 
     capabilities = { admin: true, features: { ...DEFAULT_CAPABILITIES.features, OFFER_FEED: false, YEARLY_REVIEW: false,
       SOCIAL_NETWORK: false } };

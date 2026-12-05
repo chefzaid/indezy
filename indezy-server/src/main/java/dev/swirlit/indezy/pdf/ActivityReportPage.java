@@ -23,7 +23,10 @@ import java.util.SortedMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Lays out one activity report: header, parties, the month as a daily table or a calendar grid, totals and signatures. */
+/**
+ * Lays out one activity report: header (beside the freelancer's company), parties, the month as a daily table or a calendar grid,
+ * totals and signatures.
+ */
 final class ActivityReportPage {
 
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
@@ -31,9 +34,18 @@ final class ActivityReportPage {
     private static final float BODY = 9.5f;
     private static final float SMALL = 8;
     private static final float ROW = 14;
+    /** A day of the daily table: a little tighter than the other rows, so that a month and the company fit one page. */
+    private static final float DAY_ROW = 13;
     private static final float GRID_ROW = 16;
     private static final float GRID_LABEL = 70;
     private static final float SIGNATURE_HEIGHT = 84;
+    /** The company block: its logo's box, its name's size, its lines' height and how many it takes at most. */
+    private static final float LOGO_WIDTH = 90;
+    private static final float LOGO_HEIGHT = 48;
+    private static final float COMPANY_NAME = 10.5f;
+    private static final float COMPANY_LINE = 9.5f;
+    private static final int COMPANY_LINES = 3;
+    private static final String SEPARATOR = " · ";
 
     private final PdfPageWriter writer;
     private final ActivityReportDocument report;
@@ -42,8 +54,10 @@ final class ActivityReportPage {
     private final Locale locale;
     private final Map<LocalDate, List<ActivityDay>> days;
     private final SortedMap<LocalDate, PublicHoliday> holidays;
+    /** The company's logo; null for none. */
+    private final byte[] logo;
 
-    ActivityReportPage(PdfPageWriter writer, ActivityReportDocument report) {
+    ActivityReportPage(PdfPageWriter writer, ActivityReportDocument report, byte[] logo) {
         this.writer = writer;
         this.report = report;
         this.template = report.template();
@@ -51,6 +65,7 @@ final class ActivityReportPage {
         this.locale = language.locale();
         this.days = report.daysByDate();
         this.holidays = FrenchPublicHolidays.in(report.month());
+        this.logo = logo == null ? null : logo.clone();
     }
 
     /** The document title: the client's own, or the standard one. */
@@ -78,6 +93,10 @@ final class ActivityReportPage {
     }
 
     private void header() throws IOException {
+        if (report.company() != null) {
+            companyHeader();
+            return;
+        }
         writer.moveDown(TITLE);
         writer.text(writer.left(), writer.cursor(), writer.ellipsize(title(), true, TITLE, writer.width() - 150), true, TITLE);
         writer.textRight(writer.right(), writer.cursor(), ActivityReportLabel.of(report.status()).in(language), true, 10);
@@ -85,6 +104,79 @@ final class ActivityReportPage {
         writer.text(writer.left(), writer.cursor(), monthTitle(), false, 12);
         writer.moveDown(10);
         writer.line(writer.left(), writer.cursor(), writer.right(), writer.cursor());
+    }
+
+    /**
+     * The header as the invoices lay theirs out: the freelancer's company on the left (its logo, then its name, header
+     * line, address and contact), and the title, month and status right-aligned beside it. The legal mentions go in the
+     * footer zone (see {@link #zones()}), so that the month stays on one page.
+     */
+    private void companyHeader() throws IOException {
+        float top = writer.cursor();
+        String title = writer.ellipsize(title(), true, TITLE, writer.width() * 0.45f);
+        String status = ActivityReportLabel.of(report.status()).in(language);
+        writer.textRight(writer.right(), top - TITLE, title, true, TITLE);
+        writer.textRight(writer.right(), top - TITLE - 16, monthTitle(), false, 12);
+        writer.textRight(writer.right(), top - TITLE - 31, status, true, 10);
+        float rightWidth = Math.max(writer.textWidth(title, true, TITLE),
+            Math.max(writer.textWidth(monthTitle(), false, 12), writer.textWidth(status, true, 10)));
+        float x = writer.left();
+        float logoHeight = 0;
+        if (logo != null) {
+            float logoWidth = writer.imageWidth(logo, LOGO_WIDTH, LOGO_HEIGHT);
+            logoHeight = writer.image(logo, x, top, LOGO_WIDTH, LOGO_HEIGHT);
+            x += logoWidth + 10;
+        }
+        float maxWidth = writer.right() - rightWidth - 20 - x;
+        List<String> parts = new ArrayList<>(report.company().addressLines());
+        if (report.company().contact() != null && !report.company().contact().isBlank()) {
+            parts.add(report.company().contact().strip());
+        }
+        float baseline = top - COMPANY_NAME;
+        writer.text(x, baseline, writer.ellipsize(report.company().name(), true, COMPANY_NAME, maxWidth), true, COMPANY_NAME);
+        for (String line : packed(parts, maxWidth)) {
+            baseline -= COMPANY_LINE;
+            writer.text(x, baseline, line, false, SMALL);
+        }
+        writer.moveDown(Math.max(Math.max(logoHeight, top - baseline + 3), TITLE + 35) + 6);
+        writer.line(writer.left(), writer.cursor(), writer.right(), writer.cursor());
+    }
+
+    /**
+     * The parts on as few lines as they take, side by side when they fit, each cut to the width, and the last line
+     * ellipsized when there are more than {@link #COMPANY_LINES}.
+     */
+    private List<String> packed(List<String> parts, float maxWidth) throws IOException {
+        List<String> lines = new ArrayList<>();
+        String line = null;
+        for (String part : parts) {
+            String joined = line == null ? part : line + SEPARATOR + part;
+            if (line != null && writer.textWidth(joined, false, SMALL) > maxWidth) {
+                lines.add(line);
+                line = part;
+            } else {
+                line = joined;
+            }
+        }
+        if (line != null) {
+            lines.add(line);
+        }
+        if (lines.size() > COMPANY_LINES) {
+            List<String> kept = new ArrayList<>(lines.subList(0, COMPANY_LINES - 1));
+            kept.add(String.join(SEPARATOR, lines.subList(COMPANY_LINES - 1, lines.size())));
+            lines = kept;
+        }
+        List<String> fitted = new ArrayList<>();
+        for (String each : lines) {
+            fitted.add(writer.ellipsize(each, false, SMALL, maxWidth));
+        }
+        return fitted;
+    }
+
+    /** What the report prints small on every page: the freelancer's legal mentions, as on the invoices, when shown. */
+    PdfPageWriter.Zones zones() {
+        String legal = report.company() == null ? null : String.join(SEPARATOR, report.company().legalLines());
+        return new PdfPageWriter.Zones(legal, null, null, null, null);
     }
 
     /** Consultant, client, period and ESN in two columns, then the mission on a full-width line. */
@@ -124,13 +216,13 @@ final class ActivityReportPage {
         float[] widths = template.showsLocation() ? new float[] {70, 75, 55, 115} : new float[] {70, 75, 55};
         tableHeader(widths);
         for (LocalDate date : report.month().atDay(1).datesUntil(report.month().atEndOfMonth().plusDays(1)).toList()) {
-            if (writer.ensureSpace(ROW)) {
+            if (writer.ensureSpace(DAY_ROW)) {
                 tableHeader(widths);
             }
-            writer.moveDown(ROW);
+            writer.moveDown(DAY_ROW);
             float baseline = writer.cursor();
             if (isOff(date)) {
-                writer.shade(writer.left(), baseline - 4, writer.width(), ROW);
+                writer.shade(writer.left(), baseline - 4, writer.width(), DAY_ROW);
             }
             List<ActivityDay> parts = parts(date);
             double worked = worked(parts);

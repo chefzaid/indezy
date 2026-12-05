@@ -51,11 +51,11 @@ Cliquez sur **Télécharger le PDF**. Le document suit le modèle défini sur la
 - la distinction entre sur site et télétravail ;
 - une note de bas de page.
 
-Le PDF indique qui a répondu et quand. Le modèle se règle dans le formulaire du client : voir [Clients, ESN et contacts](/help/clients-contacts).
+Le PDF indique qui a répondu et quand. Votre société figure en tête, comme sur vos factures, depuis votre identité de facturation : votre logo, votre nom, votre accroche, votre adresse, votre e-mail et votre téléphone à côté du titre, et vos mentions légales (forme juridique et capital, immatriculation, SIRET, numéro de TVA) au pied de la page ; voir [Devis et factures](/help/invoices-quotes). Le modèle se règle dans le formulaire du client : voir [Clients, ESN et contacts](/help/clients-contacts).
 
 ## Facturer le mois
 
-Un mois avec des jours travaillés, sauf s'il est refusé, peut être facturé une fois. Cliquez sur **Créer la facture** sur la carte : Indezy prépare une facture en brouillon, jours travaillés × TJM. La suite est dans [Devis et factures](/help/invoices-quotes).
+Un mois avec des jours travaillés, sauf s'il est renvoyé pour corrections, peut être facturé une fois. Cliquez sur **Créer la facture** sur la carte : Indezy prépare une facture en brouillon, jours travaillés × TJM. La suite est dans [Devis et factures](/help/invoices-quotes).
 
 ## Terminer une mission
 

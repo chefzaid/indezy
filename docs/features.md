@@ -1729,7 +1729,9 @@ An accepted mission's page has an **Activity reports** card for the monthly comp
   the month to draft and stops its link.
 - **Download PDF** follows the template of the mission's ESN, else its client (title, portrait day list or landscape
   month grid, language, on-site / remote split, footer), and prints who answered and when, a simple electronic
-  signature.
+  signature. The freelancer's company heads it as on the invoices, from the same billing identity: the logo, name,
+  tagline, address, email and phone beside the title, the legal mentions (legal form and capital, registration, SIRET,
+  VAT number) in the page footer, so that a month with its comment and answer still fits one page.
 - A month with days worked, unless sent back for corrections, can be [invoiced](#invoices).
 
 **End the mission** records the day it ended and why; its reports, the CRA page, the dashboard, the yearly review and
@@ -1897,7 +1899,7 @@ ended and not yet due reads **To declare by …**. Profile → Billing → **URS
 frequency (monthly by default), the versement libératoire and the member's own rate in percent of the revenue, which
 replaces the official one. For an EI under the real regime affiliated with the SSI (its activity not the CIPAV's) and
 without an own rate, the year's contributions are computed on its profit so far, the revenue received less the
-deductible expenses (**Expenses**), at the rates applying from 2026 (`IndependentContributions`;
+deductible expenses (**Expense reports**), at the rates applying from 2026 (`IndependentContributions`;
 entreprendre.service-public.gouv.fr F33351, checked on 2026-11-24): the base is the profit less a flat 26 % abatement;
 health and maternity on a rate rising with the base (0 % under 20 % of the PASS of 48,060 €, then in straight lines to
 1.5 % at 40 %, 4 % at 60 %, 6.5 % at 110 %, 7.7 % at two PASS and 8.5 % at three, the table being followed where the
@@ -1948,9 +1950,9 @@ Val-de-Marne (94), an individual business the 15th (last name A to H) or the 17t
 00 to 68), the 20th (69 to 78) or the 21st (79 to 99); elsewhere, an individual business the 16th (A to H) or the 19th
 (I to Z), a company the 21st. Without the postcode, the name or the SIREN it needs, only the month shows.
 
-### Expenses
+### Expense Reports
 
-**Expenses** (`/expenses`, in the menu after **Quotes**) records the business expenses of a year: the date, what for,
+**Expense reports** (**Notes de frais**, `/expenses`, in the menu after **Activity reports**) records the business expenses of a year: the date, what for,
 a category (travel, meals, equipment, software, training, office, insurance, fees, other), the amount VAT included, the
 VAT it includes (never more than the amount), optionally a won mission and notes. The page totals the year, its VAT and
 what the expenses cost net, by month and by category, and says what they change under the legal status of

@@ -2,6 +2,14 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les notes de frais, après les CRA
+
+**Dépenses** devient **Notes de frais**, juste après **CRA** dans le menu et avant **Factures** et **Devis**. Voir [Devis et factures](/help/invoices-quotes).
+
+### Votre société sur vos CRA
+
+Le PDF d'un CRA porte désormais votre société comme vos factures, depuis votre identité de facturation : votre logo, votre nom, votre adresse, votre e-mail et votre téléphone à côté du titre, et vos mentions légales (SIRET, numéro de TVA, capital) au pied de la page. Le mois tient toujours sur une page. Voir [Les CRA](/help/activity-reports).
+
 ### Les CRA envoyés à leur valideur
 
 **Envoyer pour validation** demande désormais, la première fois, qui valide les CRA de la mission, parmi les contacts de l'ESN et du client. Indezy lui envoie ensuite chaque mois par e-mail, avec son PDF et deux liens, **Valider** et **Demander des corrections**, et vous envoie sa réponse ; un mois renvoyé affiche les corrections à apporter. Voir [Les CRA](/help/activity-reports).

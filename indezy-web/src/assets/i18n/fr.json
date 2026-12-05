@@ -94,7 +94,7 @@
     "quotes": "Devis",
     "network": "Réseau",
     "help": "Aide",
-    "expenses": "Dépenses"
+    "expenses": "Notes de frais"
   },
   "archive": {
     "title": "Archives",
@@ -5475,11 +5475,11 @@
     "privacy": "Politique de confidentialité"
   },
   "expenses": {
-    "title": "Dépenses",
+    "title": "Notes de frais",
     "subtitle": "Vos frais professionnels, et ce qu'ils changent à votre revenu net selon votre statut",
-    "new": "Ajouter une dépense",
-    "newTitle": "Nouvelle dépense",
-    "editTitle": "Modifier la dépense",
+    "new": "Ajouter une note de frais",
+    "newTitle": "Nouvelle note de frais",
+    "editTitle": "Modifier la note de frais",
     "spentOn": "Date",
     "category": "Catégorie",
     "label": "Objet",
@@ -5494,7 +5494,7 @@
     "nextYear": "Année suivante",
     "total": "Dépensé cette année, TTC",
     "vatTotal": "Dont TVA",
-    "netCost": "Ce qu'elles vous coûtent, net",
+    "netCost": "Ce que vos frais vous coûtent, net",
     "noStatus": "Aucun statut juridique indiqué",
     "setStatus": "L'indiquer dans Profil → Facturation",
     "treatments": {
@@ -5505,15 +5505,15 @@
     },
     "byMonth": "Par mois",
     "byCategory": "Par catégorie",
-    "none": "Aucune dépense en {{year}}.",
+    "none": "Aucune note de frais en {{year}}.",
     "includingVat": "dont TVA {{vat}} €",
     "actions": "Actions pour {{name}}",
-    "created": "Dépense ajoutée",
-    "saved": "Dépense enregistrée",
-    "deleted": "Dépense supprimée",
-    "deleteConfirm": "Supprimer cette dépense ?",
-    "loadError": "Les dépenses n'ont pas pu être chargées",
-    "saveError": "La dépense n'a pas pu être enregistrée",
+    "created": "Note de frais ajoutée",
+    "saved": "Note de frais enregistrée",
+    "deleted": "Note de frais supprimée",
+    "deleteConfirm": "Supprimer cette note de frais ?",
+    "loadError": "Les notes de frais n'ont pas pu être chargées",
+    "saveError": "La note de frais n'a pas pu être enregistrée",
     "categories": {
       "TRAVEL": "Déplacements",
       "MEALS": "Repas",

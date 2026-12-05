@@ -41,7 +41,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 
     await page.locator('[data-new-expense]').click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: en ? 'New expense' : 'Nouvelle dépense' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: en ? 'New expense report' : 'Nouvelle note de frais' })).toBeVisible();
     await dialog.locator('input[type="date"]').fill(`${year}-03-12`);
     await dialog.locator('[data-expense-label]').fill(en ? 'Train to Lyon' : 'Train pour Lyon');
     await dialog.locator('[data-expense-amount]').fill('120');
