@@ -2,7 +2,7 @@
 <mat-dialog-content>
   <p class="hint">{{ 'ai.posting.hint' | translate }}</p>
   <div class="pdf">
-    <input #pdfInput type="file" accept="application/pdf,.pdf" hidden (change)="fromPdf($event)" data-ai-posting-pdf-input>
+    <input #pdfInput aria-label="{{ 'ai.posting.pdf' | translate }}" type="file" accept="application/pdf,.pdf" hidden (change)="fromPdf($event)" data-ai-posting-pdf-input>
     <button mat-stroked-button type="button" (click)="pdfInput.click()" [disabled]="loadingPdf || reading" data-ai-posting-pdf>
       @if (loadingPdf) {
         <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>

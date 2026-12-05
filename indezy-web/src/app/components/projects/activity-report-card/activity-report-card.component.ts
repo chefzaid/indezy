@@ -322,14 +322,14 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       next: () => {
         this.isBusy = false;
         this.notifications.success('activityReports.invoiced');
-        this.router.navigate(['/invoices']);
+        void this.router.navigate(['/invoices']);
       },
       error: (error: HttpErrorResponse) => {
         this.isBusy = false;
         const key = invoiceErrorKey(error, 'activityReports.invoiceError');
         this.notifications.error(key);
         if (key === 'invoices.errors.alreadyInvoiced') {
-          this.router.navigate(['/invoices']);
+          void this.router.navigate(['/invoices']);
         }
       }
     });

@@ -46,6 +46,16 @@
   line-height: 1.5;
 }
 
+// The badges a tooltip explains are buttons, reachable by keyboard, with the look of the others.
+:where(button.badge, button.market-chip) {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: help;
+}
+
 .site-badge {
   background: var(--app-chip-neutral-bg);
   color: var(--app-chip-neutral-text);

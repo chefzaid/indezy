@@ -108,7 +108,7 @@ export class LoginComponent implements OnInit {
     this.isLoading = false;
     this.onHold = null;
     this.notificationService.success('auth.restored');
-    this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl('/dashboard');
   }
 
   onSubmit(restore = false): void {
@@ -171,7 +171,7 @@ export class LoginComponent implements OnInit {
   }
 
   private openDestination(): void {
-    this.router.navigateByUrl(loginDestination(this.route.snapshot.queryParamMap.get('returnUrl')));
+    void this.router.navigateByUrl(loginDestination(this.route.snapshot.queryParamMap.get('returnUrl')));
   }
 
   onSsoLogin(): void {

@@ -78,7 +78,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     const saved = this.savedLanguage();
     // At the root, a visitor who never chose follows the browser's language.
     if (this.language === 'fr' && !saved && globalThis.navigator?.language?.toLowerCase().startsWith('en')) {
-      this.router.navigate([HOME_PATHS.en], { replaceUrl: true, queryParamsHandling: 'preserve' });
+      void this.router.navigate([HOME_PATHS.en], { replaceUrl: true, queryParamsHandling: 'preserve' });
       return;
     }
     this.document.documentElement.lang = this.language;
@@ -104,13 +104,13 @@ export class HomeComponent implements OnInit, OnDestroy {
       // Private browsing: the address keeps the language.
     }
     if (language !== this.language) {
-      this.router.navigate([HOME_PATHS[language]]);
+      void this.router.navigate([HOME_PATHS[language]]);
     }
   }
 
   /** The login screen, which offers the password and **Continue with SSO**. */
   signIn(): void {
-    this.router.navigate(['/login']);
+    void this.router.navigate(['/login']);
   }
 
   /** The page's title, description, languages and card, for search engines and link previews. */

@@ -30,11 +30,23 @@ interface Token {
   opensSentence: boolean;
 }
 
+/** What may close a word: a bracket, a quote or a punctuation mark. */
+const CLOSING = new Set([...")»”'’.,;:!?…"]);
+
+/** The word without what closes it; walked back by hand, a long run of marks taking no longer. */
+function withoutClosing(word: string): string {
+  let end = word.length;
+  while (end > 0 && CLOSING.has(word[end - 1])) {
+    end--;
+  }
+  return word.slice(0, end);
+}
+
 function tokens(text: string): Token[] {
   const found: Token[] = [];
   let opensSentence = true;
   for (const raw of text.split(/\s+/)) {
-    const word = raw.replace(/^[("«“'‘]+/, '').replace(/[)»”'’.,;:!?…]+$/, '');
+    const word = withoutClosing(raw.replace(/^[("«“'‘]+/, ''));
     if (word) {
       found.push({ word, opensSentence });
     }

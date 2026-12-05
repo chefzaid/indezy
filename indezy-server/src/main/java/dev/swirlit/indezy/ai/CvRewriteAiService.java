@@ -51,7 +51,7 @@ public class CvRewriteAiService {
     /** At most this much of the kept CV file is read. */
     static final int FILE_TEXT_MAX = 12_000;
     private static final String HIDDEN = "[…]";
-    private static final Pattern CONTACT = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+|https?://\\S+|www\\.\\S+|(linkedin|github)\\.com/\\S+" +
+    private static final Pattern CONTACT = Pattern.compile("[\\w.+-]++@[\\w-]++(?:\\.[\\w-]++)++|https?://\\S+|www\\.\\S+|(linkedin|github)\\.com/\\S+" +
         "|\\+?\\d[\\d .()-]{7,}\\d", Pattern.CASE_INSENSITIVE);
     /** A block refined is at most this long, as a past position's description is. */
     public static final int REFINE_TEXT_MAX = EXPERIENCE_DESCRIPTION_MAX;
@@ -311,7 +311,7 @@ public class CvRewriteAiService {
         // Anonymized: the AI reads neither the author's name and contact, nor the clients and employers.
         DossierDto dossier = dossiers.dossier(userId, freelanceId, DossierLayout.ANONYMOUS);
         List<CareerDtos.Experience> experiences = career.experiences(freelanceId);
-        String file = fromFile ? fileText(userId, freelanceId) : null;
+        String file = fromFile ? redactedFileText(userId, freelanceId) : null;
         Rewriting rewriting = ai.structured(userId, AiFeature.DOSSIER, SYSTEM, context(dossier, positioning, style, language) + fileContext(file),
             Rewriting.class, MAX_TOKENS, OutputConfig.Effort.LOW);
         return review(dossier, experiences, rewriting).withFile(file).withMissionIds(dossiers.missionIds(freelanceId));
@@ -334,6 +334,11 @@ public class CvRewriteAiService {
      */
     @Transactional(readOnly = true)
     public String fileText(Long userId, Long freelanceId) {
+        return redactedFileText(userId, freelanceId);
+    }
+
+    /** {@link #fileText}, each read in a transaction of its own: the rewriting's AI call holds none. */
+    private String redactedFileText(Long userId, Long freelanceId) {
         ProfileCv cv = cvFiles.file(freelanceId);
         String text = ProfileImportAiService.text(cv.getFileName(), cv.getContent());
         return redact(text.length() > FILE_TEXT_MAX ? text.substring(0, FILE_TEXT_MAX) : text, terms(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED)));

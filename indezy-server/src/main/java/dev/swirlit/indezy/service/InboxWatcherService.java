@@ -72,7 +72,7 @@ public class InboxWatcherService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TOKEN_BYTES = 20;
     private static final Set<ProjectStatus> OPEN = EnumSet.of(ProjectStatus.CONTACT, ProjectStatus.INTERVIEW, ProjectStatus.OFFER);
-    private static final Pattern EMAIL = Pattern.compile("([\\w.+'-]+@[\\w-]+(?:\\.[\\w-]+)+)");
+    private static final Pattern EMAIL = Pattern.compile("([\\w.+'-]++@[\\w-]++(?:\\.[\\w-]++)++)");
     /** The original sender of an email forwarded by hand: the first "From:" or "De :" line of the forwarded message. */
     private static final Pattern FORWARDED_FROM = Pattern.compile("(?im)^[>\\s*]*(?:from|de)\\s*:\\s*(.+)$");
     private static final Set<String> CONFIRMATIONS = Set.of("forwarding-noreply@google.com");
@@ -316,8 +316,8 @@ public class InboxWatcherService {
         if (open <= 0 || !header.substring(open).toLowerCase(Locale.ROOT).contains("<" + sender + ">")) {
             return Optional.empty();
         }
-        String[] words = header.substring(0, open).strip().replaceAll("^\"|\"$", "").strip().split("\\s+");
-        if (words.length < 2 || java.util.Arrays.stream(words).anyMatch(word -> !word.matches("\\p{L}+(['-]\\p{L}+)*"))) {
+        String[] words = header.substring(0, open).strip().replaceAll("(?:^\")|(?:\"$)", "").strip().split("\\s+");
+        if (words.length < 2 || java.util.Arrays.stream(words).anyMatch(word -> !word.matches("\\p{L}++(?:['-]\\p{L}++)*+"))) {
             return Optional.empty();
         }
         return Optional.of(new String[] {words[0], String.join(" ", java.util.Arrays.asList(words).subList(1, words.length))});
@@ -330,7 +330,7 @@ public class InboxWatcherService {
      */
     static String[] name(String local) {
         String[] parts = local.split("[._]");
-        if (parts.length < 2 || java.util.Arrays.stream(parts).anyMatch(part -> !part.matches("\\p{L}+(-\\p{L}+)*"))) {
+        if (parts.length < 2 || java.util.Arrays.stream(parts).anyMatch(part -> !part.matches("\\p{L}++(?:-\\p{L}++)*+"))) {
             return new String[] {local, null};
         }
         List<String> named = java.util.Arrays.stream(parts).map(InboxWatcherService::capitalized).toList();

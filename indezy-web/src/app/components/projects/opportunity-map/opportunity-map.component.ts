@@ -122,7 +122,7 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
     link.textContent = pin.role;
     link.addEventListener('click', event => {
       event.preventDefault();
-      this.router.navigate(['/projects', pin.projectId]);
+      void this.router.navigate(['/projects', pin.projectId]);
     });
     const facts = document.createElement('span');
     facts.textContent = [pin.clientName, this.translate.instant(`projects.statuses.${pin.status}`), pin.place].filter(Boolean).join(' · ');

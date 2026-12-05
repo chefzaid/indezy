@@ -141,7 +141,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           console.error('Error loading source:', error);
           this.notificationService.error('errors.loadingSource');
           this.isLoading = false;
-          this.router.navigate(['/sources']);
+          void this.router.navigate(['/sources']);
         }
       });
   }
@@ -171,7 +171,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         next: () => {
           this.notificationService.success(this.isEditMode ? 'sources.updateSuccess' : 'sources.createSuccess');
           this.saved = true;
-          this.router.navigate(['/sources']);
+          void this.router.navigate(['/sources']);
         },
         error: (error) => {
           console.error('Error saving source:', error);
@@ -190,7 +190,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   onCancel(): void {
-    this.router.navigate(['/sources']);
+    void this.router.navigate(['/sources']);
   }
 
   getFieldError(fieldName: string): string {

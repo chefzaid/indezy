@@ -163,15 +163,15 @@ export class ContactListComponent implements OnInit, OnDestroy {
 
   onCreate(): void {
     const clientId = this.selectedClient;
-    this.router.navigate(['/contacts/new'], clientId !== '' ? { queryParams: { clientId } } : {});
+    void this.router.navigate(['/contacts/new'], clientId !== '' ? { queryParams: { clientId } } : {});
   }
 
   onView(contact: ContactDto): void {
-    this.router.navigate(['/contacts', contact.id]);
+    void this.router.navigate(['/contacts', contact.id]);
   }
 
   onEdit(contact: ContactDto): void {
-    this.router.navigate(['/contacts', contact.id, 'edit']);
+    void this.router.navigate(['/contacts', contact.id, 'edit']);
   }
 
   onDelete(contact: ContactDto): void {

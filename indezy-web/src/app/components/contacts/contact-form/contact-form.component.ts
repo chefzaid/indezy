@@ -183,7 +183,7 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
             });
           } else {
             this.notificationService.error('errors.contactNotFound');
-            this.router.navigate(['/contacts']);
+            void this.router.navigate(['/contacts']);
           }
           this.isLoading = false;
         },
@@ -197,7 +197,7 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.notificationService.error(error?.status === 404 ? 'errors.contactNotFound' : 'errors.loadingContact');
           this.isLoading = false;
           // Nothing to show or edit: go back to the list instead of an empty page.
-          this.router.navigate(['/contacts']);
+          void this.router.navigate(['/contacts']);
         }
       });
   }
@@ -255,11 +255,11 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   /** Returns to the client page when opened from it, otherwise to the contact (or the list). */
   private navigateAway(contactId?: number): void {
     if (this.parentClientId) {
-      this.router.navigate(['/clients', this.parentClientId], { queryParams: { tab: 'contacts' } });
+      void this.router.navigate(['/clients', this.parentClientId], { queryParams: { tab: 'contacts' } });
     } else if (contactId) {
-      this.router.navigate(['/contacts', contactId]);
+      void this.router.navigate(['/contacts', contactId]);
     } else {
-      this.router.navigate(['/contacts']);
+      void this.router.navigate(['/contacts']);
     }
   }
 

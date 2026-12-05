@@ -67,9 +67,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         }
         injector.get(NotificationService).sessionEnded();
         if (left && left !== '/') {
-          router.navigate(['/login'], { queryParams: { returnUrl: left } });
+          void router.navigate(['/login'], { queryParams: { returnUrl: left } });
         } else {
-          router.navigate(['/login']);
+          void router.navigate(['/login']);
         }
       } else if (error.status === 403) {
         notify('errors.forbidden');

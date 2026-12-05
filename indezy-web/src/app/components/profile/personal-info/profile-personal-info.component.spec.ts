@@ -150,7 +150,7 @@ describe('ProfilePersonalInfoComponent', () => {
     const purposes = Object.fromEntries([...element().querySelectorAll('input[formControlName]')]
       .map(input => [input.getAttribute('formControlName'), input.getAttribute('autocomplete')]));
     expect(purposes).toEqual(jasmine.objectContaining({ firstName: 'given-name', lastName: 'family-name', email: 'email', phone: 'tel',
-      city: 'address-level2', address: 'street-address', position: 'organization-title', website: 'url' }));
+      city: 'address-level2', address: 'address-line1', position: 'organization-title', website: 'url' }));
   });
 
   it('counts the characters of the bio', () => {

@@ -17,15 +17,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class PluralMarkersTest {
 
-    private static final Pattern MARKED = Pattern.compile("\"[^\"\\n]*\\w\\((?:s|es|ies|e|x)\\)[^\"\\n]*\"");
+    private static final Pattern LITERAL = Pattern.compile("\"[^\"\\n]*+\"");
+    private static final Pattern MARKER = Pattern.compile("\\w\\((?:e?s|ies|e|x)\\)");
 
     @Test
     void noDocumentOrEmailTextMarksAPluralWithParentheses() throws IOException {
         List<String> marked;
         try (Stream<Path> files = Stream.of("pdf", "mail").flatMap(PluralMarkersTest::sources)) {
-            marked = files.flatMap(PluralMarkersTest::lines).filter(line -> MARKED.matcher(line).find()).toList();
+            marked = files.flatMap(PluralMarkersTest::lines).filter(PluralMarkersTest::marksAPlural).toList();
         }
         assertThat(marked).isEmpty();
+    }
+
+    private static boolean marksAPlural(String line) {
+        return LITERAL.matcher(line).results().anyMatch(literal -> MARKER.matcher(literal.group()).find());
     }
 
     private static Stream<Path> sources(String folder) {

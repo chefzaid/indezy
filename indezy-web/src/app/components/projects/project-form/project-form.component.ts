@@ -284,7 +284,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
             });
           } else {
             this.notificationService.error('errors.projectNotFound');
-            this.router.navigate(['/projects']);
+            void this.router.navigate(['/projects']);
           }
           this.isLoading = false;
         },
@@ -298,7 +298,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.notificationService.error(error?.status === 404 ? 'errors.projectNotFound' : 'errors.loadingProject');
           this.isLoading = false;
           // Nothing to show or edit: go back to the list instead of an empty page.
-          this.router.navigate(['/projects']);
+          void this.router.navigate(['/projects']);
         }
       });
   }
@@ -341,7 +341,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.notificationService.success(this.isEditMode ? 'projects.updateSuccess' : 'projects.createSuccess');
           const savedId = saved?.id ?? this.projectId;
           this.saved = true;
-          this.router.navigate(savedId ? ['/projects', savedId] : ['/projects']);
+          void this.router.navigate(savedId ? ['/projects', savedId] : ['/projects']);
         },
         error: (error: HttpErrorResponse) => {
           console.error('Error saving project:', error);
@@ -434,7 +434,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   onCancel(): void {
-    this.router.navigate(this.isEditMode && this.projectId ? ['/projects', this.projectId] : ['/projects']);
+    void this.router.navigate(this.isEditMode && this.projectId ? ['/projects', this.projectId] : ['/projects']);
   }
 
   getFieldError(fieldName: string): string {

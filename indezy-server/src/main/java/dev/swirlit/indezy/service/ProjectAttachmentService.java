@@ -45,6 +45,7 @@ public class ProjectAttachmentService {
     }
 
     /** The file, kept as the dossier of {@code cvProfileId} when that is one of the workspace's CV profiles. */
+    @Transactional(rollbackFor = IOException.class)
     public ProjectAttachmentDto upload(Long projectId, MultipartFile file, Long cvProfileId) throws IOException {
         Project project = projects.findById(projectId).orElseThrow(() ->
             new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, projectId)));

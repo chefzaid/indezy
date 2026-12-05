@@ -413,6 +413,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/theme/theme.service',
   'shared/utils/billing-validators',
   'shared/utils/count-key',
+  'shared/utils/dashed-words',
   'shared/utils/download-file',
   'shared/utils/email-template',
   'shared/utils/fact-check',

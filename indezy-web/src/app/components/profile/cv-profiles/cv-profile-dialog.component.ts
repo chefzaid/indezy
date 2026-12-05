@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
-import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -169,7 +168,6 @@ export class CvProfileDialogComponent implements OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialogRef = inject<MatDialogRef<CvProfileDialogComponent, boolean>>(MatDialogRef);
-  private readonly sanitizer = inject(DomSanitizer);
   readonly profile = inject<{ profile?: CvProfile } | null>(MAT_DIALOG_DATA, { optional: true })?.profile ?? null;
 
   sources: CvProfileSources | null = null;
@@ -190,7 +188,8 @@ export class CvProfileDialogComponent implements OnDestroy {
     { name: 'teal', value: '#00796B' }, { name: 'violet', value: '#6A1B9A' }, { name: 'red', value: '#C62828' }, { name: 'slate', value: '#455A64' }];
   previewing = false;
   /** The dossier's pages as the profile is set now, unsaved: the first ones, and how many it has. */
-  previewUrls: SafeUrl[] = [];
+  /** The pages' blob addresses, which Angular lets through as they are. */
+  previewUrls: string[] = [];
   previewPages = 0;
   private objectUrls: string[] = [];
 
@@ -211,7 +210,7 @@ export class CvProfileDialogComponent implements OnDestroy {
         this.release();
         this.previewPages = pages[0].pages;
         this.objectUrls = pages.map(page => URL.createObjectURL(page.image));
-        this.previewUrls = this.objectUrls.map(url => this.sanitizer.bypassSecurityTrustUrl(url));
+        this.previewUrls = [...this.objectUrls];
         this.changes.markForCheck();
       },
       error: () => {

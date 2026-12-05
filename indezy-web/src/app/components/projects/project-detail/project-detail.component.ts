@@ -286,7 +286,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
             }
           } else {
             this.notificationService.error('errors.projectNotFound');
-            this.router.navigate(['/projects']);
+            void this.router.navigate(['/projects']);
           }
           this.isLoading = false;
         },
@@ -300,7 +300,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
           this.notificationService.error(error?.status === 404 ? 'errors.projectNotFound' : 'errors.loadingProject');
           this.isLoading = false;
           // Nothing to show or edit: go back to the list instead of an empty page.
-          this.router.navigate(['/projects']);
+          void this.router.navigate(['/projects']);
         }
       });
   }
@@ -424,12 +424,12 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
   }
 
   onBack(): void {
-    this.router.navigate(['/projects']);
+    void this.router.navigate(['/projects']);
   }
 
   onEdit(): void {
     if (this.project) {
-      this.router.navigate(['/projects', this.project.id, 'edit']);
+      void this.router.navigate(['/projects', this.project.id, 'edit']);
     }
   }
 
@@ -450,7 +450,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
         .subscribe({
           next: () => {
             this.notificationService.success('projects.deleteSuccess');
-            this.router.navigate(['/projects']);
+            void this.router.navigate(['/projects']);
           },
           error: (error) => {
             console.error('Error deleting project:', error);

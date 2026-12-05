@@ -60,7 +60,7 @@ export class RegisterComponent implements OnInit {
   ngOnInit(): void {
     // Redirect if already authenticated
     if (this.authService.isAuthenticated()) {
-      this.router.navigate(['/dashboard']);
+      void this.router.navigate(['/dashboard']);
     }
   }
 
@@ -107,7 +107,7 @@ export class RegisterComponent implements OnInit {
             return;
           }
           this.notificationService.success('auth.registerSuccess');
-          this.router.navigate(['/dashboard']);
+          void this.router.navigate(['/dashboard']);
         },
         error: (error) => {
           this.isLoading = false;

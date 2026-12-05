@@ -121,11 +121,11 @@ export class SourceListComponent implements OnInit, OnDestroy {
   }
 
   onCreate(): void {
-    this.router.navigate(['/sources/new']);
+    void this.router.navigate(['/sources/new']);
   }
 
   onEdit(source: SourceDto): void {
-    this.router.navigate(['/sources', source.id, 'edit']);
+    void this.router.navigate(['/sources', source.id, 'edit']);
   }
 
   onDelete(source: SourceDto): void {

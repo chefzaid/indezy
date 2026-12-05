@@ -146,7 +146,7 @@
             </button>
           </mat-chip-row>
         }
-        <input name="skillInput" [(ngModel)]="skillInput" (ngModelChange)="skillTyped($event)" [matChipInputFor]="skillGrid"
+        <input aria-label="{{ 'offers.filters.skills' | translate }}" name="skillInput" [(ngModel)]="skillInput" (ngModelChange)="skillTyped($event)" [matChipInputFor]="skillGrid"
           [matChipInputSeparatorKeyCodes]="separatorKeys" (matChipInputTokenEnd)="addSkill($event)" [matAutocomplete]="skillAuto"
           [placeholder]="'offers.filters.skillsPlaceholder' | translate" maxlength="60">
       </mat-chip-grid>

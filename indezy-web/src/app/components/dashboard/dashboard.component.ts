@@ -312,7 +312,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private onSurface(color: string): string {
     if (!this.theme.isDark() || !/^#[0-9a-f]{6}$/i.test(color)) {return color;}
     return '#' + (color.slice(1).match(/../g) ?? [])
-      .map(channel => Math.round(parseInt(channel, 16) * 0.6 + 255 * 0.4).toString(16).padStart(2, '0'))
+      .map(channel => Math.round(Number.parseInt(channel, 16) * 0.6 + 255 * 0.4).toString(16).padStart(2, '0'))
       .join('');
   }
 

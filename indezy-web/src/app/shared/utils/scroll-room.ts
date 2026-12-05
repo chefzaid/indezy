@@ -25,7 +25,7 @@ export function keepScrollRoom(side: Side, measured?: (host: HTMLElement) => HTM
   let observed: HTMLElement | null = null;
   let observer: ResizeObserver | null = null;
   const measure = (bar: HTMLElement): void => {
-    const offset = parseFloat(getComputedStyle(bar)[side]) || parseFloat(getComputedStyle(host)[side]) || 0;
+    const offset = Number.parseFloat(getComputedStyle(bar)[side]) || Number.parseFloat(getComputedStyle(host)[side]) || 0;
     needs.get(page!)!.set(key, { side, pixels: bar.offsetHeight ? bar.offsetHeight + offset + 8 : 0 });
     apply(page!);
   };

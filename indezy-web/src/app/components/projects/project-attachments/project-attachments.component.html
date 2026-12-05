@@ -1,7 +1,7 @@
 <div class="attachments">
   <div class="attachments-header">
     <span class="attachments-title"><mat-icon>attach_file</mat-icon>{{ 'projects.attachments.title' | translate }}</span>
-    <input #picker type="file" hidden [accept]="accepted" (change)="upload(picker)">
+    <input #picker aria-label="{{ 'projects.attachments.add' | translate }}" type="file" hidden [accept]="accepted" (change)="upload(picker)">
     <button mat-stroked-button type="button" (click)="picker.click()" [disabled]="uploading">
       <mat-icon>upload_file</mat-icon>
       {{ 'projects.attachments.add' | translate }}

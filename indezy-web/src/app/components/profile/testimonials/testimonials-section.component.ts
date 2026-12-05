@@ -59,7 +59,7 @@ export class TestimonialsSectionComponent implements OnInit {
     firstName: ['', [Validators.required, Validators.maxLength(60)]],
     lastName: ['', [Validators.required, Validators.maxLength(60)]],
     // An address the link can reach: a domain with its extension, as the server asks.
-    email: ['', [Validators.required, trimmedEmail, trimmed(Validators.pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)), Validators.maxLength(254)]]
+    email: ['', [Validators.required, trimmedEmail, trimmed(Validators.pattern(/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/)), Validators.maxLength(254)]]
   });
 
   testimonials: Testimonial[] = [];

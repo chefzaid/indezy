@@ -11,9 +11,12 @@ import { AccountSecurityService } from '../../../services/account-security/accou
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
+/** The Material icon of a key and asterisks. */
+const KEY_ICON = 'password';
+
 export const EVENT_ICONS: Record<AccountEventType, string> = {
   SIGNED_IN: 'login', SIGN_IN_REFUSED: 'gpp_bad', SIGNED_OUT: 'logout', SESSION_REVOKED: 'phonelink_erase',
-  OTHER_SESSIONS_REVOKED: 'phonelink_erase', PASSWORD_CHANGED: 'password', PASSWORD_RESET: 'lock_reset', EMAIL_VERIFIED: 'mark_email_read',
+  OTHER_SESSIONS_REVOKED: 'phonelink_erase', PASSWORD_CHANGED: KEY_ICON, PASSWORD_RESET: 'lock_reset', EMAIL_VERIFIED: 'mark_email_read',
   TWO_FACTOR_ENABLED: 'verified_user',
   TWO_FACTOR_DISABLED: 'gpp_maybe', DATA_EXPORTED: 'download', DATA_IMPORTED: 'upload', ACCOUNT_DISABLED: 'block',
   ACCOUNT_ENABLED: 'check_circle', ACCOUNT_DELETION_REQUESTED: 'delete_forever', ACCOUNT_RESTORED: 'restore', API_TOKEN_CREATED: 'key', API_TOKEN_REVOKED: 'key_off', CONTACT_DATA_EXPORTED: 'download',
