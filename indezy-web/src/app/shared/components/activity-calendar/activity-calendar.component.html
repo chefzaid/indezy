@@ -11,11 +11,15 @@
           @if (editable) {
             <button type="button" class="day" [class.off]="cell.off" [class.outside]="cell.outsideMission"
               [attr.data-type]="cell.type" [class.half]="cell.halfDay" [attr.data-date]="cell.date"
+              [style.--morning]="cell.halves ? 'var(--' + cell.halves[0].type + ')' : null"
+              [style.--afternoon]="cell.halves ? 'var(--' + cell.halves[1].type + ')' : null"
               [attr.aria-label]="cell.description" [attr.title]="cell.description" (click)="toggle(cell)">
               <ng-container *ngTemplateOutlet="content; context: { $implicit: cell }"></ng-container>
             </button>
           } @else {
             <div class="day" [class.off]="cell.off" [class.outside]="cell.outsideMission" [attr.data-type]="cell.type"
+              [style.--morning]="cell.halves ? 'var(--' + cell.halves[0].type + ')' : null"
+              [style.--afternoon]="cell.halves ? 'var(--' + cell.halves[1].type + ')' : null"
               [class.half]="cell.halfDay" [attr.data-date]="cell.date" [attr.title]="cell.description">
               <span class="cdk-visually-hidden">{{ cell.description }}</span>
               <ng-container *ngTemplateOutlet="content; context: { $implicit: cell }"></ng-container>
@@ -31,7 +35,13 @@
 
 <ng-template #content let-cell>
   <span class="day-number" aria-hidden="true">{{ cell.dayNumber }}</span>
-  @if (cell.icon) {
+  @if (cell.halves) {
+    <span class="day-state halves" aria-hidden="true">
+      @for (half of cell.halves; track $index) {
+        <mat-icon [attr.data-half-type]="half.type">{{ half.icon }}</mat-icon>
+      }
+    </span>
+  } @else if (cell.icon) {
     <span class="day-state" aria-hidden="true">
       <mat-icon>{{ cell.icon }}</mat-icon>
       @if (cell.halfDay) {

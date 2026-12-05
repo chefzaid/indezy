@@ -2,6 +2,7 @@ package dev.swirlit.indezy.pdf;
 
 import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportLayout;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
@@ -97,6 +98,22 @@ class ActivityReportPdfRendererTest {
         // The split tells only the days that say where; a month that says it of none has none, and no place in its grid.
         assertThat(render(some).text()).contains("Jours travaillés : 2,5", "dont 1 sur site et 0 en télétravail");
         assertThat(render(none).text()).contains("Jours travaillés : 1,5").doesNotContain("dont", "Sur site", "Télétravail");
+    }
+
+    @Test
+    void daysOfTwoHalves_ShouldPrintBothPlacesAndTheHalfAbsence() throws IOException {
+        List<ActivityDay> days = List.of(new ActivityDay(NOVEMBER.atDay(2), ActivityDayType.ONSITE, true, ActivityDayPeriod.MORNING),
+            new ActivityDay(NOVEMBER.atDay(2), ActivityDayType.REMOTE, true, ActivityDayPeriod.AFTERNOON),
+            new ActivityDay(NOVEMBER.atDay(3), ActivityDayType.WORKED, true, ActivityDayPeriod.MORNING),
+            new ActivityDay(NOVEMBER.atDay(3), ActivityDayType.ABSENCE, true, ActivityDayPeriod.AFTERNOON));
+        ActivityReportDocument table = new ActivityReportDocument(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null);
+        ActivityReportDocument grid = new ActivityReportDocument(template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
+            "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null);
+
+        assertThat(render(table).text()).contains("Sur site / Télétravail", "Absence (demi-journée)", "Jours travaillés : 1,5",
+            "dont 0,5 sur site et 0,5 en télétravail", "Absences : 0,5");
+        assertThat(render(grid).text()).contains("S/T");
     }
 
     @Test

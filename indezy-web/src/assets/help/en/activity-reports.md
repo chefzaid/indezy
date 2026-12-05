@@ -10,7 +10,7 @@ Move between months with **Previous month** and **Next month**. **Saved months**
 ## Fill in the month
 
 1. Choose what you record: **Worked** (the default, without saying where), or from its menu **On site** or **Remote**; **Absence**, with **Full day** or **Half day** in its menu; or **Clear**.
-2. Tap the days in the calendar. Tap a day again to make it a half day of the same kind, once more to clear it.
+2. Tap the days in the calendar. Tap a day again to make it a half day of the same kind, once more to clear it. Tap a half day with another kind to give it to the other half: half a day on site and half remote, or half worked and half absent.
 3. Or click **Fill business days** to fill every empty business day at once with days worked, without saying where. **Clear all** starts over.
 4. Optionally add a **Comment for the approver**, for example a day off agreed with the manager.
 5. Click **Save**.

@@ -1705,7 +1705,11 @@ An accepted mission's page has an **Activity reports** card for the monthly comp
 
 - Pick what to record from two menus, **Worked** (the default, a day worked without saying where, or **On site** or
   **Remote**) and **Absence** (**Full day** or **Half day**), or **Clear**, then tap the days: a day of the same kind
-  tapped again becomes a half day, once more it is cleared. **Fill business days** fills the empty business days with
+  tapped again becomes a half day (its morning), once more it is cleared, and a half day tapped with another kind takes
+  it for its other half, so a day holds a morning and an afternoon of their own kinds (half on site and half remote,
+  half worked and half absent; `period` `MORNING` or `AFTERNOON`, a half sent without one taking the first free). The
+  calendar splits such a day on its diagonal; the PDF prints both places ("Sur site / Télétravail", "S/T" in the grid)
+  and the half absence, and the totals, the invoice's days and the kilometres add the halves. **Fill business days** fills the empty business days with
   days worked, without saying where (`WORKED`); only a place picked records it. Weekends and French public holidays are
   shaded. Totals (days, on site, remote, absences, amount before VAT) update as you type; the on-site and remote ones,
   the PDF's split and the professional kilometres count only the days that say where.

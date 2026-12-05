@@ -16,6 +16,7 @@ import dev.swirlit.indezy.model.ActivityReport;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
@@ -38,12 +39,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.Comparator;
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -263,20 +266,47 @@ public class ActivityReportService {
             new ResourceNotFoundException(String.format(ErrorMessages.ACTIVITY_REPORT_NOT_FOUND, projectId, month)));
     }
 
+    /**
+     * The requested entries, each date holding a full day or one or two halves of their own kinds; a half without its
+     * half takes the first one free (the morning, then the afternoon), as two halves of a date say both.
+     */
     private static List<ActivityDay> toDays(YearMonth month, List<ActivityDayDto> requested) {
-        Set<LocalDate> seen = new HashSet<>();
-        return requested.stream()
-            .map(day -> {
-                if (!YearMonth.from(day.getDate()).equals(month)) {
-                    throw new IllegalArgumentException(ErrorMessages.ACTIVITY_REPORT_DAY_OUTSIDE_MONTH);
-                }
-                if (!seen.add(day.getDate())) {
-                    throw new IllegalArgumentException(ErrorMessages.ACTIVITY_REPORT_DUPLICATE_DAY);
-                }
-                return new ActivityDay(day.getDate(), day.getType(), day.countsAsHalfDay());
-            })
-            .sorted(Comparator.comparing(ActivityDay::getDate))
-            .toList();
+        Map<LocalDate, List<ActivityDayDto>> byDate = new TreeMap<>();
+        for (ActivityDayDto day : requested) {
+            if (!YearMonth.from(day.getDate()).equals(month)) {
+                throw new IllegalArgumentException(ErrorMessages.ACTIVITY_REPORT_DAY_OUTSIDE_MONTH);
+            }
+            byDate.computeIfAbsent(day.getDate(), date -> new ArrayList<>()).add(day);
+        }
+        List<ActivityDay> days = new ArrayList<>();
+        byDate.forEach((date, entries) -> days.addAll(dayEntries(date, entries)));
+        return days;
+    }
+
+    private static List<ActivityDay> dayEntries(LocalDate date, List<ActivityDayDto> entries) {
+        if (entries.size() == 1 && !entries.getFirst().countsAsHalfDay()) {
+            return List.of(new ActivityDay(date, entries.getFirst().getType(), false));
+        }
+        if (entries.size() > 2 || entries.stream().anyMatch(entry -> !entry.countsAsHalfDay())) {
+            throw new IllegalArgumentException(ErrorMessages.ACTIVITY_REPORT_DUPLICATE_DAY);
+        }
+        EnumSet<ActivityDayPeriod> free = EnumSet.allOf(ActivityDayPeriod.class);
+        entries.stream().map(ActivityDayDto::getPeriod).filter(Objects::nonNull).forEach(period -> {
+            if (!free.remove(period)) {
+                throw new IllegalArgumentException(ErrorMessages.ACTIVITY_REPORT_DUPLICATE_DAY);
+            }
+        });
+        List<ActivityDay> halves = new ArrayList<>();
+        for (ActivityDayDto entry : entries) {
+            ActivityDayPeriod period = entry.getPeriod();
+            if (period == null) {
+                period = free.iterator().next();
+                free.remove(period);
+            }
+            halves.add(new ActivityDay(date, entry.getType(), true, period));
+        }
+        halves.sort(ActivityDay.IN_ORDER);
+        return halves;
     }
 
     /** The month's calendar for the mission: holidays, business days, mission dates and rate, without recorded days. */
@@ -304,8 +334,8 @@ public class ActivityReportService {
         ActivityReportDto dto = calendar(project, report.getPeriod(), forFreelance);
         dto.setStatus(report.getStatus());
         dto.setComment(report.getComment());
-        dto.setDays(report.getDays().stream()
-            .map(day -> new ActivityDayDto(day.getDate(), day.getType(), day.isHalfDay()))
+        dto.setDays(report.getDays().stream().sorted(ActivityDay.IN_ORDER)
+            .map(day -> new ActivityDayDto(day.getDate(), day.getType(), day.isHalfDay(), day.getHalf()))
             .toList());
         dto.setWorkedDays(report.getWorkedDays());
         dto.setOnsiteDays(report.getDaysOf(ActivityDayType.ONSITE));

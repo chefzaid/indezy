@@ -9,7 +9,6 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** Everything an activity report PDF prints, read from the report, its mission and the client's template. */
@@ -31,8 +30,9 @@ public record ActivityReportDocument(
         days = List.copyOf(days);
     }
 
-    public Map<LocalDate, ActivityDay> daysByDate() {
-        return days.stream().collect(Collectors.toMap(ActivityDay::getDate, Function.identity()));
+    /** Each recorded date's entries: its full day, or its morning before its afternoon. */
+    public Map<LocalDate, List<ActivityDay>> daysByDate() {
+        return days.stream().sorted(ActivityDay.IN_ORDER).collect(Collectors.groupingBy(ActivityDay::getDate, Collectors.toList()));
     }
 
     public double workedDays() {

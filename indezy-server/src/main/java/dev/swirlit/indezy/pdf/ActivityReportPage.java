@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.SortedMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** Lays out one activity report: header, parties, the month as a daily table or a calendar grid, totals and signatures. */
@@ -39,7 +40,7 @@ final class ActivityReportPage {
     private final ActivityReportTemplate template;
     private final DocumentLanguage language;
     private final Locale locale;
-    private final Map<LocalDate, ActivityDay> days;
+    private final Map<LocalDate, List<ActivityDay>> days;
     private final SortedMap<LocalDate, PublicHoliday> holidays;
 
     ActivityReportPage(PdfPageWriter writer, ActivityReportDocument report) {
@@ -120,7 +121,7 @@ final class ActivityReportPage {
     }
 
     private void dailyTable() throws IOException {
-        float[] widths = template.showsLocation() ? new float[] {70, 75, 55, 80} : new float[] {70, 75, 55};
+        float[] widths = template.showsLocation() ? new float[] {70, 75, 55, 115} : new float[] {70, 75, 55};
         tableHeader(widths);
         for (LocalDate date : report.month().atDay(1).datesUntil(report.month().atEndOfMonth().plusDays(1)).toList()) {
             if (writer.ensureSpace(ROW)) {
@@ -131,13 +132,14 @@ final class ActivityReportPage {
             if (isOff(date)) {
                 writer.shade(writer.left(), baseline - 4, writer.width(), ROW);
             }
-            ActivityDay day = days.get(date);
+            List<ActivityDay> parts = parts(date);
+            double worked = worked(parts);
             List<String> cells = new ArrayList<>(List.of(date(date), capitalize(weekday(date, TextStyle.FULL)),
-                day != null && day.getType().isWorked() ? number(day.getDuration()) : ""));
+                worked > 0 ? number(worked) : ""));
             if (template.showsLocation()) {
-                cells.add(day != null && day.getType().isWorked() ? locationLabel(day.getType()) : "");
+                cells.add(places(parts, this::locationLabel, " / "));
             }
-            cells.add(remark(date, day));
+            cells.add(remark(date, parts));
             float x = writer.left() + 4;
             for (int column = 0; column < cells.size(); column++) {
                 float cellWidth = column < widths.length ? widths[column] : writer.right() - x;
@@ -209,19 +211,19 @@ final class ActivityReportPage {
 
     /** One day of the grid: its number, weekday initial, worked share, location code (when shown) and absence. */
     private List<String> gridColumn(LocalDate date) {
-        ActivityDay day = days.get(date);
-        boolean worked = day != null && day.getType().isWorked();
-        boolean absent = day != null && day.getType() == ActivityDayType.ABSENCE;
-        String workedCell = worked ? number(day.getDuration()) : "";
-        if (!worked && holidays.containsKey(date)) {
+        List<ActivityDay> parts = parts(date);
+        double worked = worked(parts);
+        double absent = absent(parts);
+        String workedCell = worked > 0 ? number(worked) : "";
+        if (worked == 0 && holidays.containsKey(date)) {
             workedCell = ActivityReportLabel.GRID_HOLIDAY_CODE.in(language);
         }
         List<String> values = new ArrayList<>(List.of(String.valueOf(date.getDayOfMonth()), weekday(date, TextStyle.NARROW),
             workedCell));
         if (template.showsLocation()) {
-            values.add(worked ? locationCode(day.getType()) : "");
+            values.add(places(parts, this::locationCode, "/"));
         }
-        values.add(absent ? number(day.getDuration()) : "");
+        values.add(absent > 0 ? number(absent) : "");
         return values;
     }
 
@@ -310,9 +312,29 @@ final class ActivityReportPage {
         writer.paragraph(template.footer(), false, SMALL, writer.width());
     }
 
-    private String remark(LocalDate date, ActivityDay day) {
-        if (day != null && day.getType() == ActivityDayType.ABSENCE) {
-            return (day.isHalfDay() ? ActivityReportLabel.HALF_DAY_ABSENCE : ActivityReportLabel.ABSENCE).in(language);
+    /** A day's entries: its full day, or its morning and afternoon; none for a day not recorded. */
+    private List<ActivityDay> parts(LocalDate date) {
+        return days.getOrDefault(date, List.of());
+    }
+
+    private static double worked(List<ActivityDay> parts) {
+        return parts.stream().mapToDouble(ActivityDay::getWorkedDuration).sum();
+    }
+
+    private static double absent(List<ActivityDay> parts) {
+        return parts.stream().filter(part -> part.getType() == ActivityDayType.ABSENCE).mapToDouble(ActivityDay::getDuration).sum();
+    }
+
+    /** Where the day's worked entries were, each place once: "Sur site / Télétravail" for a morning and an afternoon. */
+    private static String places(List<ActivityDay> parts, Function<ActivityDayType, String> name, String separator) {
+        return parts.stream().filter(part -> part.getType().isWorked()).map(part -> name.apply(part.getType()))
+            .filter(place -> !place.isEmpty()).distinct().collect(Collectors.joining(separator));
+    }
+
+    private String remark(LocalDate date, List<ActivityDay> parts) {
+        double absent = absent(parts);
+        if (absent > 0) {
+            return (absent < 1 ? ActivityReportLabel.HALF_DAY_ABSENCE : ActivityReportLabel.ABSENCE).in(language);
         }
         PublicHoliday holiday = holidays.get(date);
         if (holiday == null) {

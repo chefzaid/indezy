@@ -28,7 +28,7 @@ public final class ErrorMessages {
     public static final String ACTIVITY_REPORT_LOCKED = "The activity report is submitted or validated; reopen it to change it";
     public static final String ACTIVITY_REPORT_NOT_SUBMITTED = "The activity report is not waiting for validation";
     public static final String ACTIVITY_REPORT_DAY_OUTSIDE_MONTH = "Every day must belong to the report's month";
-    public static final String ACTIVITY_REPORT_DUPLICATE_DAY = "A day can be recorded only once";
+    public static final String ACTIVITY_REPORT_DUPLICATE_DAY = "A day holds one full day, or one morning and one afternoon";
     public static final String ACTIVITY_REPORT_REJECTION_REASON_REQUIRED = "A rejection needs a reason";
     public static final String ACTIVITY_REPORT_LINK_INVALID = "This validation link is invalid or has expired";
 

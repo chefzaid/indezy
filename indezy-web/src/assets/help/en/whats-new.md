@@ -4,7 +4,7 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ### Days worked, saying where only when you want
 
-An activity report's days now read **Worked** by default, without saying where: **Fill business days** fills the month with them, and **On site** or **Remote**, in the **Worked** menu, records the place when it matters. **Absence** has its own menu, full or half day, and a day tapped again becomes a half day. See [Activity reports](/help/activity-reports).
+An activity report's days now read **Worked** by default, without saying where: **Fill business days** fills the month with them, and **On site** or **Remote**, in the **Worked** menu, records the place when it matters. **Absence** has its own menu, full or half day, and a day tapped again becomes a half day. A day now holds a morning and an afternoon of their own kinds: half on site and half remote, or half worked and half absent, split on its diagonal in the calendar and printed so in the PDF. See [Activity reports](/help/activity-reports).
 
 ### Your CV with an opportunity's email
 

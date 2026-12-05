@@ -2381,7 +2381,7 @@
       "REJECTED": "Rejected"
     },
     "brushLabel": "Choose what you record, then tap the days:",
-    "brushHint": "Tap a day again to make it a half day, once more to clear it.",
+    "brushHint": "Tap a day again to make it a half day, once more to clear it; a half day tapped with another kind takes it for its other half.",
     "brushes": {
       "WORKED": "Without saying where",
       "ONSITE": "On site",
@@ -2456,7 +2456,15 @@
       "notWorked": "not worked",
       "weekend": "weekend",
       "outsideMission": "outside the assignment",
-      "holidayShort": "Holiday"
+      "holidayShort": "Holiday",
+      "morning": "morning {{state}}",
+      "afternoon": "afternoon {{state}}",
+      "halfKinds": {
+        "WORKED": "worked",
+        "ONSITE": "on site",
+        "REMOTE": "remote",
+        "ABSENCE": "absent"
+      }
     },
     "holidays": {
       "NEW_YEAR": "New Year's Day",

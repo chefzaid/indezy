@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.ActivityDayDto;
 import dev.swirlit.indezy.dto.ActivityReportDto;
 import dev.swirlit.indezy.dto.ActivityReportLinkDto;
@@ -7,6 +8,7 @@ import dev.swirlit.indezy.dto.PublicHolidayDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ActivityReport;
+import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
@@ -23,6 +25,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -68,6 +71,45 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         when(projectRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getReport(99L, NOVEMBER)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void saveReport_TwoHalvesOfADay_ShouldKeepAMorningAndAnAfternoonOfTheirOwnKinds() {
+        when(reportRepository.findByProjectIdAndReportYearAndReportMonth(PROJECT_ID, 2026, 11)).thenReturn(Optional.empty());
+        ActivityDayDto afternoon = day(2, ActivityDayType.ABSENCE, true);
+        afternoon.setPeriod(ActivityDayPeriod.AFTERNOON);
+
+        // The afternoon sent first, the other half without its half: it takes the morning.
+        ActivityReportDto saved = service.saveReport(PROJECT_ID, NOVEMBER, request(null,
+            afternoon, day(2, ActivityDayType.ONSITE, true), day(3, ActivityDayType.REMOTE, true), day(3, ActivityDayType.ONSITE, true)));
+
+        assertThat(saved.getDays()).extracting(ActivityDayDto::getDate, ActivityDayDto::getType, ActivityDayDto::getPeriod).containsExactly(
+            tuple(NOVEMBER.atDay(2), ActivityDayType.ONSITE, ActivityDayPeriod.MORNING),
+            tuple(NOVEMBER.atDay(2), ActivityDayType.ABSENCE, ActivityDayPeriod.AFTERNOON),
+            tuple(NOVEMBER.atDay(3), ActivityDayType.REMOTE, ActivityDayPeriod.MORNING),
+            tuple(NOVEMBER.atDay(3), ActivityDayType.ONSITE, ActivityDayPeriod.AFTERNOON));
+        assertThat(saved.getWorkedDays()).isEqualTo(1.5);
+        assertThat(saved.getOnsiteDays()).isEqualTo(1);
+        assertThat(saved.getRemoteDays()).isEqualTo(0.5);
+        assertThat(saved.getAbsenceDays()).isEqualTo(0.5);
+    }
+
+    @Test
+    void saveReport_ADayHoldingMoreThanItsTwoHalves_ShouldBeRefused() {
+        ActivityDayDto morning = day(2, ActivityDayType.ONSITE, true);
+        morning.setPeriod(ActivityDayPeriod.MORNING);
+        ActivityDayDto otherMorning = day(2, ActivityDayType.REMOTE, true);
+        otherMorning.setPeriod(ActivityDayPeriod.MORNING);
+
+        for (ActivityDayDto[] days : List.of(
+            new ActivityDayDto[] {day(2, ActivityDayType.ONSITE, false), day(2, ActivityDayType.ABSENCE, true)},
+            new ActivityDayDto[] {day(2, ActivityDayType.ONSITE, false), day(2, ActivityDayType.REMOTE, false)},
+            new ActivityDayDto[] {morning, otherMorning},
+            new ActivityDayDto[] {day(2, ActivityDayType.ONSITE, true), day(2, ActivityDayType.REMOTE, true), day(2, ActivityDayType.ABSENCE, true)})) {
+            assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null, days)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage(ErrorMessages.ACTIVITY_REPORT_DUPLICATE_DAY);
+        }
+        verify(reportRepository, never()).save(any());
     }
 
     @Test
@@ -159,16 +201,6 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null, october)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("month");
-    }
-
-    @Test
-    void saveReport_WithTheSameDayTwice_ShouldBeRejected() {
-        report(ActivityReportStatus.DRAFT);
-
-        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER,
-            request(null, day(2, ActivityDayType.ONSITE, true), day(2, ActivityDayType.REMOTE, true))))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("only once");
     }
 
     @ParameterizedTest
