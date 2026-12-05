@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Les notes de frais, après les CRA
 
-**Dépenses** devient **Notes de frais**, juste après **CRA** dans le menu et avant **Factures** et **Devis**. Voir [Devis et factures](/help/invoices-quotes).
+**Dépenses** devient **Notes de frais**, juste après **CRA** dans le menu et avant **Factures** et **Devis**. La page avance désormais mois par mois, comme les CRA, et liste les frais du mois avec leur total ; un frais n'a plus besoin d'objet : son mois et sa catégorie le rangent. Voir [Devis et factures](/help/invoices-quotes).
 
 ### Votre société sur vos CRA
 

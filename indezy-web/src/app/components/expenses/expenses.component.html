@@ -6,12 +6,12 @@
     </button>
   </app-page-header>
 
-  <div class="year" data-expense-year>
-    <button mat-icon-button type="button" (click)="changeYear(-1)" [attr.aria-label]="'expenses.previousYear' | translate">
+  <div class="year" data-expense-month>
+    <button mat-icon-button type="button" (click)="changeMonth(-1)" [attr.aria-label]="'expenses.previousMonth' | translate">
       <mat-icon>chevron_left</mat-icon>
     </button>
-    <span class="value" aria-live="polite" data-expense-year-value>{{ year }}</span>
-    <button mat-icon-button type="button" (click)="changeYear(1)" [disabled]="year >= thisYear" [attr.aria-label]="'expenses.nextYear' | translate">
+    <span class="value" aria-live="polite" data-expense-month-value>{{ monthDate(month) | date:'MMMM y' }}</span>
+    <button mat-icon-button type="button" (click)="changeMonth(1)" [disabled]="isThisMonth" [attr.aria-label]="'expenses.nextMonth' | translate">
       <mat-icon>chevron_right</mat-icon>
     </button>
   </div>
@@ -62,10 +62,13 @@
             <mat-card-content>
               <ul class="months" data-expense-months>
                 @for (amount of summary.months; track $index) {
-                  <li>
-                    <span class="month">{{ monthDate($index) | date:'MMM' }}</span>
-                    <span class="bar" aria-hidden="true"><span [style.width.%]="barWidth(amount)"></span></span>
-                    <span class="amount">{{ amount | number:'1.0-0' }} €</span>
+                  <li [class.shown]="$index === month">
+                    <button type="button" class="month-link" (click)="showMonth(year, $index)" [disabled]="year === thisYear && $index > thisMonth"
+                      [attr.aria-current]="$index === month ? 'date' : null" [attr.data-expense-show-month]="$index">
+                      <span class="month">{{ monthDate($index) | date:'MMM' }}</span>
+                      <span class="bar" aria-hidden="true"><span [style.width.%]="barWidth(amount)"></span></span>
+                      <span class="amount">{{ amount | number:'1.0-0' }} €</span>
+                    </button>
                   </li>
                 }
               </ul>
@@ -88,24 +91,39 @@
       }
     }
 
-    @if (expenses.length === 0) {
-      <p class="empty">{{ 'expenses.none' | translate: { year: year } }}</p>
+    <h2 class="month-heading" data-expense-month-heading>
+      {{ 'expenses.monthHeading' | translate: { month: (monthDate(month) | date:'MMMM y'), total: (monthTotal | number:'1.2-2') } }}
+    </h2>
+    @if (monthExpenses.length === 0) {
+      <p class="empty">{{ 'expenses.none' | translate: { month: (monthDate(month) | date:'MMMM y') } }}</p>
     } @else {
       <ul class="list">
-        @for (expense of expenses; track expense.id) {
+        @for (expense of monthExpenses; track expense.id) {
           <li class="expense" [attr.data-expense]="expense.id">
             <div class="main">
-              <span class="number">{{ expense.label }}</span>
-              <span class="client">{{ 'expenses.categories.' + expense.category | translate }}@if (expense.projectRole) { · {{ expense.projectRole }} }</span>
+              <span class="number">{{ expense.label || ('expenses.categories.' + expense.category | translate) }}</span>
+              <span class="client">
+                @if (expense.label) {
+                  {{ 'expenses.categories.' + expense.category | translate }}
+                }
+                @if (expense.label && expense.projectRole) { · }
+                @if (expense.projectRole) {
+                  {{ expense.projectRole }}
+                }
+              </span>
               <span class="meta">
                 {{ expense.spentOn | date:'mediumDate' }}
                 @if (expense.vat > 0) {
                   · {{ 'expenses.includingVat' | translate: { vat: (expense.vat | number:'1.2-2') } }}
                 }
+                @if (expense.notes) {
+                  · {{ expense.notes }}
+                }
               </span>
             </div>
             <span class="amount">{{ expense.amount | number:'1.2-2' }} €</span>
-            <button mat-icon-button type="button" [matMenuTriggerFor]="actions" [attr.aria-label]="'expenses.actions' | translate: { name: expense.label }">
+            <button mat-icon-button type="button" [matMenuTriggerFor]="actions"
+              [attr.aria-label]="'expenses.actions' | translate: { name: (expense.label || ('expenses.categories.' + expense.category | translate)) + ', ' + (expense.spentOn | date:'mediumDate') }">
               <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #actions="matMenu">

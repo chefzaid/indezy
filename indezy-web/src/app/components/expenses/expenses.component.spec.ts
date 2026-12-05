@@ -19,12 +19,15 @@ describe('ExpensesComponent', () => {
   let dialog: jasmine.SpyObj<MatDialog>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let notifications: jasmine.SpyObj<NotificationService>;
-  const year = new Date().getFullYear();
-  const train: Expense = { id: 1, spentOn: `${year}-03-12`, label: 'Train to Lyon', category: 'TRAVEL', amount: 120, vat: 20, projectId: 8,
-    projectRole: 'Java lead', notes: null };
-  const laptop: Expense = { id: 2, spentOn: `${year}-03-02`, label: 'Laptop', category: 'EQUIPMENT', amount: 1200, vat: 200, projectId: null,
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const day = (dayOfMonth: number, monthIndex = month) => `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+  const train: Expense = { id: 1, spentOn: day(1), label: null, category: 'TRAVEL', amount: 120, vat: 20, projectId: 8,
+    projectRole: 'Java lead', notes: 'Client meeting' };
+  const laptop: Expense = { id: 2, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200, vat: 200, projectId: null,
     projectRole: null, notes: null };
-  const months = Array.from({ length: 12 }, (_, index) => index === 2 ? 1320 : 0);
+  const months = Array.from({ length: 12 }, (_, index) => index === month ? 1320 : 0);
   const summary: ExpenseSummary = { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE', total: 1320, vat: 220, deductible: 1100, netCost: 660,
     reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 } };
 
@@ -56,7 +59,7 @@ describe('ExpensesComponent', () => {
     return fixture;
   }
 
-  it('shows the year\'s expenses, their totals by month and category, and what the status changes', () => {
+  it('shows the month\'s expenses, the year\'s totals by month and category, and what the status changes', () => {
     const fixture = create();
     const element: HTMLElement = fixture.nativeElement;
     expect(expenses.list).toHaveBeenCalledWith(year);
@@ -68,35 +71,76 @@ describe('ExpensesComponent', () => {
     expect(fixture.componentInstance.barWidth(1320)).toBe(100);
     expect(fixture.componentInstance.barWidth(0)).toBe(0);
     expect(element.querySelectorAll('[data-expense-months] li').length).toBe(12);
-    expect(element.querySelector('[data-expense="1"]')?.textContent).toContain('Java lead');
-    expect(element.querySelector('[data-expense="1"]')?.textContent).toContain('of which VAT 20.00 €');
+    // Without a label, an expense reads as its category; with one, the category follows it.
+    const written = element.querySelector('[data-expense="1"]')?.textContent?.replace(/\s+/g, ' ');
+    expect(written).toContain('Travel Java lead');
+    expect(written).toContain('of which VAT 20.00 € · Client meeting');
+    expect(element.querySelector('[data-expense="2"] .number')?.textContent).toContain('Laptop');
+    expect(element.querySelector('[data-expense="2"] .client')?.textContent).toContain('Equipment');
+    expect(element.querySelector('[data-expense="1"] button')?.getAttribute('aria-label')).toContain('Actions for Travel, ');
+    expect(element.querySelector('[data-expense-month-heading]')?.textContent).toContain('€1,320.00 incl. VAT');
+    expect(element.querySelector(`[data-expense-show-month="${month}"]`)?.getAttribute('aria-current')).toBe('date');
   });
 
-  it('moves between years, never past this one', () => {
+  it('moves month by month, never past this one, reading another year when it gets there', () => {
     const fixture = create();
     const component = fixture.componentInstance;
-    component.changeYear(-1);
-    expect(expenses.list).toHaveBeenCalledWith(year - 1);
-    expect(expenses.summary).toHaveBeenCalledWith(year - 1);
-    expenses.list.and.returnValue(of([]));
-    component.changeYear(-1);
+    expect(component.isThisMonth).toBeTrue();
+    component.changeMonth(1);
+    expect(component.month).toBe(month);
+    const previousMonthOf = new Date(year, month - 1, 1);
+    expenses.list.calls.reset();
+    component.changeMonth(-1);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.empty')?.textContent).toContain(`No expense report in ${year - 2}.`);
-    const shown = fixture.nativeElement.querySelector('[data-expense-year-value]') as HTMLElement;
-    expect(shown.textContent?.trim()).toBe(`${year - 2}`);
+    expect(component.month).toBe(previousMonthOf.getMonth());
+    expect(component.year).toBe(previousMonthOf.getFullYear());
+    expect(expenses.list.calls.count()).toBe(previousMonthOf.getFullYear() === year ? 0 : 1);
+    expect(fixture.nativeElement.querySelector('[data-expense]')).toBeNull();
+    const shown = fixture.nativeElement.querySelector('[data-expense-month-value]') as HTMLElement;
     expect(shown.getAttribute('aria-live')).toBe('polite');
+    expect(fixture.nativeElement.querySelector('.empty')?.textContent).toContain('No expense report in');
+
+    // A whole year back: the year's expenses and totals are read again.
+    expenses.list.and.returnValue(of([]));
+    component.changeMonth(-12);
+    expect(expenses.list).toHaveBeenCalledWith(previousMonthOf.getFullYear() - 1);
+    expect(expenses.summary).toHaveBeenCalledWith(previousMonthOf.getFullYear() - 1);
+
+    // A month of the totals shows it; none after this one.
+    component.showMonth(year, month);
+    expect(component.isThisMonth).toBeTrue();
+    component.showMonth(year + 1, 0);
+    expect(component.year).toBe(year);
+  });
+
+  it('starts a new expense today in this month, on the first of an earlier one', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
+    component.write();
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn: string } }).data.spentOn).toBe(today.toLocaleDateString('sv'));
+    const earlier = new Date(year, month - 1, 1);
+    component.changeMonth(-1);
+    component.write();
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn: string } }).data.spentOn).toBe(earlier.toLocaleDateString('sv'));
+    component.write(train);
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn?: string } }).data.spentOn).toBeUndefined();
   });
 
   it('adds an expense among the won missions, changes and deletes one', () => {
     const fixture = create();
     const component = fixture.componentInstance;
-    const draft = { spentOn: `${year}-04-01`, label: 'Book', category: 'TRAINING', amount: 40, vat: null, projectId: null, notes: null };
+    const earlier = new Date(year, month - 1, 1);
+    const draft = { spentOn: earlier.toLocaleDateString('sv'), label: null, category: 'TRAINING', amount: 40, vat: null, projectId: null,
+      notes: null };
     dialog.open.and.returnValue({ afterClosed: () => of(draft) } as MatDialogRef<unknown>);
     expenses.create.and.returnValue(of({ ...train, id: 3 }));
     component.write();
     expect((dialog.open.calls.mostRecent().args[1] as { data: { projects: ProjectDto[] } }).data.projects.map(project => project.id)).toEqual([8]);
     expect(expenses.create).toHaveBeenCalledWith(draft as never);
     expect(notifications.success).toHaveBeenCalledWith('expenses.created');
+    // The month it was written for is shown.
+    expect([component.year, component.month]).toEqual([earlier.getFullYear(), earlier.getMonth()]);
 
     expenses.update.and.returnValue(of(train));
     component.write(train);
@@ -116,7 +160,7 @@ describe('ExpensesComponent', () => {
     const fixture = create();
     const component = fixture.componentInstance;
     expenses.list.and.returnValue(throwError(() => new Error('down')));
-    component.changeYear(-1);
+    component.changeMonth(-12);
     expect(notifications.error).toHaveBeenCalledWith('expenses.loadError');
     expect(component.loading).toBeFalse();
     // The dialog opens again with what was written, closed the second time.

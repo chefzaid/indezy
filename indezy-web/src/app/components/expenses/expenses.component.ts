@@ -20,8 +20,8 @@ import { ConfirmDialogService } from '../../shared/services/confirm-dialog.servi
 import { ExpenseDialogComponent, ExpenseDialogData } from './expense-dialog/expense-dialog.component';
 
 /**
- * The workspace's business expenses of a year: the list, the totals by month and category, and what they change in the
- * net income under its legal status.
+ * The workspace's expense reports, month by month as the activity reports go: the month's expenses, and the year's
+ * totals by month and category with what they change in the net income under its legal status.
  */
 @Component({
   selector: 'app-expenses',
@@ -40,7 +40,11 @@ export class ExpensesComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   readonly thisYear = new Date().getFullYear();
+  readonly thisMonth = new Date().getMonth();
   year = this.thisYear;
+  /** The month shown, 0 for January. */
+  month = this.thisMonth;
+  /** The year's expenses, the latest first. */
   expenses: Expense[] = [];
   summary: ExpenseSummary | null = null;
   loading = true;
@@ -72,9 +76,43 @@ export class ExpensesComponent implements OnInit {
     return new Date(this.year, index, 1);
   }
 
-  changeYear(step: number): void {
-    this.year += step;
-    this.load();
+  /** The shown month's expenses, the latest first. */
+  get monthExpenses(): Expense[] {
+    return this.expenses.filter(expense => Number(expense.spentOn.slice(5, 7)) - 1 === this.month);
+  }
+
+  /** What the shown month's expenses come to, VAT included. */
+  get monthTotal(): number {
+    return this.monthExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+  }
+
+  /** Whether the month shown is this one: there is none after it to show. */
+  get isThisMonth(): boolean {
+    return this.year === this.thisYear && this.month === this.thisMonth;
+  }
+
+  /** The month before or after, the year's expenses read again when it is another year. */
+  changeMonth(step: number): void {
+    const target = new Date(this.year, this.month + step, 1);
+    this.showMonth(target.getFullYear(), target.getMonth());
+  }
+
+  /** Shows a month, read again when it is of another year; never one after this month. */
+  showMonth(year: number, month: number): void {
+    if (year > this.thisYear || (year === this.thisYear && month > this.thisMonth)) {
+      return;
+    }
+    const otherYear = year !== this.year;
+    this.year = year;
+    this.month = month;
+    if (otherYear) {
+      this.load();
+    }
+  }
+
+  /** The day a new expense starts on: today in this month, the first of an earlier one. */
+  private newExpenseDay(): string {
+    return this.isThisMonth ? new Date().toLocaleDateString('sv') : `${this.year}-${String(this.month + 1).padStart(2, '0')}-01`;
   }
 
   write(expense?: Expense, written?: ExpenseDraft): void {
@@ -85,13 +123,13 @@ export class ExpensesComponent implements OnInit {
     this.projectService.getByFreelanceId(freelanceId).subscribe({
       next: projects => {
         const data: ExpenseDialogData = { projects: projects.filter(project => project.status === ProjectStatus.WON || project.id === expense?.projectId),
-          expense, draft: written };
+          expense, draft: written, spentOn: expense ? undefined : this.newExpenseDay() };
         this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '96vw', autoFocus: false })
           .afterClosed().subscribe((draft?: ExpenseDraft) => {
             if (draft) {
-              // Refused or not saved, the dialog opens again with what was written.
+              // Refused or not saved, the dialog opens again with what was written; saved, its month is shown.
               this.apply(expense ? this.expenseService.update(expense.id, draft) : this.expenseService.create(draft),
-                expense ? 'expenses.saved' : 'expenses.created', () => this.write(expense, draft));
+                expense ? 'expenses.saved' : 'expenses.created', () => this.write(expense, draft), draft.spentOn);
             }
           });
       },
@@ -107,10 +145,14 @@ export class ExpensesComponent implements OnInit {
     });
   }
 
-  private apply(request: Observable<unknown>, successKey: string, failed?: () => void): void {
+  private apply(request: Observable<unknown>, successKey: string, failed?: () => void, spentOn?: string): void {
     request.subscribe({
       next: () => {
         this.notifications.success(successKey);
+        if (spentOn) {
+          this.year = Number(spentOn.slice(0, 4));
+          this.month = Number(spentOn.slice(5, 7)) - 1;
+        }
         this.load();
       },
       error: () => {

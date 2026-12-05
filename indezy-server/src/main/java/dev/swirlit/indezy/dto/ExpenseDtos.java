@@ -6,7 +6,6 @@ import dev.swirlit.indezy.model.enums.LegalForm;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -21,10 +20,13 @@ public final class ExpenseDtos {
     private ExpenseDtos() {
     }
 
-    /** An expense as written: when, what for, how much VAT included, its VAT, optionally its mission and notes. */
+    /**
+     * An expense as written: when, its category, how much VAT included, its VAT, optionally its mission and notes; the
+     * label it was once required with is optional, kept on the expenses that have one.
+     */
     public record Draft(
         @NotNull LocalDate spentOn,
-        @NotBlank @Size(max = 200) String label,
+        @Size(max = 200) String label,
         @NotNull ExpenseCategory category,
         @NotNull @DecimalMin("0.01") @DecimalMax("999999.99") @Digits(integer = 6, fraction = 2) BigDecimal amount,
         @DecimalMin("0") @Digits(integer = 6, fraction = 2) BigDecimal vat,

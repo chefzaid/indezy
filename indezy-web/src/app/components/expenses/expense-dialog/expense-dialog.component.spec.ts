@@ -22,20 +22,25 @@ describe('ExpenseDialogComponent', () => {
     return fixture.componentInstance;
   }
 
-  it('writes a new expense, trimmed, dated today by default', () => {
+  it('writes a new expense without a label, dated today by default', () => {
     const component = create();
     expect(component.form.value.spentOn).toBe(new Date().toLocaleDateString('sv'));
+    expect(component.form.contains('label')).toBeFalse();
     component.save();
     expect(close).not.toHaveBeenCalled();
-    component.form.patchValue({ spentOn: '2026-03-12', label: ' Train to Lyon ', amount: 120, vat: 20, projectId: 8, notes: ' ' });
+    component.form.patchValue({ spentOn: '2026-03-12', amount: 120, vat: 20, projectId: 8, notes: ' ' });
     component.save();
-    expect(close).toHaveBeenCalledWith({ spentOn: '2026-03-12', label: 'Train to Lyon', category: 'TRAVEL', amount: 120, vat: 20,
+    expect(close).toHaveBeenCalledWith({ spentOn: '2026-03-12', label: null, category: 'TRAVEL', amount: 120, vat: 20,
       projectId: 8, notes: null });
+  });
+
+  it('starts a new expense on the day it is given, in the month shown', () => {
+    expect(create({ spentOn: '2026-03-01' }).form.value.spentOn).toBe('2026-03-01');
   });
 
   it('refuses more VAT than the amount it is part of', () => {
     const component = create();
-    component.form.patchValue({ label: 'Laptop', amount: 100, vat: 150 });
+    component.form.patchValue({ amount: 100, vat: 150 });
     expect(component.vatTooHigh).toBeTrue();
     component.save();
     expect(close).not.toHaveBeenCalled();
@@ -44,7 +49,7 @@ describe('ExpenseDialogComponent', () => {
     expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ vat: null, amount: 100 }));
   });
 
-  it('changes an expense', () => {
+  it('changes an expense, keeping the label it was written with', () => {
     const expense: Expense = { id: 4, spentOn: '2026-02-01', label: 'Coworking', category: 'OFFICE', amount: 250, vat: 0, projectId: null,
       projectRole: null, notes: 'February' };
     const component = create({ expense });

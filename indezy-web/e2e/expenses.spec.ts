@@ -4,16 +4,19 @@ import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 import { settleDialog } from './helpers/dialog';
 
-const year = new Date().getFullYear();
-const months = (march: number) => Array.from({ length: 12 }, (_, index) => index === 2 ? march : 0);
+const today = new Date();
+const year = today.getFullYear();
+const month = today.getMonth();
+const day = (dayOfMonth: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+const months = (total: number) => Array.from({ length: 12 }, (_, index) => index === month ? total : 0);
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
-  test(`records an expense and says what it costs under the status (${language}, ${width}px)`, async ({ page }) => {
+  test(`records an expense of the month shown and says what it costs under the status (${language}, ${width}px)`, async ({ page }) => {
     const en = language === 'en';
     await page.setViewportSize({ width, height: 900 });
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
-    let expenses: Record<string, unknown>[] = [{ id: 1, spentOn: `${year}-03-02`, label: 'Laptop', category: 'EQUIPMENT', amount: 1200,
+    let expenses: Record<string, unknown>[] = [{ id: 1, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200,
       vat: 200, projectId: null, projectRole: null, notes: null }];
     const created: unknown[] = [];
     const summary = () => {
@@ -42,8 +45,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-new-expense]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: en ? 'New expense report' : 'Nouvelle note de frais' })).toBeVisible();
-    await dialog.locator('input[type="date"]').fill(`${year}-03-12`);
-    await dialog.locator('[data-expense-label]').fill(en ? 'Train to Lyon' : 'Train pour Lyon');
+    await expect(dialog.locator('input[type="date"]')).toHaveValue(today.toLocaleDateString('sv'));
+    await dialog.locator('input[type="date"]').fill(day(1));
     await dialog.locator('[data-expense-amount]').fill('120');
     await dialog.locator('[data-expense-vat]').fill('200');
     await expect(dialog.locator('[data-vat-too-high]')).toBeVisible();
@@ -56,11 +59,20 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 
     await expect(page.locator('[data-expense="2"]')).toContainText(en ? 'Travel' : 'Déplacements');
     await expect(page.locator('[data-expense-total]')).toContainText(en ? '1,320.00' : '1 320,00');
-    await expect.poll(() => created).toEqual([{ spentOn: `${year}-03-12`, label: en ? 'Train to Lyon' : 'Train pour Lyon', category: 'TRAVEL', amount: 120, vat: 20,
+    await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAVEL', amount: 120, vat: 20,
       projectId: null, notes: null }]);
+    await expect(page.locator('[data-expense-month-heading]')).toContainText(en ? '€1,320.00 incl. VAT' : '1 320,00 € TTC');
     await expect(dialog).toHaveCount(0);
     const pageAudit = await new AxeBuilder({ page }).include('.expenses-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(pageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // The month before has none; nothing after this month.
+    await expect(page.getByRole('button', { name: en ? 'Next month' : 'Mois suivant' })).toBeDisabled();
+    await page.getByRole('button', { name: en ? 'Previous month' : 'Mois précédent' }).click();
+    await expect(page.locator('[data-expense]')).toHaveCount(0);
+    await expect(page.locator('.empty')).toContainText(en ? 'No expense report in' : 'Aucune note de frais en');
+    await page.getByRole('button', { name: en ? 'Next month' : 'Mois suivant' }).click();
+    await expect(page.locator('[data-expense]')).toHaveCount(2);
   });
 }

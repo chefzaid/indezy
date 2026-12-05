@@ -16,9 +16,14 @@ export interface ExpenseDialogData {
   expense?: Expense;
   /** What was written and could not be saved: the dialog opens with it again. */
   draft?: ExpenseDraft;
+  /** The day a new expense starts on: within the month shown; today when none. */
+  spentOn?: string;
 }
 
-/** Writes an expense: when, what for, how much VAT included, its VAT, optionally its mission and notes. */
+/**
+ * Writes an expense: when, its category, how much VAT included, its VAT, optionally its mission and notes. The month and
+ * the category organize them; an expense written with a label keeps it.
+ */
 @Component({
   selector: 'app-expense-dialog',
   imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslateModule],
@@ -40,8 +45,7 @@ export class ExpenseDialogComponent implements OnInit {
   readonly categories = EXPENSE_CATEGORIES;
 
   readonly form = this.fb.group({
-    spentOn: [new Date().toLocaleDateString('sv'), Validators.required],
-    label: ['', [Validators.required, Validators.maxLength(200)]],
+    spentOn: [this.data.spentOn ?? new Date().toLocaleDateString('sv'), Validators.required],
     category: ['TRAVEL' as ExpenseCategory, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01), Validators.max(999999.99)]],
     vat: [null as number | null, [Validators.min(0)]],
@@ -52,7 +56,7 @@ export class ExpenseDialogComponent implements OnInit {
   ngOnInit(): void {
     const expense: ExpenseDraft | undefined = this.data.draft ?? this.data.expense;
     if (expense) {
-      this.form.patchValue({ spentOn: expense.spentOn, label: expense.label, category: expense.category, amount: expense.amount,
+      this.form.patchValue({ spentOn: expense.spentOn, category: expense.category, amount: expense.amount,
         vat: expense.vat || null, projectId: expense.projectId, notes: expense.notes ?? '' });
     }
   }
@@ -70,7 +74,8 @@ export class ExpenseDialogComponent implements OnInit {
     }
     const value = this.form.getRawValue();
     this.dialogRef.close({
-      spentOn: value.spentOn!, label: value.label!.trim(), category: value.category!, amount: Number(value.amount),
+      spentOn: value.spentOn!, label: (this.data.draft ?? this.data.expense)?.label ?? null, category: value.category!,
+      amount: Number(value.amount),
       vat: value.vat === null || value.vat === undefined ? null : Number(value.vat), projectId: value.projectId ?? null,
       notes: value.notes?.trim() || null
     });

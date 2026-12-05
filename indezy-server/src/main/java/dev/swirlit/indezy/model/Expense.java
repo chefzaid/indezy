@@ -29,7 +29,8 @@ public class Expense extends BaseEntity {
     @Column(name = "spent_on", nullable = false)
     private LocalDate spentOn;
 
-    @Column(name = "label", nullable = false, length = 200)
+    /** What it was for, as the expenses were once written; null for those the month and category organize. */
+    @Column(name = "label", length = 200)
     private String label;
 
     @Enumerated(EnumType.STRING)
