@@ -91,6 +91,8 @@ for (const language of ['en', 'fr'] as const) {
       ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback());
     await page.locator('[data-new-expense]').click();
     await settleDialog(page);
+    await page.locator('[data-expense-category]').click();
+    await page.getByRole('option', { name: en ? 'Train' : 'Train', exact: true }).click();
     await page.locator('[data-expense-notes]').fill('Train Paris-Lyon');
     await page.locator('[data-expense-amount]').fill('120');
     await page.locator('[data-save-expense]').click();

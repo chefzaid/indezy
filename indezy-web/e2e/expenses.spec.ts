@@ -47,6 +47,10 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(dialog.getByRole('heading', { name: en ? 'New expense report' : 'Nouvelle note de frais' })).toBeVisible();
     await expect(dialog.locator('input[type="date"]')).toHaveValue(today.toLocaleDateString('sv'));
     await dialog.locator('input[type="date"]').fill(day(1));
+    // The categories come by group, none picked beforehand.
+    await dialog.locator('[data-expense-category]').click();
+    await expect(page.getByRole('group', { name: en ? 'Transport' : 'Transport' })).toBeVisible();
+    await page.getByRole('option', { name: en ? 'Train' : 'Train', exact: true }).click();
     await dialog.locator('[data-expense-amount]').fill('120');
     await dialog.locator('[data-expense-vat]').fill('200');
     await expect(dialog.locator('[data-vat-too-high]')).toBeVisible();
@@ -57,9 +61,9 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-save-expense]').click();
 
-    await expect(page.locator('[data-expense="2"]')).toContainText(en ? 'Travel' : 'Déplacements');
+    await expect(page.locator('[data-expense="2"]')).toContainText('Train');
     await expect(page.locator('[data-expense-total]')).toContainText(en ? '1,320.00' : '1 320,00');
-    await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAVEL', amount: 120, vat: 20,
+    await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAIN', amount: 120, vat: 20,
       projectId: null, notes: null }]);
     await expect(page.locator('[data-expense-month-heading]')).toContainText(en ? '€1,320.00 incl. VAT' : '1 320,00 € TTC');
     await expect(dialog).toHaveCount(0);

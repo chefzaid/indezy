@@ -9,11 +9,16 @@
       </mat-form-field>
       <mat-form-field appearance="outline" class="grow">
         <mat-label>{{ 'expenses.category' | translate }}</mat-label>
-        <mat-select formControlName="category">
-          @for (category of categories; track category) {
-            <mat-option [value]="category">{{ 'expenses.categories.' + category | translate }}</mat-option>
+        <mat-select formControlName="category" required data-expense-category>
+          @for (group of categoryGroups; track group.group) {
+            <mat-optgroup [label]="'expenses.categoryGroups.' + group.group | translate">
+              @for (category of group.categories; track category) {
+                <mat-option [value]="category">{{ 'expenses.categories.' + category | translate }}</mat-option>
+              }
+            </mat-optgroup>
           }
         </mat-select>
+        <mat-error>{{ 'errors.fieldRequired' | translate }}</mat-error>
       </mat-form-field>
     </div>
     <div class="row">

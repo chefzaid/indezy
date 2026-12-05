@@ -30,6 +30,10 @@ describe('ExpenseDialogComponent', () => {
     expect(close).not.toHaveBeenCalled();
     component.form.patchValue({ spentOn: '2026-03-12', amount: 120, vat: 20, projectId: 8, notes: ' ' });
     component.save();
+    // No category until one is picked among the groups.
+    expect(close).not.toHaveBeenCalled();
+    component.form.patchValue({ category: 'TRAVEL' });
+    component.save();
     expect(close).toHaveBeenCalledWith({ spentOn: '2026-03-12', label: null, category: 'TRAVEL', amount: 120, vat: 20,
       projectId: 8, notes: null });
   });
@@ -40,7 +44,7 @@ describe('ExpenseDialogComponent', () => {
 
   it('refuses more VAT than the amount it is part of', () => {
     const component = create();
-    component.form.patchValue({ amount: 100, vat: 150 });
+    component.form.patchValue({ category: 'TELEWORK', amount: 100, vat: 150 });
     expect(component.vatTooHigh).toBeTrue();
     component.save();
     expect(close).not.toHaveBeenCalled();

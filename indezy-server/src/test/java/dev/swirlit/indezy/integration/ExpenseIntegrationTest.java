@@ -37,7 +37,9 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
         long trainId = ((Number) created.get("id")).longValue();
         assertThat(created).containsEntry("label", "Train to Lyon").containsEntry("amount", 120.0).containsEntry("projectRole", "Java lead");
         call(alice, HttpMethod.POST, "/expenses", laptop, Map.class);
-        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2025-12-30", "label", "Book", "category", "TRAINING", "amount", 40), Map.class);
+        // One of the categories added since the first seven, in a schema whose check constraint predates it.
+        assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2025-12-30", "category", "TELEWORK", "amount", 40), Map.class)
+            .getBody()).containsEntry("category", "TELEWORK");
 
         // More VAT than the amount, or a mission of another workspace, is refused; Bob sees nothing of Alice's.
         Map<String, Object> wrong = new HashMap<>(train);
