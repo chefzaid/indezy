@@ -33,6 +33,8 @@
 }
 
 .day {
+  // Buttons and the empty spans alike, so a week of empty days is as tall as the others.
+  box-sizing: border-box;
   position: relative;
   display: flex;
   flex-direction: column;

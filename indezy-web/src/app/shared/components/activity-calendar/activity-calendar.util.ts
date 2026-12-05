@@ -37,12 +37,15 @@ export function monthDates(year: number, month: number): string[] {
   return Array.from({ length }, (_, index) => isoDate(year, month, index + 1));
 }
 
-/** The month as weeks starting on Monday, with null for the days of the neighbouring months. */
+/** The weeks a month spans at most: a calendar shows as many, so it keeps one height from month to month. */
+export const CALENDAR_WEEKS = 6;
+
+/** The month as six weeks starting on Monday, with null for the days of the neighbouring months. */
 export function monthWeeks(year: number, month: number): (string | null)[][] {
   const dates = monthDates(year, month);
   const leading = (weekday(dates[0]) + 6) % 7;
   const cells: (string | null)[] = [...Array<null>(leading).fill(null), ...dates];
-  while (cells.length % 7 !== 0) {
+  while (cells.length < CALENDAR_WEEKS * 7) {
     cells.push(null);
   }
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
