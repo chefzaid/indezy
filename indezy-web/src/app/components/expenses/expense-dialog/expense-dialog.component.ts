@@ -7,7 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ProjectDto } from '../../../models';
+import { EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ProjectDto } from '../../../models';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface ExpenseDialogData {
@@ -42,11 +42,11 @@ export class ExpenseDialogComponent implements OnInit {
   }
 
   private readonly fb = inject(FormBuilder);
-  readonly categories = EXPENSE_CATEGORIES;
+  readonly categoryGroups = EXPENSE_CATEGORY_GROUPS;
 
   readonly form = this.fb.group({
     spentOn: [this.data.spentOn ?? new Date().toLocaleDateString('sv'), Validators.required],
-    category: ['TRAVEL' as ExpenseCategory, Validators.required],
+    category: [null as ExpenseCategory | null, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01), Validators.max(999999.99)]],
     vat: [null as number | null, [Validators.min(0)]],
     projectId: [null as number | null],

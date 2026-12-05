@@ -1,9 +1,20 @@
 import { LegalForm } from './billing.models';
 
-/** What a business expense paid for. */
-export type ExpenseCategory = 'TRAVEL' | 'MEALS' | 'EQUIPMENT' | 'SOFTWARE' | 'TRAINING' | 'OFFICE' | 'INSURANCE' | 'FEES' | 'OTHER';
+/** What a business expense paid for; TRAVEL is a trip none of the transport values names. */
+export type ExpenseCategory = 'TRAIN' | 'PLANE' | 'TAXI' | 'PUBLIC_TRANSPORT' | 'CAR_RENTAL' | 'FUEL' | 'TOLLS' | 'PARKING' | 'TRAVEL'
+  | 'ACCOMMODATION' | 'MEALS' | 'CLIENT_MEALS' | 'MILEAGE' | 'TELEWORK' | 'EQUIPMENT' | 'SOFTWARE' | 'OFFICE' | 'COWORKING'
+  | 'PHONE_INTERNET' | 'TRAINING' | 'BOOKS' | 'INSURANCE' | 'BANK_FEES' | 'FEES' | 'POSTAGE' | 'OTHER';
 
-export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['TRAVEL', 'MEALS', 'EQUIPMENT', 'SOFTWARE', 'TRAINING', 'OFFICE', 'INSURANCE', 'FEES', 'OTHER'];
+/** The categories as the expense dialog lists them, by group. */
+export const EXPENSE_CATEGORY_GROUPS: { group: string; categories: ExpenseCategory[] }[] = [
+  { group: 'transport', categories: ['TRAIN', 'PLANE', 'TAXI', 'PUBLIC_TRANSPORT', 'CAR_RENTAL', 'FUEL', 'TOLLS', 'PARKING', 'TRAVEL'] },
+  { group: 'stay', categories: ['ACCOMMODATION', 'MEALS', 'CLIENT_MEALS', 'MILEAGE'] },
+  { group: 'workplace', categories: ['TELEWORK', 'COWORKING', 'EQUIPMENT', 'SOFTWARE', 'OFFICE', 'PHONE_INTERNET'] },
+  { group: 'services', categories: ['TRAINING', 'BOOKS', 'INSURANCE', 'BANK_FEES', 'FEES', 'POSTAGE'] },
+  { group: 'other', categories: ['OTHER'] }
+];
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = EXPENSE_CATEGORY_GROUPS.flatMap(group => group.categories);
 
 /** What expenses change in the net income, by legal status. */
 export type ExpenseTreatment = 'FLAT_ALLOWANCE' | 'DEDUCTIBLE' | 'REIMBURSED' | 'RECORDED';

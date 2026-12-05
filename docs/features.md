@@ -1953,8 +1953,11 @@ Val-de-Marne (94), an individual business the 15th (last name A to H) or the 17t
 ### Expense Reports
 
 **Expense reports** (**Notes de frais**, `/expenses`, in the menu after **Activity reports**) records the business
-expenses month by month, as the activity reports go: the date, a category (travel, meals, equipment, software,
-training, office, insurance, fees, other), the amount VAT included, the VAT it includes (never more than the amount),
+expenses month by month, as the activity reports go: the date, a category picked by group, none beforehand
+(transport: train, plane, taxi or ride-hailing, public transport, car rental, fuel, tolls, parking, other travel;
+accommodation, meals alone and with clients, mileage allowances; workplace: telework, coworking, IT hardware, software
+and subscriptions, office supplies, phone and internet; services: training, books and documentation, insurance, bank
+fees, professional fees, postage; other), the amount VAT included, the VAT it includes (never more than the amount),
 optionally a won mission and notes. The month and the category organize them: the label they were once written with
 is optional (`label`, kept on the expenses that have one and shown first). The page moves from month to month (never
 past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved

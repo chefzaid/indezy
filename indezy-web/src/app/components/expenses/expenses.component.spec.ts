@@ -73,11 +73,11 @@ describe('ExpensesComponent', () => {
     expect(element.querySelectorAll('[data-expense-months] li').length).toBe(12);
     // Without a label, an expense reads as its category; with one, the category follows it.
     const written = element.querySelector('[data-expense="1"]')?.textContent?.replace(/\s+/g, ' ');
-    expect(written).toContain('Travel Java lead');
+    expect(written).toContain('Other travel Java lead');
     expect(written).toContain('of which VAT 20.00 € · Client meeting');
     expect(element.querySelector('[data-expense="2"] .number')?.textContent).toContain('Laptop');
-    expect(element.querySelector('[data-expense="2"] .client')?.textContent).toContain('Equipment');
-    expect(element.querySelector('[data-expense="1"] button')?.getAttribute('aria-label')).toContain('Actions for Travel, ');
+    expect(element.querySelector('[data-expense="2"] .client')?.textContent).toContain('IT hardware');
+    expect(element.querySelector('[data-expense="1"] button')?.getAttribute('aria-label')).toContain('Actions for Other travel, ');
     expect(element.querySelector('[data-expense-month-heading]')?.textContent).toContain('€1,320.00 incl. VAT');
     expect(element.querySelector(`[data-expense-show-month="${month}"]`)?.getAttribute('aria-current')).toBe('date');
   });
