@@ -1,6 +1,14 @@
+// Room above the first row, so that its outlined labels, floating on the border, are not cut by the scrolling content.
+form {
+  display: block;
+  padding-top: 8px;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
+  // Each field keeps its own height: the VAT's hint, on two lines, does not stretch the amount beside it.
+  align-items: flex-start;
   gap: 12px;
 
   .grow {

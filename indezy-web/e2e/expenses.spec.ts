@@ -57,6 +57,14 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await dialog.locator('[data-expense-vat]').fill('20');
     await expect(dialog.locator('[data-vat-too-high]')).toHaveCount(0);
     await settleDialog(page);
+    // The labels show whole: the date's, floating on its border, inside the scrolling content, and the VAT's hint
+    // above the mission field rather than over it.
+    const content = await dialog.locator('mat-dialog-content').boundingBox();
+    const dateLabel = await dialog.locator('mat-form-field').first().locator('mat-label').boundingBox();
+    expect(dateLabel!.y).toBeGreaterThanOrEqual(content!.y);
+    const hint = await dialog.locator('mat-hint').boundingBox();
+    const mission = await dialog.locator('mat-form-field').filter({ has: page.locator('mat-select:not([data-expense-category])') }).boundingBox();
+    expect(hint!.y + hint!.height).toBeLessThanOrEqual(mission!.y);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await dialog.locator('[data-save-expense]').click();
