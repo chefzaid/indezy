@@ -57,7 +57,8 @@ public class NullableColumns implements ApplicationRunner {
         Map<String, Boolean> declared = declaredNullable.get();
         for (Column column : requiredColumns()) {
             if (Boolean.TRUE.equals(declared.get(MappedColumns.key(column.table(), column.column())))) {
-                jdbcTemplate.execute("ALTER TABLE " + MappedColumns.identifier(column.table()) + " ALTER COLUMN " +
+                // Both names come from the database's own catalog, each quoted as an identifier: no user input reaches the statement.
+                jdbcTemplate.execute("ALTER TABLE " + MappedColumns.identifier(column.table()) + " ALTER COLUMN " + // NOSONAR java:S2077
                     MappedColumns.identifier(column.column()) + " DROP NOT NULL");
                 log.info("Column {}.{} made optional", column.table(), column.column());
             }

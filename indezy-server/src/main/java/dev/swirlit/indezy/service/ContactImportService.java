@@ -36,7 +36,7 @@ public class ContactImportService {
     public static final int CONTACTS_MAX = 1_000;
     /** The longest file pasted: room for {@link #CONTACTS_MAX} contacts with long names, emails and phones. */
     public static final int CONTENT_MAX = 1_000_000;
-    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]++@[^@\\s.]++(?:\\.[^@\\s.]++)++");
 
     /** The headers naming the whole name. */
     private static final Set<String> FULL_NAME = Set.of("name", "fullname", "displayname", "nomcomplet", "nometprenom", "prenometnom");

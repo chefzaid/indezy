@@ -322,7 +322,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   }
 
   private navigate(query: OfferQuery): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: offerQueryToParams(query) });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: offerQueryToParams(query) });
   }
 }
 

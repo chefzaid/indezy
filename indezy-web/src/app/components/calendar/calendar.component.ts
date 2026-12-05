@@ -94,12 +94,12 @@ export class CalendarComponent implements OnInit {
   /** Shows the month {@code offset} months away from the shown one, or the current month without offset. */
   go(offset?: number): void {
     const month = offset === undefined ? monthOf(null) : new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
-    this.router.navigate([], { relativeTo: this.route, queryParams: { month: monthKey(month) } });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { month: monthKey(month) } });
   }
 
   /** Switches between the month grid and the upcoming list, kept in the address with the month. */
   show(view: CalendarView): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { view: view === 'upcoming' ? view : null },
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { view: view === 'upcoming' ? view : null },
       queryParamsHandling: 'merge' });
   }
 

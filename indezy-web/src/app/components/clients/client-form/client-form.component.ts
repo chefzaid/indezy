@@ -172,7 +172,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
             });
           } else {
             this.notificationService.error('errors.clientNotFound');
-            this.router.navigate(['/clients']);
+            void this.router.navigate(['/clients']);
           }
           this.isLoading = false;
         },
@@ -186,7 +186,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.notificationService.error(error?.status === 404 ? 'errors.clientNotFound' : 'errors.loadingClient');
           this.isLoading = false;
           // Nothing to show or edit: go back to the list instead of an empty page.
-          this.router.navigate(['/clients']);
+          void this.router.navigate(['/clients']);
         }
       });
   }
@@ -233,7 +233,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         this.notificationService.success(this.isEditMode ? 'clients.updateSuccess' : 'clients.createSuccess');
         const savedId = saved?.id ?? this.clientId;
         this.saved = true;
-        this.router.navigate(savedId ? ['/clients', savedId] : ['/clients']);
+        void this.router.navigate(savedId ? ['/clients', savedId] : ['/clients']);
       },
       error: (error) => {
         console.error('Error saving client:', error);
@@ -249,7 +249,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   onCancel(): void {
-    this.router.navigate(this.isEditMode && this.clientId ? ['/clients', this.clientId] : ['/clients']);
+    void this.router.navigate(this.isEditMode && this.clientId ? ['/clients', this.clientId] : ['/clients']);
   }
 
   getFieldError(fieldName: string): string {

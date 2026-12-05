@@ -21,7 +21,7 @@
             }
           </mat-chip-grid>
           <!-- Beside the grid rather than in it: a grid holds rows only. -->
-          <input [matChipInputFor]="phraseGrid" [matChipInputSeparatorKeyCodes]="phraseKeys" [matChipInputAddOnBlur]="true" (matChipInputTokenEnd)="addPhrase($event)"
+          <input aria-label="{{ 'ai.cv.lockedPhrases' | translate }}" [matChipInputFor]="phraseGrid" [matChipInputSeparatorKeyCodes]="phraseKeys" [matChipInputAddOnBlur]="true" (matChipInputTokenEnd)="addPhrase($event)"
             [placeholder]="'ai.cv.lockedHint' | translate" data-ai-cv-phrase-input>
         </mat-form-field>
         <button mat-stroked-button type="button" class="ask" (click)="askQuestions()" [disabled]="asking" data-ai-cv-ask>

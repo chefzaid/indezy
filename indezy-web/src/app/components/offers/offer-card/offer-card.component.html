@@ -13,41 +13,41 @@
       <span class="badge expired-badge">{{ 'offers.card.expired' | translate }}</span>
     }
     @if (offer.suspicion?.length) {
-      <span class="badge suspicious-badge" data-suspicious tabindex="0" [matTooltip]="suspicionDetails">
+      <button type="button" class="badge suspicious-badge" data-suspicious [matTooltip]="suspicionDetails">
         <mat-icon aria-hidden="true">report</mat-icon>{{ 'offers.card.suspicious' | translate }}
-      </span>
+      </button>
     }
     @if (offer.relation; as relation) {
       @if (relation.clauseEsn) {
-        <span class="badge clause-badge" data-offer-clause tabindex="0" [matTooltip]="clauseDetails(relation)">
+        <button type="button" class="badge clause-badge" data-offer-clause [matTooltip]="clauseDetails(relation)">
           <mat-icon aria-hidden="true">gavel</mat-icon>{{ 'offers.card.clause' | translate }}
-        </span>
+        </button>
       } @else if (relation.workedWith) {
         <span class="badge worked-badge" data-offer-worked-with>
           <mat-icon aria-hidden="true">handshake</mat-icon>{{ 'offers.card.workedWith' | translate }}
         </span>
       }
       @if (relation.endClient) {
-        <span class="badge end-client-badge" data-offer-end-client tabindex="0" [matTooltip]="'offers.card.endClientDetails' | translate">
+        <button type="button" class="badge end-client-badge" data-offer-end-client [matTooltip]="'offers.card.endClientDetails' | translate">
           <mat-icon aria-hidden="true">apartment</mat-icon>{{ 'offers.card.endClient' | translate:{ name: relation.endClient } }}
-        </span>
+        </button>
       }
       @if (relation.unanswered) {
-        <span class="badge silent-badge" data-offer-unanswered tabindex="0"
+        <button type="button" class="badge silent-badge" data-offer-unanswered
           [matTooltip]="'offers.card.unansweredDetails' | translate:{ count: relation.unanswered }">
           <mat-icon aria-hidden="true">voice_over_off</mat-icon>{{ 'offers.card.unanswered' | translate }}
-        </span>
+        </button>
       }
     }
     @if (offer.application; as application) {
-      <span class="badge applied-badge" data-applied tabindex="0" [matTooltip]="appliedDetails">
+      <button type="button" class="badge applied-badge" data-applied [matTooltip]="appliedDetails">
         <mat-icon aria-hidden="true">send</mat-icon>{{ 'offers.card.applied' | translate: { when: appliedAgo } }}
-      </span>
+      </button>
     }
     @if (offer.match; as match) {
-      <span class="badge match-badge" [class]="matchLevel" data-match tabindex="0" [matTooltip]="matchDetails">
+      <button type="button" class="badge match-badge" [class]="matchLevel" data-match [matTooltip]="matchDetails">
         <mat-icon aria-hidden="true">auto_awesome</mat-icon><span aria-hidden="true">{{ 'offers.match.score' | translate: { score: match.score } }}</span><span class="cdk-visually-hidden">{{ 'offers.match.aria' | translate: { score: match.score } }}</span>
-      </span>
+      </button>
     }
     <span class="published" [matTooltip]="publishedHint | translate: { date: (offer.publishedAt | date: 'medium') }">
       {{ published }}
@@ -97,7 +97,7 @@
       @if (rate) {
         <span>{{ rate }}<span class="unit">{{ 'common.perDay' | translate }}</span></span>
         @if (offer.rateMarket) {
-          <span class="market-chip" [class]="marketLevel" data-rate-market tabindex="0" [matTooltip]="marketHint">{{ marketLabel }}</span>
+          <button type="button" class="market-chip" [class]="marketLevel" data-rate-market [matTooltip]="marketHint">{{ marketLabel }}</button>
         }
       } @else {
         {{ 'offers.card.noRate' | translate }}

@@ -71,7 +71,7 @@ export class ResetPasswordComponent {
     this.auth.resetPassword(this.token, this.form.getRawValue().password).subscribe({
       next: () => {
         this.notifications.success('auth.reset.saved');
-        this.router.navigateByUrl('/dashboard');
+        void this.router.navigateByUrl('/dashboard');
       },
       error: (error: { status?: number }) => {
         this.saving = false;

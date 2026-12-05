@@ -13,6 +13,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { saveBlob } from '../../shared/utils/download-file';
+import { dashedWords } from '../../shared/utils/dashed-words';
 
 /**
  * The page an ESN opens from a shared CV link, without an account: whose CV, until when, to download as a PDF or an
@@ -113,7 +114,7 @@ export class SharedCvComponent implements OnInit {
     if (!shared) {
       return;
     }
-    const word = shared.name.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cv';
+    const word = dashedWords(shared.name) || 'cv';
     this.service.dossier(this.token, format).subscribe({
       next: file => saveBlob(file, `cv-${word}.${format === 'DOCX' ? 'docx' : 'pdf'}`),
       error: () => this.notifications.error('cvShares.page.downloadError')

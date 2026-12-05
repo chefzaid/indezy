@@ -18,6 +18,7 @@ import { CvProfileDialogComponent } from './cv-profile-dialog.component';
 import { CvShareData, CvShareDialogComponent } from './cv-share-dialog.component';
 import { CvAuditDialogComponent } from './cv-audit-dialog.component';
 import { CvHistoryDialogComponent } from './cv-history-dialog.component';
+import { dashedWords } from '../../../shared/utils/dashed-words';
 
 /**
  * The CV profiles (see docs/features.md#cv-profiles): named positionings of the profile ("Java / Cloud backend", "Tech
@@ -310,8 +311,7 @@ export class ProfileCvProfilesComponent implements OnInit {
 
 /** The profile's name as a file name word: "backend-kafka"; "cv" without one. */
 function fileWord(name: string): string {
-  const word = name.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return 'cv-' + (word || 'profile');
+  return 'cv-' + (dashedWords(name) || 'profile');
 }
 
 /** The answer of a request refused because the workspace keeps as many CV profiles as it may. */

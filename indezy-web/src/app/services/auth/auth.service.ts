@@ -100,7 +100,7 @@ export class AuthService {
       sessionStorage.setItem(this.SSO_ATTEMPT_KEY, 'pending');
       this.leaveFor(`https://keycloak.swirlit.dev/oauth2/sign_out?rd=${encodeURIComponent(`${window.location.origin}/`)}`);
     } else {
-      this.router.navigate(['/login']);
+      void this.router.navigate(['/login']);
     }
   }
 

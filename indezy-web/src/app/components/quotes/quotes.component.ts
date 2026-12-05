@@ -150,7 +150,7 @@ export class QuotesComponent implements OnInit {
         const changed = billed(invoice);
         this.quotes = this.quotes.map(item => item.id === changed.id ? changed : item);
         this.notifications.success(successKey);
-        this.router.navigate(['/invoices']);
+        void this.router.navigate(['/invoices']);
       },
       error: (error: HttpErrorResponse) => this.notifications.error(quoteErrorKey(error, 'quotes.saveError'))
     });

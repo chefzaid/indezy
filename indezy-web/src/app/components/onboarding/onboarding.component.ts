@@ -220,7 +220,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     this.auth.completeOnboarding().pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
         this.isSaving = false;
-        this.router.navigateByUrl(route);
+        void this.router.navigateByUrl(route);
       },
       error: () => {
         this.isSaving = false;

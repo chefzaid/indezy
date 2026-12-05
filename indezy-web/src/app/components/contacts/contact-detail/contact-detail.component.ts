@@ -87,7 +87,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
             this.pageTitle.nameCurrentPage([contact.firstName, contact.lastName].filter(part => !!part).join(' '));
           } else {
             this.notificationService.error('errors.contactNotFound');
-            this.router.navigate(['/contacts']);
+            void this.router.navigate(['/contacts']);
           }
           this.isLoading = false;
         },
@@ -101,14 +101,14 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
           this.notificationService.error(error?.status === 404 ? 'errors.contactNotFound' : 'errors.loadingContact');
           this.isLoading = false;
           // Nothing to show or edit: go back to the list instead of an empty page.
-          this.router.navigate(['/contacts']);
+          void this.router.navigate(['/contacts']);
         }
       });
   }
 
   onEdit(): void {
     if (this.contact) {
-      this.router.navigate(['/contacts', this.contact.id, 'edit']);
+      void this.router.navigate(['/contacts', this.contact.id, 'edit']);
     }
   }
 
@@ -132,7 +132,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
         .subscribe({
           next: () => {
             this.notificationService.success('contacts.deleteSuccess');
-            this.router.navigate(['/contacts']);
+            void this.router.navigate(['/contacts']);
           },
           error: (error) => {
             console.error('Error deleting contact:', error);
@@ -167,7 +167,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
       this.contactService.erase(contactId).pipe(takeUntil(this.destroy$)).subscribe({
         next: () => {
           this.notificationService.success('contacts.privacy.erased');
-          this.router.navigate(['/contacts']);
+          void this.router.navigate(['/contacts']);
         },
         error: () => this.notificationService.error('contacts.privacy.eraseError')
       });
@@ -175,7 +175,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
   }
 
   onBack(): void {
-    this.router.navigate(['/contacts']);
+    void this.router.navigate(['/contacts']);
   }
 
   getFullName(): string {

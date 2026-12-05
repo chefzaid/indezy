@@ -14,7 +14,7 @@ export const authGuard: CanActivateFn = (route, state) => {
       // The server refused the session as the app started: said so, as when it ends on an open page.
       inject(NotificationService).sessionEnded();
     }
-    router.navigate(['/login'], { queryParams: { returnUrl: state.url } });
+    void router.navigate(['/login'], { queryParams: { returnUrl: state.url } });
     return false;
   }
 };

@@ -177,7 +177,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
   }
 
   openClient(client: ClientDto): void {
-    this.router.navigate(['/clients', client.id]);
+    void this.router.navigate(['/clients', client.id]);
   }
 
   deleteClient(client: ClientDto): void {

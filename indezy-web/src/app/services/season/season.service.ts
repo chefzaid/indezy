@@ -46,7 +46,7 @@ export class SeasonService {
     if (saved === ALL_SEASONS) {
       return ALL_SEASONS;
     }
-    const savedId = saved ? Number(saved) : NaN;
+    const savedId = saved ? Number(saved) : Number.NaN;
     if (seasons.some(season => season.id === savedId)) {
       return savedId;
     }

@@ -1,6 +1,6 @@
 <div class="add" [class.compact]="compact">
-  <input #imageInput type="file" [accept]="imageAccept" multiple hidden (change)="pick(imageInput, true)" data-pick-images-input>
-  <input #documentInput type="file" [accept]="documentAccept" multiple hidden (change)="pick(documentInput, false)" data-pick-documents-input>
+  <input #imageInput aria-label="{{ 'network.files.addImages' | translate }}" type="file" [accept]="imageAccept" multiple hidden (change)="pick(imageInput, true)" data-pick-images-input>
+  <input #documentInput aria-label="{{ 'network.files.addDocument' | translate }}" type="file" [accept]="documentAccept" multiple hidden (change)="pick(documentInput, false)" data-pick-documents-input>
   <button mat-icon-button type="button" (click)="imageInput.click()" [disabled]="images.length >= 4"
     [attr.aria-label]="'network.files.addImages' | translate" [matTooltip]="'network.files.addImages' | translate" data-pick-images>
     <mat-icon>image</mat-icon>

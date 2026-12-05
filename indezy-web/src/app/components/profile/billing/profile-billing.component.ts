@@ -659,7 +659,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 /** The contrast ratio of a #RRGGBB colour on white, from 1 to 21, as WCAG measures it (the server checks the same). */
 export function contrastOnWhite(hex: string): number {
   const linear = (at: number): number => {
-    const channel = parseInt(hex.substring(at, at + 2), 16) / 255;
+    const channel = Number.parseInt(hex.substring(at, at + 2), 16) / 255;
     return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
   };
   const luminance = 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);

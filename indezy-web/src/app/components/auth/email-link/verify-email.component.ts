@@ -49,7 +49,7 @@ export class VerifyEmailComponent implements OnInit {
     this.auth.verifyEmail(this.token).subscribe({
       next: () => {
         this.notifications.success('auth.verification.done');
-        this.router.navigateByUrl('/dashboard');
+        void this.router.navigateByUrl('/dashboard');
       },
       error: () => {
         this.failed = true;

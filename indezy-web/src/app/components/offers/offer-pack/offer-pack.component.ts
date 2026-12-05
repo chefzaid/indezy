@@ -21,6 +21,7 @@ import { ProjectAttachmentService } from '../../../services/project/project-atta
 import { DossierButtonComponent, TailoredWording } from '../../profile/dossier-button/dossier-button.component';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { CopyService } from '../../../shared/services/copy.service';
+import { dashedWords } from '../../../shared/utils/dashed-words';
 
 /**
  * Prepares the application to a feed offer with AI (see docs/features.md#ai-features): the message for the channel
@@ -248,6 +249,5 @@ export class OfferPackComponent implements OnInit {
 
 /** A CV profile's file name: "cv-backend-kafka.pdf". */
 function cvFileName(profile: CvProfile): string {
-  const word = profile.name.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return `cv-${word || 'profile'}.pdf`;
+  return `cv-${dashedWords(profile.name) || 'profile'}.pdf`;
 }

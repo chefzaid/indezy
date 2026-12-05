@@ -58,7 +58,7 @@ export class ProfileAccountDeletionComponent {
     this.api.request(this.confirmation.value.trim()).subscribe({
       next: hold => {
         this.auth.forgetSession();
-        this.router.navigate(['/login'], { queryParams: { onHold: hold.purgeOn } });
+        void this.router.navigate(['/login'], { queryParams: { onHold: hold.purgeOn } });
       },
       error: () => {
         this.sending = false;

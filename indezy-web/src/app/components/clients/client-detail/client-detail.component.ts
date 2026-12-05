@@ -131,7 +131,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
           this.notificationService.error(error?.status === 404 ? 'errors.clientNotFound' : 'errors.loadingClient');
           this.isLoading = false;
           if (error?.status === 404) {
-            this.router.navigate(['/clients']);
+            void this.router.navigate(['/clients']);
           }
         }
       });
@@ -160,7 +160,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
 
   onTabChange(index: number): void {
     this.selectedTabIndex = index;
-    this.router.navigate([], {
+    void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { tab: index > 0 ? TABS[index] : null },
       queryParamsHandling: 'merge',
@@ -170,7 +170,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
 
   onEdit(): void {
     if (this.client) {
-      this.router.navigate(['/clients', this.client.id, 'edit']);
+      void this.router.navigate(['/clients', this.client.id, 'edit']);
     }
   }
 
@@ -196,7 +196,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
         .subscribe({
           next: () => {
             this.notificationService.success('clients.deleteSuccess');
-            this.router.navigate(['/clients']);
+            void this.router.navigate(['/clients']);
           },
           error: (error) => {
             console.error('Error deleting client:', error);
@@ -207,15 +207,15 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   }
 
   onBack(): void {
-    this.router.navigate(['/clients']);
+    void this.router.navigate(['/clients']);
   }
 
   onNewProject(): void {
-    this.router.navigate(['/projects/new']);
+    void this.router.navigate(['/projects/new']);
   }
 
   openProject(project: ProjectDto): void {
-    this.router.navigate(['/projects', project.id]);
+    void this.router.navigate(['/projects', project.id]);
   }
 
   /** Role this client plays in a mission: the final client or the intermediary. */
@@ -239,7 +239,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   // Contact management methods
   onAddContact(): void {
     if (this.clientId) {
-      this.router.navigate(['/clients', this.clientId, 'contacts', 'new']);
+      void this.router.navigate(['/clients', this.clientId, 'contacts', 'new']);
     }
   }
 
@@ -271,12 +271,12 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
 
   onEditContact(contact: ContactDto): void {
     if (this.clientId) {
-      this.router.navigate(['/clients', this.clientId, 'contacts', contact.id, 'edit']);
+      void this.router.navigate(['/clients', this.clientId, 'contacts', contact.id, 'edit']);
     }
   }
 
   onViewContact(contact: ContactDto): void {
-    this.router.navigate(['/contacts', contact.id]);
+    void this.router.navigate(['/contacts', contact.id]);
   }
 
   onDeleteContact(contact: ContactDto): void {
