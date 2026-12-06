@@ -168,7 +168,8 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/users/dossier", "/invoices/export/2026", "/contacts/emails/scheduled", "/users/cv-profiles", "/trainings", "/testimonials",
             "/users/experiences", "/compliance-documents", "/users/webhooks", "/users/educations", "/email-templates", "/pipeline-templates",
             "/users/cv-shares", "/users/cv-profiles/results", "/users/sessions", "/users/api-tokens", "/compliance-packs", "/bookings",
-            "/commute/map/" + fid, "/commute/kilometres/" + fid + "/2026", "/users/export", "/users/cv-profiles/sources", "/users/notifications");
+            "/commute/map/" + fid, "/commute/kilometres/" + fid + "/2026", "/users/export", "/users/cv-profiles/sources", "/users/notifications",
+            "/expenses/report/2026/10", "/application-profile/cv-profiles");
         seed(0, 10);
         List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations",
             "/interview-steps/by-project/" + sharedProject + "/ordered", "/projects/" + mission + "/activity-reports",
