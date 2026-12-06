@@ -31,14 +31,17 @@ export class CvProfileService {
     return this.http.get<CvResult[]>(`${this.url}/results`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true), params: { months } });
   }
 
+  // Each caller below says itself what failed (the limit reached, the save, the download…): not reported twice. The
+  // audit is not among them: its dialog shows an empty check, the error reported here.
+
   /** The profile's history: how it was before each edit, translation over it or restore, the latest first. */
   history(id: number): Observable<CvProfileRevision[]> {
-    return this.http.get<CvProfileRevision[]>(`${this.url}/${id}/history`);
+    return this.http.get<CvProfileRevision[]>(`${this.url}/${id}/history`, { context: silent() });
   }
 
   /** The profile set back as a revision has it; as it is now, kept as a revision in turn. */
   restore(id: number, revisionId: number): Observable<CvProfile> {
-    return this.http.post<CvProfile>(`${this.url}/${id}/history/${revisionId}/restore`, null);
+    return this.http.post<CvProfile>(`${this.url}/${id}/history/${revisionId}/restore`, null, { context: silent() });
   }
 
   sources(silent = false): Observable<CvProfileSources> {
@@ -46,36 +49,37 @@ export class CvProfileService {
   }
 
   create(details: CvProfileDetails): Observable<CvProfile> {
-    return this.http.post<CvProfile>(this.url, details);
+    return this.http.post<CvProfile>(this.url, details, { context: silent() });
   }
 
   /** What a profile written so would look like, unsaved: a page of its dossier (from 1) as a PNG image, with how many it has. */
   preview(details: CvProfileDetails, layout: 'NAMED' | 'ANONYMOUS', page = 1): Observable<PreviewPage> {
-    return this.http.post(`${this.url}/preview`, details, { params: { layout, page }, responseType: 'blob', observe: 'response' })
+    return this.http.post(`${this.url}/preview`, details, { params: { layout, page }, responseType: 'blob', observe: 'response',
+      context: silent() })
       .pipe(map(response => ({ image: response.body ?? new Blob(), pages: Number(response.headers.get('X-Preview-Pages')) || 1 })));
   }
 
   update(id: number, details: CvProfileDetails): Observable<CvProfile> {
-    return this.http.put<CvProfile>(`${this.url}/${id}`, details);
+    return this.http.put<CvProfile>(`${this.url}/${id}`, details, { context: silent() });
   }
 
   /** The profile's wording reviewed against the facts as they are now: its changes are cleared. */
   reviewed(id: number): Observable<CvProfile> {
-    return this.http.put<CvProfile>(`${this.url}/${id}/reviewed`, null);
+    return this.http.put<CvProfile>(`${this.url}/${id}/reviewed`, null, { context: silent() });
   }
 
   /** A copy of the profile, to change on its own. */
   duplicate(id: number): Observable<CvProfile> {
-    return this.http.post<CvProfile>(`${this.url}/${id}/duplicate`, null);
+    return this.http.post<CvProfile>(`${this.url}/${id}/duplicate`, null, { context: silent() });
   }
 
   /** Archives the profile, or brings it back. */
   archive(id: number, archived: boolean): Observable<CvProfile> {
-    return this.http.put<CvProfile>(`${this.url}/${id}/archived`, { archived });
+    return this.http.put<CvProfile>(`${this.url}/${id}/archived`, { archived }, { context: silent() });
   }
 
   makeDefault(id: number): Observable<CvProfile> {
-    return this.http.put<CvProfile>(`${this.url}/${id}/default`, null);
+    return this.http.put<CvProfile>(`${this.url}/${id}/default`, null, { context: silent() });
   }
 
   /** The profile's dossier checked before it goes out, named or anonymized; no AI. */
@@ -85,16 +89,20 @@ export class CvProfileService {
 
   /** Writes (or rewrites) the profile's twin in the other language with AI. */
   translate(id: number): Observable<CvProfile> {
-    return this.http.post<CvProfile>(`${this.url}/${id}/translate`, null);
+    return this.http.post<CvProfile>(`${this.url}/${id}/translate`, null, { context: silent() });
   }
 
   remove(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${id}`);
+    return this.http.delete<void>(`${this.url}/${id}`, { context: silent() });
   }
 
   /** The profile's dossier, a PDF or an editable Word document, in the profile's language. */
   dossier(id: number, layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX', language?: DocumentLanguage): Observable<Blob> {
     return this.http.get(`${this.url}/${id}/dossier`, { params: { layout, ...(format === 'DOCX' ? { format } : {}), ...(language ? { language } : {}) },
-      responseType: 'blob' });
+      responseType: 'blob', context: silent() });
   }
+}
+
+function silent(): HttpContext {
+  return new HttpContext().set(SILENT_HTTP_ERRORS, true);
 }

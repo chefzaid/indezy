@@ -97,4 +97,31 @@ describe('CvProfileService', () => {
     expect(http.expectOne(call => call.url.endsWith('/3/dossier')).request.params.has('language')).toBeFalse();
     http.verify();
   });
+
+  it('leaves each failure to its caller to tell, but the audit\'s', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(CvProfileService);
+    const http = TestBed.inject(HttpTestingController);
+    const details = { name: 'Backend', language: 'FR' as const, headline: null, summary: null, skills: null, missions: null, positions: null };
+    const silent = (send: () => void, path: string): boolean => {
+      send();
+      return http.expectOne(call => call.url.endsWith(path)).request.context.get(SILENT_HTTP_ERRORS);
+    };
+
+    expect(silent(() => service.history(3).subscribe(), '/3/history')).toBeTrue();
+    expect(silent(() => service.restore(3, 9).subscribe(), '/3/history/9/restore')).toBeTrue();
+    expect(silent(() => service.create(details).subscribe(), '/users/cv-profiles')).toBeTrue();
+    expect(silent(() => service.preview(details, 'NAMED').subscribe(), '/preview')).toBeTrue();
+    expect(silent(() => service.update(3, details).subscribe(), '/users/cv-profiles/3')).toBeTrue();
+    expect(silent(() => service.reviewed(3).subscribe(), '/3/reviewed')).toBeTrue();
+    expect(silent(() => service.duplicate(3).subscribe(), '/3/duplicate')).toBeTrue();
+    expect(silent(() => service.archive(3, true).subscribe(), '/3/archived')).toBeTrue();
+    expect(silent(() => service.makeDefault(3).subscribe(), '/3/default')).toBeTrue();
+    expect(silent(() => service.translate(3).subscribe(), '/3/translate')).toBeTrue();
+    expect(silent(() => service.remove(3).subscribe(), '/users/cv-profiles/3')).toBeTrue();
+    expect(silent(() => service.dossier(3, 'NAMED', 'PDF').subscribe(), '/3/dossier')).toBeTrue();
+    // Its dialog shows an empty check when it fails: the interceptor says why.
+    expect(silent(() => service.audit(3, 'NAMED').subscribe(), '/3/audit')).toBeFalse();
+    http.verify();
+  });
 });
