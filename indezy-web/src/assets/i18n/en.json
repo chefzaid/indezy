@@ -6401,7 +6401,8 @@
     "applications": " · {{count}} applications sent with it",
     "applicationsOne": " · 1 application sent with it",
     "applied": "{{applications}} applications · {{interviews}} calls · {{won}} won",
-    "hint": "The CV profiles your emails from Indezy carried, and what came of them."
+    "hint": "The CV profiles your emails from Indezy carried, and what came of them; then the CV versions tailored for an opportunity.",
+    "version": "tailored version, see the opportunity"
   },
   "billingTemplates": {
     "removeConfirm": "Remove this Word template? It is deleted, and the documents go back to the usual layout.",

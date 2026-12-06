@@ -351,6 +351,10 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
             .containsExactly(null, Map.of("kind", "VERSION", "name", "ESN Data"));
         assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/projects/" + project + "/interactions", null, List.class).getBody())
             .extracting(exchange -> ((Map<String, Object>) exchange.get("email")).get("cv")).containsExactly(null, Map.of("kind", "VERSION", "name", "ESN Data"));
+        // Which CV works best counts the version on its own line, with the opportunity it was tailored for.
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/users/cv-profiles/results", null, List.class).getBody())
+            .anySatisfy(result -> assertThat(result).containsEntry("name", "ESN Data").containsEntry("versionId", (int) version)
+                .containsEntry("projectId", (int) project).containsEntry("profileId", null).containsEntry("sent", 1));
     }
 
     private static String pdfText(byte[] pdf) throws java.io.IOException {

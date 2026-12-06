@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { CvResult } from '../../../models';
@@ -18,7 +19,8 @@ describe('CvResultsComponent', () => {
     });
     TestBed.configureTestingModule({
       imports: [CvResultsComponent, TranslateModule.forRoot()],
-      providers: [{ provide: CvProfileService, useValue: service }, { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }]
+      providers: [provideRouter([]), { provide: CvProfileService, useValue: service },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }]
     });
     const fixture = TestBed.createComponent(CvResultsComponent);
     fixture.detectChanges();
@@ -27,6 +29,15 @@ describe('CvResultsComponent', () => {
       return fixture.nativeElement as HTMLElement;
     } };
   }
+
+  it('lists an opportunity\'s CV version on its own line, linking to the opportunity', () => {
+    const { element } = create(() => [result(1, true), { ...result(0, false), profileId: null, name: 'For Acme', sent: 1, versionId: 5, projectId: 70 }]);
+    expect(element().querySelector('[data-cv-result="1"] .version')).toBeNull();
+    const version = element().querySelector('[data-cv-result-version="5"]');
+    expect(version?.textContent).toContain('For Acme');
+    expect(version?.textContent).toContain('cvResults.few');
+    expect(version?.querySelector('a.version')?.getAttribute('href')).toBe('/projects/70');
+  });
 
   it('ranks the profiles sent often enough, the others said too few, and keeps the card to switch the months', () => {
     const { component, element, service } = create(months => months === 6 ? [result(1, true), result(2, false)] : []);

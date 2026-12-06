@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject }
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { CvResult } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
@@ -11,10 +12,11 @@ import { countKey } from '../../../shared/utils/count-key';
  * Which CV works best (see docs/features.md#cv-profiles): the CV profiles the emails from Indezy carried over the last 6
  * or 12 months, those sent often enough ranked by the share of contacts who answered, with the opportunities, calls and
  * missions won since and their average daily rate, and the applications that kept its dossier; shown once a profile went out.
+ * An opportunity's CV version follows on its own line, linking to that opportunity.
  */
 @Component({
   selector: 'app-cv-results',
-  imports: [FormsModule, MatButtonToggleModule, MatIconModule, TranslateModule],
+  imports: [FormsModule, MatButtonToggleModule, MatIconModule, RouterLink, TranslateModule],
   template: `
     @if (shown) {
       <section class="insight-card" data-cv-results aria-labelledby="cv-results-title">
@@ -29,9 +31,13 @@ import { countKey } from '../../../shared/utils/count-key';
           <p class="hint" data-cv-results-none>{{ 'cvResults.none' | translate }}</p>
         }
         <ol class="results">
-          @for (result of results; track result.profileId) {
-            <li [class.few]="!result.enough" [attr.data-cv-result]="result.profileId">
-              <strong>{{ result.name }}</strong>
+          @for (result of results; track result.versionId ? 'v' + result.versionId : 'p' + result.profileId) {
+            <li [class.few]="!result.enough" [attr.data-cv-result]="result.profileId" [attr.data-cv-result-version]="result.versionId">
+              <strong>{{ result.name }}
+                @if (result.versionId && result.projectId) {
+                  <a class="version" [routerLink]="['/projects', result.projectId]">{{ 'cvResults.version' | translate }}</a>
+                }
+              </strong>
               <span>
                 @if (result.enough) {
                   {{ 'cvResults.row' | translate:{ sent: result.sent, rate: rate(result), opportunities: result.opportunities,
@@ -67,6 +73,7 @@ import { countKey } from '../../../shared/utils/count-key';
     .results li { display: flex; flex-direction: column; padding: 4px 0; }
     .results li span { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
     .results li.few { list-style: none; }
+    .results .version { margin-left: 6px; font-size: .8125rem; font-weight: 400; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

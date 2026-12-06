@@ -380,7 +380,10 @@ were won at (`wonRate`, none without a rate); the applications that kept a profi
 pipeline with its pack, the closest profile's dossier attached: `project_attachments.cv_profile_id`, the upload's
 `cvProfileId`, kept only for the workspace's own profiles) count as `applications`, their opportunities with the others,
 and a profile sent by no email shows what its applications came to; the profiles sent at least 5 times
-come first, by reply rate, the others said too few to compare yet; a deleted profile is left out.
+come first, by reply rate, the others said too few to compare yet; a deleted profile is left out. The emails that
+carried an opportunity's CV version (`contact_interactions.cv_version_id`) count after the profiles, a line per version
+(`versionId` and the opportunity's `projectId`, no `profileId`), named by its label or its opportunity's role, with a
+link to that opportunity; a deleted version is left out.
 
 **CV versions**: in the review of an opportunity's **Tailored dossier (AI)**, **Keep as a version**
 (`POST /api/projects/{id}/cv-versions`, an optional label, 80 characters at most, the review's language and the wording

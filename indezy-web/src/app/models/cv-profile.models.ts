@@ -137,7 +137,8 @@ export interface CvVersion {
 
 /** What came of a CV profile's emails: the contacts written to, those who answered, the opportunities opened since. */
 export interface CvResult {
-  profileId: number;
+  /** The CV profile's; none on a CV version's line. */
+  profileId: number | null;
   name: string;
   sent: number;
   contacts: number;
@@ -151,6 +152,9 @@ export interface CvResult {
   wonRate?: number | null;
   /** Sent often enough for its rate to mean something. */
   enough: boolean;
+  /** On a CV version's line: the version, and the opportunity it was tailored for. */
+  versionId?: number | null;
+  projectId?: number | null;
 }
 
 /** A CV profile as it was before a change: an edit, a translation written over it, or a restore. */

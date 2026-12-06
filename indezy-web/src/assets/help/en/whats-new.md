@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Tailored CV versions in Which CV works best
+
+**Which CV works best** in Analytics now also lists the CV versions tailored for an opportunity that your emails carried, each with what came of it and a link to its opportunity. See [Dashboard](/help/dashboard).
+
 ### The distance of a mileage allowance from its mission
 
 A mileage allowance now offers its mission's distance: one round trip from your address to the client's, or the month's days on site from the mission's activity report times that round trip, in one click. See [Quotes and invoices](/help/invoices-quotes).

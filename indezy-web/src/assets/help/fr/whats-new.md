@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les versions de CV adaptées dans Quel CV marche le mieux
+
+**Quel CV marche le mieux** dans Analyses liste désormais aussi les versions de CV adaptées à une opportunité que vos e-mails ont jointes, chacune avec ce qui en est sorti et un lien vers son opportunité. Voir [Tableau de bord](/help/dashboard).
+
 ### La distance d'une indemnité kilométrique depuis sa mission
 
 Une indemnité kilométrique propose désormais la distance de sa mission : un aller-retour de votre adresse à celle du client, ou les jours sur site du mois d'après le CRA de la mission multipliés par cet aller-retour, en un clic. Voir [Devis et factures](/help/invoices-quotes).

@@ -33,7 +33,8 @@ class CvResultsServiceTest {
     private final CvProfileRepository profiles = mock(CvProfileRepository.class);
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final dev.swirlit.indezy.repository.ProjectAttachmentRepository attachments = mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
-    private final CvResultsService service = new CvResultsService(interactions, profiles, projects, attachments,
+    private final dev.swirlit.indezy.repository.CvVersionRepository versions = mock(dev.swirlit.indezy.repository.CvVersionRepository.class);
+    private final CvResultsService service = new CvResultsService(interactions, profiles, projects, attachments, versions,
         Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
 
     private static CvProfile profile(long id, String name) {
@@ -101,7 +102,7 @@ class CvResultsServiceTest {
             .containsExactly(2, 2, 651);
         assertThat(results.get(0).wonRate()).isNull();
         assertThat(results.get(2).enough()).isFalse();
-        assertThat(new CvResultsService.Result(1L, "x", 0, 0, 0, 0, 0, 0, 0, null, false).replyRate()).isZero();
+        assertThat(new CvResultsService.Result(1L, "x", 0, 0, 0, 0, 0, 0, 0, null, false, null, null).replyRate()).isZero();
     }
 
     @Test
@@ -146,5 +147,54 @@ class CvResultsServiceTest {
         assertThat(exchanges.get(10L)).containsExactly(first, second);
         assertThat(exchanges.get(11L)).containsExactly(other);
         org.mockito.Mockito.verify(repository, org.mockito.Mockito.times(2)).findByContactIdInOrderByOccurredOnDescIdDesc(any());
+    }
+
+    @Test
+    void countsAnOpportunitysCvVersionOnItsOwnLineAfterTheProfiles() {
+        Client esn = new Client();
+        esn.setId(9L);
+        when(interactions.findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(any(), any()))
+            .thenReturn(List.of(email(1, contact(10, null), TODAY.minusDays(4), null)));
+        ContactInteraction tailored = email(1, contact(11, esn), TODAY.minusDays(3), null);
+        tailored.setCvProfileId(null);
+        tailored.setCvVersionId(5L);
+        ContactInteraction unlabelled = email(1, contact(12, null), TODAY.minusDays(3), null);
+        unlabelled.setCvProfileId(null);
+        unlabelled.setCvVersionId(6L);
+        ContactInteraction deleted = email(1, contact(13, null), TODAY.minusDays(3), null);
+        deleted.setCvProfileId(null);
+        deleted.setCvVersionId(7L);
+        when(interactions.findByContactFreelanceIdAndCvVersionIdNotNullAndOccurredOnGreaterThanEqual(1L, TODAY.minusMonths(6)))
+            .thenReturn(List.of(tailored, unlabelled, deleted));
+        when(profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(profile(1, "Backend")));
+        dev.swirlit.indezy.model.CvVersion labelled = new dev.swirlit.indezy.model.CvVersion();
+        labelled.setId(5L);
+        labelled.setProjectId(70L);
+        labelled.setLabel(" For Acme ");
+        dev.swirlit.indezy.model.CvVersion plain = new dev.swirlit.indezy.model.CvVersion();
+        plain.setId(6L);
+        plain.setProjectId(70L);
+        when(versions.findByFreelanceIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of(labelled, plain));
+        ContactInteraction answer = new ContactInteraction();
+        answer.setDirection(InteractionDirection.INCOMING);
+        answer.setOccurredOn(TODAY.minusDays(1));
+        when(interactions.exchangesOf(any())).thenReturn(java.util.Map.of(11L, List.of(answer)));
+        Project mission = new Project();
+        mission.setId(70L);
+        mission.setRole("Java developer");
+        mission.setClient(esn);
+        mission.setStatus(ProjectStatus.WON);
+        mission.setDailyRate(640);
+        mission.setCreatedAt(LocalDateTime.of(2026, 11, 26, 10, 0));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(mission));
+
+        List<CvResultsService.Result> results = service.results(1L, 6);
+        // The profile first; then the versions, the answered one first, named by label or by their opportunity's role.
+        assertThat(results).extracting(CvResultsService.Result::name).containsExactly("Backend", "For Acme", "Java developer");
+        assertThat(results.get(0).versionId()).isNull();
+        assertThat(results.get(1)).extracting(CvResultsService.Result::profileId, CvResultsService.Result::versionId, CvResultsService.Result::projectId,
+            CvResultsService.Result::sent, CvResultsService.Result::answered, CvResultsService.Result::won, CvResultsService.Result::wonRate)
+            .containsExactly(null, 5L, 70L, 1, 1, 1, 640);
+        assertThat(results.get(2).answered()).isZero();
     }
 }

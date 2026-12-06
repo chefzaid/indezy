@@ -6401,7 +6401,8 @@
     "applications": " · {{count}} candidatures envoyées avec",
     "applicationsOne": " · 1 candidature envoyée avec",
     "applied": "{{applications}} candidatures · {{interviews}} entretiens · {{won}} gagnées",
-    "hint": "Les profils de CV joints à vos e-mails envoyés depuis Indezy, et ce qui en est sorti."
+    "hint": "Les profils de CV joints à vos e-mails envoyés depuis Indezy, et ce qui en est sorti ; puis les versions de CV adaptées à une opportunité.",
+    "version": "version adaptée, voir l'opportunité"
   },
   "billingTemplates": {
     "removeConfirm": "Retirer ce modèle Word ? Il est supprimé, et les documents reprennent la mise en page habituelle.",

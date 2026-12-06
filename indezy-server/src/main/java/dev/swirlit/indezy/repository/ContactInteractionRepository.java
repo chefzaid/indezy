@@ -53,6 +53,9 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     /** The workspace's emails that carried a CV profile, since the day given. */
     List<ContactInteraction> findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(Long freelanceId, java.time.LocalDate since);
 
+    /** The workspace's emails that carried an opportunity's CV version, since the day given. */
+    List<ContactInteraction> findByContactFreelanceIdAndCvVersionIdNotNullAndOccurredOnGreaterThanEqual(Long freelanceId, java.time.LocalDate since);
+
     /** The exchanges about the opportunity are about none: run before deleting it. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE ContactInteraction i SET i.project = null WHERE i.project.id = :projectId")
