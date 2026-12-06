@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
@@ -25,7 +26,7 @@ describe('ExpenseDialogComponent', () => {
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     TestBed.configureTestingModule({
       imports: [ExpenseDialogComponent, TranslateModule.forRoot()],
-      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MAT_DIALOG_DATA, useValue: { projects, ...data } }, { provide: MatDialogRef, useValue: { close } },
         { provide: ExpenseService, useValue: expenses }, { provide: NotificationService, useValue: notifications }]
     });
@@ -66,7 +67,7 @@ describe('ExpenseDialogComponent', () => {
     component.save();
     // The VAT follows from the normal rate.
     expect(close).toHaveBeenCalledWith({ spentOn: '2026-03-12', label: null, category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20,
-      projectId: 8, notes: null, receiptId: 4, rebillable: false });
+      projectId: 8, notes: null, receiptId: 4, rebillable: false, distanceKm: null });
   });
 
   it('rebills an expense to the client of its mission only', () => {
@@ -89,7 +90,7 @@ describe('ExpenseDialogComponent', () => {
 
   it('says why a file was not added as the receipt, and keeps the one before', () => {
     const component = create({ expense: { id: 4, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
-      projectId: null, projectRole: null, notes: null, receipt: ticket, rebillable: false, invoiceId: null } });
+      projectId: null, projectRole: null, notes: null, receipt: ticket, rebillable: false, invoiceId: null, distanceKm: null, vehicleHorsepower: null, vehicleElectric: false } });
     pick(component);
     expect(expenses.uploadReceipt).not.toHaveBeenCalled();
     expenses.uploadReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
@@ -104,19 +105,69 @@ describe('ExpenseDialogComponent', () => {
     expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ receiptId: 4 }));
   });
 
-  it('saves a mileage allowance without a receipt', () => {
-    const component = create();
-    component.form.patchValue({ category: 'MILEAGE', amount: 30 });
+  /** A mileage allowance of the profile's 5 CV car, driven on a day of 2026. */
+  function trip(id: number, spentOn: string, distanceKm: number, vehicleHorsepower = 5, vehicleElectric = false): Expense {
+    return { id, spentOn, label: null, category: 'MILEAGE', amount: 0, vat: 0, vatRate: 0, projectId: null, projectRole: null, notes: null,
+      receipt: null, rebillable: false, invoiceId: null, distanceKm, vehicleHorsepower, vehicleElectric };
+  }
+
+  it('writes a mileage allowance by its distance, without a receipt, priced from the scale after the year\'s distance before it', () => {
+    const car = { horsepower: 5, electric: false };
+    // 4,000 km driven before it this year with this car; the year's later trips, another car's and another year's count not.
+    const component = create({ car, spentOn: '2026-03-12', yearExpenses: [trip(1, '2026-01-10', 4000), trip(2, '2026-06-01', 9000),
+      trip(3, '2026-02-01', 1000, 4), trip(5, '2026-02-02', 1000, 5, true), trip(6, '2025-12-30', 3000)] });
+    component.form.patchValue({ category: 'MILEAGE' });
     expect(component.needsReceipt).toBeFalse();
+    expect(component.form.controls.amount.disabled).toBeTrue();
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.receipt-label')?.textContent).toContain('expenses.receiptOptional');
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('.receipt-label')?.textContent).toContain('expenses.receiptOptional');
+    expect(element.querySelector('[data-expense-amount]')).toBeNull();
+    expect(element.querySelector('[data-expense-no-car]')).toBeNull();
+    // Not without its distance.
     component.save();
-    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ category: 'MILEAGE', vat: 0, vatRate: 0, receiptId: null }));
+    expect(close).not.toHaveBeenCalled();
+    component.form.patchValue({ distanceKm: 2000 });
+    fixture.detectChanges();
+    // 6,000 km at d × 0.357 + 1,395 come to 3,537 €, the 4,000 before to 2,544 €.
+    expect(component.mileageEstimate).toBe(993);
+    expect((element.querySelector('[data-expense-mileage-amount]') as HTMLInputElement).value).toBe('993.00');
+    expect(element.querySelector('[data-expense-mileage-car]')?.textContent).toContain('expenses.mileageScale');
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ category: 'MILEAGE', amount: null, vat: null, vatRate: null, distanceKm: 2000,
+      receiptId: null }));
+  });
+
+  it('counts an allowance\'s own day in the order written, without itself, and an electric car\'s 20 % more', () => {
+    const own = trip(4, '2026-03-01', 400, 5, true);
+    const component = create({ car: { horsepower: 5, electric: true }, expense: own, yearExpenses: [trip(3, '2026-03-01', 300, 5, true), own,
+      trip(6, '2026-03-01', 200, 5, true)] });
+    expect(component.form.value.distanceKm).toBe(400);
+    // 700 km less 300 at 0.636 € a kilometre, 20 % more.
+    expect(component.mileageEstimate).toBe(305.28);
+    component.form.patchValue({ distanceKm: 0 });
+    expect(component.mileageEstimate).toBeNull();
+  });
+
+  it('asks for the car in the profile before a mileage allowance, and the amount again for another category', () => {
+    const component = create();
+    component.form.patchValue({ category: 'MILEAGE', distanceKm: 120 });
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(component.mileageEstimate).toBeNull();
+    expect(element.querySelector('[data-expense-no-car]')?.textContent).toContain('expenses.mileageNoCar');
+    expect(element.querySelector('[data-expense-no-car] a')?.getAttribute('href')).toBe('/profile?tab=preferences');
+    component.save();
+    expect(close).not.toHaveBeenCalled();
+    // Another category asks for its amount, its distance no more.
+    component.form.patchValue({ category: 'TRAIN', distanceKm: null });
+    expect(component.form.controls.amount.enabled).toBeTrue();
+    expect(component.form.controls.distanceKm.valid).toBeTrue();
   });
 
   it('shows the receipt added, or says it could not be read', () => {
     const component = create({ expense: { id: 4, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
-      projectId: null, projectRole: null, notes: null, receipt: ticket, rebillable: false, invoiceId: null } });
+      projectId: null, projectRole: null, notes: null, receipt: ticket, rebillable: false, invoiceId: null, distanceKm: null, vehicleHorsepower: null, vehicleElectric: false } });
     expenses.receiptContent.and.returnValue(throwError(() => new Error('down')));
     component.viewReceipt();
     expect(expenses.receiptContent).toHaveBeenCalledWith(4);
@@ -186,7 +237,7 @@ describe('ExpenseDialogComponent', () => {
   it('changes an expense, keeping the label it was written with and its rate', () => {
     const expense: Expense = { id: 4, spentOn: '2026-02-01', label: 'Coworking', category: 'OFFICE', amount: 250, vat: 41.67, vatRate: 20,
       projectId: null, projectRole: null, notes: 'February', receipt: ticket,
-      rebillable: false, invoiceId: null };
+      rebillable: false, invoiceId: null, distanceKm: null, vehicleHorsepower: null, vehicleElectric: false };
     const component = create({ expense });
     expect(component.form.value.vatRate).toBe(20);
     // Its category changed, the rate stays.
@@ -199,7 +250,7 @@ describe('ExpenseDialogComponent', () => {
 
   it('finds the rate of an expense written before the rates, or keeps its VAT typed', () => {
     const older: Expense = { id: 5, spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: null,
-      projectId: null, projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null };
+      projectId: null, projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null, distanceKm: null, vehicleHorsepower: null, vehicleElectric: false };
     expect(create({ expense: older }).form.value.vatRate).toBe(10);
     TestBed.resetTestingModule();
     expect(create({ expense: { ...older, vat: 0 } }).form.value.vatRate).toBe(0);
@@ -213,10 +264,10 @@ describe('ExpenseDialogComponent', () => {
     const draft: ExpenseDraft = { spentOn: '2026-03-04', label: 'Train Lyon', category: 'TRAVEL', amount: 84, vat: 7.64, vatRate: 10,
       projectId: null, notes: 'Client meeting', receiptId: 4, rebillable: false };
     // With the receipt it was written with, its name shown again.
-    const component = create({ draft, receipt: ticket, expense: { ...draft, vat: 7.64, id: 2, projectRole: null, receipt: null,
-      invoiceId: null } });
+    const component = create({ draft, receipt: ticket, expense: { ...draft, amount: 84, vat: 7.64, id: 2, projectRole: null, receipt: null,
+      invoiceId: null, distanceKm: null, vehicleHorsepower: null, vehicleElectric: false } });
     expect(component.receipt).toEqual(ticket);
     component.save();
-    expect(close).toHaveBeenCalledWith(draft);
+    expect(close).toHaveBeenCalledWith({ ...draft, distanceKm: null });
   });
 });

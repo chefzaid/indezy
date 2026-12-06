@@ -132,6 +132,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     } else if (tab === 'public' && features.PUBLIC_PROFILES) {
       // `?tab=public` opens the public page, where testimonials are asked, as a member's page links it.
       this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK;
+    } else if (tab === 'preferences') {
+      // `?tab=preferences` opens the car of the kilometre scale and the other preferences, as the expense dialog links them.
+      this.selectedTabIndex = this.tabIndex('preferences');
     } else if (tab === 'privacy') {
       this.selectedTabIndex = this.tabIndex('account') - 1;
     } else if (tab === 'billing') {

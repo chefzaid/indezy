@@ -89,13 +89,15 @@ for (const language of ['en', 'fr'] as const) {
     // A save that failed opens it again with what was written: a click beside it asks too.
     await page.route(/\/api\/expenses(\?year=\d+)?$/, route => route.request().method() === 'POST'
       ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback());
+    await page.route('**/api/users/preferences', route => route.fulfill({ json: { theme: 'light', language, inactivityDays: 14,
+      vehicleHorsepower: 5, vehicleElectric: false } }));
     await page.locator('[data-new-expense]').click();
     await settleDialog(page);
-    // A mileage allowance, saved without a receipt.
+    // A mileage allowance, saved without a receipt, by its distance with the profile's car.
     await page.locator('[data-expense-category]').click();
     await page.getByRole('option', { name: en ? 'Mileage allowances' : 'Indemnités kilométriques', exact: true }).click();
     await page.locator('[data-expense-notes]').fill('Train Paris-Lyon');
-    await page.locator('[data-expense-amount]').fill('120');
+    await page.locator('[data-expense-distance]').fill('120');
     await page.locator('[data-save-expense]').click();
     await expect(page.locator('[data-expense-notes]')).toHaveValue('Train Paris-Lyon');
     await settleDialog(page);

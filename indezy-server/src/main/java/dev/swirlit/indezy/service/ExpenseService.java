@@ -9,6 +9,7 @@ import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.ExpenseReceipt;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.ExpenseCategory;
 import dev.swirlit.indezy.model.enums.ExpenseTreatment;
 import dev.swirlit.indezy.model.enums.LegalForm;
@@ -16,6 +17,8 @@ import dev.swirlit.indezy.repository.ExpenseReceiptRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.tax.KilometreScale;
 import dev.swirlit.indezy.util.AttachmentTypes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -32,6 +35,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -66,6 +70,7 @@ public class ExpenseService {
     private final FreelanceRepository freelances;
     private final ProjectRepository projects;
     private final Clock clock;
+    private final UserRepository users;
 
     /** The workspace's expenses of a year, the latest first, or all of them. */
     @Transactional(readOnly = true)
@@ -86,15 +91,27 @@ public class ExpenseService {
         ExpenseDtos.Receipt receipt = receiptFor(freelanceId, null, draft);
         Expense saved = expenses.save(expense);
         attach(saved.getId(), receipt);
+        if (isDriven(saved)) {
+            priceMileage(freelanceId, saved.getSpentOn().getYear());
+        }
         return toDto(saved, receipt);
     }
 
     @Transactional
     public ExpenseDtos.Expense update(Long freelanceId, Long id, ExpenseDtos.Draft draft) {
         Expense expense = unbilled(expense(freelanceId, id));
+        boolean wasDriven = isDriven(expense);
+        int yearBefore = expense.getSpentOn().getYear();
         write(expense, draft);
         ExpenseDtos.Receipt receipt = receiptFor(freelanceId, id, draft);
         attach(id, receipt);
+        // The year's allowances follow its distance, the year it left too.
+        if (wasDriven && yearBefore != expense.getSpentOn().getYear()) {
+            priceMileage(freelanceId, yearBefore);
+        }
+        if (wasDriven || isDriven(expense)) {
+            priceMileage(freelanceId, expense.getSpentOn().getYear());
+        }
         return toDto(expense, receipt);
     }
 
@@ -103,6 +120,37 @@ public class ExpenseService {
         Expense expense = unbilled(expense(freelanceId, id));
         receipts.deleteOfExpense(id);
         expenses.delete(expense);
+        if (isDriven(expense)) {
+            priceMileage(freelanceId, expense.getSpentOn().getYear());
+        }
+    }
+
+    /** A mileage allowance priced from its distance, rather than typed. */
+    private static boolean isDriven(Expense expense) {
+        return expense.getCategory() == ExpenseCategory.MILEAGE && expense.getDistanceKm() != null;
+    }
+
+    /**
+     * Prices a year's mileage allowances from the kilometre scale, whose amount depends on the year's whole distance with
+     * a car: in the order they were driven, each is what the scale gives for the distance up to it, less what it gives
+     * for the distance before, so that they add up to the scale's amount for the year. The scale's rate per kilometre
+     * falling past 5,000 km, an allowance written before others of the year lowers theirs. One rebilled on an invoice
+     * keeps its amount; its distance still counts.
+     */
+    private void priceMileage(Long freelanceId, int year) {
+        Map<Integer, BigDecimal> drivenByCar = new HashMap<>();
+        for (Expense allowance : expenses.findDrivenBetween(freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))) {
+            int horsepower = allowance.getVehicleHorsepower();
+            boolean electric = allowance.isVehicleElectric();
+            // Each car's distance counts apart.
+            int car = horsepower * 2 + (electric ? 1 : 0);
+            BigDecimal before = drivenByCar.getOrDefault(car, BigDecimal.ZERO);
+            BigDecimal after = before.add(BigDecimal.valueOf(allowance.getDistanceKm()));
+            drivenByCar.put(car, after);
+            if (allowance.getInvoiceId() == null) {
+                allowance.setAmount(KilometreScale.amount(horsepower, after, electric).subtract(KilometreScale.amount(horsepower, before, electric)));
+            }
+        }
     }
 
     /**
@@ -234,6 +282,16 @@ public class ExpenseService {
     }
 
     private void write(Expense expense, ExpenseDtos.Draft draft) {
+        if (draft.category() == ExpenseCategory.MILEAGE && draft.distanceKm() != null) {
+            drive(expense, draft);
+            return;
+        }
+        if (draft.amount() == null) {
+            throw new IllegalArgumentException("The amount is required, except for a mileage allowance with its distance");
+        }
+        expense.setDistanceKm(null);
+        expense.setVehicleHorsepower(null);
+        expense.setVehicleElectric(null);
         BigDecimal rate = draft.vatRate();
         if (rate != null && VAT_RATES.stream().noneMatch(known -> known.compareTo(rate) == 0)) {
             throw new IllegalArgumentException("The VAT rate is one of " + VAT_RATES);
@@ -248,6 +306,33 @@ public class ExpenseService {
         expense.setAmount(draft.amount().setScale(2, RoundingMode.HALF_UP));
         expense.setVat(vat.setScale(2, RoundingMode.HALF_UP));
         expense.setVatRate(rate == null ? null : rate.setScale(1, RoundingMode.HALF_UP));
+        writeCommon(expense, draft);
+    }
+
+    /**
+     * A mileage allowance from its distance, with the profile's car: without VAT, its amount set once the year's
+     * allowances are priced.
+     */
+    private void drive(Expense expense, ExpenseDtos.Draft draft) {
+        User car = freelances.findById(expense.getFreelanceId()).map(Freelance::getEmail).flatMap(users::findByEmail)
+            .filter(user -> user.getVehicleHorsepower() != null)
+            .orElseThrow(() -> new IllegalArgumentException("Set your car's fiscal horsepower in your profile to compute a mileage allowance"));
+        expense.setDistanceKm(draft.distanceKm());
+        expense.setVehicleHorsepower(Math.max(KilometreScale.MIN_HORSEPOWER, Math.min(KilometreScale.MAX_HORSEPOWER, car.getVehicleHorsepower())));
+        expense.setVehicleElectric(Boolean.TRUE.equals(car.getVehicleElectric()));
+        expense.setSpentOn(draft.spentOn());
+        expense.setLabel(draft.label() == null || draft.label().isBlank() ? null : draft.label().strip());
+        expense.setCategory(draft.category());
+        if (expense.getAmount() == null) {
+            expense.setAmount(BigDecimal.ZERO.setScale(2));
+        }
+        expense.setVat(BigDecimal.ZERO.setScale(2));
+        expense.setVatRate(BigDecimal.ZERO.setScale(1));
+        writeCommon(expense, draft);
+    }
+
+    /** What every expense writes alike: its notes, its mission and whether it is rebilled. */
+    private void writeCommon(Expense expense, ExpenseDtos.Draft draft) {
         expense.setNotes(draft.notes() == null || draft.notes().isBlank() ? null : draft.notes().strip());
         boolean rebillable = Boolean.TRUE.equals(draft.rebillable());
         if (rebillable && draft.projectId() == null) {
@@ -274,7 +359,7 @@ public class ExpenseService {
     static ExpenseDtos.Expense toDto(Expense expense, ExpenseDtos.Receipt receipt) {
         return new ExpenseDtos.Expense(expense.getId(), expense.getSpentOn(), expense.getLabel(), expense.getCategory(), expense.getAmount(),
             expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes(), receipt,
-            expense.isRebillable(), expense.getInvoiceId());
+            expense.isRebillable(), expense.getInvoiceId(), expense.getDistanceKm(), expense.getVehicleHorsepower(), expense.isVehicleElectric());
     }
 
     private static ExpenseDtos.Receipt toDto(ExpenseReceiptRepository.Summary receipt) {

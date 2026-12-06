@@ -27,4 +27,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     @Modifying
     @Query("UPDATE Expense e SET e.invoiceId = NULL WHERE e.invoiceId = :invoiceId")
     int release(@Param("invoiceId") Long invoiceId);
+
+    /** A workspace's mileage allowances priced from their distance, between two days, in the order they were driven. */
+    @Query("SELECT e FROM Expense e WHERE e.freelanceId = :freelanceId AND e.category = dev.swirlit.indezy.model.enums.ExpenseCategory.MILEAGE " +
+        "AND e.distanceKm IS NOT NULL AND e.spentOn BETWEEN :from AND :to ORDER BY e.spentOn, e.id")
+    List<Expense> findDrivenBetween(@Param("freelanceId") Long freelanceId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 }

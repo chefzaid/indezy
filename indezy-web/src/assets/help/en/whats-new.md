@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Mileage allowances from the kilometre scale
+
+A mileage allowance is now written by its **distance**: Indezy computes its amount from the official kilometre scale for your car (set in **Profile → Preferences**), counting the year's distance driven before it. See [Quotes and invoices](/help/invoices-quotes).
+
 ### Expenses rebilled to the client
 
 An expense of a mission can now be **rebilled to the client**: the invoice created from that mission's activity report of the month adds it after the days worked, before VAT at the invoice's rate (or in full when you are exempt from VAT). Paid back by the client, these expenses no longer count in what your expenses cost you. See [Quotes and invoices](/help/invoices-quotes).

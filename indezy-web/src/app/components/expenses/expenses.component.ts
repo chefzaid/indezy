@@ -8,13 +8,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
 
 import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseSummary, ProjectStatus, needsReceipt } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ExpenseService } from '../../services/expense/expense.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
+import { UserManagementService } from '../../services/user-management/user-management.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expense-dialog/expense-dialog.component';
@@ -34,6 +35,7 @@ import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expens
 export class ExpensesComponent implements OnInit {
   private readonly expenseService = inject(ExpenseService);
   private readonly projectService = inject(ProjectService);
+  private readonly userManagement = inject(UserManagementService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly confirm = inject(ConfirmDialogService);
@@ -131,10 +133,14 @@ export class ExpensesComponent implements OnInit {
     if (!freelanceId) {
       return;
     }
-    this.projectService.getByFreelanceId(freelanceId).subscribe({
-      next: projects => {
+    // The profile's car prices the mileage allowances; without it, the dialog says to set it.
+    const car = this.userManagement.getUserPreferences().pipe(catchError(() => of(null)));
+    forkJoin({ projects: this.projectService.getByFreelanceId(freelanceId), preferences: car }).subscribe({
+      next: ({ projects, preferences }) => {
+        const horsepower = preferences?.vehicleHorsepower;
         const data: ExpenseDialogData = { projects: projects.filter(project => project.status === ProjectStatus.WON || project.id === expense?.projectId),
-          expense, draft: written, receipt: writtenReceipt, spentOn: expense ? undefined : this.newExpenseDay() };
+          expense, draft: written, receipt: writtenReceipt, spentOn: expense ? undefined : this.newExpenseDay(),
+          car: horsepower ? { horsepower, electric: !!preferences?.vehicleElectric } : null, yearExpenses: this.expenses };
         const ref = this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '96vw', autoFocus: false });
         ref.afterClosed().subscribe((draft?: ExpenseDraft) => {
           if (draft) {

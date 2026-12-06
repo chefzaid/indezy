@@ -177,4 +177,62 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM expense_receipts WHERE freelance_id = ?", Integer.class,
             alice.freelanceId())).isZero();
     }
+
+    /** A mileage allowance written by its distance is priced from the kilometre scale for the profile's car, over the year. */
+    @Test
+    void pricesMileageAllowancesFromTheKilometreScale() {
+        // No car in the profile: the scale cannot be applied.
+        Map<String, Object> march = new HashMap<>(Map.of("spentOn", "2026-03-02", "category", "MILEAGE", "distanceKm", 4000));
+        assertThat(call(alice, HttpMethod.POST, "/expenses", march, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("vehicleHorsepower", 5), Map.class);
+
+        // 5 CV: 0.636 € a kilometre up to 5,000 km, the amount typed ignored; no VAT, no receipt.
+        march.put("amount", 1);
+        Map<String, Object> written = call(alice, HttpMethod.POST, "/expenses", march, Map.class).getBody();
+        assertThat(written).containsEntry("amount", 2544.0).containsEntry("vat", 0.0).containsEntry("vatRate", 0.0)
+            .containsEntry("distanceKm", 4000).containsEntry("vehicleHorsepower", 5).containsEntry("vehicleElectric", false);
+        long marchId = ((Number) written.get("id")).longValue();
+        // Past 5,000 km in the year, d × 0.357 + 1,395 for the whole distance: 3,537 € for 6,000 km, 993 € for these 2,000.
+        Map<String, Object> april = new HashMap<>(Map.of("spentOn", "2026-04-01", "category", "MILEAGE", "distanceKm", 2000));
+        long aprilId = idOf(call(alice, HttpMethod.POST, "/expenses", april, Map.class));
+        assertThat(amounts(2026)).containsEntry(marchId, 2544.0).containsEntry(aprilId, 993.0);
+
+        // One driven before them takes the first kilometres, the others following: 3,894 € for the year's 7,000 km.
+        long januaryId = idOf(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-01-15", "category", "MILEAGE",
+            "distanceKm", 1000), Map.class));
+        assertThat(amounts(2026)).containsExactlyInAnyOrderEntriesOf(Map.of(januaryId, 636.0, marchId, 2544.0, aprilId, 714.0));
+
+        // Moved to the next year, it starts that year's distance; deleted, the others take its kilometres.
+        april.put("spentOn", "2027-01-10");
+        assertThat(call(alice, HttpMethod.PUT, "/expenses/" + aprilId, april, Map.class).getBody()).containsEntry("amount", 1272.0);
+        call(alice, HttpMethod.DELETE, "/expenses/" + januaryId, null, String.class);
+        assertThat(amounts(2026)).containsExactlyInAnyOrderEntriesOf(Map.of(marchId, 2544.0));
+
+        // An electric car's distance counts apart, 20 % more; an allowance typed without its distance keeps its amount.
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("vehicleHorsepower", 5, "vehicleElectric", true), Map.class);
+        long electricId = idOf(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-05-04", "category", "MILEAGE",
+            "distanceKm", 100), Map.class));
+        long typedId = idOf(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-05-05", "category", "MILEAGE",
+            "amount", 42.5), Map.class));
+        assertThat(amounts(2026)).containsExactlyInAnyOrderEntriesOf(Map.of(marchId, 2544.0, electricId, 76.32, typedId, 42.5));
+
+        // Any other expense needs its amount, a distance or not.
+        assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-05-06", "category", "TAXI", "distanceKm", 12,
+            "receiptId", receipt(alice)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        // Another workspace's allowances are its own.
+        assertThat(amounts(bob, 2026)).isEmpty();
+    }
+
+    private Map<Long, Double> amounts(int year) {
+        return amounts(alice, year);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<Long, Double> amounts(Account account, int year) {
+        Map<Long, Double> amounts = new HashMap<>();
+        for (Map<String, Object> expense : (List<Map<String, Object>>) call(account, HttpMethod.GET, "/expenses?year=" + year, null, List.class).getBody()) {
+            amounts.put(((Number) expense.get("id")).longValue(), ((Number) expense.get("amount")).doubleValue());
+        }
+        return amounts;
+    }
 }

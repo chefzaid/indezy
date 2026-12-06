@@ -100,7 +100,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-expense="2"]')).toContainText('Train');
     await expect(page.locator('[data-expense-total]')).toContainText(en ? '1,320.00' : '1 320,00');
     await expect.poll(() => created).toEqual([{ spentOn: day(1), label: null, category: 'TRAIN', amount: 120, vat: 10.91,
-      vatRate: 10, projectId: null, notes: null, receiptId: 9, rebillable: false }]);
+      vatRate: 10, projectId: null, notes: null, receiptId: 9, rebillable: false, distanceKm: null }]);
     await expect(page.locator('[data-expense-month-heading]')).toContainText(en ? '€1,320.00 incl. VAT' : '1 320,00 € TTC');
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('[data-expense="2"] [data-expense-no-receipt]')).toHaveCount(0);
@@ -123,3 +123,75 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-expense]')).toHaveCount(2);
   });
 }
+
+for (const [language, width] of [['fr', 390], ['en', 1280]] as const) {
+  test(`writes a mileage allowance by its distance, priced from the kilometre scale for the profile's car (${language}, ${width}px)`, async ({ page }) => {
+    const en = language === 'en';
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route('**/api/users/preferences', route => route.fulfill({ json: { theme: 'light', language, inactivityDays: 14,
+      vehicleHorsepower: 5, vehicleElectric: false } }));
+    // 4,000 km driven earlier this year with the same car.
+    let expenses: Record<string, unknown>[] = [{ id: 1, spentOn: `${year}-01-01`, label: null, category: 'MILEAGE', amount: 2544, vat: 0,
+      vatRate: 0, projectId: null, projectRole: null, notes: 'Clients de janvier', receipt: null, rebillable: false, invoiceId: null,
+      distanceKm: 4000, vehicleHorsepower: 5, vehicleElectric: false }];
+    const created: unknown[] = [];
+    await page.route(/\/api\/expenses\/summary\/\d+$/, route => route.fulfill({ json: { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE',
+      total: 0, vat: 0, deductible: 0, netCost: 0, reversionRate: 60, months: months(0), byCategory: {}, rebilled: 0 } }));
+    await page.route(/\/api\/expenses(\?year=\d+)?$/, route => {
+      if (route.request().method() === 'GET') {
+        return route.fulfill({ json: expenses });
+      }
+      const body = route.request().postDataJSON();
+      created.push(body);
+      const expense = { ...body, id: 2, amount: 993, vat: 0, vatRate: 0, projectRole: null, receipt: null, invoiceId: null,
+        vehicleHorsepower: 5, vehicleElectric: false };
+      expenses = [expense, ...expenses];
+      return route.fulfill({ status: 201, json: expense });
+    });
+
+    await page.goto('/expenses');
+    await page.locator('[data-new-expense]').click();
+    const dialog = page.getByRole('dialog');
+    await settleDialog(page);
+    await dialog.locator('[data-expense-category]').click();
+    await page.getByRole('option', { name: en ? 'Mileage allowances' : 'Indemnités kilométriques', exact: true }).click();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    // The distance instead of the amount and its VAT; no receipt asked.
+    await expect(dialog.locator('[data-expense-amount]')).toHaveCount(0);
+    await expect(dialog.locator('[data-expense-vat-rate]')).toHaveCount(0);
+    await dialog.locator('[data-expense-distance]').fill('2000');
+    // Past 5,000 km in the year, the rate falls: 3,537 € for 6,000 km, less the 2,544 € of the first 4,000.
+    await expect(dialog.locator('[data-expense-mileage-amount]')).toHaveValue(en ? '993.00' : '993,00');
+    await expect(dialog.locator('[data-expense-mileage-car]')).toContainText(en ? 'Kilometre scale, 5 CV' : 'Barème kilométrique, 5 CV');
+    await settleDialog(page);
+    const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
+    expect(audit.violations.map(violation => violation.id)).toEqual([]);
+    // The hint stays above the mission field.
+    const hint = await dialog.locator('[data-expense-mileage-car]').boundingBox();
+    const mission = await dialog.locator('mat-form-field').filter({ has: page.locator('mat-select:not([data-expense-category])') }).boundingBox();
+    expect(hint!.y + hint!.height).toBeLessThanOrEqual(mission!.y);
+    await dialog.locator('[data-save-expense]').click();
+
+    await expect.poll(() => created).toEqual([expect.objectContaining({ category: 'MILEAGE', amount: null, vat: null, vatRate: null,
+      distanceKm: 2000, receiptId: null })]);
+    await expect(page.locator('[data-expense="2"] [data-expense-distance-tag]')).toHaveText(en ? '2,000 km' : '2 000 km');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
+test('says to set the car in the profile before a mileage allowance, and opens it there', async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+  await page.goto('/expenses');
+  await page.locator('[data-new-expense]').click();
+  const dialog = page.getByRole('dialog');
+  await settleDialog(page);
+  await dialog.locator('[data-expense-category]').click();
+  await page.getByRole('option', { name: 'Mileage allowances', exact: true }).click();
+  await expect(dialog.locator('[data-expense-no-car]')).toContainText('Set your car\'s fiscal horsepower in your profile');
+  await dialog.locator('[data-expense-no-car] a').click();
+  await expect(page).toHaveURL(/\/profile\?tab=preferences$/);
+  await expect(page.locator('[data-profile-vehicle-horsepower]')).toBeVisible();
+});

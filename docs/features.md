@@ -1974,7 +1974,17 @@ rebill and not rebilled yet, after the days ("Frais refacturés : Train du 5 oct
 English), at its amount before VAT and the invoice's VAT rate when the seller charges VAT (the expense's VAT recovered),
 its whole amount without VAT when exempt. Rebilled, the expense records its invoice (`invoiceId`, **refacturé** in the
 list) and can be neither changed nor deleted until that draft is deleted, which frees it for the next one; the others
-stay an internal cost (**à refacturer** until invoiced). The month and the category organize them: the label they were once written with
+stay an internal cost (**à refacturer** until invoiced). A **mileage allowance** is written by its distance
+(`distanceKm`, 1 to 99,999 km) instead of its amount and VAT, priced by the server from the kilometre scale
+(`KilometreScale`, the one of the professional kilometres below) for the car of Profile → Preferences, kept on the expense
+(`vehicleHorsepower`, `vehicleElectric`): the scale's amount depending on the year's whole distance with a car, the
+year's allowances are priced again on every change, in the order driven, each the scale's amount for the distance up to
+it less that for the distance before, so that they add up to the scale's amount for the year (past 5,000 km the rate
+falls: 993 € for 2,000 km after 4,000 with a 5 CV car); one rebilled on an invoice keeps its amount, its distance still
+counting, and each car's distance counts apart. Without a car in the profile the dialog says to set it, linking
+Profile → Preferences (`/profile?tab=preferences`), and the server refuses one (400); the dialog shows the allowance the
+distance comes to after the year's distance before it, and the list the distance. An allowance typed before keeps its
+amount until it is changed, written then by its distance. The month and the category organize them: the label they were once written with
 is optional (`label`, kept on the expenses that have one and shown first). The page moves from month to month (never
 past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved
 is shown) and lists that month's expenses with their total; it totals the year, its VAT and what the expenses cost
@@ -2202,7 +2212,7 @@ days on site of its validated activity report (half days counting half), the rou
 a total per client (its days on site and kilometres, clients by name, those without a known route left out) and the
 year's total (`GET /api/commute/kilometres/{freelanceId}/{year}?language=FR`, French decimals and headers, or `EN`). A
 mission whose route is unknown keeps its days with the kilometres left blank; client names stay text in spreadsheets.
-With the car given in Profile → Preferences (its fiscal horsepower, 3 CV and less to 7 CV and more, `vehicleHorsepower`, and whether it is electric, `vehicleElectric`), a last line gives the amount on the tax administration's kilometre scale for the year's total (`KilometreScale`: up to 5 000 km a rate per kilometre, from 5 001 to 20 000 km a rate plus a fixed amount, beyond a rate; 20 % more for an electric car), the scale of BOI-BAREME-000001 for the 2022 incomes, still the one impots.gouv.fr's simulator applies (checked 2026-11-24).
+With the car given in Profile → Preferences (its fiscal horsepower, 3 CV and less to 7 CV and more, `vehicleHorsepower`, and whether it is electric, `vehicleElectric`), a last line gives the amount on the tax administration's kilometre scale for the year's total (`KilometreScale`: up to 5 000 km a rate per kilometre, from 5 001 to 20 000 km a rate plus a fixed amount, beyond a rate; 20 % more for an electric car), the scale of BOI-BAREME-000001 for the 2022 incomes, still the one impots.gouv.fr's simulator applies (checked 2026-11-24) and unchanged for the 2025 incomes (service-public.gouv.fr, 9 April 2026). The expenses' mileage allowances are priced with it too.
 
 ## Filtering And Search Surfaces
 

@@ -7,7 +7,8 @@ import java.math.RoundingMode;
  * The tax administration's kilometre scale for cars (barème kilométrique, BOI-BAREME-000001; see
  * docs/features.md#professional-kilometres): for the year's professional distance d, a rate per kilometre up to 5 000 km,
  * a rate plus a fixed amount from 5 001 to 20 000 km, a rate beyond; 20 % more for an electric car. The scale of the
- * 2022 incomes, still the one impots.gouv.fr's simulator applies (checked 2026-11-24).
+ * 2022 incomes, still the one impots.gouv.fr's simulator applies (checked 2026-11-24), unchanged for the 2025 incomes
+ * (service-public.gouv.fr, 9 April 2026). The expenses' mileage allowances are priced with it too.
  */
 public final class KilometreScale {
 

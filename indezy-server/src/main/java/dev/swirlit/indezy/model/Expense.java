@@ -71,6 +71,25 @@ public class Expense extends BaseEntity {
     @Column(name = "invoice_id")
     private Long invoiceId;
 
+    /**
+     * A mileage allowance's distance, in kilometres, its amount following from the kilometre scale; null for any other
+     * expense, and for an allowance whose amount was typed.
+     */
+    @Column(name = "distance_km")
+    private Integer distanceKm;
+
+    /** The car the distance was driven with, from the profile when it was saved: its fiscal horsepower (3 to 7). */
+    @Column(name = "vehicle_horsepower")
+    private Integer vehicleHorsepower;
+
+    /** Whether that car is electric, the scale's amount then 20 % more. */
+    @Column(name = "vehicle_electric")
+    private Boolean vehicleElectric;
+
+    public boolean isVehicleElectric() {
+        return Boolean.TRUE.equals(vehicleElectric);
+    }
+
     public boolean isRebillable() {
         return Boolean.TRUE.equals(rebillable);
     }

@@ -88,6 +88,8 @@ describe('ProfileComponent', () => {
       };
       // With every feature on: 7 tabs before the public page, then the network, the privacy tab and the account's.
       expect(await opened('billing')).toBe(6);
+      // The car of the kilometre scale, as the expense dialog links it.
+      expect(await opened('preferences')).toBe(2);
       expect(await opened('public')).toBe(7);
       expect(await opened('network')).toBe(8);
       expect(await opened('privacy')).toBe(9);

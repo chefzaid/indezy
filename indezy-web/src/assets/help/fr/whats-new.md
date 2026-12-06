@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les indemnités kilométriques au barème
+
+Une indemnité kilométrique se saisit désormais par sa **distance** : Indezy calcule son montant selon le barème kilométrique officiel pour votre voiture (indiquée dans **Profil → Préférences**), en comptant la distance de l'année parcourue avant elle. Voir [Devis et factures](/help/invoices-quotes).
+
 ### Des frais refacturés au client
 
 Un frais d'une mission peut désormais être **refacturé au client** : la facture créée depuis le CRA du mois de cette mission l'ajoute après les jours travaillés, hors TVA au taux de la facture (ou en entier si vous êtes exonéré de TVA). Remboursés par le client, ces frais ne comptent plus dans ce que vos frais vous coûtent. Voir [Devis et factures](/help/invoices-quotes).

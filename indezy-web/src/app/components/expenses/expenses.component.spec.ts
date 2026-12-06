@@ -6,40 +6,47 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
-import { Expense, ExpenseSummary, ProjectDto, ProjectStatus } from '../../models';
+import { Expense, ExpenseSummary, ProjectDto, ProjectStatus, UserPreferences } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ExpenseService } from '../../services/expense/expense.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
+import { UserManagementService } from '../../services/user-management/user-management.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ExpensesComponent } from './expenses.component';
+import { ExpenseDialogData } from './expense-dialog/expense-dialog.component';
 
 describe('ExpensesComponent', () => {
   let expenses: jasmine.SpyObj<ExpenseService>;
   let dialog: jasmine.SpyObj<MatDialog>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let userManagement: jasmine.SpyObj<UserManagementService>;
   const today = new Date();
   const year = today.getFullYear();
   const month = today.getMonth();
   const day = (dayOfMonth: number, monthIndex = month) => `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
   const train: Expense = { id: 1, spentOn: day(1), label: null, category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20, projectId: 8,
     projectRole: 'Java lead', notes: 'Client meeting', receipt: { id: 5, fileName: 'billet.pdf', contentType: 'application/pdf', sizeBytes: 900 },
-    rebillable: true, invoiceId: null };
+    rebillable: true, invoiceId: null, distanceKm: null, vehicleHorsepower: null, vehicleElectric: false };
   const laptop: Expense = { id: 2, spentOn: day(1), label: 'Laptop', category: 'EQUIPMENT', amount: 1200, vat: 200, vatRate: 20,
     projectId: null, projectRole: null, notes: null, receipt: null,
-    rebillable: false, invoiceId: null };
+    rebillable: false, invoiceId: null, distanceKm: null, vehicleHorsepower: null, vehicleElectric: false };
+  const trip: Expense = { id: 4, spentOn: day(1), label: null, category: 'MILEAGE', amount: 254.4, vat: 0, vatRate: 0, projectId: null,
+    projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null, distanceKm: 400, vehicleHorsepower: 5, vehicleElectric: false };
   const months = Array.from({ length: 12 }, (_, index) => index === month ? 1320 : 0);
   const summary: ExpenseSummary = { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE', total: 1320, vat: 220, deductible: 1100, netCost: 660,
     reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 }, rebilled: 120 };
 
-  function create(): ComponentFixture<ExpensesComponent> {
+  function create(list: Expense[] = [train, laptop]): ComponentFixture<ExpensesComponent> {
     expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete', 'receiptContent']);
-    expenses.list.and.returnValue(of([train, laptop]));
+    expenses.list.and.returnValue(of(list));
     expenses.summary.and.returnValue(of(summary));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    userManagement = jasmine.createSpyObj('UserManagementService', ['getUserPreferences']);
+    userManagement.getUserPreferences.and.returnValue(of({ vehicleHorsepower: 5, vehicleElectric: true } as UserPreferences));
     TestBed.configureTestingModule({
       imports: [ExpensesComponent, TranslateModule.forRoot()],
       providers: [
@@ -50,7 +57,8 @@ describe('ExpensesComponent', () => {
         { provide: AuthService, useValue: { getUser: () => ({ id: 7 }) } },
         { provide: MatDialog, useValue: dialog },
         { provide: ConfirmDialogService, useValue: confirm },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: UserManagementService, useValue: userManagement }
       ]
     });
     const translate = TestBed.inject(TranslateService);
@@ -130,6 +138,24 @@ describe('ExpensesComponent', () => {
     expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn: string } }).data.spentOn).toBe(earlier.toLocaleDateString('sv'));
     component.write(train);
     expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn?: string } }).data.spentOn).toBeUndefined();
+  });
+
+  it('gives the dialog the profile\'s car and the year\'s expenses, for the mileage allowances, and shows their distance', () => {
+    const fixture = create([train, laptop, trip]);
+    const component = fixture.componentInstance;
+    expect(fixture.nativeElement.querySelector('[data-expense="4"] [data-expense-distance-tag]')?.textContent).toContain('400 km');
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
+    component.write();
+    const data = (dialog.open.calls.mostRecent().args[1] as { data: ExpenseDialogData }).data;
+    expect(data.car).toEqual({ horsepower: 5, electric: true });
+    expect(data.yearExpenses?.map(expense => expense.id)).toEqual([1, 2, 4]);
+    // Without a car, or when the preferences cannot be read, none: the dialog says to set it.
+    userManagement.getUserPreferences.and.returnValue(of({ vehicleHorsepower: null } as UserPreferences));
+    component.write();
+    expect((dialog.open.calls.mostRecent().args[1] as { data: ExpenseDialogData }).data.car).toBeNull();
+    userManagement.getUserPreferences.and.returnValue(throwError(() => new Error('down')));
+    component.write();
+    expect((dialog.open.calls.mostRecent().args[1] as { data: ExpenseDialogData }).data.car).toBeNull();
   });
 
   it('adds an expense among the won missions, changes and deletes one', () => {

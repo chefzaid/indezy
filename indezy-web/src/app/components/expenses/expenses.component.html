@@ -116,6 +116,9 @@
               </span>
               <span class="meta">
                 {{ expense.spentOn | date:'mediumDate' }}
+                @if (expense.distanceKm) {
+                  · <span data-expense-distance-tag>{{ 'expenses.distanceTag' | translate: { km: (expense.distanceKm | number) } }}</span>
+                }
                 @if (expense.vat > 0) {
                   · {{ 'expenses.includingVat' | translate: { vat: (expense.vat | number:'1.2-2') } }}
                 }

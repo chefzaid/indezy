@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
+import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,11 +12,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
-  EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ProjectDto, RECEIPT_TYPES, USUAL_VAT_RATES, VAT_RATES, needsReceipt,
-  vatOf
+  EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, MAX_DISTANCE_KM, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
+  VAT_RATES, mileageAmount, needsReceipt, vatOf
 } from '../../../models';
 import { ExpenseService } from '../../../services/expense/expense.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -32,6 +34,10 @@ export interface ExpenseDialogData {
   spentOn?: string;
   /** The receipt of what was written and not saved. */
   receipt?: ExpenseReceipt | null;
+  /** The profile's car, which prices a mileage allowance from its distance; null when none is set. */
+  car?: ScaleCar | null;
+  /** The year's expenses shown: the distance driven before a mileage allowance lowers its rate past 5,000 km. */
+  yearExpenses?: Expense[];
 }
 
 /** Shows a receipt in the page, read with the session's credentials; says so when it cannot be read. */
@@ -49,12 +55,13 @@ export type VatRateChoice = number | 'other';
 
 /**
  * Writes an expense: its receipt first (required but for a mileage allowance), when, its category, how much VAT included, its VAT rate and the VAT it computes (or the VAT typed),
- * optionally its mission and notes. The month and the category organize them; an expense written with a label keeps it.
+ * optionally its mission and notes. The month and the category organize them; an expense written with a label keeps it. A mileage allowance
+ * is written by its distance instead, its amount from the kilometre scale for the profile's car.
  */
 @Component({
   selector: 'app-expense-dialog',
-  imports: [ReactiveFormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule,
-    MatSelectModule, TranslateModule],
+  imports: [DecimalPipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
+    MatProgressSpinnerModule, MatSelectModule, TranslateModule],
   templateUrl: './expense-dialog.component.html',
   styleUrls: ['./expense-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -78,6 +85,7 @@ export class ExpenseDialogComponent implements OnInit {
   readonly categoryGroups = EXPENSE_CATEGORY_GROUPS;
   readonly vatRates = VAT_RATES;
   readonly receiptTypes = RECEIPT_TYPES;
+  readonly maxDistance = MAX_DISTANCE_KM;
 
   /** The receipt added, or the expense's; null until one is. */
   receipt: ExpenseReceipt | null = null;
@@ -93,6 +101,7 @@ export class ExpenseDialogComponent implements OnInit {
     amount: [null as number | null, [Validators.required, Validators.min(0.01), Validators.max(999999.99)]],
     vatRate: [20 as VatRateChoice, Validators.required],
     vat: [null as number | null, [Validators.min(0)]],
+    distanceKm: [null as number | null, [Validators.min(1), Validators.max(MAX_DISTANCE_KM)]],
     projectId: [null as number | null],
     rebillable: [false],
     notes: ['', Validators.maxLength(500)]
@@ -103,8 +112,8 @@ export class ExpenseDialogComponent implements OnInit {
     const expense: Omit<ExpenseDraft, 'receiptId'> | undefined = this.data.draft ?? this.data.expense;
     if (expense) {
       this.form.patchValue({ spentOn: expense.spentOn, category: expense.category, amount: expense.amount,
-        vatRate: expense.vatRate ?? this.rateMatching(expense.amount, expense.vat), vat: expense.vat || null,
-        projectId: expense.projectId, rebillable: expense.rebillable, notes: expense.notes ?? '' });
+        vatRate: expense.vatRate ?? this.rateMatching(expense.amount ?? 0, expense.vat), vat: expense.vat || null,
+        distanceKm: expense.distanceKm ?? null, projectId: expense.projectId, rebillable: expense.rebillable, notes: expense.notes ?? '' });
     } else {
       // A new expense takes its category's usual rate, until a rate is picked.
       this.form.controls.category.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(category => {
@@ -113,6 +122,9 @@ export class ExpenseDialogComponent implements OnInit {
         }
       });
     }
+    // A mileage allowance is written by its distance, its amount from the scale; any other expense by its amount.
+    this.applyCategory();
+    this.form.controls.category.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.applyCategory());
     // With a rate, the VAT follows the amount; typed, it starts from the last one computed.
     merge(this.form.controls.amount.valueChanges, this.form.controls.vatRate.valueChanges)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -121,6 +133,51 @@ export class ExpenseDialogComponent implements OnInit {
           this.form.controls.vat.setValue(this.computedVat);
         }
       });
+  }
+
+  /** A mileage allowance: written by its distance, priced from the kilometre scale for the profile's car. */
+  get driven(): boolean {
+    return this.form.controls.category.value === 'MILEAGE';
+  }
+
+  private applyCategory(): void {
+    const { amount, vatRate, distanceKm } = this.form.controls;
+    if (this.driven) {
+      amount.disable({ emitEvent: false });
+      vatRate.disable({ emitEvent: false });
+      distanceKm.setValidators([Validators.required, Validators.min(1), Validators.max(MAX_DISTANCE_KM)]);
+    } else {
+      amount.enable({ emitEvent: false });
+      vatRate.enable({ emitEvent: false });
+      distanceKm.setValidators([Validators.min(1), Validators.max(MAX_DISTANCE_KM)]);
+    }
+    distanceKm.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /** The car's horsepower as the profile lists it: 3 to 7. */
+  get carHorsepower(): number | null {
+    const car = this.data.car;
+    return car ? Math.max(3, Math.min(7, car.horsepower)) : null;
+  }
+
+  /**
+   * The allowance the distance comes to, after the year's distance driven before it with the same car; the server
+   * prices it again on saving, with the year's other allowances. Null without a car or a distance.
+   */
+  get mileageEstimate(): number | null {
+    const car = this.data.car;
+    const distance = Number(this.form.controls.distanceKm.value);
+    if (!car || !distance || distance < 1 || distance > MAX_DISTANCE_KM) {
+      return null;
+    }
+    const spentOn = this.form.controls.spentOn.value ?? '';
+    const id = this.data.expense?.id;
+    const before = (this.data.yearExpenses ?? [])
+      .filter(other => other.id !== id && other.category === 'MILEAGE' && other.distanceKm !== null && other.vehicleHorsepower === this.carHorsepower &&
+        other.vehicleElectric === car.electric && other.spentOn.slice(0, 4) === spentOn.slice(0, 4) &&
+        (other.spentOn < spentOn || (other.spentOn === spentOn && (id === undefined || other.id < id))))
+      .reduce((sum, other) => sum + (other.distanceKm ?? 0), 0);
+    return mileageAmount(car, before, Math.round(distance));
   }
 
   /** Whether the category asks for a receipt: every one but a mileage allowance. */
@@ -190,22 +247,25 @@ export class ExpenseDialogComponent implements OnInit {
   /** The VAT typed is part of the amount, never more. */
   get vatTooHigh(): boolean {
     const { amount, vat } = this.form.getRawValue();
-    return this.vatTyped && amount !== null && vat !== null && Number(vat) > Number(amount);
+    return !this.driven && this.vatTyped && amount !== null && vat !== null && Number(vat) > Number(amount);
   }
 
   save(): void {
     this.triedSaving = true;
-    if (this.form.invalid || this.vatTooHigh || this.isUploading || this.receiptMissing) {
+    if (this.form.invalid || this.vatTooHigh || this.isUploading || this.receiptMissing || (this.driven && !this.data.car)) {
       this.form.markAllAsTouched();
       return;
     }
     const value = this.form.getRawValue();
     const typed = value.vatRate === 'other';
+    const driven = this.driven;
     this.dialogRef.close({
       spentOn: value.spentOn!, label: (this.data.draft ?? this.data.expense)?.label ?? null, category: value.category!,
-      amount: Number(value.amount),
-      vat: typed ? (value.vat === null || value.vat === undefined ? null : Number(value.vat)) : this.computedVat,
-      vatRate: typed ? null : value.vatRate as number, projectId: value.projectId ?? null,
+      // The server prices a mileage allowance from its distance.
+      amount: driven ? null : Number(value.amount),
+      vat: driven ? null : typed ? (value.vat === null || value.vat === undefined ? null : Number(value.vat)) : this.computedVat,
+      vatRate: driven || typed ? null : value.vatRate as number, distanceKm: driven ? Math.round(Number(value.distanceKm)) : null,
+      projectId: value.projectId ?? null,
       notes: value.notes?.trim() || null, receiptId: this.receipt?.id ?? null,
       // Rebilled only to a mission's client.
       rebillable: !!value.projectId && !!value.rebillable

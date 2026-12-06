@@ -73,6 +73,11 @@ export interface Expense {
   rebillable: boolean;
   /** The invoice it was rebilled on: it stays as invoiced until that draft is deleted. */
   invoiceId: number | null;
+  /** A mileage allowance's distance in kilometres, its amount from the kilometre scale; null otherwise, or when its amount was typed. */
+  distanceKm: number | null;
+  /** The car it was driven with: its fiscal horsepower (3 to 7) and whether it is electric. */
+  vehicleHorsepower: number | null;
+  vehicleElectric: boolean;
 }
 
 export interface ExpenseDraft {
@@ -80,7 +85,8 @@ export interface ExpenseDraft {
   /** Kept as it was on an expense that has one; null otherwise. */
   label: string | null;
   category: ExpenseCategory;
-  amount: number;
+  /** VAT included; none for a mileage allowance written by its distance, which the server prices. */
+  amount: number | null;
   /** The VAT typed, when no rate is given; with one, the server computes it. */
   vat: number | null;
   vatRate: number | null;
@@ -90,6 +96,45 @@ export interface ExpenseDraft {
   receiptId: number | null;
   /** Rebilled to the mission's client: only with a mission. */
   rebillable: boolean;
+  /** A mileage allowance's distance in kilometres, priced from the kilometre scale for the profile's car. */
+  distanceKm?: number | null;
+}
+
+/** The car of the profile, for the kilometre scale. */
+export interface ScaleCar {
+  /** Its fiscal horsepower: 3 for 3 CV and less, 7 for 7 CV and more. */
+  horsepower: number;
+  electric: boolean;
+}
+
+/** The longest distance a mileage allowance covers, in kilometres. */
+export const MAX_DISTANCE_KM = 99999;
+
+/**
+ * Per horsepower, from 3 CV: the rate up to 5,000 km, the rate and the fixed amount up to 20,000 km, the rate beyond, as
+ * the server's KilometreScale has them (the tax administration's scale, unchanged for the 2025 incomes).
+ */
+const KILOMETRE_SCALE: readonly (readonly [number, number, number, number])[] = [
+  [0.529, 0.316, 1065, 0.370],
+  [0.606, 0.340, 1330, 0.407],
+  [0.636, 0.357, 1395, 0.427],
+  [0.665, 0.374, 1457, 0.447],
+  [0.697, 0.394, 1515, 0.470]
+];
+
+/** What the kilometre scale gives, to the cent, for a year's distance with a car; 20 % more for an electric one. */
+export function kilometreScale(car: ScaleCar, kilometres: number): number {
+  const [first, second, fixed, beyond] = KILOMETRE_SCALE[Math.max(3, Math.min(7, car.horsepower)) - 3];
+  const amount = kilometres <= 5000 ? kilometres * first : kilometres <= 20000 ? kilometres * second + fixed : kilometres * beyond;
+  return Math.round((car.electric ? amount * 1.2 : amount) * 100) / 100;
+}
+
+/**
+ * A mileage allowance's amount: what the scale gives for the year's distance up to it, less what it gives for the distance
+ * before, as the server prices the year's allowances in the order they were driven.
+ */
+export function mileageAmount(car: ScaleCar, before: number, kilometres: number): number {
+  return Math.round((kilometreScale(car, before + kilometres) - kilometreScale(car, before)) * 100) / 100;
 }
 
 /** A year's expenses and what they change in the net income under the workspace's status. */
