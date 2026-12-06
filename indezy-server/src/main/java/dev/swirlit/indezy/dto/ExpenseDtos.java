@@ -52,12 +52,13 @@ public final class ExpenseDtos {
     /**
      * A year's expenses: their total VAT included and their VAT, by month and by category, and what they change in the
      * net income under the workspace's status. {@code deductible} is what lowers the taxable profit or is reimbursed
-     * (the total less the VAT recovered when the seller charges VAT; zero in a micro-entreprise), {@code netCost} what
-     * they cost once charges and tax are counted, at the reversion rate.
+     * (the total less the VAT recovered when the seller charges VAT; zero in a micro-entreprise; the rebilled ones
+     * included, their rebilling being turnover), {@code netCost} what they cost once charges and tax are counted, at the
+     * reversion rate, the expenses rebilled to a client ({@code rebilled}, VAT included) left out as paid back.
      */
     public record Summary(int year, LegalForm legalForm, ExpenseTreatment treatment, BigDecimal total, BigDecimal vat,
                           BigDecimal deductible, BigDecimal netCost, double reversionRate, List<BigDecimal> months,
-                          Map<ExpenseCategory, BigDecimal> byCategory) {
+                          Map<ExpenseCategory, BigDecimal> byCategory, BigDecimal rebilled) {
 
         public Summary {
             months = List.copyOf(months);

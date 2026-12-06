@@ -4,7 +4,7 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ### Des frais refacturés au client
 
-Un frais d'une mission peut désormais être **refacturé au client** : la facture créée depuis le CRA du mois de cette mission l'ajoute après les jours travaillés, hors TVA au taux de la facture (ou en entier si vous êtes exonéré de TVA). Voir [Devis et factures](/help/invoices-quotes).
+Un frais d'une mission peut désormais être **refacturé au client** : la facture créée depuis le CRA du mois de cette mission l'ajoute après les jours travaillés, hors TVA au taux de la facture (ou en entier si vous êtes exonéré de TVA). Remboursés par le client, ces frais ne comptent plus dans ce que vos frais vous coûtent. Voir [Devis et factures](/help/invoices-quotes).
 
 ### Un justificatif pour chaque frais
 

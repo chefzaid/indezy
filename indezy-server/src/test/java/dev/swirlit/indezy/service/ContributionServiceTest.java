@@ -107,7 +107,7 @@ class ContributionServiceTest {
         billing.setLegalForm(LegalForm.EI);
         when(expenses.summary(7L, 2026)).thenReturn(new dev.swirlit.indezy.dto.ExpenseDtos.Summary(2026, LegalForm.EI,
             dev.swirlit.indezy.model.enums.ExpenseTreatment.DEDUCTIBLE, new BigDecimal("2400"), new BigDecimal("400"), new BigDecimal("2000"),
-            new BigDecimal("1000"), 60, List.of(), java.util.Map.of()));
+            new BigDecimal("1000"), 60, List.of(), java.util.Map.of(), BigDecimal.ZERO));
 
         ContributionService.Estimate estimate = service.estimate(7L, 2026);
         // In 2027, until its rates are added, the 2026 table still gives the lines, said to be 2026's.

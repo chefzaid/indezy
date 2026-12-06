@@ -62,6 +62,11 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
             "projectId", project, "rebillable", true, "receiptId", receipt(alice)), Map.class);
         assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-10-07", "category", "PARKING", "amount", 12,
             "rebillable", true, "receiptId", receipt(alice)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        // Paid back by the client, the rebillable ones cost nothing: only the hotel's 100 € before VAT does, at the reversion rate.
+        Map<String, Object> summary = call(alice, HttpMethod.GET, "/expenses/summary/2026", null, Map.class).getBody();
+        double reversionRate = ((Number) summary.get("reversionRate")).doubleValue();
+        assertThat(summary).containsEntry("total", 224.0).containsEntry("rebilled", 114.0).containsEntry("deductible", 203.63)
+            .containsEntry("netCost", reversionRate);
         Map<String, Object> fromReport = Map.of("projectId", project, "year", 2026, "month", 10);
         Map<String, Object> draft = call(alice, HttpMethod.POST, "/invoices/from-report", fromReport, Map.class).getBody();
         assertThat(draft).containsEntry("language", "FR").containsEntry("totalExcludingVat", 1476.36);

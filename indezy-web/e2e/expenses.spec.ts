@@ -24,7 +24,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
       const total = expenses.reduce((sum, expense) => sum + (expense['amount'] as number), 0);
       const vat = expenses.reduce((sum, expense) => sum + (expense['vat'] as number), 0);
       return { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE', total, vat, deductible: total - vat, netCost: (total - vat) * 0.6,
-        reversionRate: 60, months: months(total), byCategory: Object.fromEntries(expenses.map(expense => [expense['category'], expense['amount']])) };
+        reversionRate: 60, months: months(total), byCategory: Object.fromEntries(expenses.map(expense => [expense['category'], expense['amount']])),
+        rebilled: 0 };
     };
     await page.route(/\/api\/expenses\/summary\/\d+$/, route => route.fulfill({ json: summary() }));
     const billet = { id: 9, fileName: 'billet.pdf', contentType: 'application/pdf', sizeBytes: 8 };
@@ -48,6 +49,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(page.locator('[data-expense="1"] [data-expense-no-receipt]')).toHaveText(en ? 'no receipt' : 'sans justificatif');
     await expect(page.locator('[data-expense-net-cost]')).toContainText(en ? '600.00' : '600,00');
     await expect(page.locator('[data-expense-treatment="DEDUCTIBLE"]')).toContainText(en ? 'lower your taxable profit' : 'réduisent votre bénéfice');
+    // Nothing rebilled to a client: nothing said about it.
+    await expect(page.locator('[data-expense-rebilled-total]')).toHaveCount(0);
 
     await page.locator('[data-new-expense]').click();
     const dialog = page.getByRole('dialog');

@@ -31,7 +31,7 @@ describe('ExpensesComponent', () => {
     rebillable: false, invoiceId: null };
   const months = Array.from({ length: 12 }, (_, index) => index === month ? 1320 : 0);
   const summary: ExpenseSummary = { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE', total: 1320, vat: 220, deductible: 1100, netCost: 660,
-    reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 } };
+    reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 }, rebilled: 120 };
 
   function create(): ComponentFixture<ExpensesComponent> {
     expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete', 'receiptContent']);
@@ -69,6 +69,9 @@ describe('ExpensesComponent', () => {
     expect(element.querySelector('[data-expense-net-cost]')?.textContent).toContain('660.00 €');
     expect(element.querySelector('[data-expense-treatment="DEDUCTIBLE"]')?.textContent?.replace(/\s+/g, ' '))
       .toContain('lower your taxable profit by 1,100.00 €. Since you keep 60 % of what you earn, they cost you 660.00 € net.');
+    // The train rebilled to the client is paid back.
+    expect(element.querySelector('[data-expense-rebilled-total]')?.textContent)
+      .toContain('120.00 € of them are rebilled to your clients: paid back, they are left out of what they cost you.');
     expect(fixture.componentInstance.categories.map(entry => entry.category)).toEqual(['EQUIPMENT', 'TRAVEL']);
     expect(fixture.componentInstance.barWidth(1320)).toBe(100);
     expect(fixture.componentInstance.barWidth(0)).toBe(0);

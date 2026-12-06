@@ -48,6 +48,9 @@
             </p>
             <p>{{ 'expenses.treatments.' + summary.treatment | translate: {
               deductible: (summary.deductible | number:'1.2-2'), netCost: (summary.netCost | number:'1.2-2'), rate: summary.reversionRate } }}</p>
+            @if (summary.rebilled > 0) {
+              <p data-expense-rebilled-total>{{ 'expenses.rebilledNote' | translate: { rebilled: (summary.rebilled | number:'1.2-2') } }}</p>
+            }
             @if (summary.treatment === 'RECORDED') {
               <a mat-button routerLink="/profile" [queryParams]="{ tab: 'billing' }">{{ 'expenses.setStatus' | translate }}</a>
             }

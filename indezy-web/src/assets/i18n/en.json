@@ -5507,6 +5507,7 @@
     "rebillableTag": "to rebill",
     "rebilledTag": "rebilled",
     "rebilledLocked": "Rebilled on an invoice: delete its draft to change it",
+    "rebilledNote": "{{rebilled}} € of them are rebilled to your clients: paid back, they are left out of what they cost you.",
     "vatTooHigh": "The VAT is part of the amount: it cannot be more.",
     "mission": "Mission",
     "notes": "Notes",

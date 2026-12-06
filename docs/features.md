@@ -1989,6 +1989,10 @@ net, by month (each month a button that shows it) and by category, and says what
   cost that much times the reversion rate.
 - **No status**: only recorded, with a link to set it.
 
+The expenses to rebill to a client (`rebilled`, VAT included) cost nothing, the client paying them back: they are left out
+of what the expenses cost net, still lowering the taxable profit since their rebilling is turnover, and the page says how
+much they are ("Dont 114,00 € refacturés à vos clients").
+
 Expenses are part of the data export and go with the account.
 
 ### Billing Identity

@@ -5507,6 +5507,7 @@
     "rebillableTag": "à refacturer",
     "rebilledTag": "refacturé",
     "rebilledLocked": "Refacturé sur une facture : supprimez son brouillon pour le modifier",
+    "rebilledNote": "Dont {{rebilled}} € refacturés à vos clients : remboursés, ils ne comptent pas dans ce qu'ils vous coûtent.",
     "vatTooHigh": "La TVA fait partie du montant : elle ne peut pas le dépasser.",
     "mission": "Mission",
     "notes": "Notes",

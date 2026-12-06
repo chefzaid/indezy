@@ -191,6 +191,8 @@ public class ExpenseService {
         Map<ExpenseCategory, BigDecimal> byCategory = new EnumMap<>(ExpenseCategory.class);
         BigDecimal total = BigDecimal.ZERO.setScale(2);
         BigDecimal vat = BigDecimal.ZERO.setScale(2);
+        BigDecimal rebilled = BigDecimal.ZERO.setScale(2);
+        BigDecimal rebilledVat = BigDecimal.ZERO.setScale(2);
         for (Expense expense : expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, LocalDate.of(year, 1, 1),
                 LocalDate.of(year, 12, 31))) {
             int month = expense.getSpentOn().getMonthValue() - 1;
@@ -198,6 +200,10 @@ public class ExpenseService {
             byCategory.merge(expense.getCategory(), expense.getAmount(), BigDecimal::add);
             total = total.add(expense.getAmount());
             vat = vat.add(expense.getVat());
+            if (expense.isRebillable()) {
+                rebilled = rebilled.add(expense.getAmount());
+                rebilledVat = rebilledVat.add(expense.getVat());
+            }
         }
         // Without VAT to charge, the VAT paid is not recovered: it is part of the cost.
         BigDecimal excludingRecovered = recoversVat ? total.subtract(vat) : total;
@@ -205,12 +211,14 @@ public class ExpenseService {
             case DEDUCTIBLE, REIMBURSED -> excludingRecovered;
             case FLAT_ALLOWANCE, RECORDED -> BigDecimal.ZERO.setScale(2);
         };
+        // The expenses rebilled to a client are paid back: only the others cost anything.
+        BigDecimal kept = excludingRecovered.subtract(recoversVat ? rebilled.subtract(rebilledVat) : rebilled);
         BigDecimal netCost = switch (treatment) {
             // What is deducted or reimbursed would otherwise have been paid out at the reversion rate.
-            case DEDUCTIBLE, REIMBURSED -> excludingRecovered.multiply(BigDecimal.valueOf(reversion)).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-            case FLAT_ALLOWANCE, RECORDED -> excludingRecovered;
+            case DEDUCTIBLE, REIMBURSED -> kept.multiply(BigDecimal.valueOf(reversion)).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+            case FLAT_ALLOWANCE, RECORDED -> kept;
         };
-        return new ExpenseDtos.Summary(year, form, treatment, total, vat, deductible, netCost, reversion, months, byCategory);
+        return new ExpenseDtos.Summary(year, form, treatment, total, vat, deductible, netCost, reversion, months, byCategory, rebilled);
     }
 
     /** An expense rebilled on an invoice stays as invoiced: deleting the draft frees it. */
