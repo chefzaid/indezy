@@ -54,5 +54,25 @@
   },
   "fillNothing": {
     "message": "Aucun champ de cette page n'a pu être rempli."
+  },
+  "optionsCv": {
+    "message": "CV à joindre aux formulaires de candidature"
+  },
+  "optionsCvClosest": {
+    "message": "Le CV gardé dans Indezy, sinon le profil de CV le plus proche de l'offre"
+  },
+  "optionsCvHint": {
+    "message": "Vos profils de CV s'affichent une fois le jeton enregistré. Celui choisi ici part avec chaque formulaire, quelle que soit l'offre ; un profil supprimé depuis n'est plus demandé."
+  },
+  "optionsCvLanguage": {
+    "message": "$NAME$ ($LANGUAGE$)",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "language": {
+        "content": "$2"
+      }
+    }
   }
 }

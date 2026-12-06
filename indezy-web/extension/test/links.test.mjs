@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX } from '../links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -36,4 +36,13 @@ test('sends the posting the form is on, spaces collapsed, cut to fit an address'
   assert.ok(query.length <= POSTING_ENCODED_MAX + '?posting='.length);
   assert.doesNotThrow(() => decodeURIComponent(query.slice('?posting='.length)));
   assert.ok(postingQuery('a'.repeat(5000)).length <= 2000 + '?posting='.length);
+});
+
+test('asks for the CV profile picked in the options first, then sends the posting', () => {
+  assert.equal(cvQuery('Lead Angular', 12), `?profileId=12&posting=${encodeURIComponent('Lead Angular')}`);
+  assert.equal(cvQuery('', '12'), '?profileId=12');
+  assert.equal(cvQuery('Kafka', undefined), `?posting=Kafka`);
+  for (const ignored of [null, '', 0, -3, 1.5, 'abc', '12&x=1']) {
+    assert.equal(cvQuery('', ignored), '', String(ignored));
+  }
 });

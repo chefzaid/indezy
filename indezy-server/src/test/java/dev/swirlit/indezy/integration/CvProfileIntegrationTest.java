@@ -283,6 +283,17 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(text(call(alice, HttpMethod.GET, "/application-profile/cv", null, byte[].class).getBody())).contains("Architecte Kafka");
         assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/" + front + "/history", null, List.class).getBody()).hasSize(1);
         assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/" + backend + "/history", null, List.class).getBody()).hasSize(1);
+
+        // The extension's options offer the profiles, archived ones left out; the one picked there goes whatever the posting.
+        assertThat(call(alice, HttpMethod.GET, "/application-profile/cv-profiles", null, List.class).getBody())
+            .extracting(choice -> ((Map<?, ?>) choice).get("name")).containsExactly("Backend", "Front");
+        assertThat(text(call(alice, HttpMethod.GET, "/application-profile/cv?profileId=" + front + "&posting=Kafka", null, byte[].class).getBody()))
+            .contains("Lead Angular");
+        // Another workspace's profile, or one deleted since, is not asked: the usual choice instead.
+        long bobs = idOf(call(bob, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Bob", "headline", "Bob's data lead"), Map.class));
+        assertThat(text(call(alice, HttpMethod.GET, "/application-profile/cv?profileId=" + bobs, null, byte[].class).getBody()))
+            .contains("Architecte Kafka").doesNotContain("Bob's data lead");
+        assertThat(call(bob, HttpMethod.GET, "/application-profile/cv-profiles", null, List.class).getBody()).hasSize(1);
     }
 
     @Test

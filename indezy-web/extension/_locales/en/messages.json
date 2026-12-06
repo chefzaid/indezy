@@ -54,5 +54,25 @@
   },
   "fillNothing": {
     "message": "No field of this page could be filled."
+  },
+  "optionsCv": {
+    "message": "CV to attach to application forms"
+  },
+  "optionsCvClosest": {
+    "message": "The CV kept in Indezy, else the CV profile closest to the offer"
+  },
+  "optionsCvHint": {
+    "message": "Your CV profiles are listed once the token is saved. The one picked here goes with every form, whatever the offer; a profile deleted since is no longer asked."
+  },
+  "optionsCvLanguage": {
+    "message": "$NAME$ ($LANGUAGE$)",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "language": {
+        "content": "$2"
+      }
+    }
   }
 }

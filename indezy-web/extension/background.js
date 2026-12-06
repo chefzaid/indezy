@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, addressOfForm, isWebPage, postingQuery } from './links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage } from './links.js';
 import { fillFields, valuesOf } from './fill.js';
 
 const MENU_ID = 'indezy-add-link';
@@ -67,12 +67,14 @@ async function fillForm(tab) {
 }
 
 /**
- * The CV the form takes (the one kept in Indezy, else the CV profile closest to the posting, else the dossier de
- * compétences), Base64 for the page; null when it cannot be read.
+ * The CV the form takes (the CV profile picked in the options, else the one kept in Indezy, else the CV profile closest to
+ * the posting, else the dossier de compétences), Base64 for the page; null when it cannot be read.
  */
 async function readCv(token, posting) {
   try {
-    const response = await fetch(`${await base()}/api/application-profile/cv${postingQuery(posting)}`, { headers: { Authorization: `Bearer ${token}` } });
+    const { cvProfileId } = await chrome.storage.local.get('cvProfileId');
+    const response = await fetch(`${await base()}/api/application-profile/cv${cvQuery(posting, cvProfileId)}`,
+      { headers: { Authorization: `Bearer ${token}` } });
     if (!response.ok) {
       return null;
     }

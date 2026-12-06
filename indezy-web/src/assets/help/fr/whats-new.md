@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Choisir le CV que joint l'extension du navigateur
+
+Les options de l'extension du navigateur listent maintenant vos profils de CV sous **CV à joindre aux formulaires de candidature** une fois le jeton enregistré : celui que vous choisissez part avec chaque formulaire de candidature qu'elle remplit, quelle que soit l'offre, au lieu du plus proche de l'annonce. Voir [Offres](/help/offers).
+
 ### Télécharger la note de frais du mois en PDF
 
 **Note de frais (PDF)** sur la page des notes de frais télécharge le mois : à l'en-tête de votre société comme vos factures, une ligne numérotée par frais avec ses montants HT, TVA et TTC, les totaux, puis chaque justificatif numéroté comme son frais. Voir [Devis et factures](/help/invoices-quotes).

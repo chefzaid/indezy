@@ -51,3 +51,15 @@ export function postingQuery(text) {
   }
   return characters.length ? `?posting=${encodeURIComponent(characters.join(''))}` : '';
 }
+
+/**
+ * The query that asks Indezy for the CV a form takes: the CV profile picked in the options (a positive whole id, anything
+ * else ignored) first, then the posting as {@link postingQuery} sends it; empty without either.
+ */
+export function cvQuery(posting, profileId) {
+  const id = Number(profileId);
+  const profile = profileId !== null && profileId !== '' && Number.isSafeInteger(id) && id > 0 ? `profileId=${id}` : '';
+  const text = postingQuery(posting).slice(1);
+  const parts = [profile, text].filter(Boolean);
+  return parts.length ? `?${parts.join('&')}` : '';
+}

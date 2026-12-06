@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Pick the CV the browser extension attaches
+
+The browser extension's options now list your CV profiles under **CV to attach to application forms** once the token is saved: the one you pick goes with every application form it fills, whatever the offer, instead of the one closest to the posting. See [Offers](/help/offers).
+
 ### Download a month's expense report as a PDF
 
 **Expense report (PDF)** on the expense reports page downloads the month as a note de frais: headed with your company as your invoices are, a numbered line per expense with its amounts before VAT, VAT and VAT included, the totals, then every receipt numbered as its expense. See [Quotes and invoices](/help/invoices-quotes).

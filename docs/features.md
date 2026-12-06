@@ -1694,7 +1694,9 @@ options set the Indezy address, and optionally a personal API token (kept in the
 part ticked) it reads `GET /api/application-profile` (name, email, phone, city, LinkedIn, GitHub, website, title, target
 daily rate, availability; nothing else of the profile), then fills the page's empty fields by what each says it is
 (`autocomplete`, name, id, placeholder, label, in French or English: `extension/fill.js`), and puts the CV
-(`GET /api/application-profile/cv`: the one kept on the profile, else the CV profile closest to the posting, its skills
+(`GET /api/application-profile/cv`: the CV profile picked in the options as `profileId` (**CV to attach to application forms**, listed from
+`GET /api/application-profile/cv-profiles`, archived ones left out; one deleted since or of another workspace is ignored), else the one
+kept on the profile, else the CV profile closest to the posting, its skills
 read in the page's first 2,000 characters sent as `posting` (the default profile without one, the download kept in the
 profile's history), else the named dossier de compétences in French) in the
 first empty file field asking for one ("CV", "résumé", "curriculum"); never a password, another file, a
