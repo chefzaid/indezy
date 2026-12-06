@@ -1,10 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Invoice, Quote, QuoteDraft } from '../../models';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
-/** The workspace's quotes: drafts, sending, the client's answer, the invoice and the PDF. */
+/**
+ * The workspace's quotes: drafts, sending, the client's answer, the invoice and the PDF. The quotes page says itself what
+ * failed (a refusal's reason, the download, the deletion): no request is reported by the error interceptor too.
+ */
 @Injectable({
   providedIn: 'root'
 })
@@ -13,45 +17,49 @@ export class QuoteService {
   private readonly API_URL = `${environment.apiUrl}/quotes`;
 
   list(): Observable<Quote[]> {
-    return this.http.get<Quote[]>(this.API_URL);
+    return this.http.get<Quote[]>(this.API_URL, { context: silent() });
   }
 
   create(draft: QuoteDraft): Observable<Quote> {
-    return this.http.post<Quote>(this.API_URL, draft);
+    return this.http.post<Quote>(this.API_URL, draft, { context: silent() });
   }
 
   update(id: number, draft: QuoteDraft): Observable<Quote> {
-    return this.http.put<Quote>(`${this.API_URL}/${id}`, draft);
+    return this.http.put<Quote>(`${this.API_URL}/${id}`, draft, { context: silent() });
   }
 
   delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`);
+    return this.http.delete<void>(`${this.API_URL}/${id}`, { context: silent() });
   }
 
   send(id: number, issueDate: string | null): Observable<Quote> {
-    return this.http.post<Quote>(`${this.API_URL}/${id}/send`, { issueDate });
+    return this.http.post<Quote>(`${this.API_URL}/${id}/send`, { issueDate }, { context: silent() });
   }
 
   decide(id: number, accepted: boolean): Observable<Quote> {
-    return this.http.put<Quote>(`${this.API_URL}/${id}/decision`, { accepted });
+    return this.http.put<Quote>(`${this.API_URL}/${id}/decision`, { accepted }, { context: silent() });
   }
 
   /** The draft deposit invoice of an accepted quote that asks one. */
   deposit(id: number): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.API_URL}/${id}/deposit`, null);
+    return this.http.post<Invoice>(`${this.API_URL}/${id}/deposit`, null, { context: silent() });
   }
 
   /** A draft invoice of an accepted quote, less its issued deposit. */
   invoice(id: number): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.API_URL}/${id}/invoice`, null);
+    return this.http.post<Invoice>(`${this.API_URL}/${id}/invoice`, null, { context: silent() });
   }
 
   downloadPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.API_URL}/${id}/pdf`, { responseType: 'blob' });
+    return this.http.get(`${this.API_URL}/${id}/pdf`, { responseType: 'blob', context: silent() });
   }
 
   /** A Word copy laid out like the PDF, to read or archive. */
   downloadDocx(id: number): Observable<Blob> {
-    return this.http.get(`${this.API_URL}/${id}/docx`, { responseType: 'blob' });
+    return this.http.get(`${this.API_URL}/${id}/docx`, { responseType: 'blob', context: silent() });
   }
+}
+
+function silent(): HttpContext {
+  return new HttpContext().set(SILENT_HTTP_ERRORS, true);
 }
