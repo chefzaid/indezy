@@ -52,6 +52,10 @@ public class CvVersionService {
                                  @NotNull @Valid CvRewriteAiService.Reviewed wording) {
     }
 
+    /** A version's new label; none for the date only. */
+    public record LabelRequest(@Size(max = CvVersion.LABEL_MAX) String label) {
+    }
+
     /**
      * A version kept, with its wording, its texts numbered as the missions and positions are listed now; and what changed
      * since in the facts it relies on (listed with the opportunity's versions only).
@@ -105,6 +109,14 @@ public class CvVersionService {
         version.setWording(JSON.writeValueAsString(request.wording()));
         stamp(version, userId, freelanceId);
         return dto(versions.save(version), anchors(freelanceId), null);
+    }
+
+    /** The version renamed; its wording, and what changed since in the facts it relies on, stay as they were. */
+    @Transactional
+    public Version rename(Long userId, Long freelanceId, Long projectId, Long id, LabelRequest request) {
+        CvVersion version = owned(projectId, id);
+        version.setLabel(request.label() == null || request.label().isBlank() ? null : request.label().strip());
+        return dto(version, anchors(freelanceId), version.getFacts() == null ? null : profiles.facts(userId, freelanceId));
     }
 
     /** The wording looked over against the facts as they are now: the version is in step again, its texts with the same items. */

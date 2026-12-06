@@ -21,9 +21,9 @@ describe('CvVersionsComponent', () => {
   let shares: jasmine.SpyObj<CvShareService>;
 
   function create(versions: CvVersion[] = [VERSION], links: Observable<CvShare[]> = of([])): { component: CvVersionsComponent; element: () => HTMLElement } {
-    service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove', 'review', 'reviewed']), { changed: new Subject<number>() });
+    service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove', 'review', 'reviewed', 'rename']), { changed: new Subject<number>() });
     service.list.and.returnValue(of(versions));
-    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error', 'success']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
@@ -69,6 +69,37 @@ describe('CvVersionsComponent', () => {
     service.reviewed.and.returnValue(throwError(() => new Error('down')));
     component.markReviewed(flagged);
     expect(notifications.error).toHaveBeenCalledWith('cvVersions.reviewError');
+  });
+
+  it('renames a version in place, an empty label naming it by its headline, and keeps it as it was when that fails', () => {
+    const flagged: CvVersion = { ...VERSION, changes: [{ kind: 'ITEM_ADDED', label: 'Architecte data', fields: [] }] };
+    const { component, element } = create([flagged]);
+    (element().querySelector('[data-cv-version-rename]') as HTMLButtonElement | null)?.click();
+    component.startRename(flagged);
+    expect(component.labelDraft).toBe('Sent to ESN Alpha');
+    expect(element().querySelector('[data-cv-version-rename-form="3"]')).not.toBeNull();
+    component.labelDraft = '  Sent to ESN Beta ';
+    service.rename.and.returnValue(of({ ...VERSION, label: 'Sent to ESN Beta', changes: [] }));
+    component.saveLabel(flagged);
+    expect(service.rename).toHaveBeenCalledWith(42, 3, 'Sent to ESN Beta');
+    expect(notifications.success).toHaveBeenCalledWith('cvVersions.renamed');
+    expect(component.renaming).toBeNull();
+    // Only the label changes: the version still says what changed in its facts.
+    expect(component.versions[0].label).toBe('Sent to ESN Beta');
+    expect(component.versions[0].changes?.length).toBe(1);
+    expect(element().querySelector('[data-cv-version="3"] strong')?.textContent).toContain('Sent to ESN Beta');
+
+    component.startRename(component.versions[0]);
+    component.labelDraft = '  ';
+    service.rename.and.returnValue(throwError(() => new Error('down')));
+    component.saveLabel(component.versions[0]);
+    expect(service.rename).toHaveBeenCalledWith(42, 3, null);
+    expect(notifications.error).toHaveBeenCalledWith('cvVersions.renameError');
+    expect(component.renaming).toBe(3);
+    expect(component.isRenaming).toBeFalse();
+    component.cancelRename();
+    expect(component.renaming).toBeNull();
+    expect(component.versions[0].label).toBe('Sent to ESN Beta');
   });
 
   it('shows nothing without a version', () => {

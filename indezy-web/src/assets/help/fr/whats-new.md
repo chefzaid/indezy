@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Renommer une version du CV
+
+Une version du CV gardée avec une opportunité se renomme désormais depuis son menu (**Renommer**), par exemple une fois que vous savez à quelle ESN vous l'avez envoyée ; sa formulation reste la même. Voir [Le pipeline](/help/pipeline).
+
 ### Les versions de CV adaptées dans Quel CV marche le mieux
 
 **Quel CV marche le mieux** dans Analyses liste désormais aussi les versions de CV adaptées à une opportunité que vos e-mails ont jointes, chacune avec ce qui en est sorti et un lien vers son opportunité. Voir [Tableau de bord](/help/dashboard).

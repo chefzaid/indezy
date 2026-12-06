@@ -32,6 +32,11 @@ export class CvVersionService {
     return this.http.get<AiCvRewrite>(`${this.url}/${projectId}/cv-versions/${id}/review`);
   }
 
+  /** The version renamed; an empty label names it by its date. */
+  rename(projectId: number, id: number, label: string | null): Observable<CvVersion> {
+    return this.http.put<CvVersion>(`${this.url}/${projectId}/cv-versions/${id}/label`, { label });
+  }
+
   /** The version's wording looked over against the profile's facts now: in step with them again. */
   reviewed(projectId: number, id: number): Observable<CvVersion> {
     return this.http.put<CvVersion>(`${this.url}/${projectId}/cv-versions/${id}/reviewed`, null);

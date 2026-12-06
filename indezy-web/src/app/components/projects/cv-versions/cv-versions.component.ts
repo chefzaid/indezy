@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -24,7 +27,8 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
  */
 @Component({
   selector: 'app-cv-versions',
-  imports: [DatePipe, MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule, TranslateModule],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatDividerModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule,
+    TranslateModule],
   template: `
     @if (versions.length) {
       <section class="versions" aria-labelledby="cv-versions-title" data-cv-versions>
@@ -33,7 +37,22 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
           <div class="entry" [attr.data-cv-version]="version.id">
             <mat-icon aria-hidden="true">history_edu</mat-icon>
             <div class="text">
-              <strong>{{ version.label || (version.wording.headline ?? ('cvVersions.untitled' | translate)) }}</strong>
+              @if (renaming === version.id) {
+                <form class="rename" (ngSubmit)="saveLabel(version)" [attr.data-cv-version-rename-form]="version.id">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'cvVersions.renameLabel' | translate }}</mat-label>
+                    <input matInput name="label" [(ngModel)]="labelDraft" maxlength="80" (keydown.escape)="cancelRename()"
+                      [placeholder]="'cvVersions.labelHint' | translate" data-cv-version-label-input>
+                    <mat-hint>{{ 'cvVersions.renameHint' | translate }}</mat-hint>
+                  </mat-form-field>
+                  <div class="rename-actions">
+                    <button mat-button type="button" (click)="cancelRename()">{{ 'common.cancel' | translate }}</button>
+                    <button mat-flat-button type="submit" [disabled]="isRenaming" data-cv-version-label-save>{{ 'common.save' | translate }}</button>
+                  </div>
+                </form>
+              } @else {
+                <strong>{{ version.label || (version.wording.headline ?? ('cvVersions.untitled' | translate)) }}</strong>
+              }
               <span class="muted">{{ version.createdAt | date:'medium' }} · {{ version.language }}</span>
               @if (shared[version.id]; as links) {
                 <span class="muted shared" [attr.data-cv-version-shared]="version.id">
@@ -63,6 +82,9 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
             </button>
             <mat-menu #menu="matMenu">
               <button mat-menu-item type="button" (click)="restore(version)" data-cv-version-restore><mat-icon>edit_note</mat-icon><span>{{ 'cvVersions.restore' | translate }}</span></button>
+              <button mat-menu-item type="button" (click)="startRename(version)" data-cv-version-rename>
+                <mat-icon>drive_file_rename_outline</mat-icon><span>{{ 'cvVersions.rename' | translate }}</span>
+              </button>
               @if (versions.length > 1) {
                 <button mat-menu-item type="button" (click)="compare(version)" data-cv-version-compare><mat-icon>compare</mat-icon><span>{{ 'cvVersions.compare' | translate }}</span></button>
               }
@@ -99,6 +121,9 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
     .review p { display: flex; align-items: center; gap: 6px; margin: 0; }
     .review mat-icon { width: 18px; height: 18px; font-size: 18px; color: var(--mat-sys-tertiary); }
     .review ul { margin: 4px 0; padding-left: 24px; font-size: .875rem; }
+    .rename { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 6px; }
+    .rename mat-form-field { flex: 1 1 220px; min-width: 0; }
+    .rename-actions { display: flex; gap: 4px; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
@@ -118,6 +143,10 @@ export class CvVersionsComponent implements OnInit {
     { layout: 'NAMED', format: 'PDF' }, { layout: 'ANONYMOUS', format: 'PDF' }, { layout: 'NAMED', format: 'DOCX' }, { layout: 'ANONYMOUS', format: 'DOCX' }
   ];
   versions: CvVersion[] = [];
+  /** The version whose label is being edited, and the label typed. */
+  renaming: number | null = null;
+  labelDraft = '';
+  isRenaming = false;
   /** Who each version was shared with by link, and how often those links were opened and downloaded. */
   shared: Record<number, { recipients: string; opens: number; downloads: number }> = {};
 
@@ -177,6 +206,41 @@ export class CvVersionsComponent implements OnInit {
         this.dialog.open(AiCvRewriteDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
       },
       error: () => this.notifications.error('cvVersions.loadError')
+    });
+  }
+
+  /** The version's label turned into a field to rename it, filled with its label now. */
+  startRename(version: CvVersion): void {
+    this.renaming = version.id;
+    this.labelDraft = version.label ?? '';
+    this.changes.markForCheck();
+  }
+
+  cancelRename(): void {
+    this.renaming = null;
+    this.changes.markForCheck();
+  }
+
+  /** Saves the label typed; an empty one names the version by its date. Its wording and review flag stay as they are. */
+  saveLabel(version: CvVersion): void {
+    if (this.isRenaming) {
+      return;
+    }
+    this.isRenaming = true;
+    const label = this.labelDraft.trim() || null;
+    this.service.rename(this.projectId, version.id, label).subscribe({
+      next: renamed => {
+        this.versions = this.versions.map(kept => kept.id === renamed.id ? { ...kept, label: renamed.label } : kept);
+        this.renaming = null;
+        this.isRenaming = false;
+        this.notifications.success('cvVersions.renamed');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.isRenaming = false;
+        this.notifications.error('cvVersions.renameError');
+        this.changes.markForCheck();
+      }
     });
   }
 

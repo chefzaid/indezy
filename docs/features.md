@@ -390,7 +390,9 @@ link to that opportunity; a deleted version is left out.
 kept) keeps that wording with the opportunity, dated, each save a new version (30 at most per opportunity). The
 opportunity's page lists them under **CV versions sent** (`GET /api/projects/{id}/cv-versions`, the latest first), each
 downloaded again named or anonymized, as a PDF or Word (`GET .../cv-versions/{versionId}/dossier`), drawn from the
-profile's facts as they are then, or deleted; they go with the opportunity, the data export and the account. **Open in
+profile's facts as they are then, renamed in place (**Rename** in its menu, `PUT .../cv-versions/{versionId}/label`, an
+empty label naming it by its headline; its wording and **To review** flag stay as they are), or deleted; they go with the
+opportunity, the data export and the account. **Open in
 a review** (`GET .../cv-versions/{versionId}/review`, no AI asked) opens the version's wording in the review again,
 against the profile as it is now and under the version's label, to edit, refine and keep as a new version. **Compare
 with another version** shows two versions side by side, picked from the opportunity's, block by block as the dossier

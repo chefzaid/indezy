@@ -49,6 +49,40 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
 }
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
+  test(`renames a CV version in place (${language}, ${width}px)`, async ({ page }) => {
+    const en = language === 'en';
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route(/\/api\/projects\/42\/cv-versions$/, route => route.fulfill({ json: versions }));
+    const renamed: unknown[] = [];
+    await page.route(/\/api\/projects\/42\/cv-versions\/2\/label$/, route => {
+      renamed.push({ method: route.request().method(), body: route.request().postDataJSON() });
+      return route.fulfill({ json: { ...versions[0], label: 'ESN Gamma' } });
+    });
+
+    await page.goto('/projects/42');
+    await page.locator('[data-cv-version-menu="2"]').click();
+    await page.locator('[data-cv-version-rename]').click();
+    const field = page.locator('[data-cv-version-label-input]');
+    await expect(field).toHaveValue('ESN Beta');
+    const audit = await new AxeBuilder({ page }).include('[data-cv-versions]').withTags(WCAG).analyze();
+    expect(audit.violations.map(violation => violation.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await field.fill('ESN Gamma');
+    await field.press('Enter');
+    await expect.poll(() => renamed).toEqual([{ method: 'PUT', body: { label: 'ESN Gamma' } }]);
+    await expect(page.locator('[data-cv-version="2"] strong')).toHaveText('ESN Gamma');
+    await expect(page.getByText(en ? 'CV version renamed' : 'Version du CV renommée')).toBeVisible();
+
+    // Escape leaves the label as it was.
+    await page.locator('[data-cv-version-menu="1"]').click();
+    await page.locator('[data-cv-version-rename]').click();
+    await page.locator('[data-cv-version-label-input]').press('Escape');
+    await expect(page.locator('[data-cv-version-rename-form]')).toHaveCount(0);
+    await expect(page.locator('[data-cv-version="1"] strong')).toHaveText('ESN Alpha');
+  });
+
   test(`flags a CV version whose facts changed since it was kept, until marked as reviewed (${language}, ${width}px)`, async ({ page }) => {
     const en = language === 'en';
     await page.setViewportSize({ width, height: 900 });

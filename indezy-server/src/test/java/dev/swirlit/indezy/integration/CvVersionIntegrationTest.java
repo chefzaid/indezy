@@ -75,6 +75,16 @@ class CvVersionIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat((List<Map<String, Object>>) flagged.get("changes")).extracting(change -> change.get("kind"), change -> change.get("label"))
             .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple("SKILL_REMOVED", "Java"),
                 org.assertj.core.groups.Tuple.tuple("ITEM_ADDED", "Architecte data"));
+        // Renamed, it keeps its wording and still says what changed; an empty label names it by its date; Bob renames none.
+        Map<String, Object> renamed = call(alice, HttpMethod.PUT, versions + "/" + id + "/label", Map.of("label", " Sent to ESN Beta "), Map.class).getBody();
+        assertThat(renamed).containsEntry("label", "Sent to ESN Beta");
+        assertThat((List<Object>) renamed.get("changes")).hasSize(2);
+        assertThat(((Map<String, Object>) renamed.get("wording")).get("headline")).isEqualTo("Lead Kafka");
+        assertThat(call(alice, HttpMethod.PUT, versions + "/" + id + "/label", Map.of("label", "x".repeat(81)), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(bob, HttpMethod.PUT, versions + "/" + id + "/label", Map.of("label", "Bob"), String.class).getStatusCode())
+            .isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);
+        assertThat(call(alice, HttpMethod.PUT, versions + "/" + id + "/label", Map.of("label", " "), Map.class).getBody()).containsEntry("label", null);
         Map<String, Object> reviewed = call(alice, HttpMethod.PUT, versions + "/" + id + "/reviewed", null, Map.class).getBody();
         assertThat((List<Object>) reviewed.get("changes")).isEmpty();
         Map<String, Object> inStep = ((List<Map<String, Object>>) call(alice, HttpMethod.GET, versions, null, List.class).getBody()).get(1);

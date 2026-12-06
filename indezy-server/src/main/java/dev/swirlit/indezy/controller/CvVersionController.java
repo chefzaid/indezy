@@ -48,6 +48,14 @@ public class CvVersionController {
         return versions.create(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, request);
     }
 
+    @Operation(summary = "Rename a CV version", description = "An empty label names it by its date")
+    @PutMapping("/projects/{projectId}/cv-versions/{id}/label")
+    public CvVersionService.Version rename(@PathVariable Long projectId, @PathVariable Long id,
+                                           @Valid @RequestBody CvVersionService.LabelRequest request) {
+        accessGuard.requireProject(projectId);
+        return versions.rename(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, id, request);
+    }
+
     @Operation(summary = "Mark a CV version as reviewed against the profile's facts now", description = "Its texts stay with the same missions")
     @PutMapping("/projects/{projectId}/cv-versions/{id}/reviewed")
     public CvVersionService.Version reviewed(@PathVariable Long projectId, @PathVariable Long id) {

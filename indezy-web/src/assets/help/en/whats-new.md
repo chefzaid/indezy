@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Rename a CV version
+
+A CV version kept with an opportunity can now be renamed from its menu (**Rename**), for instance once you know which ESN you sent it to; its wording stays as it was. See [The pipeline](/help/pipeline).
+
 ### Tailored CV versions in Which CV works best
 
 **Which CV works best** in Analytics now also lists the CV versions tailored for an opportunity that your emails carried, each with what came of it and a link to its opportunity. See [Dashboard](/help/dashboard).
