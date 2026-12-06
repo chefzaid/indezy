@@ -66,9 +66,9 @@
           <mat-label>{{ 'expenses.mileageAmount' | translate }}</mat-label>
           <input matInput readonly [value]="mileageEstimate === null ? '' : (mileageEstimate | number:'1.2-2')" data-expense-mileage-amount>
           <span matTextSuffix>€</span>
-          @if (carHorsepower) {
+          @if (carLabel; as label) {
             <mat-hint data-expense-mileage-car>{{ (data.car?.electric ? 'expenses.mileageScaleElectric' : 'expenses.mileageScale') | translate:
-              { car: ('profile.horsepower.' + carHorsepower | translate) } }}</mat-hint>
+              { car: (label.key | translate: label.params), band: carBand } }}</mat-hint>
           }
         </mat-form-field>
       </div>

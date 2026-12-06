@@ -205,14 +205,25 @@
                   </div>
                   <div class="form-row" data-profile-vehicle>
                     <mat-form-field appearance="outline">
-                      <mat-label>{{ 'profile.vehicleHorsepower' | translate }}</mat-label>
-                      <mat-select formControlName="vehicleHorsepower" data-profile-vehicle-horsepower>
-                        @for (horsepower of [3, 4, 5, 6, 7]; track horsepower) {
-                          <mat-option [value]="horsepower">{{ 'profile.horsepower.' + horsepower | translate }}</mat-option>
+                      <mat-label>{{ 'profile.vehicleType' | translate }}</mat-label>
+                      <mat-select formControlName="vehicleType" (selectionChange)="applyVehicleType()" data-profile-vehicle-type>
+                        @for (type of vehicleTypes; track type) {
+                          <mat-option [value]="type">{{ 'profile.vehicleTypes.' + type | translate }}</mat-option>
                         }
                       </mat-select>
                       <mat-hint>{{ 'profile.vehicleHorsepowerHint' | translate }}</mat-hint>
                     </mat-form-field>
+                    @if (vehicleHorsepowers.length) {
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'profile.vehicleHorsepower' | translate }}</mat-label>
+                        <mat-select formControlName="vehicleHorsepower" data-profile-vehicle-horsepower>
+                          @for (horsepower of vehicleHorsepowers; track horsepower) {
+                            <mat-option [value]="horsepower">{{ (vehicleType === 'MOTORCYCLE' ? 'profile.motorcycleHorsepower.' : 'profile.horsepower.') + horsepower | translate }}</mat-option>
+                          }
+                        </mat-select>
+                        <mat-error>{{ 'profile.vehicleHorsepowerRequired' | translate }}</mat-error>
+                      </mat-form-field>
+                    }
                     <mat-slide-toggle formControlName="vehicleElectric" data-profile-vehicle-electric>{{ 'profile.vehicleElectric' | translate }}</mat-slide-toggle>
                   </div>
                   <div class="toggle-section">

@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Mileage allowances by motorcycle or moped
+
+Your vehicle in **Profile → Preferences** can now be a **motorcycle** (1 or 2 CV, 3 to 5, more than 5) or a **moped**: the mileage allowances and the professional kilometres' export then follow their own kilometre scale, whose rate falls past 3,000 km in the year. See [Quotes and invoices](/help/invoices-quotes).
+
 ### Receipts read for you
 
 With AI set up, the receipt or invoice you add to a new expense report is now **read as soon as it is added**: Indezy fills the date, the category, the amount, the VAT rate and the merchant, leaving alone what you already typed, for you to check before saving. See [Quotes and invoices](/help/invoices-quotes).

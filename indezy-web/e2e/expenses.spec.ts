@@ -192,10 +192,52 @@ test('says to set the car in the profile before a mileage allowance, and opens i
   await settleDialog(page);
   await dialog.locator('[data-expense-category]').click();
   await page.getByRole('option', { name: 'Mileage allowances', exact: true }).click();
-  await expect(dialog.locator('[data-expense-no-car]')).toContainText('Set your car\'s fiscal horsepower in your profile');
+  await expect(dialog.locator('[data-expense-no-car]')).toContainText('Set your vehicle and its fiscal horsepower in your profile');
   await dialog.locator('[data-expense-no-car] a').click();
   await expect(page).toHaveURL(/\/profile\?tab=preferences$/);
   await expect(page.locator('[data-profile-vehicle-horsepower]')).toBeVisible();
+});
+
+test('prices a motorcycle\'s allowance from its own scale, set in the profile by its band', async ({ page }) => {
+  await mockWorkspaceSession(page, 'fr');
+  await mockWorkspaceData(page, 'fr');
+  let preferences: Record<string, unknown> = { theme: 'light', language: 'fr', inactivityDays: 14, followUpDays: 5, vehicleType: 'CAR',
+    vehicleHorsepower: 4, vehicleElectric: false };
+  const saved: Record<string, unknown>[] = [];
+  await page.route('**/api/users/preferences', route => {
+    if (route.request().method() === 'PUT') {
+      saved.push(route.request().postDataJSON());
+      preferences = { ...preferences, ...route.request().postDataJSON() };
+    }
+    return route.fulfill({ json: preferences });
+  });
+  await page.goto('/profile?tab=preferences');
+  await page.locator('[data-profile-vehicle-type]').click();
+  await page.getByRole('option', { name: 'Moto', exact: true }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  // A car's 4 CV is no motorcycle band: its band is asked.
+  await page.locator('mat-form-field').filter({ has: page.locator('[data-profile-vehicle-horsepower]') }).click();
+  await expect(page.getByRole('option')).toHaveText(['1 ou 2 CV', '3 à 5 CV', 'Plus de 5 CV']);
+  await page.getByRole('option', { name: '3 à 5 CV' }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  const audit = await new AxeBuilder({ page }).include('[data-profile-vehicle]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
+  expect(audit.violations.map(violation => violation.id)).toEqual([]);
+  await page.getByRole('button', { name: 'Sauvegarder' }).filter({ visible: true }).first().click();
+  await expect.poll(() => saved).toEqual([expect.objectContaining({ vehicleType: 'MOTORCYCLE', vehicleHorsepower: 5 })]);
+
+  await page.route(/\/api\/expenses\/summary\/\d+$/, route => route.fulfill({ json: { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE',
+    total: 0, vat: 0, deductible: 0, netCost: 0, reversionRate: 60, months: months(0), byCategory: {}, rebilled: 0 } }));
+  await page.route(/\/api\/expenses(\?year=\d+)?$/, route => route.fulfill({ json: [] }));
+  await page.goto('/expenses');
+  await page.locator('[data-new-expense]').click();
+  const dialog = page.getByRole('dialog');
+  await settleDialog(page);
+  await dialog.locator('[data-expense-category]').click();
+  await page.getByRole('option', { name: 'Indemnités kilométriques', exact: true }).click();
+  await dialog.locator('[data-expense-distance]').fill('4000');
+  // 4,000 km past 3,000: d × 0.082 + 1,158.
+  await expect(dialog.locator('[data-expense-mileage-amount]')).toHaveValue(/^1\s486,00$/);
+  await expect(dialog.locator('[data-expense-mileage-car]')).toContainText('Barème kilométrique, moto 3 à 5 CV : au-delà de 3');
 });
 
 test('fills a new expense from its receipt as soon as it is added, to check before saving', async ({ page }) => {

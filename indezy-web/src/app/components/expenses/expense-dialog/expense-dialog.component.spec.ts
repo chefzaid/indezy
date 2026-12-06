@@ -215,6 +215,25 @@ describe('ExpenseDialogComponent', () => {
     expect(component.mileageEstimate).toBeNull();
   });
 
+  it('prices a motorcycle\'s or a moped\'s allowance from its own scale, past 3,000 km, apart from the car\'s', () => {
+    const motorcycleTrip = { ...trip(1, '2026-01-10', 2000, 5), vehicleType: 'MOTORCYCLE' as const };
+    const component = create({ car: { type: 'MOTORCYCLE', horsepower: 5, electric: false }, spentOn: '2026-03-12',
+      yearExpenses: [motorcycleTrip, trip(2, '2026-01-11', 2000, 5)] });
+    component.form.patchValue({ category: 'MILEAGE', distanceKm: 2000 });
+    fixture.detectChanges();
+    // 4,000 km at d × 0.082 + 1,158 come to 1,486 €, the motorcycle's 2,000 before to 936 €; the car's count not.
+    expect(component.mileageEstimate).toBe(550);
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[data-expense-mileage-car]')?.textContent).toContain('expenses.mileageScale');
+    expect(component.carLabel?.key).toBe('expenses.mileageMotorcycle');
+    expect(component.carBand.replace(/\D/g, '')).toBe('3000');
+
+    const moped = create({ car: { type: 'MOPED', horsepower: null, electric: false }, spentOn: '2026-03-12' });
+    moped.form.patchValue({ category: 'MILEAGE', distanceKm: 1000 });
+    expect(moped.mileageEstimate).toBe(315);
+    expect(moped.carLabel?.key).toBe('profile.vehicleTypes.MOPED');
+  });
+
   it('asks for the car in the profile before a mileage allowance, and the amount again for another category', () => {
     const component = create();
     component.form.patchValue({ category: 'MILEAGE', distanceKm: 120 });

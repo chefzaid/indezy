@@ -89,6 +89,8 @@ export interface Expense {
   /** The car it was driven with: its fiscal horsepower (3 to 7) and whether it is electric. */
   vehicleHorsepower: number | null;
   vehicleElectric: boolean;
+  /** The vehicle a mileage allowance was driven with; a car when absent. */
+  vehicleType?: VehicleType;
 }
 
 export interface ExpenseDraft {
@@ -111,11 +113,42 @@ export interface ExpenseDraft {
   distanceKm?: number | null;
 }
 
-/** The car of the profile, for the kilometre scale. */
+/** The vehicle driven to missions, each with its kilometre scale. */
+export type VehicleType = 'CAR' | 'MOTORCYCLE' | 'MOPED';
+
+export const VEHICLE_TYPES: VehicleType[] = ['CAR', 'MOTORCYCLE', 'MOPED'];
+
+/** The horsepowers the profile offers per vehicle: a car's 3 to 7, a motorcycle's bands (1 or 2 CV, 3 to 5, more), none for a moped. */
+export const VEHICLE_HORSEPOWERS: Record<VehicleType, number[]> = { CAR: [3, 4, 5, 6, 7], MOTORCYCLE: [2, 5, 6], MOPED: [] };
+
+/** The vehicle of the profile, for the kilometre scale: a car when no type is given. */
 export interface ScaleCar {
-  /** Its fiscal horsepower: 3 for 3 CV and less, 7 for 7 CV and more. */
-  horsepower: number;
+  type?: VehicleType;
+  /** Its fiscal horsepower: a car's 3 (and less) to 7 (and more), a motorcycle's band 2, 5 or 6; none for a moped. */
+  horsepower: number | null;
   electric: boolean;
+}
+
+/** The horsepower the scale reads for a vehicle, as the server's KilometreScale does; null for a moped. */
+export function scaleHorsepower(type: VehicleType | undefined, horsepower: number | null): number | null {
+  if (type === 'MOPED') {
+    return null;
+  }
+  if (type === 'MOTORCYCLE') {
+    const value = horsepower ?? 1;
+    return value <= 2 ? 2 : value <= 5 ? 5 : 6;
+  }
+  return Math.max(3, Math.min(7, horsepower ?? 3));
+}
+
+/** The distance past which the scale's rate per kilometre falls: 5,000 km for a car, 3,000 for a two-wheeler. */
+export function scaleFirstBand(type: VehicleType | undefined): number {
+  return !type || type === 'CAR' ? 5000 : 3000;
+}
+
+/** Whether the profile gives the vehicle the scale needs: a moped, or a car or motorcycle with its horsepower. */
+export function hasVehicle(type: VehicleType | null | undefined, horsepower: number | null | undefined): boolean {
+  return type === 'MOPED' || !!horsepower;
 }
 
 /** The longest distance a mileage allowance covers, in kilometres. */
@@ -133,10 +166,22 @@ const KILOMETRE_SCALE: readonly (readonly [number, number, number, number])[] = 
   [0.697, 0.394, 1515, 0.470]
 ];
 
-/** What the kilometre scale gives, to the cent, for a year's distance with a car; 20 % more for an electric one. */
+/** Per motorcycle band, 1 or 2 CV, 3 to 5, more than 5: the rate up to 3,000 km, the rate and the fixed amount up to 6,000, the rate beyond. */
+const MOTORCYCLE_SCALE: Record<number, readonly [number, number, number, number]> = {
+  2: [0.395, 0.099, 891, 0.248],
+  5: [0.468, 0.082, 1158, 0.275],
+  6: [0.606, 0.079, 1583, 0.343]
+};
+const MOPED_SCALE = [0.315, 0.079, 711, 0.198] as const;
+
+/** What the kilometre scale gives, to the cent, for a year's distance with a vehicle; 20 % more for an electric one. */
 export function kilometreScale(car: ScaleCar, kilometres: number): number {
-  const [first, second, fixed, beyond] = KILOMETRE_SCALE[Math.max(3, Math.min(7, car.horsepower)) - 3];
-  const amount = kilometres <= 5000 ? kilometres * first : kilometres <= 20000 ? kilometres * second + fixed : kilometres * beyond;
+  const horsepower = scaleHorsepower(car.type, car.horsepower);
+  const twoWheels = car.type === 'MOTORCYCLE' || car.type === 'MOPED';
+  const [first, second, fixed, beyond] = car.type === 'MOPED' ? MOPED_SCALE : car.type === 'MOTORCYCLE' ? MOTORCYCLE_SCALE[horsepower!] :
+    KILOMETRE_SCALE[horsepower! - 3];
+  const [firstBand, secondBand] = twoWheels ? [3000, 6000] : [5000, 20000];
+  const amount = kilometres <= firstBand ? kilometres * first : kilometres <= secondBand ? kilometres * second + fixed : kilometres * beyond;
   return Math.round((car.electric ? amount * 1.2 : amount) * 100) / 100;
 }
 

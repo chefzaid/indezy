@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les indemnités kilométriques à moto ou en cyclomoteur
+
+Votre véhicule dans **Profil → Préférences** peut désormais être une **moto** (1 ou 2 CV, 3 à 5, plus de 5) ou un **cyclomoteur** : les indemnités kilométriques et l'export des kilomètres professionnels suivent alors leur propre barème, dont le taux baisse au-delà de 3 000 km dans l'année. Voir [Devis et factures](/help/invoices-quotes).
+
 ### Les justificatifs lus pour vous
 
 Avec l'IA configurée, le justificatif (ticket ou facture) ajouté à une nouvelle note de frais est désormais **lu dès son ajout** : Indezy remplit la date, la catégorie, le montant, le taux de TVA et le commerçant, sans toucher à ce que vous avez déjà saisi, pour que vous les vérifiiez avant d'enregistrer. Voir [Devis et factures](/help/invoices-quotes).

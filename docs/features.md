@@ -1984,12 +1984,15 @@ its whole amount without VAT when exempt. Rebilled, the expense records its invo
 list) and can be neither changed nor deleted until that draft is deleted, which frees it for the next one; the others
 stay an internal cost (**à refacturer** until invoiced). A **mileage allowance** is written by its distance
 (`distanceKm`, 1 to 99,999 km) instead of its amount and VAT, priced by the server from the kilometre scale
-(`KilometreScale`, the one of the professional kilometres below) for the car of Profile → Preferences, kept on the expense
-(`vehicleHorsepower`, `vehicleElectric`): the scale's amount depending on the year's whole distance with a car, the
+(`KilometreScale`, the one of the professional kilometres below) for the vehicle of Profile → Preferences, kept on the
+expense (`vehicleType`, `vehicleHorsepower` as the scale reads it, `vehicleElectric`): the scale's amount depending on
+the year's whole distance with a vehicle, the
 year's allowances are priced again on every change, in the order driven, each the scale's amount for the distance up to
 it less that for the distance before, so that they add up to the scale's amount for the year (past 5,000 km the rate
 falls: 993 € for 2,000 km after 4,000 with a 5 CV car); one rebilled on an invoice keeps its amount, its distance still
-counting, and each car's distance counts apart. Without a car in the profile the dialog says to set it, linking
+counting, and each vehicle's distance counts apart (a motorcycle's or a moped's rate falls past 3,000 km: 550 € for
+2,000 km after 2,000 on a 3 to 5 CV motorcycle). Without a vehicle in the profile (a car or a motorcycle without its
+horsepower, a moped needing none) the dialog says to set it, linking
 Profile → Preferences (`/profile?tab=preferences`), and the server refuses one (400); the dialog shows the allowance the
 distance comes to after the year's distance before it, and the list the distance. An allowance typed before keeps its
 amount until it is changed, written then by its distance. The month and the category organize them: the label they were once written with
@@ -2220,7 +2223,7 @@ days on site of its validated activity report (half days counting half), the rou
 a total per client (its days on site and kilometres, clients by name, those without a known route left out) and the
 year's total (`GET /api/commute/kilometres/{freelanceId}/{year}?language=FR`, French decimals and headers, or `EN`). A
 mission whose route is unknown keeps its days with the kilometres left blank; client names stay text in spreadsheets.
-With the car given in Profile → Preferences (its fiscal horsepower, 3 CV and less to 7 CV and more, `vehicleHorsepower`, and whether it is electric, `vehicleElectric`), a last line gives the amount on the tax administration's kilometre scale for the year's total (`KilometreScale`: up to 5 000 km a rate per kilometre, from 5 001 to 20 000 km a rate plus a fixed amount, beyond a rate; 20 % more for an electric car), the scale of BOI-BAREME-000001 for the 2022 incomes, still the one impots.gouv.fr's simulator applies (checked 2026-11-24) and unchanged for the 2025 incomes (service-public.gouv.fr, 9 April 2026). The expenses' mileage allowances are priced with it too.
+With the vehicle given in Profile → Preferences (`vehicleType`: a car, its fiscal horsepower 3 CV and less to 7 CV and more; a motorcycle, 1 or 2 CV, 3 to 5 or more than 5, kept as 2, 5 or 6 in `vehicleHorsepower`, asked before saving; or a moped, without horsepower; and whether it is electric, `vehicleElectric`; none is a car, as before the two-wheelers), a last line gives the amount on the tax administration's kilometre scale for the year's total, naming the vehicle (`KilometreScale`: for a car, up to 5 000 km a rate per kilometre, from 5 001 to 20 000 km a rate plus a fixed amount, beyond a rate; for a motorcycle or a moped the same by 3 000 and 6 000 km, d × 0.395, d × 0.099 + 891, d × 0.248 for 1 or 2 CV, d × 0.468, d × 0.082 + 1,158, d × 0.275 for 3 to 5, d × 0.606, d × 0.079 + 1,583, d × 0.343 beyond, d × 0.315, d × 0.079 + 711, d × 0.198 for a moped; 20 % more for an electric vehicle), the scale of BOI-BAREME-000001 for the 2022 incomes, still the one impots.gouv.fr's simulator applies (checked 2026-11-24) and unchanged for the 2025 incomes (service-public.gouv.fr, 9 April 2026). The expenses' mileage allowances are priced with it too.
 
 ## Filtering And Search Surfaces
 

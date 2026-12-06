@@ -147,7 +147,7 @@ describe('ExpensesComponent', () => {
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
     component.write();
     const data = (dialog.open.calls.mostRecent().args[1] as { data: ExpenseDialogData }).data;
-    expect(data.car).toEqual({ horsepower: 5, electric: true });
+    expect(data.car).toEqual({ type: 'CAR', horsepower: 5, electric: true });
     expect(data.yearExpenses?.map(expense => expense.id)).toEqual([1, 2, 4]);
     // Without a car, or when the preferences cannot be read, none: the dialog says to set it.
     userManagement.getUserPreferences.and.returnValue(of({ vehicleHorsepower: null } as UserPreferences));

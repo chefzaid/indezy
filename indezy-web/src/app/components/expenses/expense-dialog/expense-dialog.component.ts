@@ -17,7 +17,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
   EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseReceiptReading, MAX_DISTANCE_KM, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
-  VAT_RATES, mileageAmount, needsReceipt, vatOf
+  VAT_RATES, mileageAmount, needsReceipt, scaleFirstBand, scaleHorsepower, vatOf
 } from '../../../models';
 import { ExpenseService } from '../../../services/expense/expense.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -158,10 +158,29 @@ export class ExpenseDialogComponent implements OnInit {
     distanceKm.updateValueAndValidity({ emitEvent: false });
   }
 
-  /** The car's horsepower as the profile lists it: 3 to 7. */
+  /** The vehicle's horsepower as the scale reads it: a car's 3 to 7, a motorcycle's band; null for a moped or without a vehicle. */
   get carHorsepower(): number | null {
     const car = this.data.car;
-    return car ? Math.max(3, Math.min(7, car.horsepower)) : null;
+    return car ? scaleHorsepower(car.type, car.horsepower) : null;
+  }
+
+  /** The vehicle as the hint names it, as a translation key and its parameters. */
+  get carLabel(): { key: string; params?: Record<string, string> } | null {
+    const car = this.data.car;
+    if (!car) {
+      return null;
+    }
+    if (car.type === 'MOPED') {
+      return { key: 'profile.vehicleTypes.MOPED' };
+    }
+    return car.type === 'MOTORCYCLE' ?
+      { key: 'expenses.mileageMotorcycle', params: { power: this.translate.instant('profile.motorcycleHorsepower.' + this.carHorsepower) } } :
+      { key: 'profile.horsepower.' + this.carHorsepower };
+  }
+
+  /** The distance past which the vehicle's rate per kilometre falls, as the language writes it. */
+  get carBand(): string {
+    return scaleFirstBand(this.data.car?.type).toLocaleString(this.locale);
   }
 
   /**
@@ -177,7 +196,8 @@ export class ExpenseDialogComponent implements OnInit {
     const spentOn = this.form.controls.spentOn.value ?? '';
     const id = this.data.expense?.id;
     const before = (this.data.yearExpenses ?? [])
-      .filter(other => other.id !== id && other.category === 'MILEAGE' && other.distanceKm !== null && other.vehicleHorsepower === this.carHorsepower &&
+      .filter(other => other.id !== id && other.category === 'MILEAGE' && other.distanceKm !== null && (other.vehicleType ?? 'CAR') === (car.type ?? 'CAR') &&
+        other.vehicleHorsepower === this.carHorsepower &&
         other.vehicleElectric === car.electric && other.spentOn.slice(0, 4) === spentOn.slice(0, 4) &&
         (other.spentOn < spentOn || (other.spentOn === spentOn && (id === undefined || other.id < id))))
       .reduce((sum, other) => sum + (other.distanceKm ?? 0), 0);

@@ -13,6 +13,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { UserManagementService, TwoFactorSetup } from '../../services/user-management/user-management.service';
 import { UserProfile, UserPreferences, PasswordChangeRequest } from '../../models/user-management.models';
+import { VEHICLE_HORSEPOWERS, VEHICLE_TYPES, VehicleType } from '../../models/expense.models';
 import { TranslateModule } from '@ngx-translate/core';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProfilePersonalInfoComponent } from './personal-info/profile-personal-info.component';
@@ -91,6 +92,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   @ViewChild(AiSettingsComponent) private aiSettings?: AiSettingsComponent;
   /** The retention periods offered for contacts, in years; 0 for never. */
   readonly retentionYears = [0, 1, 2, 3, 5];
+  readonly vehicleTypes = VEHICLE_TYPES;
   /** Avatars are stored inline, so photos are cropped to a small square before upload. */
   static readonly AVATAR_SIZE = 256;
 
@@ -289,7 +291,8 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       contactRetentionYears: [0],
       inactivityDays: [null, [Validators.required, Validators.min(1), Validators.max(365), Validators.pattern('^[0-9]+$')]],
       followUpDays: [5, [Validators.required, Validators.min(1), Validators.max(60), Validators.pattern('^[0-9]+$')]],
-      // The car driven to missions, for the kilometre scale of the professional kilometres.
+      // The vehicle driven to missions, for the kilometre scale of the professional kilometres and the mileage allowances.
+      vehicleType: ['CAR' as VehicleType],
       vehicleHorsepower: [null as number | null],
       vehicleElectric: [false]
     });
@@ -374,7 +377,8 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     this.userManagementService.getUserPreferences().subscribe({
       next: (preferences: UserPreferences) => {
         this.preferencesUnread = false;
-        this.preferencesForm.patchValue(preferences);
+        this.preferencesForm.patchValue({ ...preferences, vehicleType: preferences.vehicleType ?? 'CAR' });
+        this.applyVehicleType();
         this.preferencesForm.enable();
       },
       error: () => {
@@ -449,6 +453,25 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         }
       });
     }
+  }
+
+  /** The horsepowers offered for the vehicle picked: a car's, a motorcycle's bands, none for a moped. */
+  get vehicleHorsepowers(): number[] {
+    return VEHICLE_HORSEPOWERS[this.vehicleType];
+  }
+
+  get vehicleType(): VehicleType {
+    return (this.preferencesForm.get('vehicleType')?.value as VehicleType | null) ?? 'CAR';
+  }
+
+  /** Another vehicle picked: a horsepower it does not offer is dropped, and a motorcycle needs its band. */
+  applyVehicleType(): void {
+    const horsepower = this.preferencesForm.get('vehicleHorsepower')!;
+    if (horsepower.value !== null && !this.vehicleHorsepowers.includes(horsepower.value)) {
+      horsepower.setValue(null);
+    }
+    horsepower.setValidators(this.vehicleType === 'MOTORCYCLE' ? Validators.required : null);
+    horsepower.updateValueAndValidity();
   }
 
   onUpdatePreferences(): void {

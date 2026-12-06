@@ -111,7 +111,30 @@ describe('ProfileComponent settings', () => {
 
       component.onUpdatePreferences();
 
-      expect(bed.users.updateUserPreferences).toHaveBeenCalledWith(jasmine.objectContaining({ vehicleHorsepower: 5, vehicleElectric: true }));
+      expect(bed.users.updateUserPreferences).toHaveBeenCalledWith(jasmine.objectContaining({ vehicleType: 'CAR', vehicleHorsepower: 5, vehicleElectric: true }));
+    });
+
+    it('offers a motorcycle\'s horsepower bands, none for a moped, and asks for a motorcycle\'s band', () => {
+      const component = bed.create().componentInstance;
+      component.preferencesForm.enable();
+      component.preferencesForm.patchValue({ inactivityDays: 14, vehicleHorsepower: 4 });
+      expect(component.vehicleHorsepowers).toEqual([3, 4, 5, 6, 7]);
+      // A car's 4 CV is no motorcycle band: picked again, and asked for before saving.
+      component.preferencesForm.patchValue({ vehicleType: 'MOTORCYCLE' });
+      component.applyVehicleType();
+      expect(component.vehicleHorsepowers).toEqual([2, 5, 6]);
+      expect(component.preferencesForm.value.vehicleHorsepower).toBeNull();
+      expect(component.preferencesForm.valid).toBeFalse();
+      component.preferencesForm.patchValue({ vehicleHorsepower: 5 });
+      expect(component.preferencesForm.valid).toBeTrue();
+      // A moped needs none.
+      component.preferencesForm.patchValue({ vehicleType: 'MOPED' });
+      component.applyVehicleType();
+      expect(component.vehicleHorsepowers).toEqual([]);
+      expect(component.preferencesForm.valid).toBeTrue();
+      bed.users.updateUserPreferences.and.returnValue(of({ theme: 'light', language: 'fr', inactivityDays: 14, vehicleType: 'MOPED' }));
+      component.onUpdatePreferences();
+      expect(bed.users.updateUserPreferences).toHaveBeenCalledWith(jasmine.objectContaining({ vehicleType: 'MOPED', vehicleHorsepower: null }));
     });
 
     it('reports preferences that cannot be saved', () => {

@@ -10,7 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, catchError, forkJoin, of } from 'rxjs';
 
-import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseSummary, ProjectStatus, needsReceipt } from '../../models';
+import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseSummary, ProjectStatus, hasVehicle, needsReceipt } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ExpenseService } from '../../services/expense/expense.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -137,10 +137,11 @@ export class ExpensesComponent implements OnInit {
     const car = this.userManagement.getUserPreferences().pipe(catchError(() => of(null)));
     forkJoin({ projects: this.projectService.getByFreelanceId(freelanceId), preferences: car }).subscribe({
       next: ({ projects, preferences }) => {
-        const horsepower = preferences?.vehicleHorsepower;
+        const horsepower = preferences?.vehicleHorsepower ?? null;
+        const type = preferences?.vehicleType ?? 'CAR';
         const data: ExpenseDialogData = { projects: projects.filter(project => project.status === ProjectStatus.WON || project.id === expense?.projectId),
           expense, draft: written, receipt: writtenReceipt, spentOn: expense ? undefined : this.newExpenseDay(),
-          car: horsepower ? { horsepower, electric: !!preferences?.vehicleElectric } : null, yearExpenses: this.expenses };
+          car: hasVehicle(type, horsepower) ? { type, horsepower, electric: !!preferences?.vehicleElectric } : null, yearExpenses: this.expenses };
         const ref = this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '96vw', autoFocus: false });
         ref.afterClosed().subscribe((draft?: ExpenseDraft) => {
           if (draft) {
