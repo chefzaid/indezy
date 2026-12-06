@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Télécharger la note de frais du mois en PDF
+
+**Note de frais (PDF)** sur la page des notes de frais télécharge le mois : à l'en-tête de votre société comme vos factures, une ligne numérotée par frais avec ses montants HT, TVA et TTC, les totaux, puis chaque justificatif numéroté comme son frais. Voir [Devis et factures](/help/invoices-quotes).
+
 ### Renommer une version du CV
 
 Une version du CV gardée avec une opportunité se renomme désormais depuis son menu (**Renommer**), par exemple une fois que vous savez à quelle ESN vous l'avez envoyée ; sa formulation reste la même. Voir [Le pipeline](/help/pipeline).

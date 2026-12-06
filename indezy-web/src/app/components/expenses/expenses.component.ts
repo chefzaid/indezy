@@ -7,7 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, catchError, forkJoin, of } from 'rxjs';
 
 import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseSummary, ProjectStatus, hasVehicle, needsReceipt } from '../../models';
@@ -18,6 +18,7 @@ import { ProjectService } from '../../services/project/project.service';
 import { UserManagementService } from '../../services/user-management/user-management.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
+import { saveBlob } from '../../shared/utils/download-file';
 import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expense-dialog/expense-dialog.component';
 
 /**
@@ -40,6 +41,7 @@ export class ExpensesComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
 
   readonly thisYear = new Date().getFullYear();
   readonly thisMonth = new Date().getMonth();
@@ -50,6 +52,8 @@ export class ExpensesComponent implements OnInit {
   expenses: Expense[] = [];
   summary: ExpenseSummary | null = null;
   loading = true;
+  /** Whether the month's expense report is being written. */
+  isDownloadingReport = false;
 
   ngOnInit(): void {
     this.load();
@@ -115,6 +119,26 @@ export class ExpensesComponent implements OnInit {
   /** The day a new expense starts on: today in this month, the first of an earlier one. */
   private newExpenseDay(): string {
     return this.isThisMonth ? new Date().toLocaleDateString('sv') : `${this.year}-${String(this.month + 1).padStart(2, '0')}-01`;
+  }
+
+  /** The shown month's expense report as a PDF, in the page's language, its receipts appended. */
+  downloadReport(): void {
+    if (this.isDownloadingReport) {
+      return;
+    }
+    const english = this.translate.currentLang === 'en';
+    const month = `${this.year}-${String(this.month + 1).padStart(2, '0')}`;
+    this.isDownloadingReport = true;
+    this.expenseService.report(this.year, this.month + 1, english ? 'EN' : 'FR').subscribe({
+      next: blob => {
+        this.isDownloadingReport = false;
+        saveBlob(blob, `${english ? 'expense-report' : 'note-de-frais'}-${month}.pdf`);
+      },
+      error: () => {
+        this.isDownloadingReport = false;
+        this.notifications.error('expenses.reportError');
+      }
+    });
   }
 
   /** An expense that should hold a receipt and holds none, written before receipts were asked. */

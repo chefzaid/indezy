@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Download a month's expense report as a PDF
+
+**Expense report (PDF)** on the expense reports page downloads the month as a note de frais: headed with your company as your invoices are, a numbered line per expense with its amounts before VAT, VAT and VAT included, the totals, then every receipt numbered as its expense. See [Quotes and invoices](/help/invoices-quotes).
+
 ### Rename a CV version
 
 A CV version kept with an opportunity can now be renamed from its menu (**Rename**), for instance once you know which ESN you sent it to; its wording stays as it was. See [The pipeline](/help/pipeline).

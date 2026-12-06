@@ -1,11 +1,19 @@
 package dev.swirlit.indezy.integration;
 
 import dev.swirlit.indezy.service.ExpenseService;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -258,5 +266,83 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
             amounts.put(((Number) expense.get("id")).longValue(), ((Number) expense.get("amount")).doubleValue());
         }
         return amounts;
+    }
+
+    /**
+     * A month's expense report: its expenses in the order they were spent, their totals, the mission's alone when asked,
+     * each receipt after them under its expense's number, one that cannot be read said so; another workspace's mission refused.
+     */
+    @Test
+    void writesAMonthsExpenseReportWithItsReceipts() throws IOException {
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("vehicleHorsepower", 5), Map.class);
+        long mission = idOf(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Java lead", "dailyRate", 600, "status", "WON",
+            "clientId", aliceClientId, "freelanceId", alice.freelanceId()), Map.class));
+        long twoPages = ((Number) uploadReceipt(alice, "train.pdf", pdf(2), Map.class).getBody().get("id")).longValue();
+        long photo = ((Number) uploadReceipt(alice, "hotel.png", png(), Map.class).getBody().get("id")).longValue();
+        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-03-12", "category", "TRAIN", "amount", 120, "vat", 20,
+            "projectId", mission, "rebillable", true, "receiptId", twoPages), Map.class);
+        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-03-05", "category", "ACCOMMODATION", "amount", 110, "vat", 10,
+            "notes", "Hôtel de la gare", "receiptId", photo), Map.class);
+        // A receipt PDFBox cannot open: a page says so rather than failing the report.
+        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-03-20", "category", "MEALS", "amount", 30, "vat", 0,
+            "receiptId", receipt(alice)), Map.class);
+        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-03-25", "category", "MILEAGE", "distanceKm", 100), Map.class);
+        call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-04-01", "category", "MEALS", "amount", 15, "vat", 0,
+            "receiptId", receipt(alice)), Map.class);
+
+        var response = call(alice, HttpMethod.GET, "/expenses/report/2026/3", null, byte[].class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("note-de-frais-2026-03.pdf");
+        try (PDDocument report = Loader.loadPDF(response.getBody())) {
+            // The report's page, then the receipts in the expenses' order: the hotel's photo, the train's two pages, the unreadable one.
+            assertThat(report.getNumberOfPages()).isEqualTo(5);
+            String first = text(report, 1, 1);
+            assertThat(first).contains("Note de frais", "Mars 2026", "Hébergement", "Hôtel de la gare", "Train", "à refacturer", "mission Java lead",
+                "100 km, 5 CV", "Indemnités kilométriques", "Total TTC", "323,60", "293,60", "30,00", "dont à refacturer au client", "63,60")
+                .doesNotContain("15,00");
+            assertThat(first.indexOf("Hébergement")).isLessThan(first.indexOf("Train"));
+            assertThat(text(report, 2, 2)).contains("Justificatif n° 1 · 05/03/2026 · Hébergement");
+            assertThat(text(report, 3, 3)).contains("Justificatif n° 2 · 12/03/2026 · Train");
+            assertThat(text(report, 5, 5)).contains("Justificatif n° 3", "n'a pas pu être joint");
+        }
+
+        // The mission's expenses alone, in English.
+        try (PDDocument report = Loader.loadPDF(call(alice, HttpMethod.GET, "/expenses/report/2026/3?language=EN&projectId=" + mission, null,
+            byte[].class).getBody())) {
+            assertThat(report.getNumberOfPages()).isEqualTo(3);
+            assertThat(text(report, 1, 1)).contains("Expense report", "March 2026", "Java lead", "Total incl. VAT", "120.00")
+                .doesNotContain("Accommodation");
+            assertThat(text(report, 2, 2)).contains("Receipt no. 1");
+        }
+        assertThat(call(bob, HttpMethod.GET, "/expenses/report/2026/3?projectId=" + mission, null, String.class).getStatusCode())
+            .isIn(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND);
+        try (PDDocument report = Loader.loadPDF(call(bob, HttpMethod.GET, "/expenses/report/2026/3", null, byte[].class).getBody())) {
+            assertThat(text(report, 1, 1)).contains("Aucune dépense ce mois-ci.").doesNotContain("Hôtel");
+        }
+        assertThat(call(alice, HttpMethod.GET, "/expenses/report/2026/13", null, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    private static String text(PDDocument document, int from, int to) throws IOException {
+        PDFTextStripper stripper = new PDFTextStripper();
+        stripper.setStartPage(from);
+        stripper.setEndPage(to);
+        return stripper.getText(document);
+    }
+
+    private static byte[] pdf(int pages) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            for (int index = 0; index < pages; index++) {
+                document.addPage(new PDPage());
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static byte[] png() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(40, 60, BufferedImage.TYPE_INT_RGB), "png", out);
+        return out.toByteArray();
     }
 }

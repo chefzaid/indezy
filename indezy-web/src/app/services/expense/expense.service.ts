@@ -48,6 +48,12 @@ export class ExpenseService {
     return this.http.get(`${this.API_URL}/receipts/${id}/content`, { responseType: 'blob' });
   }
 
+  /** A month's expense report as a PDF (1 for January), its receipts appended; a failure is told by the page. */
+  report(year: number, month: number, language: 'FR' | 'EN'): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/report/${year}/${month}`, { params: { language }, responseType: 'blob',
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/${id}`);
   }

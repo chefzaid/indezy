@@ -3,7 +3,9 @@ package dev.swirlit.indezy.controller;
 import dev.swirlit.indezy.ai.ReceiptReadingAiService;
 import dev.swirlit.indezy.dto.ExpenseDtos;
 import dev.swirlit.indezy.model.ExpenseReceipt;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.service.AccessGuard;
+import dev.swirlit.indezy.service.ExpenseReportService;
 import dev.swirlit.indezy.service.ExpenseService;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.YearMonth;
 import java.util.List;
 
 /** A workspace's business expenses and what they change in its net income. Each one answers 404 to another workspace. */
@@ -40,6 +43,7 @@ public class ExpenseController {
     private final ExpenseService expenses;
     private final AccessGuard accessGuard;
     private final ReceiptReadingAiService receiptReading;
+    private final ExpenseReportService reports;
 
     @Operation(summary = "The workspace's expenses of a year, or all of them, the latest first")
     @GetMapping
@@ -51,6 +55,16 @@ public class ExpenseController {
     @GetMapping("/summary/{year}")
     public ExpenseDtos.Summary summary(@PathVariable @Min(2000) @Max(2100) int year) {
         return expenses.summary(workspace(), year);
+    }
+
+    @Operation(summary = "A month's expense report as a PDF, its receipts appended",
+        description = "The month's expenses, or one mission's (projectId), with their totals, in French or English")
+    @GetMapping("/report/{year}/{month}")
+    public ResponseEntity<byte[]> report(@PathVariable @Min(2000) @Max(2100) int year, @PathVariable @Min(1) @Max(12) int month,
+                                         @RequestParam(defaultValue = "FR") DocumentLanguage language,
+                                         @RequestParam(required = false) Long projectId) {
+        accessGuard.requireProjectIfPresent(projectId);
+        return PdfResponses.attachment(reports.report(workspace(), YearMonth.of(year, month), language, projectId));
     }
 
     @Operation(summary = "Record an expense")

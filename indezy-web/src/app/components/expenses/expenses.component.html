@@ -94,9 +94,17 @@
       }
     }
 
-    <h2 class="month-heading" data-expense-month-heading>
-      {{ 'expenses.monthHeading' | translate: { month: (monthDate(month) | date:'MMMM y'), total: (monthTotal | number:'1.2-2') } }}
-    </h2>
+    <div class="month-heading-row">
+      <h2 class="month-heading" data-expense-month-heading>
+        {{ 'expenses.monthHeading' | translate: { month: (monthDate(month) | date:'MMMM y'), total: (monthTotal | number:'1.2-2') } }}
+      </h2>
+      @if (monthExpenses.length > 0) {
+        <button mat-stroked-button type="button" (click)="downloadReport()" [disabled]="isDownloadingReport" data-expense-report>
+          <mat-icon>picture_as_pdf</mat-icon>
+          {{ 'expenses.report' | translate }}
+        </button>
+      }
+    </div>
     @if (monthExpenses.length === 0) {
       <p class="empty">{{ 'expenses.none' | translate: { month: (monthDate(month) | date:'MMMM y') } }}</p>
     } @else {

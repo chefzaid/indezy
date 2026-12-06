@@ -36,6 +36,9 @@ public interface ExpenseReceiptRepository extends JpaRepository<ExpenseReceipt, 
 
     Optional<ExpenseReceipt> findByIdAndFreelanceId(Long id, Long freelanceId);
 
+    /** The receipts of these expenses, with their content. */
+    List<ExpenseReceipt> findByExpenseIdIn(Collection<Long> expenseIds);
+
     long countByFreelanceIdAndExpenseIdIsNull(Long freelanceId);
 
     @Modifying

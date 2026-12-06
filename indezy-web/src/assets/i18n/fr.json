@@ -5541,6 +5541,8 @@
     "previousMonth": "Mois précédent",
     "nextMonth": "Mois suivant",
     "monthHeading": "{{month}} · {{total}} € TTC",
+    "report": "Note de frais (PDF)",
+    "reportError": "La note de frais n'a pas pu être écrite. Veuillez réessayer.",
     "total": "Dépensé cette année, TTC",
     "vatTotal": "Dont TVA",
     "netCost": "Ce que vos frais vous coûtent, net",

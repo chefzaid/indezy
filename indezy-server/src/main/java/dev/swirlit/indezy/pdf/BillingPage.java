@@ -601,7 +601,7 @@ abstract class BillingPage {
     }
 
     /** The fonts draw no narrow no-break space: French groups digits with a plain one. */
-    private static String plainSpaces(String text) {
+    static String plainSpaces(String text) {
         return text.replace(' ', ' ').replace(' ', ' ');
     }
 

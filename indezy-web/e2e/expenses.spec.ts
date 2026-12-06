@@ -317,3 +317,35 @@ test('offers a mileage allowance its mission\'s round trip and the month\'s days
   const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
 });
+
+for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
+  test(`downloads the month's expense report as a PDF in the page's language (${language}, ${width}px)`, async ({ page }) => {
+    const en = language === 'en';
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route(/\/api\/expenses\/summary\/\d+$/, route => route.fulfill({ json: { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE',
+      total: 120, vat: 20, deductible: 100, netCost: 60, reversionRate: 60, months: months(120), byCategory: { TRAIN: 120 }, rebilled: 0 } }));
+    await page.route(/\/api\/expenses(\?year=\d+)?$/, route => route.fulfill({ json: [{ id: 1, spentOn: day(1), label: null, category: 'TRAIN',
+      amount: 120, vat: 20, vatRate: 20, projectId: null, projectRole: null, notes: null,
+      receipt: { id: 9, fileName: 'billet.pdf', contentType: 'application/pdf', sizeBytes: 8 }, rebillable: false, invoiceId: null }] }));
+    const asked: string[] = [];
+    await page.route(/\/api\/expenses\/report\/\d+\/\d+/, route => {
+      asked.push(route.request().url());
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' });
+    });
+
+    await page.goto('/expenses');
+    const button = page.locator('[data-expense-report]');
+    await expect(button).toHaveText(en ? /Expense report \(PDF\)/ : /Note de frais \(PDF\)/);
+    const audit = await new AxeBuilder({ page }).include('.month-heading-row').analyze();
+    expect(audit.violations.map(violation => violation.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const download = page.waitForEvent('download');
+    await button.click();
+    const label = `${year}-${String(month + 1).padStart(2, '0')}`;
+    expect((await download).suggestedFilename()).toBe(`${en ? 'expense-report' : 'note-de-frais'}-${label}.pdf`);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain(`/expenses/report/${year}/${month + 1}?language=${en ? 'EN' : 'FR'}`);
+  });
+}

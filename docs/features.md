@@ -2007,7 +2007,16 @@ days on site, 552 km**); a click fills the distance. An allowance typed before k
 amount until it is changed, written then by its distance. The month and the category organize them: the label they were once written with
 is optional (`label`, kept on the expenses that have one and shown first). The page moves from month to month (never
 past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved
-is shown) and lists that month's expenses with their total; it totals the year, its VAT and what the expenses cost
+is shown) and lists that month's expenses with their total. **Expense report (PDF)** beside the month downloads it as a
+note de frais (`GET /api/expenses/report/{year}/{month}?language=FR|EN`, the page's language; `projectId` for one
+mission's expenses alone; `ExpenseReportPdfRenderer`): headed with the company as the activity reports and invoices are
+(logo, name, address, contact, the legal mentions in the footer), the consultant, the period and the mission, a numbered
+line per expense in the order spent (its category, its label and notes, a mileage allowance's distance and vehicle, its
+mission, **à refacturer**, its amounts before VAT, VAT and VAT included), the totals (with what is to rebill and the
+mileage allowances among them), then each receipt after it in the expenses' order, under a caption naming its number,
+day, category and amount: a PDF's pages as they are, a photo on a page of its own, and a page saying so for one that
+cannot be attached (a protected PDF, a WebP photo); the file is `note-de-frais-2026-03.pdf` (`expense-report-…` in
+English). It totals the year, its VAT and what the expenses cost
 net, by month (each month a button that shows it) and by category, and says what they change under the legal status of
 **Profile → Billing** (`GET /api/expenses/summary/{year}`):
 

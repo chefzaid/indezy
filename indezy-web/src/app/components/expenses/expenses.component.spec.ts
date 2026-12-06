@@ -39,7 +39,7 @@ describe('ExpensesComponent', () => {
     reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 }, rebilled: 120 };
 
   function create(list: Expense[] = [train, laptop]): ComponentFixture<ExpensesComponent> {
-    expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete', 'receiptContent']);
+    expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete', 'receiptContent', 'report']);
     expenses.list.and.returnValue(of(list));
     expenses.summary.and.returnValue(of(summary));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
@@ -235,6 +235,39 @@ describe('ExpensesComponent', () => {
     expenses.receiptContent.and.returnValue(throwError(() => new Error('down')));
     component.viewReceipt(train);
     expect(notifications.error).toHaveBeenCalledWith('expenses.receiptLoadError');
+  });
+
+  it('downloads the month\'s expense report in the page\'s language, once at a time, and tells a failure', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const element: HTMLElement = fixture.nativeElement;
+    const link = document.createElement('a');
+    spyOn(link, 'click');
+    const created = spyOn(document, 'createElement').and.callThrough();
+    created.withArgs('a').and.returnValue(link);
+    expenses.report.and.returnValue(of(new Blob(['%PDF'])));
+    (element.querySelector('[data-expense-report]') as HTMLButtonElement).click();
+    const label = `${year}-${String(month + 1).padStart(2, '0')}`;
+    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'EN');
+    expect(link.download).toBe(`expense-report-${label}.pdf`);
+    expect(component.isDownloadingReport).toBeFalse();
+
+    TestBed.inject(TranslateService).use('fr');
+    component.downloadReport();
+    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'FR');
+    expect(link.download).toBe(`note-de-frais-${label}.pdf`);
+    component.isDownloadingReport = true;
+    component.downloadReport();
+    expect(expenses.report).toHaveBeenCalledTimes(2);
+    component.isDownloadingReport = false;
+    expenses.report.and.returnValue(throwError(() => new Error('down')));
+    component.downloadReport();
+    expect(notifications.error).toHaveBeenCalledWith('expenses.reportError');
+    expect(component.isDownloadingReport).toBeFalse();
+  });
+
+  it('offers no expense report for a month without expenses', () => {
+    expect(create([]).nativeElement.querySelector('[data-expense-report]')).toBeNull();
   });
 
   it('says which expenses are to rebill or rebilled, the rebilled ones locked as invoiced', () => {

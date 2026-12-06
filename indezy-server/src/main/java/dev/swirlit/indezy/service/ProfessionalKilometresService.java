@@ -119,7 +119,7 @@ public class ProfessionalKilometresService {
     }
 
     /** The vehicle as the scale names it: a car's horsepower, a motorcycle's band, a moped. */
-    private static String vehicle(VehicleType type, Integer horsepower, boolean french) {
+    static String vehicle(VehicleType type, Integer horsepower, boolean french) {
         return switch (type) {
             case CAR -> horsepower(KilometreScale.horsepower(type, horsepower), french);
             case MOTORCYCLE -> {

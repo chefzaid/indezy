@@ -53,4 +53,12 @@ describe('ExpenseService', () => {
     expect(reading.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     reading.flush({});
   });
+
+  it('downloads a month\'s expense report in a language, a failure told by the page', () => {
+    service.report(2026, 3, 'EN').subscribe();
+    const report = http.expectOne({ method: 'GET', url: `${url}/report/2026/3?language=EN` });
+    expect(report.request.responseType).toBe('blob');
+    expect(report.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    report.flush(new Blob(['%PDF']));
+  });
 });
