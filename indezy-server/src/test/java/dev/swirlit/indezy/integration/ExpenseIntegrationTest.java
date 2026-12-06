@@ -223,6 +223,30 @@ class ExpenseIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(amounts(bob, 2026)).isEmpty();
     }
 
+    /** A motorcycle's or a moped's allowances follow their own scales, by 3,000 and 6,000 km, each vehicle's distance apart. */
+    @Test
+    void pricesTheTwoWheelersMileageAllowances() {
+        // A motorcycle of 4 CV, 3 to 5 CV: d × 0.468 up to 3,000 km, then d × 0.082 + 1,158 (1,486 € for 4,000 km).
+        call(bob, HttpMethod.PUT, "/users/preferences", Map.of("vehicleType", "MOTORCYCLE", "vehicleHorsepower", 4), Map.class);
+        Map<String, Object> first = call(bob, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-03-02", "category", "MILEAGE",
+            "distanceKm", 2000), Map.class).getBody();
+        assertThat(first).containsEntry("amount", 936.0).containsEntry("vehicleType", "MOTORCYCLE").containsEntry("vehicleHorsepower", 5);
+        long firstId = ((Number) first.get("id")).longValue();
+        long secondId = idOf(call(bob, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-04-02", "category", "MILEAGE",
+            "distanceKm", 2000), Map.class));
+        // A moped needs no horsepower; its distance counts apart from the motorcycle's: 1,000 × 0.315.
+        call(bob, HttpMethod.PUT, "/users/preferences", Map.of("vehicleType", "MOPED"), Map.class);
+        Map<String, Object> moped = call(bob, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-05-02", "category", "MILEAGE",
+            "distanceKm", 1000), Map.class).getBody();
+        assertThat(moped).containsEntry("vehicleType", "MOPED").containsEntry("vehicleHorsepower", null);
+        assertThat(amounts(bob, 2026)).containsExactlyInAnyOrderEntriesOf(Map.of(firstId, 936.0, secondId, 550.0,
+            ((Number) moped.get("id")).longValue(), 315.0));
+        // A car's allowance reads as one.
+        call(bob, HttpMethod.PUT, "/users/preferences", Map.of("vehicleType", "CAR", "vehicleHorsepower", 5), Map.class);
+        assertThat(call(bob, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-06-02", "category", "MILEAGE", "distanceKm", 100),
+            Map.class).getBody()).containsEntry("amount", 63.6).containsEntry("vehicleType", "CAR");
+    }
+
     private Map<Long, Double> amounts(int year) {
         return amounts(alice, year);
     }

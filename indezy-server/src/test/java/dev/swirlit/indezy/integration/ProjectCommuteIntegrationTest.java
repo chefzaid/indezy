@@ -68,6 +68,13 @@ class ProjectCommuteIntegrationTest extends TwoAccountsIntegrationTest {
             .containsEntry("vehicleHorsepower", 5).containsEntry("vehicleElectric", true);
         assertThat(call(alice, HttpMethod.GET, "/commute/kilometres/" + alice.freelanceId() + "/2026", null, String.class).getBody())
             .contains("Barème kilométrique 5 CV, électrique (+20 %) (€);;;;;0");
+        // A motorcycle by its band, a moped as such.
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("vehicleType", "MOTORCYCLE", "vehicleHorsepower", 4, "vehicleElectric", false), Map.class);
+        assertThat(call(alice, HttpMethod.GET, "/commute/kilometres/" + alice.freelanceId() + "/2026", null, String.class).getBody())
+            .contains("Barème kilométrique moto 3 à 5 CV (€);;;;;0");
+        call(alice, HttpMethod.PUT, "/users/preferences", Map.of("vehicleType", "MOPED"), Map.class);
+        assertThat(call(alice, HttpMethod.GET, "/commute/kilometres/" + alice.freelanceId() + "/2026", null, String.class).getBody())
+            .contains("Barème kilométrique cyclomoteur (€);;;;;0");
         assertThat(call(alice, HttpMethod.GET, "/commute/kilometres/" + alice.freelanceId() + "/1999", null, String.class)
             .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(call(bob, HttpMethod.GET, "/commute/kilometres/" + alice.freelanceId() + "/2026", null, String.class)

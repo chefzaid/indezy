@@ -13,6 +13,7 @@ import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.ExpenseCategory;
 import dev.swirlit.indezy.model.enums.ExpenseTreatment;
 import dev.swirlit.indezy.model.enums.LegalForm;
+import dev.swirlit.indezy.model.enums.VehicleType;
 import dev.swirlit.indezy.repository.ExpenseReceiptRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
@@ -138,17 +139,19 @@ public class ExpenseService {
      * keeps its amount; its distance still counts.
      */
     private void priceMileage(Long freelanceId, int year) {
-        Map<Integer, BigDecimal> drivenByCar = new HashMap<>();
+        Map<String, BigDecimal> drivenByVehicle = new HashMap<>();
         for (Expense allowance : expenses.findDrivenBetween(freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))) {
-            int horsepower = allowance.getVehicleHorsepower();
+            VehicleType type = allowance.vehicleTypeOrCar();
+            Integer horsepower = allowance.getVehicleHorsepower();
             boolean electric = allowance.isVehicleElectric();
-            // Each car's distance counts apart.
-            int car = horsepower * 2 + (electric ? 1 : 0);
-            BigDecimal before = drivenByCar.getOrDefault(car, BigDecimal.ZERO);
+            // Each vehicle's distance counts apart.
+            String vehicle = type + ":" + horsepower + ":" + electric;
+            BigDecimal before = drivenByVehicle.getOrDefault(vehicle, BigDecimal.ZERO);
             BigDecimal after = before.add(BigDecimal.valueOf(allowance.getDistanceKm()));
-            drivenByCar.put(car, after);
+            drivenByVehicle.put(vehicle, after);
             if (allowance.getInvoiceId() == null) {
-                allowance.setAmount(KilometreScale.amount(horsepower, after, electric).subtract(KilometreScale.amount(horsepower, before, electric)));
+                allowance.setAmount(KilometreScale.amount(type, horsepower, after, electric)
+                    .subtract(KilometreScale.amount(type, horsepower, before, electric)));
             }
         }
     }
@@ -315,10 +318,12 @@ public class ExpenseService {
      */
     private void drive(Expense expense, ExpenseDtos.Draft draft) {
         User car = freelances.findById(expense.getFreelanceId()).map(Freelance::getEmail).flatMap(users::findByEmail)
-            .filter(user -> user.getVehicleHorsepower() != null)
-            .orElseThrow(() -> new IllegalArgumentException("Set your car's fiscal horsepower in your profile to compute a mileage allowance"));
+            .filter(ExpenseService::hasVehicle)
+            .orElseThrow(() -> new IllegalArgumentException("Set your vehicle in your profile to compute a mileage allowance"));
+        VehicleType type = car.getVehicleType() == null ? VehicleType.CAR : car.getVehicleType();
         expense.setDistanceKm(draft.distanceKm());
-        expense.setVehicleHorsepower(Math.max(KilometreScale.MIN_HORSEPOWER, Math.min(KilometreScale.MAX_HORSEPOWER, car.getVehicleHorsepower())));
+        expense.setVehicleType(type);
+        expense.setVehicleHorsepower(KilometreScale.horsepower(type, car.getVehicleHorsepower()));
         expense.setVehicleElectric(Boolean.TRUE.equals(car.getVehicleElectric()));
         expense.setSpentOn(draft.spentOn());
         expense.setLabel(draft.label() == null || draft.label().isBlank() ? null : draft.label().strip());
@@ -329,6 +334,11 @@ public class ExpenseService {
         expense.setVat(BigDecimal.ZERO.setScale(2));
         expense.setVatRate(BigDecimal.ZERO.setScale(1));
         writeCommon(expense, draft);
+    }
+
+    /** Whether the profile gives the vehicle the scale needs: a moped, or a car or motorcycle with its horsepower. */
+    public static boolean hasVehicle(User user) {
+        return user.getVehicleType() == VehicleType.MOPED || user.getVehicleHorsepower() != null;
     }
 
     /** What every expense writes alike: its notes, its mission and whether it is rebilled. */
@@ -359,7 +369,8 @@ public class ExpenseService {
     static ExpenseDtos.Expense toDto(Expense expense, ExpenseDtos.Receipt receipt) {
         return new ExpenseDtos.Expense(expense.getId(), expense.getSpentOn(), expense.getLabel(), expense.getCategory(), expense.getAmount(),
             expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes(), receipt,
-            expense.isRebillable(), expense.getInvoiceId(), expense.getDistanceKm(), expense.getVehicleHorsepower(), expense.isVehicleElectric());
+            expense.isRebillable(), expense.getInvoiceId(), expense.getDistanceKm(), expense.getVehicleHorsepower(), expense.isVehicleElectric(),
+            expense.vehicleTypeOrCar());
     }
 
     private static ExpenseDtos.Receipt toDto(ExpenseReceiptRepository.Summary receipt) {

@@ -2,6 +2,7 @@ package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.constants.UserPreferenceDefaults;
 import dev.swirlit.indezy.model.enums.DigestSection;
+import dev.swirlit.indezy.model.enums.VehicleType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -255,11 +256,19 @@ public class User extends BaseEntity {
         return Boolean.TRUE.equals(autopilot);
     }
 
-    /** The fiscal horsepower of the car driven to missions (3 for 3 CV and less, 7 for 7 CV and more); null when not given. */
+    /** The vehicle driven to missions; null for a car, as before the two-wheelers. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", length = 20)
+    private VehicleType vehicleType;
+
+    /**
+     * The fiscal horsepower of the vehicle driven to missions: a car's (3 for 3 CV and less, 7 for 7 CV and more), a
+     * motorcycle's (2 for 1 or 2 CV, 5 for 3 to 5, 6 for more); null when not given, as for a moped.
+     */
     @Column(name = "vehicle_horsepower")
     private Integer vehicleHorsepower;
 
-    /** Whether that car is electric (the kilometre scale gives 20 % more). */
+    /** Whether that vehicle is electric (the kilometre scale gives 20 % more). */
     @Column(name = "vehicle_electric")
     private Boolean vehicleElectric;
 

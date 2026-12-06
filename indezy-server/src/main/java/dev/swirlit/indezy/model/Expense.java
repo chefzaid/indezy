@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.ExpenseCategory;
+import dev.swirlit.indezy.model.enums.VehicleType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -78,16 +79,26 @@ public class Expense extends BaseEntity {
     @Column(name = "distance_km")
     private Integer distanceKm;
 
-    /** The car the distance was driven with, from the profile when it was saved: its fiscal horsepower (3 to 7). */
+    /** The vehicle the distance was driven with, from the profile when it was saved; null for a car. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", length = 20)
+    private VehicleType vehicleType;
+
+    /** That vehicle's fiscal horsepower as the scale reads it (a car's 3 to 7, a motorcycle's band); null for a moped. */
     @Column(name = "vehicle_horsepower")
     private Integer vehicleHorsepower;
 
-    /** Whether that car is electric, the scale's amount then 20 % more. */
+    /** Whether that vehicle is electric, the scale's amount then 20 % more. */
     @Column(name = "vehicle_electric")
     private Boolean vehicleElectric;
 
     public boolean isVehicleElectric() {
         return Boolean.TRUE.equals(vehicleElectric);
+    }
+
+    /** The vehicle driven, a car when none was saved. */
+    public VehicleType vehicleTypeOrCar() {
+        return vehicleType == null ? VehicleType.CAR : vehicleType;
     }
 
     public boolean isRebillable() {

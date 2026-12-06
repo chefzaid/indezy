@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.enums.VehicleType;
 import dev.swirlit.indezy.util.WholeNumberDeserializer;
 import lombok.Data;
 import jakarta.validation.Valid;
@@ -41,8 +42,12 @@ public class UserPreferencesDto {
     private Boolean shareEsnRecords;
     /** Triage the new offers that fit overnight, from the AI allowance; off by default. */
     private Boolean autopilot;
-    /** The car driven to missions, for the kilometre scale: its fiscal horsepower (3 to 7) and whether it is electric. */
-    @Min(3)
+    /**
+     * The vehicle driven to missions, for the kilometre scale: a car (3 to 7 CV), a motorcycle (2 for 1 or 2 CV, 5 for 3
+     * to 5, 6 for more) or a moped (no horsepower), and whether it is electric.
+     */
+    private VehicleType vehicleType;
+    @Min(1)
     @Max(7)
     private Integer vehicleHorsepower;
     private Boolean vehicleElectric;

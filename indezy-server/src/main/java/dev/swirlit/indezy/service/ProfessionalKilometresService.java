@@ -12,6 +12,7 @@ import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.VehicleType;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.util.CsvText;
 import lombok.RequiredArgsConstructor;
@@ -100,8 +101,9 @@ public class ProfessionalKilometresService {
         // With the car's horsepower given, the amount the kilometre scale gives for the year's distance.
         BigDecimal driven = total;
         read.car().ifPresent(car -> {
-            BigDecimal amount = KilometreScale.amount(car.getVehicleHorsepower(), driven, Boolean.TRUE.equals(car.getVehicleElectric()));
-            String label = (french ? "Barème kilométrique " : "Kilometre scale ") + horsepower(car.getVehicleHorsepower(), french) +
+            VehicleType type = car.getVehicleType() == null ? VehicleType.CAR : car.getVehicleType();
+            BigDecimal amount = KilometreScale.amount(type, car.getVehicleHorsepower(), driven, Boolean.TRUE.equals(car.getVehicleElectric()));
+            String label = (french ? "Barème kilométrique " : "Kilometre scale ") + vehicle(type, car.getVehicleHorsepower(), french) +
                 (Boolean.TRUE.equals(car.getVehicleElectric()) ? (french ? ", électrique (+20 %)" : ", electric (+20%)") : "") + " (€)";
             csv.append(CsvText.row(SEPARATOR, label, "", "", "", "", number(amount, french))).append("\r\n");
         });
@@ -113,7 +115,21 @@ public class ProfessionalKilometresService {
             return Optional.empty();
         }
         return freelances.findById(freelanceId).map(Freelance::getEmail).flatMap(users::findByEmail)
-            .filter(user -> user.getVehicleHorsepower() != null);
+            .filter(ExpenseService::hasVehicle);
+    }
+
+    /** The vehicle as the scale names it: a car's horsepower, a motorcycle's band, a moped. */
+    private static String vehicle(VehicleType type, Integer horsepower, boolean french) {
+        return switch (type) {
+            case CAR -> horsepower(KilometreScale.horsepower(type, horsepower), french);
+            case MOTORCYCLE -> {
+                int band = KilometreScale.horsepower(type, horsepower);
+                String power = band == 2 ? (french ? "1 ou 2 CV" : "1 or 2 CV") :
+                    band == 5 ? (french ? "3 à 5 CV" : "3 to 5 CV") : (french ? "plus de 5 CV" : "more than 5 CV");
+                yield (french ? "moto " : "motorcycle ") + power;
+            }
+            case MOPED -> french ? "cyclomoteur" : "moped";
+        };
     }
 
     private static String horsepower(int horsepower, boolean french) {

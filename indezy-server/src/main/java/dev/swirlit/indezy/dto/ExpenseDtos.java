@@ -3,6 +3,7 @@ package dev.swirlit.indezy.dto;
 import dev.swirlit.indezy.model.enums.ExpenseCategory;
 import dev.swirlit.indezy.model.enums.ExpenseTreatment;
 import dev.swirlit.indezy.model.enums.LegalForm;
+import dev.swirlit.indezy.model.enums.VehicleType;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -62,7 +63,8 @@ public final class ExpenseDtos {
 
     public record Expense(Long id, LocalDate spentOn, String label, ExpenseCategory category, BigDecimal amount, BigDecimal vat,
                           BigDecimal vatRate, Long projectId, String projectRole, String notes, Receipt receipt,
-                          boolean rebillable, Long invoiceId, Integer distanceKm, Integer vehicleHorsepower, boolean vehicleElectric) {
+                          boolean rebillable, Long invoiceId, Integer distanceKm, Integer vehicleHorsepower, boolean vehicleElectric,
+                          VehicleType vehicleType) {
     }
 
     /**
