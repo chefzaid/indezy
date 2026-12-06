@@ -19,6 +19,7 @@ import dev.swirlit.indezy.pdf.YearlyReviewPdfRenderer;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -51,6 +52,7 @@ public class YearlyReviewService {
     private final FreelanceRepository freelances;
     private final YearlyReviewPdfRenderer pdfRenderer;
     private final Clock clock;
+    private final Transactions transactions;
 
     public YearlyReviewDto review(Long freelanceId, int year) {
         List<Project> all = projects.findByFreelanceId(freelanceId);
@@ -74,9 +76,11 @@ public class YearlyReviewService {
                     LocalDate.of(year, 12, 31))));
     }
 
-    /** The review as a PDF in {@code language}, named after its year. */
+    /** The review as a PDF in {@code language}, named after its year: read in a short transaction, drawn after it with no connection held. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderPdf(Long freelanceId, int year, DocumentLanguage language) {
-        byte[] content = pdfRenderer.render(review(freelanceId, year), language, LocalDate.now(clock.withZone(PARIS)));
+        YearlyReviewDto review = transactions.read(() -> review(freelanceId, year));
+        byte[] content = pdfRenderer.render(review, language, LocalDate.now(clock.withZone(PARIS)));
         return new ActivityReportService.PdfFile((language == DocumentLanguage.EN ? "indezy-year-in-review-" : "indezy-bilan-") + year + ".pdf", content);
     }
 
