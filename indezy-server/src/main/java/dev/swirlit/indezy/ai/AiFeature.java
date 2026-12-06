@@ -21,5 +21,7 @@ public enum AiFeature {
     /** An interview prepared for an opportunity. */
     INTERVIEW,
     /** The workspace's opportunities and notes searched by meaning. */
-    SEARCH
+    SEARCH,
+    /** An expense's receipt read to prefill it. */
+    RECEIPT
 }

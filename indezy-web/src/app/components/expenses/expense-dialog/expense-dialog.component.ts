@@ -16,7 +16,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
-  EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, MAX_DISTANCE_KM, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
+  EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseReceiptReading, MAX_DISTANCE_KM, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
   VAT_RATES, mileageAmount, needsReceipt, vatOf
 } from '../../../models';
 import { ExpenseService } from '../../../services/expense/expense.service';
@@ -92,6 +92,10 @@ export class ExpenseDialogComponent implements OnInit {
   isUploading = false;
   /** Why the file picked was not added, as a translation key. */
   receiptError: string | null = null;
+  /** The receipt just added to a new expense is being read. */
+  isReading = false;
+  /** Fields were filled from the receipt read: to check before saving. */
+  receiptRead = false;
   /** Saving was tried: a receipt still missing is said. */
   triedSaving = false;
 
@@ -204,12 +208,68 @@ export class ExpenseDialogComponent implements OnInit {
         this.receipt = receipt;
         this.isUploading = false;
         this.form.markAsDirty();
+        this.readReceipt(receipt);
       },
       error: (error: HttpErrorResponse) => {
         this.isUploading = false;
         this.receiptError = error.status === 409 ? 'expenses.receiptTooMany' : 'expenses.receiptRefused';
       }
     });
+  }
+
+  /**
+   * A new expense's receipt read by the AI, filling what is still empty or untouched: the day, the category, the amount,
+   * the VAT rate (or the VAT read, when it shows several rates) and the merchant as its notes. Without AI, or when nothing
+   * could be read, the expense is typed as before.
+   */
+  private readReceipt(receipt: ExpenseReceipt): void {
+    if (this.data.expense || this.data.draft) {
+      return;
+    }
+    this.isReading = true;
+    this.expenses.readReceipt(receipt.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: reading => {
+        this.isReading = false;
+        if (this.receipt?.id === receipt.id) {
+          this.receiptRead = !!reading && this.prefill(reading);
+        }
+      },
+      error: () => this.isReading = false
+    });
+  }
+
+  private prefill(reading: ExpenseReceiptReading): boolean {
+    const { spentOn, category, amount, vatRate, vat, notes } = this.form.controls;
+    let filled = false;
+    if (typeof reading.spentOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reading.spentOn) && !spentOn.dirty) {
+      spentOn.setValue(reading.spentOn);
+      filled = true;
+    }
+    if (typeof reading.category === 'string' && category.value === null) {
+      category.setValue(reading.category);
+      filled = true;
+    }
+    if (this.driven) {
+      return filled;
+    }
+    if (typeof reading.amount === 'number' && reading.amount > 0 && amount.value === null) {
+      amount.setValue(reading.amount);
+      filled = true;
+    }
+    const rate = typeof reading.vatRate === 'number' && (VAT_RATES as readonly number[]).includes(reading.vatRate) ? reading.vatRate : null;
+    if (!vatRate.dirty && rate !== null) {
+      vatRate.setValue(rate);
+      filled = true;
+    } else if (!vatRate.dirty && typeof reading.vat === 'number' && typeof reading.vatRate !== 'number') {
+      vatRate.setValue('other');
+      vat.setValue(reading.vat);
+      filled = true;
+    }
+    if (typeof reading.merchant === 'string' && reading.merchant.trim() && !notes.value?.trim()) {
+      notes.setValue(reading.merchant.slice(0, 500));
+      filled = true;
+    }
+    return filled;
   }
 
   viewReceipt(): void {

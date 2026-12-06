@@ -4,9 +4,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
-import { Expense, ExpenseReceipt, ProjectDto, ExpenseDraft } from '../../../models';
+import { Expense, ExpenseReceipt, ExpenseReceiptReading, ProjectDto, ExpenseDraft } from '../../../models';
 import { ExpenseService } from '../../../services/expense/expense.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AttachmentPreviewDialogComponent } from '../../projects/project-attachments/attachment-preview-dialog.component';
@@ -21,8 +21,11 @@ describe('ExpenseDialogComponent', () => {
   const ticket: ExpenseReceipt = { id: 4, fileName: 'ticket.pdf', contentType: 'application/pdf', sizeBytes: 900 };
 
   function create(data: Partial<ExpenseDialogData> = {}): ExpenseDialogComponent {
+    TestBed.resetTestingModule();
     close = jasmine.createSpy('close');
-    expenses = jasmine.createSpyObj('ExpenseService', ['uploadReceipt', 'receiptContent']);
+    expenses = jasmine.createSpyObj('ExpenseService', ['uploadReceipt', 'receiptContent', 'readReceipt']);
+    // Without AI the receipt is not read.
+    expenses.readReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     TestBed.configureTestingModule({
       imports: [ExpenseDialogComponent, TranslateModule.forRoot()],
@@ -68,6 +71,69 @@ describe('ExpenseDialogComponent', () => {
     // The VAT follows from the normal rate.
     expect(close).toHaveBeenCalledWith({ spentOn: '2026-03-12', label: null, category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20,
       projectId: 8, notes: null, receiptId: 4, rebillable: false, distanceKm: null });
+  });
+
+  const reading: ExpenseReceiptReading = { spentOn: '2026-11-03', amount: 84, vat: 7.64, vatRate: 10, merchant: 'SNCF Connect', category: 'TRAIN' };
+
+  it('fills a new expense from its receipt as soon as it is added, to check before saving', () => {
+    const component = create();
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    const read = new Subject<ExpenseReceiptReading>();
+    expenses.readReceipt.and.returnValue(read);
+    pick(component, new File(['%PDF'], 'ticket.pdf'));
+    expect(expenses.readReceipt).toHaveBeenCalledWith(4);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[data-expense-receipt-reading]')).not.toBeNull();
+    read.next(reading);
+    fixture.detectChanges();
+    expect(component.isReading).toBeFalse();
+    expect(element.querySelector('[data-expense-receipt-reading]')).toBeNull();
+    expect(element.querySelector('[data-expense-receipt-read]')).not.toBeNull();
+    expect(component.form.getRawValue()).toEqual(jasmine.objectContaining({ spentOn: '2026-11-03', category: 'TRAIN', amount: 84, vatRate: 10,
+      vat: 7.64, notes: 'SNCF Connect' }));
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ spentOn: '2026-11-03', category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
+      notes: 'SNCF Connect', receiptId: 4 }));
+  });
+
+  it('keeps what was typed before the receipt was read, and takes the VAT read when it shows several rates', () => {
+    const component = create();
+    component.form.controls.spentOn.setValue('2026-11-04');
+    component.form.controls.spentOn.markAsDirty();
+    component.form.patchValue({ amount: 90, notes: 'Lyon' });
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    expenses.readReceipt.and.returnValue(of({ ...reading, vatRate: null, vat: 12.5, category: 'MEALS' }));
+    pick(component, new File(['%PDF'], 'ticket.pdf'));
+    expect(component.form.getRawValue()).toEqual(jasmine.objectContaining({ spentOn: '2026-11-04', category: 'MEALS', amount: 90, vatRate: 'other',
+      vat: 12.5, notes: 'Lyon' }));
+    expect(component.receiptRead).toBeTrue();
+
+    // A rate picked stays; nothing read, nothing said.
+    const other = create();
+    other.form.controls.vatRate.setValue(20);
+    other.form.controls.vatRate.markAsDirty();
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    expenses.readReceipt.and.returnValue(of({ ...reading, spentOn: null, amount: null, merchant: null, category: null }));
+    pick(other, new File(['%PDF'], 'ticket.pdf'));
+    expect(other.form.controls.vatRate.value).toBe(20);
+    expect(other.receiptRead).toBeFalse();
+  });
+
+  it('types the expense as before when its receipt cannot be read, and reads not the receipt of an expense saved', () => {
+    const component = create();
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    pick(component, new File(['%PDF'], 'ticket.pdf'));
+    expect(expenses.readReceipt).toHaveBeenCalled();
+    expect(component.isReading).toBeFalse();
+    expect(component.receiptRead).toBeFalse();
+    expect(component.form.controls.amount.value).toBeNull();
+
+    create({ draft: { spentOn: '2026-02-01', label: null, category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10, projectId: null, notes: null,
+      receiptId: null, rebillable: false } });
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    pick(fixture.componentInstance, new File(['%PDF'], 'ticket.pdf'));
+    expect(expenses.readReceipt).not.toHaveBeenCalled();
   });
 
   it('rebills an expense to the client of its mission only', () => {

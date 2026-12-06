@@ -45,6 +45,17 @@ export interface ExpenseReceipt {
   sizeBytes: number;
 }
 
+/** What the AI read on a receipt just added, to prefill a new expense: null where it read nothing it could keep. */
+export interface ExpenseReceiptReading {
+  spentOn: string | null;
+  amount: number | null;
+  vat: number | null;
+  /** One of the French rates when the receipt shows a single one. */
+  vatRate: number | null;
+  merchant: string | null;
+  category: ExpenseCategory | null;
+}
+
 /** The receipt files the server takes, as the file picker offers them. */
 export const RECEIPT_TYPES = 'application/pdf,image/png,image/jpeg,image/webp';
 

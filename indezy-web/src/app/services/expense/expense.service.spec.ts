@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { environment } from '../../../environments/environment';
 import { ExpenseDraft } from '../../models';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ExpenseService } from './expense.service';
 
 describe('ExpenseService', () => {
@@ -46,5 +47,10 @@ describe('ExpenseService', () => {
     const content = http.expectOne({ method: 'GET', url: `${url}/receipts/3/content` });
     expect(content.request.responseType).toBe('blob');
     content.flush(new Blob(['%PDF']));
+    // Read by the AI, a refusal said by the dialog rather than as a notice.
+    service.readReceipt(3).subscribe();
+    const reading = http.expectOne({ method: 'POST', url: `${url}/receipts/3/reading` });
+    expect(reading.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    reading.flush({});
   });
 });

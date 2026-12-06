@@ -48,6 +48,14 @@ public final class ExpenseDtos {
         @Min(1) @Max(MAX_DISTANCE_KM) Integer distanceKm) {
     }
 
+    /**
+     * What a receipt shows, read by the AI to prefill its expense: null where it shows nothing an expense could have. The
+     * VAT is computed from the rate when there is one, as an expense's is.
+     */
+    public record ReceiptReading(LocalDate spentOn, BigDecimal amount, BigDecimal vat, BigDecimal vatRate, String merchant,
+                                 ExpenseCategory category) {
+    }
+
     /** An expense's receipt or invoice, without its content. */
     public record Receipt(Long id, String fileName, String contentType, long sizeBytes) {
     }

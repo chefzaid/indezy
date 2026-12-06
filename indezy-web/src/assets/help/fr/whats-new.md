@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Les justificatifs lus pour vous
+
+Avec l'IA configurée, le justificatif (ticket ou facture) ajouté à une nouvelle note de frais est désormais **lu dès son ajout** : Indezy remplit la date, la catégorie, le montant, le taux de TVA et le commerçant, sans toucher à ce que vous avez déjà saisi, pour que vous les vérifiiez avant d'enregistrer. Voir [Devis et factures](/help/invoices-quotes).
+
 ### Les indemnités kilométriques au barème
 
 Une indemnité kilométrique se saisit désormais par sa **distance** : Indezy calcule son montant selon le barème kilométrique officiel pour votre voiture (indiquée dans **Profil → Préférences**), en comptant la distance de l'année parcourue avant elle. Voir [Devis et factures](/help/invoices-quotes).

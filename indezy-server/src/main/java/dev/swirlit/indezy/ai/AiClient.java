@@ -5,6 +5,11 @@ import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.errors.AnthropicServiceException;
+import com.anthropic.models.messages.Base64ImageSource;
+import com.anthropic.models.messages.Base64PdfSource;
+import com.anthropic.models.messages.ContentBlockParam;
+import com.anthropic.models.messages.DocumentBlockParam;
+import com.anthropic.models.messages.ImageBlockParam;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
@@ -12,12 +17,14 @@ import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.StructuredMessage;
 import com.anthropic.models.messages.StructuredOutputConfig;
 import com.anthropic.models.messages.TextBlock;
+import com.anthropic.models.messages.TextBlockParam;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ServiceUnavailableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -85,13 +92,45 @@ public class AiClient {
 
     public <T> Answer<T> structured(String apiKey, String model, String system, String text, Class<T> type, long maxTokens,
                                     OutputConfig.Effort effort) {
+        return structured(apiKey, model, system, List.of(text(text)), type, maxTokens, effort);
+    }
+
+    /** A file the AI reads: a PDF, or a PNG, JPEG, GIF or WebP image, by its content type. */
+    public record File(String contentType, byte[] content) {
+        public File {
+            content = content.clone();
+        }
+
+        @Override
+        public byte[] content() {
+            return content.clone();
+        }
+    }
+
+    /** A structured answer about a file alone, the system prompt saying what to do with it. */
+    public <T> Answer<T> structuredAbout(String apiKey, String model, String system, File file, Class<T> type, long maxTokens,
+                                    OutputConfig.Effort effort) {
+        String data = Base64.getEncoder().encodeToString(file.content());
+        ContentBlockParam block = "application/pdf".equals(file.contentType()) ?
+            ContentBlockParam.ofDocument(DocumentBlockParam.builder().source(Base64PdfSource.builder().data(data).build()).build()) :
+            ContentBlockParam.ofImage(ImageBlockParam.builder().source(Base64ImageSource.builder().data(data)
+                .mediaType(Base64ImageSource.MediaType.of(file.contentType())).build()).build());
+        return structured(apiKey, model, system, List.of(block), type, maxTokens, effort);
+    }
+
+    private static ContentBlockParam text(String text) {
+        return ContentBlockParam.ofText(TextBlockParam.builder().text(text).build());
+    }
+
+    private <T> Answer<T> structured(String apiKey, String model, String system, List<ContentBlockParam> content, Class<T> type,
+                                     long maxTokens, OutputConfig.Effort effort) {
         AnthropicClient client = client(apiKey);
         try {
             StructuredMessage<T> message = client.messages().create(MessageCreateParams.builder()
                 .model(model)
                 .maxTokens(maxTokens)
                 .system(system)
-                .addUserMessage(text)
+                .addUserMessageOfContentBlockParams(content)
                 .outputConfig(StructuredOutputConfig.<T>builder().effort(effort).format(type).build())
                 // A refusal by the safety classifiers is retried on the model they choose.
                 .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")

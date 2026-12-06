@@ -1055,7 +1055,7 @@ never saved or sent on its own:
 - **Profile → Preferences → AI** (`GET /api/ai/status`, `PUT`/`DELETE /api/ai/key`): whether AI can be used and this
   month's allowance on Indezy's key (10 US dollars a month on the free tier, all accounts together within 100), or the member's own Anthropic key, stored encrypted, with
   Opus, Sonnet or Haiku 5.5 for every task or **Automatic**, which no limit applies to. Automatic, as on Indezy's key,
-  puts each task on the cheapest model that does it well: Haiku 5.5 reads postings and triages offers, Sonnet 5.5 writes
+  puts each task on the cheapest model that does it well: Haiku 5.5 reads postings and receipts and triages offers, Sonnet 5.5 writes
   messages, tailors dossiers and suggests rates, Opus 5.5 weighs opportunities, holds conversations and prepares negotiations and
   interviews; the card lists them. With their own key the member picks any task's model in that list
   (`PUT /api/ai/key/models`, `chosen` in the status), the others keeping the key's model or their own; going back to
@@ -1958,7 +1958,15 @@ mileage allowance (a PDF, PNG, JPEG or WebP file of 10 MB at most, its type read
 `POST /api/expenses/receipts`, then named by the expense saved, `receiptId`, and shown in the page from the dialog or the
 expense's menu; a receipt replaced or an expense deleted takes its file along, one no expense took for a day goes at
 night, and a workspace holds 20 waiting at most; an expense written before receipts were asked reads **no receipt**
-until one is added), the date, a category picked by group, none beforehand
+until one is added). With AI set up, a new expense's receipt is read as soon as it is added
+(`POST /api/expenses/receipts/{id}/reading`, the **Reading a receipt** task, Haiku unless another model is chosen): the
+photo or PDF goes to the model, a photo over 3.7 MB scaled down to 1,568 px as a JPEG first, and what it reads fills what
+is still empty or untouched, the date, the category, the amount, the VAT rate (or, for a receipt mixing rates, **Several
+rates or other** with the VAT read) and the merchant as the notes, under **Filled from the receipt: check before
+saving.**; only what an expense may hold is kept (a day of the last five years and not after today, an amount of
+999,999.99 at most, one of the French rates with its VAT computed as the server does, never a mileage allowance).
+Without AI, or when nothing is read, the expense is typed as before, without a message; an expense being changed, or
+written again after a save that failed, is not read. Then the date, a category picked by group, none beforehand
 (transport: train, plane, taxi or ride-hailing, public transport, car rental, fuel, tolls, parking, other travel;
 accommodation, meals alone and with clients, mileage allowances; workplace: telework, coworking, IT hardware, software
 and subscriptions, office supplies, phone and internet; services: training, books and documentation, insurance, bank

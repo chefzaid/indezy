@@ -31,6 +31,8 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const billet = { id: 9, fileName: 'billet.pdf', contentType: 'application/pdf', sizeBytes: 8 };
     await page.route('**/api/expenses/receipts', route => route.fulfill({ status: 201, json: billet }));
     await page.route('**/api/expenses/receipts/9/content', route => route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' }));
+    // Without AI, the receipt is not read.
+    await page.route('**/api/expenses/receipts/9/reading', route => route.fulfill({ status: 409, json: { message: 'AI is not set up' } }));
     await page.route(/\/api\/expenses(\?year=\d+)?$/, route => {
       if (route.request().method() === 'GET') {
         return route.fulfill({ json: expenses });
@@ -194,4 +196,46 @@ test('says to set the car in the profile before a mileage allowance, and opens i
   await dialog.locator('[data-expense-no-car] a').click();
   await expect(page).toHaveURL(/\/profile\?tab=preferences$/);
   await expect(page.locator('[data-profile-vehicle-horsepower]')).toBeVisible();
+});
+
+test('fills a new expense from its receipt as soon as it is added, to check before saving', async ({ page }) => {
+  await mockWorkspaceSession(page, 'fr');
+  await mockWorkspaceData(page, 'fr');
+  const ticket = { id: 9, fileName: 'ticket.jpg', contentType: 'image/jpeg', sizeBytes: 8 };
+  await page.route('**/api/expenses/receipts', route => route.fulfill({ status: 201, json: ticket }));
+  let answer: () => void = () => undefined;
+  const answered = new Promise<void>(resolve => answer = resolve);
+  await page.route('**/api/expenses/receipts/9/reading', async route => {
+    await answered;
+    await route.fulfill({ json: { spentOn: day(1), amount: 84, vat: 7.64, vatRate: 10, merchant: 'SNCF Connect', category: 'TRAIN' } });
+  });
+  const created: unknown[] = [];
+  await page.route(/\/api\/expenses(\?year=\d+)?$/, route => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: [] });
+    }
+    created.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { id: 2, ...route.request().postDataJSON(), projectRole: null, receipt: ticket, invoiceId: null,
+      vehicleHorsepower: null, vehicleElectric: false } });
+  });
+  await page.goto('/expenses');
+  await page.locator('[data-new-expense]').click();
+  const dialog = page.getByRole('dialog');
+  await settleDialog(page);
+  await dialog.locator('[data-expense-receipt-input]').setInputFiles({ name: 'ticket.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeg') });
+  await expect(dialog.locator('[data-expense-receipt-reading-note]')).toHaveText('Lecture du justificatif…');
+  answer();
+  await expect(dialog.locator('[data-expense-receipt-read]')).toContainText('Rempli depuis le justificatif : vérifiez avant d\'enregistrer.');
+  await expect(dialog.locator('input[type="date"]')).toHaveValue(day(1));
+  await expect(dialog.locator('[data-expense-category]')).toContainText('Train');
+  await expect(dialog.locator('[data-expense-amount]')).toHaveValue('84');
+  await expect(dialog.locator('[data-expense-vat-rate]')).toContainText('10 %');
+  await expect(dialog.locator('[data-expense-vat]')).toHaveValue('7.64');
+  await expect(dialog.locator('[data-expense-notes]')).toHaveValue('SNCF Connect');
+  await settleDialog(page);
+  const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
+  expect(audit.violations.map(violation => violation.id)).toEqual([]);
+  await dialog.locator('[data-save-expense]').click();
+  await expect.poll(() => created).toEqual([expect.objectContaining({ spentOn: day(1), category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
+    notes: 'SNCF Connect', receiptId: 9 })]);
 });

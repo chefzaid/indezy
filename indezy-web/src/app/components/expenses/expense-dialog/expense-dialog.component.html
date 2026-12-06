@@ -16,6 +16,8 @@
       </div>
       @if (isUploading) {
         <mat-spinner diameter="20" [attr.aria-label]="'expenses.receiptUploading' | translate"></mat-spinner>
+      } @else if (isReading) {
+        <mat-spinner diameter="20" [attr.aria-label]="'expenses.receiptReading' | translate" data-expense-receipt-reading></mat-spinner>
       }
       <button mat-stroked-button type="button" (click)="receiptInput.click()" [disabled]="isUploading" data-expense-receipt>
         <mat-icon>upload_file</mat-icon>{{ (receipt ? 'expenses.replaceReceipt' : 'expenses.addReceipt') | translate }}
@@ -25,6 +27,12 @@
       <p class="error" role="alert" data-expense-receipt-error>{{ receiptError | translate }}</p>
     } @else if (triedSaving && receiptMissing) {
       <p class="error" role="alert" data-expense-receipt-missing>{{ 'expenses.receiptRequired' | translate }}</p>
+    } @else if (isReading) {
+      <p class="receipt-read" role="status" data-expense-receipt-reading-note>{{ 'expenses.receiptReading' | translate }}</p>
+    } @else if (receiptRead) {
+      <p class="receipt-read" role="status" data-expense-receipt-read>
+        <mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ 'expenses.receiptRead' | translate }}
+      </p>
     }
     <div class="row">
       <mat-form-field appearance="outline" class="grow">

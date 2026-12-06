@@ -57,7 +57,7 @@ public class ExpenseService {
     private static final int MONTHS = 12;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     /** The French VAT rates, in percent: normal, intermediate, reduced, special and none. */
-    static final List<BigDecimal> VAT_RATES = Stream.of("20", "10", "5.5", "2.1", "0").map(BigDecimal::new).toList();
+    public static final List<BigDecimal> VAT_RATES = Stream.of("20", "10", "5.5", "2.1", "0").map(BigDecimal::new).toList();
 
     /** The receipts a workspace may hold before saving their expenses. */
     static final int MAX_UNATTACHED_RECEIPTS = 20;
@@ -352,7 +352,7 @@ public class ExpenseService {
     }
 
     /** The VAT an amount including tax holds at a rate: amount × rate / (100 + rate), to the cent. */
-    static BigDecimal vatOf(BigDecimal amount, BigDecimal rate) {
+    public static BigDecimal vatOf(BigDecimal amount, BigDecimal rate) {
         return amount.multiply(rate).divide(HUNDRED.add(rate), 2, RoundingMode.HALF_UP);
     }
 

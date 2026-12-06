@@ -87,6 +87,10 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
                 }
                 answer = message("{\"messages\":[" + messages + "{\"contactId\":999999,\"body\":\"Inventé\"},{\"contactId\":null,\"body\":\" \"}]}",
                     "end_turn");
+            } else if (body.contains("You read a receipt or an invoice")) {
+                // The VAT read beside a rate is computed again from it; the merchant trimmed.
+                answer = message("{\"spentOn\":\"2026-11-03\",\"amount\":84,\"vat\":99,\"vatRate\":10,\"merchant\":\" SNCF Connect \"," +
+                    "\"category\":\"TRAIN\"}", "end_turn");
             } else if (body.contains("PLEASE-REFUSE")) {
                 answer = message("", "refusal");
             } else if (body.contains("You prepare a French freelance IT consultant's application")) {
@@ -346,6 +350,27 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.DELETE, "/ai/key", null, Map.class).getBody()).containsEntry("ownKey", false)
             .containsEntry("available", false);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ai_usage WHERE own_key = true", Integer.class)).isPositive();
+    }
+
+    /** An expense's receipt read as soon as it is uploaded: a photo as an image, a PDF as a document, another workspace's not. */
+    @Test
+    void readsAnExpensesReceiptToPrefillIt() throws IOException {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(40, 60, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", png);
+        long photo = ((Number) uploadReceipt(alice, "billet.png", png.toByteArray(), Map.class).getBody().get("id")).longValue();
+        Map<String, Object> reading = call(alice, HttpMethod.POST, "/expenses/receipts/" + photo + "/reading", null, Map.class).getBody();
+        assertThat(reading).containsEntry("spentOn", "2026-11-03").containsEntry("amount", 84.0).containsEntry("vat", 7.64)
+            .containsEntry("vatRate", 10).containsEntry("merchant", "SNCF Connect").containsEntry("category", "TRAIN");
+        assertThat(BODIES.getLast()).contains("\"type\":\"image\"").contains("\"media_type\":\"image/png\"")
+            .contains("\"model\":\"claude-opus-5-5\"");
+        call(alice, HttpMethod.POST, "/expenses/receipts/" + receipt(alice) + "/reading", null, Map.class);
+        assertThat(BODIES.getLast()).contains("\"type\":\"document\"").contains("\"media_type\":\"application/pdf\"");
+        // Another workspace's receipt is not read.
+        int asked = BODIES.size();
+        assertThat(call(bob, HttpMethod.POST, "/expenses/receipts/" + photo + "/reading", null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(BODIES).hasSize(asked);
     }
 
     @Test

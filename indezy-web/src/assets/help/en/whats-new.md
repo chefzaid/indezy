@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Receipts read for you
+
+With AI set up, the receipt or invoice you add to a new expense report is now **read as soon as it is added**: Indezy fills the date, the category, the amount, the VAT rate and the merchant, leaving alone what you already typed, for you to check before saving. See [Quotes and invoices](/help/invoices-quotes).
+
 ### Mileage allowances from the kilometre scale
 
 A mileage allowance is now written by its **distance**: Indezy computes its amount from the official kilometre scale for your car (set in **Profile → Preferences**), counting the year's distance driven before it. See [Quotes and invoices](/help/invoices-quotes).

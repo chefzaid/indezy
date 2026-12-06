@@ -5496,6 +5496,8 @@
     "replaceReceipt": "Remplacer",
     "receiptAdded": "Justificatif ajouté",
     "receiptUploading": "Ajout du justificatif",
+    "receiptReading": "Lecture du justificatif…",
+    "receiptRead": "Rempli depuis le justificatif : vérifiez avant d'enregistrer.",
     "receiptRequired": "Ajoutez le ticket ou la facture de ce frais.",
     "receiptRefused": "Ce fichier n'a pas pu être ajouté : un justificatif est un PDF ou une image (PNG, JPEG, WebP) de 10 Mo au plus.",
     "receiptTooMany": "Enregistrez d'abord les frais des justificatifs déjà ajoutés.",
@@ -5707,7 +5709,8 @@
         "RATE": "Suggestion d'un TJM",
         "NEGOTIATION": "Préparation d'une négociation",
         "INTERVIEW": "Préparation d'un entretien",
-        "SEARCH": "Recherche par le sens"
+        "SEARCH": "Recherche par le sens",
+        "RECEIPT": "Lecture d'un justificatif"
       },
       "keepModel": "Par défaut ({{model}})",
       "taskModelSaved": "Modèle enregistré pour cette tâche."

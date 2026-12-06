@@ -32,9 +32,10 @@ public record AiProperties(
     public static final String HAIKU = "claude-haiku-5-5";
 
     /** The model each task uses unless configured otherwise: the cheapest that does it well. */
-    public static final Map<AiFeature, String> BY_TASK = Map.of(AiFeature.POSTING, HAIKU, AiFeature.TRIAGE, HAIKU,
-        AiFeature.MESSAGE, SONNET, AiFeature.DOSSIER, SONNET, AiFeature.RATE, SONNET, AiFeature.FIT, OPUS, AiFeature.CHAT, OPUS,
-        AiFeature.NEGOTIATION, OPUS, AiFeature.INTERVIEW, OPUS, AiFeature.SEARCH, SONNET);
+    public static final Map<AiFeature, String> BY_TASK = Map.ofEntries(Map.entry(AiFeature.POSTING, HAIKU), Map.entry(AiFeature.TRIAGE, HAIKU),
+        Map.entry(AiFeature.MESSAGE, SONNET), Map.entry(AiFeature.DOSSIER, SONNET), Map.entry(AiFeature.RATE, SONNET),
+        Map.entry(AiFeature.FIT, OPUS), Map.entry(AiFeature.CHAT, OPUS), Map.entry(AiFeature.NEGOTIATION, OPUS),
+        Map.entry(AiFeature.INTERVIEW, OPUS), Map.entry(AiFeature.SEARCH, SONNET), Map.entry(AiFeature.RECEIPT, HAIKU));
 
     @ConstructorBinding
     public AiProperties {

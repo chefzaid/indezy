@@ -3,7 +3,7 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { Expense, ExpenseDraft, ExpenseReceipt, ExpenseSummary } from '../../models';
+import { Expense, ExpenseDraft, ExpenseReceipt, ExpenseReceiptReading, ExpenseSummary } from '../../models';
 
 /** The workspace's business expenses and what they change in its net income. */
 @Injectable({
@@ -34,6 +34,12 @@ export class ExpenseService {
     const form = new FormData();
     form.append('file', file, file.name);
     return this.http.post<ExpenseReceipt>(`${this.API_URL}/receipts`, form,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  /** What the AI reads on a receipt just added; without AI, or when it cannot read it, the expense is simply typed. */
+  readReceipt(id: number): Observable<ExpenseReceiptReading> {
+    return this.http.post<ExpenseReceiptReading>(`${this.API_URL}/receipts/${id}/reading`, null,
       { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 

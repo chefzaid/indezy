@@ -70,6 +70,22 @@ form {
   }
 }
 
+// What was read on the receipt, to check before saving.
+.receipt-read {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 12px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
 .rebillable {
   margin: -8px 0 12px;
 

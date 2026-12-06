@@ -1,9 +1,11 @@
 package dev.swirlit.indezy.controller;
 
+import dev.swirlit.indezy.ai.ReceiptReadingAiService;
 import dev.swirlit.indezy.dto.ExpenseDtos;
 import dev.swirlit.indezy.model.ExpenseReceipt;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.ExpenseService;
+import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -37,6 +39,7 @@ public class ExpenseController {
 
     private final ExpenseService expenses;
     private final AccessGuard accessGuard;
+    private final ReceiptReadingAiService receiptReading;
 
     @Operation(summary = "The workspace's expenses of a year, or all of them, the latest first")
     @GetMapping
@@ -68,6 +71,13 @@ public class ExpenseController {
     @ResponseStatus(HttpStatus.CREATED)
     public ExpenseDtos.Receipt uploadReceipt(@RequestParam("file") MultipartFile file) throws IOException {
         return expenses.uploadReceipt(workspace(), file);
+    }
+
+    /** Read by the AI to prefill its expense, for the member to check; refused (409) when the member's AI is not available. */
+    @Operation(summary = "What a receipt shows, read by the AI: the day, amount, VAT, rate, merchant and a likely category")
+    @PostMapping("/receipts/{receiptId}/reading")
+    public ExpenseDtos.ReceiptReading readReceipt(@PathVariable Long receiptId) {
+        return receiptReading.read(SecurityUtils.getCurrentUserId(), workspace(), receiptId);
     }
 
     /** A receipt's content, shown in the page; its type is the one read from its content, and it may run nothing. */
