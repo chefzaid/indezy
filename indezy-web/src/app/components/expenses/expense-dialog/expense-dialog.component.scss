@@ -70,6 +70,21 @@ form {
   }
 }
 
+// The distances a mission offers a mileage allowance: one round trip, or the month's days on site.
+.mission-distance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+
+  span {
+    flex-basis: 100%;
+  }
+}
+
 // What was read on the receipt, to check before saving.
 .receipt-read {
   display: flex;

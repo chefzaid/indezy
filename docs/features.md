@@ -1994,7 +1994,11 @@ counting, and each vehicle's distance counts apart (a motorcycle's or a moped's 
 2,000 km after 2,000 on a 3 to 5 CV motorcycle). Without a vehicle in the profile (a car or a motorcycle without its
 horsepower, a moped needing none) the dialog says to set it, linking
 Profile → Preferences (`/profile?tab=preferences`), and the server refuses one (400); the dialog shows the allowance the
-distance comes to after the year's distance before it, and the list the distance. An allowance typed before keeps its
+distance comes to after the year's distance before it, and the list the distance. With a mission picked, the dialog
+offers its distance (`GET /api/commute/project/{id}`, the road distance by car, or the straight line when no road was
+looked up, said as such): **One round trip** (twice the one-way distance, to the kilometre) and, when the mission's
+activity report of the allowance's month counts days on site, that month's days times the round trip (**November: 12
+days on site, 552 km**); a click fills the distance. An allowance typed before keeps its
 amount until it is changed, written then by its distance. The month and the category organize them: the label they were once written with
 is optional (`label`, kept on the expenses that have one and shown first). The page moves from month to month (never
 past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved

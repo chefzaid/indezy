@@ -113,6 +113,19 @@
         }
       </mat-select>
     </mat-form-field>
+    @if (driven && missionTrip; as trip) {
+      <div class="mission-distance" data-expense-mission-distance>
+        <span>{{ (trip.estimated ? 'expenses.missionDistanceEstimated' : 'expenses.missionDistance') | translate }}</span>
+        <button mat-stroked-button type="button" (click)="useDistance(trip.roundTripKm)" data-expense-distance-trip>
+          {{ 'expenses.missionRoundTrip' | translate: { km: (trip.roundTripKm | number) } }}
+        </button>
+        @if (missionMonthDays > 0) {
+          <button mat-stroked-button type="button" (click)="useDistance(trip.roundTripKm * missionMonthDays)" data-expense-distance-month>
+            {{ 'expenses.missionMonthTrips' | translate: { month: missionMonth, days: missionMonthDays, km: (trip.roundTripKm * missionMonthDays | number) } }}
+          </button>
+        }
+      </div>
+    }
     @if (form.controls.projectId.value) {
       <div class="rebillable">
         <mat-checkbox formControlName="rebillable" data-expense-rebillable>{{ 'expenses.rebillable' | translate }}</mat-checkbox>

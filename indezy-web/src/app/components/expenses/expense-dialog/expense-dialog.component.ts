@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { merge } from 'rxjs';
+import { catchError, forkJoin, merge, of } from 'rxjs';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -19,6 +19,8 @@ import {
   EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseReceiptReading, MAX_DISTANCE_KM, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
   VAT_RATES, mileageAmount, needsReceipt, scaleFirstBand, scaleHorsepower, vatOf
 } from '../../../models';
+import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
+import { CommuteService } from '../../../services/commute/commute.service';
 import { ExpenseService } from '../../../services/expense/expense.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AttachmentPreviewDialogComponent } from '../../projects/project-attachments/attachment-preview-dialog.component';
@@ -82,6 +84,8 @@ export class ExpenseDialogComponent implements OnInit {
   private readonly expenses = inject(ExpenseService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
+  private readonly commutes = inject(CommuteService);
+  private readonly activityReports = inject(ActivityReportService);
   readonly categoryGroups = EXPENSE_CATEGORY_GROUPS;
   readonly vatRates = VAT_RATES;
   readonly receiptTypes = RECEIPT_TYPES;
@@ -96,6 +100,11 @@ export class ExpenseDialogComponent implements OnInit {
   isReading = false;
   /** Fields were filled from the receipt read: to check before saving. */
   receiptRead = false;
+  /**
+   * The mission picked for a mileage allowance: its round trip by car in kilometres (estimated without a road looked up),
+   * and its days on site per month of its activity reports, to offer as the distance. Null until read, or without a trip.
+   */
+  missionTrip: { projectId: number; roundTripKm: number; estimated: boolean; onsiteDays: Record<string, number> } | null = null;
   /** Saving was tried: a receipt still missing is said. */
   triedSaving = false;
 
@@ -129,6 +138,10 @@ export class ExpenseDialogComponent implements OnInit {
     // A mileage allowance is written by its distance, its amount from the scale; any other expense by its amount.
     this.applyCategory();
     this.form.controls.category.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.applyCategory());
+    // A mileage allowance of a mission offers the mission's round trip as its distance.
+    merge(this.form.controls.category.valueChanges, this.form.controls.projectId.valueChanges)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.readMissionTrip());
+    this.readMissionTrip();
     // With a rate, the VAT follows the amount; typed, it starts from the last one computed.
     merge(this.form.controls.amount.valueChanges, this.form.controls.vatRate.valueChanges)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -156,6 +169,52 @@ export class ExpenseDialogComponent implements OnInit {
       distanceKm.setValidators([Validators.min(1), Validators.max(MAX_DISTANCE_KM)]);
     }
     distanceKm.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /** Reads the round trip and days on site of the mission picked for a mileage allowance, once per mission. */
+  private readMissionTrip(): void {
+    const projectId = this.form.controls.projectId.value;
+    if (!this.driven || !projectId || this.missionTrip?.projectId === projectId) {
+      if (!projectId) {
+        this.missionTrip = null;
+      }
+      return;
+    }
+    this.missionTrip = null;
+    forkJoin({
+      commute: this.commutes.getProjectCommute(projectId).pipe(catchError(() => of([]))),
+      reports: this.activityReports.getReports(projectId).pipe(catchError(() => of([])))
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ commute, reports }) => {
+      const byCar = commute.find(trip => trip.travelMode === 'DRIVING');
+      const metres = byCar?.distanceInMeters;
+      if (this.form.controls.projectId.value !== projectId || !metres || metres <= 0) {
+        return;
+      }
+      const onsiteDays: Record<string, number> = {};
+      for (const report of reports) {
+        onsiteDays[`${report.year}-${String(report.month).padStart(2, '0')}`] = report.onsiteDays;
+      }
+      this.missionTrip = { projectId, roundTripKm: Math.max(1, Math.round(2 * metres / 1000)), estimated: !!byCar.estimated, onsiteDays };
+    });
+  }
+
+  /** The days on site of the allowance's month in the mission's activity report; 0 without one. */
+  get missionMonthDays(): number {
+    const month = (this.form.controls.spentOn.value ?? '').slice(0, 7);
+    return this.missionTrip?.onsiteDays[month] ?? 0;
+  }
+
+  /** The allowance's month, as the language names it. */
+  get missionMonth(): string {
+    const spentOn = this.form.controls.spentOn.value ?? '';
+    const day = new Date(`${spentOn.slice(0, 7)}-01T00:00:00`);
+    return Number.isNaN(day.getTime()) ? '' : day.toLocaleDateString(this.locale, { month: 'long' });
+  }
+
+  /** Takes the distance offered from the mission. */
+  useDistance(kilometres: number): void {
+    this.form.controls.distanceKm.setValue(Math.min(MAX_DISTANCE_KM, kilometres));
+    this.form.controls.distanceKm.markAsDirty();
   }
 
   /** The vehicle's horsepower as the scale reads it: a car's 3 to 7, a motorcycle's band; null for a moped or without a vehicle. */

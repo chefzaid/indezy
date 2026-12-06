@@ -281,3 +281,39 @@ test('fills a new expense from its receipt as soon as it is added, to check befo
   await expect.poll(() => created).toEqual([expect.objectContaining({ spentOn: day(1), category: 'TRAIN', amount: 84, vat: 7.64, vatRate: 10,
     notes: 'SNCF Connect', receiptId: 9 })]);
 });
+
+test('offers a mileage allowance its mission\'s round trip and the month\'s days on site', async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+  await page.route('**/api/users/preferences', route => route.fulfill({ json: { theme: 'light', language: 'en', inactivityDays: 14,
+    vehicleType: 'CAR', vehicleHorsepower: 5, vehicleElectric: false } }));
+  await page.route(/\/api\/projects\/by-freelance\/1$/, route => route.fulfill({ json: [{ id: 42, role: 'Java developer', status: 'WON',
+    clientId: 3, clientName: 'Acme', workMode: 'HYBRID', freelanceId: 1 }] }));
+  await page.route(/\/api\/commute\/project\/42$/, route => route.fulfill({ json: [
+    { projectId: 42, travelMode: 'DRIVING', distanceInMeters: 22800, remote: false, onsiteDaysPerMonth: 10, estimated: false },
+    { projectId: 42, travelMode: 'TRANSIT', distanceInMeters: 25000, remote: false, onsiteDaysPerMonth: 10 }] }));
+  await page.route(/\/api\/projects\/42\/activity-reports$/, route => route.fulfill({ json: [
+    { year, month: month + 1, status: 'VALIDATED', days: [], publicHolidays: [], businessDays: 20, workedDays: 18, onsiteDays: 12,
+      remoteDays: 6, absenceDays: 0 }] }));
+  await page.goto('/expenses');
+  await page.locator('[data-new-expense]').click();
+  const dialog = page.getByRole('dialog');
+  await settleDialog(page);
+  await dialog.locator('[data-expense-category]').click();
+  await page.getByRole('option', { name: 'Mileage allowances', exact: true }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await dialog.locator('mat-form-field').filter({ hasText: 'Mission' }).click();
+  await page.getByRole('option', { name: 'Java developer' }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(dialog.locator('[data-expense-mission-distance]')).toContainText('Distance from this mission, by road:');
+  const monthName = today.toLocaleDateString('en', { month: 'long' });
+  await expect(dialog.locator('[data-expense-distance-month]')).toHaveText(`${monthName}: 12 days on site, 552 km`);
+  await dialog.locator('[data-expense-distance-month]').click();
+  await expect(dialog.locator('[data-expense-distance]')).toHaveValue('552');
+  await dialog.locator('[data-expense-distance-trip]').click();
+  await expect(dialog.locator('[data-expense-distance]')).toHaveValue('46');
+  await expect(dialog.locator('[data-expense-mileage-amount]')).toHaveValue('29.26');
+  await settleDialog(page);
+  const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
+  expect(audit.violations.map(violation => violation.id)).toEqual([]);
+});

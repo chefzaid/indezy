@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### La distance d'une indemnité kilométrique depuis sa mission
+
+Une indemnité kilométrique propose désormais la distance de sa mission : un aller-retour de votre adresse à celle du client, ou les jours sur site du mois d'après le CRA de la mission multipliés par cet aller-retour, en un clic. Voir [Devis et factures](/help/invoices-quotes).
+
 ### Les indemnités kilométriques à moto ou en cyclomoteur
 
 Votre véhicule dans **Profil → Préférences** peut désormais être une **moto** (1 ou 2 CV, 3 à 5, plus de 5) ou un **cyclomoteur** : les indemnités kilométriques et l'export des kilomètres professionnels suivent alors leur propre barème, dont le taux baisse au-delà de 3 000 km dans l'année. Voir [Devis et factures](/help/invoices-quotes).

@@ -6,7 +6,9 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
-import { Expense, ExpenseReceipt, ExpenseReceiptReading, ProjectDto, ExpenseDraft } from '../../../models';
+import { ActivityReport, CommuteInfoDto, Expense, ExpenseReceipt, ExpenseReceiptReading, ProjectDto, ExpenseDraft } from '../../../models';
+import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
+import { CommuteService } from '../../../services/commute/commute.service';
 import { ExpenseService } from '../../../services/expense/expense.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AttachmentPreviewDialogComponent } from '../../projects/project-attachments/attachment-preview-dialog.component';
@@ -16,6 +18,8 @@ describe('ExpenseDialogComponent', () => {
   let close: jasmine.Spy;
   let expenses: jasmine.SpyObj<ExpenseService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let commutes: jasmine.SpyObj<CommuteService>;
+  let reports: jasmine.SpyObj<ActivityReportService>;
   let fixture: ComponentFixture<ExpenseDialogComponent>;
   const projects = [{ id: 8, role: 'Java lead' }] as ProjectDto[];
   const ticket: ExpenseReceipt = { id: 4, fileName: 'ticket.pdf', contentType: 'application/pdf', sizeBytes: 900 };
@@ -27,11 +31,17 @@ describe('ExpenseDialogComponent', () => {
     // Without AI the receipt is not read.
     expenses.readReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    // No mission's trip known unless a test gives one.
+    commutes = jasmine.createSpyObj('CommuteService', ['getProjectCommute']);
+    commutes.getProjectCommute.and.returnValue(of([]));
+    reports = jasmine.createSpyObj('ActivityReportService', ['getReports']);
+    reports.getReports.and.returnValue(of([]));
     TestBed.configureTestingModule({
       imports: [ExpenseDialogComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MAT_DIALOG_DATA, useValue: { projects, ...data } }, { provide: MatDialogRef, useValue: { close } },
-        { provide: ExpenseService, useValue: expenses }, { provide: NotificationService, useValue: notifications }]
+        { provide: ExpenseService, useValue: expenses }, { provide: NotificationService, useValue: notifications },
+        { provide: CommuteService, useValue: commutes }, { provide: ActivityReportService, useValue: reports }]
     });
     fixture = TestBed.createComponent(ExpenseDialogComponent);
     fixture.detectChanges();
@@ -232,6 +242,44 @@ describe('ExpenseDialogComponent', () => {
     moped.form.patchValue({ category: 'MILEAGE', distanceKm: 1000 });
     expect(moped.mileageEstimate).toBe(315);
     expect(moped.carLabel?.key).toBe('profile.vehicleTypes.MOPED');
+  });
+
+  it('offers a mileage allowance its mission\'s round trip, and the month\'s days on site of its activity report', () => {
+    const component = create({ car: { horsepower: 5, electric: false }, spentOn: '2026-11-12' });
+    commutes.getProjectCommute.and.returnValue(of([
+      { travelMode: 'TRANSIT', distanceInMeters: 30000 } as CommuteInfoDto,
+      { travelMode: 'DRIVING', distanceInMeters: 22800, estimated: false } as CommuteInfoDto
+    ]));
+    reports.getReports.and.returnValue(of([{ year: 2026, month: 11, onsiteDays: 12 } as ActivityReport,
+      { year: 2026, month: 10, onsiteDays: 9 } as ActivityReport]));
+    // Not for another category.
+    component.form.patchValue({ category: 'TRAIN', projectId: 8 });
+    expect(commutes.getProjectCommute).not.toHaveBeenCalled();
+    component.form.patchValue({ category: 'MILEAGE' });
+    expect(commutes.getProjectCommute).toHaveBeenCalledOnceWith(8);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    // 22.8 km one way: 46 km there and back; 12 days on site in November, 552 km.
+    expect(component.missionTrip?.roundTripKm).toBe(46);
+    (element.querySelector('[data-expense-distance-month]') as HTMLButtonElement).click();
+    expect(component.form.controls.distanceKm.value).toBe(552);
+    (element.querySelector('[data-expense-distance-trip]') as HTMLButtonElement).click();
+    expect(component.form.controls.distanceKm.value).toBe(46);
+    // Another month counts its own days; a month without a report offers the round trip alone.
+    component.form.patchValue({ spentOn: '2026-10-03' });
+    expect(component.missionMonthDays).toBe(9);
+    component.form.patchValue({ spentOn: '2026-09-03' });
+    fixture.detectChanges();
+    expect(element.querySelector('[data-expense-distance-month]')).toBeNull();
+    expect(element.querySelector('[data-expense-distance-trip]')).not.toBeNull();
+    // Read once per mission; none without a mission, or without a trip by car.
+    component.form.patchValue({ notes: 'x' });
+    expect(commutes.getProjectCommute).toHaveBeenCalledTimes(1);
+    component.form.patchValue({ projectId: null });
+    expect(component.missionTrip).toBeNull();
+    commutes.getProjectCommute.and.returnValue(of([{ travelMode: 'DRIVING', unavailable: 'NO_HOME_ADDRESS' } as CommuteInfoDto]));
+    component.form.patchValue({ projectId: 8 });
+    expect(component.missionTrip).toBeNull();
   });
 
   it('asks for the car in the profile before a mileage allowance, and the amount again for another category', () => {
