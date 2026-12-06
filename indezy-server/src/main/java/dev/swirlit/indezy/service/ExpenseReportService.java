@@ -15,6 +15,7 @@ import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -41,10 +42,19 @@ public class ExpenseReportService {
     private final FreelanceRepository freelances;
     private final ProjectRepository projects;
     private final ExpenseReportPdfRenderer renderer;
+    private final Transactions transactions;
 
-    /** The report of the workspace's month; {@code projectId}: one of its missions' expenses only, null for all of them. */
-    @Transactional(readOnly = true)
+    /**
+     * The report of the workspace's month; {@code projectId}: one of its missions' expenses only, null for all of them. Read
+     * in a short transaction, drawn after it (the receipts merged, which takes a moment) with no connection held.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile report(Long freelanceId, YearMonth month, DocumentLanguage language, Long projectId) {
+        ExpenseReportDocument document = transactions.read(() -> document(freelanceId, month, language, projectId));
+        return new ActivityReportService.PdfFile(fileName(month, language), renderer.render(document));
+    }
+
+    private ExpenseReportDocument document(Long freelanceId, YearMonth month, DocumentLanguage language, Long projectId) {
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
         String missionRole = null;
         if (projectId != null) {
@@ -68,9 +78,7 @@ public class ExpenseReportService {
         }
         String consultant = Stream.of(freelance.getFirstName(), freelance.getLastName()).filter(part -> part != null && !part.isBlank())
             .map(String::strip).collect(Collectors.joining(" "));
-        ExpenseReportDocument document = new ExpenseReportDocument(language, consultant, month, missionRole, lines,
-            ActivityReportService.company(freelance, language));
-        return new ActivityReportService.PdfFile(fileName(month, language), renderer.render(document));
+        return new ExpenseReportDocument(language, consultant, month, missionRole, lines, ActivityReportService.company(freelance, language));
     }
 
     /** What the expense was: its label and notes, a mileage allowance's distance and vehicle, and its mission when the report has several. */
