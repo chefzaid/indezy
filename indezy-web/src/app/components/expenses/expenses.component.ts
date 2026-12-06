@@ -19,6 +19,7 @@ import { UserManagementService } from '../../services/user-management/user-manag
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { saveBlob } from '../../shared/utils/download-file';
+import { dashedWords } from '../../shared/utils/dashed-words';
 import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expense-dialog/expense-dialog.component';
 
 /**
@@ -121,18 +122,33 @@ export class ExpensesComponent implements OnInit {
     return this.isThisMonth ? new Date().toLocaleDateString('sv') : `${this.year}-${String(this.month + 1).padStart(2, '0')}-01`;
   }
 
-  /** The shown month's expense report as a PDF, in the page's language, its receipts appended. */
-  downloadReport(): void {
+  /** The missions the shown month's expenses went to, each once, for a report of one mission's expenses alone. */
+  get reportMissions(): { id: number; role: string }[] {
+    const missions = new Map<number, string>();
+    for (const expense of this.monthExpenses) {
+      if (expense.projectId && !missions.has(expense.projectId)) {
+        missions.set(expense.projectId, expense.projectRole ?? '');
+      }
+    }
+    return [...missions].map(([id, role]) => ({ id, role }));
+  }
+
+  /**
+   * The shown month's expense report as a PDF, in the page's language, its receipts appended; one mission's expenses
+   * alone when it is given, the file then named after it.
+   */
+  downloadReport(mission?: { id: number; role: string }): void {
     if (this.isDownloadingReport) {
       return;
     }
     const english = this.translate.currentLang === 'en';
     const month = `${this.year}-${String(this.month + 1).padStart(2, '0')}`;
+    const suffix = mission ? `-${dashedWords(mission.role) || mission.id}` : '';
     this.isDownloadingReport = true;
-    this.expenseService.report(this.year, this.month + 1, english ? 'EN' : 'FR').subscribe({
+    this.expenseService.report(this.year, this.month + 1, english ? 'EN' : 'FR', mission?.id).subscribe({
       next: blob => {
         this.isDownloadingReport = false;
-        saveBlob(blob, `${english ? 'expense-report' : 'note-de-frais'}-${month}.pdf`);
+        saveBlob(blob, `${english ? 'expense-report' : 'note-de-frais'}-${month}${suffix}.pdf`);
       },
       error: () => {
         this.isDownloadingReport = false;

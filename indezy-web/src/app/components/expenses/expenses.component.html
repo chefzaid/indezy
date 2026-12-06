@@ -99,10 +99,28 @@
         {{ 'expenses.monthHeading' | translate: { month: (monthDate(month) | date:'MMMM y'), total: (monthTotal | number:'1.2-2') } }}
       </h2>
       @if (monthExpenses.length > 0) {
-        <button mat-stroked-button type="button" (click)="downloadReport()" [disabled]="isDownloadingReport" data-expense-report>
-          <mat-icon>picture_as_pdf</mat-icon>
-          {{ 'expenses.report' | translate }}
-        </button>
+        @if (reportMissions; as missions) {
+          @if (missions.length) {
+            <button mat-stroked-button type="button" [matMenuTriggerFor]="reports" [disabled]="isDownloadingReport" data-expense-report>
+              <mat-icon>picture_as_pdf</mat-icon>
+              {{ 'expenses.report' | translate }}
+              <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+            </button>
+            <mat-menu #reports="matMenu">
+              <button mat-menu-item type="button" (click)="downloadReport()" data-expense-report-all>{{ 'expenses.reportAll' | translate }}</button>
+              @for (mission of missions; track mission.id) {
+                <button mat-menu-item type="button" (click)="downloadReport(mission)" [attr.data-expense-report-mission]="mission.id">
+                  {{ 'expenses.reportMission' | translate: { mission: mission.role } }}
+                </button>
+              }
+            </mat-menu>
+          } @else {
+            <button mat-stroked-button type="button" (click)="downloadReport()" [disabled]="isDownloadingReport" data-expense-report>
+              <mat-icon>picture_as_pdf</mat-icon>
+              {{ 'expenses.report' | translate }}
+            </button>
+          }
+        }
       }
     </div>
     @if (monthExpenses.length === 0) {

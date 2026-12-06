@@ -349,3 +349,27 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(asked[0]).toContain(`/expenses/report/${year}/${month + 1}?language=${en ? 'EN' : 'FR'}`);
   });
 }
+
+test('downloads one mission\'s expense report, picked from the missions the month\'s expenses went to', async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+  await page.route(/\/api\/expenses\/summary\/\d+$/, route => route.fulfill({ json: { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE',
+    total: 120, vat: 20, deductible: 100, netCost: 60, reversionRate: 60, months: months(120), byCategory: { TRAIN: 120 }, rebilled: 0 } }));
+  await page.route(/\/api\/expenses(\?year=\d+)?$/, route => route.fulfill({ json: [{ id: 1, spentOn: day(1), label: null, category: 'TRAIN',
+    amount: 120, vat: 20, vatRate: 20, projectId: 42, projectRole: 'Java developer', notes: null, receipt: null, rebillable: true, invoiceId: null }] }));
+  const asked: string[] = [];
+  await page.route(/\/api\/expenses\/report\/\d+\/\d+/, route => {
+    asked.push(route.request().url());
+    return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' });
+  });
+
+  await page.goto('/expenses');
+  await page.locator('[data-expense-report]').click();
+  await expect(page.locator('[data-expense-report-all]')).toHaveText('All the month\'s expenses');
+  const download = page.waitForEvent('download');
+  await page.locator('[data-expense-report-mission="42"]').click();
+  const label = `${year}-${String(month + 1).padStart(2, '0')}`;
+  expect((await download).suggestedFilename()).toBe(`expense-report-${label}-java-developer.pdf`);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain('language=EN&projectId=42');
+});

@@ -48,9 +48,13 @@ export class ExpenseService {
     return this.http.get(`${this.API_URL}/receipts/${id}/content`, { responseType: 'blob' });
   }
 
-  /** A month's expense report as a PDF (1 for January), its receipts appended; a failure is told by the page. */
-  report(year: number, month: number, language: 'FR' | 'EN'): Observable<Blob> {
-    return this.http.get(`${this.API_URL}/report/${year}/${month}`, { params: { language }, responseType: 'blob',
+  /**
+   * A month's expense report as a PDF (1 for January), its receipts appended, one mission's expenses alone when it is
+   * named; a failure is told by the page.
+   */
+  report(year: number, month: number, language: 'FR' | 'EN', projectId?: number): Observable<Blob> {
+    const params: Record<string, string | number> = projectId ? { language, projectId } : { language };
+    return this.http.get(`${this.API_URL}/report/${year}/${month}`, { params, responseType: 'blob',
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 

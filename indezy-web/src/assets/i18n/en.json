@@ -5542,6 +5542,8 @@
     "nextMonth": "Next month",
     "monthHeading": "{{month}} · €{{total}} incl. VAT",
     "report": "Expense report (PDF)",
+    "reportAll": "All the month's expenses",
+    "reportMission": "Only the expenses of {{mission}}",
     "reportError": "The expense report could not be written. Please try again.",
     "total": "Spent this year, incl. VAT",
     "vatTotal": "Of which VAT",

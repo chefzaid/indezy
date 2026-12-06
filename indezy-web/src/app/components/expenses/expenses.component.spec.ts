@@ -246,19 +246,26 @@ describe('ExpensesComponent', () => {
     const created = spyOn(document, 'createElement').and.callThrough();
     created.withArgs('a').and.returnValue(link);
     expenses.report.and.returnValue(of(new Blob(['%PDF'])));
-    (element.querySelector('[data-expense-report]') as HTMLButtonElement).click();
+    // The train went to a mission: the report is the month's, or that mission's alone, named after it.
+    expect(element.querySelector('[data-expense-report]')).not.toBeNull();
+    expect(component.reportMissions).toEqual([{ id: 8, role: 'Java lead' }]);
+    component.downloadReport();
     const label = `${year}-${String(month + 1).padStart(2, '0')}`;
-    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'EN');
+    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'EN', undefined);
     expect(link.download).toBe(`expense-report-${label}.pdf`);
     expect(component.isDownloadingReport).toBeFalse();
+    component.downloadReport({ id: 8, role: 'Java lead' });
+    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'EN', 8);
+    expect(link.download).toBe(`expense-report-${label}-java-lead.pdf`);
+    expenses.report.calls.reset();
 
     TestBed.inject(TranslateService).use('fr');
     component.downloadReport();
-    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'FR');
+    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'FR', undefined);
     expect(link.download).toBe(`note-de-frais-${label}.pdf`);
     component.isDownloadingReport = true;
     component.downloadReport();
-    expect(expenses.report).toHaveBeenCalledTimes(2);
+    expect(expenses.report).toHaveBeenCalledTimes(1);
     component.isDownloadingReport = false;
     expenses.report.and.returnValue(throwError(() => new Error('down')));
     component.downloadReport();
@@ -266,8 +273,17 @@ describe('ExpensesComponent', () => {
     expect(component.isDownloadingReport).toBeFalse();
   });
 
-  it('offers no expense report for a month without expenses', () => {
+  it('offers no expense report for a month without expenses, and the month\'s alone when none went to a mission', () => {
     expect(create([]).nativeElement.querySelector('[data-expense-report]')).toBeNull();
+    TestBed.resetTestingModule();
+    const fixture = create([laptop]);
+    expect(fixture.componentInstance.reportMissions).toEqual([]);
+    const link = document.createElement('a');
+    spyOn(link, 'click');
+    spyOn(document, 'createElement').and.callThrough().withArgs('a').and.returnValue(link);
+    expenses.report.and.returnValue(of(new Blob(['%PDF'])));
+    (fixture.nativeElement.querySelector('[data-expense-report]') as HTMLButtonElement).click();
+    expect(expenses.report).toHaveBeenCalledWith(year, month + 1, 'EN', undefined);
   });
 
   it('says which expenses are to rebill or rebilled, the rebilled ones locked as invoiced', () => {

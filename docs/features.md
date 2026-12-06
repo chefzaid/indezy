@@ -2009,7 +2009,8 @@ is optional (`label`, kept on the expenses that have one and shown first). The p
 past this one; a new expense starts today in this month, on the first of an earlier one, and the month of the one saved
 is shown) and lists that month's expenses with their total. **Expense report (PDF)** beside the month downloads it as a
 note de frais (`GET /api/expenses/report/{year}/{month}?language=FR|EN`, the page's language; `projectId` for one
-mission's expenses alone; `ExpenseReportPdfRenderer`): headed with the company as the activity reports and invoices are
+mission's expenses alone, offered in the button's menu once the month's expenses went to missions, the file then named
+after the mission; `ExpenseReportPdfRenderer`): headed with the company as the activity reports and invoices are
 (logo, name, address, contact, the legal mentions in the footer), the consultant, the period and the mission, a numbered
 line per expense in the order spent (its category, its label and notes, a mileage allowance's distance and vehicle, its
 mission, **à refacturer**, its amounts before VAT, VAT and VAT included), the totals (with what is to rebill and the

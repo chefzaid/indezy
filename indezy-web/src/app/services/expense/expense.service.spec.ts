@@ -60,5 +60,7 @@ describe('ExpenseService', () => {
     expect(report.request.responseType).toBe('blob');
     expect(report.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     report.flush(new Blob(['%PDF']));
+    service.report(2026, 3, 'FR', 8).subscribe();
+    http.expectOne({ method: 'GET', url: `${url}/report/2026/3?language=FR&projectId=8` }).flush(new Blob(['%PDF']));
   });
 });
