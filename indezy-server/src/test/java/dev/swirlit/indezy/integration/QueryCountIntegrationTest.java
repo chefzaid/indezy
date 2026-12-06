@@ -173,7 +173,7 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations",
             "/interview-steps/by-project/" + sharedProject + "/ordered", "/projects/" + mission + "/activity-reports",
             "/projects/" + mission + "/purchase-orders", "/projects/" + mission + "/notes", "/projects/" + mission + "/interactions",
-            "/projects/" + mission + "/cv-versions");
+            "/projects/" + mission + "/cv-versions", "/clients/" + shared + "/scorecard", "/projects/" + mission + "/attachments");
         paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
