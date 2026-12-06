@@ -18,12 +18,15 @@ export class CvShareService {
     return this.http.get<CvShare[]>(`${this.url}/users/cv-shares`, silent ? { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) } : {});
   }
 
+  /** The dialog says itself what failed (the limit reached, the link not made). */
   create(cv: CvShareTarget, recipient: string, layout: 'NAMED' | 'ANONYMOUS', days: number): Observable<CreatedCvShare> {
-    return this.http.post<CreatedCvShare>(`${this.url}/users/cv-shares`, { ...cv, recipient, layout, days });
+    return this.http.post<CreatedCvShare>(`${this.url}/users/cv-shares`, { ...cv, recipient, layout, days },
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
+  /** The dialog says itself that the link could not be revoked. */
   revoke(id: number): Observable<CvShare> {
-    return this.http.put<CvShare>(`${this.url}/users/cv-shares/${id}/revoke`, null);
+    return this.http.put<CvShare>(`${this.url}/users/cv-shares/${id}/revoke`, null, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** What the link shows; the token travels in a header, never in the address. The page tells a failure itself. */
@@ -32,8 +35,9 @@ export class CvShareService {
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
+  /** The shared CV's file; the page says itself that it could not be downloaded. */
   dossier(token: string, format: 'PDF' | 'DOCX'): Observable<Blob> {
     return this.http.get(`${this.url}/public/cv-shares/dossier`, { headers: new HttpHeaders({ [CV_TOKEN_HEADER]: token }),
-      params: format === 'DOCX' ? { format } : {}, responseType: 'blob' });
+      params: format === 'DOCX' ? { format } : {}, responseType: 'blob', context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 }

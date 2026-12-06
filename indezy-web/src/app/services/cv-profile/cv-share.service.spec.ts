@@ -13,12 +13,15 @@ describe('CvShareService', () => {
     service.list().subscribe();
     http.expectOne(call => call.url.endsWith('/users/cv-shares') && call.method === 'GET');
     service.create({ profileId: 3 }, 'ESN', 'ANONYMOUS', 7).subscribe();
-    expect(http.expectOne(call => call.method === 'POST').request.body).toEqual({ profileId: 3, recipient: 'ESN', layout: 'ANONYMOUS', days: 7 });
+    const created = http.expectOne(call => call.method === 'POST');
+    expect(created.request.body).toEqual({ profileId: 3, recipient: 'ESN', layout: 'ANONYMOUS', days: 7 });
+    // The dialog and the page say what failed themselves: not reported twice.
+    expect(created.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     // A CV version kept with an opportunity is shared the same way.
     service.create({ versionId: 9 }, 'ESN', 'NAMED', 3).subscribe();
     expect(http.expectOne(call => call.method === 'POST').request.body).toEqual({ versionId: 9, recipient: 'ESN', layout: 'NAMED', days: 3 });
     service.revoke(5).subscribe();
-    http.expectOne(call => call.url.endsWith('/users/cv-shares/5/revoke'));
+    expect(http.expectOne(call => call.url.endsWith('/users/cv-shares/5/revoke')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.open('secret').subscribe();
     const opened = http.expectOne(call => call.url.endsWith('/public/cv-shares'));
     expect(opened.request.headers.get('X-Cv-Token')).toBe('secret');
@@ -29,6 +32,7 @@ describe('CvShareService', () => {
     const dossier = http.expectOne(call => call.url.endsWith('/public/cv-shares/dossier'));
     expect(dossier.request.params.get('format')).toBe('DOCX');
     expect(dossier.request.responseType).toBe('blob');
+    expect(dossier.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     http.verify();
   });
 });
