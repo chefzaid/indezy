@@ -57,13 +57,13 @@ read from the shared site statuses at most once a minute, `indezy_offers_site_co
 `indezy_offers_site_last_found` and `indezy_offers_site_last_success_age_seconds`;
 `indezy_offers_geocoding_timeouts_total` counts the place lookups that failed. The
 **Indezy Overview** dashboard shows the failed runs in a row and what the last run found per
-site, the new offers per hour and the runs and geocoding timeouts per hour. The platform's
-Prometheus rules (`swirl-cloud`, group `applications.indezy`, owner `application`) alert when a
+site, the new offers per hour and the runs and geocoding timeouts per hour. Indezy's own alert
+rules ([`infra/alerts.yaml`](../infra/alerts.yaml), published to the platform's Prometheus by onboarding) alert when a
 site fails three runs in a row (`IndezyOfferSiteFailing`), when every successful reading of a
 site over 24 hours found nothing (`IndezyOfferSiteFindsNothing`, a sign its pages changed; offers it still lists and
 Indezy already holds count as found) and
 when more than 20 lookups to `geo.api.gouv.fr` fail in an hour (`IndezyGeocodingTimeouts`);
-their runbooks are in `swirl-cloud`'s `docs/guides/alert-runbooks.md`.
+their runbooks are under [Alerts](#alerts).
 
 Request durations (`http_server_requests_seconds`) carry buckets at 100 ms, 250 ms, 500 ms, 1 s, 2 s and 5 s
 (`management.metrics.distribution.slo`), enough for a 95th percentile without a full histogram per route. The dashboard's
@@ -156,6 +156,54 @@ An administrator turns it off in **Admin → Features** (see
 ### Argo CD reverts a manual change
 
 This is expected with self-healing. Make the desired change in Git and let Argo CD reconcile it.
+
+## Alerts
+
+The rules are in [`infra/alerts.yaml`](../infra/alerts.yaml). They may read only the `apps` namespace; onboarding
+(`add-repos.sh` in `swirl-cloud`) checks them, labels each `application: indezy` and publishes them as the ConfigMap
+`infra/application-alerts-indezy`, which Prometheus loads within a minute. A changed file takes effect at the next
+onboarding run.
+
+### IndezyOfferSiteFailing
+
+Three consecutive failures reading one job board (`site` label); each failure
+doubles the retry wait, up to a day. The **Job boards** page and
+`kubectl -n apps logs deploy/indezy-server | grep "Collecting <SITE> failed"` show
+the error. A 403 or 429 means the site refuses the crawler; a parse error means
+the reader in `indezy-server/.../scraping/reader` needs updating (see the TODO's
+reader canaries). **Read now** retries after the fix.
+
+### IndezyOfferSiteFindsNothing
+
+A job board answered for 24 hours without any offer, usually a redesign. Compare
+it with the reader's sample in `indezy-server/src/test/resources/offers/` and
+update the reader. A board that stopped publishing goes in the TODO's left-out
+sites.
+
+### IndezyGeocodingTimeouts
+
+Over 20 `geo.api.gouv.fr` lookups failed in an hour; offers lack coordinates
+until the next lookup (every 6 hours). Test with
+`kubectl -n apps exec deploy/indezy-server -- wget -qO- 'https://geo.api.gouv.fr/communes?nom=Paris'`.
+A short outage of this public service needs no action.
+
+### IndezyApiErrors
+
+Over 5 % of the API's requests (at least 20 in 10 minutes, the actuator's own
+left out) answered with a 5xx for 10 minutes. The **Server Errors by Route**
+panel of the **Indezy Overview** dashboard names the failing routes, and Kibana's
+**Indezy — warnings and errors** search their log lines, each with the
+`request_id` the response's `X-Request-Id` header carries. The cause is usually
+the database (see [Backend waits for PostgreSQL](#backend-waits-for-postgresql) and the platform's `DatastoreDown`
+runbook) or a release to roll back.
+
+### IndezyApiSlow
+
+The 95th percentile of the API's requests (attachments and the actuator left
+out) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
+**Indezy Overview** dashboard names them; the offer search under concurrent use
+is the known one (its target is 300 ms, see the TODO). Check the pod's CPU
+throttling and the database's load before scaling the Deployment.
 
 ## Backup And Recovery
 

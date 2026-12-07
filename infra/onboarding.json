@@ -17,6 +17,7 @@
     "infra/k8s/kustomization.yaml",
     "infra/k8s/ingress.yaml",
     "infra/k8s/observability.yaml",
+    "infra/alerts.yaml",
     "infra/k8s/database-setup-job.yaml",
     "infra/scripts/configure-gitlab.sh",
     "infra/scripts/configure-code-quality.sh",
@@ -179,6 +180,7 @@
       "02-deploy"
     ]
   },
+  "alerts": "infra/alerts.yaml",
   "readiness": {
     "deployments": [
       "indezy-server",

@@ -260,7 +260,8 @@ for the public subdomain (`@` selects the zone apex), and provisions the declare
 service requests without executing repository administrator scripts.
 
 The contract declares the files to render, registry access, Vault fields, DNS
-hostname and readiness checks. Onboarding commits the rendered files with its
+hostname, readiness checks and the alert rules ([`infra/alerts.yaml`](../infra/alerts.yaml),
+see [Alerts](./operations.md#alerts)). Onboarding commits the rendered files with its
 saved choices in `infra/onboarding-values.json`, which the first run creates.
 Rerunning it changes the host, ingress, backend CORS, identity endpoints, image
 paths and delivery settings together; resource names, database and role names
