@@ -210,7 +210,7 @@ class SupportIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void answersAVisitorFromTheContactPageByEmail() {
+    void answersAVisitorFromTheContactPageByEmail() throws Exception {
         when(mailer.configured()).thenReturn(true);
         when(mailer.send(any())).thenReturn("e-2");
         String address = "203.0.113.41";
