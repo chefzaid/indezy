@@ -9,12 +9,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AiCvReviewed, AiCvRewrite, DocumentLanguage } from '../../../models';
-import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
+import { AiService, aiErrorKey, keptCvErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { DossierFormat, UserManagementService } from '../../../services/user-management/user-management.service';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/components/ai-cv-rewrite-dialog/ai-cv-rewrite-dialog.component';
+import { KeptCvReviewDialogComponent, KeptCvReviewData } from '../../../shared/components/kept-cv-review-dialog/kept-cv-review-dialog.component';
 import { PostingDossierDialogComponent, PostingReview } from './posting-dossier-dialog.component';
 
 type Layout = 'NAMED' | 'ANONYMOUS';
@@ -58,6 +59,12 @@ export interface TailoredWording {
             <button mat-menu-item type="button" (click)="tailor(language, true)" [attr.data-dossier-from-file]="language">
               <mat-icon>description</mat-icon>
               <span>{{ 'ai.dossier.fromFile.' + language | translate:{ name: keptFile } }}</span>
+            </button>
+          }
+          @if (keptWord) {
+            <button mat-menu-item type="button" (click)="rewordKeptCv()" data-dossier-kept-word>
+              <mat-icon>edit_document</mat-icon>
+              <span>{{ 'ai.keptCv.open' | translate:{ name: keptFile } }}</span>
             </button>
           }
         }
@@ -176,6 +183,32 @@ export class DossierButtonComponent {
       error: (error: HttpErrorResponse) => {
         this.done();
         this.notifications.error(aiErrorKey(error));
+      }
+    });
+  }
+
+  /** Whether the kept CV file is a Word document, which the AI can reword in place. */
+  get keptWord(): boolean {
+    return !!this.keptFile && /\.docx$/i.test(this.keptFile);
+  }
+
+  /** Asks the AI to reword the kept Word CV for the opportunity or offer, then opens it to review before writing the file. */
+  rewordKeptCv(): void {
+    const { projectId, offerId } = this;
+    const target = projectId ? { projectId } : offerId ? { offerId } : null;
+    if (!target) {
+      return;
+    }
+    this.busy = true;
+    this.ai.reviewKeptCv(target).subscribe({
+      next: review => {
+        this.done();
+        const data: KeptCvReviewData = { review, made: file => this.made.emit(file) };
+        this.dialog.open(KeptCvReviewDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+      },
+      error: (error: HttpErrorResponse) => {
+        this.done();
+        this.notifications.error(keptCvErrorKey(error));
       }
     });
   }

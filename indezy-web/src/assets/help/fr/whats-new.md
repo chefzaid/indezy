@@ -2,6 +2,14 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Votre propre CV Word, reformulé pour une mission
+
+Avec un CV Word (.docx) conservé dans votre profil, le menu **Dossier adapté (IA)** d'une opportunité ou d'une offre du flux propose maintenant **Reformuler mon CV Word (IA)** : l'IA reformule ses paragraphes les plus longs (votre résumé, vos missions décrites en phrases) pour cette mission, dans votre propre fichier, sa mise en page conservée. Votre nom, vos coordonnées, vos clients et vos employeurs ne parviennent jamais à l'IA, et une reformulation ajoutant un nombre ou un nom n'est pas proposée. Gardez, modifiez ou écartez chaque paragraphe, puis téléchargez le fichier. Voir [Pipeline](/help/pipeline).
+
+### Une page Contact pour les visiteurs
+
+Les visiteurs sans compte écrivent à l'équipe d'Indezy depuis **Contact**, dans le pied de chaque page : leur adresse, l'objet et leur message ; la réponse arrive par e-mail. Voir [Questions fréquentes](/help/faq).
+
 ### Choisir le CV que joint l'extension du navigateur
 
 Les options de l'extension du navigateur listent maintenant vos profils de CV sous **CV à joindre aux formulaires de candidature** une fois le jeton enregistré : celui que vous choisissez part avec chaque formulaire de candidature qu'elle remplit, quelle que soit l'offre, au lieu du plus proche de l'annonce. Voir [Offres](/help/offers).

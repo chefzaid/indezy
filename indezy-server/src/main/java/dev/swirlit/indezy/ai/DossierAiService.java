@@ -105,13 +105,13 @@ public class DossierAiService {
     }
 
     public ActivityReportService.PdfFile pdf(Long userId, Long freelanceId, Long projectId, DossierLayout layout, DocumentLanguage language) {
-        Target target = transactions.read(() -> Target.of(projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"))));
+        Target target = projectTarget(projectId);
         return pdf(userId, freelanceId, target, layout, language);
     }
 
     /** Tailored to an offer of the feed, without adding it to the pipeline. */
     public ActivityReportService.PdfFile offerPdf(Long userId, Long freelanceId, Long offerId, DossierLayout layout, DocumentLanguage language) {
-        Target target = transactions.read(() -> Target.of(offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"))));
+        Target target = offerTarget(offerId);
         return pdf(userId, freelanceId, target, layout, language);
     }
 
@@ -125,7 +125,7 @@ public class DossierAiService {
      * details brought in when {@code fromFile}.
      */
     public CvRewriteAiService.CvRewrite reviewProject(Long userId, Long freelanceId, Long projectId, DocumentLanguage language, boolean fromFile) {
-        Target target = transactions.read(() -> Target.of(projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"))));
+        Target target = projectTarget(projectId);
         return review(userId, freelanceId, target, language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }
 
@@ -134,7 +134,7 @@ public class DossierAiService {
      * when {@code fromFile}.
      */
     public CvRewriteAiService.CvRewrite reviewOffer(Long userId, Long freelanceId, Long offerId, DocumentLanguage language, boolean fromFile) {
-        Target target = transactions.read(() -> Target.of(offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"))));
+        Target target = offerTarget(offerId);
         return review(userId, freelanceId, target, language, fromFile ? cvRewrites.fileText(userId, freelanceId) : null);
     }
 
@@ -197,13 +197,27 @@ public class DossierAiService {
         return apply(dossier, tailoring);
     }
 
+    /** What an opportunity asks for: its role, stack and description. */
+    Target projectTarget(Long projectId) {
+        return transactions.read(() -> Target.of(projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"))));
+    }
+
+    /** What a feed offer asks for: its title, skills and description. */
+    Target offerTarget(Long offerId) {
+        return transactions.read(() -> Target.of(offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"))));
+    }
+
+    /** The mission as the AI reads it: its role, stack and description (the first 6,000 characters). */
+    static String missionContext(Target target) {
+        String description = Objects.toString(target.description(), "");
+        return "<mission>\nRole: " + Objects.toString(target.role(), "") + "\nStack: " + Objects.toString(target.stack(), "") +
+            "\nDescription: " + description.substring(0, Math.min(description.length(), DESCRIPTION_MAX)) + "\n</mission>\n";
+    }
+
     /** What the AI reads: the mission, then the profile without its author's name or contact, nor its clients. */
     static String context(Target target, DossierDto dossier, DocumentLanguage language) {
-        String description = Objects.toString(target.description(), "");
-        StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<mission>\n")
-            .append("Role: ").append(Objects.toString(target.role(), "")).append('\n')
-            .append("Stack: ").append(Objects.toString(target.stack(), "")).append('\n')
-            .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n<profile>\n")
+        StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n")
+            .append(missionContext(target)).append("<profile>\n")
             .append("Position: ").append(Objects.toString(dossier.position(), "")).append('\n')
             .append("Summary: ").append(Objects.toString(dossier.summary(), "")).append('\n')
             .append("Skills:\n");

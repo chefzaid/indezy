@@ -99,6 +99,26 @@ export interface AiCvCoverage {
   gaps: string[];
 }
 
+/** A paragraph of the kept Word CV, by its number in the file, as it is and as the AI reworded it. */
+export interface KeptCvChange {
+  number: number;
+  before: string;
+  after: string;
+}
+
+/** The kept Word CV reworded for an opportunity or a feed offer, its file's name and the paragraphs changed. */
+export interface KeptCvReview {
+  fileName: string;
+  changes: KeptCvChange[];
+}
+
+/** A paragraph to write into the kept Word CV: its number, its text as reviewed and the text kept. */
+export interface KeptCvParagraph {
+  number: number;
+  before: string;
+  text: string;
+}
+
 /** The whole CV rewritten for a positioning, block by block, to review. */
 export interface AiCvRewrite {
   headline: AiCvBlock;

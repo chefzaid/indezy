@@ -2,6 +2,14 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Your own Word CV, reworded for a mission
+
+With a Word CV (.docx) kept in your profile, the **Tailored dossier (AI)** menu of an opportunity or a feed offer now offers **Reword my Word CV (AI)**: the AI rewords its longer paragraphs (your summary, your missions described in sentences) for that mission, in your own file, its layout kept. Your name, contact details, clients and employers never reach the AI, and a rewording adding a number or a name is not offered. Keep, edit or leave out each paragraph, then download the file. See [Pipeline](/help/pipeline).
+
+### A Contact page for visitors
+
+Visitors without an account write to the Indezy team from **Contact**, in every page's footer: their address, the subject and their message; the answer comes by email. See [Frequently asked questions](/help/faq).
+
 ### Pick the CV the browser extension attaches
 
 The browser extension's options now list your CV profiles under **CV to attach to application forms** once the token is saved: the one you pick goes with every application form it fills, whatever the offer, instead of the one closest to the posting. See [Offers](/help/offers).

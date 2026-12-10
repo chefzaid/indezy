@@ -11,6 +11,7 @@ import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/compon
 import { DossierButtonComponent } from './dossier-button.component';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { PostingDossierDialogComponent } from './posting-dossier-dialog.component';
+import { KeptCvReviewData, KeptCvReviewDialogComponent } from '../../../shared/components/kept-cv-review-dialog/kept-cv-review-dialog.component';
 
 const REWRITE = { headline: { before: null, after: null }, summary: { before: null, after: null }, skillsBefore: [], skills: [],
   missions: [], positions: [] } as AiCvRewrite;
@@ -24,7 +25,7 @@ describe('DossierButtonComponent', () => {
 
   function create(projectId: number | null = null, offerId: number | null = null, closedWith: unknown = undefined): DossierButtonComponent {
     users = jasmine.createSpyObj('UserManagementService', ['downloadDossier']);
-    ai = jasmine.createSpyObj('AiService', ['reviewDossier', 'reviewOfferDossier']);
+    ai = jasmine.createSpyObj('AiService', ['reviewDossier', 'reviewOfferDossier', 'reviewKeptCv']);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
     cvFiles = jasmine.createSpyObj<ProfileCvService>('ProfileCvService', ['info']);
@@ -147,5 +148,46 @@ describe('DossierButtonComponent', () => {
     const own = create();
     own.loadKeptFile();
     expect(cvFiles.info).not.toHaveBeenCalled();
+  });
+
+  it('rewords the kept Word CV for the opportunity or offer, and says why it cannot', () => {
+    const component = create(4);
+    cvFiles.info.and.returnValue(of({ fileName: 'Mon CV.docx' } as never));
+    component.loadKeptFile();
+    expect(component.keptWord).toBeTrue();
+    const review = { fileName: 'Mon CV.docx', changes: [{ number: 1, before: 'Paie.', after: 'Paie Kafka.' }] };
+    ai.reviewKeptCv.and.returnValue(of(review));
+    const made = jasmine.createSpy('made');
+    component.made.subscribe(made);
+
+    component.rewordKeptCv();
+
+    expect(ai.reviewKeptCv).toHaveBeenCalledWith({ projectId: 4 });
+    const [dialogComponent, config] = dialog.open.calls.mostRecent().args;
+    expect(dialogComponent).toBe(KeptCvReviewDialogComponent);
+    const data = config!.data as KeptCvReviewData;
+    expect(data.review).toBe(review);
+    data.made!(new File(['x'], 'Mon CV-tailored.docx'));
+    expect(made).toHaveBeenCalled();
+
+    ai.reviewKeptCv.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,
+      error: { message: 'This Word CV has no paragraph long enough to reword' } })));
+    component.rewordKeptCv();
+    expect(notifications.error).toHaveBeenCalledWith('ai.keptCv.noProse');
+    expect(component.busy).toBeFalse();
+
+    TestBed.resetTestingModule();
+    const offer = create(null, 7);
+    ai.reviewKeptCv.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,
+      error: { message: 'Only a kept Word (.docx) CV is reworded in place' } })));
+    offer.rewordKeptCv();
+    expect(ai.reviewKeptCv).toHaveBeenCalledWith({ offerId: 7 });
+    expect(notifications.error).toHaveBeenCalledWith('ai.keptCv.notWord');
+    offer.keptFile = 'cv.pdf';
+    expect(offer.keptWord).toBeFalse();
+    TestBed.resetTestingModule();
+    const own = create();
+    own.rewordKeptCv();
+    expect(ai.reviewKeptCv).not.toHaveBeenCalled();
   });
 });

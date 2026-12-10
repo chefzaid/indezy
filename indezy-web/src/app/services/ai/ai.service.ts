@@ -3,7 +3,7 @@ import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AiAutopilotQueue, AiCvApproved, AiCvQuestion, AiCvRefine, AiCvReviewed, AiCvRewrite, AiCvStyle, AiSearchHit, AiApplicationPack, AiProfileImport, AiOfferBrief, AiAvailability, AiProspectionMessage, AiChatTurn, AiDebrief, AiFit, AiInterview, AiNegotiation, AiPolishTone, AiRateRequest, AiRateSuggestion, AiOfferVerdict, AiMessageDraft, AiMessageKind, AiModel, AiPosting, AiTask, AiStatus, AiPackChannel, DocumentLanguage, InboxWatcher } from '../../models';
+import { AiAutopilotQueue, AiCvApproved, AiCvQuestion, AiCvRefine, AiCvReviewed, AiCvRewrite, AiCvStyle, AiSearchHit, AiApplicationPack, AiProfileImport, AiOfferBrief, AiAvailability, AiProspectionMessage, AiChatTurn, AiDebrief, AiFit, AiInterview, AiNegotiation, AiPolishTone, AiRateRequest, AiRateSuggestion, AiOfferVerdict, AiMessageDraft, AiMessageKind, AiModel, AiPosting, AiTask, AiStatus, AiPackChannel, DocumentLanguage, InboxWatcher, KeptCvParagraph, KeptCvReview } from '../../models';
 
 /** The AI features: whether they can be used, the member's own key, and each feature. */
 @Injectable({
@@ -174,6 +174,17 @@ export class AiService {
       { params: { language, ...(fromFile ? { fromFile: 'true' } : {}) } });
   }
 
+  /** The kept Word CV reworded for an opportunity or a feed offer, paragraph by paragraph; names never reach the AI. */
+  reviewKeptCv(target: { projectId: number } | { offerId: number }): Observable<KeptCvReview> {
+    const path = 'projectId' in target ? `projects/${target.projectId}` : `offers/${target.offerId}`;
+    return this.http.post<KeptCvReview>(`${this.API_URL}/kept-cv/${path}/review`, null);
+  }
+
+  /** The kept Word CV with the paragraphs kept written in, its layout kept; no AI is asked. */
+  keptCvDocx(paragraphs: KeptCvParagraph[]): Observable<Blob> {
+    return this.http.post(`${this.API_URL}/kept-cv/docx`, { paragraphs }, { responseType: 'blob' });
+  }
+
   /** The dossier tailored to a job posting pasted as text, block by block; nothing is kept. */
   reviewPostingDossier(text: string, language: DocumentLanguage, fromFile = false): Observable<AiCvRewrite> {
     return this.http.post<AiCvRewrite>(`${this.API_URL}/dossier/posting/review`, { text },
@@ -205,6 +216,12 @@ export function postingPdfErrorKey(error: HttpErrorResponse): string {
   const message: string = error.error?.validationErrors?.file ?? error.error?.message ?? '';
   return message.includes('protected') ? 'ai.posting.pdfProtected' : message.includes('no text') ? 'ai.posting.pdfNoText' :
     'ai.posting.pdfUnreadable';
+}
+
+/** Why the kept Word CV could not be reworded: no paragraph long enough, not a Word file; otherwise as {@link aiErrorKey}. */
+export function keptCvErrorKey(error: HttpErrorResponse): string {
+  const message: string = error.error?.message ?? '';
+  return message.includes('long enough') ? 'ai.keptCv.noProse' : message.includes('.docx') ? 'ai.keptCv.notWord' : aiErrorKey(error);
 }
 
 /** As {@link aiErrorKey} for a request answered with a file, whose error body comes as a blob. */

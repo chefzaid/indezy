@@ -380,8 +380,16 @@ public final class DocxTemplate {
     }
 
     private static Map<String, byte[]> parts(byte[] docx) {
-        if (docx.length == 0 || docx.length > MAX_BYTES) {
-            throw new IllegalArgumentException("A Word template holds 5 MB at most");
+        return parts(docx, MAX_BYTES, "A Word template holds 5 MB at most");
+    }
+
+    /**
+     * A Word document's parts by name, {@code maxBytes} at most packed and each part unpacked, four times that in all;
+     * refused ({@code tooLarge} said) past them, and refused when it is no Word document or holds macros.
+     */
+    static Map<String, byte[]> parts(byte[] docx, int maxBytes, String tooLarge) {
+        if (docx.length == 0 || docx.length > maxBytes) {
+            throw new IllegalArgumentException(tooLarge);
         }
         Map<String, byte[]> parts = new LinkedHashMap<>();
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(docx))) {
@@ -391,9 +399,9 @@ public final class DocxTemplate {
                 if (parts.size() >= MAX_ENTRIES) {
                     throw new IllegalArgumentException("This Word document holds too many parts");
                 }
-                byte[] content = zip.readNBytes(MAX_BYTES + 1);
+                byte[] content = zip.readNBytes(maxBytes + 1);
                 total += content.length;
-                if (content.length > MAX_BYTES || total > 4L * MAX_BYTES) {
+                if (content.length > maxBytes || total > 4L * maxBytes) {
                     throw new IllegalArgumentException("This Word document is too large once unpacked");
                 }
                 parts.put(entry.getName(), content);
@@ -411,7 +419,7 @@ public final class DocxTemplate {
         return parts;
     }
 
-    private static byte[] zip(Map<String, byte[]> parts) {
+    static byte[] zip(Map<String, byte[]> parts) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
             for (Map.Entry<String, byte[]> part : parts.entrySet()) {

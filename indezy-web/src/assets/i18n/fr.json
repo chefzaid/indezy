@@ -5980,6 +5980,19 @@
       "placeholder": "Java et Kafka, 650 € par jour au moins, 2 jours de télétravail, Île-de-France, début avant mars",
       "read": "Régler les filtres",
       "avoid": "Offres écartées qui mentionnent : {{avoid}}."
+    },
+    "keptCv": {
+      "open": "Reformuler mon CV Word ({{name}}) (IA)",
+      "title": "{{name}}, reformulé pour cette mission",
+      "hint": "L’IA reformule pour cette mission les paragraphes les plus longs de votre propre CV Word : votre nom, vos coordonnées, vos clients et vos employeurs ne lui parviennent jamais, et votre mise en page est conservée. Gardez, modifiez ou écartez chaque paragraphe, puis téléchargez le fichier.",
+      "keep": "Paragraphe {{number}} : garder la reformulation",
+      "text": "Paragraphe reformulé",
+      "none": "L’IA n’a rien trouvé à reformuler pour cette mission : votre CV reste tel quel.",
+      "download": "Télécharger mon CV Word",
+      "changed": "Votre CV conservé a changé depuis la reformulation : reformulez-le de nouveau.",
+      "downloadError": "Le CV Word n’a pas pu être écrit : réessayez dans un instant.",
+      "noProse": "Votre CV Word n’a aucun paragraphe assez long à reformuler (un résumé, une mission décrite en phrases).",
+      "notWord": "Seul un CV Word (.docx) conservé est reformulé sur place."
     }
   },
   "support": {

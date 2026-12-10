@@ -51,7 +51,7 @@ public class CvRewriteAiService {
     /** At most this much of the kept CV file is read. */
     static final int FILE_TEXT_MAX = 12_000;
     private static final String HIDDEN = "[…]";
-    private static final Pattern CONTACT = Pattern.compile("[\\w.+-]++@[\\w-]++(?:\\.[\\w-]++)++|https?://\\S+|www\\.\\S+|(linkedin|github)\\.com/\\S+" +
+    static final Pattern CONTACT = Pattern.compile("[\\w.+-]++@[\\w-]++(?:\\.[\\w-]++)++|https?://\\S+|www\\.\\S+|(linkedin|github)\\.com/\\S+" +
         "|\\+?\\d[\\d .()-]{7,}\\d", Pattern.CASE_INSENSITIVE);
     /** A block refined is at most this long, as a past position's description is. */
     public static final int REFINE_TEXT_MAX = EXPERIENCE_DESCRIPTION_MAX;

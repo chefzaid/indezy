@@ -5980,6 +5980,19 @@
       "placeholder": "Java and Kafka, 650 € a day at least, 2 remote days, Île-de-France, starting before March",
       "read": "Set the filters",
       "avoid": "Left out the offers mentioning: {{avoid}}."
+    },
+    "keptCv": {
+      "open": "Reword my Word CV ({{name}}) (AI)",
+      "title": "{{name}}, reworded for this mission",
+      "hint": "The AI rewords the longer paragraphs of your own Word CV for this mission: your name, contact details, clients and employers never reach it, and your layout stays. Keep, edit or leave out each paragraph, then download the file.",
+      "keep": "Paragraph {{number}}: keep the rewording",
+      "text": "Reworded paragraph",
+      "none": "The AI found nothing to reword for this mission: your CV stays as it is.",
+      "download": "Download my Word CV",
+      "changed": "Your kept CV changed since it was reworded: reword it again.",
+      "downloadError": "The Word CV could not be written: try again in a moment.",
+      "noProse": "Your Word CV has no paragraph long enough to reword (a summary, a mission described in sentences).",
+      "notWord": "Only a kept Word (.docx) CV is reworded in place."
     }
   },
   "support": {

@@ -1027,6 +1027,19 @@ never saved or sent on its own:
   address, phone number or link taken out first: the AI may bring in what the file states about the same summary,
   missions and positions, nothing else, and the review returns that text (`fileText`) so the fact check counts it as a
   source. A file with no text (a scan) is refused as the profile import refuses it.
+- **Reword my Word CV (AI)** in the **Tailored dossier (AI)** menu of an opportunity or a feed offer, once the kept CV
+  file is a Word `.docx` (`POST /api/ai/kept-cv/projects/{projectId}/review`, `POST /api/ai/kept-cv/offers/{offerId}/review`):
+  the file's paragraphs are read in order (`DocxParagraphs`, through a parser refusing any DTD; a text box's paragraphs
+  count as their own, Word's copy for its older versions left out), and those of 60 to 2,000 characters without an email
+  address, phone number or link (60 at most, 12,000 characters in all) go to the AI with the mission, each name the
+  profile holds (the author's name and each part of it, the contact details, the clients and employers) replaced by a
+  mark such as `⟦1⟧` that the AI keeps and that is put back after. A rewording that drops or adds a mark, states a number
+  its paragraph lacks, holds a contact detail or runs past twice its length is not offered. The review shows each
+  paragraph before and after (the words changed marked), kept or not and editable; `POST /api/ai/kept-cv/docx` (no AI)
+  then writes the paragraphs kept into the same file, each in its first run (the paragraph's style and that run's
+  formatting kept, its other runs emptied, a line break as a break, page breaks left in place), refused (409) when a
+  paragraph no longer reads as reviewed, and downloads it as `<name>-tailored.docx`; from a feed offer it goes with the
+  application pack as the tailored dossier does.
 - **Import my profile → Choose my CV** on the profile's personal information (`POST /api/ai/profile-import`, a PDF, Word `.docx` or `.doc` (its text read with Apache POI) or
   OpenDocument `.odt` of 10 MB at most, its first 20,000 characters read): the name, phone, city, current position and
   company, presentation, links, languages and skills with their years, nothing it does not state. A review shows each
