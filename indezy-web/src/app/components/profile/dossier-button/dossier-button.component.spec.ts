@@ -118,6 +118,15 @@ describe('DossierButtonComponent', () => {
     expect(reviewData().tailored).toEqual({ rewrite: REWRITE, language: 'FR' });
   });
 
+  it('reviews the kept Word CV reworded for a posting', () => {
+    const kept = { fileName: 'Mon CV.docx', changes: [] };
+    const component = create(null, null, { kept });
+    component.tailorToPosting();
+    const [dialogComponent, config] = dialog.open.calls.mostRecent().args;
+    expect(dialogComponent).toBe(KeptCvReviewDialogComponent);
+    expect((config!.data as KeptCvReviewData).review).toBe(kept);
+  });
+
   it('reviews nothing when the posting dialog was closed', () => {
     const component = create();
     component.tailorToPosting();

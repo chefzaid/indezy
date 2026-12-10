@@ -8,7 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AiCvReviewed, AiCvRewrite, DocumentLanguage } from '../../../models';
+import { AiCvReviewed, AiCvRewrite, DocumentLanguage, KeptCvReview } from '../../../models';
 import { AiService, aiErrorKey, keptCvErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { DossierFormat, UserManagementService } from '../../../services/user-management/user-management.service';
@@ -16,7 +16,7 @@ import { saveBlob } from '../../../shared/utils/download-file';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/components/ai-cv-rewrite-dialog/ai-cv-rewrite-dialog.component';
 import { KeptCvReviewDialogComponent, KeptCvReviewData } from '../../../shared/components/kept-cv-review-dialog/kept-cv-review-dialog.component';
-import { PostingDossierDialogComponent, PostingReview } from './posting-dossier-dialog.component';
+import { PostingDossierDialogComponent, PostingKeptReview, PostingReview } from './posting-dossier-dialog.component';
 
 type Layout = 'NAMED' | 'ANONYMOUS';
 
@@ -203,8 +203,7 @@ export class DossierButtonComponent {
     this.ai.reviewKeptCv(target).subscribe({
       next: review => {
         this.done();
-        const data: KeptCvReviewData = { review, made: file => this.made.emit(file) };
-        this.dialog.open(KeptCvReviewDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+        this.reviewKept(review);
       },
       error: (error: HttpErrorResponse) => {
         this.done();
@@ -214,12 +213,19 @@ export class DossierButtonComponent {
   }
 
   tailorToPosting(): void {
-    this.dialog.open<PostingDossierDialogComponent, unknown, PostingReview>(PostingDossierDialogComponent, { width: '640px', maxWidth: '95vw' })
-      .afterClosed().subscribe(tailored => {
-        if (tailored) {
-          this.review(tailored);
-        }
-      });
+    this.dialog.open<PostingDossierDialogComponent, unknown, PostingReview | PostingKeptReview>(PostingDossierDialogComponent,
+      { width: '640px', maxWidth: '95vw' }).afterClosed().subscribe(tailored => {
+      if (tailored && 'kept' in tailored) {
+        this.reviewKept(tailored.kept);
+      } else if (tailored) {
+        this.review(tailored);
+      }
+    });
+  }
+
+  private reviewKept(review: KeptCvReview): void {
+    const data: KeptCvReviewData = { review, made: file => this.made.emit(file) };
+    this.dialog.open(KeptCvReviewDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
   private review(tailored: CvReviewData['tailored']): void {

@@ -12,13 +12,13 @@ describe('PostingDossierDialogComponent', () => {
   let ai: jasmine.SpyObj<AiService>;
   let dialogRef: jasmine.SpyObj<MatDialogRef<PostingDossierDialogComponent>>;
 
-  function create(): PostingDossierDialogComponent {
-    ai = jasmine.createSpyObj('AiService', ['reviewPostingDossier', 'postingPdfText']);
+  function create(keptFile = 'cv.pdf'): PostingDossierDialogComponent {
+    ai = jasmine.createSpyObj('AiService', ['reviewPostingDossier', 'postingPdfText', 'reviewKeptCv']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     TestBed.configureTestingModule({
       imports: [PostingDossierDialogComponent, TranslateModule.forRoot()],
       providers: [{ provide: AiService, useValue: ai }, { provide: MatDialogRef, useValue: dialogRef },
-        { provide: ProfileCvService, useValue: { info: () => of({ fileName: 'cv.pdf' }) } }]
+        { provide: ProfileCvService, useValue: { info: () => of({ fileName: keptFile }) } }]
     });
     const fixture = TestBed.createComponent(PostingDossierDialogComponent);
     fixture.detectChanges();
@@ -74,5 +74,26 @@ describe('PostingDossierDialogComponent', () => {
     expect(component.errorKey).toBe('ai.errors.declined');
     expect(component.making).toBeFalse();
     expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('rewords the kept Word CV for the posting instead, and says why it cannot', () => {
+    expect(create().keptWord).toBeFalse();
+    TestBed.resetTestingModule();
+    const component = create('Mon CV.docx');
+    expect(component.keptWord).toBeTrue();
+    const kept = { fileName: 'Mon CV.docx', changes: [] };
+    ai.reviewKeptCv.and.returnValue(of(kept));
+    component.rewordKept();
+    expect(ai.reviewKeptCv).not.toHaveBeenCalled();
+    component.text.setValue(' Mission Kafka. ');
+    component.rewordKept();
+    expect(ai.reviewKeptCv).toHaveBeenCalledWith({ posting: 'Mission Kafka.' });
+    expect(dialogRef.close).toHaveBeenCalledWith({ kept });
+    component.making = false;
+    ai.reviewKeptCv.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,
+      error: { message: 'This Word CV has no paragraph long enough to reword' } })));
+    component.rewordKept();
+    expect(component.errorKey).toBe('ai.keptCv.noProse');
+    expect(component.making).toBeFalse();
   });
 });

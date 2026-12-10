@@ -79,6 +79,20 @@ class KeptCvAiServiceTest {
     }
 
     @Test
+    void rewordsForAPastedPostingToo() {
+        keep("cv.docx", docx(paragraph(MISSION)));
+        when(ai.structured(eq(1L), eq(AiFeature.DOSSIER), anyString(), anyString(), eq(KeptCvAiService.Rewriting.class), anyLong(),
+            any(OutputConfig.Effort.class))).thenReturn(new KeptCvAiService.Rewriting(null));
+
+        assertThat(service.reviewPosting(1L, 5L, "Mission Kafka, paiements.").changes()).isEmpty();
+
+        ArgumentCaptor<String> context = ArgumentCaptor.forClass(String.class);
+        verify(ai).structured(eq(1L), eq(AiFeature.DOSSIER), anyString(), context.capture(), eq(KeptCvAiService.Rewriting.class), anyLong(),
+            any(OutputConfig.Effort.class));
+        assertThat(context.getValue()).contains("Description: Mission Kafka, paiements.", "[0] Conception de microservices");
+    }
+
+    @Test
     void writesTheParagraphsKeptIntoTheSameFile() {
         keep("Mon CV.docx", docx(paragraph("Jean Dupont") + paragraph(SUMMARY)));
 

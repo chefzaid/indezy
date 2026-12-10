@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** The freelancer's own Word CV, kept in the profile, reworded in place for an opportunity or a feed offer. */
+/** The freelancer's own Word CV, kept in the profile, reworded in place for an opportunity, a feed offer or a pasted posting. */
 @RestController
 @RequestMapping("/ai/kept-cv")
 @RequiredArgsConstructor
@@ -47,6 +47,13 @@ public class KeptCvController {
     public KeptCvAiService.Review reviewOffer(@PathVariable Long offerId) {
         Long freelanceId = accessGuard.requireWorkspace(null);
         return keptCvs.reviewOffer(SecurityUtils.getCurrentUserId(), freelanceId, offerId);
+    }
+
+    @Operation(summary = "The kept Word CV reworded for a job posting pasted as text, paragraph by paragraph", description = "Nothing is kept")
+    @PostMapping("/posting/review")
+    public KeptCvAiService.Review reviewPosting(@Valid @RequestBody AiController.PostingRequest request) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        return keptCvs.reviewPosting(SecurityUtils.getCurrentUserId(), freelanceId, request.text());
     }
 
     @Operation(summary = "The kept Word CV with the paragraphs kept written in, its layout kept", description = "No AI is asked")

@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * The freelancer's own Word CV, kept in the profile, tailored to an opportunity or a feed offer in place (see
+ * The freelancer's own Word CV, kept in the profile, tailored to an opportunity, a feed offer or a pasted posting in place (see
  * docs/features.md#ai-features): its longer paragraphs (a summary, a mission's description) reworded by the AI, each
  * shown before and after, then written back into the same file, its layout kept. The AI never reads the author's name,
  * contact details, clients or employers: each is a mark it keeps, put back afterwards, and a paragraph holding an email
@@ -106,6 +106,11 @@ public class KeptCvAiService {
     /** The kept Word CV reworded for a feed offer, the offer left out of the pipeline. */
     public Review reviewOffer(Long userId, Long freelanceId, Long offerId) {
         return review(userId, freelanceId, dossierAi.offerTarget(offerId));
+    }
+
+    /** The kept Word CV reworded for a job posting pasted as text or read from its PDF; nothing is kept. */
+    public Review reviewPosting(Long userId, Long freelanceId, String text) {
+        return review(userId, freelanceId, DossierAiService.Target.posting(text));
     }
 
     private Review review(Long userId, Long freelanceId, DossierAiService.Target target) {

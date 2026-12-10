@@ -10,8 +10,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { AiCvRewrite, DocumentLanguage } from '../../../models';
-import { AiService, aiErrorKey, postingPdfErrorKey } from '../../../services/ai/ai.service';
+import { AiCvRewrite, DocumentLanguage, KeptCvReview } from '../../../models';
+import { AiService, aiErrorKey, keptCvErrorKey, postingPdfErrorKey } from '../../../services/ai/ai.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { PDF_MAX_BYTES, TEXT_MAX } from '../../projects/project-form/ai-posting-dialog/ai-posting-dialog.component';
 
@@ -21,9 +21,15 @@ export interface PostingReview {
   language: DocumentLanguage;
 }
 
+/** The kept Word CV reworded for the posting, to review before writing the file. */
+export interface PostingKeptReview {
+  kept: KeptCvReview;
+}
+
 /**
  * The dossier de compétences tailored with AI to a job posting pasted as text or read from its PDF, without adding it
  * to the pipeline (see docs/features.md#ai-features): closes with the tailoring, reviewed before it is downloaded; nothing is kept.
+ * With a Word CV kept in the profile, that file can be reworded for the posting instead, its layout kept.
  */
 @Component({
   selector: 'app-posting-dossier-dialog',
@@ -70,6 +76,11 @@ export interface PostingReview {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
+      @if (keptWord) {
+        <button mat-stroked-button type="button" (click)="rewordKept()" [disabled]="making" data-posting-dossier-kept-word>
+          <mat-icon>edit_document</mat-icon>{{ 'ai.keptCv.open' | translate:{ name: keptFile } }}
+        </button>
+      }
       <button mat-flat-button color="primary" type="button" (click)="make()" [disabled]="making" data-posting-dossier-make>
         @if (making) {
           <mat-spinner diameter="18" [attr.aria-label]="'ai.dossier.busy' | translate"></mat-spinner>
@@ -92,7 +103,7 @@ export interface PostingReview {
 export class PostingDossierDialogComponent {
   private readonly ai = inject(AiService);
   private readonly changes = inject(ChangeDetectorRef);
-  private readonly dialogRef = inject<MatDialogRef<PostingDossierDialogComponent, PostingReview>>(MatDialogRef);
+  private readonly dialogRef = inject<MatDialogRef<PostingDossierDialogComponent, PostingReview | PostingKeptReview>>(MatDialogRef);
   private readonly cvFiles = inject(ProfileCvService);
   /** The CV file kept in the profile, to draw details from; none kept, none offered. */
   keptFile: string | null = null;
@@ -145,10 +156,42 @@ export class PostingDossierDialogComponent {
     });
   }
 
-  make(): void {
+  /** Whether the kept CV file is a Word document, which the AI can reword in place for the posting. */
+  get keptWord(): boolean {
+    return !!this.keptFile && /\.docx$/i.test(this.keptFile);
+  }
+
+  /** The posting's text once it can be sent; none (the box marked) otherwise or while a request runs. */
+  private posting(): string | null {
     const text = this.text.value.trim();
     if (!text || this.text.invalid || this.making) {
       this.text.markAsTouched();
+      return null;
+    }
+    return text;
+  }
+
+  /** Asks the AI to reword the kept Word CV for the posting, then closes with it to review. */
+  rewordKept(): void {
+    const text = this.posting();
+    if (!text) {
+      return;
+    }
+    this.making = true;
+    this.errorKey = null;
+    this.ai.reviewKeptCv({ posting: text }).subscribe({
+      next: kept => this.dialogRef.close({ kept }),
+      error: (error: HttpErrorResponse) => {
+        this.making = false;
+        this.errorKey = keptCvErrorKey(error);
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  make(): void {
+    const text = this.posting();
+    if (!text) {
       return;
     }
     this.making = true;

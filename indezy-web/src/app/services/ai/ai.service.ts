@@ -174,8 +174,11 @@ export class AiService {
       { params: { language, ...(fromFile ? { fromFile: 'true' } : {}) } });
   }
 
-  /** The kept Word CV reworded for an opportunity or a feed offer, paragraph by paragraph; names never reach the AI. */
-  reviewKeptCv(target: { projectId: number } | { offerId: number }): Observable<KeptCvReview> {
+  /** The kept Word CV reworded for an opportunity, a feed offer or a pasted posting, paragraph by paragraph; names never reach the AI. */
+  reviewKeptCv(target: { projectId: number } | { offerId: number } | { posting: string }): Observable<KeptCvReview> {
+    if ('posting' in target) {
+      return this.http.post<KeptCvReview>(`${this.API_URL}/kept-cv/posting/review`, { text: target.posting });
+    }
     const path = 'projectId' in target ? `projects/${target.projectId}` : `offers/${target.offerId}`;
     return this.http.post<KeptCvReview>(`${this.API_URL}/kept-cv/${path}/review`, null);
   }

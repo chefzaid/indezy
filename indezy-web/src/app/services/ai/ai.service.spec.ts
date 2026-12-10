@@ -66,6 +66,8 @@ describe('AiService', () => {
     expect(http.expectOne(`${url}/kept-cv/projects/4/review`).request.method).toBe('POST');
     service.reviewKeptCv({ offerId: 5 }).subscribe();
     http.expectOne(`${url}/kept-cv/offers/5/review`);
+    service.reviewKeptCv({ posting: 'Mission Kafka' }).subscribe();
+    expect(http.expectOne(`${url}/kept-cv/posting/review`).request.body).toEqual({ text: 'Mission Kafka' });
     service.keptCvDocx([{ number: 2, before: 'Paie.', text: 'Paie Kafka.' }]).subscribe();
     const written = http.expectOne(`${url}/kept-cv/docx`);
     expect(written.request.body).toEqual({ paragraphs: [{ number: 2, before: 'Paie.', text: 'Paie Kafka.' }] });
