@@ -35,7 +35,7 @@ describe('SiteFooterComponent', () => {
     expect(element.querySelector('[data-footer-link="notice"]')?.getAttribute('href')).toBe('/legal/notice');
     expect(element.querySelector('[data-footer-link="terms"]')?.getAttribute('href')).toBe('/legal/terms');
     expect(element.querySelector('[data-footer-link="privacy"]')?.getAttribute('href')).toBe('/legal/privacy');
-    expect(element.querySelector('[data-footer-link="contact"]')?.getAttribute('href')).toBe('mailto:contact@swirlit.dev');
+    expect(element.querySelector('[data-footer-link="contact"]')?.getAttribute('href')).toBe('/contact');
   });
 
   it('includes the Support link for a signed-in member and spans the page width by default', () => {

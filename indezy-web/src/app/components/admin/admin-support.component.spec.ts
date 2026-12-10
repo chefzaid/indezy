@@ -40,6 +40,15 @@ describe('AdminSupportComponent', () => {
     expect(notifications.success).toHaveBeenCalledWith('admin.support.answered');
   });
 
+  it('marks a visitor\'s request from the Contact page, which has no account', () => {
+    const visitor = { ...open, request: { ...open.request, id: 4, attachments: [] }, userId: null, email: 'lea@example.org' };
+    const { fixture } = create(of([open, visitor]));
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[data-admin-support="4"] [data-admin-support-visitor]')).not.toBeNull();
+    expect(element.querySelector('[data-admin-support="4"]')?.textContent).toContain('lea@example.org');
+    expect(element.querySelector('[data-admin-support="3"] [data-admin-support-visitor]')).toBeNull();
+  });
+
   it('says when the requests cannot be loaded or answered', () => {
     const { fixture, support, notifications } = create(throwError(() => new Error('down')));
     expect(notifications.error).toHaveBeenCalledWith('admin.support.loadError');

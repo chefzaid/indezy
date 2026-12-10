@@ -130,7 +130,7 @@ Lorsque la loi l'impose, certaines données d'identification peuvent devoir êtr
 
 ### Administration et support
 
-- **Données :** les administrateurs peuvent rechercher un compte par e-mail ou par nom, le désactiver ou le réactiver, et consulter des statistiques d'usage agrégées ; échanges par e-mail avec l'Éditeur.
+- **Données :** les administrateurs peuvent rechercher un compte par e-mail ou par nom, le désactiver ou le réactiver, et consulter des statistiques d'usage agrégées ; échanges par e-mail avec l'Éditeur ; les messages envoyés sans compte depuis la page Contact (adresse e-mail, objet, message), l'adresse ne servant qu'à y répondre.
 - **Finalités :** administrer le Service, répondre à vos demandes.
 - **Base légale :** intérêt légitime de l'Éditeur ; exécution du contrat.
 - **Conservation :** les échanges de support, le temps nécessaire au traitement de la demande, puis [à compléter : durée].

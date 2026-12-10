@@ -3,6 +3,19 @@ export type SupportKind = 'PROBLEM' | 'FEATURE' | 'QUESTION' | 'ACCOUNT';
 
 export const SUPPORT_KINDS: SupportKind[] = ['PROBLEM', 'FEATURE', 'QUESTION', 'ACCOUNT'];
 
+/** The address visitors without an account write to, as the legal texts give it. */
+export const CONTACT_ADDRESS = 'contact@swirlit.dev';
+
+/** A visitor's message from the Contact page; `website` is the field hidden from people, null when left empty. */
+export interface VisitorSupportRequest {
+  email: string;
+  kind: SupportKind;
+  subject: string;
+  description: string;
+  language: 'FR' | 'EN';
+  website: string | null;
+}
+
 /** A screenshot or a PDF sent with a request. */
 export interface SupportAttachment {
   id: number;
@@ -30,9 +43,9 @@ export interface SupportRequest {
   attachments: SupportAttachment[];
 }
 
-/** A request as the administrators see it, with its author's address. */
+/** A request as the administrators see it, with its author's address; no account for a visitor's, from the Contact page. */
 export interface ReceivedSupportRequest {
   request: SupportRequest;
-  userId: number;
+  userId: number | null;
   email: string | null;
 }

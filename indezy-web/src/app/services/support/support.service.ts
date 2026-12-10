@@ -1,16 +1,23 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ReceivedSupportRequest, SupportAttachment, SupportKind, SupportRequest } from '../../models';
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
+import { ReceivedSupportRequest, SupportAttachment, SupportKind, SupportRequest, VisitorSupportRequest } from '../../models';
 
-/** Requests to support: a member's own, and the administrators' list and answers. */
+/** Requests to support: a member's own, a visitor's from the Contact page, and the administrators' list and answers. */
 @Injectable({ providedIn: 'root' })
 export class SupportService {
   private readonly http = inject(HttpClient);
 
   send(request: { kind: SupportKind; subject: string; description: string; context: string | null }): Observable<SupportRequest> {
     return this.http.post<SupportRequest>(`${environment.apiUrl}/support/requests`, request);
+  }
+
+  /** A visitor's message from the Contact page, without an account; answered by email. Its page says what went wrong. */
+  contact(request: VisitorSupportRequest): Observable<void> {
+    return this.http.post<void>(`${environment.apiUrl}/public/support/requests`, request,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Adds a screenshot or a PDF to a request just sent. */

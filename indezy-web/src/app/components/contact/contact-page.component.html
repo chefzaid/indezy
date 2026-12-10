@@ -1,0 +1,66 @@
+@if (!auth.isAuthenticated()) {
+  <app-public-page-header></app-public-page-header>
+}
+<div class="contact-page">
+  <article class="card" data-contact-page>
+    <h1>{{ 'contact.title' | translate }}</h1>
+    <p class="intro">{{ 'contact.intro' | translate }}</p>
+    @if (auth.isAuthenticated()) {
+      <p class="member" data-contact-member>
+        <mat-icon aria-hidden="true">support_agent</mat-icon>
+        <span>{{ 'contact.member' | translate }} <a routerLink="/support">{{ 'support.title' | translate }}</a></span>
+      </p>
+    }
+    @if (sentTo) {
+      <output class="sent" data-contact-sent>
+        <mat-icon aria-hidden="true">mark_email_read</mat-icon>
+        <span>{{ 'contact.sent' | translate:{ email: sentTo } }}</span>
+      </output>
+      <div class="actions">
+        <button mat-stroked-button type="button" (click)="writeAgain()" data-contact-again>{{ 'contact.again' | translate }}</button>
+      </div>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="send()" data-contact-form>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'contact.email' | translate }}</mat-label>
+          <input matInput type="email" formControlName="email" autocomplete="email" maxlength="254" required data-contact-email>
+          <mat-error>{{ (form.controls.email.hasError('required') ? 'support.required' : 'contact.emailInvalid') | translate }}</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'support.kind' | translate }}</mat-label>
+          <mat-select formControlName="kind" data-contact-kind>
+            @for (kind of kinds; track kind) {
+              <mat-option [value]="kind">{{ 'support.kinds.' + kind | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'support.subject' | translate }}</mat-label>
+          <input matInput formControlName="subject" maxlength="150" required data-contact-subject>
+          <mat-error>{{ 'support.required' | translate }}</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'contact.message' | translate }}</mat-label>
+          <textarea matInput formControlName="description" rows="6" maxlength="5000" required data-contact-description></textarea>
+          <mat-error>{{ 'support.required' | translate }}</mat-error>
+        </mat-form-field>
+        <div class="trap" aria-hidden="true">
+          <label for="contact-website">Website</label>
+          <input id="contact-website" type="text" formControlName="website" tabindex="-1" autocomplete="off" data-contact-website>
+        </div>
+        <p class="privacy">
+          {{ 'contact.privacy' | translate }} <a routerLink="/legal/privacy">{{ 'legal.privacy' | translate }}</a>
+        </p>
+        @if (error) {
+          <p class="error" role="alert" data-contact-error>{{ error | translate }}</p>
+        }
+        <div class="actions">
+          <button mat-flat-button color="primary" type="submit" [disabled]="sending" data-contact-send>
+            <mat-icon>send</mat-icon>{{ 'support.send' | translate }}
+          </button>
+        </div>
+      </form>
+    }
+    <p class="direct">{{ 'contact.direct' | translate }} <a [href]="'mailto:' + address" data-contact-address>{{ address }}</a></p>
+  </article>
+</div>

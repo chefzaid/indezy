@@ -33,7 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Alice writes to support from the app; an administrator answers, which emails her; Bob sees neither. */
+/** Alice writes to support from the app, a visitor from the Contact page; an administrator answers, which emails them; Bob sees neither. */
 @TestPropertySource(properties = {"indezy.admin.emails=" + AdminIntegrationTest.CHIEF, "indezy.mail.resend-api-key=re_test"})
 class SupportIntegrationTest extends TwoAccountsIntegrationTest {
 
@@ -206,6 +206,59 @@ class SupportIntegrationTest extends TwoAccountsIntegrationTest {
             .getBody()).containsEntry("status", "CLOSED");
         // Only the first answer tried to email: none without email set up.
         verify(mailer, org.mockito.Mockito.times(1)).send(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void answersAVisitorFromTheContactPageByEmail() {
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenReturn("e-2");
+        String address = "203.0.113.41";
+        assertThat(visitor(address, Map.of("email", "lea@example", "kind", "QUESTION", "subject", "Teams", "description", "?")).getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(visitor(address, Map.of("email", "Lea@Example.org", "kind", "QUESTION", "subject", " Teams pricing ",
+            "description", "Do you have a plan for five freelancers?", "language", "EN")).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        // A robot filling the field hidden from people is answered alike, and nothing is kept.
+        assertThat(visitor(address, Map.of("email", "bot@example.org", "kind", "QUESTION", "subject", "Cheap SEO", "description", "Buy",
+            "website", "https://spam.example")).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        Account chief = chief();
+        List<Map<String, Object>> received = call(chief, HttpMethod.GET, "/admin/support/requests", null, List.class).getBody();
+        assertThat(received).noneMatch(entry -> "Cheap SEO".equals(((Map<String, Object>) entry.get("request")).get("subject")));
+        Map<String, Object> lea = received.stream().filter(entry -> "Teams pricing".equals(((Map<String, Object>) entry.get("request")).get("subject")))
+            .findFirst().orElseThrow();
+        assertThat(lea).containsEntry("userId", null).containsEntry("email", "lea@example.org");
+        long id = ((Number) ((Map<String, Object>) lea.get("request")).get("id")).longValue();
+        // Neither a member nor anyone else reads a visitor's request.
+        assertThat(call(alice, HttpMethod.GET, "/support/requests", null, List.class).getBody())
+            .noneMatch(request -> "Teams pricing".equals(((Map<String, Object>) request).get("subject")));
+
+        assertThat(call(chief, HttpMethod.PUT, "/admin/support/requests/" + id, Map.of("answer", "Yes: the Teams tier.\nWe will write.", "close", false),
+            Map.class).getBody()).containsEntry("status", "ANSWERED");
+        ArgumentCaptor<Email> email = ArgumentCaptor.forClass(Email.class);
+        verify(mailer).send(email.capture());
+        // The answer itself, in the language they wrote in: they have no account to read it in.
+        assertThat(email.getValue().to()).isEqualTo("lea@example.org");
+        assertThat(email.getValue().subject()).isEqualTo("Indezy support answered your request");
+        assertThat(email.getValue().text()).contains("Teams pricing", "Yes: the Teams tier.\nWe will write.", "/contact");
+        assertThat(email.getValue().html()).contains("Yes: the Teams tier.<br>We will write.");
+
+        // Three an hour from one address.
+        for (int index = 0; index < 2; index++) {
+            assertThat(visitor(address, Map.of("email", "lea@example.org", "kind", "QUESTION", "subject", "Again " + index, "description", "?"))
+                .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        }
+        ResponseEntity<String> refused = visitor(address, Map.of("email", "lea@example.org", "kind", "QUESTION", "subject", "More", "description", "?"));
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(refused.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("3600");
+        assertThat(visitor("203.0.113.42", Map.of("email", "max@example.org", "kind", "PROBLEM", "subject", "Sign-in", "description", "?"))
+            .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    private ResponseEntity<String> visitor(String address, Map<String, Object> body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Forwarded-For", address);
+        return exchange("/public/support/requests", HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
     }
 
     private ResponseEntity<Map> upload(Account account, String path, byte[] content, String name) {

@@ -3572,7 +3572,8 @@
       "none": "No request.",
       "answered": "Answered: the member is told by email",
       "loadError": "The requests could not be loaded.",
-      "answerError": "The answer could not be sent."
+      "answerError": "The answer could not be sent.",
+      "visitor": "visitor"
     },
     "helpFeedback": "Help articles",
     "helpFeedbackHint": "How the help articles' readers answered Was this helpful? over the last 90 days, anonymously, the most answered first.",
@@ -6024,6 +6025,20 @@
     "filesMax": "Up to {{max}} files go with a request.",
     "fileRefused": "{{name}} is left out: send a PNG, a JPEG or a PDF of 5 MB at most.",
     "downloadError": "The file could not be downloaded."
+  },
+  "contact": {
+    "title": "Contact",
+    "intro": "A question about Indezy, trouble signing in, an idea? Write to the Indezy team: we answer by email.",
+    "member": "You are signed in: write from Support to follow the answer in the app.",
+    "email": "Your email address",
+    "emailInvalid": "Enter a valid email address",
+    "message": "Your message",
+    "privacy": "Your address is used only to answer you.",
+    "sent": "Message sent: the answer will come to {{email}}.",
+    "again": "Write another message",
+    "tooMany": "Up to 3 messages an hour: try again later, or write to us directly.",
+    "sendError": "The message could not be sent: try again in a moment, or write to us directly.",
+    "direct": "You can also write to"
   },
   "availabilityEmails": {
     "waitingLimit": "Up to 200 emails can wait to go at a time: wait for some to go, or cancel some first",

@@ -115,6 +115,12 @@ export const routes: Routes = [
     loadComponent: () => import('./components/legal/legal-page.component').then(m => m.LegalPageComponent)
   },
   {
+    // Visitors without an account write to the Indezy team, answered by email.
+    path: 'contact',
+    title: 'contact.title',
+    loadComponent: () => import('./components/contact/contact-page.component').then(m => m.ContactPageComponent)
+  },
+  {
     path: 'legal',
     title: 'legal.title',
     pathMatch: 'full',

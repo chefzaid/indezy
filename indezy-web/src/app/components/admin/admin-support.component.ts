@@ -11,7 +11,10 @@ import { NotificationService } from '../../services/notification/notification.se
 import { SupportService } from '../../services/support/support.service';
 import { saveBlob } from '../../shared/utils/download-file';
 
-/** **Admin → Support**: the members' requests, open ones first, each answered (and closed) from here, which emails the member. */
+/**
+ * **Admin → Support**: the members' requests and the visitors' from the Contact page, open ones first, each answered (and
+ * closed) from here, which emails the member that an answer waits in the app, or the visitor the answer.
+ */
 @Component({
   selector: 'app-admin-support',
   imports: [DatePipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule],
@@ -22,7 +25,11 @@ import { saveBlob } from '../../shared/utils/download-file';
           <strong>{{ entry.request.subject }}</strong>
           <span class="status">{{ 'support.statuses.' + entry.request.status | translate }}</span>
         </header>
-        <p class="meta">{{ 'support.kinds.' + entry.request.kind | translate }} · {{ entry.email }} · {{ entry.request.createdAt | date:'medium' }}</p>
+        <p class="meta">
+          {{ 'support.kinds.' + entry.request.kind | translate }} · {{ entry.email }}@if (entry.userId === null) {
+            <span class="visitor" data-admin-support-visitor>{{ 'admin.support.visitor' | translate }}</span>
+          } · {{ entry.request.createdAt | date:'medium' }}
+        </p>
         <p class="text">{{ entry.request.description }}</p>
         @if (entry.request.context) {
           <pre class="context">{{ entry.request.context }}</pre>
@@ -63,6 +70,8 @@ import { saveBlob } from '../../shared/utils/download-file';
     .request { padding: 12px 0; border-bottom: 1px solid var(--app-border); }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
     .meta { margin: 4px 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; overflow-wrap: anywhere; }
+    .visitor { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container); }
     .text, .answer { white-space: pre-line; overflow-wrap: anywhere; }
     .answer { padding-left: 12px; border-left: 3px solid var(--mat-sys-primary); }
     .context { padding: 8px; background: var(--mat-sys-surface-container); font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }

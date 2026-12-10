@@ -1,0 +1,84 @@
+.contact-page {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+
+.card {
+  padding: 24px 28px;
+  border: 1px solid var(--app-border);
+  border-radius: 16px;
+  background: var(--app-surface);
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.625rem;
+}
+
+.intro,
+.privacy,
+.direct {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.intro {
+  margin: 0 0 16px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.member,
+.sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container);
+}
+
+.sent mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+/* Out of sight and out of reach for people; robots filling every field fill it too. */
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.privacy {
+  margin: 0 0 8px;
+  font-size: .8125rem;
+}
+
+.error {
+  margin: 0 0 8px;
+  color: var(--mat-sys-error);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.direct {
+  margin: 16px 0 0;
+  font-size: .875rem;
+}
+
+@media (max-width: 599.98px) {
+  .card {
+    padding: 18px 16px;
+  }
+}

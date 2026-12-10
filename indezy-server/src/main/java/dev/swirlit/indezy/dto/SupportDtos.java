@@ -1,8 +1,11 @@
 package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.SupportRequest;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -27,6 +30,22 @@ public final class SupportDtos {
         }
     }
 
+    /**
+     * A visitor's request from the Contact page: the address to answer, the language to answer in (French when none),
+     * and {@code website}, a field hidden from people that only robots fill in.
+     */
+    public record VisitorRequest(@NotBlank @Email @Pattern(regexp = "[^@\\s]++@[^@\\s.]++(?:\\.[^@\\s.]++)++") @Size(max = SupportRequest.EMAIL_MAX) String email,
+                                 @NotNull SupportRequest.Kind kind, @NotBlank @Size(max = SupportRequest.SUBJECT_MAX) String subject,
+                                 @NotBlank @Size(max = SupportRequest.DESCRIPTION_MAX) String description, DocumentLanguage language,
+                                 @Size(max = 200) String website) {
+
+        // Never the visitor's address or text in a log.
+        @Override
+        public String toString() {
+            return "VisitorRequest[kind=" + kind + "]";
+        }
+    }
+
     /** A request as its author sees it, with the answer once given. */
     public record Request(Long id, SupportRequest.Kind kind, String subject, String description, String context, SupportRequest.Status status,
                           String answer, LocalDateTime createdAt, Instant answeredAt, List<Attachment> attachments) {
@@ -45,7 +64,7 @@ public final class SupportDtos {
     public record Attachment(Long id, Long requestId, String fileName, String contentType, long sizeBytes) {
     }
 
-    /** A request as the administrators see it: its author's address, to write to them otherwise. */
+    /** A request as the administrators see it: its author's address, to write to them otherwise; no account for a visitor's. */
     public record Received(Request request, Long userId, String email) {
 
         @Override

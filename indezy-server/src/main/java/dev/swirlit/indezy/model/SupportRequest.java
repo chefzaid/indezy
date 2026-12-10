@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.model;
 
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,8 +13,9 @@ import lombok.Setter;
 import java.time.Instant;
 
 /**
- * A member's request to support (see docs/features.md#support-requests): its kind, subject, description and the
- * technical context they chose to send, then the administrators' answer. It goes with its account.
+ * A request to support (see docs/features.md#support-requests): a member's, with the technical context they chose to
+ * send, or a visitor's from the Contact page, with the address and language to answer them in; its kind, subject and
+ * description, then the administrators' answer. A member's goes with their account.
  */
 @Entity
 @Table(name = "support_requests", indexes = @Index(name = "idx_support_requests_user", columnList = "user_id"))
@@ -25,6 +27,7 @@ public class SupportRequest extends BaseEntity {
     public static final int DESCRIPTION_MAX = 5_000;
     public static final int CONTEXT_MAX = 2_000;
     public static final int ANSWER_MAX = 5_000;
+    public static final int EMAIL_MAX = 254;
 
     /** What the request is about. */
     public enum Kind { PROBLEM, FEATURE, QUESTION, ACCOUNT }
@@ -32,8 +35,18 @@ public class SupportRequest extends BaseEntity {
     /** Where the request stands. */
     public enum Status { OPEN, ANSWERED, CLOSED }
 
-    @Column(name = "user_id", nullable = false)
+    /** The member who sent it; null for a visitor's. */
+    @Column(name = "user_id")
     private Long userId;
+
+    /** A visitor's address, the answer emailed there; null for a member's. */
+    @Column(name = "visitor_email", length = EMAIL_MAX)
+    private String visitorEmail;
+
+    /** The language a visitor wrote in, the answer's email written in it; null for a member's. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visitor_language", length = 2)
+    private DocumentLanguage visitorLanguage;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "kind", nullable = false, length = 10)

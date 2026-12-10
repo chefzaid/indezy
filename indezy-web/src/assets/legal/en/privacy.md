@@ -132,7 +132,7 @@ Where the law requires it, some identification data may have to be kept longer t
 
 ### Administration and support
 
-- **Data:** administrators can search for an account by email or name, disable or enable it, and read aggregated usage statistics; email exchanges with the Publisher.
+- **Data:** administrators can search for an account by email or name, disable or enable it, and read aggregated usage statistics; email exchanges with the Publisher; the messages sent without an account from the Contact page (email address, subject, message), the address used only to answer them.
 - **Purposes:** administering the Service, answering your requests.
 - **Legal basis:** the Publisher's legitimate interest; performance of the contract.
 - **Retention:** support exchanges, for as long as needed to handle the request, then [to be completed: period].

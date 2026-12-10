@@ -3,9 +3,11 @@ package dev.swirlit.indezy.controller;
 import dev.swirlit.indezy.dto.SupportDtos;
 import dev.swirlit.indezy.model.SupportAttachment;
 import dev.swirlit.indezy.service.SupportService;
+import dev.swirlit.indezy.util.ClientAddress;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,7 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 
-/** Support requests: a member's own, and the administrators' list and answers. */
+/** Support requests: a member's own, a visitor's from the Contact page, and the administrators' list and answers. */
 @RestController
 @RequiredArgsConstructor
 @Tag(name = "Support", description = "Requests to support sent from the app, and their answers")
@@ -37,6 +39,13 @@ public class SupportController {
     @ResponseStatus(HttpStatus.CREATED)
     public SupportDtos.Request create(@Valid @RequestBody SupportDtos.NewRequest request) {
         return support.create(SecurityUtils.getCurrentUserId(), request);
+    }
+
+    @Operation(summary = "Send a request to support without an account", description = "From the Contact page; 3 an hour from one address")
+    @PostMapping("/public/support/requests")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void contact(@Valid @RequestBody SupportDtos.VisitorRequest request, HttpServletRequest http) {
+        support.contact(ClientAddress.of(http), request);
     }
 
     @Operation(summary = "Add a screenshot or a PDF to a request just sent", description = "Up to 3 files of 5 MB, within an hour of sending")

@@ -56,10 +56,16 @@ sending, the request still open): images drawn anew as the network's are (an opa
 it carried dropped), PDFs checked by the platform's ClamAV, anything else refused; its author and the administrators
 download them (`GET /api/support/requests/{id}/attachments/{attachmentId}`, served sandboxed and not cached), and they go
 with the request.
+Visitors without an account write from **Contact** (`/contact`, linked from every page's footer,
+`POST /api/public/support/requests`): their email address, the kind, a subject and a message, the interface's language
+sent with them; three an hour from one address and fifty a day from all visitors at most (`429` with `Retry-After`
+past that), and a field hidden from people that only robots fill in, whose messages are answered alike and dropped.
+The page also gives `contact@swirlit.dev`; a signed-in member is pointed to Support instead.
 **My requests** lists them, the newest first, with their status and answer (`GET /api/support/requests`). **Admin →
-Support** lists every request, open ones first, with its author's address, and answers it, closing it or not
-(`GET`/`PUT /api/admin/support/requests`); the member is emailed that an answer waits in the app, the answer itself not
-in the email. Requests go with their account and are part of the data export. An error message in the app offers
+Support** lists every request, open ones first, with its author's address (a visitor's marked as such), and answers it,
+closing it or not (`GET`/`PUT /api/admin/support/requests`); the member is emailed that an answer waits in the app, the
+answer itself not in the email, while a visitor, who has no account, gets the answer itself, in the language they wrote
+in, with a link to Contact to write again. Requests go with their account and are part of the data export. An error message in the app offers
 **Report** (and stays 6 seconds), which opens Support on a problem with that error and the page it came from; pages
 open without an account keep **Close**.
 A **Copy** button says the text was copied, or that the browser refused it, to select and copy it by hand. A page opened
@@ -96,7 +102,7 @@ with its two languages.
 The legal texts (`/legal/notice`, `/legal/terms`, `/legal/privacy`: legal notice, terms of use, privacy policy) are
 Markdown files too (`src/assets/legal/<fr|en>/`), the French version prevailing, open without an account and linked from
 the presentation page's footer and the help center. What the publisher still has to give (legal form, address,
-registration) is marked **[à compléter]** in them. Visitors write to `contact@swirlit.dev`, given in those texts and as **Contact** in the presentation page's footer.
+registration) is marked **[à compléter]** in them. Visitors write to `contact@swirlit.dev`, given in those texts, or from **Contact** in the footer ([Support Requests](#support-requests)).
 
 ## Privacy Settings
 

@@ -4,6 +4,8 @@ import dev.swirlit.indezy.admin.AdminService;
 import dev.swirlit.indezy.dto.SupportDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
+import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.mail.SupportAnswerEmailComposer;
@@ -31,12 +33,15 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The members' requests to support (see docs/features.md#support-requests): sent from the app, at most
- * {@value #DAILY_MAX} a day, listed with their answers; the administrators answer them, which emails the member. Up to
+ * The requests to support (see docs/features.md#support-requests): the members', sent from the app, at most
+ * {@value #DAILY_MAX} a day, listed with their answers; the visitors', sent from the Contact page without an account, at
+ * most {@value #VISITOR_HOURLY_MAX} an hour from one address and {@value #VISITORS_DAILY_MAX} a day in all. The
+ * administrators answer them, which emails the member that an answer waits in the app, or the visitor the answer. Up to
  * {@value SupportAttachment#PER_REQUEST} screenshots or PDFs go with a request, added within {@link #ATTACH_WITHIN} of
  * sending it: images drawn anew (which drops what else they carry), PDFs checked for malware.
  */
@@ -46,6 +51,9 @@ import java.util.stream.Collectors;
 public class SupportService {
 
     static final int DAILY_MAX = 10;
+    static final int VISITOR_HOURLY_MAX = 3;
+    /** All visitors together: a flood from many addresses stops there rather than burying the members' requests. */
+    static final int VISITORS_DAILY_MAX = 50;
     /** Files are added right after the request is sent, not to an old one. */
     static final Duration ATTACH_WITHIN = Duration.ofHours(1);
     private static final int ADMIN_PAGE = 200;
@@ -60,6 +68,7 @@ public class SupportService {
     private final SupportAnswerEmailComposer composer;
     private final Clock clock;
     private final Transactions transactions;
+    private final RecentAttempts visitors = new RecentAttempts(VISITOR_HOURLY_MAX, Duration.ofHours(1), 10_000);
 
     @Transactional
     public SupportDtos.Request create(Long userId, SupportDtos.NewRequest request) {
@@ -77,6 +86,33 @@ public class SupportService {
         return toDto(saved, List.of());
     }
 
+    /**
+     * Records a visitor's request from the Contact page, sent from {@code address}. One filling the field hidden from
+     * people is dropped, answered alike so that a robot learns nothing from it.
+     */
+    @Transactional
+    public void contact(String address, SupportDtos.VisitorRequest request) {
+        if (request.website() != null && !request.website().isBlank()) {
+            log.info("A contact request filling the hidden field was dropped");
+            return;
+        }
+        if (!visitors.tryAcquire(address, clock.instant())) {
+            throw new TooManyRequestsException("Up to " + VISITOR_HOURLY_MAX + " messages an hour: try again later", Duration.ofHours(1));
+        }
+        if (requests.countByUserIdIsNullAndCreatedAtAfter(LocalDateTime.now(clock).minusDays(1)) >= VISITORS_DAILY_MAX) {
+            log.warn("Contact request refused: {} visitors' requests in the last day", VISITORS_DAILY_MAX);
+            throw new TooManyRequestsException("Too many messages today: try again tomorrow", Duration.ofHours(1));
+        }
+        SupportRequest created = new SupportRequest();
+        created.setVisitorEmail(request.email().strip().toLowerCase(Locale.ROOT));
+        created.setVisitorLanguage(Objects.requireNonNullElse(request.language(), DocumentLanguage.FR));
+        created.setKind(request.kind());
+        created.setSubject(request.subject().strip());
+        created.setDescription(request.description().strip());
+        SupportRequest saved = requests.save(created);
+        log.info("A visitor sent support request {} ({})", saved.getId(), saved.getKind());
+    }
+
     @Transactional(readOnly = true)
     public List<SupportDtos.Request> mine(Long userId) {
         List<SupportRequest> found = requests.findByUserIdOrderByCreatedAtDesc(userId);
@@ -91,11 +127,11 @@ public class SupportService {
         Map<Long, List<SupportDtos.Attachment>> files = filesOf(found);
         // The authors' emails read together, not one request at a time.
         Map<Long, String> emails = new java.util.HashMap<>();
-        users.findAllById(found.stream().map(SupportRequest::getUserId).distinct().toList())
+        users.findAllById(found.stream().map(SupportRequest::getUserId).filter(Objects::nonNull).distinct().toList())
             .forEach(user -> emails.put(user.getId(), user.getEmail()));
         return found.stream()
             .map(request -> new SupportDtos.Received(toDto(request, files.getOrDefault(request.getId(), List.of())), request.getUserId(),
-                emails.get(request.getUserId())))
+                request.getUserId() == null ? request.getVisitorEmail() : emails.get(request.getUserId())))
             .toList();
     }
 
@@ -150,7 +186,7 @@ public class SupportService {
 
     /** Refuses a file for a request not the member's, no longer open to files, or holding its share already. */
     private void open(Long userId, Long requestId) {
-        SupportRequest request = requests.findById(requestId).filter(found -> found.getUserId().equals(userId))
+        SupportRequest request = requests.findById(requestId).filter(found -> Objects.equals(found.getUserId(), userId))
             .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
         if (request.getStatus() != SupportRequest.Status.OPEN ||
             request.getCreatedAt().isBefore(LocalDateTime.now(clock).minus(ATTACH_WITHIN))) {
@@ -165,7 +201,7 @@ public class SupportService {
     @Transactional(readOnly = true)
     public SupportAttachment file(Long userId, Long requestId, Long attachmentId) {
         SupportRequest request = requests.findById(requestId).orElseThrow(() -> new ResourceNotFoundException("File not found"));
-        if (!request.getUserId().equals(userId) && !admin.isAdmin(userId)) {
+        if (!Objects.equals(request.getUserId(), userId) && !admin.isAdmin(userId)) {
             throw new ResourceNotFoundException("File not found");
         }
         return attachments.findByIdAndRequestId(attachmentId, requestId).orElseThrow(() -> new ResourceNotFoundException("File not found"));
@@ -194,8 +230,8 @@ public class SupportService {
     }
 
     /**
-     * Answers a request, closing it on request, and tells its author by email when email can go: once the answer is saved,
-     * so Resend's answer time holds no transaction.
+     * Answers a request, closing it on request, and tells its author by email when email can go (a visitor gets the answer
+     * itself, having no account to read it in): once the answer is saved, so Resend's answer time holds no transaction.
      */
     public SupportDtos.Request answer(Long adminId, Long requestId, SupportDtos.Answer answer) {
         record Answered(SupportDtos.Request dto, SupportRequest request, User author) {
@@ -207,12 +243,22 @@ public class SupportService {
             request.setAnsweredAt(clock.instant());
             request.setStatus(answer.close() ? SupportRequest.Status.CLOSED : SupportRequest.Status.ANSWERED);
             return new Answered(toDto(request, filesOf(List.of(request)).getOrDefault(request.getId(), List.of())), request,
-                users.findById(request.getUserId()).orElse(null));
+                request.getUserId() == null ? null : users.findById(request.getUserId()).orElse(null));
         });
         if (answered.author() != null) {
             tell(answered.author(), answered.request());
+        } else if (answered.request().getVisitorEmail() != null) {
+            tellVisitor(answered.request());
         }
         return answered.dto();
+    }
+
+    private void tellVisitor(SupportRequest request) {
+        if (!mailer.configured()) {
+            return;
+        }
+        send(request, composer.composeAnswer(request.getVisitorEmail(), request.getSubject(), request.getAnswer(),
+            Objects.requireNonNullElse(request.getVisitorLanguage(), DocumentLanguage.FR), key(request)));
     }
 
     private void tell(User user, SupportRequest request) {
@@ -221,9 +267,17 @@ public class SupportService {
         }
         DocumentLanguage language = user.getLanguagePreference() != null && user.getLanguagePreference().toLowerCase(Locale.ROOT).startsWith("en") ?
             DocumentLanguage.EN : DocumentLanguage.FR;
+        send(request, composer.compose(user.getEmail(), request.getSubject(), language, key(request)));
+    }
+
+    /** The answer's email key: one email an answer, however often Resend is asked. */
+    private static String key(SupportRequest request) {
+        return "support-answer/" + request.getId() + "/" + request.getAnsweredAt().toEpochMilli();
+    }
+
+    private void send(SupportRequest request, Email email) {
         try {
-            mailer.send(composer.compose(user.getEmail(), request.getSubject(), language, "support-answer/" + request.getId() + "/" +
-                request.getAnsweredAt().toEpochMilli()));
+            mailer.send(email);
         } catch (MailException e) {
             log.warn("The answer email of support request {} was not sent: {}", request.getId(), e.getMessage());
         } catch (InterruptedException e) {

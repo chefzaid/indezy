@@ -14,6 +14,9 @@ public interface SupportRequestRepository extends JpaRepository<SupportRequest, 
 
     long countByUserIdAndCreatedAtAfter(Long userId, LocalDateTime since);
 
+    /** The visitors' requests sent since then, from the Contact page. */
+    long countByUserIdIsNullAndCreatedAtAfter(LocalDateTime since);
+
     /** The requests for the administrators: open ones first, then the newest. */
     @Query("select r from SupportRequest r order by case when r.status = dev.swirlit.indezy.model.SupportRequest.Status.OPEN then 0 else 1 end, " +
         "r.createdAt desc")

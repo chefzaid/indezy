@@ -3572,7 +3572,8 @@
       "none": "Aucune demande.",
       "answered": "Répondu : le membre est prévenu par e-mail",
       "loadError": "Les demandes n'ont pas pu être chargées.",
-      "answerError": "La réponse n'a pas pu partir."
+      "answerError": "La réponse n'a pas pu partir.",
+      "visitor": "visiteur"
     },
     "helpFeedback": "Articles d'aide",
     "helpFeedbackHint": "Ce qu'ont répondu les lecteurs des articles d'aide à « Cet article vous a-t-il aidé ? » ces 90 derniers jours, anonymement, les plus répondus d'abord.",
@@ -6024,6 +6025,20 @@
     "filesMax": "Jusqu'à {{max}} fichiers accompagnent une demande.",
     "fileRefused": "{{name}} est laissé de côté : envoyez un PNG, un JPEG ou un PDF de 5 Mo au plus.",
     "downloadError": "Le fichier n'a pas pu être téléchargé."
+  },
+  "contact": {
+    "title": "Contact",
+    "intro": "Une question sur Indezy, un souci de connexion, une idée ? Écrivez à l’équipe d’Indezy : nous répondons par e-mail.",
+    "member": "Vous êtes connecté : écrivez depuis Support pour suivre la réponse dans l’application.",
+    "email": "Votre adresse e-mail",
+    "emailInvalid": "Saisissez une adresse e-mail valide",
+    "message": "Votre message",
+    "privacy": "Votre adresse ne sert qu’à vous répondre.",
+    "sent": "Message envoyé : la réponse arrivera à {{email}}.",
+    "again": "Écrire un autre message",
+    "tooMany": "Trois messages par heure au plus : réessayez plus tard, ou écrivez-nous directement.",
+    "sendError": "Le message n’a pas pu être envoyé : réessayez dans un instant, ou écrivez-nous directement.",
+    "direct": "Vous pouvez aussi écrire à"
   },
   "availabilityEmails": {
     "waitingLimit": "200 e-mails au plus peuvent attendre leur envoi : attendez que certains partent, ou annulez-en d'abord",
