@@ -11,7 +11,8 @@ const BASE = 'https://indezy.test';
 /** Chromium with the extension loaded, and its service worker. */
 async function withExtension(): Promise<{ context: BrowserContext; worker: Worker }> {
   const executablePath = test.info().project.use.launchOptions?.executablePath;
-  const context = await chromium.launchPersistentContext('', { headless: true, executablePath,
+  // The headless shell Playwright runs by default loads no extension: the full Chromium's headless mode does.
+  const context = await chromium.launchPersistentContext('', { headless: true, ...(executablePath ? { executablePath } : { channel: 'chromium' }),
     args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`] });
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
   // Indezy itself is not needed: the test checks which form the extension opens.
