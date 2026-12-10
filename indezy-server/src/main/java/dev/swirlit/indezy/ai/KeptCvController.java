@@ -33,6 +33,10 @@ public class KeptCvController {
 
     /** The paragraphs kept, to write into the file. */
     public record KeptRequest(@NotEmpty @Size(max = KeptCvAiService.CHANGES_MAX) @Valid List<KeptCvAiService.Kept> paragraphs) {
+
+        public KeptRequest {
+            paragraphs = paragraphs == null ? List.of() : List.copyOf(paragraphs);
+        }
     }
 
     @Operation(summary = "The kept Word CV reworded for an opportunity, paragraph by paragraph before and after",

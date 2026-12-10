@@ -84,7 +84,7 @@ public class KeptCvAiService {
     public record Rewriting(@JsonPropertyDescription("Only the paragraphs worth rewording, each once") List<Rewritten> paragraphs) {
 
         public Rewriting {
-            paragraphs = paragraphs == null ? List.of() : paragraphs.stream().filter(Objects::nonNull).toList();
+            paragraphs = paragraphs == null ? List.of() : List.copyOf(paragraphs.stream().filter(Objects::nonNull).toList());
         }
     }
 
