@@ -232,7 +232,10 @@ export function keptCvErrorKey(error: HttpErrorResponse): string {
   if (message.includes('no text to translate')) {
     return 'ai.keptCv.noText';
   }
-  return message.includes('long enough') ? 'ai.keptCv.noProse' : message.includes('.docx') ? 'ai.keptCv.notWord' : aiErrorKey(error);
+  if (message.includes('long enough')) {
+    return 'ai.keptCv.noProse';
+  }
+  return message.includes('.docx') ? 'ai.keptCv.notWord' : aiErrorKey(error);
 }
 
 /** As {@link aiErrorKey} for a request answered with a file, whose error body comes as a blob. */

@@ -195,10 +195,10 @@ export class DossierButtonComponent {
   /** Asks the AI to reword the kept Word CV for the opportunity or offer, then opens it to review before writing the file. */
   rewordKeptCv(): void {
     const { projectId, offerId } = this;
-    const target = projectId ? { projectId } : offerId ? { offerId } : null;
-    if (!target) {
+    if (!projectId && !offerId) {
       return;
     }
+    const target = projectId ? { projectId } : { offerId: offerId! };
     this.busy = true;
     this.ai.reviewKeptCv(target).subscribe({
       next: review => {
