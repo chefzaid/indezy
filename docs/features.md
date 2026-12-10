@@ -1839,8 +1839,8 @@ kept. On upload the page shows the placeholders found, those unknown (left as wr
 lacks (number, date, seller, client, lines, totals, mentions), which the filled document adds at its end rather than
 leaving out. **Preview** downloads it filled with the latest invoice or quote, or a sample one before the first
 (`GET /api/invoices/template-preview`, `GET /api/quotes/template-preview`, 404 without a template). **Download as Word**
-then fills the template; the PDF keeps the built-in layout (a PDF of the template
-waits on the owner's choice of converter).
+then fills the template; the PDF keeps the built-in layout and its style (the owner's choice: the template drives
+the Word copy only).
 
 **Create a credit note** on an issued invoice drafts one with the same lines, to reduce for a partial credit; it is
 issued in the same numbering and cannot credit more than what is left. Fully credited, the invoice reads **Credited**.
