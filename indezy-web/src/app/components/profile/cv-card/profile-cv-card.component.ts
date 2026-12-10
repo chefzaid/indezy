@@ -3,19 +3,26 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
 import { filter, switchMap } from 'rxjs';
-import { ProfileCv } from '../../../models';
+import { DocumentLanguage, ProfileCv } from '../../../models';
+import { AiService, keptCvErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { saveBlob } from '../../../shared/utils/download-file';
+import { KeptCvReviewData, KeptCvReviewDialogComponent } from '../../../shared/components/kept-cv-review-dialog/kept-cv-review-dialog.component';
 
-/** The CV kept in the profile (see docs/features.md#profile-import): download it, replace it or remove it. */
+/**
+ * The CV kept in the profile (see docs/features.md#profile-import): download it, replace it or remove it; a Word CV can be
+ * translated by AI into English or French in its own layout (see docs/features.md#ai-features).
+ */
 @Component({
   selector: 'app-profile-cv-card',
-  imports: [DatePipe, MatButtonModule, MatIconModule, TranslateModule],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatMenuModule, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="cv" aria-labelledby="profile-cv-title" data-profile-cv>
@@ -31,6 +38,18 @@ import { saveBlob } from '../../../shared/utils/download-file';
           <button mat-stroked-button type="button" (click)="download()" data-profile-cv-download>
             <mat-icon>download</mat-icon>{{ 'profileCv.download' | translate }}
           </button>
+          @if (word) {
+            <button mat-stroked-button type="button" [matMenuTriggerFor]="translateMenu" [disabled]="busy" data-profile-cv-translate>
+              <mat-icon>translate</mat-icon>{{ 'ai.keptCv.translate' | translate }}
+            </button>
+            <mat-menu #translateMenu="matMenu">
+              @for (language of languages; track language) {
+                <button mat-menu-item type="button" (click)="translateInto(language)" [attr.data-profile-cv-translate-into]="language">
+                  {{ 'ai.keptCv.into.' + language | translate }}
+                </button>
+              }
+            </mat-menu>
+          }
           <button mat-button type="button" (click)="file.click()" [disabled]="busy" data-profile-cv-replace>
             <mat-icon>upload_file</mat-icon>{{ 'profileCv.replace' | translate }}
           </button>
@@ -61,9 +80,35 @@ export class ProfileCvCardComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ai = inject(AiService);
+  private readonly dialog = inject(MatDialog);
 
   cv: ProfileCv | null = null;
   busy = false;
+  readonly languages: DocumentLanguage[] = ['EN', 'FR'];
+
+  /** Whether the kept CV is a Word document, which the AI can translate in its own layout. */
+  get word(): boolean {
+    return !!this.cv && /\.docx$/i.test(this.cv.fileName);
+  }
+
+  /** Asks the AI to translate the kept Word CV, then opens it to review before writing the file. */
+  translateInto(language: DocumentLanguage): void {
+    this.busy = true;
+    this.ai.translateKeptCv(language).subscribe({
+      next: review => {
+        this.busy = false;
+        this.changes.markForCheck();
+        const data: KeptCvReviewData = { review, language };
+        this.dialog.open(KeptCvReviewDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+      },
+      error: (error: HttpErrorResponse) => {
+        this.busy = false;
+        this.notifications.error(keptCvErrorKey(error));
+        this.changes.markForCheck();
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.reload();

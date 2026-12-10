@@ -67,4 +67,17 @@ describe('KeptCvReviewDialogComponent', () => {
     expect(element.querySelector('[data-kept-cv-none]')).not.toBeNull();
     expect(element.querySelector('[data-kept-cv-download]')).toBeNull();
   });
+
+  it('names a translation after its language and says when the CV held more than one translation takes', () => {
+    const { element, component, ai } = create({ review: { ...review, cut: true }, language: 'EN' });
+    expect(element.querySelector('[data-kept-cv-cut]')).not.toBeNull();
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    let name = '';
+    click.and.callFake(function (this: HTMLAnchorElement) {
+      name = this.download;
+    });
+    ai.keptCvDocx.and.returnValue(of(new Blob(['docx'])));
+    component.download();
+    expect(name).toBe('Mon CV-en.docx');
+  });
 });

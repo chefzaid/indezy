@@ -2,6 +2,10 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Traduire votre propre CV Word
+
+Avec un CV Word (.docx) conservé dans votre profil, **Traduire mon CV Word (IA)** sous **Mon CV** le traduit en anglais ou en français dans sa propre mise en page, titres et listes compris, les noms et coordonnées laissés tels quels et jamais envoyés à l'IA. Vérifiez chaque paragraphe, puis téléchargez le fichier traduit. Voir [Compte](/help/account).
+
 ### Votre propre CV Word, reformulé pour une mission
 
 Avec un CV Word (.docx) conservé dans votre profil, le menu **Dossier adapté (IA)** d'une opportunité ou d'une offre du flux propose maintenant **Reformuler mon CV Word (IA)** : l'IA reformule ses paragraphes les plus longs (votre résumé, vos missions décrites en phrases) pour cette mission, dans votre propre fichier, sa mise en page conservée. Votre nom, vos coordonnées, vos clients et vos employeurs ne parviennent jamais à l'IA, et une reformulation ajoutant un nombre ou un nom n'est pas proposée. Gardez, modifiez ou écartez chaque paragraphe, puis téléchargez le fichier. Voir [Pipeline](/help/pipeline).

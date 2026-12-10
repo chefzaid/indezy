@@ -8,15 +8,19 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
-import { KeptCvChange, KeptCvReview } from '../../../models';
+import { DocumentLanguage, KeptCvChange, KeptCvReview } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { saveBlob } from '../../utils/download-file';
 import { DiffSegment, wordDiff } from '../../utils/word-diff';
 
-/** The kept Word CV reworded, and what to do with the file written from it (e.g. attach it to the opportunity). */
+/**
+ * The kept Word CV reworded for a mission, or translated into {@code language}, and what to do with the file written from
+ * it (e.g. attach it to the opportunity).
+ */
 export interface KeptCvReviewData {
   review: KeptCvReview;
+  language?: DocumentLanguage;
   made?: (file: File) => void;
 }
 
@@ -38,9 +42,12 @@ const PARAGRAPH_MAX = 2000;
   selector: 'app-kept-cv-review-dialog',
   imports: [FormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule],
   template: `
-    <h2 mat-dialog-title>{{ 'ai.keptCv.title' | translate:{ name: data.review.fileName } }}</h2>
+    <h2 mat-dialog-title>{{ (data.language ? 'ai.keptCv.translated.' + data.language : 'ai.keptCv.title') | translate:{ name: data.review.fileName } }}</h2>
     <mat-dialog-content>
-      <p class="hint">{{ 'ai.keptCv.hint' | translate }}</p>
+      <p class="hint">{{ (data.language ? 'ai.keptCv.translatedHint' : 'ai.keptCv.hint') | translate }}</p>
+      @if (data.review.cut) {
+        <p class="hint" data-kept-cv-cut>{{ 'ai.keptCv.cut' | translate }}</p>
+      }
       @for (paragraph of paragraphs; track paragraph.change.number) {
         <section class="paragraph" [attr.data-kept-cv-paragraph]="paragraph.change.number">
           <mat-checkbox [(ngModel)]="paragraph.keep" [attr.data-kept-cv-keep]="paragraph.change.number">
@@ -66,7 +73,7 @@ const PARAGRAPH_MAX = 2000;
           }
         </section>
       } @empty {
-        <p class="empty" data-kept-cv-none>{{ 'ai.keptCv.none' | translate }}</p>
+        <p class="empty" data-kept-cv-none>{{ (data.language ? 'ai.keptCv.translatedNone' : 'ai.keptCv.none') | translate }}</p>
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -119,7 +126,8 @@ export class KeptCvReviewDialogComponent {
     this.ai.keptCvDocx(kept.map(paragraph => ({ number: paragraph.change.number, before: paragraph.change.before, text: paragraph.text.trim() })))
       .subscribe({
         next: blob => {
-          const name = this.data.review.fileName.replace(/\.docx$/i, '') + '-tailored.docx';
+          const suffix = this.data.language ? this.data.language.toLowerCase() : 'tailored';
+          const name = `${this.data.review.fileName.replace(/\.docx$/i, '')}-${suffix}.docx`;
           saveBlob(blob, name);
           this.data.made?.(new File([blob], name, { type: blob.type }));
           this.dialogRef.close(true);

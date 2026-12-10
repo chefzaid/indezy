@@ -5992,7 +5992,20 @@
       "changed": "Your kept CV changed since it was reworded: reword it again.",
       "downloadError": "The Word CV could not be written: try again in a moment.",
       "noProse": "Your Word CV has no paragraph long enough to reword (a summary, a mission described in sentences).",
-      "notWord": "Only a kept Word (.docx) CV is reworded in place."
+      "notWord": "Only a kept Word (.docx) CV is reworded in place.",
+      "translate": "Translate my Word CV (AI)",
+      "into": {
+        "EN": "Into English",
+        "FR": "Into French"
+      },
+      "translated": {
+        "EN": "{{name}}, in English",
+        "FR": "{{name}}, in French"
+      },
+      "translatedHint": "The AI translates every paragraph of your own Word CV, titles and lists too: your name, contact details, clients and employers never reach it and stay as they are, and your layout is kept. Keep, edit or leave out each paragraph, then download the file.",
+      "translatedNone": "The AI found nothing to translate: your CV may already be in that language.",
+      "cut": "Your CV holds more text than the AI takes at once: the paragraphs after those it read stay as they are.",
+      "noText": "Your Word CV has no text to translate."
     }
   },
   "support": {

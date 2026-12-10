@@ -4,6 +4,7 @@ import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.model.ProfileCv;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.pdf.DocxParagraphs;
 import dev.swirlit.indezy.service.ActivityReportService;
@@ -32,8 +33,8 @@ import java.util.stream.Collectors;
 
 /**
  * The freelancer's own Word CV, kept in the profile, tailored to an opportunity, a feed offer or a pasted posting in place (see
- * docs/features.md#ai-features): its longer paragraphs (a summary, a mission's description) reworded by the AI, each
- * shown before and after, then written back into the same file, its layout kept. The AI never reads the author's name,
+ * docs/features.md#ai-features): its longer paragraphs (a summary, a mission's description) reworded by the AI, or all
+ * of its text translated, each shown before and after, then written back into the same file, its layout kept. The AI never reads the author's name,
  * contact details, clients or employers: each is a mark it keeps, put back afterwards, and a paragraph holding an email
  * address, a phone number or a link is left out. A rewording that drops or adds a mark or a number is not offered.
  */
@@ -46,8 +47,13 @@ public class KeptCvAiService {
     public static final int PARAGRAPH_MAX = 2_000;
     static final int PARAGRAPHS_MAX = 60;
     static final int TEXT_MAX = 12_000;
-    public static final int CHANGES_MAX = PARAGRAPHS_MAX;
+    /** A translation takes every paragraph with a letter in it, titles and lists too, up to these. */
+    static final int TRANSLATED_MAX = 400;
+    static final int TRANSLATED_TEXT_MAX = 24_000;
+    public static final int CHANGES_MAX = TRANSLATED_MAX;
     private static final long MAX_TOKENS = 10_000;
+    private static final long TRANSLATION_MAX_TOKENS = 16_000;
+    private static final Pattern LETTER = Pattern.compile("\\p{L}");
     private static final Pattern MARK = Pattern.compile("⟦\\d++⟧");
     private static final Pattern NUMBER = Pattern.compile("\\d++");
     private static final String SYSTEM = """
@@ -56,6 +62,12 @@ public class KeptCvAiService {
         result it does not state. Bring out what matters for the mission. Keep each paragraph in its own language, about its
         length, plainly, without superlatives. A mark such as ⟦1⟧ stands for a name: keep each mark of a paragraph exactly as
         written and add none. Give only the paragraphs worth rewording for this mission.""";
+    private static final String TRANSLATION_SYSTEM = """
+        You translate a French freelance IT consultant's own CV, a Word document, paragraph by paragraph, into the language
+        asked, as a native professional would write a CV in it. Translate each paragraph faithfully and completely: keep its
+        meaning, its numbers and dates, and the names of tools, technologies and certifications as they are; add nothing. A
+        mark such as ⟦1⟧ stands for a name: keep each mark of a paragraph exactly as written and add none. Give every
+        paragraph given, each once.""";
 
     private final AiService ai;
     private final DossierAiService dossierAi;
@@ -79,8 +91,11 @@ public class KeptCvAiService {
     public record Change(int number, String before, String after) {
     }
 
-    /** The file's name and the paragraphs the AI reworded, in the file's order. */
-    public record Review(String fileName, List<Change> changes) {
+    /**
+     * The file's name, the paragraphs the AI reworded or translated, in the file's order, and whether the file held more
+     * than one request takes (the rest left as it is).
+     */
+    public record Review(String fileName, List<Change> changes, boolean cut) {
 
         public Review {
             changes = List.copyOf(changes);
@@ -113,18 +128,34 @@ public class KeptCvAiService {
         return review(userId, freelanceId, DossierAiService.Target.posting(text));
     }
 
+    /**
+     * The kept Word CV translated into {@code language} paragraph by paragraph, titles and lists too, to review before
+     * writing the file; names and contact lines stay as they are.
+     */
+    public Review translate(Long userId, Long freelanceId, DocumentLanguage language) {
+        return ask(userId, freelanceId, Selection.TRANSLATION, TRANSLATION_SYSTEM, TRANSLATION_MAX_TOKENS,
+            "Translate into " + (language == DocumentLanguage.EN ? "English" : "French") + ".\n", "This Word CV has no text to translate");
+    }
+
     private Review review(Long userId, Long freelanceId, DossierAiService.Target target) {
+        return ask(userId, freelanceId, Selection.REWORDING, SYSTEM, MAX_TOKENS, DossierAiService.missionContext(target),
+            "This Word CV has no paragraph long enough to reword");
+    }
+
+    /** The paragraphs chosen sent after {@code head}, the faithful answers coming back as changes; {@code none} said when none is chosen. */
+    private Review ask(Long userId, Long freelanceId, Selection selection, String system, long maxTokens, String head, String none) {
         ProfileCv cv = wordCv(freelanceId);
         List<String> paragraphs = DocxParagraphs.read(cv.getContent());
         Masks masks = new Masks(CvRewriteAiService.terms(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED)));
-        Map<Integer, String> masked = candidates(paragraphs, masks);
+        Candidates chosen = candidates(paragraphs, masks, selection);
+        Map<Integer, String> masked = chosen.masked();
         if (masked.isEmpty()) {
-            throw new InvalidStateException("This Word CV has no paragraph long enough to reword");
+            throw new InvalidStateException(none);
         }
-        StringBuilder context = new StringBuilder(DossierAiService.missionContext(target)).append("<cv>\n");
+        StringBuilder context = new StringBuilder(head).append("<cv>\n");
         masked.forEach((number, text) -> context.append('[').append(number).append("] ").append(text.replace('\n', ' ')).append('\n'));
-        Rewriting rewriting = ai.structured(userId, AiFeature.DOSSIER, SYSTEM, context.append("</cv>\n").toString(), Rewriting.class,
-            MAX_TOKENS, OutputConfig.Effort.LOW);
+        Rewriting rewriting = ai.structured(userId, AiFeature.DOSSIER, system, context.append("</cv>\n").toString(), Rewriting.class,
+            maxTokens, OutputConfig.Effort.LOW);
         Map<Integer, Change> changes = new TreeMap<>();
         for (Rewritten rewritten : rewriting.paragraphs()) {
             String before = masked.get(rewritten.number());
@@ -133,7 +164,7 @@ public class KeptCvAiService {
                 changes.putIfAbsent(rewritten.number(), new Change(rewritten.number(), paragraphs.get(rewritten.number()), masks.unmask(after)));
             }
         }
-        return new Review(cv.getFileName(), List.copyOf(changes.values()));
+        return new Review(cv.getFileName(), List.copyOf(changes.values()), chosen.cut());
     }
 
     /**
@@ -163,25 +194,40 @@ public class KeptCvAiService {
         return cv;
     }
 
+    /** How paragraphs are chosen: the shortest sent, how many at most and how much text in all. */
+    record Selection(int shortest, int count, int total) {
+
+        /** Prose only: a summary, a mission described in sentences. */
+        static final Selection REWORDING = new Selection(PARAGRAPH_MIN, PARAGRAPHS_MAX, TEXT_MAX);
+        /** Every paragraph with a letter, titles and lists too. */
+        static final Selection TRANSLATION = new Selection(1, TRANSLATED_MAX, TRANSLATED_TEXT_MAX);
+    }
+
+    /** The paragraphs chosen, by number, their names masked, and whether a limit left some out. */
+    record Candidates(Map<Integer, String> masked, boolean cut) {
+    }
+
     /**
-     * The paragraphs the AI may reword, by number, their names masked: long enough to be prose, short enough to be one
-     * block, without an email address, phone number or link; the first ones up to {@value #TEXT_MAX} characters in all.
+     * The paragraphs the AI may reword or translate, by number, their names masked: at least as long as the selection
+     * asks and holding a letter, short enough to be one block, without an email address, phone number or link; the first
+     * ones up to the selection's count and total.
      */
-    static Map<Integer, String> candidates(List<String> paragraphs, Masks masks) {
+    static Candidates candidates(List<String> paragraphs, Masks masks, Selection selection) {
         Map<Integer, String> masked = new LinkedHashMap<>();
         int total = 0;
-        for (int number = 0; number < paragraphs.size() && masked.size() < PARAGRAPHS_MAX; number++) {
+        for (int number = 0; number < paragraphs.size(); number++) {
             String text = paragraphs.get(number).strip();
-            if (text.length() < PARAGRAPH_MIN || text.length() > PARAGRAPH_MAX || CvRewriteAiService.CONTACT.matcher(text).find()) {
+            if (text.length() < selection.shortest() || text.length() > PARAGRAPH_MAX || !LETTER.matcher(text).find() ||
+                CvRewriteAiService.CONTACT.matcher(text).find()) {
                 continue;
             }
-            if (total + text.length() > TEXT_MAX) {
-                break;
+            if (masked.size() >= selection.count() || total + text.length() > selection.total()) {
+                return new Candidates(masked, true);
             }
             total += text.length();
             masked.put(number, masks.mask(paragraphs.get(number)));
         }
-        return masked;
+        return new Candidates(masked, false);
     }
 
     /**

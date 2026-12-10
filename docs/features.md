@@ -1042,6 +1042,12 @@ never saved or sent on its own:
   formatting kept, its other runs emptied, a line break as a break, page breaks left in place), refused (409) when a
   paragraph no longer reads as reviewed, and downloads it as `<name>-tailored.docx`; from a feed offer it goes with the
   application pack as the tailored dossier does.
+- **Translate my Word CV (AI)** under **My CV** in the personal information, once the kept CV is a Word `.docx`
+  (`POST /api/ai/kept-cv/translate?language=EN|FR`): every paragraph holding a letter, titles and lists too (400 at most,
+  24,000 characters in all, the rest left as it is and the review saying so), without an email address, phone number or
+  link, goes to the AI to translate, the names masked as for the rewording and checked the same way; reviewed the same
+  way and written by `POST /api/ai/kept-cv/docx` into the same file, downloaded as `<name>-en.docx` or `<name>-fr.docx`.
+  The CV kept stays as it is.
 - **Import my profile → Choose my CV** on the profile's personal information (`POST /api/ai/profile-import`, a PDF, Word `.docx` or `.doc` (its text read with Apache POI) or
   OpenDocument `.odt` of 10 MB at most, its first 20,000 characters read): the name, phone, city, current position and
   company, presentation, links, languages and skills with their years, nothing it does not state. A review shows each

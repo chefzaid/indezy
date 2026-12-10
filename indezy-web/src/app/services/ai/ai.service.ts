@@ -183,6 +183,11 @@ export class AiService {
     return this.http.post<KeptCvReview>(`${this.API_URL}/kept-cv/${path}/review`, null);
   }
 
+  /** The kept Word CV translated paragraph by paragraph, titles and lists too; names never reach the AI. */
+  translateKeptCv(language: DocumentLanguage): Observable<KeptCvReview> {
+    return this.http.post<KeptCvReview>(`${this.API_URL}/kept-cv/translate`, null, { params: { language } });
+  }
+
   /** The kept Word CV with the paragraphs kept written in, its layout kept; no AI is asked. */
   keptCvDocx(paragraphs: KeptCvParagraph[]): Observable<Blob> {
     return this.http.post(`${this.API_URL}/kept-cv/docx`, { paragraphs }, { responseType: 'blob' });
@@ -221,9 +226,12 @@ export function postingPdfErrorKey(error: HttpErrorResponse): string {
     'ai.posting.pdfUnreadable';
 }
 
-/** Why the kept Word CV could not be reworded: no paragraph long enough, not a Word file; otherwise as {@link aiErrorKey}. */
+/** Why the kept Word CV could not be reworded or translated: no text for it, not a Word file; otherwise as {@link aiErrorKey}. */
 export function keptCvErrorKey(error: HttpErrorResponse): string {
   const message: string = error.error?.message ?? '';
+  if (message.includes('no text to translate')) {
+    return 'ai.keptCv.noText';
+  }
   return message.includes('long enough') ? 'ai.keptCv.noProse' : message.includes('.docx') ? 'ai.keptCv.notWord' : aiErrorKey(error);
 }
 

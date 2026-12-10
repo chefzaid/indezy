@@ -4,6 +4,7 @@ import com.anthropic.models.messages.OutputConfig;
 import dev.swirlit.indezy.dto.DossierDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.model.ProfileCv;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.pdf.DocxParagraphs;
 import dev.swirlit.indezy.service.ActivityReportService;
@@ -14,7 +15,6 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 import static dev.swirlit.indezy.pdf.DocxParagraphsTest.docx;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,6 +93,28 @@ class KeptCvAiServiceTest {
     }
 
     @Test
+    void translatesEveryParagraphNamesAndContactLinesLeftAsTheyAre() {
+        keep("Mon CV.docx", docx(paragraph("Jean Dupont") + paragraph("Compétences") + paragraph(MISSION) + paragraph(CONTACT)));
+        when(ai.structured(eq(1L), eq(AiFeature.DOSSIER), anyString(), anyString(), eq(KeptCvAiService.Rewriting.class), anyLong(),
+            any(OutputConfig.Effort.class))).thenReturn(new KeptCvAiService.Rewriting(List.of(new KeptCvAiService.Rewritten(0, "⟦1⟧"),
+                new KeptCvAiService.Rewritten(1, "Skills"),
+                new KeptCvAiService.Rewritten(2, "Design of Spring Boot and Kafka microservices processing payments in real time."))));
+
+        KeptCvAiService.Review review = service.translate(1L, 5L, DocumentLanguage.EN);
+
+        ArgumentCaptor<String> context = ArgumentCaptor.forClass(String.class);
+        verify(ai).structured(eq(1L), eq(AiFeature.DOSSIER), anyString(), context.capture(), eq(KeptCvAiService.Rewriting.class), anyLong(),
+            any(OutputConfig.Effort.class));
+        assertThat(context.getValue()).startsWith("Translate into English.").contains("[0] ⟦1⟧", "[1] Compétences").doesNotContain("Dupont", "example.org");
+        assertThat(review.changes()).extracting(KeptCvAiService.Change::after)
+            .containsExactly("Skills", "Design of Spring Boot and Kafka microservices processing payments in real time.");
+        assertThat(review.cut()).isFalse();
+        keep("vide.docx", docx(paragraph("2024") + paragraph(CONTACT)));
+        assertThatThrownBy(() -> service.translate(1L, 5L, DocumentLanguage.FR))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("no text to translate");
+    }
+
+    @Test
     void writesTheParagraphsKeptIntoTheSameFile() {
         keep("Mon CV.docx", docx(paragraph("Jean Dupont") + paragraph(SUMMARY)));
 
@@ -133,9 +155,17 @@ class KeptCvAiServiceTest {
     void sendsTheFirstParagraphsUpToTheLimit() {
         String prose = "Une phrase assez longue pour être un paragraphe de description d'une mission. ";
         String block = prose.repeat(25);
-        Map<Integer, String> candidates = KeptCvAiService.candidates(List.of("Titre", prose, prose.repeat(20),
-            "x".repeat(KeptCvAiService.PARAGRAPH_MAX + 1), block, block, block, block, block, block, prose), new KeptCvAiService.Masks(List.of()));
+        List<String> paragraphs = List.of("Titre", prose, prose.repeat(20), "x".repeat(KeptCvAiService.PARAGRAPH_MAX + 1), block, block, block,
+            block, block, block, prose);
+        KeptCvAiService.Candidates candidates = KeptCvAiService.candidates(paragraphs, new KeptCvAiService.Masks(List.of()),
+            KeptCvAiService.Selection.REWORDING);
         // Past 12,000 characters in all, nothing more is sent, not even a short paragraph after.
-        assertThat(candidates).containsOnlyKeys(1, 2, 4, 5, 6, 7, 8);
+        assertThat(candidates.masked()).containsOnlyKeys(1, 2, 4, 5, 6, 7, 8);
+        assertThat(candidates.cut()).isTrue();
+        // A translation takes titles too, but neither a paragraph without a letter nor one past the length of a block.
+        KeptCvAiService.Candidates translated = KeptCvAiService.candidates(List.of("Titre", "2024", " ", prose, "x".repeat(KeptCvAiService.PARAGRAPH_MAX + 1)),
+            new KeptCvAiService.Masks(List.of()), KeptCvAiService.Selection.TRANSLATION);
+        assertThat(translated.masked()).containsOnlyKeys(0, 3);
+        assertThat(translated.cut()).isFalse();
     }
 }

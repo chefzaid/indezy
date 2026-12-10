@@ -2,6 +2,10 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Translate your own Word CV
+
+With a Word CV (.docx) kept in your profile, **Translate my Word CV (AI)** under **My CV** translates it into English or French in its own layout, titles and lists too, names and contact details left as they are and never sent to the AI. Review each paragraph, then download the translated file. See [Account](/help/account).
+
 ### Your own Word CV, reworded for a mission
 
 With a Word CV (.docx) kept in your profile, the **Tailored dossier (AI)** menu of an opportunity or a feed offer now offers **Reword my Word CV (AI)**: the AI rewords its longer paragraphs (your summary, your missions described in sentences) for that mission, in your own file, its layout kept. Your name, contact details, clients and employers never reach the AI, and a rewording adding a number or a name is not offered. Keep, edit or leave out each paragraph, then download the file. See [Pipeline](/help/pipeline).

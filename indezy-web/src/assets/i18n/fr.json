@@ -5992,7 +5992,20 @@
       "changed": "Votre CV conservé a changé depuis la reformulation : reformulez-le de nouveau.",
       "downloadError": "Le CV Word n’a pas pu être écrit : réessayez dans un instant.",
       "noProse": "Votre CV Word n’a aucun paragraphe assez long à reformuler (un résumé, une mission décrite en phrases).",
-      "notWord": "Seul un CV Word (.docx) conservé est reformulé sur place."
+      "notWord": "Seul un CV Word (.docx) conservé est reformulé sur place.",
+      "translate": "Traduire mon CV Word (IA)",
+      "into": {
+        "EN": "En anglais",
+        "FR": "En français"
+      },
+      "translated": {
+        "EN": "{{name}}, en anglais",
+        "FR": "{{name}}, en français"
+      },
+      "translatedHint": "L’IA traduit chaque paragraphe de votre propre CV Word, titres et listes compris : votre nom, vos coordonnées, vos clients et vos employeurs ne lui parviennent jamais et restent tels quels, et votre mise en page est conservée. Gardez, modifiez ou écartez chaque paragraphe, puis téléchargez le fichier.",
+      "translatedNone": "L’IA n’a rien trouvé à traduire : votre CV est peut-être déjà dans cette langue.",
+      "cut": "Votre CV contient plus de texte que l’IA n’en prend en une fois : les paragraphes après ceux qu’elle a lus restent tels quels.",
+      "noText": "Votre CV Word n’a aucun texte à traduire."
     }
   },
   "support": {

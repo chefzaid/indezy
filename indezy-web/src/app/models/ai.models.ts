@@ -106,10 +106,11 @@ export interface KeptCvChange {
   after: string;
 }
 
-/** The kept Word CV reworded for an opportunity or a feed offer, its file's name and the paragraphs changed. */
+/** The kept Word CV reworded or translated: its file's name, the paragraphs changed, and whether it held more than one request takes. */
 export interface KeptCvReview {
   fileName: string;
   changes: KeptCvChange[];
+  cut?: boolean;
 }
 
 /** A paragraph to write into the kept Word CV: its number, its text as reviewed and the text kept. */

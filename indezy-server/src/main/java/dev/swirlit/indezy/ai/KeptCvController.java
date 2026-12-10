@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.ai;
 
 import dev.swirlit.indezy.controller.PdfResponses;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.ActivityReportService;
 import dev.swirlit.indezy.util.SecurityUtils;
@@ -15,11 +16,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** The freelancer's own Word CV, kept in the profile, reworded in place for an opportunity, a feed offer or a pasted posting. */
+/** The freelancer's own Word CV, kept in the profile, reworded in place for an opportunity, a feed offer or a pasted posting, or translated. */
 @RestController
 @RequestMapping("/ai/kept-cv")
 @RequiredArgsConstructor
@@ -54,6 +56,13 @@ public class KeptCvController {
     public KeptCvAiService.Review reviewPosting(@Valid @RequestBody AiController.PostingRequest request) {
         Long freelanceId = accessGuard.requireWorkspace(null);
         return keptCvs.reviewPosting(SecurityUtils.getCurrentUserId(), freelanceId, request.text());
+    }
+
+    @Operation(summary = "The kept Word CV translated paragraph by paragraph, titles and lists too", description = "Names stay as they are")
+    @PostMapping("/translate")
+    public KeptCvAiService.Review translate(@RequestParam DocumentLanguage language) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        return keptCvs.translate(SecurityUtils.getCurrentUserId(), freelanceId, language);
     }
 
     @Operation(summary = "The kept Word CV with the paragraphs kept written in, its layout kept", description = "No AI is asked")
