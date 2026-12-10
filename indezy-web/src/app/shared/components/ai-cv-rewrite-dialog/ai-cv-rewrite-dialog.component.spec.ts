@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -12,6 +12,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
+import { KeptCvReviewDialogComponent } from '../kept-cv-review-dialog/kept-cv-review-dialog.component';
 import { AiCvRewriteDialogComponent, CvReviewData, ReviewBlock } from './ai-cv-rewrite-dialog.component';
 
 const REWRITE: AiCvRewrite = {
@@ -32,14 +33,16 @@ describe('AiCvRewriteDialogComponent', () => {
   let versions: jasmine.SpyObj<CvVersionService> & { changed: Subject<number> };
 
   let projects: jasmine.SpyObj<ProjectService>;
+  let dialog: jasmine.SpyObj<MatDialog>;
 
   function create(data: CvReviewData | null = null, cv: ProfileCv | null = null,
                   opportunities: Observable<ProjectDto[]> = of([])): { component: AiCvRewriteDialogComponent; element: () => HTMLElement } {
     projects = jasmine.createSpyObj('ProjectService', ['getByFreelanceId']);
     projects.getByFreelanceId.and.returnValue(opportunities);
-    ai = jasmine.createSpyObj('AiService', ['rewriteCv', 'rewrittenCv', 'approveCv', 'refineCv', 'cvQuestions']);
+    ai = jasmine.createSpyObj('AiService', ['rewriteCv', 'rewrittenCv', 'approveCv', 'refineCv', 'cvQuestions', 'reviewKeptCv']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
     versions = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['create']), { changed: new Subject<number>() });
     cvProfiles = Object.assign(jasmine.createSpyObj<CvProfileService>('CvProfileService', ['create']), { changed: new Subject<void>() });
     TestBed.configureTestingModule({
@@ -50,6 +53,7 @@ describe('AiCvRewriteDialogComponent', () => {
         { provide: CvVersionService, useValue: versions }, { provide: ProjectService, useValue: projects },
         { provide: AuthService, useValue: { getUser: () => ({ id: 1 }) } }]
     });
+    TestBed.overrideProvider(MatDialog, { useValue: dialog });
     const fixture = TestBed.createComponent(AiCvRewriteDialogComponent);
     fixture.detectChanges();
     return { component: fixture.componentInstance, element: () => {
@@ -377,5 +381,22 @@ describe('AiCvRewriteDialogComponent', () => {
   it('reads no opportunities for the review tied to one', () => {
     create({ tailored: { rewrite: REWRITE, language: 'EN' }, projectId: 42 });
     expect(projects.getByFreelanceId).not.toHaveBeenCalled();
+  });
+
+  it('rewords the kept Word CV for the positioning instead, in place of this dialog', () => {
+    const { component, element } = create(null, { fileName: 'Mon CV.docx', contentType: 'x', sizeBytes: 1, keptAt: '2026-12-10T10:00:00' });
+    expect(element().querySelector('[data-ai-cv-kept-word]')).not.toBeNull();
+    const review = { fileName: 'Mon CV.docx', changes: [] };
+    ai.reviewKeptCv.and.returnValue(of(review));
+    component.positioning = ' Tech lead Kafka ';
+    component.rewordKept();
+    expect(ai.reviewKeptCv).toHaveBeenCalledWith({ positioning: 'Tech lead Kafka' });
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(dialog.open.calls.mostRecent().args[0]).toBe(KeptCvReviewDialogComponent);
+    ai.reviewKeptCv.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,
+      error: { message: 'This Word CV has no paragraph long enough to reword' } })));
+    component.rewordKept();
+    expect(component.errorKey).toBe('ai.keptCv.noProse');
+    expect(component.rewriting).toBeFalse();
   });
 });

@@ -232,6 +232,11 @@
     </mat-menu>
   } @else {
     <button mat-button type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
+    @if (keptWord) {
+      <button mat-stroked-button type="button" (click)="rewordKept()" [disabled]="rewriting" data-ai-cv-kept-word>
+        <mat-icon>edit_document</mat-icon>{{ 'ai.keptCv.open' | translate:{ name: keptFile } }}
+      </button>
+    }
     <button mat-flat-button color="primary" type="button" (click)="start()" [disabled]="rewriting" data-ai-cv-rewrite>
       <mat-icon>auto_awesome</mat-icon>{{ 'ai.cv.rewrite' | translate }}
     </button>

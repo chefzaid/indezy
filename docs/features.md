@@ -1027,10 +1027,12 @@ never saved or sent on its own:
   address, phone number or link taken out first: the AI may bring in what the file states about the same summary,
   missions and positions, nothing else, and the review returns that text (`fileText`) so the fact check counts it as a
   source. A file with no text (a scan) is refused as the profile import refuses it.
-- **Reword my Word CV (AI)** in the **Tailored dossier (AI)** menu of an opportunity or a feed offer, and beside **Tailor
-  to this posting** in **Tailor to a job posting (AI)…**, once the kept CV file is a Word `.docx`
+- **Reword my Word CV (AI)** in the **Tailored dossier (AI)** menu of an opportunity or a feed offer, beside **Tailor
+  to this posting** in **Tailor to a job posting (AI)…** and beside **Rewrite** in **Rewrite my CV (AI)** (for its
+  positioning, tied to no opportunity), once the kept CV file is a Word `.docx`
   (`POST /api/ai/kept-cv/projects/{projectId}/review`, `POST /api/ai/kept-cv/offers/{offerId}/review`,
-  `POST /api/ai/kept-cv/posting/review` with the posting's text):
+  `POST /api/ai/kept-cv/posting/review` with the posting's text, `POST /api/ai/kept-cv/positioning/review` with the
+  positioning, 120 characters at most):
   the file's paragraphs are read in order (`DocxParagraphs`, through a parser refusing any DTD; a text box's paragraphs
   count as their own, Word's copy for its older versions left out), and those of 60 to 2,000 characters without an email
   address, phone number or link (60 at most, 12,000 characters in all) go to the AI with the mission, each name the

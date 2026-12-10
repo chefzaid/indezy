@@ -115,6 +115,22 @@ class KeptCvAiServiceTest {
     }
 
     @Test
+    void rewordsForAPositioningTiedToNoOpportunity() {
+        keep("cv.docx", docx(paragraph(MISSION)));
+        when(ai.structured(eq(1L), eq(AiFeature.DOSSIER), anyString(), anyString(), eq(KeptCvAiService.Rewriting.class), anyLong(),
+            any(OutputConfig.Effort.class))).thenReturn(new KeptCvAiService.Rewriting(List.of()));
+
+        service.reviewPositioning(1L, 5L, " Tech lead Kafka ");
+        service.reviewPositioning(1L, 5L, null);
+
+        ArgumentCaptor<String> context = ArgumentCaptor.forClass(String.class);
+        verify(ai, org.mockito.Mockito.times(2)).structured(eq(1L), eq(AiFeature.DOSSIER), anyString(), context.capture(),
+            eq(KeptCvAiService.Rewriting.class), anyLong(), any(OutputConfig.Effort.class));
+        assertThat(context.getAllValues().getFirst()).startsWith("<positioning>Tech lead Kafka</positioning>");
+        assertThat(context.getAllValues().getLast()).startsWith("<positioning>as the CV stands, clearer</positioning>");
+    }
+
+    @Test
     void writesTheParagraphsKeptIntoTheSameFile() {
         keep("Mon CV.docx", docx(paragraph("Jean Dupont") + paragraph(SUMMARY)));
 

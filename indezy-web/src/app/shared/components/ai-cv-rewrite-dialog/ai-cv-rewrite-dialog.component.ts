@@ -6,7 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -19,7 +19,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { AiCvItem, AiCvRefinement, AiCvReviewed, AiCvRewrite, AiCvStyle, DocumentLanguage, ProjectDto } from '../../../models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ProjectService } from '../../../services/project/project.service';
-import { AiService, aiBlobErrorKey, aiErrorKey } from '../../../services/ai/ai.service';
+import { AiService, aiBlobErrorKey, aiErrorKey, keptCvErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
@@ -27,6 +27,7 @@ import { CvVersionService } from '../../../services/cv-profile/cv-version.servic
 import { saveBlob } from '../../utils/download-file';
 import { DiffSegment, changed, wordDiff } from '../../utils/word-diff';
 import { newFacts } from '../../utils/fact-check';
+import { KeptCvReviewDialogComponent } from '../kept-cv-review-dialog/kept-cv-review-dialog.component';
 
 /** The longest positioning asked for, as the server reads it. */
 export const POSITIONING_MAX = 120;
@@ -97,6 +98,7 @@ export class AiCvRewriteDialogComponent {
   private readonly versions = inject(CvVersionService);
   private readonly auth = inject(AuthService);
   private readonly projects = inject(ProjectService);
+  private readonly dialog = inject(MatDialog);
   /** The name to save the review under as a CV profile. */
   profileName = '';
   savingProfile = false;
@@ -159,6 +161,28 @@ export class AiCvRewriteDialogComponent {
       error: (error: HttpErrorResponse) => {
         this.rewriting = false;
         this.errorKey = aiErrorKey(error);
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  /** Whether the kept CV file is a Word document, which the AI can reword in place for the positioning. */
+  get keptWord(): boolean {
+    return !!this.keptFile && /\.docx$/i.test(this.keptFile);
+  }
+
+  /** Asks the AI to reword the kept Word CV for the positioning, then reviews it in place of this dialog. */
+  rewordKept(): void {
+    this.rewriting = true;
+    this.errorKey = null;
+    this.ai.reviewKeptCv({ positioning: this.positioning.trim() }).subscribe({
+      next: review => {
+        this.dialogRef.close();
+        this.dialog.open(KeptCvReviewDialogComponent, { data: { review }, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+      },
+      error: (error: HttpErrorResponse) => {
+        this.rewriting = false;
+        this.errorKey = keptCvErrorKey(error);
         this.changes.markForCheck();
       }
     });

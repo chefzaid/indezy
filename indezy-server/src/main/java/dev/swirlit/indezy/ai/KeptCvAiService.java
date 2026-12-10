@@ -58,11 +58,11 @@ public class KeptCvAiService {
     private static final Pattern MARK = Pattern.compile("⟦\\d++⟧");
     private static final Pattern NUMBER = Pattern.compile("\\d++");
     private static final String SYSTEM = """
-        You tailor a French freelance IT consultant's own CV, a Word document, to one mission they apply to, paragraph by
-        paragraph. Reword only what each paragraph says: never add a skill, a tool, a figure, a client, a responsibility or a
+        You tailor a French freelance IT consultant's own CV, a Word document, to one mission they apply to or to the
+        positioning they aim for, paragraph by paragraph. Reword only what each paragraph says: never add a skill, a tool, a figure, a client, a responsibility or a
         result it does not state. Bring out what matters for the mission. Keep each paragraph in its own language, about its
         length, plainly, without superlatives. A mark such as ⟦1⟧ stands for a name: keep each mark of a paragraph exactly as
-        written and add none. Give only the paragraphs worth rewording for this mission.""";
+        written and add none. Give only the paragraphs worth rewording for it.""";
     private static final String TRANSLATION_SYSTEM = """
         You translate a French freelance IT consultant's own CV, a Word document, paragraph by paragraph, into the language
         asked, as a native professional would write a CV in it. Translate each paragraph faithfully and completely: keep its
@@ -127,6 +127,14 @@ public class KeptCvAiService {
     /** The kept Word CV reworded for a job posting pasted as text or read from its PDF; nothing is kept. */
     public Review reviewPosting(Long userId, Long freelanceId, String text) {
         return review(userId, freelanceId, DossierAiService.Target.posting(text));
+    }
+
+    /** The kept Word CV reworded for a positioning (a role, a stack, a seniority), tied to no opportunity. */
+    public Review reviewPositioning(Long userId, Long freelanceId, String positioning) {
+        String aim = Objects.toString(positioning, "").strip();
+        return ask(userId, freelanceId, Selection.REWORDING, SYSTEM, MAX_TOKENS,
+            "<positioning>" + (aim.isEmpty() ? "as the CV stands, clearer" : aim.substring(0, Math.min(aim.length(), CvRewriteAiService.POSITIONING_MAX))) +
+                "</positioning>\n", "This Word CV has no paragraph long enough to reword");
     }
 
     /**

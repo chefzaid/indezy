@@ -62,6 +62,17 @@ public class KeptCvController {
         return keptCvs.reviewPosting(SecurityUtils.getCurrentUserId(), freelanceId, request.text());
     }
 
+    /** What the kept Word CV is reworded for, tied to no opportunity. */
+    public record PositioningRequest(@Size(max = CvRewriteAiService.POSITIONING_MAX) String positioning) {
+    }
+
+    @Operation(summary = "The kept Word CV reworded for a positioning, paragraph by paragraph", description = "Tied to no opportunity")
+    @PostMapping("/positioning/review")
+    public KeptCvAiService.Review reviewPositioning(@Valid @RequestBody PositioningRequest request) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        return keptCvs.reviewPositioning(SecurityUtils.getCurrentUserId(), freelanceId, request.positioning());
+    }
+
     @Operation(summary = "The kept Word CV translated paragraph by paragraph, titles and lists too", description = "Names stay as they are")
     @PostMapping("/translate")
     public KeptCvAiService.Review translate(@RequestParam DocumentLanguage language) {
