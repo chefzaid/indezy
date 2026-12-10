@@ -55,6 +55,10 @@ public class YearlyReviewService {
     private final Transactions transactions;
 
     public YearlyReviewDto review(Long freelanceId, int year) {
+        return read(freelanceId, year);
+    }
+
+    private YearlyReviewDto read(Long freelanceId, int year) {
         List<Project> all = projects.findByFreelanceId(freelanceId);
         List<ActivityReport> workspaceReports = reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId);
         List<Mission> missions = missions(all, workspaceReports, year);
@@ -79,7 +83,7 @@ public class YearlyReviewService {
     /** The review as a PDF in {@code language}, named after its year: read in a short transaction, drawn after it with no connection held. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderPdf(Long freelanceId, int year, DocumentLanguage language) {
-        YearlyReviewDto review = transactions.read(() -> review(freelanceId, year));
+        YearlyReviewDto review = transactions.read(() -> read(freelanceId, year));
         byte[] content = pdfRenderer.render(review, language, LocalDate.now(clock.withZone(PARIS)));
         return new ActivityReportService.PdfFile((language == DocumentLanguage.EN ? "indezy-year-in-review-" : "indezy-bilan-") + year + ".pdf", content);
     }

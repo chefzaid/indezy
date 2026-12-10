@@ -124,8 +124,11 @@ public class ProfessionalKilometresService {
             case CAR -> horsepower(KilometreScale.horsepower(type, horsepower), french);
             case MOTORCYCLE -> {
                 int band = KilometreScale.horsepower(type, horsepower);
-                String power = band == 2 ? (french ? "1 ou 2 CV" : "1 or 2 CV") :
-                    band == 5 ? (french ? "3 à 5 CV" : "3 to 5 CV") : (french ? "plus de 5 CV" : "more than 5 CV");
+                String power = switch (band) {
+                    case 2 -> french ? "1 ou 2 CV" : "1 or 2 CV";
+                    case 5 -> french ? "3 à 5 CV" : "3 to 5 CV";
+                    default -> french ? "plus de 5 CV" : "more than 5 CV";
+                };
                 yield (french ? "moto " : "motorcycle ") + power;
             }
             case MOPED -> french ? "cyclomoteur" : "moped";

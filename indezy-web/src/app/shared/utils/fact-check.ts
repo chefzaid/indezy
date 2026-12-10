@@ -31,7 +31,7 @@ interface Token {
 }
 
 /** What may close a word: a bracket, a quote or a punctuation mark. */
-const CLOSING = new Set([...")»”'’.,;:!?…"]);
+const CLOSING = new Set(")»”'’.,;:!?…");
 
 /** The word without what closes it; walked back by hand, a long run of marks taking no longer. */
 function withoutClosing(word: string): string {

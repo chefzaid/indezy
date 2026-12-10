@@ -87,8 +87,9 @@ public class ExpenseReportService {
         List<String> parts = new ArrayList<>();
         if (expense.getCategory() == ExpenseCategory.MILEAGE && expense.getDistanceKm() != null) {
             String vehicle = ProfessionalKilometresService.vehicle(expense.vehicleTypeOrCar(), expense.getVehicleHorsepower(), french);
+            String electric = french ? ", électrique" : ", electric";
             parts.add(expense.getDistanceKm() + " km" + (vehicle.isBlank() ? "" : ", " + vehicle) +
-                (expense.isVehicleElectric() ? (french ? ", électrique" : ", electric") : ""));
+                (expense.isVehicleElectric() ? electric : ""));
         }
         Stream.of(expense.getLabel(), expense.getNotes()).filter(part -> part != null && !part.isBlank()).map(String::strip)
             .distinct().forEach(parts::add);

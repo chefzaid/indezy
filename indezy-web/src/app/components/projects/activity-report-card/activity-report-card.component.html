@@ -68,7 +68,7 @@
       }
 
       @if (editable) {
-        <div class="brushes" role="group" aria-labelledby="activity-brush-label">
+        <fieldset class="brushes" aria-labelledby="activity-brush-label">
           <span class="brush-label" id="activity-brush-label">{{ 'activityReports.brushLabel' | translate }}</span>
           <div class="brush-buttons">
             <button mat-stroked-button type="button" class="brush" [class.chosen]="workBrush" [matMenuTriggerFor]="workMenu"
@@ -108,7 +108,7 @@
             }
           </mat-menu>
           <p class="brush-hint">{{ 'activityReports.brushHint' | translate }}</p>
-        </div>
+        </fieldset>
       }
 
       <app-activity-calendar [year]="year" [month]="month" [days]="days" [holidays]="report.publicHolidays"
@@ -179,7 +179,7 @@
         <section class="link-panel" [attr.aria-label]="'activityReports.link.title' | translate">
           <h4><mat-icon>link</mat-icon>{{ 'activityReports.link.title' | translate }}</h4>
           @if (link && emailedTo) {
-            <p class="emailed" role="status" data-emailed-to>{{ 'activityReports.link.emailedTo' | translate:{ name: emailedTo } }}</p>
+            <output class="emailed" data-emailed-to>{{ 'activityReports.link.emailedTo' | translate:{ name: emailedTo } }}</output>
           }
           @if (link) {
             <mat-form-field appearance="outline" class="link-field" subscriptSizing="dynamic">

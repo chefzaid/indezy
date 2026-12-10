@@ -368,6 +368,14 @@ export class ExpenseDialogComponent implements OnInit {
   }
 
   /** The VAT the amount holds at the rate picked; null until there is an amount. */
+  /** The VAT saved: the amount typed when the rate is another one, otherwise the VAT the rate gives. */
+  private savedVat(typed: boolean, vat: number | null | undefined): number | null {
+    if (!typed) {
+      return this.computedVat;
+    }
+    return vat === null || vat === undefined ? null : Number(vat);
+  }
+
   get computedVat(): number | null {
     const { amount, vatRate } = this.form.getRawValue();
     return amount === null || vatRate === null || vatRate === 'other' || Number(amount) <= 0 ? null : vatOf(Number(amount), vatRate);
@@ -402,7 +410,7 @@ export class ExpenseDialogComponent implements OnInit {
       spentOn: value.spentOn!, label: (this.data.draft ?? this.data.expense)?.label ?? null, category: value.category!,
       // The server prices a mileage allowance from its distance.
       amount: driven ? null : Number(value.amount),
-      vat: driven ? null : typed ? (value.vat === null || value.vat === undefined ? null : Number(value.vat)) : this.computedVat,
+      vat: driven ? null : this.savedVat(typed, value.vat),
       vatRate: driven || typed ? null : value.vatRate as number, distanceKm: driven ? Math.round(Number(value.distanceKm)) : null,
       projectId: value.projectId ?? null,
       notes: value.notes?.trim() || null, receiptId: this.receipt?.id ?? null,

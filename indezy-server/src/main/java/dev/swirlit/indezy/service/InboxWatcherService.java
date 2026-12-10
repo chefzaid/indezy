@@ -316,7 +316,7 @@ public class InboxWatcherService {
         if (open <= 0 || !header.substring(open).toLowerCase(Locale.ROOT).contains("<" + sender + ">")) {
             return Optional.empty();
         }
-        String[] words = header.substring(0, open).strip().replaceAll("(?:^\")|(?:\"$)", "").strip().split("\\s+");
+        String[] words = header.substring(0, open).strip().replaceAll("^\"|\"$", "").strip().split("\\s+");
         if (words.length < 2 || java.util.Arrays.stream(words).anyMatch(word -> !word.matches("\\p{L}++(?:['-]\\p{L}++)*+"))) {
             return Optional.empty();
         }

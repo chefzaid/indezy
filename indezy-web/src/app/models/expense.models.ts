@@ -136,7 +136,10 @@ export function scaleHorsepower(type: VehicleType | undefined, horsepower: numbe
   }
   if (type === 'MOTORCYCLE') {
     const value = horsepower ?? 1;
-    return value <= 2 ? 2 : value <= 5 ? 5 : 6;
+    if (value <= 2) {
+      return 2;
+    }
+    return value <= 5 ? 5 : 6;
   }
   return Math.max(3, Math.min(7, horsepower ?? 3));
 }
@@ -174,14 +177,26 @@ const MOTORCYCLE_SCALE: Record<number, readonly [number, number, number, number]
 };
 const MOPED_SCALE = [0.315, 0.079, 711, 0.198] as const;
 
+/** The scale's rates and fixed amount for a vehicle, from the horsepower the scale reads for it. */
+function scaleRates(type: VehicleType | undefined, horsepower: number | null): readonly [number, number, number, number] {
+  if (type === 'MOPED') {
+    return MOPED_SCALE;
+  }
+  return type === 'MOTORCYCLE' ? MOTORCYCLE_SCALE[horsepower!] : KILOMETRE_SCALE[horsepower! - 3];
+}
+
 /** What the kilometre scale gives, to the cent, for a year's distance with a vehicle; 20 % more for an electric one. */
 export function kilometreScale(car: ScaleCar, kilometres: number): number {
   const horsepower = scaleHorsepower(car.type, car.horsepower);
   const twoWheels = car.type === 'MOTORCYCLE' || car.type === 'MOPED';
-  const [first, second, fixed, beyond] = car.type === 'MOPED' ? MOPED_SCALE : car.type === 'MOTORCYCLE' ? MOTORCYCLE_SCALE[horsepower!] :
-    KILOMETRE_SCALE[horsepower! - 3];
+  const [first, second, fixed, beyond] = scaleRates(car.type, horsepower);
   const [firstBand, secondBand] = twoWheels ? [3000, 6000] : [5000, 20000];
-  const amount = kilometres <= firstBand ? kilometres * first : kilometres <= secondBand ? kilometres * second + fixed : kilometres * beyond;
+  let amount = kilometres * beyond;
+  if (kilometres <= firstBand) {
+    amount = kilometres * first;
+  } else if (kilometres <= secondBand) {
+    amount = kilometres * second + fixed;
+  }
   return Math.round((car.electric ? amount * 1.2 : amount) * 100) / 100;
 }
 

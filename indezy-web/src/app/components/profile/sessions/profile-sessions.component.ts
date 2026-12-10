@@ -12,7 +12,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 /** The Material icon of a key and asterisks. */
-const KEY_ICON = 'password';
+const KEY_ICON = 'password'; // NOSONAR typescript:S2068: a Material icon's name, not a credential
 
 export const EVENT_ICONS: Record<AccountEventType, string> = {
   SIGNED_IN: 'login', SIGN_IN_REFUSED: 'gpp_bad', SIGNED_OUT: 'logout', SESSION_REVOKED: 'phonelink_erase',

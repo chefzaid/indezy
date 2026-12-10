@@ -105,6 +105,22 @@ public class AiClient {
         public byte[] content() {
             return content.clone();
         }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof File file && java.util.Objects.equals(file.contentType, contentType) &&
+                java.util.Arrays.equals(file.content, content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hashCode(contentType) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "File[" + contentType + ", " + content.length + " bytes]";
+        }
     }
 
     /** A structured answer about a file alone, the system prompt saying what to do with it. */

@@ -73,25 +73,35 @@ export function applyBrush(days: ActivityReportDay[], date: string, brush: DayBr
 
 /** A day's entries once tapped with a kind, a half-day brush recording half a day where a full-day one records it all. */
 function tapped(date: string, parts: ActivityReportDay[], type: ActivityDayType, halfBrush: boolean): ActivityReportDay[] {
-  const half = (kind: ActivityDayType, period: ActivityDayPeriod): ActivityReportDay => ({ date, type: kind, halfDay: true, period });
+  const fullDay: ActivityReportDay[] = [{ date, type, halfDay: false }];
   if (!parts.length) {
-    return halfBrush ? [half(type, 'MORNING')] : [{ date, type, halfDay: false }];
-  }
-  const [first] = parts;
-  if (parts.length === 1 && !first.halfDay) {
-    if (first.type === type) {
-      return [half(type, 'MORNING')];
-    }
-    // A day worked tapped with a half-day absence: worked in the morning, absent in the afternoon.
-    return halfBrush ? [half(first.type, 'MORNING'), half(type, 'AFTERNOON')] : [{ date, type, halfDay: false }];
+    return halfBrush ? [halfOf(date, type, 'MORNING')] : fullDay;
   }
   if (parts.length === 1) {
-    const period = first.period ?? 'MORNING';
-    return first.type === type ? [] : [half(first.type, period), half(type, period === 'MORNING' ? 'AFTERNOON' : 'MORNING')];
+    return tappedOnce(parts[0], type, halfBrush) ?? fullDay;
   }
   // Two halves: the half-day absence tapped again leaves the other half, any other kind starts the day over.
   const match = parts.find(part => part.type === type);
-  return halfBrush && match ? parts.filter(part => part !== match) : [{ date, type, halfDay: false }];
+  return halfBrush && match ? parts.filter(part => part !== match) : fullDay;
+}
+
+/** A day holding one entry once tapped with a kind; null when the kind takes the whole day. */
+function tappedOnce(entry: ActivityReportDay, type: ActivityDayType, halfBrush: boolean): ActivityReportDay[] | null {
+  const { date } = entry;
+  if (!entry.halfDay) {
+    if (entry.type === type) {
+      return [halfOf(date, type, 'MORNING')];
+    }
+    // A day worked tapped with a half-day absence: worked in the morning, absent in the afternoon.
+    return halfBrush ? [halfOf(date, entry.type, 'MORNING'), halfOf(date, type, 'AFTERNOON')] : null;
+  }
+  const period = entry.period ?? 'MORNING';
+  return entry.type === type ? [] : [halfOf(date, entry.type, period), halfOf(date, type, period === 'MORNING' ? 'AFTERNOON' : 'MORNING')];
+}
+
+/** Half a day of a kind, in the morning or the afternoon. */
+function halfOf(date: string, type: ActivityDayType, period: ActivityDayPeriod): ActivityReportDay {
+  return { date, type, halfDay: true, period };
 }
 
 /** The entries recorded on a date, the full day or the morning before the afternoon. */

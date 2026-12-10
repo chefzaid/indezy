@@ -3,7 +3,7 @@
   <form [formGroup]="form" id="expense-form" (ngSubmit)="save()">
     <div class="receipt" [class.missing]="triedSaving && receiptMissing" data-expense-receipt-field>
       <input #receiptInput type="file" class="file-input" [accept]="receiptTypes" (change)="pickReceipt($event)" tabindex="-1"
-        aria-hidden="true" data-expense-receipt-input>
+        aria-hidden="true" [attr.aria-label]="'expenses.addReceipt' | translate" data-expense-receipt-input>
       <mat-icon aria-hidden="true">receipt_long</mat-icon>
       <div class="receipt-text">
         <span class="receipt-label">{{ (needsReceipt ? 'expenses.receipt' : 'expenses.receiptOptional') | translate }}</span>
@@ -28,11 +28,11 @@
     } @else if (triedSaving && receiptMissing) {
       <p class="error" role="alert" data-expense-receipt-missing>{{ 'expenses.receiptRequired' | translate }}</p>
     } @else if (isReading) {
-      <p class="receipt-read" role="status" data-expense-receipt-reading-note>{{ 'expenses.receiptReading' | translate }}</p>
+      <output class="receipt-read" data-expense-receipt-reading-note>{{ 'expenses.receiptReading' | translate }}</output>
     } @else if (receiptRead) {
-      <p class="receipt-read" role="status" data-expense-receipt-read>
+      <output class="receipt-read" data-expense-receipt-read>
         <mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ 'expenses.receiptRead' | translate }}
-      </p>
+      </output>
     }
     <div class="row">
       <mat-form-field appearance="outline" class="grow">

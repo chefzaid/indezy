@@ -41,8 +41,7 @@ public class ActivityReportEmailComposer {
         String until = expiresAt.atZone(PARIS).toLocalDate()
             .format(DateTimeFormatter.ofPattern(english ? "MMMM d, yyyy" : "d MMMM yyyy", english ? Locale.ENGLISH : Locale.FRENCH));
         String days = days(notice.workedDays(), english);
-        String hello = notice.contactFirstName() == null || notice.contactFirstName().isBlank() ? (english ? "Hello," : "Bonjour,") :
-            (english ? "Hello " : "Bonjour ") + notice.contactFirstName().strip() + ",";
+        String hello = greeting(notice.contactFirstName(), english);
         String what = english ? notice.consultantName() + " sends you their activity report for " + month + " (" + notice.missionRole() +
             ", " + notice.companyName() + "): " + days + " worked. The PDF is attached." :
             notice.consultantName() + " vous transmet son compte rendu d'activité de " + month + " (" + notice.missionRole() + ", " +
@@ -107,7 +106,13 @@ public class ActivityReportEmailComposer {
     private static String days(double worked, boolean english) {
         DecimalFormat format = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(english ? Locale.ENGLISH : Locale.FRENCH));
         String number = format.format(worked);
-        boolean plural = worked > 1;
-        return english ? number + (plural ? " days" : " day") : number + (plural ? " jours" : " jour");
+        String unit = english ? " day" : " jour";
+        return number + unit + (worked > 1 ? "s" : "");
+    }
+
+    /** Hello with the contact's first name, or without one when they have none. */
+    private static String greeting(String firstName, boolean english) {
+        String hello = english ? "Hello" : "Bonjour";
+        return firstName == null || firstName.isBlank() ? hello + "," : hello + " " + firstName.strip() + ",";
     }
 }

@@ -34,6 +34,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -140,7 +141,7 @@ public class ExpenseService {
      */
     private void priceMileage(Long freelanceId, int year) {
         Map<String, BigDecimal> drivenByVehicle = new HashMap<>();
-        for (Expense allowance : expenses.findDrivenBetween(freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))) {
+        for (Expense allowance : expenses.findDrivenBetween(freelanceId, LocalDate.of(year, Month.JANUARY, 1), LocalDate.of(year, Month.DECEMBER, 31))) {
             VehicleType type = allowance.vehicleTypeOrCar();
             Integer horsepower = allowance.getVehicleHorsepower();
             boolean electric = allowance.isVehicleElectric();

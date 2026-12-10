@@ -112,24 +112,36 @@ public class ReceiptReadingAiService {
 
     /** What was read, kept only where an expense could have it; null where not. */
     static ExpenseDtos.ReceiptReading clean(Reading reading, LocalDate today) {
-        LocalDate spentOn = day(reading.spentOn(), today);
-        BigDecimal amount = reading.amount() > 0 ? BigDecimal.valueOf(reading.amount()).setScale(2, RoundingMode.HALF_UP) : null;
-        if (amount != null && (amount.signum() <= 0 || amount.compareTo(AMOUNT_MAX) > 0)) {
-            amount = null;
-        }
+        BigDecimal amount = amount(reading.amount());
         BigDecimal rate = BigDecimal.valueOf(reading.vatRate());
         BigDecimal vatRate = ExpenseService.VAT_RATES.stream().filter(known -> known.compareTo(rate) == 0).findFirst().orElse(null);
-        BigDecimal vat;
-        if (vatRate != null && amount != null) {
-            vat = ExpenseService.vatOf(amount, vatRate);
-        } else {
-            vat = reading.vat() > 0 ? BigDecimal.valueOf(reading.vat()).setScale(2, RoundingMode.HALF_UP) : null;
-            vat = vat != null && amount != null && vat.compareTo(amount) > 0 ? null : vat;
-        }
-        String merchant = reading.merchant() == null || reading.merchant().isBlank() ? null : reading.merchant().strip();
-        merchant = merchant != null && merchant.length() > MERCHANT_MAX ? merchant.substring(0, MERCHANT_MAX).strip() : merchant;
         ExpenseCategory category = reading.category() == ExpenseCategory.MILEAGE ? null : reading.category();
-        return new ExpenseDtos.ReceiptReading(spentOn, amount, vat, vatRate, merchant, category);
+        return new ExpenseDtos.ReceiptReading(day(reading.spentOn(), today), amount, vat(reading.vat(), amount, vatRate), vatRate,
+            merchant(reading.merchant()), category);
+    }
+
+    /** The amount read, rounded to the cent, when it is above zero and not past the most an expense holds. */
+    private static BigDecimal amount(double read) {
+        BigDecimal amount = read > 0 ? BigDecimal.valueOf(read).setScale(2, RoundingMode.HALF_UP) : null;
+        return amount == null || amount.signum() <= 0 || amount.compareTo(AMOUNT_MAX) > 0 ? null : amount;
+    }
+
+    /** The VAT the known rate gives on the amount; otherwise the VAT read, when it does not exceed the amount. */
+    private static BigDecimal vat(double read, BigDecimal amount, BigDecimal vatRate) {
+        if (vatRate != null && amount != null) {
+            return ExpenseService.vatOf(amount, vatRate);
+        }
+        BigDecimal vat = read > 0 ? BigDecimal.valueOf(read).setScale(2, RoundingMode.HALF_UP) : null;
+        return vat != null && amount != null && vat.compareTo(amount) > 0 ? null : vat;
+    }
+
+    /** The merchant's name read, trimmed and cut to the length an expense keeps; null for none. */
+    private static String merchant(String read) {
+        if (read == null || read.isBlank()) {
+            return null;
+        }
+        String merchant = read.strip();
+        return merchant.length() > MERCHANT_MAX ? merchant.substring(0, MERCHANT_MAX).strip() : merchant;
     }
 
     /** The day read, when it is one of the last five years and not after today. */

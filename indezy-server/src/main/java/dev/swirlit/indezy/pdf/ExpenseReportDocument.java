@@ -47,6 +47,22 @@ public record ExpenseReportDocument(
             return content.clone();
         }
 
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Receipt receipt && java.util.Objects.equals(receipt.contentType, contentType) &&
+                java.util.Arrays.equals(receipt.content, content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hashCode(contentType) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "Receipt[" + contentType + ", " + content.length + " bytes]";
+        }
+
         boolean pdf() {
             return "application/pdf".equals(contentType);
         }

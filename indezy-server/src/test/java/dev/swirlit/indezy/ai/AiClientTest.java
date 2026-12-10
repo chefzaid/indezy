@@ -116,4 +116,15 @@ class AiClientTest {
     /** A structured answer's shape. */
     record Verdict(boolean fits) {
     }
+
+    @Test
+    void comparesFilesByTheirContent() {
+        AiClient.File file = new AiClient.File("image/png", new byte[]{1, 2, 3});
+
+        assertThat(file).isEqualTo(new AiClient.File("image/png", new byte[]{1, 2, 3}))
+            .hasSameHashCodeAs(new AiClient.File("image/png", new byte[]{1, 2, 3}))
+            .isNotEqualTo(new AiClient.File("image/png", new byte[]{1, 2, 4}))
+            .isNotEqualTo(new AiClient.File("application/pdf", new byte[]{1, 2, 3}))
+            .hasToString("File[image/png, 3 bytes]");
+    }
 }
