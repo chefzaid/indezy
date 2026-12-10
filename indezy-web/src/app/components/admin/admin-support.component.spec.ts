@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
+import { ReceivedSupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
 import { AdminSupportComponent } from './admin-support.component';
@@ -12,7 +13,7 @@ describe('AdminSupportComponent', () => {
     attachments: [{ id: 9, requestId: 3, fileName: 'capture.jpg', contentType: 'image/jpeg', sizeBytes: 1200 }] }, userId: 7,
     email: 'alice@example.com' };
 
-  function create(loaded = of([open])) {
+  function create(loaded: Observable<ReceivedSupportRequest[]> = of([open])) {
     const support = jasmine.createSpyObj('SupportService', ['received', 'answer', 'file']);
     support.received.and.returnValue(loaded);
     const notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
