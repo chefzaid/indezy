@@ -46,7 +46,7 @@
         </mat-form-field>
         <div class="trap" aria-hidden="true">
           <label for="contact-website">Website</label>
-          <input id="contact-website" type="text" formControlName="website" tabindex="-1" autocomplete="off" data-contact-website>
+          <input id="contact-website" type="text" inputmode="url" formControlName="website" tabindex="-1" autocomplete="off" data-contact-website>
         </div>
         <p class="privacy">
           {{ 'contact.privacy' | translate }} <a routerLink="/legal/privacy">{{ 'legal.privacy' | translate }}</a>
