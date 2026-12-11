@@ -54,32 +54,16 @@ Never change the pair afterwards unless it leaked: every browser would have to t
 
 **Check:** the switch can be turned on; the browser asks to allow notifications.
 
-## 3. Give the 2026 social contribution rates
+## 3. Complete the legal texts (around 2027-03)
 
-**Unblocks:** the official rates table per year and status (URSSAF estimates, declaration calendar), which each member
-can override. The coding environment cannot reach urssaf.fr or service-public.gouv.fr, and other sources disagree on
-one rate.
-
-Reply in TODO.md (**Social contribution rates**) or to the agent with the 2026 rates as a percentage of turnover for a
-micro-entreprise, with their source:
-
-- services BIC (artisanal and commercial services): expected 21.2 %;
-- liberal professions under the SSI (BNC): **25.6 % or 26.1 %?** (sources disagree);
-- regulated liberal professions under the CIPAV: expected 23.2 %;
-- the vocational training contribution (CFP) per activity, and the versement libératoire rates if you want them shown.
-
-Or allow `www.urssaf.fr` for the coding sessions, and the agent reads them itself.
-
-## 4. Complete the legal texts
-
-**Unblocks:** a legal notice that meets the LCEN, and final terms and privacy policy.
+**Unblocks:** a legal notice that meets the LCEN, and final terms and privacy policy (parked until ~2027-03).
 
 Edit `indezy-web/src/assets/legal/fr/notice.md` (and `en/`), or give the agent these facts, which are marked
 `[à compléter]`: the publisher's legal form, share capital, registered address, SIREN/RCS, VAT number and telephone
 number, and the courts' city. Then check each `[à vérifier]` mark (data retention periods, whether a data protection
 officer is named).
 
-## 5. GitLab pipeline schedules
+## 4. GitLab pipeline schedules
 
 **Unblocks:** the nightly end-to-end run and the weekly check that the job boards are still readable.
 
@@ -91,15 +75,18 @@ Europe/Paris:
 
 **Check:** each schedule shows a next run; the first run's pipeline appears under **Build → Pipelines**.
 
+## 5. Reply detection & contact mailbox
+
+- **Reply detection:** built on 2026-11-24 and off until set up: add the `replies.swirlit.dev` receiving domain and MX
+  record, configure the Resend `email.received` webhook, and store its signing secret in Vault, as
+  [Deployment](./deployment.md#reply-detection) gives.
+- **`contact@swirlit.dev`:** confirm it routes to a mailbox you monitor.
+
 ## 6. Decisions still open
 
-Answered on 2026-11-23 (see TODO.md's **Needs Input**): the connectors (Google, Microsoft, Dropbox, LinkedIn), the
-paid compliance providers and the browser extension's publishing are parked; the template designer keeps its three
-zones; the ESN scorecard names ESNs backed by 5 freelancers or more, with an opt-out in the profile; reply detection
-and the opt-in daily autopilot are to be built; the Keycloak realm sends from `noreply@swirlit.dev`; visitors write to
-`contact@swirlit.dev`. Still yours:
-
-- **Reply detection:** built on 2026-11-24 and off until set up: the receiving domain, its MX record, the `email.received`
-  webhook and its secret in Vault, as [Deployment](./deployment.md#reply-detection) gives.
-- **`contact@swirlit.dev`:** make sure it reaches a mailbox you read.
-- **Publisher's details** for the legal notice: to give in a few months (around 2027-03).
+- **Activity report validation inside Indezy** (see `TODO.md` → **Needs Input**): whether an in-app administrator role
+  is needed beyond the email validation link.
+- **Legal status comparator** (see `TODO.md` → **Needs Input**): whether to build a full tax + contributions comparator
+  using official 2026 figures, contributions-only, or defer it.
+- Deferred items (external OAuth connectors, pricing/plans, paid compliance providers, extension store publishing,
+  accounting APIs, Flyway/PITR) are tracked under **Parked / Deferred** in `TODO.md`.

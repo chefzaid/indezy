@@ -1,6 +1,6 @@
 # ADR 0011: Organizations For The Teams Tier
 
-- Status: Proposed (waiting on the owner's answer in TODO.md, Needs Input "Teams tier: organizations")
+- Status: Accepted (2026-11-20; implementation parked until Plans, pricing & payment provider are decided)
 - Date: 2026-10-27
 
 ## Context
