@@ -331,7 +331,7 @@ running season that started last.
 
 ## Sensitive Data
 
-The application encrypts no column itself. Secrets it only checks are stored hashed: passwords (BCrypt, in `users` and
+Personal Anthropic API keys (`users.ai_api_key`) are encrypted at rest by the application with AES-256-GCM; no other column is application-encrypted. Secrets it only checks are stored hashed: passwords (BCrypt, in `users` and
 `freelances`), API tokens, activity report validation tokens and compliance pack tokens (SHA-256). Secrets it must
 replay are stored as they are: the TOTP secret, webhook secrets, and the unsubscribe tokens of the weekly digest and
 saved search emails. Uploaded files (`project_attachments`, `compliance_documents`) and the avatar (`users.avatar_image`,
@@ -362,8 +362,8 @@ cannot, each doing nothing once the schema is current, in this order:
 
 1. `ProjectStatusMigration`: when `projects_status_check` does not match `ProjectStatus`, moves retired statuses to
    `CONTACT` and rebuilds the constraint.
-2. `EnumCheckConstraints` and `ColumnLengths`: widen every enum column's check constraint missing a value (the
-   enum's values plus those it allowed before), and every varchar column shorter than its entity declares. Neither ever
+2. `NullableColumns`, `EnumCheckConstraints` and `ColumnLengths`: drop `NOT NULL` on columns relaxed in entities, widen every enum column's check constraint missing a value (the
+   enum's values plus those it allowed before), and widen every varchar column shorter than its entity declares. Neither ever
    narrows, so stored rows and the version still running during a rollout keep working.
 3. `RefusedByBackfill`: gives refused opportunities without `refused_by` the side their reason tells.
 4. `ReversionRateMigration`: moves an old `reversion_rate` (the share taken) to `reversion_share` (100 less it) and
@@ -376,8 +376,8 @@ cannot, each doing nothing once the schema is current, in this order:
    in a site column: its offers with what refers to them, runs, skips, copies and workspace exclusions), which
    Hibernate could not load.
 
-`OfferSearchIndex` builds the trigram index and the index of the offers whose mentions are still to record, and `JobBoardSourcesBackfill` gives workspaces that lack them the job
-boards as sources once the server is ready. The constraint, index and column runners act on PostgreSQL only.
+`OfferSearchIndex` builds the trigram index and the index of the offers whose mentions are still to record, `JobBoardSourcesBackfill` gives workspaces that lack them the job
+boards as sources, and `NetworkSearchTextBackfill` populates missing search text on member network rows once the server is ready. The constraint, index and column runners act on PostgreSQL only.
 
 PostgreSQL indexes no foreign key by itself, so the entities declare an index (`@Index`) on every column a record is
 read by: its workspace, its account, its opportunity, its client or contact, any record it belongs to or names, and the

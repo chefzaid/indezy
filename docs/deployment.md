@@ -28,7 +28,7 @@ The public endpoint is `https://indezy.swirlit.dev`. Application resources run i
 |---|---|---|---|
 | `indezy-ingress` | `/` | `indezy-web` | upload limit |
 | `indezy-api-ingress` | `/api` | `indezy-server` | upload limit |
-| `indezy-sso-api-ingress` | `/api/auth/sso`, `/api/actuator`, `/api/v3`, `/api/swagger-ui` | `indezy-server` | `indezy-sso` ForwardAuth, upload limit |
+| `indezy-sso-api-ingress` | `/api/auth/sso`, `/api/actuator`, `/api/v3`, `/api/swagger-ui`, `/api/swagger-ui.html` | `indezy-server` | `indezy-sso` ForwardAuth, upload limit |
 | `indezy-public-api-ingress` | `/api/public` | `indezy-server` | upload limit |
 
 The API authenticates each request with Indezy's own token, so members with a password sign in on Indezy's login screen
@@ -124,7 +124,7 @@ Limits are set in the `indezy-server-config` ConfigMap or the deployment's envir
 (10 by default, per account and month: the free tier) and `INDEZY_AI_MONTHLY_CAP_USD` (100 by default, all accounts). Each
 task has its model: Haiku 5.5 reads postings and triages offers, Sonnet 5.5 writes messages, tailors dossiers and suggests rates, Opus 5.5
 weighs opportunities, holds conversations and prepares negotiations and interviews; `INDEZY_AI_MODEL` puts every task on one model, and `INDEZY_AI_MODELS_<TASK>`
-(`POSTING`, `TRIAGE`, `MESSAGE`, `DOSSIER`, `RATE`, `FIT`, `CHAT`, `NEGOTIATION`, `INTERVIEW`) changes one task's. To set it up once:
+(`POSTING`, `TRIAGE`, `RECEIPT`, `MESSAGE`, `DOSSIER`, `RATE`, `SEARCH`, `FIT`, `CHAT`, `NEGOTIATION`, `INTERVIEW`) changes one task's. To set it up once:
 
 1. In the Anthropic Console, create an API key for Indezy (a workspace of its own lets you set a spend limit there too).
 2. Store it in Vault (KV v2) at `secret/apps/indezy/ai`, field `anthropic_api_key`.
@@ -213,6 +213,7 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 | `01-e2e` | verify | | manual | allowed to fail: the Playwright suite, on the Angular development server |
 | `02-quality` | verify | both `02-test` jobs | automatic on the default branch and in full mode, manual otherwise | allowed to fail: Sonar analysis from the test artifacts |
 | `03-security` | verify | | automatic in full mode, manual otherwise | allowed to fail: Trivy scan of dependencies, IaC and secrets, failing on high or critical findings |
+| `04-reader-canary` | verify | | scheduled (`READER_CANARY=true`) or manual | allowed to fail: runs live job-board reader canaries against real sites |
 | `01-release` | release | `01-build`, `03-package` | default branch, manual with confirmation | publishes the release (below) |
 | `02-deploy` | release | `01-release` | default branch, after `01-release` | deploys it (below) |
 | `set-major-version` | version | | default branch, manual | prepares `<NEW_MAJOR_VERSION>.0.0` and synchronizes the Maven and npm manifests |
@@ -226,7 +227,7 @@ minutes started a full pipeline per commit (483 in the week to 2026-12-02, 472 c
 each. Branches, merge requests, **Run pipeline**, API and scheduled pipelines start at once. The test jobs run with 8 CPUs and 12 GiB (`KUBERNETES_CPU_LIMIT`, `KUBERNETES_MEMORY_LIMIT`), the other jobs with
 the runner's default 4 CPUs and 8 GiB. `infra/scripts/ci-verify.sh` reads the job's CPU quota from its cgroup, as `nproc`
 and Node count the node's 16 threads: the server tests fork one JVM per two CPUs (four at most, their heaps sharing
-60 percent of the memory), Angular's build workers take one CPU less than the job and esbuild's `GOMAXPROCS` as many. A
+60 percent of the memory), Angular's build workers take one CPU less than the job and esbuild's `GOMAXPROCS` uses the full CPU quota. A
 step past its time limit (40 minutes for the server tests, 30 for Karma, 15 for `npm ci` and lint, 10 for the Node
 tests) fails with the threads of the JVMs still running.
 

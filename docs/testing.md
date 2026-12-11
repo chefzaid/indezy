@@ -151,7 +151,7 @@ the offers are kept there for the next run, so only the first run collects them 
 
 ```bash
 docker run -d --name indezy-load-pg -p 127.0.0.1:55432:5432 --cpus=2 --memory=1g \
-  -e POSTGRES_USER=indezy -e POSTGRES_PASSWORD=indezy -e POSTGRES_DB=indezy_load postgres:18.6-bookworm
+  -e POSTGRES_USER=indezy -e POSTGRES_PASSWORD=indezy -e POSTGRES_DB=indezy_load postgres:18.7-alpine3.24
 cd indezy-server
 ./mvnw test -Dtest=OfferSearchLoadTest -Dgroups=load -Dtest.excludedGroups=none -Djacoco.skip=true
 docker rm -f indezy-load-pg

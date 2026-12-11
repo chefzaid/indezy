@@ -37,6 +37,8 @@ Implemented auth endpoints:
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 - `GET /api/auth/sso`
+- `POST /api/auth/verify-email` and `POST /api/auth/verify-email/resend`
+- `POST /api/auth/password/forgot` and `POST /api/auth/password/reset`
 
 The API accepts authentication through the explicit `Authorization: Bearer`
 header. CSRF middleware is disabled because API cookies and existing servlet
@@ -69,7 +71,6 @@ Current backend rules:
   shared compliance documents, public profiles, testimonial links, and the saved search and weekly digest unsubscribe links). Each is
   authorized by the unguessable token or address its link carries, and a public profile answers only when its owner
   turned it on (see the sections below)
-- `/health` is permitted, though no backend endpoint maps it
 - `/actuator/health`, `/actuator/health/**` and `/actuator/prometheus` are public. The only other exposed actuator
   endpoint, `/actuator/info`, requires a JWT (`management.endpoints.web.exposure.include`), and health details are shown
   only to an authenticated caller (`show-details: when-authorized`)
@@ -127,7 +128,7 @@ enabled for anonymous test runs.
 ## Frontend Route Protection
 
 Routes and their guards are declared in `indezy-web/src/app/app.routes.ts`. Every workspace page uses `authGuard`;
-`/admin` also needs `adminGuard`, and the pages of a feature that can be turned off (`/offers`, `/review`) need
+`/admin` also needs `adminGuard`, and the pages of a feature that can be turned off (`/offers`, `/review`, `/network`) need
 `featureGuard`: both read `GET /users/capabilities` and send anyone else to the dashboard.
 
 Routes without a guard:
@@ -308,7 +309,7 @@ Rules:
 - never store plain text passwords
 - never return password hashes from APIs
 - never log passwords
-- keep password reset tokens short-lived when reset flow is implemented
+- password reset tokens are short-lived (1 hour) and stored as SHA-256 hashes
 
 ## CORS
 
@@ -316,10 +317,10 @@ Rules:
 updates accept the configured origin and reject an untrusted origin.
 
 - allowed origins: `http://localhost:4200` and `http://127.0.0.1:4200` (`application.yml` and the `devcontainer`
-  profile); the `kubernetes` profile adds `https://indezy.swirlit.dev` and keeps the two local origins
-- allowed methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`; credentials allowed
-- allowed headers: `*`, plus `Authorization`, `Content-Type`, `Accept`, `X-Requested-With` and `Origin` added by `CorsConfig`
-- exposed headers: `Authorization` and `Retry-After` (when a job board can be read on request again)
+  profile); the `kubernetes` profile replaces this list with `https://indezy.swirlit.dev`
+- allowed methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`; credentials disabled (`allow-credentials: false`, since auth uses explicit `Authorization: Bearer` headers)
+- allowed headers: `properties.allowedHeaders()` (`*`)
+- exposed headers: `Authorization`, `Retry-After` (when a job board can be read on request again), and `X-Preview-Pages`
 
 ## Secrets
 
@@ -463,9 +464,10 @@ The backend reads public job boards for the offer feed ([ADR 0009](./adr/0009-co
   every request of the reading, each redirect (kept on the page's own site) and the `robots.txt` included, so a link
   cannot be turned against the cluster's services or another network (SSRF). A name resolving differently between
   the check and the request (DNS rebinding) is stopped by the network: the API's egress policy
-  (`allow-indezy-server-egress` in `infra/k8s/network-policy.yaml`) admits DNS, PostgreSQL and Keycloak in `infra`
-  and the public internet only, refusing 10/8, 172.16/12, 192.168/16, 100.64/10, 169.254/16 and the loopback,
-  unspecified and multicast ranges. The page read is stored nowhere.
+  (`allow-indezy-server-egress` in `infra/k8s/network-policy.yaml`) admits DNS, PostgreSQL (`app: postgres` and
+  `cnpg.io/cluster: postgres-ha`), Keycloak, and ClamAV (`3310`) in `infra` and public HTTP/HTTPS (`80`/`443`) only,
+  refusing 10/8, 172.16/12, 192.168/16, 100.64/10, 169.254/16 and the loopback, unspecified and multicast ranges
+  (while `deny-indezy-web-egress` blocks all egress from `indezy-web`). The page read is stored nowhere.
 - `robots.txt` is honoured for the `IndezyBot` product token (RFC 9309: a missing file allows everything, an
   unreachable one stops the site's run); requests wait 2 seconds per host, time out after 30 seconds, identify Indezy
   with a contact URL and stop reading past 8 MB.
@@ -612,7 +614,7 @@ not counted, and at most 100 articles a day, so a script can neither skew the to
 The web image's nginx (`indezy-web/nginx.conf`) sends on every response, files included: `X-Frame-Options:
 SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (another site
 is told the origin only, never a page's path or query; the emailed links carry their token after `#`, which no request
-sends) and this
+sends), `Strict-Transport-Security: max-age=31536000; includeSubDomains` (when `X-Forwarded-Proto: https`), and this
 Content-Security-Policy:
 
 - scripts only from the app's own origin (`script-src 'self'`): no inline script, no `eval`, no other host. The
@@ -697,7 +699,7 @@ escalation and the runtime default seccomp profile. Writable application data an
 temporary files use explicit volumes.
 
 The database setup hook and the server's `wait-for-db` init container use the
-official PostgreSQL 18.6 Alpine image pinned by digest, run as UID 65534 with a
+official PostgreSQL 18.7 Alpine image pinned by digest, run as UID 65534 with a
 read-only root filesystem and need no registry credential; the application images
 are pulled with the app-owned `indezy-registry-auth` credential.
 

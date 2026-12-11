@@ -21,7 +21,7 @@ This runbook covers the Indezy application layer. Use the `swirl-cloud` runbooks
 kubectl get application indezy -n infra
 kubectl get deployment,pod -n apps -l 'app in (indezy-server,indezy-web)'
 kubectl get service indezy-server indezy-web -n apps
-kubectl get ingress indezy-ingress indezy-api-ingress indezy-public-api-ingress -n apps
+kubectl get ingress indezy-ingress indezy-api-ingress indezy-sso-api-ingress indezy-public-api-ingress -n apps
 kubectl get externalsecret indezy-server-secret indezy-registry-auth \
   indezy-mail indezy-db-admin-credentials -n apps
 kubectl rollout status deployment/indezy-server -n apps
@@ -29,7 +29,7 @@ kubectl rollout status deployment/indezy-web -n apps
 curl --fail https://indezy.swirlit.dev/health
 ```
 
-`/api` sits behind the SSO Middleware, so check the backend health endpoint through a port-forward (see [Backend is running but not ready](#backend-is-running-but-not-ready)), not the public host. Healthy means the expected Git revision is `Synced` and `Healthy` in Argo CD, both Deployments have an available replica, External Secrets report `Ready=True`, and both health endpoints succeed.
+`/api/actuator` sits behind the `indezy-sso` Middleware (`indezy-sso-api-ingress`), so check the backend health endpoint through a port-forward (see [Backend is running but not ready](#backend-is-running-but-not-ready)), not the public host. Healthy means the expected Git revision is `Synced` and `Healthy` in Argo CD, both Deployments have an available replica, External Secrets report `Ready=True`, and both health endpoints succeed.
 
 ## Logs
 
@@ -110,7 +110,7 @@ kubectl logs job/indezy-db-setup -n apps
 
 ### Keycloak SSO exchange fails
 
-An unauthenticated browser API request should be redirected to Keycloak's `swirl` realm, preserving its original URL for return after login. After authentication, `GET /api/auth/sso` must receive an ingress-provided access token and return an Indezy session. Check the OAuth2 Proxy and the app-owned ForwardAuth Middleware first, then verify the public issuer, internal JWKS URI, and `oauth2-proxy` audience in `infra/k8s/server.yaml`. Never work around the failure by trusting identity headers without validating the signed token.
+An unauthenticated browser request to `/api/auth/sso` (via `indezy-sso-api-ingress`) should be redirected to Keycloak's `swirl` realm, preserving its original URL for return after login (ordinary `/api` calls are authenticated by Indezy's own JWT and return `401` without one). After authentication, `GET /api/auth/sso` must receive an ingress-provided access token and return an Indezy session. Check the OAuth2 Proxy and the app-owned ForwardAuth Middleware first, then verify the public issuer, internal JWKS URI, and `oauth2-proxy` audience in `infra/k8s/server.yaml`. Never work around the failure by trusting identity headers without validating the signed token.
 
 ### Backend waits for PostgreSQL
 
@@ -135,7 +135,7 @@ Check startup logs and database connectivity. The health endpoint will remain un
 ### Frontend loads but API calls fail
 
 ```bash
-kubectl get ingress indezy-api-ingress indezy-public-api-ingress -n apps -o yaml
+kubectl get ingress indezy-api-ingress indezy-sso-api-ingress indezy-public-api-ingress -n apps -o yaml
 kubectl get endpoints indezy-server -n apps
 kubectl logs deployment/indezy-server -n apps --tail=100
 ```

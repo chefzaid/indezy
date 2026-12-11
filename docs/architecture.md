@@ -31,6 +31,9 @@ The pipeline and release flow are described in [Deployment](./deployment.md#deli
 
 The backend is a Spring Boot modular monolith organized by technical layer:
 
+- `admin`: administration console and feature flags
+- `ai`: Anthropic AI integration, BYOK key encryption, and per-task model routing
+- `constants`: shared domain and security constants
 - `controller`: HTTP endpoints
 - `service`: business logic and orchestration
 - `repository`: persistence queries
@@ -38,9 +41,13 @@ The backend is a Spring Boot modular monolith organized by technical layer:
 - `dto`: API contracts
 - `validation`: custom Bean Validation constraints for the DTOs (such as `@PasswordMaxBytes`)
 - `mapper`: MapStruct conversions
+- `mail`: outbound email delivery and inbox watcher handling
 - `media`: the documents members send (type detection, text extraction, the ClamAV scan); the text of an old Word `.doc` CV is read with Apache POI's HWPF (`poi-scratchpad`)
 - `pdf`: PDF documents (activity reports) drawn with Apache PDFBox, see [ADR 0008](./adr/0008-pdf-documents-with-pdfbox.md)
+- `push`: Web Push subscriptions and notifications
+- `realtime`: Server-Sent Events and PostgreSQL `NOTIFY` bridge for the member network
 - `scraping`: the freelance offer collection (readers of the job boards in `scraping.reader`, the polite HTTP client, normalization, scheduler and retention), see [ADR 0009](./adr/0009-collecting-job-offers.md)
+- `tax`: French freelance tax and social contribution calculators
 - `config`: CORS, security, OpenAPI, data initialization
 - `exception`: error responses and exception mapping
 - `util`: JWT, security context, the French public holiday calendar, French departments and regions, and text folding for search
@@ -153,9 +160,12 @@ NNNN-short-title.md
 | [0008: Generate PDF Documents With Apache PDFBox](./adr/0008-pdf-documents-with-pdfbox.md) | Accepted |
 | [0009: Collect Freelance Offers From Job Boards In The Backend](./adr/0009-collecting-job-offers.md) | Accepted |
 | [0010: Keep Opportunity Files In PostgreSQL](./adr/0010-attachments-in-postgresql.md) | Accepted |
-| [0011: Organizations For The Teams Tier](./adr/0011-organizations-for-the-teams-tier.md) | Proposed |
+| [0011: Organizations For The Teams Tier](./adr/0011-organizations-for-the-teams-tier.md) | Accepted (implementation parked) |
 | [0012: Network Events Over Server-Sent Events And PostgreSQL Notifications](./adr/0012-network-events-over-server-sent-events.md) | Accepted |
 | [0013: Keep The Network's Files In PostgreSQL Behind Signed Addresses](./adr/0013-network-files-in-postgresql.md) | Accepted |
+| [0014: Aggregated Market Data](./adr/0014-aggregated-market-data.md) | Accepted |
+| [0015: AI Provider And Bring-Your-Own-Key Model](./adr/0015-ai-provider.md) | Accepted |
+| [0016: ESN Scorecards Across Members](./adr/0016-esn-scorecards-across-members.md) | Accepted |
 
 ## Decisions Still Open
 
@@ -164,7 +174,6 @@ These will need an ADR once decided:
 - versioned database migrations
 - the `User`/`Freelance` account boundary
 - email and calendar integration model
-- AI provider and bring-your-own-key model
 - mobile app technology
 - plans and subscription entitlements
 
