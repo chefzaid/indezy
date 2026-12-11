@@ -39,7 +39,9 @@ class ApiTokenScopeInterceptorTest {
         assertThat(handles("HEAD", "/api/clients/4")).isTrue();
         assertThat(handles("GET", "/api/usersx")).isTrue();
         for (String[] refused : new String[][] {{"POST", "/api/clients"}, {"PUT", "/api/clients/4"}, {"GET", "/api/users/profile"},
-            {"GET", "/api/%75sers/export"}, {"GET", "/api/admin/overview"}, {"GET", "/api/auth/sso"}}) {
+            {"GET", "/api/%75sers/export"}, {"GET", "/api/admin/overview"}, {"GET", "/api/auth/sso"},
+            {"GET", "/api/network/feed"}, {"GET", "/api/ai/inbox-watcher"}, {"GET", "/api/support/requests"},
+            {"GET", "/api/push/events"}, {"GET", "/api/actuator/health"}}) {
             assertThatThrownBy(() -> handles(refused[0], refused[1])).as(refused[1]).isInstanceOf(AccessDeniedException.class);
         }
     }

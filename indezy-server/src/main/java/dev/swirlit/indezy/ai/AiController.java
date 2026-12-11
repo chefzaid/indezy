@@ -419,7 +419,7 @@ public class AiController {
     public ResponseEntity<byte[]> rewrittenCv(@RequestParam(defaultValue = "NAMED") DossierLayout layout,
                                               @RequestParam(defaultValue = "FR") DocumentLanguage language,
                                               @RequestParam(defaultValue = "PDF") DossierFormat format,
-                                              @RequestBody CvRewriteAiService.Reviewed reviewed) {
+                                              @Valid @RequestBody CvRewriteAiService.Reviewed reviewed) {
         Long freelanceId = accessGuard.requireWorkspace(null);
         return PdfResponses.document(cvRewrites.file(SecurityUtils.getCurrentUserId(), freelanceId,
             new CvRewriteAiService.Rendering(layout, language, format), reviewed));
@@ -427,7 +427,7 @@ public class AiController {
 
     @Operation(summary = "Write the approved headline, summary and past positions' descriptions to the profile")
     @PutMapping("/cv/profile")
-    public ResponseEntity<Void> approveCv(@RequestBody CvRewriteAiService.Approved approved) {
+    public ResponseEntity<Void> approveCv(@Valid @RequestBody CvRewriteAiService.Approved approved) {
         Long freelanceId = accessGuard.requireWorkspace(null);
         cvRewrites.approve(SecurityUtils.getCurrentUserId(), freelanceId, approved);
         return ResponseEntity.noContent().build();

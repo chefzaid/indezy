@@ -233,7 +233,7 @@
                 <mat-chip
                   (removed)="removeLanguage(language)">
                   {{ language }}
-                  <button matChipRemove [attr.aria-label]="'common.removeItem' | translate:{ item: language }">
+                  <button type="button" matChipRemove [attr.aria-label]="'common.removeItem' | translate:{ item: language }">
                     <mat-icon>cancel</mat-icon>
                   </button>
                 </mat-chip>

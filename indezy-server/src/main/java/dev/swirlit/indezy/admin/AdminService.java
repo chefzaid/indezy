@@ -97,16 +97,20 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public List<AdminDtos.FeatureState> features() {
-        return flags.all().entrySet().stream().sorted(Map.Entry.comparingByKey())
-            .map(entry -> new AdminDtos.FeatureState(entry.getKey(), entry.getValue())).toList();
+        return toFeatureStates(flags.all());
     }
 
     /** Turns a feature on or off; turned off and on again at once the first time, the second change is tried once more. */
     @RetriedOnRace
     public List<AdminDtos.FeatureState> setFeature(Long adminId, FeatureFlag flag, boolean enabled) {
-        flags.set(flag, enabled);
+        Map<FeatureFlag, Boolean> updated = flags.set(flag, enabled);
         log.info("Administrator {} turned {} {}", adminId, flag, enabled ? "on" : "off");
-        return features();
+        return toFeatureStates(updated);
+    }
+
+    private static List<AdminDtos.FeatureState> toFeatureStates(Map<FeatureFlag, Boolean> states) {
+        return states.entrySet().stream().sorted(Map.Entry.comparingByKey())
+            .map(entry -> new AdminDtos.FeatureState(entry.getKey(), entry.getValue())).toList();
     }
 
     private AdminDtos.Account toDto(User user) {

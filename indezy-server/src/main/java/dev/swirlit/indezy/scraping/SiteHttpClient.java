@@ -55,6 +55,8 @@ public class SiteHttpClient {
     private record CachedRobots(RobotsRules rules, Instant fetchedAt) {
     }
 
+    private static final int MAX_TRACKED_HOSTS = 2_000;
+
     private final OfferProperties properties;
     private final HttpClient http;
     private final Clock clock;
@@ -120,8 +122,9 @@ public class SiteHttpClient {
 
     private String send(Target target, URI start, String jsonBody) throws IOException, InterruptedException {
         URI uri = start;
+        int allowedPort = start.getPort();
         for (int redirects = 0; ; redirects++) {
-            requireOnDomain(target, uri);
+            requireOnDomain(target, uri, allowedPort);
             if (!robotsFor(target, uri).allows(pathAndQuery(uri))) {
                 throw new SiteResponseException(0, "robots.txt disallows " + uri.getPath());
             }
@@ -152,15 +155,22 @@ public class SiteHttpClient {
             return cached.rules();
         }
         RobotsRules rules = fetchRobots(target, URI.create(origin + "/robots.txt"));
+        if (robots.size() >= MAX_TRACKED_HOSTS) {
+            robots.values().removeIf(entry -> !entry.fetchedAt().plus(ROBOTS_TTL).isAfter(now));
+            if (robots.size() >= MAX_TRACKED_HOSTS) {
+                robots.clear();
+            }
+        }
         robots.put(origin, new CachedRobots(rules, now));
         return rules;
     }
 
     private RobotsRules fetchRobots(Target target, URI robotsUri) throws InterruptedException {
         URI uri = robotsUri;
+        int allowedPort = robotsUri.getPort();
         try {
             for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-                requireOnDomain(target, uri);
+                requireOnDomain(target, uri, allowedPort);
                 HttpResponse<InputStream> response = exchange(uri, null);
                 int status = response.statusCode();
                 String location = response.headers().firstValue("Location").orElse(null);
@@ -199,7 +209,15 @@ public class SiteHttpClient {
         try {
             return http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
         } finally {
-            lastRequests.put(uri.getHost(), clock.instant());
+            Instant recorded = clock.instant();
+            if (lastRequests.size() >= MAX_TRACKED_HOSTS) {
+                Instant cutoff = recorded.minus(properties.requestDelay());
+                lastRequests.values().removeIf(ts -> ts.isBefore(cutoff));
+                if (lastRequests.size() >= MAX_TRACKED_HOSTS) {
+                    lastRequests.clear();
+                }
+            }
+            lastRequests.put(uri.getHost(), recorded);
         }
     }
 
@@ -243,11 +261,11 @@ public class SiteHttpClient {
         return StandardCharsets.UTF_8;
     }
 
-    private static void requireOnDomain(Target target, URI uri) throws SiteResponseException {
+    private static void requireOnDomain(Target target, URI uri, int allowedPort) throws SiteResponseException {
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
         boolean onDomain = target.domains().stream().anyMatch(domain -> host.equals(domain) || host.endsWith("." + domain));
-        if (!("https".equals(scheme) || "http".equals(scheme)) || !onDomain) {
+        if (!("https".equals(scheme) || "http".equals(scheme)) || uri.getPort() != allowedPort || !onDomain) {
             throw new SiteResponseException(0, "Refused to leave " + String.join(" and ", target.domains()) + " for " + host);
         }
         if (!target.allowedHost().test(host)) {

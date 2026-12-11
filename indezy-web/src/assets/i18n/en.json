@@ -75,6 +75,7 @@
     "dashboard": "Dashboard",
     "offers": "Offers",
     "newOffers": "{{count}} new offers in your saved searches",
+    "networkNotices": "{{count}} unread network notifications",
     "projects": "Opportunities",
     "clients": "Clients",
     "contacts": "Contacts",

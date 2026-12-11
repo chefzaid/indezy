@@ -100,10 +100,10 @@ class PurchaseOrderIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.POST, orders, Map.of("amendsId", id, "number", "Avenant 3", "dayCeiling", 2), Map.class);
         assertThat(call(alice, HttpMethod.DELETE, "/purchase-orders/" + id, null, Void.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat((List<?>) call(alice, HttpMethod.GET, orders, null, List.class).getBody()).isEmpty();
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM purchase_orders", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM purchase_orders WHERE project_id = ?", Integer.class, project)).isZero();
         call(alice, HttpMethod.POST, orders, order, Map.class);
         call(alice, HttpMethod.DELETE, "/projects/" + project, null, Void.class);
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM purchase_orders", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM purchase_orders WHERE project_id = ?", Integer.class, project)).isZero();
     }
 
     @SuppressWarnings("unchecked")

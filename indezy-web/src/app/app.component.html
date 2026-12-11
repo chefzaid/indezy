@@ -87,7 +87,7 @@
               @if (item.badge$ | async; as count) {
                 <span matListItemMeta class="nav-badge" data-nav-badge>
                   <span aria-hidden="true">{{ count > 99 ? '99+' : count }}</span>
-                  <span class="cdk-visually-hidden">{{ 'nav.newOffers' | translate: { count } }}</span>
+                  <span class="cdk-visually-hidden">{{ (item.badgeLabelKey ?? 'nav.newOffers') | translate: { count } }}</span>
                 </span>
               }
             </a>

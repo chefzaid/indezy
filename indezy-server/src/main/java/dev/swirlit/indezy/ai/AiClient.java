@@ -195,4 +195,10 @@ public class AiClient {
             client.close();
         }
     }
+
+    @jakarta.annotation.PreDestroy
+    void closeAll() {
+        clients.values().forEach(AnthropicClient::close);
+        clients.clear();
+    }
 }

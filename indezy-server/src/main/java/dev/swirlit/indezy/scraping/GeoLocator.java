@@ -232,7 +232,7 @@ public class GeoLocator {
                 keeping.executeWithoutResult(status -> places.save(place));
             }
         } catch (DataIntegrityViolationException e) {
-            log.debug("Place {} cached meanwhile", place.getQueryKey());
+            log.debug("Place cached meanwhile");
         }
     }
 

@@ -97,12 +97,17 @@ public final class Letterhead implements Closeable {
     /** The letterhead read for drawing into {@code target}; to close once the target is saved. */
     static Letterhead open(byte[] pdf, PDDocument target) throws IOException {
         PDDocument source = Loader.loadPDF(pdf);
-        LayerUtility layers = new LayerUtility(target);
-        List<PDFormXObject> forms = new ArrayList<>();
-        for (int index = 0; index < Math.min(2, source.getNumberOfPages()); index++) {
-            forms.add(layers.importPageAsForm(source, index));
+        try {
+            LayerUtility layers = new LayerUtility(target);
+            List<PDFormXObject> forms = new ArrayList<>();
+            for (int index = 0; index < Math.min(2, source.getNumberOfPages()); index++) {
+                forms.add(layers.importPageAsForm(source, index));
+            }
+            return new Letterhead(source, forms);
+        } catch (IOException | RuntimeException e) {
+            source.close();
+            throw e;
         }
-        return new Letterhead(source, forms);
     }
 
     /** Draws the letterhead under every page of the document. */

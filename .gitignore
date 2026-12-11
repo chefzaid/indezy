@@ -39,6 +39,7 @@ playwright-report/
 # Caches and temporary files
 .cache/
 .scannerwork/
+.sonar/
 __pycache__/
 *.tmp
 *.temp

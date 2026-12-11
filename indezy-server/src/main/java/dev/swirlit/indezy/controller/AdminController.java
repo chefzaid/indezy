@@ -6,6 +6,7 @@ import dev.swirlit.indezy.model.enums.FeatureFlag;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -75,7 +76,7 @@ public class AdminController {
 
     @Operation(summary = "Turn a feature on or off for everyone, without redeploying")
     @PutMapping("/features/{flag}")
-    public List<AdminDtos.FeatureState> setFeature(@PathVariable FeatureFlag flag, @RequestBody AdminDtos.FeatureUpdate update) {
+    public List<AdminDtos.FeatureState> setFeature(@PathVariable FeatureFlag flag, @Valid @RequestBody AdminDtos.FeatureUpdate update) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
         return admin.setFeature(adminId, flag, update.enabled());

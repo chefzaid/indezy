@@ -179,6 +179,10 @@ class AuthServiceTest {
         testUser.setDeletedAt(null);
         testUser.setDisabledAt(java.time.LocalDateTime.now());
         assertThat(authService.resetPassword("token", "N3w-password!").getToken()).isNull();
+        testUser.setDisabledAt(null);
+        testUser.setTwoFactorEnabled(true);
+        testUser.setTwoFactorSecret("SECRET");
+        assertThat(authService.resetPassword("token", "N3w-password!").getToken()).isNull();
         verify(sessions, times(1)).open(any(), any());
     }
 

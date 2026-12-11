@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage } from './links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase } from './links.js';
 import { fillFields, valuesOf } from './fill.js';
 
 const MENU_ID = 'indezy-add-link';
@@ -6,7 +6,7 @@ const FILL_ID = 'indezy-fill-form';
 
 async function base() {
   const { base: saved } = await chrome.storage.sync.get('base');
-  return saved || DEFAULT_BASE;
+  return normalizeBase(saved) ?? DEFAULT_BASE;
 }
 
 /** Opens Indezy's form for the offer at {@code address}, next to the current tab; a page that is not one is ignored. */
@@ -36,6 +36,9 @@ function tell(message) {
  * or null when nothing could be read.
  */
 async function fillForm(tab) {
+  if (!isWebPage(tab?.url)) {
+    return null;
+  }
   const { token } = await chrome.storage.local.get('token');
   const say = message => chrome.scripting.executeScript({ target: { tabId: tab.id }, func: tell, args: [message] });
   if (!token) {
@@ -98,8 +101,10 @@ globalThis.openInIndezy = openInIndezy;
 globalThis.fillForm = fillForm;
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({ id: MENU_ID, title: chrome.i18n.getMessage('menuLink'), contexts: ['link'] });
-  chrome.contextMenus.create({ id: FILL_ID, title: chrome.i18n.getMessage('menuFill'), contexts: ['page', 'editable'] });
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: MENU_ID, title: chrome.i18n.getMessage('menuLink'), contexts: ['link'] });
+    chrome.contextMenus.create({ id: FILL_ID, title: chrome.i18n.getMessage('menuFill'), contexts: ['page', 'editable'] });
+  });
 });
 
 chrome.action.onClicked.addListener(tab => openInIndezy(tab.url, tab.index));

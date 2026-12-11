@@ -61,9 +61,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
           authService.forgetEndedSession();
           return throwError(() => error);
         }
-        // On a page needing an account: sign out, say so, and go to the login page, back to this page once signed in again.
+        // On a page needing an account: drop the rejected session, say so, and go to the login page, back here once signed in again.
         if (authService.getToken()) {
-          authService.logout();
+          authService.forgetSession();
         }
         injector.get(NotificationService).sessionEnded();
         if (left && left !== '/') {

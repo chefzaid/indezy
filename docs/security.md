@@ -23,9 +23,9 @@ Test escape hatch:
 
 ## Authentication
 
-Production authentication is centralized in the shared Keycloak `swirl` realm. The Traefik Ingress sends unauthenticated browser traffic to the cluster OAuth2 Proxy. On startup, Angular calls `GET /api/auth/sso`; Spring validates the forwarded Keycloak access token's signature, issuer, expiry, and `oauth2-proxy` audience through the realm JWKS before linking its verified email to an existing account or creating an Indezy profile. Only then does the API issue Indezy's existing local bearer token.
+Production supports both local email/password accounts (with email verification) and centralized SSO through the shared Keycloak `swirl` realm. The Traefik Ingress sends `/api/auth/sso`, `/api/actuator`, `/api/v3`, and `/api/swagger-ui` through the cluster OAuth2 Proxy Middleware (`indezy-sso`), while regular `/api` routes authenticate directly via Indezy's own JWT bearer token. On startup, Angular calls `GET /api/auth/sso`; Spring validates the forwarded Keycloak access token's signature, issuer, expiry, and `oauth2-proxy` audience through the realm JWKS before linking its verified email to an existing account or creating an Indezy profile. Only then does the API issue Indezy's existing local bearer token.
 
-The Keycloak password never reaches Indezy. Local login and registration remain available for development. In production the UI is public and its API calls pass through the authentication Middleware.
+The Keycloak password never reaches Indezy. In production the UI is public, `/api/auth/sso` and cluster-admin endpoints pass through the `indezy-sso` Middleware, and workspace API endpoints verify the Indezy bearer token directly.
 
 This integration uses the platform's `oauth2-proxy` client. It requires no
 Indezy-specific Keycloak client or platform-side application registration.
@@ -135,13 +135,10 @@ Routes without a guard:
 - `/` and `/en` (the presentation page: the session is exchanged there to know whether the visitor is signed in, but a
   visitor without one is never sent to Keycloak; served as static HTML first, see
   [Features](./features.md#presentation-page))
-- `/login` and `/register`
-- the shared-link pages `/activity-report`, `/documents-pack`, `/book/:slug`, `/p/:slug` and `/emails/unsubscribe`, on
-  which the app skips its Keycloak session exchange (`PUBLIC_PAGE_PATHS` in `auth.service.ts`)
-- `/404` and `/error`
+- `/login`, `/register`, `/forgot-password`, `/reset-password`, and `/verify-email`
+- the public and shared-link pages (`/activity-report`, `/aide`, `/en/help`, `/help`, `/book/:slug`, `/contact`, `/documents-pack`, `/emails/unsubscribe`, `/legal/:document`, `/market-report`, `/network-invitation`, `/p/:slug`, `/shared-cv`, `/testimonial`, and `/404`), on which the app skips its Keycloak session exchange (`PUBLIC_PAGE_PATHS` in `auth.service.ts`)
 
-`robots.txt` lets search engines index `/` and `/en` only (with the scripts, styles and assets that render them), and
-`sitemap.xml` lists those two; shared links, public profiles and the app stay out.
+`robots.txt` lets search engines index `/`, `/en`, `/aide`, and `/en/help` (with the scripts, styles, fonts, and assets that render them), matching the prerendered URLs in `sitemap.xml`; shared links, public profiles, and the app stay out.
 
 Frontend route guards improve user experience but are not a security boundary. The backend must enforce access control.
 

@@ -146,7 +146,8 @@ public class PushService {
     /** The events the account is told of, each on or off. */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Map<PushEvent, Boolean> events(Long userId) {
-        User user = users.findById(userId).orElseThrow();
+        User user = users.findById(userId)
+            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("User not found"));
         java.util.Set<PushEvent> off = eventsOff(user);
         Map<PushEvent, Boolean> events = new java.util.EnumMap<>(PushEvent.class);
         for (PushEvent event : PushEvent.values()) {
@@ -158,7 +159,8 @@ public class PushService {
     /** Turns events on or off, those not named left as they were. */
     @org.springframework.transaction.annotation.Transactional
     public Map<PushEvent, Boolean> setEvents(Long userId, Map<PushEvent, Boolean> changes) {
-        User user = users.findById(userId).orElseThrow();
+        User user = users.findById(userId)
+            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("User not found"));
         java.util.Set<PushEvent> off = eventsOff(user);
         changes.forEach((event, on) -> {
             if (event != null && on != null) {

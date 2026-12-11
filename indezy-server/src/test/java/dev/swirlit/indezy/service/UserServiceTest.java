@@ -287,15 +287,40 @@ class UserServiceTest {
     }
 
     @Test
+    void enableTwoFactor_WhenAlreadyEnabled_ShouldThrowInvalidStateException() {
+        testUser.setTwoFactorEnabled(true);
+        testUser.setTwoFactorSecret(totpService.generateSecret());
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+
+        assertThatThrownBy(() -> userService.enableTwoFactor(1L))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+        assertThat(testUser.getTwoFactorEnabled()).isTrue();
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void uploadAvatar_ShouldStoreImageAsDataUrl() throws Exception {
         when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
-        MockMultipartFile file = new MockMultipartFile("file", "me.png", "image/png", new byte[] {1, 2, 3});
+        java.awt.image.BufferedImage picture = new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(picture, "png", png);
+        MockMultipartFile file = new MockMultipartFile("file", "me.png", "image/png", png.toByteArray());
 
         String avatar = userService.uploadAvatar(1L, file);
 
-        assertThat(avatar).isEqualTo("data:image/png;base64,AQID");
+        assertThat(avatar).startsWith("data:image/png;base64,");
         assertThat(testUser.getAvatarImage()).isEqualTo(avatar);
         verify(userRepository).save(testUser);
+    }
+
+    @Test
+    void uploadAvatar_ShouldRejectSpoofedImageContent() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        MockMultipartFile file = new MockMultipartFile("file", "fake.png", "image/png", new byte[] {1, 2, 3});
+
+        assertThatThrownBy(() -> userService.uploadAvatar(1L, file))
+            .isInstanceOf(IllegalArgumentException.class);
+        verify(userRepository, never()).save(any());
     }
 
     @Test

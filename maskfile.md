@@ -81,7 +81,7 @@ if ! http_ok "$backend_health_url"; then
 fi
 
 cd "$MASKFILE_DIR/indezy-web"
-npm start
+npm start -- --port "${FRONTEND_PORT:-4200}"
 ```
 
 ## run-indezy-server
@@ -100,7 +100,7 @@ mvnw spring-boot:run
 
 ```bash
 cd "$MASKFILE_DIR/indezy-web"
-npm start
+npm start -- --port "${FRONTEND_PORT:-4200}"
 ```
 
 ## db-reset

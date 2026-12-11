@@ -33,14 +33,19 @@ public class NetworkEventHub {
     /** Opens a stream for the member, told at once that it is open. */
     public SseEmitter open(Long userId) {
         SseEmitter emitter = new SseEmitter(TIMEOUT.toMillis());
-        Deque<SseEmitter> mine = streams.computeIfAbsent(userId, id -> new ConcurrentLinkedDeque<>());
-        mine.addLast(emitter);
-        while (mine.size() > MAX_PER_MEMBER) {
-            SseEmitter oldest = mine.pollFirst();
-            if (oldest != null) {
-                oldest.complete();
+        java.util.List<SseEmitter> evicted = new java.util.ArrayList<>();
+        streams.compute(userId, (id, existing) -> {
+            Deque<SseEmitter> mine = existing == null ? new ConcurrentLinkedDeque<>() : existing;
+            mine.addLast(emitter);
+            while (mine.size() > MAX_PER_MEMBER) {
+                SseEmitter oldest = mine.pollFirst();
+                if (oldest != null) {
+                    evicted.add(oldest);
+                }
             }
-        }
+            return mine;
+        });
+        evicted.forEach(SseEmitter::complete);
         emitter.onCompletion(() -> close(userId, emitter));
         emitter.onTimeout(() -> close(userId, emitter));
         emitter.onError(error -> close(userId, emitter));
@@ -82,7 +87,9 @@ public class NetworkEventHub {
 
     private void send(Long userId, SseEmitter emitter, SseEmitter.SseEventBuilder event) {
         try {
-            emitter.send(event);
+            synchronized (emitter) {
+                emitter.send(event);
+            }
         } catch (IOException | IllegalStateException e) {
             log.debug("A stream of member {} is gone: {}", userId, e.getClass().getSimpleName());
             close(userId, emitter);

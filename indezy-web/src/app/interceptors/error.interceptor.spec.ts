@@ -17,7 +17,7 @@ describe('errorInterceptor', () => {
   let notificationService: jasmine.SpyObj<NotificationService>;
 
   beforeEach(() => {
-    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'getToken', 'forgetEndedSession']);
+    const authServiceSpy = jasmine.createSpyObj('AuthService', ['logout', 'forgetSession', 'getToken', 'forgetEndedSession']);
     authServiceSpy.getToken.and.returnValue('header.payload.signature');
     const routerSpy = jasmine.createSpyObj('Router', ['navigate', 'getCurrentNavigation']);
     // Navigating to the login page, the router is on its way there until the next request fails.
@@ -56,14 +56,14 @@ describe('errorInterceptor', () => {
   });
 
   describe('401 Unauthorized errors', () => {
-    it('should call authService.logout() on 401 error', () => {
+    it('should call authService.forgetSession() on 401 error', () => {
       const testUrl = '/api/protected';
 
       httpClient.get(testUrl).subscribe({
         next: () => fail('Expected error'),
         error: (error: HttpErrorResponse) => {
           expect(error.status).toBe(401);
-          expect(authService.logout).toHaveBeenCalled();
+          expect(authService.forgetSession).toHaveBeenCalled();
         }
       });
 
@@ -113,18 +113,18 @@ describe('errorInterceptor', () => {
       (router as unknown as { url: string }).url = '/projects/7?tab=steps';
       expire('/api/projects/7');
 
-      expect(authService.logout).toHaveBeenCalled();
+      expect(authService.forgetSession).toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/projects/7?tab=steps' } });
       expect(notificationService.sessionEnded).toHaveBeenCalled();
     });
 
     it('signs out once when several requests fail together, the first one ending the session', () => {
       (router as unknown as { url: string }).url = '/projects/7';
-      authService.logout.and.callFake(() => authService.getToken.and.returnValue(null));
+      authService.forgetSession.and.callFake(() => authService.getToken.and.returnValue(null));
       expire('/api/projects/7');
       expire('/api/projects/7/notes');
 
-      expect(authService.logout).toHaveBeenCalledTimes(1);
+      expect(authService.forgetSession).toHaveBeenCalledTimes(1);
       expect(notificationService.sessionEnded).toHaveBeenCalledTimes(1);
     });
 
@@ -145,7 +145,7 @@ describe('errorInterceptor', () => {
       authService.getToken.and.returnValue(null);
       expire('/api/projects/stats/dashboard/1');
 
-      expect(authService.logout).not.toHaveBeenCalled();
+      expect(authService.forgetSession).not.toHaveBeenCalled();
       expect(notificationService.sessionEnded).toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/dashboard' } });
     });
@@ -154,7 +154,7 @@ describe('errorInterceptor', () => {
       (router as unknown as { url: string }).url = '/login?returnUrl=%2Fprojects%2F7';
       expire('/api/network/notifications/unread');
 
-      expect(authService.logout).not.toHaveBeenCalled();
+      expect(authService.forgetSession).not.toHaveBeenCalled();
       expect(router.navigate).not.toHaveBeenCalled();
     });
   });
@@ -363,8 +363,8 @@ describe('errorInterceptor', () => {
         req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
       });
 
-      // The first signs out and heads for the login page; the second finds it on its way there.
-      expect(authService.logout).toHaveBeenCalledTimes(1);
+      // The first drops the session and heads for the login page; the second finds it on its way there.
+      expect(authService.forgetSession).toHaveBeenCalledTimes(1);
       expect(router.navigate).toHaveBeenCalledTimes(1);
     });
   });
@@ -425,6 +425,6 @@ describe('errorInterceptor', () => {
 
     httpClient.get('/api/offers/searches/alerts', silent).subscribe({ error: () => undefined });
     httpMock.expectOne('/api/offers/searches/alerts').flush('Expired', { status: 401, statusText: 'Unauthorized' });
-    expect(authService.logout).toHaveBeenCalled();
+    expect(authService.forgetSession).toHaveBeenCalled();
   });
 });

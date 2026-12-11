@@ -62,7 +62,8 @@ public class NetworkMessageController {
     @Operation(summary = "Accept a message request, opening the conversation to both")
     @PutMapping("/conversations/{id}/request")
     public NetworkMessageDtos.Conversation accept(@PathVariable Long id) {
-        return conversations.answer(SecurityUtils.getCurrentUserId(), id, true).orElseThrow();
+        return conversations.answer(SecurityUtils.getCurrentUserId(), id, true)
+            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("Conversation not found"));
     }
 
     @Operation(summary = "Decline a message request: hidden from the reader, its sender untold")

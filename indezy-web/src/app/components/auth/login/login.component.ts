@@ -73,8 +73,17 @@ export class LoginComponent implements OnInit {
   ) {
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, trimmedEmail]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required]],
       totpCode: ['']
+    });
+    this.loginForm.get('email')?.valueChanges.subscribe(() => {
+      if (this.needsTotpCode) {
+        this.needsTotpCode = false;
+        const totp = this.loginForm.get('totpCode');
+        totp?.clearValidators();
+        totp?.setValue('', { emitEvent: false });
+        totp?.updateValueAndValidity();
+      }
     });
   }
 

@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.Enumeration;
 
 /**
  * The address a request came from. Behind the cluster's ingress the connection comes from a private address, and the
@@ -17,13 +18,31 @@ public final class ClientAddress {
 
     public static String of(HttpServletRequest request) {
         String remote = request.getRemoteAddr();
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded == null || forwarded.isBlank() || !isProxy(remote)) {
+        if (!isProxy(remote)) {
+            return remote;
+        }
+        String forwarded = lastForwardedHeader(request);
+        if (forwarded == null || forwarded.isBlank()) {
             return remote;
         }
         String[] hops = forwarded.split(",");
         String last = hops[hops.length - 1].strip();
         return last.isEmpty() ? remote : last;
+    }
+
+    private static String lastForwardedHeader(HttpServletRequest request) {
+        Enumeration<String> headers = request.getHeaders("X-Forwarded-For");
+        if (headers == null || !headers.hasMoreElements()) {
+            return request.getHeader("X-Forwarded-For");
+        }
+        String last = null;
+        while (headers.hasMoreElements()) {
+            String value = headers.nextElement();
+            if (value != null && !value.isBlank()) {
+                last = value;
+            }
+        }
+        return last;
     }
 
     private static boolean isProxy(String address) {

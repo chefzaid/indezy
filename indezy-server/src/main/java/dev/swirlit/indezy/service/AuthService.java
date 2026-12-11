@@ -144,10 +144,11 @@ public class AuthService {
         return toLoginResponse(user, ensureFreelanceProfile(user).getId(), verified.session());
     }
 
-    /** Signs in with the new password set from the reset link. */
+    /** Signs in with the new password set from the reset link, unless 2FA requires a full sign-in. */
     public LoginResponse resetPassword(String token, String password) {
         User user = accountEmails.reset(token, password);
-        if (user.getDeletedAt() != null || !user.isActive()) {
+        if (user.getDeletedAt() != null || !user.isActive() ||
+                (Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null)) {
             return new LoginResponse();
         }
         return toLoginResponse(user, ensureFreelanceProfile(user).getId(), sessions.open(user, SignInMethod.EMAIL_LINK));

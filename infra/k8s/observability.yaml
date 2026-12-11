@@ -33,7 +33,7 @@ data:
           "title": "Request Rate",
           "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
           "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "targets": [{"refId": "A", "expr": "sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\"/actuator.*\"}[5m]))", "instant": true}],
+          "targets": [{"refId": "A", "expr": "sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\"}[5m]))", "instant": true}],
           "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"], "values": false}, "colorMode": "value", "graphMode": "area"}
         },
@@ -63,7 +63,7 @@ data:
           "title": "HTTP Requests by Status",
           "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
           "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "targets": [{"refId": "A", "expr": "sum by (status) (rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\"/actuator.*\"}[5m]))", "legendFormat": "HTTP {{status}}"}],
+          "targets": [{"refId": "A", "expr": "sum by (status) (rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\"}[5m]))", "legendFormat": "HTTP {{status}}"}],
           "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
           "options": {"legend": {"displayMode": "table", "placement": "bottom"}}
         },
@@ -74,7 +74,7 @@ data:
           "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
           "datasource": {"type": "prometheus", "uid": "prometheus"},
           "targets": [
-            {"refId": "A", "expr": "sum(rate(http_server_requests_seconds_sum{namespace=\"apps\",app=\"indezy-server\",uri!~\"/actuator.*\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\"/actuator.*\"}[5m])), 0.000001)", "legendFormat": "average"},
+            {"refId": "A", "expr": "sum(rate(http_server_requests_seconds_sum{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\"}[5m])), 0.000001)", "legendFormat": "average"},
             {"refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\"}[5m])))", "legendFormat": "95th percentile"}
           ],
           "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},

@@ -44,7 +44,7 @@ export function body(home, language = 'fr') {
     .map(key => `<article><h3>${escape(home.features[key].title)}</h3><p>${escape(home.features[key].text)}</p></article>`).join('');
   const steps = ['profile', 'network', 'opportunities', 'pipeline', 'reports']
     .map(key => `<li><h3>${escape(home.steps[key].title)}</h3><p>${escape(home.steps[key].text)}</p></li>`).join('');
-  const trust = ['yours', 'export', 'links']
+  const trust = ['yours', 'hosted', 'export', 'links']
     .map(key => `<li><h3>${escape(home.trust[key].title)}</h3><p>${escape(home.trust[key].text)}</p></li>`).join('');
   const faqPath = language === 'en' ? '/en/help/faq' : '/aide/faq';
   const faq = `<ul>${['who', 'sites', 'data', 'languages'].map(key => `<li><h3><a href="${faqPath}">${escape(home.faq[key].q)}</a></h3></li>`)

@@ -128,7 +128,7 @@ describe('LoginComponent', () => {
     expect(component.getErrorMessage('password')).toBe('auth.passwordRequired');
     fill(component, 'not-an-email', 'abc');
     expect(component.getErrorMessage('email')).toBe('common.invalidEmail');
-    expect(component.getErrorMessage('password')).toBe('auth.passwordMinLength');
+    expect(component.getErrorMessage('password')).toBe('');
     fill(component);
     expect(component.getErrorMessage('email')).toBe('');
   });

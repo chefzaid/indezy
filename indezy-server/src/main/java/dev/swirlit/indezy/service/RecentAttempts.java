@@ -33,18 +33,25 @@ final class RecentAttempts {
                     return times.isEmpty() || times.peekLast().isBefore(since);
                 }
             });
-        }
-        Deque<Instant> times = byKey.computeIfAbsent(key == null ? "" : key, unused -> new ArrayDeque<>());
-        synchronized (times) {
-            while (!times.isEmpty() && times.peekFirst().isBefore(since)) {
-                times.pollFirst();
+            if (byKey.size() > kept * 2) {
+                byKey.clear();
             }
-            if (times.size() >= allowed) {
-                return false;
-            }
-            times.addLast(now);
-            return true;
         }
+        boolean[] acquired = {false};
+        byKey.compute(key == null ? "" : key, (unused, existing) -> {
+            Deque<Instant> times = existing == null ? new ArrayDeque<>() : existing;
+            synchronized (times) {
+                while (!times.isEmpty() && times.peekFirst().isBefore(since)) {
+                    times.pollFirst();
+                }
+                if (times.size() < allowed) {
+                    times.addLast(now);
+                    acquired[0] = true;
+                }
+            }
+            return times;
+        });
+        return acquired[0];
     }
 
     /** Whether {@code allowed} attempts were already made within the window before {@code now}, without counting one. */

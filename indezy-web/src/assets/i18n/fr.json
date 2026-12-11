@@ -75,6 +75,7 @@
     "dashboard": "Tableau de bord",
     "offers": "Offres",
     "newOffers": "{{count}} nouvelles offres dans vos recherches enregistrées",
+    "networkNotices": "{{count}} notifications réseau non lues",
     "projects": "Opportunités",
     "clients": "Clients",
     "contacts": "Contacts",

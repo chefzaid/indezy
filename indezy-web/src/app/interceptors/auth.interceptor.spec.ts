@@ -119,6 +119,15 @@ describe('authInterceptor', () => {
       
       req.flush({});
     });
+
+    it('should not attach Authorization header to static asset or external requests', () => {
+      for (const url of ['./assets/i18n/fr.json', '/assets/help/faq.md', 'https://example.com/api/test']) {
+        httpClient.get(url).subscribe();
+        const req = httpMock.expectOne(url);
+        expect(req.request.headers.has('Authorization')).toBeFalse();
+        req.flush({});
+      }
+    });
   });
 
   describe('when token does not exist', () => {

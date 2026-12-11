@@ -22,7 +22,7 @@ Production images are built from `indezy-server/Dockerfile.runtime` and `indezy-
 
 The public endpoint is `https://indezy.swirlit.dev`. Application resources run in `apps`; Argo CD and shared services run in `infra`; CI pods run in `gitlab-runners`.
 
-`infra/k8s/ingress.yaml` declares three Ingresses on that host:
+`infra/k8s/ingress.yaml` declares four Ingresses on that host:
 
 | Ingress | Path | Backend | Middlewares |
 |---|---|---|---|
@@ -39,9 +39,9 @@ the backend leaves open for the cluster (`/api/actuator`, the OpenAPI document a
 
 The Keycloak issuer, internal JWKS URI and required audience live in `infra/k8s/server.yaml`; identity-provider secrets stay platform-owned.
 
-The backend connects to `postgres.swirl.internal:5432/indezy` as `indezy_user`. The `indezy-db-setup` Argo CD sync hook creates or updates that role and database, sets the role's planner settings and enables `pg_trgm` before the Deployments roll out. The hook and the server's `wait-for-db` init container use the public PostgreSQL 18.6 Alpine image pinned by digest in `kustomization.yaml`, without registry credentials.
+The backend connects to `postgres.swirl.internal:5432/indezy` as `indezy_user`. The `indezy-db-setup` Argo CD sync hook creates or updates that role and database, sets the role's planner settings and enables `pg_trgm` before the Deployments roll out. The hook and the server's `wait-for-db` init container use the public PostgreSQL 18.7 Alpine image pinned by digest in `kustomization.yaml`, without registry credentials.
 
-Network policy admits Traefik, Prometheus, CI job pods and pods in `apps` to both services. The backend reads the job boards, `geo.api.gouv.fr` and Resend over HTTPS, so its egress policy admits DNS (`kube-system/kube-dns`), PostgreSQL (`app: postgres`, or `cnpg.io/cluster: postgres-ha` under the platform's HA profile) and Keycloak (`app: keycloak`) in `infra`, and every public address; private, link-local and carrier-grade NAT ranges are refused, so a new in-cluster dependency needs its own rule.
+Network policy admits Traefik, Prometheus, CI job pods and pods in `apps` on port `8080` to both services. The backend reads the job boards, `geo.api.gouv.fr` and Resend over HTTP(S), so its egress policy admits DNS (`kube-system/kube-dns`), PostgreSQL (`app: postgres`, or `cnpg.io/cluster: postgres-ha` under the platform's HA profile), Keycloak (`app: keycloak`), and ClamAV (`app: clamav`, TCP `3310`) in `infra`, plus public addresses on TCP `80`/`443`; private, link-local and carrier-grade NAT ranges are refused, and `indezy-web` denies all egress, so a new in-cluster dependency needs its own rule.
 
 Background work runs inside the server and is turned off by environment variable, without a new image:
 
@@ -356,9 +356,7 @@ the database and test schema changes against a copy first; they must stay
 compatible with the old API revision during rollout, and breaking or destructive
 changes need an explicit migration plan.
 
-The API uses shared JWT credentials and needs no sticky sessions. Login failure
-counters stay per process, so more replicas do not give a distributed account
-lockout. Readiness includes database connectivity; liveness checks only
+The API uses shared JWT credentials and needs no sticky sessions. Per-account login failure counters live in PostgreSQL (`login_failures`), while IP-level rate limits (`FailedLoginLimiter`, `AccountRequestLimiter`) remain per replica. Readiness includes database connectivity; liveness checks only
 application state, so a database failover does not restart every API. Validate
 authentication across replicas, concurrent writes and optimistic locking, a
 database outage and a node drain before accepting the profile.

@@ -132,7 +132,8 @@ public class ResendMailer {
             return sender;
         }
         int open = sender.indexOf('<');
-        String address = open < 0 ? sender.strip() : sender.substring(open + 1, sender.indexOf('>', open)).strip();
+        int close = open < 0 ? -1 : sender.indexOf('>', open);
+        String address = open < 0 || close < 0 ? sender.strip() : sender.substring(open + 1, close).strip();
         return "\"" + name + " via Indezy\" <" + address + ">";
     }
 

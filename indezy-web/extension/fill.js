@@ -60,7 +60,8 @@ export function fillFields(values, cv) {
   }
   for (const field of document.querySelectorAll('input, textarea')) {
     const type = (field.getAttribute('type') || 'text').toLowerCase();
-    if (field.disabled || field.readOnly || field.value || ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button'].includes(type) ||
+    if (field.disabled || field.readOnly || field.value ||
+        ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color'].includes(type) ||
         field.offsetParent === null) {
       continue;
     }

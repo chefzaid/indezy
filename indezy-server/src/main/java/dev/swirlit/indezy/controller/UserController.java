@@ -196,10 +196,11 @@ public class UserController {
         Long userId = SecurityUtils.getCurrentUserId();
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-        headers.setContentDispositionFormData("attachment", "user-data.json");
+        headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment().filename("user-data.json").build());
+        headers.setCacheControl(org.springframework.http.CacheControl.noStore().cachePrivate());
         accountEvents.record(userId, AccountEventType.DATA_EXPORTED, null);
         return ResponseEntity.ok()
             .headers(headers)
-            .body(userDataExportService.exportUserData(userId, accessGuard.currentFreelanceId().orElse(userId)));
+            .body(userDataExportService.exportUserData(userId, accessGuard.currentFreelanceId().orElse(null)));
     }
 }

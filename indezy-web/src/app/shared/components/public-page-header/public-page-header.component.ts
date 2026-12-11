@@ -20,7 +20,11 @@ export class PublicPageHeaderComponent {
     if (language === this.language) {
       return;
     }
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    } catch {
+      // Storage unavailable; reload still runs.
+    }
     this.reloadPage();
   }
 

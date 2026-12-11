@@ -91,7 +91,8 @@ public class EsnScorecardService {
     @Transactional(readOnly = true)
     public Figures company(Long userId, Long companyId) {
         network.requireMember(userId);
-        Client company = clients.findById(companyId).orElseThrow();
+        Client company = clients.findById(companyId)
+            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("Client not found"));
         String key = JobOffer.companyKeyOf(company.getCompanyName());
         List<Point> points = key == null ? List.of() : points().stream().filter(point -> point.key().equals(key)).toList();
         if (points.isEmpty()) {

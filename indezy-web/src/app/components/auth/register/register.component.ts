@@ -69,9 +69,10 @@ export class RegisterComponent implements OnInit {
     const confirmPassword = form.get('confirmPassword');
 
     if (password && confirmPassword && password.value !== confirmPassword.value) {
-      confirmPassword.setErrors({ passwordMismatch: true });
+      confirmPassword.setErrors({ ...confirmPassword.errors, passwordMismatch: true });
     } else if (confirmPassword?.hasError('passwordMismatch')) {
-      confirmPassword.setErrors(null);
+      const remaining = Object.entries(confirmPassword.errors ?? {}).filter(([key]) => key !== 'passwordMismatch');
+      confirmPassword.setErrors(remaining.length ? Object.fromEntries(remaining) : null);
     }
   }
 
@@ -115,6 +116,8 @@ export class RegisterComponent implements OnInit {
           
           if (error.status === 409) {
             errorMessage = this.translateService.instant('auth.emailExists');
+          } else if (error.status === 429) {
+            errorMessage = this.translateService.instant('auth.tooManyAttempts');
           } else if (error.status === 0) {
             errorMessage = this.translateService.instant('auth.serverUnavailable');
           }

@@ -57,7 +57,8 @@ public class LinkPreviewReader {
         }
         String html;
         try {
-            html = http.fetcherFor(host.replaceFirst("^www\\.", ""), isPublic).get(uri.toString());
+            String domain = host.startsWith("www.") && host.indexOf('.', 4) > 0 ? host.substring(4) : host;
+            html = http.fetcherFor(domain, isPublic).get(uri.toString());
         } catch (IOException | RuntimeException e) {
             return Optional.empty();
         }

@@ -99,7 +99,7 @@ cors:
     - OPTIONS
   allowed-headers:
     - "*"
-  allow-credentials: true
+  allow-credentials: false
 
 # The OpenAPI document and Swagger UI stay on: the ingress puts them behind the SSO (docs/deployment.md).
 springdoc:

@@ -32,11 +32,12 @@ class ComplianceIntegrationTest extends TwoAccountsIntegrationTest {
     @SuppressWarnings("unchecked")
     void storesRemindsAndSharesDocuments() throws Exception {
         LocalDate today = LocalDate.now();
-        // An URSSAF certificate issued five months and ten days ago: six months valid, so 20 days left.
+        // An URSSAF certificate issued five months and ten days ago: six months valid, so about 20 days left.
+        LocalDate issued = today.plusDays(20).minusMonths(6);
         Map<String, Object> urssaf = upload(alice, "attestation.pdf", PDF, "URSSAF_VIGILANCE", null,
-            today.plusDays(20).minusMonths(6), null).getBody();
+            issued, null).getBody();
         assertThat(urssaf).containsEntry("type", "URSSAF_VIGILANCE").containsEntry("fileName", "attestation.pdf")
-            .containsEntry("contentType", "application/pdf").containsEntry("expiresOn", today.plusDays(20).toString())
+            .containsEntry("contentType", "application/pdf").containsEntry("expiresOn", issued.plusMonths(6).toString())
             .containsEntry("validity", "EXPIRING");
         long urssafId = ((Number) urssaf.get("id")).longValue();
         Map<String, Object> rib = upload(alice, "rib.png", PNG, "BANK_DETAILS", null, null, null).getBody();
@@ -62,7 +63,7 @@ class ComplianceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/projects/stats/dashboard/" + alice.freelanceId(), null,
             Map.class).getBody().get("expiringDocuments")).extracting(item -> item.get("type"), item -> item.get("daysLeft"))
             .containsExactly(org.assertj.core.groups.Tuple.tuple("PROFESSIONAL_INSURANCE", -2), org.assertj.core.groups.Tuple.tuple(
-                "URSSAF_VIGILANCE", 20));
+                "URSSAF_VIGILANCE", (int) java.time.temporal.ChronoUnit.DAYS.between(today, issued.plusMonths(6))));
         ResponseEntity<byte[]> content = call(alice, HttpMethod.GET, "/compliance-documents/" + urssafId + "/content", null, byte[].class);
         assertThat(content.getBody()).isEqualTo(PDF);
         assertThat(content.getHeaders().getContentDisposition().getType()).isEqualTo("inline");

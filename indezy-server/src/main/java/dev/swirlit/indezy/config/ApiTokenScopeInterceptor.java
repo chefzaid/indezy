@@ -24,7 +24,7 @@ import java.util.Set;
 public class ApiTokenScopeInterceptor implements HandlerInterceptor, WebMvcConfigurer {
 
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD");
-    private static final List<String> ACCOUNT_PATHS = List.of("/users", "/admin", "/auth", "/network");
+    private static final List<String> ACCOUNT_PATHS = List.of("/users", "/admin", "/auth", "/network", "/ai", "/support", "/push", "/actuator");
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {

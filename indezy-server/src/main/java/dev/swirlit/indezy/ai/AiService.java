@@ -83,9 +83,7 @@ public class AiService {
     @Transactional
     public AiDtos.Status setOwnKey(Long userId, AiDtos.OwnKey request) {
         User user = user(userId);
-        if (user.getAiApiKey() != null) {
-            client.forget(cipher.decrypt(user.getAiApiKey()));
-        }
+        forgetEncryptedKey(user.getAiApiKey());
         user.setAiApiKey(cipher.encrypt(request.apiKey().strip()));
         user.setAiModel(request.model());
         return status(userId);
@@ -107,13 +105,22 @@ public class AiService {
     @Transactional
     public AiDtos.Status removeOwnKey(Long userId) {
         User user = user(userId);
-        if (user.getAiApiKey() != null) {
-            client.forget(cipher.decrypt(user.getAiApiKey()));
-        }
+        forgetEncryptedKey(user.getAiApiKey());
         user.setAiApiKey(null);
         user.setAiModel(null);
         user.setAiTaskModels(null);
         return status(userId);
+    }
+
+    private void forgetEncryptedKey(String encrypted) {
+        if (encrypted == null) {
+            return;
+        }
+        try {
+            client.forget(cipher.decrypt(encrypted));
+        } catch (IllegalStateException ignored) {
+            // A rotated secret or corrupted ciphertext must not block replacing or clearing the key.
+        }
     }
 
     /**
@@ -184,7 +191,8 @@ public class AiService {
             try {
                 recorder.count(request);
             } catch (DataIntegrityViolationException again) {
-                log.warn("AI usage of account {} could not be counted: {}", userId, again.getMessage());
+                log.warn("AI usage of account {} could not be counted: {}", userId,
+                    dev.swirlit.indezy.exception.ExceptionLogDetails.describe(again));
             }
         }
     }

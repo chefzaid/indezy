@@ -3,9 +3,11 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.*;
 import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.mapper.UserMapper;
+import dev.swirlit.indezy.media.NetworkImages;
 import dev.swirlit.indezy.util.DashboardLayout;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.User;
@@ -108,7 +110,8 @@ public class UserService {
             throw new IllegalArgumentException("Avatar image is larger than 512 KB");
         }
 
-        String avatarUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(file.getBytes());
+        NetworkImages.Image image = NetworkImages.process(file.getBytes());
+        String avatarUrl = "data:" + image.contentType() + ";base64," + Base64.getEncoder().encodeToString(image.content());
         user.setAvatarImage(avatarUrl);
         userRepository.save(user);
         return avatarUrl;
@@ -224,6 +227,9 @@ public class UserService {
         log.debug("Starting 2FA setup for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+        if (Boolean.TRUE.equals(user.getTwoFactorEnabled())) {
+            throw new InvalidStateException("Two-factor authentication is already enabled");
+        }
 
         String secret = totpService.generateSecret();
         user.setTwoFactorSecret(secret);

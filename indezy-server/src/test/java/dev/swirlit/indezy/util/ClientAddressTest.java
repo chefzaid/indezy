@@ -43,4 +43,13 @@ class ClientAddressTest {
         }
         assertThat(ClientAddress.of(request)).isEqualTo(expected);
     }
+
+    @org.junit.jupiter.api.Test
+    void usesTheLastForwardedHeaderWhenMultipleArePresent() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("10.42.0.7");
+        request.addHeader("X-Forwarded-For", "6.6.6.6");
+        request.addHeader("X-Forwarded-For", "198.51.100.4, 203.0.113.9");
+        assertThat(ClientAddress.of(request)).isEqualTo("203.0.113.9");
+    }
 }

@@ -44,9 +44,9 @@ public class FeatureFlagService {
     /** Every feature and whether it is on. */
     public Map<FeatureFlag, Boolean> all() {
         if (Duration.between(readAt, clock.instant()).compareTo(REFRESH) >= 0) {
-            read();
+            read(false);
         }
-        return snapshot;
+        return Map.copyOf(snapshot);
     }
 
     @Transactional
@@ -58,17 +58,35 @@ public class FeatureFlagService {
         });
         state.setEnabled(enabled);
         states.save(state);
-        read();
-        return snapshot;
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            Map<FeatureFlag, Boolean> updated = loadStates();
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        read(true);
+                    }
+                });
+            return updated;
+        }
+        read(true);
+        return Map.copyOf(snapshot);
     }
 
-    private synchronized void read() {
+    private synchronized void read(boolean force) {
+        if (!force && Duration.between(readAt, clock.instant()).compareTo(REFRESH) < 0) {
+            return;
+        }
+        snapshot = loadStates();
+        readAt = clock.instant();
+    }
+
+    private Map<FeatureFlag, Boolean> loadStates() {
         Map<FeatureFlag, Boolean> read = new EnumMap<>(FeatureFlag.class);
         for (FeatureFlag flag : FeatureFlag.values()) {
             read.put(flag, flag.enabledByDefault());
         }
         states.findAll().forEach(state -> read.put(state.getFlag(), state.isEnabled()));
-        snapshot = Map.copyOf(read);
-        readAt = clock.instant();
+        return Map.copyOf(read);
     }
 }

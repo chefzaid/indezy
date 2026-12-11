@@ -34,6 +34,8 @@ interface MenuItem {
   icon: string;
   /** A count shown next to the item when not zero. */
   badge$?: Observable<number>;
+  /** Translation key describing the badge count for screen readers. */
+  badgeLabelKey?: string;
   /** Shown while this feature is on. */
   feature?: FeatureFlag;
   /** Shown to administrators only. */
@@ -107,9 +109,9 @@ export class AppComponent implements OnInit {
   menuItems: MenuItem[] = [
     { labelKey: 'nav.dashboard', route: '/dashboard', icon: 'dashboard' },
     { labelKey: 'nav.calendar', route: '/calendar', icon: 'calendar_month' },
-    { labelKey: 'nav.offers', route: '/offers', icon: 'travel_explore', badge$: this.offerAlerts.newOffers$, feature: 'OFFER_FEED' },
+    { labelKey: 'nav.offers', route: '/offers', icon: 'travel_explore', badge$: this.offerAlerts.newOffers$, badgeLabelKey: 'nav.newOffers', feature: 'OFFER_FEED' },
     { labelKey: 'nav.projects', route: '/projects', icon: 'work' },
-    { labelKey: 'nav.network', route: '/network', icon: 'diversity_3', badge$: this.networkNotices.total$, feature: 'SOCIAL_NETWORK' },
+    { labelKey: 'nav.network', route: '/network', icon: 'diversity_3', badge$: this.networkNotices.total$, badgeLabelKey: 'nav.networkNotices', feature: 'SOCIAL_NETWORK' },
     { labelKey: 'nav.clients', route: '/clients', icon: 'business' },
     { labelKey: 'nav.contacts', route: '/contacts', icon: 'contacts' },
     { labelKey: 'nav.sources', route: '/sources', icon: 'source' },
@@ -186,7 +188,7 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.authService.currentUser$.subscribe(user => {
+    const userSubscription = this.authService.currentUser$.subscribe(user => {
       this.currentUser = user;
       this.syncThemeFromAccount();
       if (user && this.authService.isAuthenticated()) {
@@ -204,6 +206,7 @@ export class AppComponent implements OnInit {
         this.networkNotices.stop();
       }
     });
+    this.destroyRef.onDestroy(() => userSubscription?.unsubscribe?.());
     this.breakpointObserver.observe(AppComponent.COMPACT_LAYOUT_QUERY)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(state => this.isCompactLayout = state.matches);
@@ -246,7 +249,11 @@ export class AppComponent implements OnInit {
     if (lang === this.currentLang) {
       return;
     }
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    } catch {
+      // Storage unavailable (e.g. private browsing); reload still runs.
+    }
     // Number, currency and date formats are bound to the locale chosen at startup,
     // so reload to apply the new language consistently across every screen.
     this.reloadPage();

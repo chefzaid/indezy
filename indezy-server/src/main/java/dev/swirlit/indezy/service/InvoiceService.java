@@ -204,8 +204,10 @@ public class InvoiceService {
         invoice.setPeriodStart(month.atDay(1));
         invoice.setPeriodEnd(month.atEndOfMonth());
         invoice.setLanguage(language);
-        List<InvoiceLine> lines = new ArrayList<>(List.of(new InvoiceLine(description, BigDecimal.valueOf(report.getWorkedDays()).setScale(2),
-            BigDecimal.valueOf(project.getDailyRate()).setScale(2), vatRate.setScale(2))));
+        List<InvoiceLine> lines = new ArrayList<>(List.of(new InvoiceLine(description,
+            BigDecimal.valueOf(report.getWorkedDays()).setScale(2, RoundingMode.HALF_UP),
+            BigDecimal.valueOf(project.getDailyRate()).setScale(2, RoundingMode.HALF_UP),
+            vatRate.setScale(2, RoundingMode.HALF_UP))));
         List<Expense> rebilled = expenses.findToRebill(project.getId(), month.atDay(1), month.atEndOfMonth());
         rebilled.forEach(expense -> lines.add(rebilling(expense, language, seller.vatExempt(), vatRate)));
         invoice.setLines(lines);

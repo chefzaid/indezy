@@ -194,7 +194,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
-        log.warn("No endpoint for {}", ex.getResourcePath());
+        log.warn("No endpoint matches request");
         return buildResponse(HttpStatus.NOT_FOUND, "Not Found", "No endpoint matches this request");
     }
 

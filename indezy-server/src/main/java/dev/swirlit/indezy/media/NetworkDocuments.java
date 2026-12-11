@@ -131,11 +131,13 @@ public final class NetworkDocuments {
         }
     }
 
+    private static final int TEXT_ENTRY_MAX_BYTES = 10 * 1024 * 1024;
+
     /** The text of an Office or OpenDocument file: its words, slides, shared strings or content, tags dropped. */
     private static String archiveText(Type type, byte[] content) throws IOException {
         StringBuilder text = new StringBuilder();
-        walk(content, (name, entry) -> {
-            if (isTextPart(type, name)) {
+        walk(content, name -> isTextPart(type, name), (name, entry) -> {
+            if (entry != null) {
                 text.append(' ').append(unescape(TAG.matcher(new String(entry.readAllBytes(), StandardCharsets.UTF_8)).replaceAll(" ")));
             }
             return text.length() < TEXT_MAX;
@@ -157,7 +159,7 @@ public final class NetworkDocuments {
         boolean[] found = {false};
         int[] entries = {0};
         try {
-            walk(content, (name, entry) -> {
+            walk(content, name -> false, (name, entry) -> {
                 entries[0]++;
                 String lower = name.toLowerCase(Locale.ROOT);
                 found[0] = lower.endsWith("vbaproject.bin") || lower.startsWith("basic/") || lower.startsWith("scripts/") ||
@@ -180,26 +182,30 @@ public final class NetworkDocuments {
     }
 
     /** Visits the archive's entries, refused beyond 5,000 entries or 150 MB unpacked. */
-    private static void walk(byte[] content, EntryVisitor visitor) throws IOException {
+    private static void walk(byte[] content, java.util.function.Predicate<String> readBytes, EntryVisitor visitor) throws IOException {
         long unpacked = 0;
         int entries = 0;
+        byte[] buffer = new byte[8192];
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(content))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (++entries > MAX_ENTRIES) {
                     throw new IllegalArgumentException("This archive holds too many files");
                 }
-                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                byte[] buffer = new byte[8192];
+                boolean capture = readBytes.test(entry.getName());
+                ByteArrayOutputStream bytes = capture ? new ByteArrayOutputStream() : null;
                 int read;
                 while ((read = zip.read(buffer)) > 0) {
                     unpacked += read;
                     if (unpacked > MAX_UNPACKED) {
                         throw new IllegalArgumentException("This document unpacks to too much");
                     }
-                    bytes.write(buffer, 0, read);
+                    if (bytes != null && bytes.size() < TEXT_ENTRY_MAX_BYTES) {
+                        bytes.write(buffer, 0, Math.min(read, TEXT_ENTRY_MAX_BYTES - bytes.size()));
+                    }
                 }
-                if (!visitor.visit(entry.getName(), new ByteArrayInputStream(bytes.toByteArray()))) {
+                InputStream stream = bytes == null ? null : new ByteArrayInputStream(bytes.toByteArray());
+                if (!visitor.visit(entry.getName(), stream)) {
                     return;
                 }
             }

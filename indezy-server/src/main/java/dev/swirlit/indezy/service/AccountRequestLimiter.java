@@ -52,8 +52,11 @@ public class AccountRequestLimiter {
     /** Counts a request from {@code address}; whether it may go on. */
     public boolean allow(String address) {
         Instant now = clock.instant();
-        if (windows.size() > TRIM_AT) {
+        if (windows.size() >= TRIM_AT) {
             windows.values().removeIf(window -> window.start().plus(WINDOW).isBefore(now));
+            if (windows.size() >= TRIM_AT) {
+                windows.clear();
+            }
         }
         Window window = windows.compute(address == null ? "" : address, (key, kept) ->
             kept == null || kept.start().plus(WINDOW).isBefore(now) ? new Window(now, 1) : new Window(kept.start(), kept.count() + 1));

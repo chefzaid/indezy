@@ -351,7 +351,7 @@ variables:
     name: docker.io/library/maven@sha256:583d61cfc8455fc01a8f2fbc614f498ef0d5bf4a4e297d34c64ed8b7d602e02c
     entrypoint: [""]
   cache:
-    - key: indezy-kaniko-executor-v2
+    - key: indezy-kaniko-executor-release-v1
       paths:
         - .cache/kaniko/
       policy: pull-push
