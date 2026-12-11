@@ -89,4 +89,4 @@ Europe/Paris:
 - **Legal status comparator** (see `TODO.md` → **Needs Input**): whether to build a full tax + contributions comparator
   using official 2026 figures, contributions-only, or defer it.
 - Deferred items (external OAuth connectors, pricing/plans, paid compliance providers, extension store publishing,
-  accounting APIs, Flyway/PITR) are tracked under **Parked / Deferred** in `TODO.md`.
+  accounting APIs, Flyway/PITR) are tracked under **Parked / Deferred Decisions** in `TODO.md`.
