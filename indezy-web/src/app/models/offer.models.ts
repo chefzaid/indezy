@@ -406,8 +406,8 @@ export interface OfferSiteHealthEntry {
   refreshAvailableAt?: string | null;
 }
 
-/** Whether a site Indezy does not read is to visit, a matching service, or left out. */
-export type OfferLeftOutKind = 'VISIT' | 'MATCHING' | 'PERMANENT';
+/** Whether a site Indezy does not read is to visit, a matching service, fixed-price, or CDI-oriented. */
+export type OfferLeftOutKind = 'VISIT' | 'MATCHING' | 'FIXED_PRICE' | 'PERMANENT';
 /** What seeing a site's missions takes. */
 export type OfferLeftOutAccess = 'MEMBERSHIP' | 'SIGN_IN' | 'CRAWLERS' | 'PROFILE';
 

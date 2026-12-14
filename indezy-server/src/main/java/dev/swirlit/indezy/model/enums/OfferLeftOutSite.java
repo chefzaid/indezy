@@ -21,6 +21,11 @@ public enum OfferLeftOutSite {
     COMET("Comet", "https://www.comet.co", Kind.MATCHING, Access.PROFILE),
     AMAZING_DEV("Amazing.dev", "https://amazing.dev", Kind.MATCHING, Access.PROFILE),
     CREMEDELACREME("Crème de la Crème", "https://www.cremedelacreme.io", Kind.MATCHING, Access.PROFILE),
+    UPWORK("Upwork", "https://www.upwork.com", Kind.FIXED_PRICE, Access.SIGN_IN),
+    PEOPLEPERHOUR("PeoplePerHour", "https://www.peopleperhour.com", Kind.FIXED_PRICE, Access.CRAWLERS),
+    COMEUP("ComeUp", "https://comeup.com", Kind.FIXED_PRICE, Access.PROFILE),
+    WORKS_404("404Works", "https://www.404works.com", Kind.FIXED_PRICE, Access.PROFILE),
+    FIVERR("Fiverr", "https://www.fiverr.com", Kind.FIXED_PRICE, Access.PROFILE),
     INDEED("Indeed", "https://fr.indeed.com", Kind.PERMANENT, null),
     HELLOWORK("HelloWork", "https://www.hellowork.com", Kind.PERMANENT, null),
     WELCOME_TO_THE_JUNGLE("Welcome to the Jungle", "https://www.welcometothejungle.com", Kind.PERMANENT, null),
@@ -35,6 +40,8 @@ public enum OfferLeftOutSite {
         VISIT,
         /** A profile is created once and the service calls back when a mission matches. */
         MATCHING,
+        /** Fixed-price project-bid and packaged-service platforms (bidding, packaged gigs, or profile inbound). */
+        FIXED_PRICE,
         /** CDI-oriented: permanent jobs above all, worth a visit when looking for a salaried position too. */
         PERMANENT
     }

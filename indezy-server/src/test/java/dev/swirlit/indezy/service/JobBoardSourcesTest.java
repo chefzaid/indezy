@@ -48,6 +48,10 @@ class JobBoardSourcesTest {
             .containsExactly(tuple(SourceType.SOCIAL_MEDIA, true, "https://www.linkedin.com"));
         assertThat(saved.getValue()).filteredOn(source -> source.getName().equals("Malt"))
             .extracting(Source::getType, Source::getIsListing).containsExactly(tuple(SourceType.JOB_BOARD, false));
+        assertThat(saved.getValue()).filteredOn(source -> source.getName().equals("Upwork"))
+            .extracting(Source::getType, Source::getIsListing).containsExactly(tuple(SourceType.JOB_BOARD, true));
+        assertThat(saved.getValue()).filteredOn(source -> source.getName().equals("ComeUp"))
+            .extracting(Source::getType, Source::getIsListing).containsExactly(tuple(SourceType.JOB_BOARD, false));
         assertThat(saved.getValue()).allSatisfy(source -> assertThat(source.getFreelance()).isSameAs(freelance));
     }
 

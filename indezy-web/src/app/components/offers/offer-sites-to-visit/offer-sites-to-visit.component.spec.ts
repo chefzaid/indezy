@@ -19,6 +19,8 @@ describe('OfferSitesToVisitComponent', () => {
     { site: 'HITECHPROS', name: 'HiTechPros', homeUrl: 'https://www.hitechpros.com', kind: 'VISIT', access: 'MEMBERSHIP' },
     { site: 'OPTEAMIS', name: 'Opteamis', homeUrl: 'https://www.opteamis.com', kind: 'VISIT', access: 'SIGN_IN', visitedAt: twoDaysAgo },
     { site: 'MALT', name: 'Malt', homeUrl: 'https://www.malt.fr', kind: 'MATCHING', access: 'PROFILE' },
+    { site: 'UPWORK', name: 'Upwork', homeUrl: 'https://www.upwork.com', kind: 'FIXED_PRICE', access: 'SIGN_IN' },
+    { site: 'COMEUP', name: 'ComeUp', homeUrl: 'https://comeup.com', kind: 'FIXED_PRICE', access: 'PROFILE' },
     {
       site: 'INDEED',
       name: 'Indeed',
@@ -58,7 +60,9 @@ describe('OfferSitesToVisitComponent', () => {
     const headings = Array.from(fixture.nativeElement.querySelectorAll('h3') as NodeListOf<HTMLElement>).map(heading => heading.innerText);
 
     expect(headings).toEqual(['Missions à consulter en personne', 'Services de mise en relation : créez votre profil une fois, ils vous appellent',
-      'Orienté CDI']);
+      'Projets au forfait', 'Orienté CDI']);
+    expect(text(fixture, '[data-visit="UPWORK"] [data-access]')).toBe('Compte nécessaire');
+    expect(text(fixture, '[data-visit="COMEUP"]')).toContain('place de marché inversée');
     expect(text(fixture, '[data-visit="HITECHPROS"] [data-access]')).toBe('Abonnement payant');
     expect(text(fixture, '[data-visit="OPTEAMIS"]')).toContain('Consulté avant-hier');
     expect(text(fixture, '[data-visit="MALT"]')).toContain('Pas encore consulté');

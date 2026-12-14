@@ -107,6 +107,9 @@ class OfferSiteHealthServiceTest {
         assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.HELLOWORK).singleElement()
             .satisfies(hellowork -> assertThat(hellowork.freelanceSearchUrl())
                 .isEqualTo("https://www.hellowork.com/fr-fr/emploi/recherche.html?c=Independant&k=Java+Spring+Boot+Angular&l=Paris"));
+        assertThat(health.leftOut()).filteredOn(site -> site.kind() == OfferLeftOutSite.Kind.FIXED_PRICE).extracting(LeftOut::site)
+            .containsExactly(OfferLeftOutSite.UPWORK, OfferLeftOutSite.PEOPLEPERHOUR, OfferLeftOutSite.COMEUP,
+                OfferLeftOutSite.WORKS_404, OfferLeftOutSite.FIVERR);
         assertThat(health.leftOut()).filteredOn(site -> site.kind() == OfferLeftOutSite.Kind.PERMANENT).extracting(LeftOut::site)
             .containsExactly(OfferLeftOutSite.INDEED, OfferLeftOutSite.HELLOWORK, OfferLeftOutSite.WELCOME_TO_THE_JUNGLE,
                 OfferLeftOutSite.URBAN_LINKER, OfferLeftOutSite.BLUECODERS, OfferLeftOutSite.UNLCK, OfferLeftOutSite.KONEKT);

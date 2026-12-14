@@ -2797,6 +2797,11 @@
         "FREELANCE_COM": "register your profile: its consultants call you when a mission matches.",
         "WHEELOFWORK": "register your profile: it proposes tech, engineering and interim management missions that match.",
         "CREMEDELACREME": "join the community: missions are proposed to its members (its public mission pages stopped in December 2024).",
+        "UPWORK": "global fixed-price and hourly project bidding: pitch client briefs after signing in (OAuth-gated API, public RSS feeds retired).",
+        "PEOPLEPERHOUR": "UK/EU fixed-price and hourly projects: bid on buyer briefs in the browser (closed to crawlers).",
+        "COMEUP": "French reverse marketplace for packaged fixed-price gigs (formerly 5euros.com): list packaged services and clients order directly.",
+        "WORKS_404": "commission-free French freelance marketplace: publish your profile and clients contact you directly for fixed-price projects (no public brief feed).",
+        "FIVERR": "global reverse marketplace for packaged fixed-price gigs: list turnkey services and buyers place orders directly.",
         "WELCOME_TO_THE_JUNGLE": "jobs of every contract; freelance ones are rare and cannot be filtered.",
         "URBAN_LINKER": "a tech recruitment firm.",
         "BLUECODERS": "a tech recruitment firm.",
@@ -2809,6 +2814,7 @@
         "groups": {
           "VISIT": "Missions to see in person",
           "MATCHING": "Matching services: create your profile once, they call you",
+          "FIXED_PRICE": "Fixed-price projects",
           "PERMANENT": "CDI-oriented"
         },
         "access": {

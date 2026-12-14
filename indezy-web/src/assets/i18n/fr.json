@@ -2797,6 +2797,11 @@
         "FREELANCE_COM": "inscrivez votre profil : ses consultants vous appellent quand une mission correspond.",
         "WHEELOFWORK": "inscrivez votre profil : il propose les missions tech, ingénierie et management de transition qui correspondent.",
         "CREMEDELACREME": "rejoignez la communauté : les missions sont proposées à ses membres (ses pages publiques de missions ont cessé en décembre 2024).",
+        "UPWORK": "appels d'offres internationaux au forfait ou à l'heure : répondez aux briefs clients après connexion (API réservée OAuth, flux RSS retirés).",
+        "PEOPLEPERHOUR": "projets au forfait et à l'heure (Royaume-Uni / Europe) : répondez aux briefs clients directement dans le navigateur (fermé aux robots).",
+        "COMEUP": "place de marché inversée de prestations packagées au forfait (ex-5euros.com) : publiez vos offres, les clients commandent directement.",
+        "WORKS_404": "annuaire freelance français sans commission : créez votre profil, les clients vous contactent en direct pour des projets au forfait (pas de flux public).",
+        "FIVERR": "place de marché internationale de prestations packagées au forfait : présentez des offres clés en main, les clients passent commande.",
         "WELCOME_TO_THE_JUNGLE": "des emplois de tous contrats ; les missions freelance y sont rares et ne se filtrent pas.",
         "URBAN_LINKER": "un cabinet de recrutement tech.",
         "BLUECODERS": "un cabinet de recrutement tech.",
@@ -2809,6 +2814,7 @@
         "groups": {
           "VISIT": "Missions à consulter en personne",
           "MATCHING": "Services de mise en relation : créez votre profil une fois, ils vous appellent",
+          "FIXED_PRICE": "Projets au forfait",
           "PERMANENT": "Orienté CDI"
         },
         "access": {

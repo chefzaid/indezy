@@ -41,7 +41,7 @@ public class JobBoardSources {
             Stream.of(OfferSite.values()).map(site -> new Board(site.getDisplayName(), site.getHomeUrl(), SourceType.JOB_BOARD, true)),
             Stream.of(OfferLeftOutSite.values()).map(site -> new Board(site.getDisplayName(), site.getHomeUrl(),
                 site == OfferLeftOutSite.LINKEDIN ? SourceType.SOCIAL_MEDIA : SourceType.JOB_BOARD,
-                site.getKind() != OfferLeftOutSite.Kind.MATCHING)))
+                site.getKind() != OfferLeftOutSite.Kind.MATCHING && site.getAccess() != OfferLeftOutSite.Access.PROFILE)))
             .toList();
     }
 
