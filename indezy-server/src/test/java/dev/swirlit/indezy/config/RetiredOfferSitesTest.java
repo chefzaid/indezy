@@ -59,7 +59,7 @@ class RetiredOfferSitesTest {
         runner(List.of("job_offers.site", "offer_skips.site")).run(null);
 
         String retired = RetiredOfferSites.retired("site");
-        assertThat(retired).startsWith("\"site\" NOT IN ('FREE_WORK', 'COLLECTIVE'").endsWith("'KICKLOX')");
+        assertThat(retired).startsWith("\"site\" NOT IN ('FREE_WORK', 'COLLECTIVE'").endsWith("'BOAMP')");
         var order = inOrder(jdbc);
         order.verify(jdbc).update("DELETE FROM job_offer_states WHERE \"offer_id\" IN (SELECT id FROM \"job_offers\" WHERE " + retired + ")");
         order.verify(jdbc).update("DELETE FROM \"job_offers\" WHERE " + retired);

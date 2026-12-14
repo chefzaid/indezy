@@ -51,6 +51,12 @@ const SITES: OfferSite[] = [
   'KATCHME',
   'OUIDESK',
   'KICKLOX',
+  'CODEUR',
+  'PROGONLINE',
+  'GRAPHISTE',
+  'FREELANCER_COM',
+  'FREELANCERMAP',
+  'BOAMP',
 ];
 const LIST_KEYS = ['regions', 'departments', 'workModes', 'sites', 'seniorities', 'skills'] as const;
 const NUMBER_KEYS = ['rateMin', 'rateMax', 'budgetMin', 'budgetMax', 'radiusKm', 'minRemoteDays', 'durationMin', 'durationMax', 'publishedWithinDays'] as const;

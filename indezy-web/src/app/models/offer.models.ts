@@ -25,7 +25,13 @@ export type OfferSite =
   | 'CASTOR_NETWORK'
   | 'KATCHME'
   | 'OUIDESK'
-  | 'KICKLOX';
+  | 'KICKLOX'
+  | 'CODEUR'
+  | 'PROGONLINE'
+  | 'GRAPHISTE'
+  | 'FREELANCER_COM'
+  | 'FREELANCERMAP'
+  | 'BOAMP';
 export type Seniority = 'JUNIOR' | 'CONFIRMED' | 'SENIOR' | 'EXPERT';
 export type OfferDatePrecision = 'EXACT' | 'DAY' | 'FIRST_SEEN';
 export type OfferView = 'FEED' | 'SAVED' | 'HIDDEN' | 'APPLIED';

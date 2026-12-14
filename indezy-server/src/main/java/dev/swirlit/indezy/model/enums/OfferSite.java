@@ -31,7 +31,13 @@ public enum OfferSite {
     KATCHME("KatchMe", "https://www.katchme.fr", Duration.ofHours(6)),
     OUIDESK("OuiDesk", "https://ouidesk.com", Duration.ofHours(12)),
     // Its sitemap lists its salaried jobs too, about ten for each mission, so its backlog takes a few days to read.
-    KICKLOX("Kicklox", "https://app.kicklox.com", Duration.ofHours(3));
+    KICKLOX("Kicklox", "https://app.kicklox.com", Duration.ofHours(3)),
+    CODEUR("Codeur.com", "https://www.codeur.com", Duration.ofHours(3)),
+    PROGONLINE("ProgOnline", "https://www.progonline.com", Duration.ofHours(6)),
+    GRAPHISTE("Graphiste.com", "https://graphiste.com", Duration.ofHours(6)),
+    FREELANCER_COM("Freelancer.com", "https://www.freelancer.com", Duration.ofHours(6)),
+    FREELANCERMAP("Freelancermap", "https://www.freelancermap.com", Duration.ofHours(6)),
+    BOAMP("BOAMP (Marchés publics IT)", "https://www.boamp.fr", Duration.ofHours(12));
 
     private final String displayName;
     private final String homeUrl;
