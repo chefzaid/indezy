@@ -6,6 +6,9 @@
         [aria-label]="'offers.card.select' | translate: { title: offer.title }"></mat-checkbox>
     }
     <span class="site-badge" [attr.data-site]="offer.site">{{ offer.siteName }}</span>
+    @if (isForfait) {
+      <span class="badge forfait-badge" data-forfait>{{ 'offers.pricing.FORFAIT' | translate }}</span>
+    }
     @if (!offer.seen) {
       <span class="badge new-badge">{{ 'offers.card.new' | translate }}</span>
     }
@@ -92,17 +95,28 @@
   }
 
   <ul class="facts">
-    <li data-fact="rate" [class.muted]="!rate">
-      <mat-icon aria-hidden="true">euro</mat-icon>
-      @if (rate) {
-        <span>{{ rate }}<span class="unit">{{ 'common.perDay' | translate }}</span></span>
-        @if (offer.rateMarket) {
-          <button type="button" class="market-chip" [class]="marketLevel" data-rate-market [matTooltip]="marketHint">{{ marketLabel }}</button>
+    @if (isForfait) {
+      <li data-fact="budget" [class.muted]="!budget">
+        <mat-icon aria-hidden="true">request_quote</mat-icon>
+        @if (budget) {
+          <span>{{ budget }}<span class="unit"> · {{ 'offers.card.forfaitBudget' | translate }}</span></span>
+        } @else {
+          {{ 'offers.card.noBudget' | translate }}
         }
-      } @else {
-        {{ 'offers.card.noRate' | translate }}
-      }
-    </li>
+      </li>
+    } @else {
+      <li data-fact="rate" [class.muted]="!rate">
+        <mat-icon aria-hidden="true">euro</mat-icon>
+        @if (rate) {
+          <span>{{ rate }}<span class="unit">{{ 'common.perDay' | translate }}</span></span>
+          @if (offer.rateMarket) {
+            <button type="button" class="market-chip" [class]="marketLevel" data-rate-market [matTooltip]="marketHint">{{ marketLabel }}</button>
+          }
+        } @else {
+          {{ 'offers.card.noRate' | translate }}
+        }
+      </li>
+    }
     @if (place) {
       <li data-fact="place">
         <mat-icon aria-hidden="true">place</mat-icon>{{ place }}

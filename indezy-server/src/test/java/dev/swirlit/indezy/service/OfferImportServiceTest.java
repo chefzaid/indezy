@@ -343,4 +343,27 @@ class OfferImportServiceTest {
         offer.setCity(" ");
         assertThat(OfferImportService.workAddress(offer)).isNull();
     }
+
+    @Test
+    void importsAFixedPriceOfferAsAFixedBudgetOpportunityWithFinalClient() {
+        offer.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        offer.setRateMin(null);
+        offer.setRateMax(null);
+        offer.setBudgetMin(2000);
+        offer.setBudgetMax(5000);
+        offer.setBudgetCurrency("EUR");
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(any(), any())).thenReturn(Optional.empty());
+        when(sources.findFirstByFreelanceIdAndNameIgnoreCase(any(), any())).thenReturn(Optional.empty());
+
+        service.importOffer(3L, 7L);
+
+        ArgumentCaptor<Client> client = ArgumentCaptor.forClass(Client.class);
+        verify(clients).save(client.capture());
+        assertThat(client.getValue().getIsFinal()).isTrue();
+        ArgumentCaptor<ProjectDto> project = ArgumentCaptor.forClass(ProjectDto.class);
+        verify(projectService).create(project.capture());
+        assertThat(project.getValue().getPricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        assertThat(project.getValue().getFixedBudget()).isEqualTo(5000);
+        assertThat(project.getValue().getDailyRate()).isZero();
+    }
 }

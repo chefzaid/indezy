@@ -58,7 +58,13 @@
               </span>
             }
             <span class="subtitle-sep">•</span>
-            <span>{{ project.dailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}</span>
+            @if (project.pricingKind === 'FORFAIT') {
+              <span data-project-forfait>
+                {{ 'offers.pricing.FORFAIT' | translate }}@if (project.fixedBudget) { · {{ project.fixedBudget | number:'1.0-0' }} € }
+              </span>
+            } @else {
+              <span>{{ project.dailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}</span>
+            }
             @if (refused(project.status) && project.lostReason) {
               <span class="subtitle-sep">•</span>
               <span class="lost-reason">{{ 'projects.lostReason.' + project.lostReason | translate }}</span>
@@ -106,6 +112,12 @@
             <mat-icon>edit</mat-icon>
             {{ 'common.edit' | translate }}
           </button>
+          @if (project.clientId) {
+            <a mat-stroked-button routerLink="/quotes" [queryParams]="{ newForProject: project.id }" data-create-quote>
+              <mat-icon>request_quote</mat-icon>
+              {{ 'quotes.createForProject' | translate }}
+            </a>
+          }
           <app-project-email-button [project]="project"></app-project-email-button>
           <app-mission-end-action [project]="project" (changed)="project = $event"></app-mission-end-action>
           <app-project-archive-action [project]="project" (changed)="project = $event"></app-project-archive-action>

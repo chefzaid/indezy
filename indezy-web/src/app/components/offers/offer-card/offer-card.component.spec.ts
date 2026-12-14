@@ -213,6 +213,21 @@ describe('OfferCardComponent', () => {
     expect(create().nativeElement.querySelector('[data-also-on]')).toBeNull();
   });
 
+  it('shows a fixed-price badge and project budget instead of a daily rate for forfait offers', () => {
+    const fixture = create(offer({
+      pricingKind: 'FORFAIT',
+      rateMin: undefined,
+      rateMax: undefined,
+      budgetMin: 1000,
+      budgetMax: 5000,
+      budgetCurrency: 'EUR'
+    }));
+
+    expect(element(fixture, '[data-forfait]').innerText.trim()).toBe('Forfait');
+    expect(spaced(element(fixture, '[data-fact="budget"]').innerText)).toContain('1 000 € – 5 000 € · forfait');
+    expect(fixture.nativeElement.querySelector('[data-fact="rate"]')).toBeNull();
+  });
+
   it('emits what the user does with the offer', () => {
     const fixture = create();
     const card = fixture.componentInstance;

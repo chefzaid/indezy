@@ -3,6 +3,7 @@ package dev.swirlit.indezy.dto;
 import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.LostReason;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.RefusedBy;
 import dev.swirlit.indezy.model.enums.WorkMode;
@@ -46,6 +47,12 @@ public class ProjectDto {
     @Min(0)
     @Max(RATE_MAX)
     private Integer dailyRate;
+
+    private OfferPricingKind pricingKind;
+
+    @Min(0)
+    @Max(10_000_000)
+    private Integer fixedBudget;
 
     @Min(0)
     @Max(RATE_MAX)

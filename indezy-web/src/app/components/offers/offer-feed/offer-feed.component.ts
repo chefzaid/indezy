@@ -16,6 +16,7 @@ import {
   Offer,
   OfferFilters,
   OfferPage,
+  OfferPricingKind,
   OfferQuery,
   OfferRegion,
   OfferSiteInfo,
@@ -66,6 +67,7 @@ const MARKET_OPEN_KEY = 'indezy.offers.marketOpen';
 })
 export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHost {
   readonly views: OfferView[] = ['FEED', 'SAVED', 'APPLIED', 'HIDDEN'];
+  readonly pricingKinds: OfferPricingKind[] = ['REGIE', 'FORFAIT'];
   readonly sorts: OfferSort[] = ['NEWEST', 'RATE', 'DISTANCE', 'MATCH'];
   readonly pageSizes = OFFER_PAGE_SIZES;
 
@@ -191,6 +193,32 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
 
   setView(view: OfferView): void {
     this.navigate({ ...this.query, view, page: 0 });
+  }
+
+  get activePricingKind(): OfferPricingKind {
+    return this.query.pricingKind === 'FORFAIT' ? 'FORFAIT' : 'REGIE';
+  }
+
+  setPricingKind(kind: OfferPricingKind): void {
+    if (kind === 'FORFAIT') {
+      this.navigate({
+        ...this.query,
+        pricingKind: 'FORFAIT',
+        budgetMin: this.query.budgetMin ?? 500,
+        rateMin: undefined,
+        rateMax: undefined,
+        rateKnown: undefined,
+        page: 0
+      });
+    } else {
+      this.navigate({
+        ...this.query,
+        pricingKind: undefined,
+        budgetMin: undefined,
+        budgetMax: undefined,
+        page: 0
+      });
+    }
   }
 
   setSort(sort: OfferSort): void {

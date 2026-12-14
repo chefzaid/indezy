@@ -123,6 +123,8 @@ export interface ProjectDto {
   description?: string;
   techStack?: string;
   dailyRate: number;
+  pricingKind?: 'REGIE' | 'FORFAIT';
+  fixedBudget?: number | null;
   clientDailyRate?: number;
   askedDailyRate?: number;
   offeredDailyRate?: number;
@@ -419,6 +421,8 @@ export interface CreateProjectDto {
   description?: string;
   techStack?: string;
   dailyRate: number;
+  pricingKind?: 'REGIE' | 'FORFAIT';
+  fixedBudget?: number | null;
   clientDailyRate?: number;
   askedDailyRate?: number;
   offeredDailyRate?: number;

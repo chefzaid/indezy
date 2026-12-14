@@ -437,7 +437,9 @@ public class OfferSearchService {
             state == null ? null : state.importedProjectId(), related.alsoOn(), match,
             state == null ? null : state.note(), state == null ? null : state.application(), benchmarks.compare(offer, skills),
             OfferSuspicion.of(offer.getSuspicion()), related.spread(), related.history(), commute, related.relation(),
-            dev.swirlit.indezy.model.enums.OfferDealBreaker.of(offer, match));
+            dev.swirlit.indezy.model.enums.OfferDealBreaker.of(offer, match),
+            offer.getPricingKind() == null ? dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE : offer.getPricingKind(),
+            offer.getBudgetMin(), offer.getBudgetMax(), offer.getBudgetCurrency());
     }
 
     /** The description's beginning on one line, cut at a word and ended with an ellipsis. */

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -55,6 +55,7 @@ export class QuotesComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly filters: QuoteFilter[] = ['ALL', 'DRAFT', 'SENT', 'ACCEPTED', 'REFUSED'];
   filter: QuoteFilter = 'ALL';
@@ -83,10 +84,45 @@ export class QuotesComponent implements OnInit {
         this.quotes = quotes;
         this.billing = billing;
         this.loading = false;
+        const forProject = Number(this.route.snapshot.queryParamMap.get('newForProject'));
+        if (Number.isInteger(forProject) && forProject > 0) {
+          this.writeForProject(forProject);
+        }
       },
       error: () => {
         this.loading = false;
         this.notifications.error('quotes.loadError');
+      }
+    });
+  }
+
+  /** Opens a new quote draft prefilled from an opportunity (notably a fixed-price forfait project). */
+  private writeForProject(projectId: number): void {
+    const freelanceId = this.auth.getUser()?.id;
+    if (!freelanceId) {
+      return;
+    }
+    this.projectService.getByFreelanceId(freelanceId).subscribe({
+      next: projects => {
+        const project = projects.find(item => item.id === projectId);
+        if (!project || !project.clientId) {
+          return;
+        }
+        const unitPrice = project.pricingKind === 'FORFAIT'
+          ? (project.fixedBudget ?? 0)
+          : (project.dailyRate || 0);
+        const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
+        const vatRate = this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0;
+        const draft: QuoteDraft = {
+          clientId: project.clientId,
+          projectId: project.id,
+          language,
+          validityDays: 30,
+          depositPercent: project.pricingKind === 'FORFAIT' ? 30 : null,
+          lines: [{ description: project.role, quantity: 1, unitPrice, vatRate }]
+        };
+        this.router.navigate([], { relativeTo: this.route, queryParams: { newForProject: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        this.write(undefined, draft);
       }
     });
   }

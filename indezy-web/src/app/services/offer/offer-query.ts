@@ -4,6 +4,7 @@ import { WorkMode } from '../../models/project.models';
 import {
   OFFER_WORK_MODES,
   OfferFilters,
+  OfferPricingKind,
   OfferQuery,
   OfferSite,
   OfferSort,
@@ -25,6 +26,7 @@ export function leavesView(view: OfferView, update: OfferStateUpdate): boolean {
     (view === 'HIDDEN' && update.hidden === false);
 }
 const VIEWS: OfferView[] = ['FEED', 'SAVED', 'HIDDEN', 'APPLIED'];
+const PRICING_KINDS: OfferPricingKind[] = ['REGIE', 'FORFAIT'];
 const SORTS: OfferSort[] = ['NEWEST', 'RATE', 'DISTANCE', 'MATCH'];
 const SITES: OfferSite[] = [
   'FREE_WORK',
@@ -51,7 +53,7 @@ const SITES: OfferSite[] = [
   'KICKLOX',
 ];
 const LIST_KEYS = ['regions', 'departments', 'workModes', 'sites', 'seniorities', 'skills'] as const;
-const NUMBER_KEYS = ['rateMin', 'rateMax', 'radiusKm', 'minRemoteDays', 'durationMin', 'durationMax', 'publishedWithinDays'] as const;
+const NUMBER_KEYS = ['rateMin', 'rateMax', 'budgetMin', 'budgetMax', 'radiusKm', 'minRemoteDays', 'durationMin', 'durationMax', 'publishedWithinDays'] as const;
 
 export function defaultOfferQuery(): OfferQuery {
   return { ...emptyOfferFilters(), view: 'FEED', sort: 'NEWEST', page: 0, size: OFFER_PAGE_SIZES[0] };
@@ -85,6 +87,10 @@ export function offerQueryFromParams(params: ParamMap): OfferQuery {
     query.startBefore = startBefore;
   }
   query.rateKnown = params.get('rateKnown') === 'true' || undefined;
+  const pricingKind = params.get('pricingKind') as OfferPricingKind;
+  if (PRICING_KINDS.includes(pricingKind)) {
+    query.pricingKind = pricingKind;
+  }
   query.unseenOnly = params.get('unseenOnly') === 'true' || undefined;
   query.matchesProfile = params.get('matchesProfile') === 'true' || undefined;
   query.hideSuspicious = params.get('hideSuspicious') === 'true' || undefined;

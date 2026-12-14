@@ -2575,6 +2575,11 @@
       "DISTANCE": "Plus proches",
       "MATCH": "Meilleure correspondance"
     },
+    "pricing": {
+      "label": "Type de tarification",
+      "REGIE": "Régie (TJM)",
+      "FORFAIT": "Forfait"
+    },
     "empty": {
       "FEED": "Aucune offre ne correspond à ces filtres pour le moment.",
       "SAVED": "Vous n'avez sauvegardé aucune offre. Utilisez le marque-page d'une offre pour la retrouver ici.",
@@ -2614,6 +2619,8 @@
         "FIRST_SEEN": "Le site ne date pas ses offres : repérée par Indezy le {{date}}"
       },
       "noRate": "TJM non précisé",
+      "forfaitBudget": "forfait",
+      "noBudget": "Budget non précisé",
       "distance": "{{km}} km",
       "remote": {
         "ONSITE": "Sur site",
@@ -2843,6 +2850,10 @@
       "rateMin": "Minimum",
       "rateMax": "Maximum",
       "rateKnown": "Masquer les offres sans TJM",
+      "budget": "Budget projet (forfait)",
+      "budgetMin": "Budget min",
+      "budgetMax": "Budget max",
+      "budgetHint": "Par défaut, les micro-prestations sous 500 € sont masquées.",
       "location": "Lieu",
       "regions": "Régions",
       "departments": "Départements",
@@ -4294,6 +4305,7 @@
     "title": "Devis",
     "subtitle": "Les devis de vos prestations au forfait, du brouillon à la réponse du client et à la facture",
     "new": "Nouveau devis",
+    "createForProject": "Créer un devis",
     "newTitle": "Nouveau devis",
     "editTitle": "Modifier le devis",
     "toInvoices": "Factures",

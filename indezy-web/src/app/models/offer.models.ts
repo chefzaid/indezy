@@ -29,6 +29,7 @@ export type OfferSite =
 export type Seniority = 'JUNIOR' | 'CONFIRMED' | 'SENIOR' | 'EXPERT';
 export type OfferDatePrecision = 'EXACT' | 'DAY' | 'FIRST_SEEN';
 export type OfferView = 'FEED' | 'SAVED' | 'HIDDEN' | 'APPLIED';
+export type OfferPricingKind = 'REGIE' | 'FORFAIT';
 /** How the workspace applied to an offer. */
 export type ApplicationChannel = 'SITE_FORM' | 'EMAIL' | 'PHONE';
 export type OfferSort = 'NEWEST' | 'RATE' | 'DISTANCE' | 'MATCH';
@@ -91,6 +92,10 @@ export interface Offer {
   description?: string;
   rateMin?: number;
   rateMax?: number;
+  pricingKind?: OfferPricingKind;
+  budgetMin?: number;
+  budgetMax?: number;
+  budgetCurrency?: string;
   city?: string;
   postalCode?: string;
   departmentCode?: string;
@@ -276,6 +281,9 @@ export interface OfferFilters {
   rateMin?: number;
   rateMax?: number;
   rateKnown?: boolean;
+  pricingKind?: OfferPricingKind;
+  budgetMin?: number;
+  budgetMax?: number;
   regions: string[];
   departments: string[];
   radiusKm?: number;

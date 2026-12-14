@@ -135,6 +135,16 @@ class OfferRateBenchmarkServiceTest {
         return offer;
     }
 
+    @Test
+    void ignoresFixedPriceOffersWhenComparingAgainstDailyRateMedians() {
+        JobOffer forfait = offer(600, 600, "11");
+        forfait.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfait.setBudgetMin(2000);
+        forfait.setBudgetMax(5000);
+
+        assertThat(service.compare(forfait, List.of("Java"))).isNull();
+    }
+
     /** A clock the test moves forward. */
     private static final class MovableClock extends Clock {
         private Instant now = NOW;

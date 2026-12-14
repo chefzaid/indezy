@@ -3,6 +3,7 @@ package dev.swirlit.indezy.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.swirlit.indezy.model.OfferApplication;
 import dev.swirlit.indezy.model.enums.OfferDatePrecision;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.OfferSuspicion;
 import dev.swirlit.indezy.model.enums.Seniority;
@@ -71,7 +72,12 @@ public record OfferDto(
     /** The workspace's relation to the publisher: worked with, or covered by a non-solicitation clause; absent otherwise. */
     OfferRelationDto relation,
     /** What can rule the offer out, read from it and its match without AI; empty when nothing does. */
-    List<dev.swirlit.indezy.model.enums.OfferDealBreaker> dealBreakers) {
+    List<dev.swirlit.indezy.model.enums.OfferDealBreaker> dealBreakers,
+    /** Daily-rate mission ({@code REGIE}) or fixed-price project brief ({@code FORFAIT}). */
+    OfferPricingKind pricingKind,
+    Integer budgetMin,
+    Integer budgetMax,
+    String budgetCurrency) {
 
     public OfferDto {
         skills = skills == null ? List.of() : List.copyOf(skills);

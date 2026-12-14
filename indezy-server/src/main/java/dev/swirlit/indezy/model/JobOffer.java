@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.OfferDatePrecision;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.Seniority;
 import dev.swirlit.indezy.model.enums.WorkMode;
@@ -83,6 +84,20 @@ public class JobOffer extends BaseEntity {
 
     @Column(name = "rate_max")
     private Integer rateMax;
+
+    /** Whether the mission is priced by daily rate (TJM, {@code REGIE}) or total fixed project budget ({@code FORFAIT}). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pricing_kind", length = 20)
+    private OfferPricingKind pricingKind = OfferPricingKind.REGIE;
+
+    @Column(name = "budget_min")
+    private Integer budgetMin;
+
+    @Column(name = "budget_max")
+    private Integer budgetMax;
+
+    @Column(name = "budget_currency", length = 3)
+    private String budgetCurrency;
 
     @Column(name = "city", length = 120)
     private String city;
@@ -192,6 +207,10 @@ public class JobOffer extends BaseEntity {
         description = collected.description;
         rateMin = collected.rateMin;
         rateMax = collected.rateMax;
+        pricingKind = collected.pricingKind;
+        budgetMin = collected.budgetMin;
+        budgetMax = collected.budgetMax;
+        budgetCurrency = collected.budgetCurrency;
         city = collected.city;
         postalCode = collected.postalCode;
         departmentCode = collected.departmentCode;

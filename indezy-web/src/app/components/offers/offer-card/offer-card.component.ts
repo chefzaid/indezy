@@ -18,7 +18,7 @@ import { Offer } from '../../../models/offer.models';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
 import { describeOfferChange } from '../../../services/offer/offer-history';
 import { relativeDay, relativeTime } from '../../../shared/utils/relative-time';
-import { isMatchedSkill, offerDurationKey, offerPlace, offerRate, offerRemoteKey, offerSkillsMatchedFirst } from '../../../shared/utils/offer-format';
+import { isMatchedSkill, offerBudget, offerDurationKey, offerPlace, offerRate, offerRemoteKey, offerSkillsMatchedFirst } from '../../../shared/utils/offer-format';
 import { tripRange } from '../../../shared/utils/trip-time';
 import { countKey } from '../../../shared/utils/count-key';
 
@@ -135,6 +135,15 @@ export class OfferCardComponent {
   /** "550 € – 650 €", "≤ 600 €", "≥ 500 €" per day, or empty when the offer states no rate. */
   get rate(): string {
     return offerRate(this.offer, this.locale);
+  }
+
+  /** "1 000 € – 5 000 €" total fixed-price project budget, or empty when none is stated. */
+  get budget(): string {
+    return offerBudget(this.offer, this.locale);
+  }
+
+  get isForfait(): boolean {
+    return this.offer.pricingKind === 'FORFAIT';
   }
 
   /** "Courbevoie (92)", the department or region, or the country. */

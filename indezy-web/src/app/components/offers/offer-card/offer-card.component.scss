@@ -61,6 +61,11 @@
   color: var(--app-chip-neutral-text);
 }
 
+.forfait-badge {
+  background: var(--app-chip-accent-bg);
+  color: var(--app-chip-accent-text);
+}
+
 .new-badge {
   background: var(--app-chip-positive-bg);
   color: var(--app-chip-positive-text);

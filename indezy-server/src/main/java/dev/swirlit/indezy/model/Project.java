@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.LostReason;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.RefusedBy;
 import dev.swirlit.indezy.model.enums.WorkMode;
@@ -62,6 +63,15 @@ public class Project extends BaseEntity {
     @NotNull
     @Column(name = "daily_rate", nullable = false)
     private Integer dailyRate;
+
+    /** Whether the opportunity is priced by daily rate ({@code REGIE}) or fixed project budget ({@code FORFAIT}). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pricing_kind", length = 20)
+    private OfferPricingKind pricingKind;
+
+    /** Total fixed-price project budget (excl. VAT), used when {@link #pricingKind} is {@code FORFAIT}. */
+    @Column(name = "fixed_budget")
+    private Integer fixedBudget;
 
     /** Daily rate the end client pays the intermediary/ESN; the margin is the gap with {@link #dailyRate}. */
     @Column(name = "client_daily_rate")
@@ -274,6 +284,9 @@ public class Project extends BaseEntity {
     }
 
     public Integer getTotalRevenue() {
+        if (pricingKind == OfferPricingKind.FORFAIT && fixedBudget != null) {
+            return fixedBudget;
+        }
         if (dailyRate != null && daysPerYear != null && durationInMonths != null) {
             return dailyRate * daysPerYear * durationInMonths / 12;
         }
@@ -286,6 +299,9 @@ public class Project extends BaseEntity {
      * without a daily rate or a period to count.
      */
     public double missionValue() {
+        if (pricingKind == OfferPricingKind.FORFAIT && fixedBudget != null) {
+            return fixedBudget;
+        }
         if (dailyRate == null) {
             return 0;
         }

@@ -2575,6 +2575,11 @@
       "DISTANCE": "Closest",
       "MATCH": "Best match"
     },
+    "pricing": {
+      "label": "Pricing model",
+      "REGIE": "Daily rate (TJM)",
+      "FORFAIT": "Fixed price"
+    },
     "empty": {
       "FEED": "No offer matches these filters for now.",
       "SAVED": "You have not saved any offer. Use an offer's bookmark to find it here.",
@@ -2614,6 +2619,8 @@
         "FIRST_SEEN": "The site does not date its offers: spotted by Indezy on {{date}}"
       },
       "noRate": "Daily rate not stated",
+      "forfaitBudget": "fixed price",
+      "noBudget": "Budget not stated",
       "distance": "{{km}} km",
       "remote": {
         "ONSITE": "On site",
@@ -2843,6 +2850,10 @@
       "rateMin": "Minimum",
       "rateMax": "Maximum",
       "rateKnown": "Hide offers without a daily rate",
+      "budget": "Project budget (fixed price)",
+      "budgetMin": "Min budget",
+      "budgetMax": "Max budget",
+      "budgetHint": "Micro-gigs under €500 are hidden by default.",
       "location": "Location",
       "regions": "Regions",
       "departments": "Departments",
@@ -4294,6 +4305,7 @@
     "title": "Quotes",
     "subtitle": "Quotes for fixed-price work, from draft to the client's answer and the invoice",
     "new": "New quote",
+    "createForProject": "Create a quote",
     "newTitle": "New quote",
     "editTitle": "Change the quote",
     "toInvoices": "Invoices",

@@ -114,4 +114,42 @@ class OfferSearchIntegrationTest extends OfferIntegrationTestSupport {
         assertThat((List<Object>) none.get("missing")).containsExactly("SKILLS", "POSITION", "CITY", "TARGET_RATE");
         places.deleteById("|paris");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void separatesFixedPriceOffersFromTheDailyRateFeedAndFiltersByMinimumBudget() {
+        Instant now = Instant.now();
+        dev.swirlit.indezy.model.JobOffer microGig = offer("forfait-micro", "Correction CSS", "PME", now.minusSeconds(60), 48.8566, 2.3522);
+        microGig.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        microGig.setRateMin(null);
+        microGig.setRateMax(null);
+        microGig.setBudgetMin(150);
+        microGig.setBudgetMax(300);
+        microGig.setBudgetCurrency("EUR");
+        offers.save(microGig);
+
+        dev.swirlit.indezy.model.JobOffer realProject = offer("forfait-build", "Refonte portail client", "Acme", now.minusSeconds(30), 48.8566, 2.3522);
+        realProject.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        realProject.setRateMin(null);
+        realProject.setRateMax(null);
+        realProject.setBudgetMin(3000);
+        realProject.setBudgetMax(8000);
+        realProject.setBudgetCurrency("EUR");
+        offers.save(realProject);
+
+        // Default daily-rate feed excludes fixed-price projects.
+        List<Map<String, Object>> regie = (List<Map<String, Object>>) call(alice, HttpMethod.GET, "/offers", null).getBody().get("content");
+        assertThat(regie).extracting(item -> item.get("title")).doesNotContain("Correction CSS", "Refonte portail client");
+
+        // Forfait mode with 500 € floor hides micro-gigs and returns the scoped project.
+        List<Map<String, Object>> forfait = (List<Map<String, Object>>) call(alice, HttpMethod.GET,
+            "/offers?pricingKind=FORFAIT&budgetMin=500&sort=RATE", null).getBody().get("content");
+        assertThat(forfait).singleElement().satisfies(item -> {
+            assertThat(item.get("title")).isEqualTo("Refonte portail client");
+            assertThat(item.get("pricingKind")).isEqualTo("FORFAIT");
+            assertThat(item.get("budgetMin")).isEqualTo(3000);
+            assertThat(item.get("budgetMax")).isEqualTo(8000);
+            assertThat(item.get("budgetCurrency")).isEqualTo("EUR");
+        });
+    }
 }

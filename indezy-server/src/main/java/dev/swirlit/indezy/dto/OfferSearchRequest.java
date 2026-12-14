@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.Seniority;
 import dev.swirlit.indezy.model.enums.WorkMode;
@@ -45,6 +46,19 @@ public class OfferSearchRequest {
 
     /** Leave out offers that state no daily rate. */
     private boolean rateKnown;
+
+    /** Filter by pricing model: daily-rate ({@code REGIE}) or fixed-price project ({@code FORFAIT}). */
+    private OfferPricingKind pricingKind;
+
+    /** Minimum total project budget for fixed-price ({@code FORFAIT}) offers. */
+    @Min(0)
+    @Max(10_000_000)
+    private Integer budgetMin;
+
+    /** Maximum total project budget for fixed-price ({@code FORFAIT}) offers. */
+    @Min(0)
+    @Max(10_000_000)
+    private Integer budgetMax;
 
     @Size(max = 20)
     private List<@Pattern(regexp = "\\d{2}") String> regions = new ArrayList<>();

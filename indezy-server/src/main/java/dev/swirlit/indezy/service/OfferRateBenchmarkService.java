@@ -4,6 +4,7 @@ import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.OfferRateBenchmark;
 import dev.swirlit.indezy.model.OfferRateHistory;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.JobOfferRepository;
 import dev.swirlit.indezy.repository.OfferRateBenchmarkRepository;
 import dev.swirlit.indezy.repository.OfferRateHistoryRepository;
@@ -120,8 +121,11 @@ public class OfferRateBenchmarkService {
         return benchmarks.count() == 0;
     }
 
-    /** The offer's rate against the market, or {@code null} without a rate, a skill ({@code skills} listed first) or a median. */
+    /** The offer's rate against the market, or {@code null} for fixed-price offers, without a rate, a skill or a median. */
     public OfferRateMarketDto compare(JobOffer offer, List<String> skills) {
+        if (offer.getPricingKind() == OfferPricingKind.FORFAIT) {
+            return null;
+        }
         return compare(offer.getRateMin(), offer.getRateMax(), offer.getRegionCode(), skills == null || skills.isEmpty() ? null : skills.get(0));
     }
 

@@ -10,6 +10,7 @@ import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.JobOfferState;
 import dev.swirlit.indezy.model.Source;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.SourceType;
@@ -173,7 +174,14 @@ public class OfferImportService {
         project.setStatus(ProjectStatus.CONTACT);
         project.setDescription(offer.getDescription());
         project.setTechStack(offer.getSkills().isEmpty() ? null : cut(String.join(", ", offer.getSkills())));
-        project.setDailyRate(dailyRate(offer, freelanceId));
+        OfferPricingKind kind = offer.getPricingKind() == OfferPricingKind.FORFAIT ? OfferPricingKind.FORFAIT : OfferPricingKind.REGIE;
+        project.setPricingKind(kind);
+        if (kind == OfferPricingKind.FORFAIT) {
+            project.setDailyRate(0);
+            project.setFixedBudget(offer.getBudgetMax() != null ? offer.getBudgetMax() : offer.getBudgetMin());
+        } else {
+            project.setDailyRate(dailyRate(offer, freelanceId));
+        }
         project.setWorkMode(offer.getWorkMode());
         project.setRemoteDaysPerMonth(remoteDaysPerMonth(offer));
         project.setStartDate(offer.getStartDate());
@@ -205,16 +213,20 @@ public class OfferImportService {
 
     /** The client named like the publisher (the site itself when the offer names none), created when missing. */
     private Client publisher(Freelance freelance, JobOffer offer) {
-        return client(freelance, publisherName(offer), cityOf(offer));
+        return client(freelance, publisherName(offer), cityOf(offer), offer.getPricingKind() == OfferPricingKind.FORFAIT);
     }
 
-    /** The workspace's client of that name, else a new intermediary in {@code city}. */
+    /** The workspace's client of that name, else a new intermediary (or final client for direct forfait briefs) in {@code city}. */
     private Client client(Freelance freelance, String name, String city) {
+        return client(freelance, name, city, false);
+    }
+
+    private Client client(Freelance freelance, String name, String city, boolean isFinal) {
         return clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelance.getId(), name).orElseGet(() -> {
             Client client = new Client();
             client.setCompanyName(name);
             client.setCity(city);
-            client.setIsFinal(false);
+            client.setIsFinal(isFinal);
             client.setFreelance(freelance);
             return clients.save(client);
         });

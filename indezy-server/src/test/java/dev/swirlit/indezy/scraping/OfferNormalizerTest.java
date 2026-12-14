@@ -325,4 +325,32 @@ class OfferNormalizerTest {
         assertThat(normalizer.posting(posting.toBuilder().url("ftp://acme/42").build(), NOW)).isEmpty();
         assertThat(normalizer.posting(posting.toBuilder().title(" ").build(), NOW)).isEmpty();
     }
+
+    @Test
+    void normalizesFixedPriceOffersWithoutLeakingDailyRates() {
+        ScrapedOffer scraped = base()
+            .pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+            .rateMin(600)
+            .rateMax(700)
+            .budgetMin(8000)
+            .budgetMax(3000)
+            .budgetCurrency(" eur ")
+            .build();
+
+        JobOffer offer = normalizer.normalize(OfferSite.FREE_WORK, scraped, NOW).orElseThrow();
+
+        assertThat(offer.getPricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        assertThat(offer.getRateMin()).isNull();
+        assertThat(offer.getRateMax()).isNull();
+        assertThat(offer.getBudgetMin()).isEqualTo(3000);
+        assertThat(offer.getBudgetMax()).isEqualTo(8000);
+        assertThat(offer.getBudgetCurrency()).isEqualTo("EUR");
+
+        ScrapedOffer noCurrency = base()
+            .pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+            .budgetMin(1500)
+            .build();
+        JobOffer defaulted = normalizer.normalize(OfferSite.FREE_WORK, noCurrency, NOW).orElseThrow();
+        assertThat(defaulted.getBudgetCurrency()).isEqualTo("EUR");
+    }
 }

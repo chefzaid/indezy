@@ -2,6 +2,7 @@ package dev.swirlit.indezy.scraping;
 
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.enums.OfferDatePrecision;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.util.FrenchGeography;
@@ -42,6 +43,7 @@ public class OfferNormalizer {
     private static final String PARIS = "75";
     /** The length of a stored offer's link. */
     private static final int MAX_LINK_LENGTH = 1000;
+    private static final int MAX_BUDGET = 10_000_000;
 
     private final GeoLocator geoLocator;
     private final OfferProperties properties;
@@ -97,6 +99,27 @@ public class OfferNormalizer {
     }
 
     private static void applyRate(JobOffer offer, ScrapedOffer scraped) {
+        OfferPricingKind kind = scraped.getPricingKind() != null ? scraped.getPricingKind() : OfferPricingKind.REGIE;
+        Integer budgetMin = validBudget(scraped.getBudgetMin());
+        Integer budgetMax = validBudget(scraped.getBudgetMax());
+        if (budgetMin != null && budgetMax != null && budgetMin > budgetMax) {
+            Integer swap = budgetMin;
+            budgetMin = budgetMax;
+            budgetMax = swap;
+        }
+        if (kind == OfferPricingKind.FORFAIT) {
+            offer.setPricingKind(OfferPricingKind.FORFAIT);
+            offer.setRateMin(null);
+            offer.setRateMax(null);
+            offer.setBudgetMin(budgetMin);
+            offer.setBudgetMax(budgetMax);
+            offer.setBudgetCurrency(budgetMin != null || budgetMax != null ? normalizedCurrency(scraped.getBudgetCurrency()) : null);
+            return;
+        }
+        offer.setPricingKind(OfferPricingKind.REGIE);
+        offer.setBudgetMin(null);
+        offer.setBudgetMax(null);
+        offer.setBudgetCurrency(null);
         Integer min = validRate(scraped.getRateMin());
         Integer max = validRate(scraped.getRateMax());
         if (min == null && max == null) {
@@ -111,6 +134,18 @@ public class OfferNormalizer {
         }
         offer.setRateMin(min);
         offer.setRateMax(max);
+    }
+
+    private static Integer validBudget(Integer value) {
+        return value != null && value > 0 && value <= MAX_BUDGET ? value : null;
+    }
+
+    private static String normalizedCurrency(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return "EUR";
+        }
+        String clean = currency.strip().toUpperCase(Locale.ROOT);
+        return clean.length() == 3 && clean.chars().allMatch(ch -> ch >= 'A' && ch <= 'Z') ? clean : "EUR";
     }
 
     /** The site's work mode, else its remote text, else what the title and description say of remote work. */

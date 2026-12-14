@@ -20,6 +20,12 @@
   </app-page-header>
 
   <div class="toolbar">
+    <mat-button-toggle-group [value]="activePricingKind" (change)="setPricingKind($event.value)"
+      [attr.aria-label]="'offers.pricing.label' | translate" hideSingleSelectionIndicator data-pricing-toggle>
+      @for (kind of pricingKinds; track kind) {
+        <mat-button-toggle [value]="kind" [attr.data-pricing]="kind">{{ 'offers.pricing.' + kind | translate }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
     <mat-button-toggle-group [value]="query.view" (change)="setView($event.value)" [attr.aria-label]="'offers.views.label' | translate"
       hideSingleSelectionIndicator>
       @for (view of views; track view) {

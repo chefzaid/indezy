@@ -21,24 +21,43 @@
     }
   </div>
 
-  <fieldset class="group">
-    <legend>{{ 'offers.filters.rate' | translate }}</legend>
-    <div class="pair">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'offers.filters.rateMin' | translate }}</mat-label>
-        <input matInput type="number" name="rateMin" min="0" step="50" inputmode="numeric" [(ngModel)]="draft.rateMin" (ngModelChange)="typed()">
-        <span matTextSuffix>€</span>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'offers.filters.rateMax' | translate }}</mat-label>
-        <input matInput type="number" name="rateMax" min="0" step="50" inputmode="numeric" [(ngModel)]="draft.rateMax" (ngModelChange)="typed()">
-        <span matTextSuffix>€</span>
-      </mat-form-field>
-    </div>
-    <mat-checkbox name="rateKnown" [(ngModel)]="draft.rateKnown" (ngModelChange)="changed()">
-      {{ 'offers.filters.rateKnown' | translate }}
-    </mat-checkbox>
-  </fieldset>
+  @if (draft.pricingKind === 'FORFAIT') {
+    <fieldset class="group" data-budget-filters>
+      <legend>{{ 'offers.filters.budget' | translate }}</legend>
+      <div class="pair">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'offers.filters.budgetMin' | translate }}</mat-label>
+          <input matInput type="number" name="budgetMin" min="0" step="100" inputmode="numeric" [(ngModel)]="draft.budgetMin" (ngModelChange)="typed()">
+          <span matTextSuffix>€</span>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'offers.filters.budgetMax' | translate }}</mat-label>
+          <input matInput type="number" name="budgetMax" min="0" step="500" inputmode="numeric" [(ngModel)]="draft.budgetMax" (ngModelChange)="typed()">
+          <span matTextSuffix>€</span>
+        </mat-form-field>
+      </div>
+      <span class="hint">{{ 'offers.filters.budgetHint' | translate }}</span>
+    </fieldset>
+  } @else {
+    <fieldset class="group">
+      <legend>{{ 'offers.filters.rate' | translate }}</legend>
+      <div class="pair">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'offers.filters.rateMin' | translate }}</mat-label>
+          <input matInput type="number" name="rateMin" min="0" step="50" inputmode="numeric" [(ngModel)]="draft.rateMin" (ngModelChange)="typed()">
+          <span matTextSuffix>€</span>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'offers.filters.rateMax' | translate }}</mat-label>
+          <input matInput type="number" name="rateMax" min="0" step="50" inputmode="numeric" [(ngModel)]="draft.rateMax" (ngModelChange)="typed()">
+          <span matTextSuffix>€</span>
+        </mat-form-field>
+      </div>
+      <mat-checkbox name="rateKnown" [(ngModel)]="draft.rateKnown" (ngModelChange)="changed()">
+        {{ 'offers.filters.rateKnown' | translate }}
+      </mat-checkbox>
+    </fieldset>
+  }
 
   <fieldset class="group">
     <legend>{{ 'offers.filters.location' | translate }}</legend>

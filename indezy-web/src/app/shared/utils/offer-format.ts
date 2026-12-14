@@ -2,16 +2,24 @@ import { Offer } from '../../models/offer.models';
 
 /** "550 € – 650 €", "≤ 600 €", "≥ 500 €" a day, or empty when the offer states no rate (the API leaves out missing values). */
 export function offerRate(offer: Pick<Offer, 'rateMin' | 'rateMax'>, locale: string): string {
-  const { rateMin, rateMax } = offer;
-  const amount = (value: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+  return formatRange(offer.rateMin, offer.rateMax, 'EUR', locale);
+}
+
+/** "1 000 € – 5 000 €", "≤ 3 000 €", "≥ 500 €" total project budget, or empty when none is stated. */
+export function offerBudget(offer: Pick<Offer, 'budgetMin' | 'budgetMax' | 'budgetCurrency'>, locale: string): string {
+  return formatRange(offer.budgetMin, offer.budgetMax, offer.budgetCurrency || 'EUR', locale);
+}
+
+function formatRange(min: number | undefined, max: number | undefined, currency: string, locale: string): string {
+  const amount = (value: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 })
     .format(value);
-  if (rateMin !== undefined && rateMax !== undefined) {
-    return rateMin === rateMax ? amount(rateMin) : `${amount(rateMin)} – ${amount(rateMax)}`;
+  if (min !== undefined && max !== undefined) {
+    return min === max ? amount(min) : `${amount(min)} – ${amount(max)}`;
   }
-  if (rateMax !== undefined) {
-    return `≤ ${amount(rateMax)}`;
+  if (max !== undefined) {
+    return `≤ ${amount(max)}`;
   }
-  return rateMin === undefined ? '' : `≥ ${amount(rateMin)}`;
+  return min === undefined ? '' : `≥ ${amount(min)}`;
 }
 
 /** "Courbevoie (92)", the department or region, or the country; empty when the offer names no place. */

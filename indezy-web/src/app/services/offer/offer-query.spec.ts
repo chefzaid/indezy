@@ -91,4 +91,13 @@ describe('offer query', () => {
     expect(sameOfferFilters(java, { ...java, view: 'SAVED' })).toBeFalse();
     expect(sameOfferFilters(java, { ...java, unseenOnly: true })).toBeFalse();
   });
+
+  it('reads and serializes fixed-price pricingKind and project budget filters', () => {
+    const parsed = offerQueryFromParams(convertToParamMap({ pricingKind: 'FORFAIT', budgetMin: '500', budgetMax: '10000' }));
+    expect(parsed.pricingKind).toBe('FORFAIT');
+    expect(parsed.budgetMin).toBe(500);
+    expect(parsed.budgetMax).toBe(10000);
+    expect(offerQueryToParams(parsed)).toEqual({ pricingKind: 'FORFAIT', budgetMin: '500', budgetMax: '10000' });
+    expect(offerQueryFromParams(convertToParamMap({ pricingKind: 'BOGUS' })).pricingKind).toBeUndefined();
+  });
 });
