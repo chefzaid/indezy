@@ -48,25 +48,20 @@
 
 .filter-row {
   display: flex;
-  gap: 16px;
-  align-items: flex-end;
+  gap: 12px 16px;
+  align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .filter-field {
-  min-width: 200px;
+  min-width: 180px;
   flex: 1;
 
   &.search-field {
-    min-width: 300px;
+    min-width: 260px;
     flex: 2;
   }
-}
-
-.clear-filters-btn {
-  height: 56px;
-  min-width: 120px;
 }
 
 .loading-container {
@@ -93,10 +88,16 @@
 }
 
 .project-card {
+  display: flex;
+  flex-direction: column;
   border-radius: var(--app-radius);
   box-shadow: var(--app-card-shadow);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
-  
+
+  mat-card-content {
+    flex: 1;
+  }
+
   &:hover {
     transform: translateY(-2px);
     box-shadow: var(--app-card-shadow-hover);
@@ -193,13 +194,16 @@
 
 .project-actions {
   display: flex;
-  gap: 8px;
-  
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: auto;
+
   button {
     display: flex;
     align-items: center;
     gap: 4px;
-    
+
     mat-icon {
       font-size: 16px;
       width: 16px;

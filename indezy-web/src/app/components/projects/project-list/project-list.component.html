@@ -46,25 +46,25 @@
         <!-- Basic Filters -->
         <div class="filter-section">
           <div class="filter-row">
-            <mat-form-field appearance="outline" class="filter-field search-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field search-field">
               <mat-label>{{ 'common.search' | translate }}</mat-label>
               <input #projectSearch aria-label="{{ 'common.search' | translate }}" matInput formControlName="searchQuery" [placeholder]="'projects.searchPlaceholder' | translate">
               <mat-icon matPrefix>search</mat-icon>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'projects.minRate' | translate }}</mat-label>
               <input aria-label="{{ 'projects.minRate' | translate }}" matInput type="number" formControlName="minRate" placeholder="400">
               <span matTextSuffix>€</span>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'projects.maxRate' | translate }}</mat-label>
               <input aria-label="{{ 'projects.maxRate' | translate }}" matInput type="number" formControlName="maxRate" placeholder="800">
               <span matTextSuffix>€</span>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'projects.workMode' | translate }}</mat-label>
               <mat-select formControlName="workMode">
                 <mat-option value="">{{ 'common.all' | translate }}</mat-option>
@@ -78,7 +78,7 @@
           </div>
 
           <div class="filter-row">
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'projects.status' | translate }}</mat-label>
               <mat-select formControlName="status">
                 <mat-option value="">{{ 'common.all' | translate }}</mat-option>
@@ -91,7 +91,7 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'projects.archiveFilter.label' | translate }}</mat-label>
               <mat-select formControlName="archived">
                 <mat-option value="">{{ 'common.all' | translate }}</mat-option>
@@ -101,7 +101,7 @@
             </mat-form-field>
 
             @if (seasons.length) {
-              <mat-form-field appearance="outline" class="filter-field">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
                 <mat-label>{{ 'seasons.label' | translate }}</mat-label>
                 <mat-select formControlName="season">
                   <mat-option value="">{{ 'seasons.all' | translate }}</mat-option>
@@ -113,7 +113,7 @@
               </mat-form-field>
             }
 
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'projects.duration' | translate }}</mat-label>
               <mat-select formControlName="duration">
                 <mat-option value="">{{ 'common.allFeminine' | translate }}</mat-option>
@@ -125,7 +125,7 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'common.sortBy' | translate }}</mat-label>
               <mat-select formControlName="sortBy" (selectionChange)="onSortByChange($event.value)">
                 @for (sort of sortOptions; track sort) {
@@ -136,7 +136,7 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'common.order' | translate }}</mat-label>
               <mat-select formControlName="sortOrder">
                 <mat-option value="asc">{{ 'common.ascending' | translate }}</mat-option>
@@ -191,13 +191,13 @@
           <span class="reversion-title">{{ 'projects.reversion.title' | translate }}</span>
         </div>
         <div class="reversion-controls">
-          <mat-form-field appearance="outline" class="reversion-field">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reversion-field">
             <mat-label>{{ 'projects.reversion.rate' | translate }}</mat-label>
             <input aria-label="{{ 'projects.reversion.rate' | translate }}" matInput type="number" [value]="reversionRate" min="0" max="100" step="0.5"
               (change)="onReversionRateChange($any($event.target).valueAsNumber)">
             <span matTextSuffix>%</span>
           </mat-form-field>
-          <mat-form-field appearance="outline" class="reversion-field">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reversion-field">
             <mat-label>{{ 'projects.reversion.incomeTax' | translate }}</mat-label>
             <input aria-label="{{ 'projects.reversion.incomeTax' | translate }}" matInput type="number" [value]="incomeTaxRate" min="0" max="50" step="0.5"
               (change)="onIncomeTaxRateChange($any($event.target).valueAsNumber)">

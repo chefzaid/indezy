@@ -6,7 +6,7 @@
     <mat-card-content>
       <div class="actions-row">
         <div class="search-filters">
-          <mat-form-field appearance="outline" class="search-field">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
             <mat-label>{{ 'contacts.searchContact' | translate }}</mat-label>
             <input aria-label="{{ 'contacts.searchContact' | translate }}" matInput [(ngModel)]="searchQuery"
               (input)="onSearchChange($any($event.target).value || '')"
@@ -14,7 +14,7 @@
             <mat-icon matSuffix>search</mat-icon>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-field">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
             <mat-label>{{ 'common.client' | translate }}</mat-label>
             <mat-select [(ngModel)]="selectedClient" (selectionChange)="onClientFilterChange()">
               <mat-option value="">{{ 'contacts.allClients' | translate }}</mat-option>

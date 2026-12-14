@@ -2,7 +2,7 @@
   <app-page-header icon="inventory_2" [title]="'archive.title' | translate" [subtitle]="'archive.subtitle' | translate">
   </app-page-header>
 
-  <mat-form-field appearance="outline" class="archive-search">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="archive-search">
     <mat-label>{{ 'archive.search' | translate }}</mat-label>
     <mat-icon matPrefix>search</mat-icon>
     <input aria-label="{{ 'archive.search' | translate }}" matInput [(ngModel)]="searchQuery" (ngModelChange)="onSearch()"

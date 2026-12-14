@@ -26,8 +26,16 @@
 }
 
 .archive-card {
+  display: flex;
+  flex-direction: column;
   cursor: pointer;
   transition: box-shadow 0.2s;
+
+  mat-card-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
 
   &:hover {
     box-shadow: var(--app-card-shadow-hover);
@@ -75,7 +83,8 @@
 .archive-meta {
   display: flex;
   justify-content: space-between;
-  margin-top: 12px;
+  margin-top: auto;
+  padding-top: 12px;
   font-size: 0.85em;
   color: var(--text-secondary);
 }

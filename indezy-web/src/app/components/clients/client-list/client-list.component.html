@@ -9,7 +9,7 @@
   <mat-card class="header-card">
     <mat-card-content>
       <div class="filters-section" [formGroup]="filterForm">
-        <mat-form-field appearance="outline" class="search-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
           <mat-label>{{ 'common.search' | translate }}</mat-label>
           <input matInput formControlName="searchQuery"
             [attr.aria-label]="'common.search' | translate"
@@ -17,7 +17,7 @@
           <mat-icon matPrefix>search</mat-icon>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="filter-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
           <mat-label>{{ 'clients.isFinal' | translate }}</mat-label>
           <mat-select formControlName="type">
             @for (option of typeOptions; track option.value) {
@@ -26,7 +26,7 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="filter-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
           <mat-label>{{ 'clients.city' | translate }}</mat-label>
           <mat-select formControlName="city">
             <mat-option value="">{{ 'common.allFeminine' | translate }}</mat-option>
@@ -36,7 +36,7 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="filter-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
           <mat-label>{{ 'common.sortBy' | translate }}</mat-label>
           <mat-select formControlName="sortBy">
             @for (option of sortOptions; track option.value) {
@@ -45,7 +45,7 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="filter-field order-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field order-field">
           <mat-label>{{ 'common.order' | translate }}</mat-label>
           <mat-select formControlName="sortOrder">
             <mat-option value="asc">{{ 'common.ascending' | translate }}</mat-option>

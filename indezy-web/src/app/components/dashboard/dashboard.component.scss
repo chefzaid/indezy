@@ -141,6 +141,13 @@
 .stat-card {
   border-radius: var(--app-radius);
   box-shadow: var(--app-card-shadow);
+
+  mat-card-content {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    box-sizing: border-box;
+  }
 }
 
 .stat-content {
@@ -252,10 +259,20 @@
 }
 
 .project-card {
+  display: flex;
+  flex-direction: column;
   border-radius: var(--app-radius);
   box-shadow: var(--app-card-shadow);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
-  
+
+  mat-card-content {
+    flex: 1;
+  }
+
+  mat-card-actions {
+    margin-top: auto;
+  }
+
   &:hover {
     transform: translateY(-2px);
     box-shadow: var(--app-card-shadow-hover);
