@@ -2791,6 +2791,7 @@
         "LOOKINGFORTECHS": "now Sharebound: every mission page needs a LinkedIn sign-in.",
         "MON_CONSULTANT_INDEPENDANT": "its missions show in the browser, not to crawlers; Free-Work and Collective republish some of them.",
         "CAPGEMINI_TALENTNET": "Capgemini's freelance network: its missions show without signing in, but its data is closed to crawlers.",
+        "INDEED": "jobs of every contract; filter on Contract type → Independent / freelance for its missions (closed to crawlers).",
         "HELLOWORK": "jobs of every contract: filter on the Freelance contract for its missions.",
         "MALT": "create your profile: clients contact you with missions.",
         "FREELANCE_COM": "register your profile: its consultants call you when a mission matches.",
@@ -2822,6 +2823,8 @@
         "markAria": "Mark as visited: {{site}}",
         "clear": "Forget this visit",
         "clearAria": "Forget this visit: {{site}}",
+        "freelanceSearch": "Search freelance missions",
+        "freelanceSearchAria": "Search freelance missions on {{site}} with your profile",
         "error": "The visit could not be saved."
       },
       "foundNothing": "Its last reading found no offer: its pages may have changed."

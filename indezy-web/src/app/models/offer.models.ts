@@ -419,6 +419,8 @@ export interface OfferLeftOutSite {
   access?: OfferLeftOutAccess | null;
   /** When the workspace last visited it, if it did. */
   visitedAt?: string | null;
+  /** Profile-prefilled freelance search shortcut on the site, when supported. */
+  freelanceSearchUrl?: string | null;
 }
 
 export interface OfferSiteHealth {

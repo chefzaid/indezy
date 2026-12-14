@@ -67,7 +67,7 @@ class OfferSiteControllerTest {
                 "https://www.yeets.fr", OfferSiteHealthDto.Status.FAILING, now, null, now.plusSeconds(3600), "SiteResponseException: 503", 2,
                 null, null, 0, 3, 12, now.minusSeconds(86_400), true, now.plusSeconds(600))),
             List.of(new OfferSiteHealthDto.LeftOut(OfferLeftOutSite.MALT, "Malt", "https://www.malt.fr", OfferLeftOutSite.Kind.MATCHING,
-                OfferLeftOutSite.Access.PROFILE, now.minusSeconds(3600))), true));
+                OfferLeftOutSite.Access.PROFILE, now.minusSeconds(3600), null)), true));
 
         mockMvc.perform(get("/offers/sites/health").param("freelanceId", "3"))
             .andExpect(status().isOk())

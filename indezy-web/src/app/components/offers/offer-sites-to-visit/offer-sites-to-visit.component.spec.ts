@@ -19,6 +19,13 @@ describe('OfferSitesToVisitComponent', () => {
     { site: 'HITECHPROS', name: 'HiTechPros', homeUrl: 'https://www.hitechpros.com', kind: 'VISIT', access: 'MEMBERSHIP' },
     { site: 'OPTEAMIS', name: 'Opteamis', homeUrl: 'https://www.opteamis.com', kind: 'VISIT', access: 'SIGN_IN', visitedAt: twoDaysAgo },
     { site: 'MALT', name: 'Malt', homeUrl: 'https://www.malt.fr', kind: 'MATCHING', access: 'PROFILE' },
+    {
+      site: 'INDEED',
+      name: 'Indeed',
+      homeUrl: 'https://fr.indeed.com',
+      kind: 'PERMANENT',
+      freelanceSearchUrl: 'https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B&q=Java&l=Paris'
+    },
     { site: 'WELCOME_TO_THE_JUNGLE', name: 'Welcome to the Jungle', homeUrl: 'https://www.welcometothejungle.com', kind: 'PERMANENT' },
     { site: 'URBAN_LINKER', name: 'Urban Linker', homeUrl: 'https://urbanlinker.com', kind: 'PERMANENT' }
   ];
@@ -79,6 +86,21 @@ describe('OfferSitesToVisitComponent', () => {
     expect(text(fixture, '[data-visit="OPTEAMIS"]')).toContain('Pas encore consulté');
     expect(fixture.nativeElement.querySelector('[data-visit="HITECHPROS"] button').getAttribute('aria-label'))
       .toBe('Marquer comme consulté : HiTechPros');
+  });
+
+  it('opens the profile-prefilled freelance search shortcut and records a visit', () => {
+    const fixture = create();
+    service.visitSite.and.returnValue(of({ site: 'INDEED', visitedAt: new Date().toISOString() }));
+
+    const shortcut = fixture.nativeElement.querySelector('[data-visit="INDEED"] [data-freelance-search]') as HTMLAnchorElement;
+    expect(shortcut).not.toBeNull();
+    expect(shortcut.getAttribute('href')).toBe('https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B&q=Java&l=Paris');
+    expect(fixture.nativeElement.querySelector('[data-visit="MALT"] [data-freelance-search]')).toBeNull();
+
+    shortcut.addEventListener('click', event => event.preventDefault());
+    shortcut.click();
+
+    expect(service.visitSite).toHaveBeenCalledWith('INDEED');
   });
 
   it('puts the former visit back when saving fails', () => {

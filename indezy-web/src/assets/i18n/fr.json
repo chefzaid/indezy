@@ -2791,6 +2791,7 @@
         "LOOKINGFORTECHS": "devenu Sharebound : chaque mission demande une connexion LinkedIn.",
         "MON_CONSULTANT_INDEPENDANT": "ses missions s’affichent dans le navigateur, pas pour les robots ; Free-Work et Collective en republient une partie.",
         "CAPGEMINI_TALENTNET": "le réseau freelance de Capgemini : ses missions s'affichent sans connexion, mais ses données sont fermées aux robots.",
+        "INDEED": "des emplois de tous contrats ; filtrez sur Type de contrat → Indépendant / freelance pour ses missions (fermé aux robots).",
         "HELLOWORK": "des emplois de tous contrats : filtrez sur le contrat Freelance pour ses missions.",
         "MALT": "créez votre profil : les clients vous contactent avec des missions.",
         "FREELANCE_COM": "inscrivez votre profil : ses consultants vous appellent quand une mission correspond.",
@@ -2822,6 +2823,8 @@
         "markAria": "Marquer comme consulté : {{site}}",
         "clear": "Oublier cette visite",
         "clearAria": "Oublier cette visite : {{site}}",
+        "freelanceSearch": "Rechercher en freelance",
+        "freelanceSearchAria": "Rechercher des missions freelance sur {{site}} avec votre profil",
         "error": "La visite n'a pas pu être enregistrée."
       },
       "foundNothing": "Sa dernière lecture n'a trouvé aucune offre : ses pages ont peut-être changé."

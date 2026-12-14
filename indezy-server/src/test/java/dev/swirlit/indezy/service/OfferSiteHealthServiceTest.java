@@ -67,6 +67,8 @@ class OfferSiteHealthServiceTest {
             .thenReturn(List.<Object[]>of(new Object[] {OfferSite.FREE_WORK, 40L, 210L, NOW.minus(Duration.ofHours(1))}));
         when(exclusions.findSitesByFreelanceId(3L)).thenReturn(List.of(OfferSite.YEETS));
         when(visits.findByFreelanceIdOrderBySite(3L)).thenReturn(List.of(visit(OfferLeftOutSite.MALT, NOW.minus(Duration.ofDays(2)))));
+        when(freelances.findProfileSkills(3L)).thenReturn(List.of("Java", "Spring Boot", "Angular", "Kubernetes"));
+        when(freelances.findProfileCity(3L)).thenReturn(Optional.of("Paris"));
 
         OfferSiteHealthDto health = service.health(3L);
 
@@ -86,17 +88,28 @@ class OfferSiteHealthServiceTest {
         assertThat(site(health, OfferSite.KOINO).refreshAvailableAt()).isNull();
         assertThat(health.leftOut()).hasSize(OfferLeftOutSite.values().length).first()
             .isEqualTo(new OfferSiteHealthDto.LeftOut(OfferLeftOutSite.HITECHPROS, "HiTechPros", "https://www.hitechpros.com",
-                OfferLeftOutSite.Kind.VISIT, OfferLeftOutSite.Access.MEMBERSHIP, null));
+                OfferLeftOutSite.Kind.VISIT, OfferLeftOutSite.Access.MEMBERSHIP, null, null));
         assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.MALT).singleElement()
             .satisfies(malt -> {
                 assertThat(malt.kind()).isEqualTo(OfferLeftOutSite.Kind.MATCHING);
                 assertThat(malt.visitedAt()).isEqualTo(NOW.minus(Duration.ofDays(2)));
+                assertThat(malt.freelanceSearchUrl()).isNull();
             });
         assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.LINKEDIN).singleElement()
-            .satisfies(linkedin -> assertThat(linkedin.access()).isEqualTo(OfferLeftOutSite.Access.SIGN_IN));
+            .satisfies(linkedin -> {
+                assertThat(linkedin.access()).isEqualTo(OfferLeftOutSite.Access.SIGN_IN);
+                assertThat(linkedin.freelanceSearchUrl())
+                    .isEqualTo("https://www.linkedin.com/jobs/search/?f_JT=C&keywords=Java+Spring+Boot+Angular&location=Paris");
+            });
+        assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.INDEED).singleElement()
+            .satisfies(indeed -> assertThat(indeed.freelanceSearchUrl())
+                .isEqualTo("https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B&q=Java+Spring+Boot+Angular&l=Paris"));
+        assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.HELLOWORK).singleElement()
+            .satisfies(hellowork -> assertThat(hellowork.freelanceSearchUrl())
+                .isEqualTo("https://www.hellowork.com/fr-fr/emploi/recherche.html?c=Independant&k=Java+Spring+Boot+Angular&l=Paris"));
         assertThat(health.leftOut()).filteredOn(site -> site.kind() == OfferLeftOutSite.Kind.PERMANENT).extracting(LeftOut::site)
-            .containsExactly(OfferLeftOutSite.HELLOWORK, OfferLeftOutSite.WELCOME_TO_THE_JUNGLE, OfferLeftOutSite.URBAN_LINKER,
-                OfferLeftOutSite.BLUECODERS, OfferLeftOutSite.UNLCK, OfferLeftOutSite.KONEKT);
+            .containsExactly(OfferLeftOutSite.INDEED, OfferLeftOutSite.HELLOWORK, OfferLeftOutSite.WELCOME_TO_THE_JUNGLE,
+                OfferLeftOutSite.URBAN_LINKER, OfferLeftOutSite.BLUECODERS, OfferLeftOutSite.UNLCK, OfferLeftOutSite.KONEKT);
     }
 
     @Test
@@ -108,7 +121,23 @@ class OfferSiteHealthServiceTest {
 
         assertThat(health.refreshEnabled()).isFalse();
         assertThat(health.sites()).noneMatch(Site::excluded);
+        assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.INDEED).singleElement()
+            .satisfies(indeed -> assertThat(indeed.freelanceSearchUrl())
+                .isEqualTo("https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B"));
         verify(exclusions, never()).findSitesByFreelanceId(any());
+    }
+
+    @Test
+    void fallsBackToProfilePositionForFreelanceSearchShortcutsWhenSkillsAreEmpty() {
+        when(freelances.findProfileSkills(3L)).thenReturn(List.of());
+        when(freelances.findProfilePosition(3L)).thenReturn(Optional.of("Développeur Java"));
+        when(freelances.findProfileCity(3L)).thenReturn(Optional.empty());
+
+        OfferSiteHealthDto health = service.health(3L);
+
+        assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.INDEED).singleElement()
+            .satisfies(indeed -> assertThat(indeed.freelanceSearchUrl())
+                .isEqualTo("https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B&q=D%C3%A9veloppeur+Java"));
     }
 
     @Test

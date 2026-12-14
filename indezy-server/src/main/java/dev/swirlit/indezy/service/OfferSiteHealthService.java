@@ -89,13 +89,36 @@ public class OfferSiteHealthService {
             .sorted(Comparator.comparing((Site site) -> site.status() != Status.FAILING).thenComparing(Site::name, String.CASE_INSENSITIVE_ORDER))
             .toList();
         Map<OfferLeftOutSite, Instant> visited = new EnumMap<>(OfferLeftOutSite.class);
+        String searchKeywords = null;
+        String searchCity = null;
         if (freelanceId != null) {
             visits.findByFreelanceIdOrderBySite(freelanceId).forEach(visit -> visited.put(visit.getSite(), visit.getVisitedAt()));
+            searchKeywords = profileSearchKeywords(freelanceId);
+            searchCity = freelances.findProfileCity(freelanceId).map(String::trim).filter(city -> !city.isEmpty()).orElse(null);
         }
+        String keywords = searchKeywords;
+        String city = searchCity;
         List<LeftOut> leftOut = Arrays.stream(OfferLeftOutSite.values())
-            .map(site -> new LeftOut(site, site.getDisplayName(), site.getHomeUrl(), site.getKind(), site.getAccess(), visited.get(site)))
+            .map(site -> new LeftOut(site, site.getDisplayName(), site.getHomeUrl(), site.getKind(), site.getAccess(), visited.get(site),
+                site.freelanceSearchUrl(keywords, city)))
             .toList();
         return new OfferSiteHealthDto(sites, leftOut, properties.collectionEnabled());
+    }
+
+    /** Up to three profile skills (or the profile's job title) for prefilling external freelance board searches. */
+    private String profileSearchKeywords(Long freelanceId) {
+        List<String> skills = freelances.findProfileSkills(freelanceId);
+        if (skills != null) {
+            String topSkills = skills.stream()
+                .filter(skill -> skill != null && !skill.isBlank())
+                .map(String::trim)
+                .limit(3)
+                .collect(Collectors.joining(" "));
+            if (!topSkills.isEmpty()) {
+                return topSkills;
+            }
+        }
+        return freelances.findProfilePosition(freelanceId).map(String::trim).filter(title -> !title.isEmpty()).orElse(null);
     }
 
     /** The sites {@code freelanceId}'s workspace keeps out of its feed; none without a workspace. */

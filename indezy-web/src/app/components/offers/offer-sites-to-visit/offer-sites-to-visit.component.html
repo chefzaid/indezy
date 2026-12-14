@@ -15,6 +15,14 @@
             }
           </div>
           <p class="reason">{{ 'offers.sites.leftOut.' + site.site | translate }}</p>
+          @if (site.freelanceSearchUrl) {
+            <a mat-stroked-button class="freelance-search" [href]="site.freelanceSearchUrl" target="_blank" rel="noopener noreferrer"
+              (click)="opened(site)" [attr.aria-label]="'offers.sites.visit.freelanceSearchAria' | translate: { site: site.name }"
+              data-freelance-search>
+              <mat-icon aria-hidden="true">search</mat-icon>
+              {{ 'offers.sites.visit.freelanceSearch' | translate }}
+            </a>
+          }
           <div class="visit-status">
             @if (site.visitedAt) {
               <span data-visited>{{ 'offers.sites.visit.visited' | translate: { when: when(site.visitedAt) } }}</span>

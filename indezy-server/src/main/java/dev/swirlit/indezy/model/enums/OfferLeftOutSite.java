@@ -1,5 +1,8 @@
 package dev.swirlit.indezy.model.enums;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 /**
  * Job boards Indezy looked at and does not read, each for a reason the site health page explains (the frontend
  * translates it by name; see docs/features.md#site-health). The page lists them all as sites to visit, by kind, with
@@ -18,6 +21,7 @@ public enum OfferLeftOutSite {
     COMET("Comet", "https://www.comet.co", Kind.MATCHING, Access.PROFILE),
     AMAZING_DEV("Amazing.dev", "https://amazing.dev", Kind.MATCHING, Access.PROFILE),
     CREMEDELACREME("Crème de la Crème", "https://www.cremedelacreme.io", Kind.MATCHING, Access.PROFILE),
+    INDEED("Indeed", "https://fr.indeed.com", Kind.PERMANENT, null),
     HELLOWORK("HelloWork", "https://www.hellowork.com", Kind.PERMANENT, null),
     WELCOME_TO_THE_JUNGLE("Welcome to the Jungle", "https://www.welcometothejungle.com", Kind.PERMANENT, null),
     URBAN_LINKER("Urban Linker", "https://urbanlinker.com", Kind.PERMANENT, null),
@@ -73,5 +77,30 @@ public enum OfferLeftOutSite {
 
     public Access getAccess() {
         return access;
+    }
+
+    /**
+     * A quick-launch search link filtered on freelance/independent contracts and prefilled with the member's
+     * {@code keywords} and {@code city}, when the site exposes a stable freelance contract filter; {@code null}
+     * otherwise.
+     */
+    public String freelanceSearchUrl(String keywords, String city) {
+        return switch (this) {
+            case INDEED -> searchUrl("https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B", "q", keywords, "l", city);
+            case HELLOWORK -> searchUrl("https://www.hellowork.com/fr-fr/emploi/recherche.html?c=Independant", "k", keywords, "l", city);
+            case LINKEDIN -> searchUrl("https://www.linkedin.com/jobs/search/?f_JT=C", "keywords", keywords, "location", city);
+            default -> null;
+        };
+    }
+
+    private static String searchUrl(String base, String queryParam, String keywords, String locationParam, String city) {
+        StringBuilder url = new StringBuilder(base);
+        if (keywords != null && !keywords.isBlank()) {
+            url.append('&').append(queryParam).append('=').append(URLEncoder.encode(keywords.trim(), StandardCharsets.UTF_8));
+        }
+        if (city != null && !city.isBlank()) {
+            url.append('&').append(locationParam).append('=').append(URLEncoder.encode(city.trim(), StandardCharsets.UTF_8));
+        }
+        return url.toString();
     }
 }
