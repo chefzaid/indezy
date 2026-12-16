@@ -58,6 +58,14 @@ Decisions and external owner actions that cannot advance without the owner. Step
     - (b) Contributions only (no income/corporate/dividend tax) — simpler, but misleading for companies.
     - (c) Not now.
   - Answer:
+- [ ] **Direct client career pages radar** *(task: Job Board Integrations › Direct client career pages & public ATS radar; asked by: Coding Agent, 2026-12-16)*
+  - Checked live on 2026-12-16: Lever (`api.lever.co/v0/postings/<company>`, `robots.txt` allows all, crawl delay 1 s) and Greenhouse (`boards-api.greenhouse.io/v1/boards/<board>/jobs`, only `/embed/` disallowed) publish public JSON with each job's commitment; SmartRecruiters' API `robots.txt` disallows every crawler but LinkedInBot, Ashby's job pages disallow `/api/`, and Teamtailor's and Welcome Kit's APIs need the company's key, so those four stay out. ADR 0009 keeps readers on a site's own domain and its company's API domain ("third-party hosts stay out"), and collected offers are shared by every workspace.
+  - Questions: may ADR 0009 be amended so that Lever and Greenhouse are read as sites of their own, for the boards members name? And who sees the freelance roles a member's watched companies publish?
+  - Options:
+    - (a) Amend ADR 0009 for Lever and Greenhouse; each workspace watches up to 20 companies (board name or careers link); their contractor roles enter the shared feed with a **Direct client (no ESN)** badge, like any public posting. Simplest, but another member could infer that someone watches that company.
+    - (b) As (a), but a role is shown only to the workspaces watching its company: private, at the cost of a per-workspace filter in the tuned feed search (`OfferSearchLoadTest` to measure again).
+    - (c) Not now: contractor roles on these ATS are rare for French IT freelancers.
+  - Answer:
 
 ### Owner infrastructure actions (see `docs/owner-actions.md`)
 
@@ -301,7 +309,7 @@ Increments, implemented in order:
     - **Profile-prefilled freelance search shortcut**: on the **Job boards** card for Indeed (and reusable for HelloWork and LinkedIn), add a quick-launch link that opens `fr.indeed.com` pre-filtered on the member's top skills/city and the **Indépendant / freelance** contract filter, ready to capture any posting in one click with the Indezy Chrome extension.
     - **Automated feed status**: `fr.indeed.com` answers `403` (`cf-mitigated: challenge`, Cloudflare anti-bot) to automated clients and its `robots.txt` disallows `/emplois/FR/`, `/emplois/title/`, `/job/`, `/m/viewjob`, `/*?rss` and `/graphql`, so polite crawling is ruled out under ADR 0009. Keep an `IndeedReader` (filtering strictly on `Indépendant / freelance` contracts) gated on an official Indeed publisher/partner API feed if access becomes available.
     - Done 2026-12-14: added `OfferLeftOutSite.INDEED` (`Kind.PERMANENT`, `JobBoardSources`), localized FR/EN copy, and `freelanceSearchUrl` quick-launch buttons on **Job boards** for Indeed, HelloWork, and LinkedIn prefilled with up to 3 profile skills (or job title) and city (`OfferSiteHealthServiceTest`, `OfferSiteControllerTest`, `JobBoardSourcesTest`, `offer-sites-to-visit.component.spec.ts`).
-  - [ ] **Direct client career pages & public ATS radar ("off-market" freelance roles, inspired by `mission-freelances.fr`'s `via Web` direct career-page aggregation)**:
+  - [ ] **Direct client career pages & public ATS radar ("off-market" freelance roles, inspired by `mission-freelances.fr`'s `via Web` direct career-page aggregation)** *(waiting: see Needs Input › Direct client career pages radar)*:
     - Let members watch a small personal list of target companies' public ATS / career pages (e.g. Lever, Greenhouse, Ashby, Welcome Kit, Teamtailor, SmartRecruiters — all exposing clean public JSON or schema.org `JobPosting` endpoints, strictly honouring `robots.txt` and ADR 0009 polite limits).
     - Filter exclusively for `CONTRACTOR` / freelance roles (skipping CDI/CDD) and surface matches in the feed with a **"Direct client (no ESN)"** badge, complementing `PostingReader` and the Chrome extension with zero-intermediary missions.
 - [x] Offer link to tracked opportunity: paste the link of an offer from one of the feed's sites and get a tracked opportunity on the Kanban board, prefilled from the offer's details, with the website as its source.
