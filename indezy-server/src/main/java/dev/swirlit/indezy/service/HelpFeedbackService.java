@@ -24,7 +24,7 @@ public class HelpFeedbackService {
     static final Pattern SLUG = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
     /** Articles counted a day at most: an article name made up does not grow the table without end. */
     static final int ARTICLES_A_DAY = 100;
-    static final int DAYS = 90;
+    static final int ADMIN_WINDOW_DAYS = 90;
     /** Answers counted an hour from one address at most: a reader answers a few articles, a script would skew the totals. */
     static final int ANSWERS_AN_HOUR = 60;
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
@@ -83,7 +83,7 @@ public class HelpFeedbackService {
 
     @Transactional(readOnly = true)
     public List<Totals> totals() {
-        return days.totalsSince(LocalDate.now(clock.withZone(PARIS)).minusDays(DAYS)).stream()
+        return days.totalsSince(LocalDate.now(clock.withZone(PARIS)).minusDays(ADMIN_WINDOW_DAYS)).stream()
             .map(row -> new Totals((String) row[0], ((Number) row[1]).longValue(), ((Number) row[2]).longValue())).toList();
     }
 }

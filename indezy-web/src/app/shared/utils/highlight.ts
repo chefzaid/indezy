@@ -17,12 +17,13 @@ export function highlight(text: string | null | undefined, query: string): TextP
   // Fold letter by letter, keeping where each folded character comes from.
   let folded = '';
   const origin: number[] = [];
-  Array.from(text).reduce((at, char) => {
+  let at = 0;
+  for (const char of Array.from(text)) {
     const part = fold(char);
     folded += part;
     origin.push(...Array<number>(part.length).fill(at));
-    return at + char.length;
-  }, 0);
+    at += char.length;
+  }
   const marked = new Array<boolean>(text.length).fill(false);
   for (const word of new Set(fold(query).split(/\s+/).filter(Boolean))) {
     for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + word.length)) {

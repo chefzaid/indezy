@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
 /**
  * The daily autopilot run (docs/features.md#daily-autopilot): every night, for the accounts that turned it on, the new
  * offers of the last day that fit the profile get their verdict and deal-breakers (as **Should I apply? (AI)** gives
- * them), {@value #OFFERS} at most, from the account's AI allowance and stopping when it is used up; the dashboard lists
+ * them), {@value #MAX_OFFERS} at most, from the account's AI allowance and stopping when it is used up; the dashboard lists
  * them in the morning.
  */
 @Slf4j
@@ -56,11 +56,11 @@ import java.util.stream.Collectors;
 public class AutopilotService {
 
     /** Offers triaged a night at most, per account. */
-    static final int OFFERS = 10;
+    static final int MAX_OFFERS = 10;
     /** Follow-ups drafted a night at most, per account. */
-    static final int DRAFTS = 5;
+    static final int MAX_DRAFTS = 5;
     /** Applications prepared a night at most, per account, for the offers found worth applying to. */
-    static final int PACKS = 3;
+    static final int MAX_PACKS = 3;
     /** How long a draft is kept, and how long before a contact is drafted for again. */
     static final Duration DRAFT_KEPT = Duration.ofDays(7);
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
@@ -147,12 +147,12 @@ public class AutopilotService {
         request.setUnseenOnly(true);
         request.setSort(OfferSearchRequest.Sort.MATCH);
         Instant now = clock.instant();
-        List<OfferDto> found = search.foundBetween(freelanceId, request, now.minus(DAY), now, OFFERS * 3).content();
+        List<OfferDto> found = search.foundBetween(freelanceId, request, now.minus(DAY), now, MAX_OFFERS * 3).content();
         DocumentLanguage language = "fr".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.FR : DocumentLanguage.EN;
         int triaged = 0;
         List<Long> worth = new ArrayList<>();
         for (OfferDto offer : found) {
-            if (triaged >= OFFERS) {
+            if (triaged >= MAX_OFFERS) {
                 break;
             }
             if (verdicts.findByFreelanceIdAndOfferId(freelanceId, offer.id()).isPresent()) {
@@ -172,11 +172,11 @@ public class AutopilotService {
         return triaged;
     }
 
-    /** Prepares the application, by email to the ESN, of the first {@value #PACKS} offers found worth applying to. */
+    /** Prepares the application, by email to the ESN, of the first {@value #MAX_PACKS} offers found worth applying to. */
     private void prepare(User user, Long freelanceId, List<Long> worth, DocumentLanguage language) {
         int prepared = 0;
         for (Long offerId : worth) {
-            if (prepared >= PACKS) {
+            if (prepared >= MAX_PACKS) {
                 return;
             }
             if (packs.existsByFreelanceIdAndOfferId(freelanceId, offerId)) {
@@ -217,7 +217,7 @@ public class AutopilotService {
 
     /**
      * Drafts a follow-up for the account's contacts waiting for an answer about an opportunity, the longest waiting
-     * first, {@value #DRAFTS} at most, none for a contact drafted for this week; how many were.
+     * first, {@value #MAX_DRAFTS} at most, none for a contact drafted for this week; how many were.
      */
     int draft(User user) {
         if (user.getDeletedAt() != null || !Boolean.TRUE.equals(user.getAutopilot())) {
@@ -232,7 +232,7 @@ public class AutopilotService {
         DocumentLanguage language = "fr".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.FR : DocumentLanguage.EN;
         int drafted = 0;
         for (DashboardStatsDto.FollowUpDue due : interactions.followUpsDue(freelanceId, user.getFollowUpDays(), now.toLocalDate())) {
-            if (drafted >= DRAFTS) {
+            if (drafted >= MAX_DRAFTS) {
                 break;
             }
             if (due.getProjectId() == null || drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(freelanceId, due.getContactId(), now.minus(DRAFT_KEPT))) {

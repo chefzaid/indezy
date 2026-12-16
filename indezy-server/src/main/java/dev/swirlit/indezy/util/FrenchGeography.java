@@ -95,7 +95,10 @@ public final class FrenchGeography {
         }
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
             List<T> rows = new ArrayList<>();
-            reader.readLine();
+            String header = reader.readLine();
+            if (header == null) {
+                throw new IllegalStateException("Empty " + resource + ", without even its header");
+            }
             for (String line = reader.readLine(); line != null; line = reader.readLine()) {
                 if (!line.isBlank()) {
                     rows.add(parse.apply(line.split(",", -1)));

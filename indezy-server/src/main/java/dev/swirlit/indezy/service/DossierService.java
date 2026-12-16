@@ -183,7 +183,7 @@ public class DossierService {
     /** The name as a file name word: "alice-martin", "a-m"; "profile" without one. */
     static String fileWord(String name) {
         String word = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT)
-            .replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+            .replaceAll("[^a-z0-9]+", "-").replaceAll("(?:^-+)|(?:-+$)", "");
         return word.isEmpty() ? "profile" : word;
     }
 

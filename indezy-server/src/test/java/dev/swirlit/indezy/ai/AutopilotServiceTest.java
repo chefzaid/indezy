@@ -90,7 +90,7 @@ class AutopilotServiceTest {
         found(14);
         when(verdicts.findByFreelanceIdAndOfferId(9L, 2L)).thenReturn(Optional.of(new OfferVerdict()));
 
-        assertThat(autopilot.run(user)).isEqualTo(AutopilotService.OFFERS);
+        assertThat(autopilot.run(user)).isEqualTo(AutopilotService.MAX_OFFERS);
 
         verify(triage, never()).triage(3L, 9L, 2L, DocumentLanguage.FR);
         verify(triage).triage(3L, 9L, 11L, DocumentLanguage.FR);
@@ -145,7 +145,7 @@ class AutopilotServiceTest {
         autopilot.run(user);
 
         ArgumentCaptor<AutopilotPack> saved = ArgumentCaptor.forClass(AutopilotPack.class);
-        verify(packs, times(AutopilotService.PACKS)).save(saved.capture());
+        verify(packs, times(AutopilotService.MAX_PACKS)).save(saved.capture());
         assertThat(saved.getAllValues()).extracting(AutopilotPack::getOfferId).containsExactly(2L, 6L, 8L);
         assertThat(saved.getAllValues().getFirst().getScreening()).isEqualTo("Disponibilité — Janvier");
         assertThat(saved.getAllValues().getFirst().getRate()).isEqualTo(650);
@@ -215,7 +215,7 @@ class AutopilotServiceTest {
         when(interactions.followUpsDue(eq(9L), anyInt(), any())).thenReturn(LongStream.rangeClosed(1, 8).mapToObj(id -> due(id, 40L + id)).toList());
         when(messages.draft(eq(3L), anyLong(), eq(MessageAiService.Kind.FOLLOW_UP), any(), any()))
             .thenReturn(new MessageAiService.Draft("Point", "Bonjour,"));
-        assertThat(autopilot.draft(user)).isEqualTo(AutopilotService.DRAFTS);
+        assertThat(autopilot.draft(user)).isEqualTo(AutopilotService.MAX_DRAFTS);
 
         when(messages.draft(eq(3L), eq(43L), any(), any(), any())).thenThrow(new InvalidStateException("Your AI allowance for this month is used up"));
         assertThat(autopilot.draft(member(true))).isEqualTo(2);

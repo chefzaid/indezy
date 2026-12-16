@@ -17,7 +17,7 @@ final class ForfaitBudget {
     private static final Pattern MORE_THAN = Pattern.compile("(?:plus de|>|a partir de|from|>=)\\s*(\\d[\\d\\s\\u00A0\\u202F.,]*)",
         Pattern.CASE_INSENSITIVE);
     private static final Pattern BETWEEN = Pattern.compile("(\\d[\\d\\s\\u00A0\\u202F.,]*)\\s*(?:€|eur)?\\s*(?:a|à|-|–|to)\\s*(\\d[\\d\\s\\u00A0\\u202F.,]*)",
-        Pattern.CASE_INSENSITIVE);
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private ForfaitBudget() {
     }

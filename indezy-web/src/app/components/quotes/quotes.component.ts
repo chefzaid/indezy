@@ -121,7 +121,7 @@ export class QuotesComponent implements OnInit {
           depositPercent: project.pricingKind === 'FORFAIT' ? 30 : null,
           lines: [{ description: project.role, quantity: 1, unitPrice, vatRate }]
         };
-        this.router.navigate([], { relativeTo: this.route, queryParams: { newForProject: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { newForProject: null }, queryParamsHandling: 'merge', replaceUrl: true });
         this.write(undefined, draft);
       }
     });

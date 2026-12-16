@@ -21,7 +21,7 @@ import java.util.Map;
 final class PdfPageWriter implements Closeable {
 
     static final float MARGIN = 40;
-    static final float SHADE = 0.92f;
+    static final float SHADE_GRAY = 0.92f;
 
     private final PDDocument document;
     private final PDRectangle pageSize;
@@ -157,7 +157,7 @@ final class PdfPageWriter implements Closeable {
     }
 
     void shade(float x, float y, float boxWidth, float height) throws IOException {
-        content.setNonStrokingColor(SHADE, SHADE, SHADE);
+        content.setNonStrokingColor(SHADE_GRAY, SHADE_GRAY, SHADE_GRAY);
         content.addRect(x, y, boxWidth, height);
         content.fill();
         content.setNonStrokingColor(0f, 0f, 0f);

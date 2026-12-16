@@ -38,7 +38,7 @@ public final class CvTextReader {
         "|october|november|dec(?:ember)?)\\.?";
     private static final String WHEN = "(?:(?:" + MONTH + "\\s+)?(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])/(?:19|20)\\d{2})";
     private static final Pattern RANGE = Pattern.compile("(?iu)(?:de\\s+|from\\s+|depuis\\s+)?(" + WHEN + ")\\s*(?:[-–—]|à|a|to|au)\\s*(" + WHEN +
-        "|aujourd['’]hui|pr[ée]sent|present|now|ce jour|en cours|actuel(?:lement)?)");
+        "|aujourd['’]hui|pr[ée]sent|now|ce jour|en cours|actuel(?:lement)?)");
     private static final Pattern SINCE = Pattern.compile("(?iu)(?:depuis|since)\\s+(" + WHEN + ")");
     private static final Pattern YEARS = Pattern.compile("\\b((?:19|20)\\d{2})\\b");
     private static final Pattern SEPARATORS = Pattern.compile("\\s+(?:[-–—|@·•]|chez|at)\\s+|,\\s+");
@@ -204,7 +204,7 @@ public final class CvTextReader {
         for (int at = 0; at < dated.size(); at++) {
             int index = dated.get(at);
             String rest = BULLET.matcher(RANGE.matcher(SINCE.matcher(lines.get(index)).replaceAll("")).replaceAll("")).replaceFirst("")
-                .replaceAll("^[\\s|:,()–-]+|[\\s|:,()–-]+$", "").strip();
+                .replaceAll("(?:^[\\s|:,()–-]+)|(?:[\\s|:,()–-]+$)", "").strip();
             int header = index;
             if (rest.length() < 2 && index > 0 && (at == 0 || dated.get(at - 1) < index - 1)) {
                 rest = lines.get(index - 1);
@@ -264,7 +264,7 @@ public final class CvTextReader {
             if (years.isEmpty()) {
                 continue;
             }
-            String rest = BULLET.matcher(YEARS.matcher(line).replaceAll("")).replaceFirst("").replaceAll("^[\\s|:,()–-]+|[\\s|:,()–-]+$", "")
+            String rest = BULLET.matcher(YEARS.matcher(line).replaceAll("")).replaceFirst("").replaceAll("(?:^[\\s|:,()–-]+)|(?:[\\s|:,()–-]+$)", "")
                 .replaceAll("\\s*[–-]\\s*[–-]\\s*", " - ").strip();
             if (rest.isEmpty()) {
                 continue;

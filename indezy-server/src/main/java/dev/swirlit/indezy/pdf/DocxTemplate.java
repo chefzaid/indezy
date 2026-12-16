@@ -39,7 +39,7 @@ public final class DocxTemplate {
         "#lines", "line.description", "line.quantity", "line.unitPrice", "line.vatRate", "line.amount", "/lines", "totals.excludingVat",
         "totals.vat", "totals.toPay", "mentions", "notes", "acceptance", "logo", "#vatExempt", "^vatExempt", "/vatExempt");
     /** The cases a part of the template can be shown in, between {@code {{#case}}} (or {@code {{^case}}} for its opposite) and {@code {{/case}}}. */
-    static final List<String> CASES = List.of("vatExempt");
+    static final List<String> KNOWN_CASES = List.of("vatExempt");
     /** The mentions a document must carry, each satisfied by any of its placeholders. */
     static final Map<String, List<String>> REQUIRED = requiredMentions();
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{\\s*([#/^]?[A-Za-z]+(?:\\.[A-Za-z]+)?)\\s*}}");
@@ -220,7 +220,7 @@ public final class DocxTemplate {
      */
     static String cases(String xml, Map<String, Boolean> cases) {
         String result = xml;
-        for (String name : CASES) {
+        for (String name : KNOWN_CASES) {
             boolean holds = Boolean.TRUE.equals(cases.get(name));
             result = section(result, "{{#" + name + "}}", "{{/" + name + "}}", holds);
             result = section(result, "{{^" + name + "}}", "{{/" + name + "}}", !holds);

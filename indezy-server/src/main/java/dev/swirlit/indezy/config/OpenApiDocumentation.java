@@ -36,7 +36,7 @@ import java.util.Objects;
 @Component
 public final class OpenApiDocumentation implements OpenApiCustomizer {
 
-    static final String EXAMPLES = "classpath:openapi/examples/*.json";
+    static final String EXAMPLES_PATTERN = "classpath:openapi/examples/*.json";
     static final String ERROR_SCHEMA = "ErrorResponse";
 
     /** Paths reached without a token: signing in and registering, and the links sent by email. */
@@ -122,7 +122,7 @@ public final class OpenApiDocumentation implements OpenApiCustomizer {
     private static Map<String, Object> readExamples(JsonMapper reader) {
         Map<String, Object> read = new LinkedHashMap<>();
         try {
-            for (Resource resource : new PathMatchingResourcePatternResolver().getResources(EXAMPLES)) {
+            for (Resource resource : new PathMatchingResourcePatternResolver().getResources(EXAMPLES_PATTERN)) {
                 String name = Objects.requireNonNull(resource.getFilename()).replaceFirst("\\.json$", "");
                 try (InputStream input = resource.getInputStream()) {
                     read.put(name, reader.readValue(input, Object.class));

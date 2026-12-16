@@ -141,7 +141,7 @@ export function offerQueryToHttpParams(query: OfferQuery): HttpParams {
 export function sameOfferFilters(a: OfferQuery, b: OfferQuery): boolean {
   const filters = (query: OfferQuery): string => {
     const params = offerQueryToParams({ ...query, page: 0, size: OFFER_PAGE_SIZES[0], sort: 'NEWEST' });
-    return JSON.stringify(params, Object.keys(params).sort());
+    return JSON.stringify(params, Object.keys(params).sort((a, b) => a.localeCompare(b)));
   };
   return filters(a) === filters(b);
 }

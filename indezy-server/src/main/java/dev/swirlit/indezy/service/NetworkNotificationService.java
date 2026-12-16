@@ -53,7 +53,7 @@ public class NetworkNotificationService {
         NetworkNotificationType.FOLLOW_ACCEPTED, NetworkNotificationType.LIKE,
         NetworkNotificationType.COMMENT_LIKE, NetworkNotificationType.REPOST);
     /** The moderators' word, told whatever the settings, by no member. */
-    static final Set<NetworkNotificationType> MODERATION = EnumSet.of(NetworkNotificationType.WARNED,
+    static final Set<NetworkNotificationType> MODERATION_TYPES = EnumSet.of(NetworkNotificationType.WARNED,
         NetworkNotificationType.CONTENT_REMOVED, NetworkNotificationType.SUSPENDED, NetworkNotificationType.REPORT_ACTED,
         NetworkNotificationType.REPORT_DISMISSED);
 
@@ -177,7 +177,7 @@ public class NetworkNotificationService {
                 return meetup == null ? null : new NetworkDtos.NotificationGroup(latest.getType(), null, null, List.of(), group.size(),
                     latest.getCreatedAt(), latest.isRead(), null, null, meetup);
             }
-            if (MODERATION.contains(latest.getType())) {
+            if (MODERATION_TYPES.contains(latest.getType())) {
                 return new NetworkDtos.NotificationGroup(latest.getType(), null, null, List.of(), group.size(), latest.getCreatedAt(),
                     latest.isRead());
             }
@@ -224,10 +224,10 @@ public class NetworkNotificationService {
     @Transactional
     public NetworkDtos.NotificationSettings saveSettings(Long userId, NetworkDtos.NotificationSettings settings) {
         NetworkMember member = network.requireMember(userId);
-        member.setNotificationsOff(settings.off().stream().filter(type -> !MODERATION.contains(type)).distinct().sorted().map(Enum::name).collect(Collectors.joining(",")));
+        member.setNotificationsOff(settings.off().stream().filter(type -> !MODERATION_TYPES.contains(type)).distinct().sorted().map(Enum::name).collect(Collectors.joining(",")));
         if (settings.emailed() != null) {
             // A kind turned off is emailed no more.
-            member.setNotificationsEmailed(settings.emailed().stream().filter(type -> !MODERATION.contains(type) && !settings.off().contains(type))
+            member.setNotificationsEmailed(settings.emailed().stream().filter(type -> !MODERATION_TYPES.contains(type) && !settings.off().contains(type))
                 .distinct().sorted().map(Enum::name).collect(Collectors.joining(",")));
         }
         members.save(member);

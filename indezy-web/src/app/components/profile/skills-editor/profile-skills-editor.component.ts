@@ -99,7 +99,7 @@ export class ProfileSkillsEditorComponent implements OnInit {
     const others = Object.fromEntries(Object.entries(details).filter(([skill]) => !group.skills.includes(skill)));
     const detail: SkillDetail = {};
     if (levels.length) {
-      detail.level = levels.reduce((best, level) => SKILL_LEVELS.indexOf(level) > SKILL_LEVELS.indexOf(best) ? level : best);
+      detail.level = levels.reduce((best, level) => SKILL_LEVELS.indexOf(level) > SKILL_LEVELS.indexOf(best) ? level : best, levels[0]);
     }
     if (years.length) {
       detail.years = Math.max(...years);

@@ -28,7 +28,7 @@ import java.util.Locale;
  */
 abstract class BillingPage {
 
-    static final float TITLE = 20;
+    static final float TITLE_SIZE = 20;
     static final float BODY = 9.5f;
     static final float SMALL = 8;
     static final float LINE = 13;
@@ -229,7 +229,7 @@ abstract class BillingPage {
             writer.image(logo, writer.left(), top - (BAND - BAND_LOGO) / 2, BAND_LOGO * 3, BAND_LOGO);
         }
         writer.white();
-        writer.textRight(writer.right(), top - BAND / 2 - TITLE / 3, heading(), true, TITLE);
+        writer.textRight(writer.right(), top - BAND / 2 - TITLE_SIZE / 3, heading(), true, TITLE_SIZE);
         writer.color(null);
         writer.moveDown(writer.cursor() - (top - BAND - LINE));
         logoDrawn = true;
@@ -285,9 +285,9 @@ abstract class BillingPage {
     void headingBlock(String heading, List<String> lines, String draftMark) throws IOException {
         float right = writer.right();
         if (heading != null) {
-            writer.moveDown(TITLE);
+            writer.moveDown(TITLE_SIZE);
             writer.color(accent());
-            writer.textRight(right, writer.cursor(), heading, true, TITLE);
+            writer.textRight(right, writer.cursor(), heading, true, TITLE_SIZE);
             writer.color(null);
         }
         for (String line : lines) {

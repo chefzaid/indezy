@@ -53,7 +53,7 @@ final class DocxDocument {
         }
     }
 
-    private final StringBuilder body = new StringBuilder();
+    private final StringBuilder bodyXml = new StringBuilder();
     private final String font;
     private final PdfPageWriter.Zones zones;
     private byte[] picture;
@@ -119,7 +119,7 @@ final class DocxDocument {
     }
 
     void paragraph(List<Run> runs, Align align, int spaceAfter) {
-        body.append(paragraphXml(runs, align, spaceAfter));
+        bodyXml.append(paragraphXml(runs, align, spaceAfter));
     }
 
     void paragraph(String text, boolean bold, int size, Align align) {
@@ -128,13 +128,13 @@ final class DocxDocument {
 
     /** A thin line across the page, in the colour given as {@code RRGGBB} or grey. */
     void rule(String color) {
-        body.append("<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"")
+        bodyXml.append("<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"")
             .append(color == null ? "808080" : color).append("\"/></w:pBdr><w:spacing w:after=\"120\"/></w:pPr></w:p>");
     }
 
     /** A page break: what follows starts a new page. */
     void pageBreak() {
-        body.append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
+        bodyXml.append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
     }
 
     /**
@@ -144,45 +144,45 @@ final class DocxDocument {
      */
     void table(int[] widths, List<List<Cell>> rows, boolean header, boolean ruled, boolean boxed, String color) {
         String line = color == null ? "000000" : color;
-        body.append("<w:tbl><w:tblPr><w:tblW w:w=\"").append(sum(widths)).append("\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>");
+        bodyXml.append("<w:tbl><w:tblPr><w:tblW w:w=\"").append(sum(widths)).append("\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>");
         if (boxed) {
-            body.append("<w:tblBorders>");
+            bodyXml.append("<w:tblBorders>");
             for (String side : List.of("top", "left", "bottom", "right")) {
-                body.append("<w:").append(side).append(" w:val=\"single\" w:sz=\"6\" w:space=\"0\" w:color=\"808080\"/>");
+                bodyXml.append("<w:").append(side).append(" w:val=\"single\" w:sz=\"6\" w:space=\"0\" w:color=\"808080\"/>");
             }
-            body.append("</w:tblBorders>");
+            bodyXml.append("</w:tblBorders>");
         }
-        body.append("<w:tblCellMar><w:left w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>");
+        bodyXml.append("<w:tblCellMar><w:left w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>");
         for (int width : widths) {
-            body.append("<w:gridCol w:w=\"").append(width).append("\"/>");
+            bodyXml.append("<w:gridCol w:w=\"").append(width).append("\"/>");
         }
-        body.append("</w:tblGrid>");
+        bodyXml.append("</w:tblGrid>");
         for (int index = 0; index < rows.size(); index++) {
             boolean first = index == 0 && header;
             boolean last = index == rows.size() - 1 && ruled;
-            body.append("<w:tr>");
+            bodyXml.append("<w:tr>");
             List<Cell> cells = rows.get(index);
             for (int column = 0; column < cells.size(); column++) {
-                body.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(widths[column]).append("\" w:type=\"dxa\"/>");
+                bodyXml.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(widths[column]).append("\" w:type=\"dxa\"/>");
                 if (first || last) {
-                    body.append("<w:tcBorders><w:bottom w:val=\"single\" w:sz=\"8\" w:space=\"0\" w:color=\"").append(line).append("\"/></w:tcBorders>");
+                    bodyXml.append("<w:tcBorders><w:bottom w:val=\"single\" w:sz=\"8\" w:space=\"0\" w:color=\"").append(line).append("\"/></w:tcBorders>");
                 }
                 Cell cell = cells.get(column);
                 if (cell.fill() != null) {
-                    body.append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"").append(cell.fill()).append("\"/>");
+                    bodyXml.append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"").append(cell.fill()).append("\"/>");
                 }
-                body.append("</w:tcPr>");
+                bodyXml.append("</w:tcPr>");
                 if (cell.paragraphs().isEmpty()) {
-                    body.append("<w:p/>");
+                    bodyXml.append("<w:p/>");
                 }
                 for (List<Run> paragraph : cell.paragraphs()) {
-                    body.append(paragraphXml(paragraph, cell.align(), 20));
+                    bodyXml.append(paragraphXml(paragraph, cell.align(), 20));
                 }
-                body.append("</w:tc>");
+                bodyXml.append("</w:tc>");
             }
-            body.append("</w:tr>");
+            bodyXml.append("</w:tr>");
         }
-        body.append("</w:tbl>");
+        bodyXml.append("</w:tbl>");
     }
 
     /** The picture, PNG or JPEG, fitted in a box of {@code width} by {@code height} points; nothing when it cannot be read. */
@@ -201,7 +201,7 @@ final class DocxDocument {
         long cy = Math.round(read.getHeight() * scale * EMU_PER_POINT);
         picture = image.clone();
         pictureType = image.length > 3 && (image[0] & 0xFF) == 0x89 && image[1] == 'P' ? "png" : "jpeg";
-        body.append("<w:p><w:pPr><w:spacing w:after=\"120\"/><w:jc w:val=\"").append(jc(align)).append("\"/></w:pPr><w:r><w:drawing>")
+        bodyXml.append("<w:p><w:pPr><w:spacing w:after=\"120\"/><w:jc w:val=\"").append(jc(align)).append("\"/></w:pPr><w:r><w:drawing>")
             .append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy)
             .append("\"/><wp:docPr id=\"1\" name=\"Logo\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>")
             .append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr>")
@@ -292,7 +292,7 @@ final class DocxDocument {
             put(zip, "word/document.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"" + WORD +
                 "\" xmlns:r=\"" + OFFICE + "\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" " +
                 "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
-                "<w:body>" + body + "<w:sectPr>" + (header() ? "<w:headerReference w:type=\"default\" r:id=\"rIdHeader\"/>" +
+                "<w:body>" + bodyXml + "<w:sectPr>" + (header() ? "<w:headerReference w:type=\"default\" r:id=\"rIdHeader\"/>" +
                 "<w:headerReference w:type=\"first\" r:id=\"rIdFirstHeader\"/>" : "") +
                 "<w:footerReference w:type=\"default\" r:id=\"rIdFooter\"/>" +
                 (header() ? "<w:footerReference w:type=\"first\" r:id=\"rIdFooter\"/>" : "") + "<w:pgSz w:w=\"" + PAGE_WIDTH +

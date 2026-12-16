@@ -596,6 +596,6 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 /** Whether the job title, skills, target daily rate or city changed: the offer feed suggests searches from them. */
 function suggestionInputsChanged(before: UserProfile | null | undefined, after: UserProfile): boolean {
   const inputs = (profile: UserProfile | null | undefined): string => JSON.stringify([profile?.position?.trim() || null,
-    [...(profile?.skills ?? [])].sort(), profile?.targetDailyRate ?? null, profile?.city?.trim() || null]);
+    [...(profile?.skills ?? [])].sort((a, b) => a.localeCompare(b)), profile?.targetDailyRate ?? null, profile?.city?.trim() || null]);
   return inputs(before) !== inputs(after);
 }

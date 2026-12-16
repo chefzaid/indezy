@@ -40,7 +40,7 @@ public final class LinkedInProfilePdf {
     private static final Pattern LINK = Pattern.compile("^(\\S+)\\s*\\((\\p{L}+)\\)$");
     private static final Pattern DATES = Pattern.compile("^(.+?)\\s+[-–]\\s+(.+?)(\\s*\\(.*\\))?$");
     private static final Pattern DURATION = Pattern.compile("(?i)^(\\d+\\s+(years?|ans?|months?|mois)\\s*)+$");
-    private static final Pattern PRESENT = Pattern.compile("(?i)^(present|présent|aujourd['’]hui|now|actuel(lement)?)$");
+    private static final Pattern PRESENT = Pattern.compile("(?iu)^(present|présent|aujourd['’]hui|now|actuel(lement)?)$");
     private static final Pattern SCHOOL_YEARS = Pattern.compile("\\(([^()]*\\d{4}[^()]*)\\)\\s*$");
     private static final Pattern YEAR = Pattern.compile("\\b(19|20)\\d{2}\\b");
     private static final Pattern PROFICIENCY = Pattern.compile("\\s*\\(.*\\)$");

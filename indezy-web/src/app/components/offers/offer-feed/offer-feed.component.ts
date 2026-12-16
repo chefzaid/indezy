@@ -163,7 +163,8 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
 
   /** When the most recently refreshed site was last read, in words. */
   get lastUpdate(): string | null {
-    const times = this.sites.map(site => site.lastSuccessAt).filter((time): time is string => !!time).sort();
+    const times = this.sites.map(site => site.lastSuccessAt).filter((time): time is string => !!time)
+      .sort((a, b) => Date.parse(a) - Date.parse(b));
     return times.length ? relativeTime(times[times.length - 1], this.locale) : null;
   }
 
