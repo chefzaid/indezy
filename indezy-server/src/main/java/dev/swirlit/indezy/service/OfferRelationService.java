@@ -57,7 +57,7 @@ public class OfferRelationService {
         }
         // The folding keeps dots (".NET"): a sentence's last one is dropped so that "Airbus." names Airbus.
         String text = (" " + Objects.toString(TextFolding.words(Objects.toString(offer.getTitle(), "") + " " +
-            Objects.toString(offer.getDescription(), "")), "") + " ").replaceAll("\\.+ ", " ");
+            Objects.toString(offer.getDescription(), "")), "") + " ").replaceAll("(?<!\\.)\\.++ ", " ");
         String publisher = offer.getCompanyKey() != null ? offer.getCompanyKey() : JobOffer.companyKeyOf(offer.getCompany());
         return endClients.stream().filter(name -> {
             String key = JobOffer.companyKeyOf(name);

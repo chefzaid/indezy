@@ -106,7 +106,7 @@ public final class JobPostings {
             return Json.each(node, Json::text);
         }
         String text = Json.text(node);
-        return text == null ? List.of() : List.of(text.split("\\s*,\\s*"));
+        return text == null ? List.of() : List.of(text.split("\\s*+,\\s*+"));
     }
 
     private static JsonNode first(JsonNode node) {

@@ -476,7 +476,7 @@ public class ActivityReportService {
             .replaceAll("\\p{M}", "")
             .toLowerCase(Locale.ROOT)
             .replaceAll("[^a-z0-9]+", "-")
-            .replaceAll("(?:^-+)|(?:-+$)", "");
+            .replaceAll("(?:^-)|(?:-$)", "");
         if (role.length() > MAX_FILE_NAME_ROLE) {
             int lastWord = role.lastIndexOf('-', MAX_FILE_NAME_ROLE);
             role = role.substring(0, lastWord > 0 ? lastWord : MAX_FILE_NAME_ROLE);

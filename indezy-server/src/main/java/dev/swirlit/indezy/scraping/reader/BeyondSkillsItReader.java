@@ -94,7 +94,7 @@ public class BeyondSkillsItReader extends DetailPagesReader {
             .title(title.text().replaceFirst("^[^\\p{L}\\p{N}]+", ""))
             .city(place == null ? null : place.split("/")[0].strip())
             .remoteText(facts.get("type"))
-            .rateText(rate == null || !rate.matches(".*\\d.*") ? null : rate)
+            .rateText(rate == null || rate.chars().noneMatch(c -> c >= '0' && c <= '9') ? null : rate)
             .skills(page.select(".skills-collection-list .fiche-metier_skills-item").eachText())
             .description(description == null ? null : HtmlText.toText(description.html()))
             .publishedAt(changed)

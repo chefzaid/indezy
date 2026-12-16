@@ -72,9 +72,9 @@ public class InboxWatcherService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TOKEN_BYTES = 20;
     private static final Set<ProjectStatus> OPEN = EnumSet.of(ProjectStatus.CONTACT, ProjectStatus.INTERVIEW, ProjectStatus.OFFER);
-    private static final Pattern EMAIL = Pattern.compile("([\\w.+'-]++@[\\w-]++(?:\\.[\\w-]++)++)");
+    private static final Pattern EMAIL = Pattern.compile("(?<![\\w.+'-])([\\w.+'-]++@[\\w-]++(?:\\.[\\w-]++)++)");
     /** The original sender of an email forwarded by hand: the first "From:" or "De :" line of the forwarded message. */
-    private static final Pattern FORWARDED_FROM = Pattern.compile("(?im)^[>\\s*]*(?:from|de)\\s*:\\s*(.+)$");
+    private static final Pattern FORWARDED_FROM = Pattern.compile("(?im)^[>\\s*]*+(?:from|de)\\s*+:\\s*+(.+)$");
     private static final Set<String> CONFIRMATIONS = Set.of("forwarding-noreply@google.com");
     /** Public mailbox providers: a sender's domain there says nothing of their company. */
     private static final Set<String> WEBMAIL = Set.of("gmail.com", "googlemail.com", "icloud.com", "me.com", "orange.fr", "wanadoo.fr",

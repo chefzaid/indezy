@@ -30,7 +30,7 @@ public class AnswerFollowThroughService {
 
     /** A "not now" giving no date is written back to this many months later. */
     static final int WRITE_BACK_MONTHS = 3;
-    private static final Pattern REPLY_PREFIX = Pattern.compile("^(?i)((re|tr|fwd?|aw|wg)\\s*:\\s*)+");
+    private static final Pattern REPLY_PREFIX = Pattern.compile("^(?i)(?:(?:re|tr|fwd?|aw|wg)\\s*+:\\s*+)++");
     private static final int ROLE_MAX = 120;
 
     private final ReplySortingAiService sorting;

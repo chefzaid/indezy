@@ -26,7 +26,7 @@ public final class TestimonialDtos {
      * the link goes to. A name alone ({@code recipientName}) still asks for a link to give by hand, as before.
      */
     public record Request(Long contactId, @Size(max = 120) String recipientName, @Size(max = 60) String recipientFirstName,
-                          @Size(max = 60) String recipientLastName, @Email @Pattern(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") @Size(max = 254) String recipientEmail) {
+                          @Size(max = 60) String recipientLastName, @Email @Pattern(regexp = "^[^@\\s]++@[^@\\s][^@\\s.]*+\\.[^@\\s]++$") @Size(max = 254) String recipientEmail) {
 
         public Request(Long contactId, String recipientName) {
             this(contactId, recipientName, null, null, null);

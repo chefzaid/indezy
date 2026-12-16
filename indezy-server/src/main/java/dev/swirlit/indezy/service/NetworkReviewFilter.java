@@ -17,7 +17,7 @@ final class NetworkReviewFilter {
 
     static final int SHOUTING_LETTERS = 30;
     private static final Pattern LINK = Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+|\\b[\\w-]+\\.(?:com|fr|io|net|org)\\b");
-    private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+\\.[\\w.-]+");
+    private static final Pattern EMAIL = Pattern.compile("(?<![\\w.+-])[\\w.+-]++@[\\w-]++\\.[\\w.-]++");
     /** A French number (06 12 34 56 78, +33 6 12 34 56 78) or any run of nine digits or more. */
     private static final Pattern PHONE = Pattern.compile("(?:\\+\\d{1,3}[\\s.-]?)?(?:\\(?0\\)?[\\s.-]?)?[1-9](?:[\\s.-]?\\d{2}){4}|\\d{9,}");
     /** Insults and slurs, folded (no accents, lower case), matched as whole words. */

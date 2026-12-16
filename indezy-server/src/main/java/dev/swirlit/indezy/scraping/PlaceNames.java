@@ -35,7 +35,7 @@ public final class PlaceNames {
 
     private static final Pattern PARENTHESES = Pattern.compile("\\(([^()]*)\\)");
     /** What separates the places of a list: "Lille, Dijon ou Toulouse", "Malakoff/Corbeil", "La Défense et remote". */
-    private static final Pattern LIST = Pattern.compile("\\s*[,;/|+]\\s*|\\s+(?:ou|et|or|and|&)\\s+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LIST = Pattern.compile("\\s*+[,;/|+]\\s*+|\\s++(?:ou|et|or|and|&)\\s++", Pattern.CASE_INSENSITIVE);
     private static final Pattern CEDEX = Pattern.compile("\\s+cedex\\b.*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern ARRONDISSEMENT = Pattern.compile("^(paris|lyon|marseille)\\s+\\d{1,2}\\D*$",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);

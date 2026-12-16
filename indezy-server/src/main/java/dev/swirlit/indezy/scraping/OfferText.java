@@ -33,13 +33,13 @@ public final class OfferText {
 
     /** "01/11/2026", "2026-11-01", "12:30": dates and times are never rates. */
     private static final Pattern DATES = Pattern.compile("\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}|\\d{1,2}[:h]\\d{2}\\b");
-    private static final Pattern NUMBER = Pattern.compile("(\\d[\\d \\u00A0\\u202F.]*\\d|\\d)(\\s*k)?", Pattern.CASE_INSENSITIVE);
-    private static final Pattern CURRENCY_AFTER = Pattern.compile("^\\s*(€|eur|euros?\\b|e\\b|/\\s*j|/\\s*jour|par jour|ht\\b|h\\.t)");
-    private static final Pattern CURRENCY_BEFORE = Pattern.compile("(€|tjm|taux journalier|daily rate)\\s*:?\\s*$");
+    private static final Pattern NUMBER = Pattern.compile("(\\d(?:[ \\u00A0\\u202F.]*+\\d)*+)(\\s*+k)?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CURRENCY_AFTER = Pattern.compile("^\\s*+(€|eur|euros?\\b|e\\b|/\\s*j|/\\s*jour|par jour|ht\\b|h\\.t)");
+    private static final Pattern CURRENCY_BEFORE = Pattern.compile("(€|tjm|taux journalier|daily rate)\\s*+:?\\s*+$");
     /** What joins the two ends of a range: "450-550", "500 à 650", "500 et 650", "500 to 650". */
-    private static final Pattern RANGE = Pattern.compile("\\s*(-|–|a|et|to|/)\\s*");
-    private static final Pattern MAX_ONLY = Pattern.compile("\\b(max|maximum|jusqu\\W*a|up to|plafond)\\b\\s*:?\\s*\\d");
-    private static final Pattern MIN_ONLY = Pattern.compile("\\b(min|minimum|a partir de|from|des)\\b\\s*:?\\s*\\d");
+    private static final Pattern RANGE = Pattern.compile("\\s*+(-|–|a|et|to|/)\\s*+");
+    private static final Pattern MAX_ONLY = Pattern.compile("\\b(max|maximum|jusqu\\W*+a|up to|plafond)\\b\\s*+:?\\s*+\\d");
+    private static final Pattern MIN_ONLY = Pattern.compile("\\b(min|minimum|a partir de|from|des)\\b\\s*+:?\\s*+\\d");
     private static final Pattern REMOTE_DAYS = Pattern.compile("(\\d)\\s*(?:j|jours?|days?)\\b[^.]{0,30}?(?:teletravail|remote|distance)" +
         "|(?:teletravail|remote)[^.]{0,20}?(\\d)\\s*(?:j|jours?|days?)\\b");
     private static final String DURATION_UNIT = "(?<unit>mois|months?|ans?|annees?|years?|semaines?|weeks?)";

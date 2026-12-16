@@ -11,6 +11,6 @@ public record StepChecklistItemDto(
 
     public StepChecklistItemDto {
         // One line: a pipeline template keeps a step's items one per line.
-        label = label == null ? null : label.strip().replaceAll("\\s*\\R\\s*", " ");
+        label = label == null ? null : label.strip().replaceAll("\\h*+\\R\\s*+", " ");
     }
 }

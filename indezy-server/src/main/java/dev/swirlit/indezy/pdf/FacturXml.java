@@ -33,7 +33,7 @@ final class FacturXml {
     static final String FRANCHISE_CODE = "VATEX-FR-FRANCHISE";
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
-    private static final Pattern POSTCODE_CITY = Pattern.compile("^(\\d{5})\\s+(.+)$");
+    private static final Pattern POSTCODE_CITY = Pattern.compile("^(\\d{5})\\s++(.+)$");
 
     private final StringBuilder xml = new StringBuilder();
 

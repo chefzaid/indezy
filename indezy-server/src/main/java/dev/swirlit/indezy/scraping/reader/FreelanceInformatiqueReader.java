@@ -31,7 +31,7 @@ public class FreelanceInformatiqueReader extends HtmlListReader {
     static final String LIST_URL = SITE_URL + "/offres-freelance?page=";
     private static final Pattern REFERENCE = Pattern.compile("-((\\d{2})(\\d{2})(\\d{2})[A-Z]\\d{3})$");
     /** "93 - Saint Denis". */
-    private static final Pattern PLACE = Pattern.compile("^(\\d{2,3}|2[AB])\\s*-\\s*(.+)$");
+    private static final Pattern PLACE = Pattern.compile("^(\\d{2,3}|2[AB])\\s*+-\\s*+(.+)$");
 
     @Override
     public OfferSite site() {

@@ -82,7 +82,7 @@ public class MindquestReader extends DetailPagesReader {
                 completed.startDate(FrenchDates.parse(TextFolding.fold(start.text()).replace(STARTS, ""), reference));
                 Element line = start.parent();
                 Element rate = line == null ? null : line.nextElementSibling();
-                if (rate != null && rate.text().matches(".*\\d.*") && offer.getRateMin() == null && offer.getRateMax() == null) {
+                if (rate != null && rate.text().chars().anyMatch(c -> c >= '0' && c <= '9') && offer.getRateMin() == null && offer.getRateMax() == null) {
                     completed.rateText(rate.text());
                 }
             }

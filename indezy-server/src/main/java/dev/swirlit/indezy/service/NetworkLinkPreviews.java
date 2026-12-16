@@ -7,6 +7,7 @@ import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.repository.NetworkMessageRepository;
 import dev.swirlit.indezy.repository.NetworkPostRepository;
 import dev.swirlit.indezy.scraping.LinkPreviewReader;
+import dev.swirlit.indezy.util.TextEdges;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.task.TaskExecutor;
@@ -43,7 +44,11 @@ public class NetworkLinkPreviews {
     /** The first link of a text; none without one. */
     static Optional<String> firstLink(String text) {
         Matcher found = LINK.matcher(text == null ? "" : text);
-        return found.find() ? Optional.of(found.group().replaceAll("[.,;:!?]+$", "")) : Optional.empty();
+        if (!found.find()) {
+            return Optional.empty();
+        }
+        // A sentence's punctuation after the link is not part of it.
+        return Optional.of(TextEdges.stripEnd(found.group(), ".,;:!?"));
     }
 
     /** The card shown for a kept preview; none before its page was read. */

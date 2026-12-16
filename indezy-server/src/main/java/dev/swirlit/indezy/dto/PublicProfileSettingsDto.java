@@ -15,7 +15,7 @@ public record PublicProfileSettingsDto(
     @Size(min = 3, max = User.PUBLIC_PROFILE_SLUG_MAX)
     @Pattern(regexp = SLUG_PATTERN, message = "Use lower-case letters, digits and dashes") String slug) {
 
-    public static final String SLUG_PATTERN = "[a-z0-9]+(-[a-z0-9]+)*";
+    public static final String SLUG_PATTERN = "[a-z0-9]++(?:-[a-z0-9]++)*+";
 
     // Checked as it is kept: trimmed, in lower case, and none when blank.
     public PublicProfileSettingsDto {

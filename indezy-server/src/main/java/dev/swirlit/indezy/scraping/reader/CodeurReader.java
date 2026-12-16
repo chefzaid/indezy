@@ -40,7 +40,7 @@ public class CodeurReader implements OfferReader {
         "https://www.codeur.com/projects/c/ia.rss"
     );
     private static final Pattern PROJECT_ID = Pattern.compile("/projects/(\\d+)");
-    private static final Pattern BUDGET_LINE = Pattern.compile("(?i)budget\\s*[:\\-]?\\s*([^\\n]+)");
+    private static final Pattern BUDGET_LINE = Pattern.compile("(?i)budget\\s*+[:\\-]?\\s*+([^\\n]+)");
 
     @Override
     public OfferSite site() {

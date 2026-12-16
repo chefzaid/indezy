@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.ai.ProfileImportAiService;
 import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.util.TextEdges;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -35,7 +36,7 @@ public final class LinkedInProfilePdf {
     /** The left column ends before this share of the page's width. */
     private static final float SIDEBAR = 0.33f;
     private static final Pattern PAGE = Pattern.compile("(?i)^page \\d+ (of|sur) \\d+$");
-    private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
+    private static final Pattern EMAIL = Pattern.compile("(?<![\\w.+-])[\\w.+-]++@[\\w-]++(?:\\.[\\w-]++)++");
     private static final Pattern PHONE = Pattern.compile("^\\+?\\d[\\d .()-]{7,}\\d");
     private static final Pattern LINK = Pattern.compile("^(\\S+)\\s*\\((\\p{L}+)\\)$");
     private static final Pattern DATES = Pattern.compile("^(.+?)\\s+[-–]\\s+(.+?)(\\s*\\(.*\\))?$");
@@ -230,7 +231,7 @@ public final class LinkedInProfilePdf {
                     }
                     text = detail.substring(0, period.start());
                 }
-                degree = text.replaceAll("[\\s·]+$", "").strip();
+                degree = TextEdges.stripEnd(text, TextEdges.WHITESPACE + "·").strip();
             }
             schools.add(new ProfileImportAiService.School(lines.get(index).text(), degree == null || degree.isEmpty() ? null : degree,
                 years.size() > 1 ? years.getFirst() : 0, years.isEmpty() ? 0 : years.getLast()));

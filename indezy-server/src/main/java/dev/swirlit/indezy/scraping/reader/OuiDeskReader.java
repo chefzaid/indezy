@@ -74,7 +74,7 @@ public class OuiDeskReader extends DetailPagesReader {
         if (body != null) {
             body.select("h5:containsOwn(Rémunération)").forEach(label -> {
                 Element amount = label.nextElementSibling();
-                if (amount != null && amount.text().matches(".*\\d.*")) {
+                if (amount != null && amount.text().chars().anyMatch(c -> c >= '0' && c <= '9')) {
                     offer.rateText(amount.text());
                 }
                 Element row = label.parent();

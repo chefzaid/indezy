@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.ai.ProfileImportAiService;
 import dev.swirlit.indezy.util.SkillNames;
+import dev.swirlit.indezy.util.TextEdges;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -29,8 +30,8 @@ public final class CvTextReader {
     private static final int NAME_WORDS = 4;
     private static final int LINE_MAX = 120;
     private static final Pattern PHONE = Pattern.compile("(?<![\\d+])(?:\\+33\\s?|0)[1-9](?:[\\s.-]?\\d{2}){4}(?!\\d)");
-    private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
-    private static final Pattern URL = Pattern.compile("(?:https?://)?(?:www\\.)?[\\w-]+(?:\\.[\\w-]+)+(?:/[\\w./%-]*)?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern EMAIL = Pattern.compile("(?<![\\w.+-])[\\w.+-]++@[\\w-]++(?:\\.[\\w-]++)++");
+    private static final Pattern URL = Pattern.compile("(?:https?://)?(?:www\\.)?[\\w-]++(?:\\.[\\w-]++)++(?:/[\\w./%-]*+)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern POSTAL_CITY = Pattern.compile("\\b\\d{5}\\s+(\\p{Lu}[\\p{L}' -]{1,40})");
     private static final Pattern CITY_COUNTRY = Pattern.compile("^(\\p{Lu}[\\p{L}' -]{1,40}),\\s*France\\b");
     private static final String MONTH = "(?:janv(?:ier)?|f[ée]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept?(?:embre)?|oct(?:obre)?" +
@@ -41,9 +42,10 @@ public final class CvTextReader {
         "|aujourd['’]hui|pr[ée]sent|now|ce jour|en cours|actuel(?:lement)?)");
     private static final Pattern SINCE = Pattern.compile("(?iu)(?:depuis|since)\\s+(" + WHEN + ")");
     private static final Pattern YEARS = Pattern.compile("\\b((?:19|20)\\d{2})\\b");
-    private static final Pattern SEPARATORS = Pattern.compile("\\s+(?:[-–—|@·•]|chez|at)\\s+|,\\s+");
+    private static final Pattern SEPARATORS = Pattern.compile("\\s++(?:[-–—|@·•]|chez|at)\\s++|,\\s++");
     private static final Pattern BULLET = Pattern.compile("^[•▪●◦*·>-]\\s*");
-    private static final Pattern LIST = Pattern.compile("\\s*[,;•|/]\\s*|\\s+-\\s+");
+    private static final Pattern DEGREE = Pattern.compile("(?iu)master|licence|bachelor|dipl[oô]me|bts|dut|mba|ing[ée]nieur|doctorat|phd|bac");
+    private static final Pattern LIST = Pattern.compile("\\s*+[,;•|/]\\s*+|\\s++-\\s++");
 
     private enum Section { SUMMARY, SKILLS, EXPERIENCE, EDUCATION, LANGUAGES, CERTIFICATIONS, OTHER }
 
@@ -101,14 +103,14 @@ public final class CvTextReader {
             .map(skill -> new ProfileImportAiService.Skill(skill, LinkedInProfileImport.years(skill, positions, now))).toList();
         List<String> languages = sections.getOrDefault(Section.LANGUAGES, List.of()).stream()
             .flatMap(line -> LIST.splitAsStream(BULLET.matcher(line).replaceFirst("")))
-            .map(entry -> entry.replaceAll("\\s*[:(–-].*$", "").strip()).filter(entry -> entry.matches("\\p{L}{3,15}"))
+            .map(entry -> TextEdges.upToAny(entry, ":(–-").strip()).filter(entry -> entry.matches("\\p{L}{3,15}"))
             .map(LinkedInProfileImport::language).distinct().toList();
         List<ProfileImportAiService.Certification> certifications = sections.getOrDefault(Section.CERTIFICATIONS, List.of()).stream()
             .map(line -> BULLET.matcher(line).replaceFirst("").strip()).filter(line -> !line.isEmpty() && line.length() <= LINE_MAX)
             .map(line -> {
                 Matcher year = YEARS.matcher(line);
                 String obtained = year.find() ? year.group(1) + "-01" : null;
-                String certification = YEARS.matcher(line).replaceAll("").replaceAll("[\\s(),–-]+$", "").replaceAll("^[\\s(),–-]+", "").strip();
+                String certification = TextEdges.strip(YEARS.matcher(line).replaceAll(""), TextEdges.WHITESPACE + "(),–-").strip();
                 return new ProfileImportAiService.Certification(certification, null, obtained, null);
             }).filter(certification -> !certification.name().isEmpty()).toList();
         Optional<LinkedInProfileImport.Position> latest = positions.stream().findFirst();
@@ -121,7 +123,7 @@ public final class CvTextReader {
 
     /** The section a line heads, when it is one of the usual headings alone on its line. */
     static Section heading(String line) {
-        String text = line.replaceAll("[:\\s]+$", "").strip().toLowerCase(Locale.ROOT);
+        String text = TextEdges.stripEnd(line, TextEdges.WHITESPACE + ":").strip().toLowerCase(Locale.ROOT);
         return text.length() > 40 ? null : HEADINGS.get(text);
     }
 
@@ -136,7 +138,7 @@ public final class CvTextReader {
     static String city(String line) {
         Matcher postal = POSTAL_CITY.matcher(line);
         if (postal.find()) {
-            return postal.group(1).replaceAll("[\\s-]+(Cedex|CEDEX).*$", "").strip();
+            return postal.group(1).replaceAll("[\\s-]++(?:Cedex|CEDEX).*$", "").strip();
         }
         Matcher country = CITY_COUNTRY.matcher(line);
         return country.find() ? country.group(1).strip() : null;
@@ -148,7 +150,7 @@ public final class CvTextReader {
         Set<String> links = new LinkedHashSet<>();
         Matcher url = URL.matcher(withoutEmails);
         while (url.find()) {
-            String found = url.group().replaceAll("[.,;)]+$", "");
+            String found = TextEdges.stripEnd(url.group(), ".,;)");
             boolean webLike = found.startsWith("http") || found.startsWith("www.") || found.contains("linkedin.com/") || found.contains("github.com/");
             if (webLike) {
                 links.add(found.startsWith("http") ? found : "https://" + found);
@@ -164,7 +166,7 @@ public final class CvTextReader {
         for (String line : section) {
             String entries = line.contains(":") ? line.substring(line.indexOf(':') + 1) : line;
             for (String entry : LIST.split(BULLET.matcher(entries).replaceFirst(""))) {
-                String skill = entry.replaceAll("\\s*\\(.*\\)$", "").strip();
+                String skill = (entry.endsWith(")") && entry.contains("(") ? entry.substring(0, entry.indexOf('(')) : entry).strip();
                 if (skill.length() >= 1 && skill.length() <= 40 && skill.split("\\s+").length <= 4 && keys.add(SkillNames.key(SkillNames.canonical(skill)))) {
                     skills.add(SkillNames.canonical(skill));
                 }
@@ -203,8 +205,8 @@ public final class CvTextReader {
         int[] tops = new int[dated.size()];
         for (int at = 0; at < dated.size(); at++) {
             int index = dated.get(at);
-            String rest = BULLET.matcher(RANGE.matcher(SINCE.matcher(lines.get(index)).replaceAll("")).replaceAll("")).replaceFirst("")
-                .replaceAll("(?:^[\\s|:,()–-]+)|(?:[\\s|:,()–-]+$)", "").strip();
+            String rest = TextEdges.strip(BULLET.matcher(RANGE.matcher(SINCE.matcher(lines.get(index)).replaceAll("")).replaceAll("")).replaceFirst(""),
+                TextEdges.WHITESPACE + "|:,()–-").strip();
             int header = index;
             if (rest.length() < 2 && index > 0 && (at == 0 || dated.get(at - 1) < index - 1)) {
                 rest = lines.get(index - 1);
@@ -264,13 +266,13 @@ public final class CvTextReader {
             if (years.isEmpty()) {
                 continue;
             }
-            String rest = BULLET.matcher(YEARS.matcher(line).replaceAll("")).replaceFirst("").replaceAll("(?:^[\\s|:,()–-]+)|(?:[\\s|:,()–-]+$)", "")
-                .replaceAll("\\s*[–-]\\s*[–-]\\s*", " - ").strip();
+            String rest = TextEdges.strip(BULLET.matcher(YEARS.matcher(line).replaceAll("")).replaceFirst(""), TextEdges.WHITESPACE + "|:,()–-")
+                .replaceAll("\\s*+[–-]\\s*+[–-]\\s*+", " - ").strip();
             if (rest.isEmpty()) {
                 continue;
             }
             String[] parts = SEPARATORS.split(rest, 2);
-            boolean degreeFirst = parts.length > 1 && parts[0].matches("(?iu).*(master|licence|bachelor|dipl[oô]me|bts|dut|mba|ing[ée]nieur|doctorat|phd|bac).*");
+            boolean degreeFirst = parts.length > 1 && DEGREE.matcher(parts[0]).find();
             String school = parts.length > 1 && degreeFirst ? parts[1] : parts[0];
             String degree = parts.length > 1 ? (degreeFirst ? parts[0] : parts[1]) : null;
             schools.add(new ProfileImportAiService.School(school.strip(), degree == null ? null : degree.strip(),

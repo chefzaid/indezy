@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
 public class EnumCheckConstraints implements ApplicationRunner {
 
     /** A quoted value of a constraint's definition, {@code ''} standing for a quote. */
-    private static final Pattern QUOTED = Pattern.compile("'((?:[^']|'')*)'");
+    private static final Pattern QUOTED = Pattern.compile("'((?:[^']++|'')*+)'");
 
     /** A single-column check constraint of the schema. */
     record Constraint(String table, String column, String name, String definition) {

@@ -246,7 +246,7 @@ public final class DocxTemplate {
 
     /** What a dropped part leaves: its tags without their words, so the paragraphs around it stay whole. */
     private static String keepStructure(String inner) {
-        return inner.replaceAll("(<w:t(?: [^>]*)?>)[^<]*(</w:t>)", "$1$2").replaceAll("^[^<]*", "").replaceAll("[^>]*$", "")
+        return inner.replaceAll("(<w:t(?: [^>]*)?>)[^<]*(</w:t>)", "$1$2").replaceAll("^[^<]*", "").replaceAll("(?<![^>])[^>]*+$", "")
             .replaceAll("<w:drawing>.*?</w:drawing>", "");
     }
 

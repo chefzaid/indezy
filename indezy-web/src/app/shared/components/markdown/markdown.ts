@@ -24,7 +24,7 @@ export function renderMarkdown(source: string): { html: string; headings: Markdo
     renderer: {
       heading({ tokens, depth }: Tokens.Heading): string {
         const text = this.parser.parseInline(tokens);
-        const plain = decodeEntities(text.replace(/<[^>]+>/g, ''));
+        const plain = decodeEntities(text.replace(/<[^<>]+>/g, ''));
         if (depth !== 2) {
           return `<h${depth}>${text}</h${depth}>`;
         }
@@ -42,6 +42,6 @@ export function renderMarkdown(source: string): { html: string; headings: Markdo
 
 /** The text of an article without its Markdown, for searching it. */
 export function plainText(source: string): string {
-  return source.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#>*_`|-]+/g, ' ')
+  return source.replace(/!\[[^[\]]*\]\([^()]*\)/g, ' ').replace(/\[([^[\]]*)\]\([^()]*\)/g, '$1').replace(/[#>*_`|-]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
