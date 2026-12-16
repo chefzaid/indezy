@@ -29,6 +29,8 @@ public enum OfferLeftOutSite {
     INDEED("Indeed", "https://fr.indeed.com", Kind.PERMANENT, null),
     HELLOWORK("HelloWork", "https://www.hellowork.com", Kind.PERMANENT, null),
     WELCOME_TO_THE_JUNGLE("Welcome to the Jungle", "https://www.welcometothejungle.com", Kind.PERMANENT, null),
+    // Checked on 2026-12-16: 9 freelance listings among 1,040, most of them standing ads first posted years ago.
+    WELOVEDEVS("WeLoveDevs", "https://welovedevs.com", Kind.PERMANENT, null),
     URBAN_LINKER("Urban Linker", "https://urbanlinker.com", Kind.PERMANENT, null),
     BLUECODERS("Bluecoders", "https://www.bluecoders.com", Kind.PERMANENT, null),
     UNLCK("UNLCK", "https://unlck.fr", Kind.PERMANENT, null),
@@ -96,6 +98,9 @@ public enum OfferLeftOutSite {
             case INDEED -> searchUrl("https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B", "q", keywords, "l", city);
             case HELLOWORK -> searchUrl("https://www.hellowork.com/fr-fr/emploi/recherche.html?c=Independant", "k", keywords, "l", city);
             case LINKEDIN -> searchUrl("https://www.linkedin.com/jobs/search/?f_JT=C", "keywords", keywords, "location", city);
+            // Its search places a city through coordinates only, so the link narrows on the keywords.
+            case WELOVEDEVS -> searchUrl("https://welovedevs.com/fr/app/jobs?refinementList%5BcontractTypes%5D%5B0%5D=freelance",
+                "query", keywords, null, null);
             default -> null;
         };
     }

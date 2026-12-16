@@ -143,7 +143,7 @@ La page **Sites d'offres** liste les sites que le fil écarte, et pourquoi :
 
 - **Sites à consulter vous-même** (leurs missions demandent un compte ou une adhésion, ou ils écartent les robots) : HiTechPros, Opteamis, LookingForTechs, Capgemini TalentNet, LinkedIn, Mon Consultant Indépendant.
 - Écartés parce qu'ils vous proposent des missions depuis votre propre profil chez eux : Malt, Freelance.com, WheelOfWork, Comet, Amazing.dev, Crème de la Crème.
-- Écartés parce qu'ils publient seulement des CDI : HelloWork, Welcome to the Jungle, Urban Linker, Bluecoders, UNLCK, Konekt.
+- Écartés parce qu'ils publient surtout des CDI : Indeed, HelloWork, Welcome to the Jungle, WeLoveDevs, Urban Linker, Bluecoders, UNLCK, Konekt.
 
 ## L'extension de navigateur
 

@@ -107,12 +107,17 @@ class OfferSiteHealthServiceTest {
         assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.HELLOWORK).singleElement()
             .satisfies(hellowork -> assertThat(hellowork.freelanceSearchUrl())
                 .isEqualTo("https://www.hellowork.com/fr-fr/emploi/recherche.html?c=Independant&k=Java+Spring+Boot+Angular&l=Paris"));
+        // WeLoveDevs places a city by coordinates only: its link narrows on the keywords alone.
+        assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.WELOVEDEVS).singleElement()
+            .satisfies(welovedevs -> assertThat(welovedevs.freelanceSearchUrl()).isEqualTo(
+                "https://welovedevs.com/fr/app/jobs?refinementList%5BcontractTypes%5D%5B0%5D=freelance&query=Java+Spring+Boot+Angular"));
         assertThat(health.leftOut()).filteredOn(site -> site.kind() == OfferLeftOutSite.Kind.FIXED_PRICE).extracting(LeftOut::site)
             .containsExactly(OfferLeftOutSite.UPWORK, OfferLeftOutSite.PEOPLEPERHOUR, OfferLeftOutSite.COMEUP,
                 OfferLeftOutSite.WORKS_404, OfferLeftOutSite.FIVERR);
         assertThat(health.leftOut()).filteredOn(site -> site.kind() == OfferLeftOutSite.Kind.PERMANENT).extracting(LeftOut::site)
             .containsExactly(OfferLeftOutSite.INDEED, OfferLeftOutSite.HELLOWORK, OfferLeftOutSite.WELCOME_TO_THE_JUNGLE,
-                OfferLeftOutSite.URBAN_LINKER, OfferLeftOutSite.BLUECODERS, OfferLeftOutSite.UNLCK, OfferLeftOutSite.KONEKT);
+                OfferLeftOutSite.WELOVEDEVS, OfferLeftOutSite.URBAN_LINKER, OfferLeftOutSite.BLUECODERS, OfferLeftOutSite.UNLCK,
+                OfferLeftOutSite.KONEKT);
     }
 
     @Test
