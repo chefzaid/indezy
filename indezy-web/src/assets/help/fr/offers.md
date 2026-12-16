@@ -139,10 +139,22 @@ Le fil lit ces sites, leurs missions freelance seulement :
 | OuiDesk | ouidesk.com |
 | Kicklox | app.kicklox.com |
 
+Ceux-ci publient des projets au forfait, avec un budget total plutôt qu'un TJM, affichés sous **Type de tarification** → **Forfait** :
+
+| Site | Adresse |
+| --- | --- |
+| Codeur.com | www.codeur.com |
+| ProgOnline | www.progonline.com |
+| Graphiste.com | graphiste.com |
+| Freelancer.com | www.freelancer.com |
+| Freelancermap | www.freelancermap.com |
+| BOAMP (Marchés publics IT) | www.boamp.fr |
+
 La page **Sites d'offres** liste les sites que le fil écarte, et pourquoi :
 
 - **Sites à consulter vous-même** (leurs missions demandent un compte ou une adhésion, ou ils écartent les robots) : HiTechPros, Opteamis, LookingForTechs, Capgemini TalentNet, LinkedIn, Mon Consultant Indépendant.
 - Écartés parce qu'ils vous proposent des missions depuis votre propre profil chez eux : Malt, Freelance.com, WheelOfWork, Comet, Amazing.dev, Crème de la Crème.
+- **Projets au forfait**, pour répondre aux briefs ou proposer des prestations packagées vous-même : Upwork, PeoplePerHour, ComeUp, 404Works, Fiverr.
 - Écartés parce qu'ils publient surtout des CDI : Indeed, HelloWork, Welcome to the Jungle, WeLoveDevs, Urban Linker, Bluecoders, UNLCK, Konekt.
 
 ## L'extension de navigateur

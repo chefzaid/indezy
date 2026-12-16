@@ -36,7 +36,7 @@ Completed (all 19 items shipped 2026-12-05/06, modeled on BoondManager's CRA and
 
 Bugs, failing checks, security findings and code smells found while working on another task. Fixed bugs are removed once verified (full history in Git).
 
-- [ ] **The help center's offers article misses the forfait boards** (found 2026-12-16 running the whole server suite): `JobBoardsGuideTest.theOffersArticleListsEveryBoard` fails (`CODEUR in the en article`) since `fc175ff6` added the six forfait readers (Codeur.com, ProgOnline, Graphiste.com, Freelancer.com, Freelancermap, BOAMP) and `e6966c2b` the fixed-price platforms (Upwork, PeoplePerHour, ComeUp, 404Works, Fiverr) without listing them in `indezy-web/src/assets/help/{en,fr}/offers.md`. Reproduce: `./mvnw test -Dtest=JobBoardsGuideTest` in `indezy-server`.
+*(None open.)*
 
 ## Needs Input
 

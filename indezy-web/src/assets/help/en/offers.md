@@ -139,10 +139,22 @@ The feed reads these boards, their freelance missions only:
 | OuiDesk | ouidesk.com |
 | Kicklox | app.kicklox.com |
 
+These post fixed-price projects, with a total budget rather than a daily rate, shown under **Pricing model** → **Fixed price**:
+
+| Board | Site |
+| --- | --- |
+| Codeur.com | www.codeur.com |
+| ProgOnline | www.progonline.com |
+| Graphiste.com | graphiste.com |
+| Freelancer.com | www.freelancer.com |
+| Freelancermap | www.freelancermap.com |
+| BOAMP (Marchés publics IT) | www.boamp.fr |
+
 The **Job boards** page lists the boards the feed leaves out, and why:
 
 - **Sites to visit yourself** (their missions need an account or a membership, or they keep crawlers out): HiTechPros, Opteamis, LookingForTechs, Capgemini TalentNet, LinkedIn, Mon Consultant Indépendant.
 - Left out because they match you with missions from your own profile there: Malt, Freelance.com, WheelOfWork, Comet, Amazing.dev, Crème de la Crème.
+- **Fixed-price projects** to bid on or offer packaged services in person: Upwork, PeoplePerHour, ComeUp, 404Works, Fiverr.
 - Left out because they post permanent jobs above all: Indeed, HelloWork, Welcome to the Jungle, WeLoveDevs, Urban Linker, Bluecoders, UNLCK, Konekt.
 
 ## The browser extension
