@@ -35,6 +35,10 @@ class TotpServiceTest {
 
         assertThat(totpService.validateCode(secret, code)).isTrue();
         assertThat(totpService.validateCode(secret, "000000".equals(code) ? "111111" : "000000")).isFalse();
+        var step = totpService.matchingStep(secret, code, null);
+        assertThat(step).isPresent();
+        // Replaying the same step is rejected.
+        assertThat(totpService.matchingStep(secret, code, step.getAsLong())).isEmpty();
     }
 
     @Test

@@ -22,6 +22,9 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class WorkspaceImportService {
 
+    /** Maximum size of an uploaded workspace export JSON file (20 MB). */
+    public static final int MAX_BYTES = 20 * 1024 * 1024;
+
     private final ImportWriters writers;
     private final ImportWorkspaceIndex index;
     private final Validator validator;

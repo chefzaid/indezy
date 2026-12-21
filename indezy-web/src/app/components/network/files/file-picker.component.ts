@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -42,6 +43,7 @@ export class FilePickerComponent {
   private readonly api = inject(NetworkFilesService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Smaller buttons, beside a message's field. */
   @Input() compact = false;
@@ -55,7 +57,7 @@ export class FilePickerComponent {
   picked: PickedFile[] = [];
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.picked.forEach(item => this.revoke(item)));
+    this.destroyRef.onDestroy(() => this.picked.forEach(item => this.revoke(item)));
   }
 
   get images(): PickedFile[] {
@@ -129,10 +131,14 @@ export class FilePickerComponent {
       ? URL.createObjectURL(file) : null, file: null, failed: false, alt: new FormControl('', { nonNullable: true,
       validators: image ? [Validators.required, Validators.maxLength(300)] : [] }), confidential: [] };
     this.picked = [...this.picked, item];
-    item.alt.valueChanges.subscribe(() => this.changed.emit());
+    item.alt.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.changed.emit());
     this.changed.emit();
-    this.api.upload(file).subscribe({
+    this.api.upload(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: uploaded => {
+        if (!this.picked.includes(item)) {
+          this.api.discard(uploaded.file.id).subscribe({ error: () => undefined });
+          return;
+        }
         item.file = uploaded.file;
         item.confidential = uploaded.confidential;
         this.changed.emit();

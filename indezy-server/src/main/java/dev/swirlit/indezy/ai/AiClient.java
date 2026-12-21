@@ -25,10 +25,10 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Calls Claude through the official SDK with a structured answer: the system prompt, the member's text, the class the
@@ -42,8 +42,9 @@ public class AiClient {
     private static final Duration TIMEOUT = Duration.ofSeconds(90);
     private static final int UNAUTHORIZED = 401;
     private static final int FORBIDDEN = 403;
+    private static final int MAX_CACHED_CLIENTS = 200;
     private final AiProperties properties;
-    private final Map<String, AnthropicClient> clients = new ConcurrentHashMap<>();
+    private final Map<String, AnthropicClient> clients = new LinkedHashMap<>(16, 0.75f, true);
 
     public AiClient(AiProperties properties) {
         this.properties = properties;
@@ -168,8 +169,27 @@ public class AiClient {
     }
 
     private AnthropicClient client(String apiKey) {
-        return clients.computeIfAbsent(apiKey, key -> AnthropicOkHttpClient.builder().apiKey(key).baseUrl(properties.baseUrl())
-            .timeout(TIMEOUT).build());
+        AnthropicClient evicted = null;
+        AnthropicClient selected;
+        synchronized (clients) {
+            selected = clients.get(apiKey);
+            if (selected == null) {
+                if (clients.size() >= MAX_CACHED_CLIENTS) {
+                    var iterator = clients.entrySet().iterator();
+                    if (iterator.hasNext()) {
+                        evicted = iterator.next().getValue();
+                        iterator.remove();
+                    }
+                }
+                selected = AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(properties.baseUrl())
+                    .timeout(TIMEOUT).build();
+                clients.put(apiKey, selected);
+            }
+        }
+        if (evicted != null) {
+            evicted.close();
+        }
+        return selected;
     }
 
     /** A refusal still standing, or an answer cut short, said as such. */
@@ -190,7 +210,10 @@ public class AiClient {
 
     /** Forgets the client of a key the member removed. */
     public void forget(String apiKey) {
-        AnthropicClient client = clients.remove(apiKey);
+        AnthropicClient client;
+        synchronized (clients) {
+            client = clients.remove(apiKey);
+        }
         if (client != null) {
             client.close();
         }
@@ -198,7 +221,11 @@ public class AiClient {
 
     @jakarta.annotation.PreDestroy
     void closeAll() {
-        clients.values().forEach(AnthropicClient::close);
-        clients.clear();
+        List<AnthropicClient> toClose;
+        synchronized (clients) {
+            toClose = List.copyOf(clients.values());
+            clients.clear();
+        }
+        toClose.forEach(AnthropicClient::close);
     }
 }

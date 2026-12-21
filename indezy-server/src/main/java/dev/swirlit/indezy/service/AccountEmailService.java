@@ -50,6 +50,12 @@ public class AccountEmailService {
     private final AccountEventService events;
     private final Clock clock;
     private final Transactions transactions;
+    private ApiTokenService apiTokens;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setApiTokens(ApiTokenService tokenService) {
+        this.apiTokens = tokenService;
+    }
 
     /** In production, a new account confirms its email before signing in; off elsewhere. */
     @Value("${indezy.auth.email-verification:false}")
@@ -92,6 +98,7 @@ public class AccountEmailService {
     @Transactional
     public Verified verify(String token) {
         User user = users.findByEmailVerificationHash(hash(token))
+            .filter(User::isActive)
             .orElseThrow(() -> new FieldRejectedException("token", "This link was already used or is not valid"));
         user.setEmailVerified(true);
         user.setEmailVerificationHash(null);
@@ -130,6 +137,10 @@ public class AccountEmailService {
             user.setEmailVerificationHash(null);
         }
         sessions.endAll(user.getId());
+        ApiTokenService tokenService = this.apiTokens;
+        if (tokenService != null) {
+            tokenService.revokeAll(user.getId());
+        }
         events.record(user.getId(), AccountEventType.PASSWORD_RESET, null);
         return user;
     }

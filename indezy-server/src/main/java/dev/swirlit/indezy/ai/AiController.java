@@ -201,6 +201,9 @@ public class AiController {
     @PostMapping(value = "/profile-import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ProfileImportAiService.Reading profileImport(@RequestParam("file") MultipartFile file) throws IOException {
         accessGuard.requireWorkspace(null);
+        if (file == null || file.isEmpty() || file.getSize() > ProfileImportAiService.FILE_MAX_BYTES) {
+            throw new IllegalArgumentException("A CV of 10 MB at most");
+        }
         return profileImports.read(SecurityUtils.getCurrentUserId(), file.getOriginalFilename(), file.getBytes());
     }
 
@@ -208,6 +211,9 @@ public class AiController {
     @PostMapping(value = "/posting/pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public PostingAiService.PdfText postingPdf(@RequestParam("file") MultipartFile file) throws IOException {
         accessGuard.requireWorkspace(null);
+        if (file == null || file.isEmpty() || file.getSize() > PostingAiService.PDF_MAX_BYTES) {
+            throw new IllegalArgumentException("A PDF of 5 MB at most");
+        }
         return PostingAiService.pdfText(file.getBytes());
     }
 

@@ -55,7 +55,12 @@ public class AccountRequestLimiter {
         if (windows.size() >= TRIM_AT) {
             windows.values().removeIf(window -> window.start().plus(WINDOW).isBefore(now));
             if (windows.size() >= TRIM_AT) {
-                windows.clear();
+                windows.entrySet().stream()
+                    .sorted(java.util.Comparator.comparing(e -> e.getValue().start()))
+                    .limit(TRIM_AT / 5)
+                    .map(Map.Entry::getKey)
+                    .toList()
+                    .forEach(windows::remove);
             }
         }
         Window window = windows.compute(address == null ? "" : address, (key, kept) ->

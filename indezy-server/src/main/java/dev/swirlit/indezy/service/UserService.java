@@ -235,6 +235,7 @@ public class UserService {
         String secret = totpService.generateSecret();
         user.setTwoFactorSecret(secret);
         user.setTwoFactorEnabled(false);
+        user.setLastTotpStep(null);
         userRepository.save(user);
 
         String otpauthUri = totpService.buildProvisioningUri(secret, user.getEmail(), TWO_FACTOR_ISSUER);
@@ -269,6 +270,7 @@ public class UserService {
 
         user.setTwoFactorEnabled(false);
         user.setTwoFactorSecret(null);
+        user.setLastTotpStep(null);
         userRepository.save(user);
 
         return true;

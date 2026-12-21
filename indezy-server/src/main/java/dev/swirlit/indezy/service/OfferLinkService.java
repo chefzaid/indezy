@@ -32,6 +32,7 @@ public class OfferLinkService {
     /** Offers a workspace may have read from their page in {@link #READ_WINDOW}, so pasting links cannot crawl a site. */
     static final int READS_PER_WINDOW = 20;
     static final Duration READ_WINDOW = Duration.ofHours(1);
+    private static final int MAX_TRACKED_WORKSPACES = 2_000;
 
     private final OfferLinkReader reader;
     private final OfferStateService offerStates;
@@ -120,6 +121,20 @@ public class OfferLinkService {
     /** Counts one offer read for the workspace, refused past {@link #READS_PER_WINDOW} in the last {@link #READ_WINDOW}. */
     private void countRead(Long freelanceId) {
         Instant now = clock.instant();
+        if (reads.size() >= MAX_TRACKED_WORKSPACES) {
+            Instant cutoff = now.minus(READ_WINDOW);
+            reads.entrySet().removeIf(entry -> {
+                synchronized (entry.getValue()) {
+                    while (!entry.getValue().isEmpty() && !entry.getValue().peekFirst().isAfter(cutoff)) {
+                        entry.getValue().pollFirst();
+                    }
+                    return entry.getValue().isEmpty();
+                }
+            });
+            if (reads.size() >= MAX_TRACKED_WORKSPACES) {
+                reads.keySet().stream().limit(MAX_TRACKED_WORKSPACES / 5).toList().forEach(reads::remove);
+            }
+        }
         Deque<Instant> recent = reads.computeIfAbsent(freelanceId, id -> new ArrayDeque<>());
         synchronized (recent) {
             while (!recent.isEmpty() && !recent.peekFirst().isAfter(now.minus(READ_WINDOW))) {

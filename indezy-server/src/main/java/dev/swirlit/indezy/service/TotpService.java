@@ -6,7 +6,9 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.OptionalLong;
 
 /**
  * RFC 6238 time-based one-time passwords (TOTP), compatible with authenticator apps
@@ -48,17 +50,31 @@ public class TotpService {
 
     /** True when {@code code} matches the current TOTP for {@code secret} (± one time step). */
     public boolean validateCode(String secret, String code) {
+        return matchingStep(secret, code, null).isPresent();
+    }
+
+    /**
+     * Returns the matched 30-second time-step counter when {@code code} matches {@code secret} (± one time step)
+     * in constant time and is strictly newer than {@code lastAcceptedStep} (when provided), preventing replay.
+     */
+    public OptionalLong matchingStep(String secret, String code, Long lastAcceptedStep) {
         if (secret == null || code == null || code.length() != DIGITS) {
-            return false;
+            return OptionalLong.empty();
         }
         byte[] key = base32Decode(secret);
+        byte[] supplied = code.getBytes(StandardCharsets.UTF_8);
         long counter = (System.currentTimeMillis() / 1000L) / PERIOD_SECONDS;
+        OptionalLong matched = OptionalLong.empty();
         for (int offset = -WINDOW; offset <= WINDOW; offset++) {
-            if (generateCode(key, counter + offset).equals(code)) {
-                return true;
+            long step = counter + offset;
+            byte[] expected = generateCode(key, step).getBytes(StandardCharsets.UTF_8);
+            if (MessageDigest.isEqual(expected, supplied) &&
+                    (lastAcceptedStep == null || step > lastAcceptedStep) &&
+                    matched.isEmpty()) {
+                matched = OptionalLong.of(step);
             }
         }
-        return false;
+        return matched;
     }
 
     /** Computes the {@value #DIGITS}-digit TOTP for a raw key and time-step counter. */

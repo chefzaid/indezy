@@ -1,3 +1,6 @@
+server:
+  forward-headers-strategy: native
+
 cors:
   allowed-origins:
     - https://indezy.swirlit.dev

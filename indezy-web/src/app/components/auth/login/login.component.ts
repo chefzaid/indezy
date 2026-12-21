@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -40,6 +41,7 @@ import { trimmedEmail } from '../../../shared/utils/trimmed-email';
 })
 export class LoginComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   loginForm: FormGroup;
   isLoading = false;
   hidePassword = true;
@@ -76,7 +78,7 @@ export class LoginComponent implements OnInit {
       password: ['', [Validators.required]],
       totpCode: ['']
     });
-    this.loginForm.get('email')?.valueChanges.subscribe(() => {
+    this.loginForm.get('email')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.needsTotpCode) {
         this.needsTotpCode = false;
         const totp = this.loginForm.get('totpCode');

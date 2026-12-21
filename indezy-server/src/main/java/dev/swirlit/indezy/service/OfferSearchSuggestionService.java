@@ -59,6 +59,8 @@ public class OfferSearchSuggestionService {
     static final int NEW_WITHIN_DAYS = 7;
     /** Dismissals a workspace keeps: past it, the oldest go. */
     static final int MAX_DISMISSALS = 200;
+    /** Maximum number of workspaces cached in memory at once. */
+    private static final int MAX_CACHED_WORKSPACES = 1_000;
     /** What a search is apart from its filters. */
     private static final List<String> NOT_FILTERS = List.of("view", "sort", "page", "size");
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -117,6 +119,17 @@ public class OfferSearchSuggestionService {
         Found known = found.get(freelanceId);
         if (known == null || !known.inputs().equals(inputs) || !known.at().plus(KEEP_FOR).isAfter(now)) {
             known = new Found(inputs, now, evaluate(freelanceId, inputs, profile, now));
+            if (found.size() >= MAX_CACHED_WORKSPACES) {
+                found.values().removeIf(entry -> !entry.at().plus(KEEP_FOR).isAfter(now));
+                if (found.size() >= MAX_CACHED_WORKSPACES) {
+                    found.entrySet().stream()
+                        .sorted(Comparator.comparing(e -> e.getValue().at()))
+                        .limit(MAX_CACHED_WORKSPACES / 5)
+                        .map(Map.Entry::getKey)
+                        .toList()
+                        .forEach(found::remove);
+                }
+            }
             found.put(freelanceId, known);
         }
         Set<String> left = new HashSet<>(dismissals.findKeys(freelanceId));

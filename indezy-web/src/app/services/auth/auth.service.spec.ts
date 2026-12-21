@@ -392,7 +392,8 @@ describe('AuthService', () => {
 
     it('restores an account on hold through Keycloak and forgets a session the server ended', () => {
       service.restoreSso().subscribe();
-      const request = httpMock.expectOne('http://localhost:8080/api/auth/sso?restore=true');
+      const request = httpMock.expectOne('http://localhost:8080/api/auth/sso/restore');
+      expect(request.request.method).toBe('POST');
       request.flush(mockLoginResponse);
       expect(localStorage.setItem).toHaveBeenCalledWith('indezy_token', mockLoginResponse.token);
       service.forgetSession();

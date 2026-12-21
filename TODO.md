@@ -48,9 +48,9 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 - [x] **Fix Workspace GDPR export/import** (`WorkspaceImportRun`, `ProjectMapper`, `UserDataExportService`): validate `ProjectNoteDto` in preview, restore `archivedAt`/`endedOn`/`endReason` on import, warn on missing optional refs, and export missing user-owned tables.
 - [x] **Narrow `AuthController` `catch` blocks** (`AuthController`): stop catching infrastructure `RuntimeException`s as 401/400 and stop penalizing login lockout on DB outages; map concurrent duplicate email to 409.
 - [x] **Clear `InterviewStep.reminderPushedAt` when date changes** (`InterviewStepService`).
-- [ ] **Bound in-memory caches & fix frontend blob URL / subscription leaks** (`OfferSearchSuggestionService`, `OfferLinkService`, `AiClient`, `profile-billing`, `file-picker`, `login`, `offer-apply-dialog`, `interview-step-dialog`).
-- [ ] **Security hardening batch**: `server.forward-headers-strategy: native` + security headers (`SecurityConfig`/`ingress.yaml`); revoke `ApiToken`s on password reset & cap max expiration (`AccountEmailService`, `ApiTokenService`); guard `/api/auth/sso` restore (POST/header-guarded + 2FA/MFA check); TOTP replay protection (`lastTotpStep`) + constant-time `MessageDigest.isEqual` (`TotpService`); bounded LRU eviction instead of `windows.clear()` + IP limits on `/verify-email` & `/password/reset` (`AccountRequestLimiter`, `AuthController`); check `file.getSize()` before `file.getBytes()` (`AiController`, `WorkspaceImportService`), cap `LinkedInProfileImport` unpacked bytes & year bounds, cap `SiteHttpClient` user-facing deadline.
-- [ ] **K8s hardening**: label & add `NetworkPolicy` for `indezy-db-setup` and `indezy-schema-migration` jobs, and add `sizeLimit` to `emptyDir` volumes.
+- [x] **Bound in-memory caches & fix frontend blob URL / subscription leaks** (`OfferSearchSuggestionService`, `OfferLinkService`, `AiClient`, `profile-billing`, `file-picker`, `login`, `offer-apply-dialog`, `interview-step-dialog`).
+- [x] **Security hardening batch**: `server.forward-headers-strategy: native` + security headers (`SecurityConfig`/`ingress.yaml`); revoke `ApiToken`s on password reset & cap max expiration (`AccountEmailService`, `ApiTokenService`); guard `/api/auth/sso` restore (POST/header-guarded + 2FA/MFA check); TOTP replay protection (`lastTotpStep`) + constant-time `MessageDigest.isEqual` (`TotpService`); bounded LRU eviction instead of `windows.clear()` + IP limits on `/verify-email` & `/password/reset` (`AccountRequestLimiter`, `AuthController`); check `file.getSize()` before `file.getBytes()` (`AiController`, `WorkspaceImportService`), cap `LinkedInProfileImport` unpacked bytes & year bounds, cap `SiteHttpClient` user-facing deadline.
+- [x] **K8s hardening**: label & add `NetworkPolicy` for `indezy-db-setup` and `indezy-schema-migration` jobs, and add `sizeLimit` to `emptyDir` volumes.
 - [ ] **Frontend state, routing, & chart reactivity bugs**: charts react to `ThemeService.isDark$` (`dashboard`, `daily-rate-chart`, `offer-bar-chart`); `BackNavigationService` resets pending flags on `NavigationCancel`/`NavigationError` and compares pathnames in `leaveForm()`; preserve `/aide` & `/en/help` in `HelpArticleComponent`; subscribe to `route.paramMap` in `PublicProfileComponent` and `BookComponent`; fix `ProjectListComponent` reversion-rate `forkJoin` race, clear `?email=` after opening dialog in `ProjectDetailComponent`, cancel prior requests in `AiChatComponent`, exclude `CREDIT_NOTE` from `ISSUED` awaiting-payment filter in `InvoicesComponent`, gate `packs` by `queue.on` in `AutopilotQueueComponent`, remove archived conversation in `MessengerDockComponent`, preserve historical vehicle & clear `vehicleType` on category change in `ExpenseService`.
 
 ### Bug fixes — Low
@@ -60,8 +60,8 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 - [ ] **Validate `paidOn` date bounds in `InvoiceService.pay()` and add typed `@Valid` DTOs for `ProjectController.renameTag` & `reorderKanbanColumn`**.
 - [ ] **Clean up `ContactMapper` partial-update semantics & sync `User`/`Freelance` shared identity fields**.
 - [ ] **A11y & i18n polish**: label empty `<th>` cells (`client-detail`, `contributions`), localize hardcoded French placeholders in `register.component.html`, and set `MAT_DIALOG_DEFAULT_OPTIONS` `maxWidth: '95vw'`.
-- [ ] **Check `user.isActive()` in `AccountEmailService.verify()`**.
-- [ ] **Pin `Dockerfile.runtime` base image digest and align UID (`10001`)**.
+- [x] **Check `user.isActive()` in `AccountEmailService.verify()`**.
+- [x] **Pin `Dockerfile.runtime` base image digest and align UID (`10001`)**.
 
 ### Enhancements — High
 

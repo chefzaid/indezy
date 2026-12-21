@@ -138,15 +138,17 @@ class AuthServiceTest {
 
         // Wrong code: rejected like a wrong password.
         loginRequest.setTotpCode("000000");
-        when(totpService.validateCode("SECRET", "000000")).thenReturn(false);
+        when(totpService.matchingStep("SECRET", "000000", null)).thenReturn(java.util.OptionalLong.empty());
         assertThatThrownBy(() -> authService.login(loginRequest)).isInstanceOf(ResourceNotFoundException.class);
         verify(events).record(1L, AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
 
-        // Valid code: signed in.
+        // Valid code: signed in and records the accepted step to prevent replay.
         loginRequest.setTotpCode(" 123456 ");
-        when(totpService.validateCode("SECRET", "123456")).thenReturn(true);
+        when(totpService.matchingStep("SECRET", "123456", null)).thenReturn(java.util.OptionalLong.of(42L));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
         when(sessions.open(any(User.class), any(SignInMethod.class))).thenReturn("jwt-token");
         assertThat(authService.login(loginRequest).getToken()).isEqualTo("jwt-token");
+        assertThat(testUser.getLastTotpStep()).isEqualTo(42L);
     }
 
     @Test

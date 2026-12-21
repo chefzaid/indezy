@@ -263,7 +263,7 @@ class AuthControllerTest {
     void sso_ShouldReturnUnauthorizedAndLogTheReasonAtWarn_WhenIngressIdentityIsMissing(CapturedOutput output) {
         when(authService.loginWithKeycloak(null, false)).thenThrow(new BadCredentialsException("Keycloak access token is missing"));
 
-        ResponseEntity<LoginResponse> response = authController.sso(null, false);
+        ResponseEntity<LoginResponse> response = authController.sso(null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertLoggedAtWarnOnly(output, "Keycloak SSO exchange rejected: Keycloak access token is missing");
@@ -274,7 +274,7 @@ class AuthControllerTest {
     void sso_ShouldReturnUnauthorizedAndLogTheReasonAtWarn_WhenTheTokenIsInvalid(CapturedOutput output) {
         when(authService.loginWithKeycloak("expired-token", false)).thenThrow(new BadJwtException("Jwt expired at 2026-10-14T08:00:00Z"));
 
-        ResponseEntity<LoginResponse> response = authController.sso("expired-token", false);
+        ResponseEntity<LoginResponse> response = authController.sso("expired-token");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertLoggedAtWarnOnly(output, "Keycloak SSO exchange rejected: Jwt expired at 2026-10-14T08:00:00Z");
@@ -285,7 +285,7 @@ class AuthControllerTest {
     void sso_WhenTheKeySetCannotBeFetched_ShouldReturnServerErrorAndLogItAtError(CapturedOutput output) {
         when(authService.loginWithKeycloak("keycloak-token", false)).thenThrow(new JwtException("Couldn't retrieve remote JWK set"));
 
-        ResponseEntity<LoginResponse> response = authController.sso("keycloak-token", false);
+        ResponseEntity<LoginResponse> response = authController.sso("keycloak-token");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(logLine(output, "Keycloak SSO exchange failed with an unexpected error")).contains("ERROR");
@@ -296,7 +296,7 @@ class AuthControllerTest {
     void sso_WhenAConcurrentSignInCreatesTheAccount_ShouldReturnConflictAndLogTheConstraintAtWarnWithoutTheEmail(CapturedOutput output) {
         when(authService.loginWithKeycloak("keycloak-token", false)).thenThrow(new DataIntegrityViolationException(DUPLICATE_KEY_MESSAGE));
 
-        ResponseEntity<LoginResponse> response = authController.sso("keycloak-token", false);
+        ResponseEntity<LoginResponse> response = authController.sso("keycloak-token");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertLoggedAtWarnOnly(output, "Keycloak SSO exchange rejected by a database constraint");
@@ -309,7 +309,19 @@ class AuthControllerTest {
         loginResponse.setToken("jwt-token");
         when(authService.loginWithKeycloak("keycloak-token", false)).thenReturn(loginResponse);
 
-        ResponseEntity<LoginResponse> response = authController.sso("keycloak-token", false);
+        ResponseEntity<LoginResponse> response = authController.sso("keycloak-token");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(loginResponse);
+    }
+
+    @Test
+    void restoreSso_ShouldRequirePostAndRestoreAccount() {
+        LoginResponse loginResponse = new LoginResponse();
+        loginResponse.setToken("jwt-restored");
+        when(authService.loginWithKeycloak("keycloak-token", true)).thenReturn(loginResponse);
+
+        ResponseEntity<LoginResponse> response = authController.restoreSso("keycloak-token");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isSameAs(loginResponse);
@@ -363,6 +375,6 @@ class AuthControllerTest {
 
         when(authService.loginWithKeycloak("held-token", false)).thenThrow(new dev.swirlit.indezy.exception.AccountOnHoldException(
             java.time.LocalDate.of(2026, 12, 17)));
-        assertThat(authController.sso("held-token", false).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(authController.sso("held-token").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 }

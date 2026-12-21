@@ -125,5 +125,10 @@ class AccountEmailServiceTest {
         assertThat(user.getEmailVerificationHash()).isNull();
         when(users.findByEmailVerificationHash(AccountEmailService.hash("tok"))).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.verify("tok")).isInstanceOf(FieldRejectedException.class);
+
+        // Disabled accounts cannot verify or open a session.
+        user.setDisabledAt(java.time.LocalDateTime.now());
+        when(users.findByEmailVerificationHash(AccountEmailService.hash("disabled"))).thenReturn(Optional.of(user));
+        assertThatThrownBy(() -> service.verify("disabled")).isInstanceOf(FieldRejectedException.class);
     }
 }

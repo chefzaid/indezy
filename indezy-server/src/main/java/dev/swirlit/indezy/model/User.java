@@ -376,6 +376,10 @@ public class User extends BaseEntity {
     @Column(name = "two_factor_secret", length = 255)
     private String twoFactorSecret;
 
+    /** The latest TOTP 30-second time step accepted on sign-in, preventing replay of a used code. */
+    @Column(name = "last_totp_step")
+    private Long lastTotpStep;
+
     /** The weekly digest's sections the account keeps: all but those it left out, so a new section is in at first. */
     public Set<DigestSection> getWeeklyDigestSections() {
         Set<DigestSection> sections = EnumSet.allOf(DigestSection.class);

@@ -40,6 +40,10 @@ public final class LinkedInProfileImport {
     private static final int MAX_ENTRIES = 2_000;
     /** A file read from the archive, at most. */
     private static final int MAX_FILE = 5 * 1024 * 1024;
+    /** Total unpacked bytes read across all archive entries, at most. */
+    private static final int MAX_TOTAL_UNPACKED = 25 * 1024 * 1024;
+    private static final int MIN_YEAR = 1950;
+    private static final int MAX_YEAR = 2100;
     private static final Set<String> READ = Set.of("profile.csv", "phonenumbers.csv", "positions.csv", "skills.csv", "languages.csv",
         "certifications.csv", "education.csv");
     private static final Pattern URL = Pattern.compile("https?://[^\\s,\\]]+");
@@ -147,7 +151,7 @@ public final class LinkedInProfileImport {
         return months.size() / 12;
     }
 
-    /** "Mar 2022", "mars 2022", "2022-03" or "2022"; null when it cannot be read. */
+    /** "Mar 2022", "mars 2022", "2022-03" or "2022"; null when it cannot be read or year is out of bounds. */
     static YearMonth month(String text) {
         if (text == null) {
             return null;
@@ -155,13 +159,19 @@ public final class LinkedInProfileImport {
         String value = text.strip().toLowerCase(Locale.ROOT).replace(".", "");
         Matcher iso = Pattern.compile("^(\\d{4})-(\\d{1,2})").matcher(value);
         if (iso.find()) {
-            return YearMonth.of(Integer.parseInt(iso.group(1)), Math.clamp(Integer.parseInt(iso.group(2)), 1, 12));
+            int year = Integer.parseInt(iso.group(1));
+            return year < MIN_YEAR || year > MAX_YEAR ? null : YearMonth.of(year, Math.clamp(Integer.parseInt(iso.group(2)), 1, 12));
         }
         Matcher named = Pattern.compile("^(\\p{L}+)\\s+(\\d{4})$").matcher(value);
         if (named.find() && MONTHS.containsKey(named.group(1))) {
-            return YearMonth.of(Integer.parseInt(named.group(2)), MONTHS.get(named.group(1)));
+            int year = Integer.parseInt(named.group(2));
+            return year < MIN_YEAR || year > MAX_YEAR ? null : YearMonth.of(year, MONTHS.get(named.group(1)));
         }
-        return value.matches("\\d{4}") ? YearMonth.of(Integer.parseInt(value), 1) : null;
+        if (value.matches("\\d{4}")) {
+            int year = Integer.parseInt(value);
+            return year < MIN_YEAR || year > MAX_YEAR ? null : YearMonth.of(year, 1);
+        }
+        return null;
     }
 
     /** The first non-blank value among the columns named, case and spaces aside. */
@@ -179,6 +189,7 @@ public final class LinkedInProfileImport {
     private static Map<String, List<Map<String, String>>> files(byte[] archive) {
         Map<String, List<Map<String, String>>> files = new HashMap<>();
         int entries = 0;
+        long totalUnpacked = 0;
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive), StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
@@ -193,7 +204,8 @@ public final class LinkedInProfileImport {
                 byte[] buffer = new byte[8192];
                 int read;
                 while ((read = zip.read(buffer)) > 0) {
-                    if (bytes.size() + read > MAX_FILE) {
+                    totalUnpacked += read;
+                    if (bytes.size() + read > MAX_FILE || totalUnpacked > MAX_TOTAL_UNPACKED) {
                         throw new FieldRejectedException("file", "A file of this archive is too large to be LinkedIn's");
                     }
                     bytes.write(buffer, 0, read);

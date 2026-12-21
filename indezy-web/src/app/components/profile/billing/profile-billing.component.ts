@@ -160,10 +160,16 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   /** The changes the form's values do not carry (the blocks' order and style). */
   private readonly designChanges = new Subject<void>();
   private previewRefresh?: Subscription;
+  private logoSub?: Subscription;
+  private previewSub?: Subscription;
+  private destroyed = false;
   readonly themes = ['SIMPLE', 'MODERN', 'CLASSIC'] as const;
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.previewRefresh?.unsubscribe();
+    this.logoSub?.unsubscribe();
+    this.previewSub?.unsubscribe();
     this.revokeLogo();
     this.revokePreview();
   }
@@ -336,10 +342,17 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       return;
     }
     this.logoId = id;
+    this.logoSub?.unsubscribe();
     this.revokeLogo();
     if (id !== null) {
-      this.billing.logo(id).subscribe({
-        next: blob => this.logoUrl = URL.createObjectURL(blob),
+      this.logoSub = this.billing.logo(id).subscribe({
+        next: blob => {
+          if (this.destroyed) {
+            return;
+          }
+          this.revokeLogo();
+          this.logoUrl = URL.createObjectURL(blob);
+        },
         error: () => undefined
       });
     }
@@ -535,14 +548,18 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     }
     this.previewing = true;
     this.previewQuote = quote;
+    this.previewSub?.unsubscribe();
     const identity = this.formIdentity();
-    this.billing.stylePreview(identity, quote, 1).pipe(switchMap(first => {
+    this.previewSub = this.billing.stylePreview(identity, quote, 1).pipe(switchMap(first => {
       const more = Array.from({ length: Math.min(first.pages, PREVIEW_MAX_PAGES) - 1 }, (_, index) => index + 2);
       return more.length ? forkJoin(more.map(page => this.billing.stylePreview(identity, quote, page)))
         .pipe(map(rest => [first, ...rest])) : of([first]);
     })).subscribe({
       next: (pages: PreviewPage[]) => {
         this.previewing = false;
+        if (this.destroyed) {
+          return;
+        }
         this.revokePreview();
         this.previewPages = pages[0].pages;
         this.previewUrls = pages.map(page => URL.createObjectURL(page.image));

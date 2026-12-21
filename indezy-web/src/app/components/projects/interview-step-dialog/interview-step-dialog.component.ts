@@ -1,4 +1,5 @@
-import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -66,13 +67,14 @@ export const CHECKLIST_LABEL_MAX = 200;
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./interview-step-dialog.component.scss']
 })
-export class InterviewStepDialogComponent {
+export class InterviewStepDialogComponent implements OnDestroy {
   readonly freeTextMax = FREE_TEXT_MAX;
   readonly statusOptions = Object.values(StepStatus);
   readonly statusColors = STEP_STATUS_COLORS;
   readonly titleSuggestionKeys = STEP_TITLE_SUGGESTION_KEYS;
   readonly isEditMode: boolean;
   readonly labelMax = CHECKLIST_LABEL_MAX;
+  private readonly dateSub?: Subscription;
   stepForm: FormGroup;
   /** The item being typed, added to the checklist with Enter or the add button. */
   readonly newItem = new FormControl('', { nonNullable: true });
@@ -98,13 +100,17 @@ export class InterviewStepDialogComponent {
     });
 
     // Picking a date for a step that is still "to plan" means it is now planned.
-    this.stepForm.get('date')?.valueChanges.subscribe(date => {
+    this.dateSub = this.stepForm.get('date')?.valueChanges.subscribe(date => {
       if (date && this.stepForm.get('status')?.value === StepStatus.TO_PLAN) {
         this.stepForm.get('status')?.setValue(StepStatus.PLANNED);
       }
     });
     // A click beside the window or Escape asks before losing what was typed.
     askBeforeClosing(this.dialogRef, () => this.stepForm.dirty);
+  }
+
+  ngOnDestroy(): void {
+    this.dateSub?.unsubscribe();
   }
 
   onSubmit(): void {

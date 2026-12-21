@@ -173,6 +173,9 @@ public class UserController {
         description = "Lists each record as new, already there or invalid, writing nothing; 400 for a file that is not an export")
     @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public WorkspaceImportReport previewImport(@RequestParam("file") MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty() || file.getSize() > WorkspaceImportService.MAX_BYTES) {
+            throw new IllegalArgumentException("An export file holds 20 MB at most");
+        }
         return workspaceImportService.preview(currentWorkspace(), file.getBytes());
     }
 
@@ -180,6 +183,9 @@ public class UserController {
         description = "Adds the new records and leaves those already there; the report says what was done")
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public WorkspaceImportReport importData(@RequestParam("file") MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty() || file.getSize() > WorkspaceImportService.MAX_BYTES) {
+            throw new IllegalArgumentException("An export file holds 20 MB at most");
+        }
         WorkspaceImportReport report = workspaceImportService.apply(currentWorkspace(), file.getBytes());
         accountEvents.record(SecurityUtils.getCurrentUserId(), AccountEventType.DATA_IMPORTED, null);
         return report;

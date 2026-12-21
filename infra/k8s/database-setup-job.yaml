@@ -12,6 +12,9 @@ metadata:
 spec:
   backoffLimit: 5
   template:
+    metadata:
+      labels:
+        app: indezy-db-setup
     spec:
       restartPolicy: OnFailure
       automountServiceAccountToken: false

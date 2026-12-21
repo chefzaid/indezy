@@ -210,7 +210,8 @@ spec:
               cpu: "2000m"
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 256Mi
 
 ---
 apiVersion: v1

@@ -151,7 +151,10 @@ public class AuthController {
 
     @PostMapping("/verify-email")
     @Operation(summary = "Confirm the email of an account registered with a password, and sign in")
-    public ResponseEntity<LoginResponse> verifyEmail(@Valid @RequestBody LinkRequest request) {
+    public ResponseEntity<LoginResponse> verifyEmail(@Valid @RequestBody LinkRequest request, HttpServletRequest http) {
+        if (!limiter.allow(ClientAddress.of(http))) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return ResponseEntity.ok(authService.verifyEmail(request.token()));
     }
 
@@ -177,15 +180,28 @@ public class AuthController {
 
     @PostMapping("/password/reset")
     @Operation(summary = "Set a new password from the reset link, and sign in", description = "Every other session of the account ends")
-    public ResponseEntity<LoginResponse> resetPassword(@Valid @RequestBody ResetRequest request) {
+    public ResponseEntity<LoginResponse> resetPassword(@Valid @RequestBody ResetRequest request, HttpServletRequest http) {
+        if (!limiter.allow(ClientAddress.of(http))) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return ResponseEntity.ok(authService.resetPassword(request.token(), request.password()));
     }
 
     @GetMapping("/sso")
     @Operation(summary = "Keycloak SSO", description = "Exchange the ingress-validated Keycloak identity for an Indezy session")
     public ResponseEntity<LoginResponse> sso(
-            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) String accessToken,
-            @RequestParam(defaultValue = "false") boolean restore) {
+            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) String accessToken) {
+        return exchangeSso(accessToken, false);
+    }
+
+    @PostMapping("/sso/restore")
+    @Operation(summary = "Restore on-hold account via Keycloak SSO", description = "State-changing restore requires POST")
+    public ResponseEntity<LoginResponse> restoreSso(
+            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) String accessToken) {
+        return exchangeSso(accessToken, true);
+    }
+
+    private ResponseEntity<LoginResponse> exchangeSso(String accessToken, boolean restore) {
         try {
             return ResponseEntity.ok(authService.loginWithKeycloak(accessToken, restore));
         } catch (AccountOnHoldException e) {

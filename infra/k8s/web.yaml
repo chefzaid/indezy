@@ -71,9 +71,11 @@ spec:
               cpu: "200m"
       volumes:
         - name: nginx-cache
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 64Mi
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 64Mi
 
 ---
 apiVersion: v1

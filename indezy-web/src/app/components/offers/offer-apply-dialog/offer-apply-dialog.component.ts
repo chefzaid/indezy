@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatDate } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -41,6 +42,7 @@ export class OfferApplyDialogComponent {
 
   private readonly dialogRef: MatDialogRef<OfferApplyDialogComponent, OfferApplicationRequest> = inject(MatDialogRef);
   private readonly locale = inject(LOCALE_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly form = inject(FormBuilder).nonNullable.group({
     via: ['SITE_FORM' as ApplicationChannel, Validators.required],
@@ -50,7 +52,7 @@ export class OfferApplyDialogComponent {
   });
 
   constructor() {
-    this.form.controls.followUp.valueChanges.subscribe(followUp => {
+    this.form.controls.followUp.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(followUp => {
       const days = this.form.controls.followUpInDays;
       if (followUp) {
         days.enable();

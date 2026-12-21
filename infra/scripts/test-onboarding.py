@@ -144,9 +144,14 @@ class RenderingTests(unittest.TestCase):
         for profile in ("infra/k8s", "infra/overlays/ha"):
             policies = [resource for resource in rendered_resources(self.root, profile)
                         if resource.get("kind") == "NetworkPolicy" and "Egress" in resource["spec"]["policyTypes"]]
-            by_app = {policy["spec"]["podSelector"]["matchLabels"]["app"]: policy for policy in policies}
+            by_app = {policy["spec"]["podSelector"]["matchLabels"]["app"]: policy for policy in policies
+                      if "matchLabels" in policy["spec"]["podSelector"]}
             self.assertEqual(set(by_app), {APP + "-server", APP + "-web"}, profile)
             self.assertEqual(by_app[APP + "-web"]["spec"].get("egress", []), [], profile)
+            job_policies = [policy for policy in policies if "matchExpressions" in policy["spec"]["podSelector"]]
+            self.assertEqual(len(job_policies), 1, profile)
+            job_blocks = [peer for rule in job_policies[0]["spec"]["egress"] for peer in rule["to"] if "ipBlock" in peer]
+            self.assertEqual(job_blocks, [], profile)
             blocks = [(peer["ipBlock"], rule.get("ports", []))
                       for rule in by_app[APP + "-server"]["spec"]["egress"]
                       for peer in rule["to"] if "ipBlock" in peer]

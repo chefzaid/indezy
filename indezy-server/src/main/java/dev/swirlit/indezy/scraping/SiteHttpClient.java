@@ -44,6 +44,10 @@ public class SiteHttpClient {
     private static final Duration ROBOTS_TTL = Duration.ofHours(12);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
+    /** Overall deadline for a user-facing URL fetch (robots.txt + redirects + body). */
+    private static final Duration USER_DEADLINE = Duration.ofSeconds(15);
+    /** Overall deadline for background job-board fetches. */
+    private static final Duration BACKGROUND_DEADLINE = Duration.ofSeconds(45);
     private static final Pattern CHARSET = Pattern.compile("charset=\"?([^;\"\\s]+)", Pattern.CASE_INSENSITIVE);
 
     /** Pauses the collection thread; replaced in tests. */
@@ -82,7 +86,7 @@ public class SiteHttpClient {
 
     /** A fetcher limited to {@code domain} and its subdomains. */
     public PageFetcher fetcherFor(String domain) {
-        return fetcherFor(domain, host -> true);
+        return fetcher(new Target(List.of(domain.toLowerCase(Locale.ROOT)), host -> true, BACKGROUND_DEADLINE));
     }
 
     /** A fetcher limited to a reader's domain and its API's ({@link OfferReader#apiDomain()}), and their subdomains. */
@@ -90,7 +94,7 @@ public class SiteHttpClient {
         List<String> domains = new ArrayList<>();
         domains.add(reader.domain().toLowerCase(Locale.ROOT));
         reader.apiDomain().ifPresent(api -> domains.add(api.toLowerCase(Locale.ROOT)));
-        return fetcher(new Target(List.copyOf(domains), host -> true));
+        return fetcher(new Target(List.copyOf(domains), host -> true, BACKGROUND_DEADLINE));
     }
 
     /**
@@ -99,7 +103,7 @@ public class SiteHttpClient {
      * on the public internet (see {@link PublicHosts}).
      */
     public PageFetcher fetcherFor(String domain, Predicate<String> allowedHost) {
-        return fetcher(new Target(List.of(domain.toLowerCase(Locale.ROOT)), allowedHost));
+        return fetcher(new Target(List.of(domain.toLowerCase(Locale.ROOT)), allowedHost, USER_DEADLINE));
     }
 
     private PageFetcher fetcher(Target allowed) {
@@ -116,19 +120,23 @@ public class SiteHttpClient {
         };
     }
 
-    /** Where a fetcher may go: its domains, and the hosts its check accepts. */
-    private record Target(List<String> domains, Predicate<String> allowedHost) {
+    /** Where a fetcher may go: its domains, the hosts its check accepts, and the overall deadline per fetch. */
+    private record Target(List<String> domains, Predicate<String> allowedHost, Duration deadline) {
     }
 
     private String send(Target target, URI start, String jsonBody) throws IOException, InterruptedException {
+        Instant deadline = clock.instant().plus(target.deadline());
         URI uri = start;
         int allowedPort = start.getPort();
         for (int redirects = 0; ; redirects++) {
+            if (!clock.instant().isBefore(deadline)) {
+                throw new IOException("Timed out fetching " + uri.getHost());
+            }
             requireOnDomain(target, uri, allowedPort);
-            if (!robotsFor(target, uri).allows(pathAndQuery(uri))) {
+            if (!robotsFor(target, uri, deadline).allows(pathAndQuery(uri))) {
                 throw new SiteResponseException(0, "robots.txt disallows " + uri.getPath());
             }
-            HttpResponse<InputStream> response = exchange(uri, jsonBody);
+            HttpResponse<InputStream> response = exchange(uri, jsonBody, deadline);
             int status = response.statusCode();
             String location = response.headers().firstValue("Location").orElse(null);
             if (isRedirect(status) && location != null) {
@@ -147,14 +155,14 @@ public class SiteHttpClient {
         }
     }
 
-    private RobotsRules robotsFor(Target target, URI uri) throws IOException, InterruptedException {
+    private RobotsRules robotsFor(Target target, URI uri, Instant deadline) throws IOException, InterruptedException {
         String origin = uri.getScheme() + "://" + uri.getRawAuthority();
         CachedRobots cached = robots.get(origin);
         Instant now = clock.instant();
         if (cached != null && cached.fetchedAt().plus(ROBOTS_TTL).isAfter(now)) {
             return cached.rules();
         }
-        RobotsRules rules = fetchRobots(target, URI.create(origin + "/robots.txt"));
+        RobotsRules rules = fetchRobots(target, URI.create(origin + "/robots.txt"), deadline);
         if (robots.size() >= MAX_TRACKED_HOSTS) {
             robots.values().removeIf(entry -> !entry.fetchedAt().plus(ROBOTS_TTL).isAfter(now));
             if (robots.size() >= MAX_TRACKED_HOSTS) {
@@ -165,13 +173,16 @@ public class SiteHttpClient {
         return rules;
     }
 
-    private RobotsRules fetchRobots(Target target, URI robotsUri) throws InterruptedException {
+    private RobotsRules fetchRobots(Target target, URI robotsUri, Instant deadline) throws InterruptedException {
         URI uri = robotsUri;
         int allowedPort = robotsUri.getPort();
         try {
             for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+                if (!clock.instant().isBefore(deadline)) {
+                    return RobotsRules.disallowAll();
+                }
                 requireOnDomain(target, uri, allowedPort);
-                HttpResponse<InputStream> response = exchange(uri, null);
+                HttpResponse<InputStream> response = exchange(uri, null, deadline);
                 int status = response.statusCode();
                 String location = response.headers().firstValue("Location").orElse(null);
                 if (isRedirect(status) && location != null) {
@@ -192,10 +203,15 @@ public class SiteHttpClient {
         return RobotsRules.disallowAll();
     }
 
-    private HttpResponse<InputStream> exchange(URI uri, String jsonBody) throws IOException, InterruptedException {
+    private HttpResponse<InputStream> exchange(URI uri, String jsonBody, Instant deadline) throws IOException, InterruptedException {
         waitForTurn(uri.getHost());
+        Duration remaining = Duration.between(clock.instant(), deadline);
+        if (remaining.isNegative() || remaining.isZero()) {
+            throw new IOException("Timed out fetching " + uri.getHost());
+        }
+        Duration timeout = remaining.compareTo(REQUEST_TIMEOUT) < 0 ? remaining : REQUEST_TIMEOUT;
         HttpRequest.Builder request = HttpRequest.newBuilder(uri)
-            .timeout(REQUEST_TIMEOUT)
+            .timeout(timeout)
             .header("User-Agent", properties.userAgent())
             .header("Accept-Language", "fr-FR,fr;q=0.9,en;q=0.8")
             .header("Accept-Encoding", "gzip");
