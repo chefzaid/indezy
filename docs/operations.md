@@ -13,7 +13,7 @@ This runbook covers the Indezy application layer. Use the `swirl-cloud` runbooks
 | backend service | `indezy-server.apps.svc.cluster.local:8080` |
 | frontend service | `indezy-web.apps.svc.cluster.local:8080` |
 | shared PostgreSQL | `postgres.swirl.internal:5432` |
-| Prometheus metrics | `indezy-server.apps.svc.cluster.local:8080/api/actuator/prometheus` |
+| Prometheus metrics | `indezy-server.apps.svc.cluster.local:8081/actuator/prometheus` |
 
 ## First Checks After A Rollout
 
@@ -21,7 +21,7 @@ This runbook covers the Indezy application layer. Use the `swirl-cloud` runbooks
 kubectl get application indezy -n infra
 kubectl get deployment,pod -n apps -l 'app in (indezy-server,indezy-web)'
 kubectl get service indezy-server indezy-web -n apps
-kubectl get ingress indezy-ingress indezy-api-ingress indezy-sso-api-ingress indezy-public-api-ingress -n apps
+kubectl get ingress indezy-ingress indezy-api-ingress indezy-sso-api-ingress indezy-public-api-ingress indezy-stream-api-ingress -n apps
 kubectl get externalsecret indezy-server-secret indezy-registry-auth \
   indezy-mail indezy-db-admin-credentials -n apps
 kubectl rollout status deployment/indezy-server -n apps
@@ -29,7 +29,7 @@ kubectl rollout status deployment/indezy-web -n apps
 curl --fail https://indezy.swirlit.dev/health
 ```
 
-`/api/actuator` sits behind the `indezy-sso` Middleware (`indezy-sso-api-ingress`), so check the backend health endpoint through a port-forward (see [Backend is running but not ready](#backend-is-running-but-not-ready)), not the public host. Healthy means the expected Git revision is `Synced` and `Healthy` in Argo CD, both Deployments have an available replica, External Secrets report `Ready=True`, and both health endpoints succeed.
+Actuator and Prometheus endpoints bind only on internal management port `8081` (`/actuator/health`, `/actuator/prometheus`) and are never exposed through Ingress; check the backend health endpoint through a port-forward to port `8081` (see [Backend is running but not ready](#backend-is-running-but-not-ready)). Healthy means the expected Git revision is `Synced` and `Healthy` in Argo CD, both Deployments have an available replica, External Secrets report `Ready=True`, and both health endpoints succeed.
 
 ## Logs
 
@@ -126,8 +126,8 @@ Verify the shared PostgreSQL service, the setup hook, and that the projected app
 
 ```bash
 kubectl describe pod -n apps <indezy-server-pod>
-kubectl port-forward -n apps service/indezy-server 18080:8080
-curl http://127.0.0.1:18080/api/actuator/health
+kubectl port-forward -n apps service/indezy-server 18081:8081
+curl http://127.0.0.1:18081/actuator/health
 ```
 
 Check startup logs and database connectivity. The health endpoint will remain unavailable or report `DOWN` when a required dependency fails.
@@ -237,7 +237,7 @@ consider increasing memory limits or capturing a heap summary before OOMKill.
 
 Three or more document uploads were rejected with HTTP 503 because ClamAV did not
 answer within the scan timeout. Check the platform ClamAV deployment and
-`NetworkPolicy` (`allow-indezy-egress` to port `3310`); uploads stay safely
+`NetworkPolicy` (`allow-indezy-server-egress` to port `3310`); uploads stay safely
 blocked until ClamAV recovers.
 
 ## Backup And Recovery
@@ -252,4 +252,4 @@ Keep the dump outside Git and handle it as sensitive data.
 
 ## Secret Rotation
 
-Rotate the application database password by updating `apps/indezy/runtime` in Vault and allowing the database setup hook to update the role before the backend rollout. Rotating `jwt_secret` invalidates active sessions. Rerunning onboarding (or the fallback `infra/scripts/configure-gitlab.sh`) replaces the registry pull token when the stored credential is missing or no longer valid. The Resend key is rotated as described in [Deployment](./deployment.md#saved-search-email-credentials).
+Rotate the application database password by updating `apps/indezy/runtime` in Vault and allowing the database setup hook to update the role before the backend rollout. Rotating `jwt_secret` invalidates active sessions; configure a dedicated `ENCRYPTION_KEY` (`INDEZY_ENCRYPTION_KEY`) in `indezy-server-secret` to decouple at-rest encryption from JWT signing key rotation. Rerunning onboarding (or the fallback `infra/scripts/configure-gitlab.sh`) replaces the registry pull token when the stored credential is missing or no longer valid. The Resend key is rotated as described in [Deployment](./deployment.md#saved-search-email-credentials).

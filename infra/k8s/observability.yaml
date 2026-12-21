@@ -43,7 +43,7 @@ data:
           "title": "5xx Error Ratio",
           "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
           "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "targets": [{"refId": "A", "expr": "(sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\"}[5m])), 0.000001)", "instant": true}],
+          "targets": [{"refId": "A", "expr": "(sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\",status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\"}[5m])), 0.000001)", "instant": true}],
           "fieldConfig": {"defaults": {"unit": "percentunit", "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "red", "value": 0.05}]}}, "overrides": []},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"], "values": false}, "colorMode": "value", "graphMode": "area"}
         },
@@ -185,6 +185,36 @@ data:
           "targets": [{"refId": "A", "expr": "topk(20, sum by (method, uri) (increase(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\"}[7d])))", "format": "table", "instant": true}],
           "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
           "options": {"sortBy": [{"displayName": "Value", "desc": true}]}
+        },
+        {
+          "id": 17,
+          "type": "timeseries",
+          "title": "HikariCP Pending Connections",
+          "gridPos": {"x": 0, "y": 54, "w": 8, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"refId": "A", "expr": "max by (pod) (hikaricp_connections_pending{namespace=\"apps\",app=\"indezy-server\"})", "legendFormat": "{{pod}}"}],
+          "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+          "options": {"legend": {"displayMode": "list", "placement": "bottom"}}
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "JVM Heap Usage (%)",
+          "gridPos": {"x": 8, "y": 54, "w": 8, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"refId": "A", "expr": "sum by (pod) (jvm_memory_used_bytes{namespace=\"apps\",app=\"indezy-server\",area=\"heap\"}) / sum by (pod) (jvm_memory_max_bytes{namespace=\"apps\",app=\"indezy-server\",area=\"heap\"} > 0)", "legendFormat": "{{pod}}"}],
+          "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}, "overrides": []},
+          "options": {"legend": {"displayMode": "list", "placement": "bottom"}}
+        },
+        {
+          "id": 19,
+          "type": "timeseries",
+          "title": "ClamAV Scan Unavailability (15m)",
+          "gridPos": {"x": 16, "y": 54, "w": 8, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"refId": "A", "expr": "sum(increase(indezy_malware_scan_unavailable_total{namespace=\"apps\",app=\"indezy-server\"}[15m]))", "legendFormat": "unavailable scans"}],
+          "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+          "options": {"legend": {"displayMode": "list", "placement": "bottom"}}
         }
       ]
     }

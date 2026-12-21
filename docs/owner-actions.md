@@ -88,5 +88,7 @@ Europe/Paris:
   is needed beyond the email validation link.
 - **Legal status comparator** (see `TODO.md` → **Needs Input**): whether to build a full tax + contributions comparator
   using official 2026 figures, contributions-only, or defer it.
+- **Direct client career pages radar** (see `TODO.md` → **Needs Input**): whether to amend ADR 0009 to read public
+  Lever and Greenhouse boards, and whether watched-company roles enter the shared feed or stay private per workspace.
 - Deferred items (external OAuth connectors, pricing/plans, paid compliance providers, extension store publishing,
   accounting APIs, Flyway/PITR) are tracked under **Parked / Deferred Decisions** in `TODO.md`.

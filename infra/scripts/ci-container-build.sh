@@ -56,6 +56,10 @@ build_image() {
     options+=(--cache=true --cache-repo "$repository/cache" --cache-ttl=720h)
   else
     options+=(--no-push --cache=false)
+    if [[ -n "${IMAGE_TAR_DIR:-}" ]]; then
+      mkdir -p "$IMAGE_TAR_DIR"
+      options+=(--tar-path "$IMAGE_TAR_DIR/$name.tar")
+    fi
   fi
   "$KANIKO_EXECUTOR" "${options[@]}"
 }

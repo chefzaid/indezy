@@ -112,7 +112,7 @@ deploy_release() {
     sleep 10
   done
   [[ "$sync" == Synced && "$health" == Healthy ]] && deploys_release "$revision"
-  smoke_curl http://indezy-server.apps.svc.cluster.local:8080/api/actuator/health >/dev/null
+  smoke_curl http://indezy-server.apps.svc.cluster.local:8081/actuator/health >/dev/null
   smoke_curl http://indezy-web.apps.svc.cluster.local:8080/health >/dev/null
   frontend_index="$(smoke_curl http://indezy-web.apps.svc.cluster.local:8080/)"
   # The build prerenders the presentation page's title (home.meta.title), so match the stable part.

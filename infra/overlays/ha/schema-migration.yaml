@@ -38,6 +38,8 @@ spec:
             - configMapRef:
                 name: indezy-server-config
           env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "kubernetes,schema-migration"
             - name: INDEZY_SCHEMA_MIGRATION_ONLY
               value: "true"
             - name: SPRING_DATASOURCE_PASSWORD
@@ -50,6 +52,12 @@ spec:
                 secretKeyRef:
                   name: indezy-server-secret
                   key: JWT_SECRET
+            - name: INDEZY_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: indezy-server-secret
+                  key: ENCRYPTION_KEY
+                  optional: true
           resources:
             requests:
               cpu: 100m

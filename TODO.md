@@ -6,9 +6,9 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 
 ### Pass 2 Bug fixes — Critical
 
-- [ ] **Production `02-deploy` smoke check & port `8081` wiring** (`infra/scripts/ci-release.sh`, `infra/k8s/server.yaml`, `infra/k8s/network-policy.yaml`, `indezy-server/Dockerfile.runtime`): expose port `8081` (`management`) on `Service/indezy-server`, allow `gitlab-runners` to reach `8081`, update `ci-release.sh` smoke check to `:8081/actuator/health`, and update `Dockerfile.runtime` `HEALTHCHECK`.
-- [ ] **Traefik `buffering` middleware breaks production SSE stream (`/api/network/stream`)** (`infra/k8s/ingress.yaml`): add a dedicated Ingress for `/api/network/stream` without `apps-indezy-upload-limit@kubernetescrd`.
-- [ ] **Gate CI `01-release` on `03-security`** (`.gitlab-ci.yml`): add `03-security` (`artifacts: false`) to `01-release.needs` so critical CVE/secret failures block release.
+- [x] **Production `02-deploy` smoke check & port `8081` wiring** (`infra/scripts/ci-release.sh`, `infra/k8s/server.yaml`, `infra/k8s/network-policy.yaml`, `indezy-server/Dockerfile.runtime`): expose port `8081` (`management`) on `Service/indezy-server`, allow `gitlab-runners` to reach `8081`, update `ci-release.sh` smoke check to `:8081/actuator/health`, and update `Dockerfile.runtime` `HEALTHCHECK`.
+- [x] **Traefik `buffering` middleware breaks production SSE stream (`/api/network/stream`)** (`infra/k8s/ingress.yaml`): add a dedicated Ingress for `/api/network/stream` without `apps-indezy-upload-limit@kubernetescrd`.
+- [x] **Gate CI `01-release` on `03-security`** (`.gitlab-ci.yml`): add `03-security` (`artifacts: false`) to `01-release.needs` so critical CVE/secret failures block release.
 - [ ] **Private community & private account privacy leaks** (`NetworkCommunityService`, `NetworkPostService`, `NetworkSearchService`, `NetworkDigestService`, `NetworkMissionAlerts`, `NetworkNotificationService`, `NetworkFeedService`, `NetworkForYouService`): enforce `requireReadable` on community `members()`/`posts()`, pass `communityId` before spam-hold & mentions (store `communityId` on `NetworkHeld`), and apply `closedCommunities` + `follows.locked` consistently across search, digest, mission alerts, notifications, feed, and For You.
 - [ ] **2FA / TOTP security hardening** (`AuthService`, `AuthController`, `UserService`, `UserController`): enforce custom CSRF header & 2FA/MFA check on Keycloak SSO / `/auth/sso/restore`, use atomic conditional `lastTotpStep` claim in `AuthService.login()`, and use `matchingStep()` + per-user rate limiting on `verifyTwoFactor`/`disableTwoFactor`.
 - [ ] **Fix broken i18n keys rendered verbatim in UI & client emails** (`invoices.component.ts`, `kanban-board.component.html`, `project-detail.component.html`, `project-list.component.html`, `archive.component.html`, `contact-list.component.ts`, `en.json`, `fr.json`).
@@ -26,7 +26,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Enforce `User::isActive` across remaining public & background paths** (`CompliancePackService`, `CvShareService`, `ActivityReportService.findByToken`, `BookingService`, `CalendarIcsService`, `NetworkFileService.serve`, `WebhookDeliveryJob`, `AccountEmailService.reset`) and fail closed in `ownerActive()`.
 - [ ] **Complete Client/Contact/Project deletion & Booking cleanup** (`ClientService.remove()`, `ContactService`, `ProjectService`, `BookingService.convertToCrm()`, `ContactPrivacyService`): run contact-reference cleanup on client delete, clear `Booking.contactId`/`projectId`, include bookings in GDPR privacy/retention, and avoid creating an orphan Client before checking existing contact.
 - [ ] **Fix integer overflow in `OptionalPagination.slice()` & expose pagination headers in `CorsConfig`** (`OptionalPagination`, `CorsConfig`).
-- [ ] **Fix Prometheus alert expressions (`IndezyServerDown` & `IndezyJvmHeapHigh`)** (`infra/alerts.yaml`).
+- [x] **Fix Prometheus alert expressions (`IndezyServerDown` & `IndezyJvmHeapHigh`)** (`infra/alerts.yaml`).
 - [ ] **Browser Extension Unicode `\b` fix on French accented fields & move captured text to `#posting=` fragment** (`extension/fill.js`, `extension/links.js`, `project-form.component.ts`).
 - [ ] **Fix CGNAT IP rate-limit bypass under native forwarded headers** (`ClientAddress`).
 - [ ] **Fix HTTP 500 on French accented filenames in `PdfResponses.attachment()`** (`PdfResponses`).
@@ -54,7 +54,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Standardize `Clock` & Paris timezone across remaining services** (`ProjectService`, `UserService`, `ActivityReportService`, `TotpService`, `ProjectController`, `BookingService`, `NetworkPostService`, `NetworkConversations`, `DashboardReminders`, `BookingNoticeService`, `CvResultsService`).
 - [ ] **Browser extension minor fixes** (remove dead `action.onClicked`, `.catch()` on `allFrames` `executeScript`, move `permissions.request` before `storage` awaits, disable popup buttons while pending, skip `TEXTAREA` in `fill.js`).
 - [ ] **Backend & infra edge cases**: HA `schema-migration` disable management port `8081`; release rebilled expenses when draft `projectId` changes; forbid cancelling past bookings; deduplicate `ClientService.deleteAll` IDs; handle empty `documentIds` in `CompliancePackService.open()`.
-- [ ] **Sync documentation drift** (`docs/operations.md`, `docs/deployment.md`, `README.md`, `docs/owner-actions.md`).
+- [x] **Sync documentation drift** (`docs/operations.md`, `docs/deployment.md`, `README.md`, `docs/owner-actions.md`).
 
 ### Pass 2 Bug fixes — Low
 
@@ -77,8 +77,8 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 ### Pass 2 Enhancements — Medium
 
 - [ ] **Push `OptionalPagination`, `NetworkPostService.saved()`, and `memberPosts` private-community filtering down to DB-level pagination**.
-- [ ] **Wire dedicated `INDEZY_ENCRYPTION_KEY` in Vault/ExternalSecrets/K8s manifests + add Grafana panels for HikariCP pending, JVM heap %, and ClamAV unavailable**.
-- [ ] **Scan built runtime container images with Trivy in CI** (`.gitlab-ci.yml`).
+- [x] **Wire dedicated `INDEZY_ENCRYPTION_KEY` in Vault/ExternalSecrets/K8s manifests + add Grafana panels for HikariCP pending, JVM heap %, and ClamAV unavailable**.
+- [x] **Scan built runtime container images with Trivy in CI** (`.gitlab-ci.yml`).
 - [ ] **Autopilot "Edit & send" recording drafts as `SENT` with overridden subject/body + Compliance replacement busy guard & 413/503 error mapping**.
 - [ ] **Public Profile (`/p/:slug`) optional CV/dossier download CTA + Buyer `CountryID` inference/field in `FacturXml`**.
 - [ ] **Extend optimistic locking to remaining mutable entities** (`ProjectReferral`, `Training`, `Career`, `Webhook`, `ContactInteraction`, `BillingIdentity`, `NetworkMeetup`), cap Resend webhook payload size, and revoke API tokens on password change.

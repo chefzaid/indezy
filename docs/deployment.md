@@ -213,15 +213,15 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 | `03-package` | build | `01-build` | every pipeline except Sonar scan-only | required: builds both runtime images with Kaniko, without pushing |
 | `01-e2e` | verify | | manual | allowed to fail: the Playwright suite, on the Angular development server |
 | `02-quality` | verify | both `02-test` jobs | automatic on the default branch and in full mode, manual otherwise | allowed to fail: Sonar analysis from the test artifacts |
-| `03-security` | verify | | automatic on merge requests, default branch and in full mode, manual otherwise | required on merge requests and default branch: Trivy scan of dependencies, IaC and secrets, failing on critical findings or detected secrets |
+| `03-security` | verify | `03-package` | automatic on merge requests, default branch and in full mode, manual otherwise | required on merge requests and default branch: Trivy scan of dependencies, IaC, secrets, and built runtime container images, failing on critical findings or detected secrets |
 | `04-reader-canary` | verify | | scheduled (`READER_CANARY=true`) or manual | allowed to fail: runs live job-board reader canaries against real sites |
-| `01-release` | release | `01-build`, `02-test`, `03-package` | default branch, manual with confirmation | publishes the release (below) |
+| `01-release` | release | `01-build`, `02-test`, `03-package`, `03-security` | default branch, manual with confirmation | publishes the release (below) |
 | `02-deploy` | release | `01-release` | default branch, after `01-release` | deploys it (below) |
 | `set-major-version` | version | | default branch, manual | prepares `<NEW_MAJOR_VERSION>.0.0` and synchronizes the Maven and npm manifests |
 
 Each job starts once the jobs in its Needs column are done (a blank Needs column: when the pipeline starts), so the
-two test suites run beside the build, and the package and the release do not wait for the tests, which never gate
-them. A push to the default branch first waits 10 minutes (`.settle-default-branch-push` holds
+two test suites run beside the build while `01-release` waits for `01-build`, both `02-test` suites, `03-package`, and
+`03-security` to pass. A push to the default branch first waits 10 minutes (`.settle-default-branch-push` holds
 `01-build` and both `02-test` jobs, and the rest waits on them): a newer push cancels the pipeline before it has used
 the node, so a burst of commits is built and tested once, at its last commit. Before this, an agent pushing every few
 minutes started a full pipeline per commit (483 in the week to 2026-12-02, 472 cancelled part-way), about a CPU-hour
@@ -234,7 +234,7 @@ tests) fails with the threads of the JVMs still running.
 
 `PIPELINE_MODE=full` runs quality and security automatically, and a pipeline started from the GitLab UI in full mode on the default branch also releases and deploys without the manual step; E2E stays manual. The schedules set `PLAYWRIGHT_SCHEDULE=true` (build, tests, package and the [nightly E2E suite](./testing.md#scheduled-e2e-runs), nothing after) or `READER_CANARY=true` (the [reader canaries](./testing.md#reader-canaries) only).
 
-`01-release` needs only `01-build` and `03-package`, and:
+`01-release` requires `01-build`, both `02-test` suites, `03-package`, and `03-security` to succeed, and:
 
 1. builds and pushes `registry.swirlit.dev/swirl/indezy/indezy-server:<version>` and `indezy-web:<version>` with Kaniko, reusing registry-backed layer caches for 30 days;
 2. uploads the JAR, the web archive and `SHA256SUMS` to the Generic Package Registry;

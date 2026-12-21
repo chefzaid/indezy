@@ -191,7 +191,12 @@ variables:
     - chmod 0755 "$KANIKO_EXECUTOR"
     - cp /etc/ssl/certs/ca-certificates.crt /kaniko/ssl/certs/ca-certificates.crt
   script:
-    - infra/scripts/ci-container-build.sh verify
+    - IMAGE_TAR_DIR=image-tars infra/scripts/ci-container-build.sh verify
+  artifacts:
+    name: "indezy-image-tars-$CI_COMMIT_SHORT_SHA"
+    expire_in: 1 day
+    paths:
+      - image-tars/
   rules:
     - if: '$READER_CANARY == "true"'
       when: never
@@ -297,7 +302,9 @@ variables:
 
 03-security:
   stage: verify
-  needs: []
+  needs:
+    - job: 03-package
+      artifacts: true
   image:
     name: docker.io/aquasec/trivy:0.76.2@sha256:6fa071ef8daa2e58b90cbf1710bedca91adbb3bf98693533226f442035b836a6
     entrypoint: [""]
@@ -313,11 +320,13 @@ variables:
       policy: pull-push
   script:
     - mkdir -p security-reports
-    - trivy fs --offline-scan --include-dev-deps --scanners vuln,misconfig,secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --format json --output security-reports/trivy.json .
+    - trivy fs --offline-scan --include-dev-deps --scanners vuln,misconfig,secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --format json --output security-reports/trivy.json .
     - trivy convert --scanners vuln,misconfig,secret --format sarif --output security-reports/trivy.sarif security-reports/trivy.json
     - trivy convert --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --format table security-reports/trivy.json
     - trivy convert --scanners vuln,misconfig --severity CRITICAL --format table --exit-code 1 security-reports/trivy.json
     - trivy convert --scanners secret --format table --exit-code 1 security-reports/trivy.json
+    - trivy image --input image-tars/indezy-server.tar --severity CRITICAL --ignore-unfixed --format table --exit-code 1
+    - trivy image --input image-tars/indezy-web.tar --severity CRITICAL --ignore-unfixed --format table --exit-code 1
   artifacts:
     name: "indezy-security-$CI_COMMIT_SHORT_SHA"
     when: always
@@ -350,6 +359,8 @@ variables:
           - SUITE: web
       artifacts: false
     - job: 03-package
+      artifacts: false
+    - job: 03-security
       artifacts: false
   image:
     name: docker.io/library/maven@sha256:583d61cfc8455fc01a8f2fbc614f498ef0d5bf4a4e297d34c64ed8b7d602e02c

@@ -55,6 +55,8 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+        - protocol: TCP
+          port: 8081
 ---
 # The API's outbound traffic: DNS, the shared PostgreSQL, Keycloak and ClamAV in infra, and the public internet for the job
 # boards, geocoding and mail. Private ranges stay closed, so a pasted posting link whose name passed PublicHosts and
@@ -131,8 +133,11 @@ spec:
               - 127.0.0.0/8
               - 169.254.0.0/16
               - 172.16.0.0/12
+              - 192.0.0.0/24
               - 192.168.0.0/16
+              - 198.18.0.0/15
               - 224.0.0.0/4
+              - 240.0.0.0/4
       ports:
         - protocol: TCP
           port: 443

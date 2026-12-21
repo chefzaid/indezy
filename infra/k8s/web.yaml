@@ -17,6 +17,7 @@ spec:
         app: indezy-web
     spec:
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -52,6 +53,10 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
           volumeMounts:
             - name: nginx-cache
               mountPath: /var/cache/nginx

@@ -63,7 +63,7 @@ groups:
           summary: The Indezy API is slow
           description: 'One Indezy API request in twenty took over {{ $value | humanizeDuration }} for 15 minutes.'
       - alert: IndezyServerDown
-        expr: max(up{namespace="apps",app="indezy-server"}) == 0
+        expr: max(up{namespace="apps",app="indezy-server"}) == 0 or absent(up{namespace="apps",app="indezy-server"})
         for: 2m
         labels:
           severity: critical
@@ -97,9 +97,9 @@ groups:
           description: '{{ $value | printf "%.0f" }} requests are waiting for a HikariCP database connection in indezy-server.'
       - alert: IndezyJvmHeapHigh
         expr: |
-          max(
-            jvm_memory_used_bytes{namespace="apps",app="indezy-server",area="heap"}
-            / jvm_memory_max_bytes{namespace="apps",app="indezy-server",area="heap"}
+          max by (pod) (
+            sum by (pod) (jvm_memory_used_bytes{namespace="apps",app="indezy-server",area="heap"})
+            / sum by (pod) (jvm_memory_max_bytes{namespace="apps",app="indezy-server",area="heap"} > 0)
           ) > 0.85
         for: 10m
         labels:
