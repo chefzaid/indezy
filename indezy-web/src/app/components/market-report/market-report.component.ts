@@ -150,7 +150,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
     table { width: 100%; border-collapse: collapse; font-size: .875rem; }
     th, td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--app-border); }
     th:first-child, td:first-child { text-align: left; }
-    .regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
     .regions li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
     .regions span { flex: 1; }
     .regions small { flex-basis: 100%; color: var(--mat-sys-on-surface-variant); }

@@ -100,4 +100,28 @@ describe('BackNavigationService', () => {
     expect(location.back).not.toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/contacts']);
   });
+
+  it('navigates by url when given a string fallback', () => {
+    const navigateByUrl = jasmine.createSpy('navigateByUrl').and.resolveTo(true);
+    (router as unknown as { navigateByUrl: jasmine.Spy }).navigateByUrl = navigateByUrl;
+    visit(1, '/network/saved');
+
+    service.back('/network');
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/network');
+  });
+
+  it('pops history in leaveForm when returning to the page that opened the form, otherwise replaces the form URL', () => {
+    visit(1, '/clients/5?tab=projects');
+    visit(2, '/projects/42');
+    visit(3, '/projects/42/edit');
+
+    service.leaveForm(['/projects', 42], '/projects/42');
+    expect(location.back).toHaveBeenCalledTimes(1);
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    service.leaveForm(['/projects', 99], '/projects/99');
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 99], { replaceUrl: true });
+    expect(service.hasStarted).toBeTrue();
+  });
 });

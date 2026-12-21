@@ -5,8 +5,10 @@
 
   mat-card-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     padding-bottom: 16px;
 
     mat-card-title {
@@ -55,11 +57,11 @@
 }
 
 .filter-field {
-  min-width: 180px;
+  min-width: min(180px, 100%);
   flex: 1;
 
   &.search-field {
-    min-width: 260px;
+    min-width: min(260px, 100%);
     flex: 2;
   }
 }
@@ -83,13 +85,14 @@
 
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(350px, 100%), 1fr));
   gap: 20px;
 }
 
 .project-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   border-radius: var(--app-radius);
   box-shadow: var(--app-card-shadow);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -109,11 +112,13 @@
   font-weight: 600;
   color: var(--app-text);
   margin-bottom: 4px;
+  overflow-wrap: anywhere;
 }
 
 .project-client {
   color: var(--app-link);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .project-status {
@@ -154,8 +159,11 @@
   gap: 6px;
   font-size: 14px;
   color: var(--app-text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
   
   mat-icon {
+    flex-shrink: 0;
     font-size: 16px;
     width: 16px;
     height: 16px;
@@ -172,8 +180,11 @@
   border-radius: 8px;
   font-size: 14px;
   color: var(--app-text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
   
   mat-icon {
+    flex-shrink: 0;
     font-size: 16px;
     width: 16px;
     height: 16px;
@@ -187,6 +198,7 @@
   line-height: 1.5;
   margin: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -263,7 +275,7 @@
   }
   
   .projects-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   
   .project-details {

@@ -113,7 +113,7 @@ describe('ClientFormComponent', () => {
       activityReportLayout: 'DAILY_TABLE', activityReportLanguage: 'FR', activityReportShowsLocation: true,
       activityReportFooter: undefined
     }));
-    expect(navigate).toHaveBeenCalledWith(['/clients', 9]);
+    expect(navigate).toHaveBeenCalledWith(['/clients', 9], { replaceUrl: true });
   });
 
   it('loads and saves the client\'s activity report template', () => {
@@ -254,7 +254,7 @@ describe('ClientFormComponent', () => {
     clients.getById.and.returnValue(of({ id: 9, companyName: 'Acme', city: 'Lyon', isFinal: true } as ClientDto));
     editing.ngOnInit();
     editing.onCancel();
-    expect(navigate).toHaveBeenCalledWith(['/clients', 9]);
+    expect(navigate).toHaveBeenCalledWith(['/clients', 9], { replaceUrl: true });
 
     TestBed.resetTestingModule();
     const creating = create();

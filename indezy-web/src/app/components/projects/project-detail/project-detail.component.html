@@ -45,7 +45,11 @@
             }
             @if (project.middlemanName) {
               <span class="subtitle-sep">•</span>
-              <span>{{ 'projects.detail.via' | translate:{ name: project.middlemanName } }}</span>
+              @if (project.middlemanId) {
+                <a [routerLink]="['/clients', project.middlemanId]" class="client-link">{{ 'projects.detail.via' | translate:{ name: project.middlemanName } }}</a>
+              } @else {
+                <span>{{ 'projects.detail.via' | translate:{ name: project.middlemanName } }}</span>
+              }
             }
             @if (project.sourceName) {
               <span class="subtitle-sep">•</span>

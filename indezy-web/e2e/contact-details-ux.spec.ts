@@ -78,3 +78,91 @@ test('shows job title in columns, keeps long contact values inside boxes, and re
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/clients\/3\?tab=contacts$/);
 });
+
+test('preserves Back navigation across companies and projects, preselects company on new project, shows SIREN/VAT, and prevents card overflow', async ({ page }) => {
+  await mockWorkspaceSession(page, 'en');
+  await mockWorkspaceData(page, 'en');
+
+  const longDomain = 'very-long-enterprise-subdivision-portal.international-technology-consulting-group.example.com';
+  const acme = {
+    id: 3, companyName: 'Acme', city: 'Lyon', isFinal: true, totalProjects: 2,
+    domain: longDomain, siren: '552100554', vatNumber: 'FR40552100554',
+    notes: 'https://very-long-unbroken-company-reference-url.example.com/contracts/framework/2026/master-services-agreement'
+  };
+  const esn = { id: 9, companyName: 'Capgemini', city: 'Paris', isFinal: false, totalProjects: 1 };
+  let mission = {
+    id: 42, role: 'Principal_Platform_Architect_With_A_Very_Long_Unbroken_Role_Title', status: 'INTERVIEW',
+    clientId: 3, clientName: 'Acme', middlemanId: 9, middlemanName: 'Capgemini',
+    dailyRate: 650, workMode: 'HYBRID', startDate: '2026-11-02', durationInMonths: 6,
+    techStack: 'Java,SpringBoot,Kubernetes,OpenTelemetry,DistributedSystemsArchitectureWithoutSpaces',
+    totalSteps: 1, completedSteps: 0, freelanceId: 1
+  };
+
+  await page.route('**/api/clients/by-freelance/1', route => route.fulfill({ json: [acme, esn] }));
+  await page.route('**/api/clients/3', route => route.fulfill({ json: acme }));
+  await page.route('**/api/clients/9', route => route.fulfill({ json: esn }));
+  await page.route('**/api/projects/by-freelance/1', route => route.fulfill({ json: [mission] }));
+  await page.route('**/api/projects/by-client/3', route => route.fulfill({ json: [mission] }));
+  await page.route('**/api/projects/42', route => {
+    if (route.request().method() === 'PUT') {
+      mission = { ...mission, ...route.request().postDataJSON() };
+      return route.fulfill({ json: mission });
+    }
+    return route.fulfill({ json: mission });
+  });
+
+  // 1. Company details shows SIREN and VAT, and long website/notes stay inside cards on desktop & phone.
+  await page.goto('/clients/3');
+  await expect(page.locator('[data-client-siren]')).toContainText('552100554');
+  await expect(page.locator('[data-client-vat]')).toContainText('FR40552100554');
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/clients/3', '/projects/42', '/projects', '/dashboard']) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const overflow = await page.evaluate(() => {
+        const pageOverflow = document.documentElement.scrollWidth - window.innerWidth;
+        const cards = Array.from(document.querySelectorAll('.info-card, .project-card, .insight-card, .reminder-card')) as HTMLElement[];
+        const cardOverflows = cards
+          .filter(card => card.offsetWidth > 0)
+          .map(card => {
+            const offenders = Array.from(card.querySelectorAll('*'))
+              .filter(el => el.scrollWidth > el.clientWidth + 1)
+              .map(el => `${el.tagName}.${el.className}:${el.scrollWidth}/${el.clientWidth}`);
+            return { text: card.innerText.slice(0, 40), delta: Math.ceil(card.scrollWidth - card.clientWidth), offenders };
+          })
+          .filter(item => item.delta > 1);
+        return { pageOverflow, cardOverflows };
+      });
+      expect(overflow.pageOverflow, `page overflow on ${path} at ${width}px`).toBeLessThanOrEqual(0);
+      expect(overflow.cardOverflows, `card overflow on ${path} at ${width}px`).toEqual([]);
+    }
+  }
+
+  // 2. From Company's Projects tab -> open Project -> Edit -> Cancel -> Back returns to Company's Projects tab.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/clients/3?tab=projects');
+  await page.locator('tr.clickable-row').first().click();
+  await expect(page).toHaveURL(/\/projects\/42$/);
+
+  // Middleman link opens the ESN company page, and Back returns to the Project.
+  await page.locator('.header-subtitle a', { hasText: 'Capgemini' }).click();
+  await expect(page).toHaveURL(/\/clients\/9$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/42$/);
+
+  // Edit Project -> Cancel -> Back still returns to /clients/3?tab=projects (not the edit form or /projects).
+  await page.locator('.header-card').getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/42\/edit$/);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/42$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/clients\/3\?tab=projects$/);
+
+  // 3. New project from Company page preselects the company, and Cancel returns to the Company page.
+  await page.getByRole('button', { name: /New/i }).click();
+  await expect(page).toHaveURL(/\/projects\/new\?clientId=3$/);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page).toHaveURL(/\/clients\/3\?tab=projects$/);
+});

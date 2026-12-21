@@ -112,7 +112,7 @@ h2 {
 
   .figures {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
     gap: 12px;
     margin: 0 0 12px;
 
@@ -130,7 +130,7 @@ h2 {
 
   .breakdown {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
     gap: 16px;
 
     ul {

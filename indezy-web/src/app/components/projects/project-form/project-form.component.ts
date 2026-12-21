@@ -35,6 +35,7 @@ import { AiRateSuggestionComponent } from './ai-rate-suggestion/ai-rate-suggesti
 import { AiPostingDialogComponent, AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -126,6 +127,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private readonly destroy$ = new Subject<void>();
   private readonly dialog = inject(MatDialog);
+  private readonly backNavigation = inject(BackNavigationService);
 
   constructor(
     private readonly fb: FormBuilder,
@@ -158,6 +160,9 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       this.projectForm.patchValue({ status: requestedStatus });
     }
 
+    const queryClientId = this.route.snapshot.queryParamMap.get('clientId');
+    const queryMiddlemanId = this.route.snapshot.queryParamMap.get('middlemanId');
+
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (params['id']) {
         this.projectId = +params['id'];
@@ -165,6 +170,15 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         this.loadProject();
       }
     });
+
+    if (!this.isEditMode) {
+      if (queryClientId && Number.isInteger(+queryClientId) && +queryClientId > 0) {
+        this.projectForm.patchValue({ clientId: +queryClientId });
+      }
+      if (queryMiddlemanId && Number.isInteger(+queryMiddlemanId) && +queryMiddlemanId > 0) {
+        this.projectForm.patchValue({ middlemanId: +queryMiddlemanId });
+      }
+    }
   }
 
   /** Why it was refused is kept only while the opportunity is refused: abandoned or withdrawn. */
@@ -341,7 +355,11 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.notificationService.success(this.isEditMode ? 'projects.updateSuccess' : 'projects.createSuccess');
           const savedId = saved?.id ?? this.projectId;
           this.saved = true;
-          void this.router.navigate(savedId ? ['/projects', savedId] : ['/projects']);
+          if (savedId) {
+            this.backNavigation.leaveForm(['/projects', savedId], `/projects/${savedId}`);
+          } else {
+            this.backNavigation.leaveForm(['/projects'], '/projects');
+          }
         },
         error: (error: HttpErrorResponse) => {
           console.error('Error saving project:', error);
@@ -434,7 +452,11 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   onCancel(): void {
-    void this.router.navigate(this.isEditMode && this.projectId ? ['/projects', this.projectId] : ['/projects']);
+    if (this.isEditMode && this.projectId) {
+      this.backNavigation.leaveForm(['/projects', this.projectId], `/projects/${this.projectId}`);
+    } else {
+      this.backNavigation.back(['/projects']);
+    }
   }
 
   getFieldError(fieldName: string): string {

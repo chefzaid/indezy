@@ -74,6 +74,7 @@ import { DossierButtonComponent } from '../../profile/dossier-button/dossier-but
 import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
 import { AiChatComponent } from './ai-chat/ai-chat.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { countKey } from '../../../shared/utils/count-key';
 
 @Component({
@@ -111,6 +112,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
 
   /** Names the browser tab after the record shown. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
+  private readonly backNavigation = inject(BackNavigationService);
   @ViewChild('statusTrigger') private statusTrigger?: MatMenuTrigger;
   private readonly injector = inject(Injector);
   project?: ProjectDto;
@@ -424,7 +426,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
   }
 
   onBack(): void {
-    void this.router.navigate(['/projects']);
+    this.backNavigation.back(['/projects']);
   }
 
   onEdit(): void {

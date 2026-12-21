@@ -22,6 +22,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { Company, CompanyService } from '../../../services/company/company.service';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 @Component({
     selector: 'app-client-form',
@@ -70,6 +71,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private readonly destroy$ = new Subject<void>();
   private readonly companyService = inject(CompanyService);
+  private readonly backNavigation = inject(BackNavigationService);
   /** The directory's companies matching the name typed. */
   companies: Company[] = [];
   /** The name of the company last picked, not looked up again. */
@@ -233,7 +235,11 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         this.notificationService.success(this.isEditMode ? 'clients.updateSuccess' : 'clients.createSuccess');
         const savedId = saved?.id ?? this.clientId;
         this.saved = true;
-        void this.router.navigate(savedId ? ['/clients', savedId] : ['/clients']);
+        if (savedId) {
+          this.backNavigation.leaveForm(['/clients', savedId], `/clients/${savedId}`);
+        } else {
+          this.backNavigation.leaveForm(['/clients'], '/clients');
+        }
       },
       error: (error) => {
         console.error('Error saving client:', error);
@@ -249,7 +255,11 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   onCancel(): void {
-    void this.router.navigate(this.isEditMode && this.clientId ? ['/clients', this.clientId] : ['/clients']);
+    if (this.isEditMode && this.clientId) {
+      this.backNavigation.leaveForm(['/clients', this.clientId], `/clients/${this.clientId}`);
+    } else {
+      this.backNavigation.back(['/clients']);
+    }
   }
 
   getFieldError(fieldName: string): string {

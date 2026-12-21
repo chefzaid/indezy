@@ -53,6 +53,7 @@
   margin: 0 0 16px;
 
   .kpi {
+    min-width: 0;
     padding: 10px 12px;
     border-radius: 10px;
     background: var(--app-subtle);
@@ -67,6 +68,7 @@
     margin: 4px 0 0;
     font-size: 1.15rem;
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -74,6 +76,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 24px;
+
+  > section {
+    min-width: 0;
+  }
 
   h2 {
     margin: 0 0 8px;
@@ -96,11 +102,13 @@
     display: block;
     color: var(--app-link);
     font-weight: 500;
+    overflow-wrap: anywhere;
   }
 
   .facts {
     color: var(--app-text-muted);
     font-size: 0.85rem;
+    overflow-wrap: anywhere;
   }
 }
 

@@ -1,7 +1,7 @@
 .busy { display: flex; justify-content: center; padding: 24px; }
 .intro { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); }
 .wide { width: 100%; }
-.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px 12px; margin-bottom: 8px; }
 .block { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
 .block mat-form-field { width: 100%; }
 .head { display: flex; align-items: center; gap: 4px; }

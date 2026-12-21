@@ -61,7 +61,7 @@
 
 .counts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-self: stretch;
   margin: 12px 0 4px;
   border-top: 1px solid var(--app-border);

@@ -15,7 +15,7 @@ describe('ClientListComponent', () => {
   let navigate: jasmine.Spy;
 
   const acme: ClientDto = { id: 1, companyName: 'Acme', city: 'Lyon', isFinal: true, rating: 5, totalProjects: 1,
-    domain: 'acme.fr' };
+    domain: 'acme.fr', siren: '552100554', vatNumber: 'FR40552100554' };
   const capgemini: ClientDto = { id: 2, companyName: 'capgemini', city: 'Paris', isFinal: false, rating: 3, totalProjects: 4,
     notes: 'Grand compte' };
   const bnp: ClientDto = { id: 3, companyName: 'BNP', city: 'Paris', isFinal: true, isBlacklisted: true,
@@ -103,6 +103,8 @@ describe('ClientListComponent', () => {
     expect(filter(component, { type: 'ALL', city: 'Paris' })).toEqual(['BNP', 'capgemini']);
     expect(filter(component, { city: '', searchQuery: ' GRAND ' })).toEqual(['capgemini']);
     expect(filter(component, { searchQuery: 'acme.fr' })).toEqual(['Acme']);
+    expect(filter(component, { searchQuery: '552100554' })).toEqual(['Acme']);
+    expect(filter(component, { searchQuery: 'FR40552100554' })).toEqual(['Acme']);
     expect(component.hasActiveFilters()).toBeTrue();
   });
 

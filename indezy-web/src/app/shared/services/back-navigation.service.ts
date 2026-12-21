@@ -59,6 +59,11 @@ export class BackNavigationService {
     this.cursor = this.stack.length - 1;
   }
 
+  /** Whether router navigation tracking has been started. */
+  get hasStarted(): boolean {
+    return this.started;
+  }
+
   /** Whether there is an earlier page in this session's stack to return to. */
   get canGoBack(): boolean {
     return this.cursor > 0;
@@ -70,11 +75,25 @@ export class BackNavigationService {
   }
 
   /** Returns to the previous in-app page, or navigates to {@code fallback} when opened directly. */
-  back(fallback: unknown[]): void {
+  back(fallback: string | unknown[]): void {
     if (this.canGoBack) {
       this.location.back();
+    } else if (typeof fallback === 'string') {
+      void this.router.navigateByUrl(fallback);
     } else {
       void this.router.navigate(fallback);
+    }
+  }
+
+  /**
+   * Leaves a create/edit form without stranding it in the Back stack: pops history when the form was opened directly
+   * from {@code targetPath}, otherwise replaces the form's history entry with {@code target}.
+   */
+  leaveForm(target: unknown[], targetPath?: string): void {
+    if (targetPath && this.previousUrl === targetPath && this.canGoBack) {
+      this.location.back();
+    } else {
+      void this.router.navigate(target, { replaceUrl: true });
     }
   }
 }

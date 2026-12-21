@@ -10,15 +10,18 @@
   margin-bottom: 12px;
 
   .search-field {
-    flex: 2 1 280px;
+    flex: 2 1 min(280px, 100%);
+    min-width: 0;
   }
 
   .filter-field {
-    flex: 1 1 160px;
+    flex: 1 1 min(160px, 100%);
+    min-width: 0;
   }
 
   .order-field {
-    flex: 0 1 150px;
+    flex: 0 1 min(150px, 100%);
+    min-width: 0;
   }
 }
 

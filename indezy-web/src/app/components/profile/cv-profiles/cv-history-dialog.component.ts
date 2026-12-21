@@ -143,11 +143,11 @@ export function historyRows(before: Block[], now: Block[]): HistoryRow[] {
     .text { flex: 1 1 180px; display: flex; flex-direction: column; }
     .row { padding: 6px 0 0; }
     h3 { margin: 0 0 2px; font-size: .9rem; }
-    .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .diff { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .diff del { color: var(--mat-sys-error); text-decoration: line-through; }
     .diff ins { text-decoration: none; background: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent); border-radius: 2px; }
-    @media (max-width: 600px) { .sides { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .sides { grid-template-columns: minmax(0, 1fr); } }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

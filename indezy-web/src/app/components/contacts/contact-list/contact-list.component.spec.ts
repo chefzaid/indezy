@@ -89,6 +89,8 @@ describe('ContactListComponent', () => {
     expect(component.displayedColumns).toContain('jobTitle');
     expect(fixture.nativeElement.querySelector('a.email-link').getAttribute('href')).toBe('mailto:zoe@zenika.fr');
     expect(fixture.nativeElement.querySelector('a.phone-link').getAttribute('href')).toBe('tel:0601');
+    expect(fixture.nativeElement.querySelector('a.row-link[href="/contacts/1"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('a.row-link[href="/clients/2"]')).not.toBeNull();
     // The count a screen reader hears as the filters narrow the list.
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('contacts.resultsCount');
   });

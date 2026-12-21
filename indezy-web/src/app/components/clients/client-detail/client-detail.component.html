@@ -87,6 +87,20 @@
                   }
                 </span>
               </div>
+              @if (client.siren) {
+                <mat-divider></mat-divider>
+                <div class="info-item" data-client-siren>
+                  <span class="info-label"><mat-icon>tag</mat-icon>{{ 'clients.form.billing.siren' | translate }}</span>
+                  <span class="info-value">{{ client.siren }}</span>
+                </div>
+              }
+              @if (client.vatNumber) {
+                <mat-divider></mat-divider>
+                <div class="info-item" data-client-vat>
+                  <span class="info-label"><mat-icon>receipt</mat-icon>{{ 'clients.form.billing.vatNumber' | translate }}</span>
+                  <span class="info-value">{{ client.vatNumber }}</span>
+                </div>
+              }
             </mat-card-content>
           </mat-card>
 

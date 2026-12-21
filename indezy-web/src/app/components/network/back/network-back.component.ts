@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 /**
  * **Back** at the top of the network's pages: to the page the reader came from within the app, or to the feed (or the
@@ -21,12 +22,15 @@ import { TranslateModule } from '@ngx-translate/core';
 export class NetworkBackComponent {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly backNavigation = inject(BackNavigationService);
 
   /** Where Back goes when there is no page to go back to. */
   @Input() fallback = '/network';
 
   back(): void {
-    if (this.router.lastSuccessfulNavigation()?.previousNavigation) {
+    if (this.backNavigation.canGoBack) {
+      this.backNavigation.back(this.fallback);
+    } else if (!this.backNavigation.hasStarted && this.router.lastSuccessfulNavigation()?.previousNavigation) {
       this.location.back();
     } else {
       void this.router.navigateByUrl(this.fallback);

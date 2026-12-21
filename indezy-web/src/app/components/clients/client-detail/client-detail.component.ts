@@ -30,6 +30,7 @@ import { CompanyScorecardComponent } from '../../../shared/components/company-sc
 import { MembersScorecardComponent } from '../../../shared/components/members-scorecard/members-scorecard.component';
 import { ClientReviewsComponent } from '../client-reviews/client-reviews.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
@@ -55,6 +56,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 export class ClientDetailComponent implements OnInit, OnDestroy {
   /** Names the browser tab after the record shown. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
+  private readonly backNavigation = inject(BackNavigationService);
   client?: ClientDto;
   contacts: ContactDto[] = [];
   /** Missions delivered for this client or intermediated by it. */
@@ -207,11 +209,14 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   }
 
   onBack(): void {
-    void this.router.navigate(['/clients']);
+    this.backNavigation.back(['/clients']);
   }
 
   onNewProject(): void {
-    void this.router.navigate(['/projects/new']);
+    const queryParams = this.clientId
+      ? (this.client?.isFinal === false ? { middlemanId: this.clientId } : { clientId: this.clientId })
+      : {};
+    void this.router.navigate(['/projects/new'], Object.keys(queryParams).length ? { queryParams } : {});
   }
 
   openProject(project: ProjectDto): void {

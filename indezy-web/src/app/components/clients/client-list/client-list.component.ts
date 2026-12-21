@@ -153,7 +153,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
     const filtered = this.clients.filter(client =>
       this.matchesType(client, filters.type) &&
       (!filters.city || client.city === filters.city) &&
-      (!query || [client.companyName, client.city, client.address, client.notes, client.domain]
+      (!query || [client.companyName, client.city, client.address, client.notes, client.domain, client.siren, client.vatNumber]
         .some(value => value?.toLowerCase().includes(query)))
     );
     this.filteredClients = this.sortClients(filtered, filters.sortBy, filters.sortOrder);

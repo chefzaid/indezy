@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, LOCALE_ID, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 
-import { Router } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
@@ -31,6 +31,7 @@ import { countKey } from '../../../shared/utils/count-key';
 @Component({
     selector: 'app-contact-list',
     imports: [PageHeaderComponent, 
+    RouterModule,
     FormsModule,
     MatTableModule,
     MatButtonModule,

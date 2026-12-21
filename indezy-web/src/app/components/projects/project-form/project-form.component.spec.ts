@@ -77,7 +77,18 @@ describe('ProjectFormComponent', () => {
     expect(projects.create).toHaveBeenCalledWith(jasmine.objectContaining({
       role: 'Architecte cloud', dailyRate: 700, clientId: 3, seasonId: 4, status: ProjectStatus.CONTACT, freelanceId: 7
     }));
-    expect(navigate).toHaveBeenCalledWith(['/projects', 41]);
+    expect(navigate).toHaveBeenCalledWith(['/projects', 41], { replaceUrl: true });
+  });
+
+  it('preselects client or middleman passed in query params for a new opportunity', () => {
+    const withClient = create(undefined, { clientId: '3' });
+    withClient.detectChanges();
+    expect(withClient.componentInstance.projectForm.value.clientId).toBe(3);
+
+    TestBed.resetTestingModule();
+    const withEsn = create(undefined, { middlemanId: '9' });
+    withEsn.detectChanges();
+    expect(withEsn.componentInstance.projectForm.value.middlemanId).toBe(9);
   });
 
   it('fills the working days of the year, its public holidays left out, and of the next one from November', () => {
@@ -194,7 +205,7 @@ describe('ProjectFormComponent', () => {
       const [offerId, sent] = offers.importOffer.calls.mostRecent().args;
       expect(offerId).toBe(7);
       expect(sent).toEqual(jasmine.objectContaining({ role: 'Tech lead Java', clientId: undefined, sourceId: undefined, freelanceId: 7 }));
-      expect(navigate).toHaveBeenCalledWith(['/projects', 42]);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 42], { replaceUrl: true });
     });
 
     it('keeps a client and source the workspace has', () => {
@@ -239,7 +250,7 @@ describe('ProjectFormComponent', () => {
       const [sent] = offers.importPosting.calls.mostRecent().args;
       expect(sent).toEqual(jasmine.objectContaining({ clientName: 'Acme', sourceName: 'acme-careers.fr', sourceLink: 'https://www.acme-careers.fr' }));
       expect(sent.project).toEqual(jasmine.objectContaining({ role: 'Développeur Java', clientId: undefined, sourceId: undefined }));
-      expect(navigate).toHaveBeenCalledWith(['/projects', 44]);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 44], { replaceUrl: true });
       // A link that gave nothing to fill in leaves the form as it is.
       fixture.componentInstance.fillFromOffer({ status: 'GONE', siteName: 'acme-careers.fr' });
       expect(fixture.componentInstance.offerLink).toBe(posting);

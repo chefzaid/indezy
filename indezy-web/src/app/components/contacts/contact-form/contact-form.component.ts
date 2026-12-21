@@ -257,18 +257,14 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     this.navigateAway(this.isEditMode ? this.contactId : undefined);
   }
 
-  /** Returns to the client page when opened from it, otherwise to the contact (or the list) without leaving the form in Back history. */
+  /** Returns to the client page when opened from it, otherwise to the contact (or previous page / list) without leaving the form in Back history. */
   private navigateAway(contactId?: number): void {
     if (this.parentClientId) {
       void this.router.navigate(['/clients', this.parentClientId], { queryParams: { tab: 'contacts' }, replaceUrl: true });
     } else if (contactId) {
-      if (this.backNavigation.previousUrl === `/contacts/${contactId}`) {
-        this.backNavigation.back(['/contacts', contactId]);
-      } else {
-        void this.router.navigate(['/contacts', contactId], { replaceUrl: true });
-      }
+      this.backNavigation.leaveForm(['/contacts', contactId], `/contacts/${contactId}`);
     } else {
-      void this.router.navigate(['/contacts']);
+      this.backNavigation.back(['/contacts']);
     }
   }
 

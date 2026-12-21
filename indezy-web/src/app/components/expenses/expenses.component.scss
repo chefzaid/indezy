@@ -46,7 +46,7 @@
 
 .breakdown {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 16px;
   margin-bottom: 16px;
 
@@ -61,7 +61,7 @@
   // Each month a button that shows it, the one shown in bold.
   .month-link {
     display: grid;
-    grid-template-columns: 48px 1fr 72px;
+    grid-template-columns: 48px minmax(0, 1fr) 72px;
     gap: 8px;
     align-items: center;
     width: 100%;

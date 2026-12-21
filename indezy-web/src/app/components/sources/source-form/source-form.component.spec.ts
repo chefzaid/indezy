@@ -60,7 +60,7 @@ describe('SourceFormComponent', () => {
       }));
       expect(sources.create.calls.mostRecent().args[0].popularityRating).toBeNull();
       expect(notifications.success).toHaveBeenCalledWith('sources.createSuccess');
-      expect(navigate).toHaveBeenCalledWith(['/sources']);
+      expect(navigate).toHaveBeenCalledWith(['/sources'], { replaceUrl: true });
     });
 
     it('knows when what was typed would be lost by leaving, and not once saved', () => {
@@ -156,7 +156,7 @@ describe('SourceFormComponent', () => {
 
       expect(sources.update).toHaveBeenCalledWith(4, jasmine.objectContaining({ name: 'Malt', notes: 'Best leads', freelanceId: 7 }));
       expect(notifications.success).toHaveBeenCalledWith('sources.updateSuccess');
-      expect(navigate).toHaveBeenCalledWith(['/sources']);
+      expect(navigate).toHaveBeenCalledWith(['/sources'], { replaceUrl: true });
     });
 
     it('reports a failed update', () => {

@@ -15,7 +15,7 @@ describe('ContactFormComponent', () => {
   let contacts: jasmine.SpyObj<ContactService>;
   let clients: jasmine.SpyObj<ClientService>;
   let notifications: jasmine.SpyObj<NotificationService>;
-  let backNavigation: { previousUrl: string | null; back: jasmine.Spy };
+  let backNavigation: { previousUrl: string | null; back: jasmine.Spy; leaveForm: jasmine.Spy };
   let navigate: jasmine.Spy;
 
   const loaded: ContactDto = { id: 3, firstName: 'Alice', lastName: 'Martin', jobTitle: 'Engineering Manager', email: 'alice@acme.fr', phone: '0601',
@@ -35,7 +35,17 @@ describe('ContactFormComponent', () => {
     contacts.getForCurrentFreelance.and.returnValue(options.managers ?? of([]));
     clients = jasmine.createSpyObj('ClientService', ['getForCurrentFreelance']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
-    backNavigation = { previousUrl: options.previousUrl ?? null, back: jasmine.createSpy('back') };
+    backNavigation = {
+      previousUrl: options.previousUrl ?? null,
+      back: jasmine.createSpy('back').and.callFake((fallback: unknown[]) => void TestBed.inject(Router).navigate(fallback)),
+      leaveForm: jasmine.createSpy('leaveForm').and.callFake((target: unknown[], targetPath?: string) => {
+        if (targetPath && backNavigation.previousUrl === targetPath) {
+          backNavigation.back(target);
+        } else {
+          void TestBed.inject(Router).navigate(target, { replaceUrl: true });
+        }
+      })
+    };
     clients.getForCurrentFreelance.and.returnValue(options.clientList ?? of([
       { id: 2, companyName: 'Zenika', city: 'Paris', isFinal: false },
       { id: 1, companyName: 'Acme', city: 'Lyon', isFinal: true }
@@ -262,12 +272,11 @@ describe('ContactFormComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/contacts', 3], { replaceUrl: true });
     });
 
-    it('pops history when returning to the contact detail page it was opened from', () => {
+    it('delegates leaving the edit form to backNavigation', () => {
       const component = create({ params: { contactId: 3 }, previousUrl: '/contacts/3' }).componentInstance;
       component.onCancel();
 
-      expect(backNavigation.back).toHaveBeenCalledWith(['/contacts', 3]);
-      expect(navigate).not.toHaveBeenCalled();
+      expect(backNavigation.leaveForm).toHaveBeenCalledWith(['/contacts', 3], '/contacts/3');
     });
 
     it('falls back to the edited contact when the save returns nothing', () => {

@@ -26,7 +26,7 @@ describe('ClientDetailComponent', () => {
 
   const client: ClientDto = {
     id: 9, companyName: 'Capgemini', city: 'Paris', isFinal: false, isBlacklisted: true, blacklistReason: 'Late payments',
-    rating: 4, domain: 'capgemini.com', notes: 'Big ESN', averageDailyRate: 610
+    rating: 4, domain: 'capgemini.com', notes: 'Big ESN', averageDailyRate: 610, siren: '552100554', vatNumber: 'FR40552100554'
   };
   const contact = (id: number | undefined, firstName: string, overrides: Partial<ContactDto> = {}): ContactDto =>
     ({ id, firstName, lastName: 'Martin', clientId: 9, ...overrides });
@@ -119,6 +119,8 @@ describe('ClientDetailComponent', () => {
     expect(page).toContain('4/5');
     expect(page).toContain('Late payments');
     expect(page).toContain('Big ESN');
+    expect(page).toContain('552100554');
+    expect(page).toContain('FR40552100554');
     expect(page).toContain('clients.detail.averageRate');
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[target="_blank"]');
     expect(link.href).toBe('https://capgemini.com/');
@@ -202,7 +204,7 @@ describe('ClientDetailComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/clients', 9, 'contacts', 'new']);
   });
 
-  it('navigates back, to edit and to a new mission', () => {
+  it('navigates back, to edit and to a new mission preselecting the company', () => {
     const component = create().componentInstance;
 
     component.onBack();
@@ -210,7 +212,11 @@ describe('ClientDetailComponent', () => {
     component.onEdit();
     expect(navigate).toHaveBeenCalledWith(['/clients', 9, 'edit']);
     component.onNewProject();
-    expect(navigate).toHaveBeenCalledWith(['/projects/new']);
+    expect(navigate).toHaveBeenCalledWith(['/projects/new'], { queryParams: { middlemanId: 9 } });
+
+    component.client = { ...client, isFinal: true };
+    component.onNewProject();
+    expect(navigate).toHaveBeenCalledWith(['/projects/new'], { queryParams: { clientId: 9 } });
   });
 
   it('returns to the list when the client does not exist', () => {

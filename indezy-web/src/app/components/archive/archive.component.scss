@@ -21,13 +21,14 @@
 
 .archive-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
 }
 
 .archive-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   cursor: pointer;
   transition: box-shadow 0.2s;
 
@@ -51,6 +52,8 @@
 
   .archive-role {
     font-weight: 500;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   // The pipeline's stage colours (PROJECT_STATUS_COLORS).
@@ -72,17 +75,21 @@
 
 .archive-client {
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .archive-tech {
   margin-top: 8px;
   font-size: 0.85em;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .archive-meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 4px 8px;
   margin-top: auto;
   padding-top: 12px;
   font-size: 0.85em;
@@ -91,6 +98,7 @@
 
 .archive-archived {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;

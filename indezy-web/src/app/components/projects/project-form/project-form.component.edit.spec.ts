@@ -108,7 +108,7 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
         status: ProjectStatus.WITHDRAWN, refusedBy: undefined, lostReason: 'RATE_TOO_LOW'
       }));
       expect(notifications.success).toHaveBeenCalledWith('projects.updateSuccess');
-      expect(navigate).toHaveBeenCalledWith(['/projects', 40]);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 40], { replaceUrl: true });
     });
 
     it('forgets why it was refused once it is back in the pipeline', () => {
@@ -121,7 +121,7 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
 
       expect(projects.update.calls.mostRecent().args[1].refusedBy).toBeUndefined();
       expect(projects.update.calls.mostRecent().args[1].lostReason).toBeUndefined();
-      expect(navigate).toHaveBeenCalledWith(['/projects', 40]);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 40], { replaceUrl: true });
     });
 
     it('keeps why it was refused while the project stays refused, abandoned or withdrawn', () => {
@@ -171,7 +171,7 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
 
       button(fixture, 'common.cancel').click();
 
-      expect(navigate).toHaveBeenCalledWith(['/projects', 40]);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 40], { replaceUrl: true });
     });
 
     it('goes back to the list of a project that does not exist', () => {
@@ -247,7 +247,7 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
 
       component.onSubmit();
       expect(notifications.success).toHaveBeenCalledWith('projects.createSuccess');
-      expect(navigate).toHaveBeenCalledWith(['/projects']);
+      expect(navigate).toHaveBeenCalledWith(['/projects'], { replaceUrl: true });
 
       navigate.calls.reset();
       component.onCancel();

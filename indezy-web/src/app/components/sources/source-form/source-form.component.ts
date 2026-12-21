@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, inject } from '@angular/core';
 
 import { Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -21,6 +21,7 @@ import { fieldError } from '../../../shared/utils/form-errors';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 @Component({
     selector: 'app-source-form',
@@ -72,6 +73,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   ];
 
   private readonly destroy$ = new Subject<void>();
+  private readonly backNavigation = inject(BackNavigationService);
 
   constructor(
     private readonly fb: FormBuilder,
@@ -171,7 +173,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         next: () => {
           this.notificationService.success(this.isEditMode ? 'sources.updateSuccess' : 'sources.createSuccess');
           this.saved = true;
-          void this.router.navigate(['/sources']);
+          this.backNavigation.leaveForm(['/sources'], '/sources');
         },
         error: (error) => {
           console.error('Error saving source:', error);
@@ -190,7 +192,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   onCancel(): void {
-    void this.router.navigate(['/sources']);
+    this.backNavigation.back(['/sources']);
   }
 
   getFieldError(fieldName: string): string {
