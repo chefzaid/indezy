@@ -23,6 +23,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { IdSelection } from '../../../shared/utils/id-selection';
 import { ListSelectionBarComponent } from '../../../shared/components/list-selection-bar/list-selection-bar.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { relativeDay } from '../../../shared/utils/relative-time';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -45,7 +46,8 @@ import { countKey } from '../../../shared/utils/count-key';
     TranslateModule,
     DatePipe,
     MatCheckboxModule,
-    ListSelectionBarComponent
+    ListSelectionBarComponent,
+    LoadFailedComponent
 ],
     templateUrl: './contact-list.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -59,6 +61,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   filteredContacts: ContactDto[] = [];
   clients: ClientDto[] = [];
   isLoading = false;
+  loadFailed = false;
   searchQuery = '';
   selectedClient: number | '' = '';
 
@@ -97,8 +100,9 @@ export class ContactListComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  private loadContacts(): void {
+  loadContacts(): void {
     this.isLoading = true;
+    this.loadFailed = false;
     this.contactService.getForCurrentFreelance()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
@@ -111,6 +115,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
         error: (error) => {
           console.error('Error loading contacts:', error);
           this.notificationService.error('errors.loadingContacts');
+          this.loadFailed = true;
           this.isLoading = false;
         }
       });

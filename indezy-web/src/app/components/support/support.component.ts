@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,7 +16,9 @@ import { SUPPORT_FILES_MAX, SUPPORT_FILE_MAX_BYTES, SUPPORT_KINDS, SupportAttach
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { saveBlob } from '../../shared/utils/download-file';
+import { trimmed } from '../../shared/utils/trimmed-email';
 import { version as APP_VERSION } from '../../../../package.json';
 
 /**
@@ -32,9 +34,19 @@ import { version as APP_VERSION } from '../../../../package.json';
   styleUrls: ['./support.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class SupportComponent implements OnInit {
+export class SupportComponent implements OnInit, LeavesUnsaved {
   /** The form's directive, reset with it after a send so its emptied fields show no error. */
   @ViewChild('supportForm') private supportForm?: FormGroupDirective;
+
+  hasUnsavedChanges(): boolean {
+    const { subject, description } = this.form.getRawValue();
+    return !this.sending && (subject.trim().length > 0 || description.trim().length > 0 || this.files.length > 0);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
 
   private readonly support = inject(SupportService);
   private readonly notifications = inject(NotificationService);
@@ -45,8 +57,8 @@ export class SupportComponent implements OnInit {
   readonly kinds = SUPPORT_KINDS;
   readonly form = inject(FormBuilder).nonNullable.group({
     kind: ['PROBLEM' as SupportKind, Validators.required],
-    subject: ['', [Validators.required, Validators.maxLength(150)]],
-    description: ['', [Validators.required, Validators.maxLength(5000)]],
+    subject: ['', [trimmed(Validators.required), Validators.maxLength(150)]],
+    description: ['', [trimmed(Validators.required), Validators.maxLength(5000)]],
     sendContext: [true]
   });
   requests: SupportRequest[] = [];

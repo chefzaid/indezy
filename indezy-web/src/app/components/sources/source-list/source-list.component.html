@@ -57,7 +57,11 @@
         </div>
       }
 
-      @if (!isLoading && filteredSources.length > 0) {
+      @if (!isLoading && loadFailed) {
+        <app-load-failed (retry)="loadSources()"></app-load-failed>
+      }
+
+      @if (!isLoading && !loadFailed && filteredSources.length > 0) {
         <div class="table-container">
           <table mat-table [dataSource]="filteredSources" class="sources-table">
             <ng-container matColumnDef="name">
@@ -78,13 +82,12 @@
             <ng-container matColumnDef="link">
               <th mat-header-cell *matHeaderCellDef>{{ 'sources.link' | translate }}</th>
               <td mat-cell *matCellDef="let source">
-                @if (source.link) {
-                  <a [href]="source.link" target="_blank" rel="noopener noreferrer" class="source-link">
+                @if (externalUrl(source.link); as href) {
+                  <a [href]="href" target="_blank" rel="noopener noreferrer" class="source-link">
                     <mat-icon>open_in_new</mat-icon>
                     {{ 'sources.visit' | translate }}
                   </a>
-                }
-                @if (!source.link) {
+                } @else {
                   <span class="no-link">-</span>
                 }
               </td>
@@ -118,14 +121,14 @@
         </div>
       }
 
-      @if (!isLoading && sources.length > 0 && filteredSources.length === 0) {
+      @if (!isLoading && !loadFailed && sources.length > 0 && filteredSources.length === 0) {
         <div class="empty-state">
           <mat-icon class="empty-icon">filter_alt_off</mat-icon>
           <h3>{{ 'common.noResults' | translate }}</h3>
         </div>
       }
 
-      @if (!isLoading && sources.length === 0) {
+      @if (!isLoading && !loadFailed && sources.length === 0) {
         <div class="empty-state">
           <mat-icon class="empty-icon">source</mat-icon>
           <h3>{{ 'sources.noSources' | translate }}</h3>

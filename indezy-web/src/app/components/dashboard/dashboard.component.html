@@ -24,6 +24,10 @@
     }
   </div>
 
+  @if (loadFailed) {
+    <app-load-failed (retry)="loadDashboardData()"></app-load-failed>
+  }
+
   <!-- Season summary: dates, objective and how it compares with every season -->
   @if (selectedSeason; as season) {
     <mat-card class="season-banner">

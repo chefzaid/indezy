@@ -64,12 +64,13 @@ export class ResetPasswordComponent {
   expired = false;
 
   save(): void {
-    if (this.form.invalid || !this.token) {
+    if (this.form.invalid || !this.token || this.saving) {
       return;
     }
     this.saving = true;
     this.auth.resetPassword(this.token, this.form.getRawValue().password).subscribe({
       next: () => {
+        this.saving = false;
         this.notifications.success('auth.reset.saved');
         void this.router.navigateByUrl('/dashboard');
       },

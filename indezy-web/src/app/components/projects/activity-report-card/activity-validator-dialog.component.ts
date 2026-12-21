@@ -12,6 +12,7 @@ import { ContactDto } from '../../../models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** A company whose contacts may validate the reports: the ESN, then the client. */
 export interface ValidatorCompany {
@@ -137,6 +138,10 @@ export class ActivityValidatorDialogComponent implements OnInit {
       clientId: [this.data.companies[0]?.id ?? 0, Validators.required]
     })
   });
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.isSaving && this.form.controls.added.dirty);
+  }
 
   ngOnInit(): void {
     const reads: Observable<ContactDto[]>[] = this.data.companies.map(company => this.contactService.getByClientId(company.id, true).pipe(

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -17,6 +17,8 @@ import { NotificationService } from '../../services/notification/notification.se
 import { TestimonialService } from '../../services/testimonial/testimonial.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
+import { trimmed } from '../../shared/utils/trimmed-email';
 
 /**
  * The page a client contact opens from a testimonial link, without an account (see docs/features.md#testimonials): who
@@ -31,18 +33,27 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
   styleUrls: ['./testimonial-writing.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class TestimonialWritingComponent implements OnInit {
+export class TestimonialWritingComponent implements OnInit, LeavesUnsaved {
   private readonly route = inject(ActivatedRoute);
   private readonly testimonials = inject(TestimonialService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
 
   readonly form = inject(FormBuilder).nonNullable.group({
-    authorName: ['', [Validators.required, Validators.maxLength(120)]],
+    authorName: ['', [trimmed(Validators.required), Validators.maxLength(120)]],
     authorTitle: ['', Validators.maxLength(160)],
-    text: ['', [Validators.required, Validators.minLength(20), Validators.maxLength(1500)]],
+    text: ['', [trimmed(Validators.required), trimmed(Validators.minLength(20)), Validators.maxLength(1500)]],
     consent: [false, Validators.requiredTrue]
   });
+
+  hasUnsavedChanges(): boolean {
+    return !!this.request && !this.request.answered && !this.isSending && this.form.dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
 
   /** Once written, its author may create an account, without having to. */
   readonly signUpOpen = SIGN_UP_OPEN;
@@ -84,7 +95,7 @@ export class TestimonialWritingComponent implements OnInit {
   }
 
   send(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.isSending) {
       this.form.markAllAsTouched();
       return;
     }

@@ -11,6 +11,7 @@ import { Observable, forkJoin, switchMap } from 'rxjs';
 import { MemberCard } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /**
  * What the dialog asks: a new group's name and members, members to add to a group (its title and members known), or, with
@@ -56,6 +57,10 @@ export class GroupDialogComponent implements OnInit {
   /** The members the reader can write to: their followers and the members they follow, each once, by name. */
   followers: MemberCard[] | null = null;
   readonly chosen = new Set<string>();
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => this.chosen.size > 0 || (this.request.title === null && this.title.dirty));
+  }
 
   static open(dialog: MatDialog, request: GroupRequest): Observable<GroupChoice | undefined> {
     return dialog.open<GroupDialogComponent, GroupRequest, GroupChoice>(GroupDialogComponent, { data: request, width: '480px', maxWidth: '95vw' })

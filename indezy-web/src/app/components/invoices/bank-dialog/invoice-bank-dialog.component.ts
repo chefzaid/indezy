@@ -145,6 +145,9 @@ export class InvoiceBankDialogComponent {
    * kept at once and unticked: when another fails, closing still shows it paid, and trying again pays only the others.
    */
   markPaid(): void {
+    if (this.saving || !this.kept.size) {
+      return;
+    }
     const chosen = [...this.kept];
     this.saving = true;
     from(chosen).pipe(concatMap(index => this.invoices.setPaid(this.matches![index].invoiceId!, this.matches![index].date).pipe(tap(invoice => {

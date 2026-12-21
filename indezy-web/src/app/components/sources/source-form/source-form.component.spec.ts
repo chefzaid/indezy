@@ -56,7 +56,7 @@ describe('SourceFormComponent', () => {
       (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
 
       expect(sources.create).toHaveBeenCalledWith(jasmine.objectContaining({
-        name: 'LinkedIn', type: 'SOCIAL_MEDIA', link: '', isListing: false, usefulnessRating: 3, notes: '', freelanceId: 7
+        name: 'LinkedIn', type: 'SOCIAL_MEDIA', link: null, isListing: false, usefulnessRating: 3, notes: null, freelanceId: 7
       }));
       expect(sources.create.calls.mostRecent().args[0].popularityRating).toBeNull();
       expect(notifications.success).toHaveBeenCalledWith('sources.createSuccess');

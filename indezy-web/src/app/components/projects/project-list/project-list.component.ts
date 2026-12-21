@@ -47,6 +47,9 @@ import { ProjectSelectionBarComponent } from '../../project-selection-bar/projec
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { CardCommute, byProject, cardCommutes } from './project-list-commutes';
 import { ProjectAdvancedFiltersComponent } from './advanced-filters/project-advanced-filters.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { SkillNamesService } from '../../../services/skill/skill-names.service';
+import { SkillNames } from '../../../shared/utils/skill-names';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
 import { countKey } from '../../../shared/utils/count-key';
 
@@ -75,7 +78,8 @@ import { countKey } from '../../../shared/utils/count-key';
         MatPaginatorModule,
         TranslateModule,
         ProjectSelectionBarComponent,
-        ProjectAdvancedFiltersComponent
+        ProjectAdvancedFiltersComponent,
+        LoadFailedComponent
     ],
     templateUrl: './project-list.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -88,6 +92,8 @@ export class ProjectListComponent implements OnInit {
   @ViewChild('projectSearch') private projectSearch?: ElementRef<HTMLInputElement>;
   private readonly injector = inject(Injector);
   private readonly shortcuts = inject(KeyboardShortcutsService);
+  private readonly skillNamesService = inject(SkillNamesService);
+  private skillNames: SkillNames = SkillNames.NONE;
   projects: ProjectDto[] = [];
   filteredProjects: ProjectDto[] = [];
   /** The slice of filteredProjects shown on the current page. */
@@ -102,6 +108,7 @@ export class ProjectListComponent implements OnInit {
   pageSize = 12;
   readonly pageSizeOptions = [12, 24, 48];
   isLoading = false;
+  loadFailed = false;
   filterForm: FormGroup;
   currentUser: User | null = null;
   /** Filters start collapsed on phones so the missions are visible without scrolling. */
@@ -216,6 +223,10 @@ export class ProjectListComponent implements OnInit {
     this.loadCommuteData();
     this.loadSeasons();
     this.loadFreelanceProfile();
+    this.skillNamesService.names$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(names => {
+      this.skillNames = names;
+      this.applyFilters();
+    });
   }
 
   /** Loads the opportunities; quietly after a bulk action, so the list and its selection bar stay in place meanwhile. */
@@ -225,6 +236,7 @@ export class ProjectListComponent implements OnInit {
     }
 
     this.isLoading = !quiet;
+    this.loadFailed = false;
     this.projectService.getByFreelanceId(this.currentUser.id).subscribe({
       next: (projects) => {
         this.projects = projects;
@@ -234,6 +246,7 @@ export class ProjectListComponent implements OnInit {
       },
       error: (error) => {
         this.isLoading = false;
+        this.loadFailed = !quiet;
         this.notificationService.error('projects.loadError');
         console.error('Error loading projects:', error);
       }
@@ -265,7 +278,7 @@ export class ProjectListComponent implements OnInit {
 
   applyFilters(): void {
     const filters: ProjectFilterValues = this.filterForm.value;
-    let filtered = filterProjects(this.projects, filters);
+    let filtered = filterProjects(this.projects, filters, this.skillNames);
     if (filters.sortBy) {
       filtered = sortProjects(filtered, filters.sortBy, filters.sortOrder ?? 'desc', this.commuteData);
     }

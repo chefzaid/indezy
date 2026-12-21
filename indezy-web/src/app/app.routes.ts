@@ -51,6 +51,7 @@ export const routes: Routes = [
     // Opened by a client contact from a testimonial link, without an account.
     path: 'testimonial',
     title: 'testimonialWriting.pageTitle',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./components/testimonial-writing/testimonial-writing.component').then(m => m.TestimonialWritingComponent)
   },
   {
@@ -118,6 +119,7 @@ export const routes: Routes = [
     // Visitors without an account write to the Indezy team, answered by email.
     path: 'contact',
     title: 'contact.title',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./components/contact/contact-page.component').then(m => m.ContactPageComponent)
   },
   {
@@ -207,12 +209,14 @@ export const routes: Routes = [
   {
     path: 'welcome',
     title: 'onboarding.pageTitle',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./components/onboarding/onboarding.component').then(m => m.OnboardingComponent),
     canActivate: [authGuard]
   },
   {
     path: 'support',
     title: 'support.title',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./components/support/support.component').then(m => m.SupportComponent),
     canActivate: [authGuard]
   },

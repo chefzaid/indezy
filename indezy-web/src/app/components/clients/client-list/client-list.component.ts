@@ -15,6 +15,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ClientService } from '../../../services/client/client.service';
 import { ClientDto } from '../../../models';
 import { LoadingComponent } from '../../../shared/components/loading/loading.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { IdSelection } from '../../../shared/utils/id-selection';
@@ -59,6 +60,7 @@ const DEFAULT_FILTERS: ClientFilterValues = {
     MatTooltipModule,
     MatPaginatorModule,
     LoadingComponent,
+    LoadFailedComponent,
     TranslateModule,
     MatCheckboxModule,
     ListSelectionBarComponent
@@ -80,6 +82,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
   readonly selection = new IdSelection();
   deletingSelection = false;
   isLoading = false;
+  loadFailed = false;
 
   pageIndex = 0;
   pageSize = 25;
@@ -128,6 +131,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
 
   loadClients(): void {
     this.isLoading = true;
+    this.loadFailed = false;
     this.clientService.getForCurrentFreelance()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
@@ -142,6 +146,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
         error: (error) => {
           console.error('Error loading clients:', error);
           this.notificationService.error('errors.loadingClients');
+          this.loadFailed = true;
           this.isLoading = false;
         }
       });

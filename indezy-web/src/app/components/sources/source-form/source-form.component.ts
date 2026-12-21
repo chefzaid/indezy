@@ -21,6 +21,8 @@ import { fieldError } from '../../../shared/utils/form-errors';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
+import { blankToNull } from '../../../shared/utils/form-payload';
+import { trimmed } from '../../../shared/utils/trimmed-email';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 @Component({
@@ -104,13 +106,13 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private createForm(): FormGroup {
     return this.fb.group({
-      name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
+      name: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
       type: ['JOB_BOARD', [Validators.required]],
       link: ['', Validators.maxLength(255)],
       isListing: [false],
       popularityRating: [null, [Validators.min(1), Validators.max(5)]],
       usefulnessRating: [null, [Validators.min(1), Validators.max(5)]],
-      notes: [''],
+      notes: ['', Validators.maxLength(FREE_TEXT_MAX)],
     });
   }
 
@@ -154,7 +156,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     }
     if (this.sourceForm.valid) {
       this.isSubmitting = true;
-      const formValue = this.sourceForm.value;
+      const formValue = blankToNull(this.sourceForm.value);
 
       const freelanceId = this.authService.getUser()?.id;
       if (!freelanceId) {

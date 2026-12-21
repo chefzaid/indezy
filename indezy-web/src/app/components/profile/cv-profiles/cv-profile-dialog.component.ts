@@ -15,6 +15,7 @@ import { CvProfile, CvProfileDetails, CvProfileItem, CvProfileSource, CvProfileS
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PreviewPage } from '../../../services/billing/billing.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 import { forkJoin, map, of, switchMap } from 'rxjs';
 
 /** A skill, mission or position a profile shows or not, in its place, with its own wording for a mission or position. */
@@ -169,6 +170,9 @@ export class CvProfileDialogComponent implements OnDestroy {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialogRef = inject<MatDialogRef<CvProfileDialogComponent, boolean>>(MatDialogRef);
   readonly profile = inject<{ profile?: CvProfile } | null>(MAT_DIALOG_DATA, { optional: true })?.profile ?? null;
+  private readonly initialName = this.profile?.name ?? '';
+  private readonly initialHeadline = this.profile?.headline ?? '';
+  private readonly initialSummary = this.profile?.summary ?? '';
 
   sources: CvProfileSources | null = null;
   name = this.profile?.name ?? '';
@@ -232,6 +236,9 @@ export class CvProfileDialogComponent implements OnDestroy {
   }
 
   constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.saving && (
+      this.name !== this.initialName || this.headline !== this.initialHeadline || this.summary !== this.initialSummary
+    ));
     this.profiles.sources().subscribe({
       next: sources => {
         this.show(sources);

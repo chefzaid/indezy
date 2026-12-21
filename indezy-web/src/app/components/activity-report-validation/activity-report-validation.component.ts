@@ -149,6 +149,9 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   }
 
   private decide(approved: boolean): void {
+    if (this.isSending) {
+      return;
+    }
     const name = this.form.controls.validatorName;
     if (name.invalid || !name.value.trim()) {
       name.setErrors({ required: true });

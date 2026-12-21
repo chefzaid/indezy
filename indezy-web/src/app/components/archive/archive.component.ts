@@ -17,6 +17,7 @@ import { LoadingComponent } from '../../shared/components/loading/loading.compon
 import { NotificationService } from '../../services/notification/notification.service';
 import { EnterOpensDirective } from '../../shared/directives/enter-opens.directive';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 /**
  * Archive of closed opportunities (won or lost) and of the ones taken out of the pipeline, by hand or after the
@@ -25,7 +26,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
  */
 @Component({
   selector: 'app-archive',
-  imports: [PageHeaderComponent, 
+  imports: [PageHeaderComponent, LoadFailedComponent,
     CommonModule, FormsModule, RouterModule, MatCardModule, MatIconModule, EnterOpensDirective,
     MatFormFieldModule, MatInputModule, MatChipsModule, MatButtonModule, TranslateModule, LoadingComponent
   ],
@@ -37,6 +38,8 @@ export class ArchiveComponent implements OnInit {
   filteredProjects: ProjectDto[] = [];
   searchQuery = '';
   isLoading = false;
+  loadFailed = false;
+  readonly restoringIds = new Set<number>();
 
   private archivedProjects: ProjectDto[] = [];
 
@@ -47,11 +50,16 @@ export class ArchiveComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.loadArchive();
+  }
+
+  loadArchive(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (!freelanceId) {
       return;
     }
     this.isLoading = true;
+    this.loadFailed = false;
     this.projectService.getByFreelanceId(freelanceId).subscribe({
       next: projects => {
         this.archivedProjects = this.toArchived(projects);
@@ -59,6 +67,7 @@ export class ArchiveComponent implements OnInit {
         this.isLoading = false;
       },
       error: () => {
+        this.loadFailed = true;
         this.isLoading = false;
       }
     });
@@ -78,13 +87,22 @@ export class ArchiveComponent implements OnInit {
   /** Puts an archived opportunity back in its pipeline column, and takes it off this list unless it is closed. */
   restore(project: ProjectDto, event: Event): void {
     event.stopPropagation();
-    this.projectService.restore(project.id!).subscribe({
+    const id = project.id;
+    if (!id || this.restoringIds.has(id)) {
+      return;
+    }
+    this.restoringIds.add(id);
+    this.projectService.restore(id).subscribe({
       next: saved => {
+        this.restoringIds.delete(id);
         this.archivedProjects = this.toArchived(this.archivedProjects.map(item => item.id === saved.id ? saved : item));
         this.applySearch();
         this.notificationService.success('archive.restoredSuccess');
       },
-      error: () => this.notificationService.error('archive.restoreError')
+      error: () => {
+        this.restoringIds.delete(id);
+        this.notificationService.error('archive.restoreError');
+      }
     });
   }
 

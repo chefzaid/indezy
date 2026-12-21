@@ -177,7 +177,7 @@ describe('DashboardComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('dashboard.widgets.saveError');
     }));
 
-    it('changes nothing when cancelled, or before the preferences are read', () => {
+    it('changes nothing when cancelled, and still saves the layout if initial preferences failed to load', fakeAsync(() => {
       create();
       closing(undefined);
       component.customize();
@@ -187,10 +187,13 @@ describe('DashboardComponent', () => {
       preferences = throwError(() => new Error('offline'));
       create();
       closing(arranged);
+      users.updateUserPreferences.and.returnValue(of({ dashboardWidgets: arranged } as UserPreferences));
       component.customize();
-      expect(users.updateUserPreferences).not.toHaveBeenCalled();
-      expect(component.widgets.length).toBe(6);
-    });
+      tick();
+      expect(users.updateUserPreferences).toHaveBeenCalledWith({ dashboardWidgets: arranged });
+      expect(component.widgets).toEqual(arranged);
+      expect(notifications.success).toHaveBeenCalledWith('dashboard.widgets.saved');
+    }));
   });
 
   describe('start', () => {

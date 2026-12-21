@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -21,6 +21,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { PipelineTemplateService } from '../../services/pipeline-template/pipeline-template.service';
 import { UserManagementService } from '../../services/user-management/user-management.service';
 import { skillKey } from '../../shared/utils/skill-names';
+import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { STARTER_PROCESSES, StarterProcess, starterSteps } from './onboarding-processes';
 import { MatDialog } from '@angular/material/dialog';
 import { CvImportData, ProfileCvImportDialogComponent } from '../profile/cv-import/profile-cv-import-dialog.component';
@@ -44,8 +45,18 @@ export const ONBOARDING_SKILLS_MAX = 30;
   styleUrls: ['./onboarding.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class OnboardingComponent implements OnInit, OnDestroy {
+export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private readonly fb = inject(FormBuilder);
+  private completed = false;
+
+  hasUnsavedChanges(): boolean {
+    return !this.completed && !this.isSaving && (this.aboutForm.dirty || this.rateForm.dirty || this.processForm.dirty);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
   private readonly users = inject(UserManagementService);
   private readonly templates = inject(PipelineTemplateService);
   private readonly auth = inject(AuthService);
@@ -219,6 +230,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     this.isSaving = true;
     this.auth.completeOnboarding().pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
+        this.completed = true;
         this.isSaving = false;
         void this.router.navigateByUrl(route);
       },

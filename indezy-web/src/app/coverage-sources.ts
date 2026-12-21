@@ -420,6 +420,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/utils/dashed-words',
   'shared/utils/download-file',
   'shared/utils/email-template',
+  'shared/utils/external-url',
   'shared/utils/fact-check',
   'shared/utils/form-errors',
   'shared/utils/form-payload',

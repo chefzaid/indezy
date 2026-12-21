@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,6 +12,7 @@ import { CONTACT_ADDRESS, SUPPORT_KINDS, SupportKind } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { SupportService } from '../../services/support/support.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { trimmed, trimmedEmail } from '../../shared/utils/trimmed-email';
 
 /** An address with a domain holding a dot, as the server asks: `name@example` is refused before sending. */
@@ -29,19 +30,29 @@ const ADDRESS = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
   styleUrls: ['./contact-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class ContactPageComponent {
+export class ContactPageComponent implements LeavesUnsaved {
   readonly auth = inject(AuthService);
   private readonly support = inject(SupportService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
 
+  hasUnsavedChanges(): boolean {
+    const { subject, description } = this.form.getRawValue();
+    return !this.sending && !this.sentTo && (subject.trim().length > 0 || description.trim().length > 0);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
+
   readonly address = CONTACT_ADDRESS;
   readonly kinds = SUPPORT_KINDS;
   readonly form = inject(FormBuilder).nonNullable.group({
-    email: ['', [Validators.required, trimmedEmail, trimmed(Validators.pattern(ADDRESS)), Validators.maxLength(254)]],
+    email: ['', [trimmed(Validators.required), trimmedEmail, trimmed(Validators.pattern(ADDRESS)), Validators.maxLength(254)]],
     kind: ['QUESTION' as SupportKind, Validators.required],
-    subject: ['', [Validators.required, Validators.maxLength(150)]],
-    description: ['', [Validators.required, Validators.maxLength(5000)]],
+    subject: ['', [trimmed(Validators.required), Validators.maxLength(150)]],
+    description: ['', [trimmed(Validators.required), Validators.maxLength(5000)]],
     // Hidden from people: only robots fill it in.
     website: ['']
   });

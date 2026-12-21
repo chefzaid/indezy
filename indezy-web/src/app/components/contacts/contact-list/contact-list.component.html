@@ -53,7 +53,11 @@
         </div>
       }
 
-      @if (!isLoading) {
+      @if (!isLoading && loadFailed) {
+        <app-load-failed (retry)="loadContacts()"></app-load-failed>
+      }
+
+      @if (!isLoading && !loadFailed) {
         @if (selection.size > 0) {
           <app-list-selection-bar [count]="selection.size" [busy]="deletingSelection" (delete)="deleteSelected()"
             (clear)="selection.clear()"></app-list-selection-bar>

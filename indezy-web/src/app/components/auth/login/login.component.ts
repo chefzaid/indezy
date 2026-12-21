@@ -99,6 +99,9 @@ export class LoginComponent implements OnInit {
 
   /** Takes the account off hold: through Keycloak, or signing in again with the password given. */
   restore(): void {
+    if (this.isLoading) {
+      return;
+    }
     if (this.heldThroughSso) {
       this.isLoading = true;
       this.authService.restoreSso().subscribe({
@@ -121,7 +124,7 @@ export class LoginComponent implements OnInit {
   }
 
   onSubmit(restore = false): void {
-    if (this.loginForm.valid) {
+    if (this.loginForm.valid && !this.isLoading) {
       // Signing in again right after a session ended: a refused password is told, not held back with the old page's errors.
       this.notificationService.release();
       this.isLoading = true;

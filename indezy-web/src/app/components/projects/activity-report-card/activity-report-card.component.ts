@@ -347,6 +347,9 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   renewLink(): void {
+    if (this.isBusy) {
+      return;
+    }
     this.isBusy = true;
     this.reports.renewLink(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
       next: link => this.showLink(link),
@@ -387,32 +390,55 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     });
   }
 
-  /** Drafts the invoice of the month's days worked, then opens the invoices; a month invoiced already opens them too. */
+  /** Drafts the invoice of the month's days worked (saving dirty changes first), then opens the invoices. */
   invoice(): void {
+    if (this.isBusy) {
+      return;
+    }
     this.isBusy = true;
-    this.invoices.fromReport(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
-      next: () => {
-        this.isBusy = false;
-        this.notifications.success('activityReports.invoiced');
-        void this.router.navigate(['/invoices']);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isBusy = false;
-        const key = invoiceErrorKey(error, 'activityReports.invoiceError');
-        this.notifications.error(key);
-        if (key === 'invoices.errors.alreadyInvoiced') {
+    this.saveChanges()
+      .pipe(
+        switchMap(() => this.invoices.fromReport(this.project.id!, this.year, this.month)),
+        takeUntil(this.destroy$)
+      )
+      .subscribe({
+        next: () => {
+          this.isBusy = false;
+          this.notifications.success('activityReports.invoiced');
           void this.router.navigate(['/invoices']);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isBusy = false;
+          const key = invoiceErrorKey(error, 'activityReports.invoiceError');
+          this.notifications.error(key);
+          if (key === 'invoices.errors.alreadyInvoiced') {
+            void this.router.navigate(['/invoices']);
+          }
         }
-      }
-    });
+      });
   }
 
   downloadPdf(): void {
+    if (this.isBusy) {
+      return;
+    }
     const month = String(this.month).padStart(2, '0');
-    this.reports.downloadPdf(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
-      next: blob => saveBlob(blob, `CRA-${this.year}-${month}.pdf`),
-      error: () => this.notifications.error('activityReports.pdfError')
-    });
+    this.isBusy = true;
+    this.saveChanges()
+      .pipe(
+        switchMap(() => this.reports.downloadPdf(this.project.id!, this.year, this.month)),
+        takeUntil(this.destroy$)
+      )
+      .subscribe({
+        next: blob => {
+          this.isBusy = false;
+          saveBlob(blob, `CRA-${this.year}-${month}.pdf`);
+        },
+        error: () => {
+          this.isBusy = false;
+          this.notifications.error('activityReports.pdfError');
+        }
+      });
   }
 
   private loadMonth(): void {

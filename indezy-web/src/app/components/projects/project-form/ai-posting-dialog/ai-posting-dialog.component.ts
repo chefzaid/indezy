@@ -11,6 +11,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { AiPosting } from '../../../../models';
 import { AiService, aiErrorKey, postingPdfErrorKey } from '../../../../services/ai/ai.service';
+import { askBeforeClosing } from '../../../../shared/guards/ask-before-closing';
 
 /** What the dialog gives back: the posting read, and its text to keep as the description. */
 export interface AiPostingResult {
@@ -41,6 +42,10 @@ export class AiPostingDialogComponent {
   /** The PDF's text was cut to fit. */
   pdfCut = false;
   errorKey: string | null = null;
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.reading && this.text.value.trim().length > 0);
+  }
 
   /** Puts the text of the PDF chosen in the box, to check before reading it. */
   fromPdf(event: Event): void {

@@ -3,7 +3,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import { PublicProfileComponent } from './public-profile.component';
 import { PublicProfileService } from '../../services/public-profile/public-profile.service';
@@ -111,5 +111,25 @@ describe('PublicProfileComponent', () => {
     expect(profiles.view).toHaveBeenCalledTimes(2);
     expect(page.querySelector('[data-profile-failed]')).toBeNull();
     expect(text()).toContain('Alice Martin');
+  });
+
+  it('reloads when navigating to a different slug', () => {
+    const paramMap$ = new BehaviorSubject(convertToParamMap({ slug: 'alice' }));
+    profiles.view.and.callFake(slug => of(profile({ firstName: slug === 'bob' ? 'Bob' : 'Alice' })));
+    TestBed.configureTestingModule({
+      imports: [PublicProfileComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: PublicProfileService, useValue: profiles },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$, snapshot: { paramMap: paramMap$.value } } }
+      ]
+    });
+    fixture = TestBed.createComponent(PublicProfileComponent);
+    fixture.detectChanges();
+    expect(text()).toContain('Alice Martin');
+
+    paramMap$.next(convertToParamMap({ slug: 'bob' }));
+    fixture.detectChanges();
+    expect(profiles.view).toHaveBeenCalledWith('bob');
+    expect(text()).toContain('Bob Martin');
   });
 });

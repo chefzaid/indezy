@@ -139,16 +139,16 @@
           </section>
         }
 
-        @if (profile.website || profile.linkedin || profile.github) {
+        @if (externalUrl(profile.website) || externalUrl(profile.linkedin) || externalUrl(profile.github)) {
           <nav class="links" [attr.aria-label]="'publicProfile.links' | translate">
-            @if (profile.website) {
-              <a [href]="profile.website" target="_blank" rel="noopener nofollow"><mat-icon aria-hidden="true">language</mat-icon>{{ 'publicProfile.website' | translate }}</a>
+            @if (externalUrl(profile.website); as href) {
+              <a [href]="href" target="_blank" rel="noopener nofollow"><mat-icon aria-hidden="true">language</mat-icon>{{ 'publicProfile.website' | translate }}</a>
             }
-            @if (profile.linkedin) {
-              <a [href]="profile.linkedin" target="_blank" rel="noopener nofollow"><mat-icon aria-hidden="true">work</mat-icon>LinkedIn</a>
+            @if (externalUrl(profile.linkedin); as href) {
+              <a [href]="href" target="_blank" rel="noopener nofollow"><mat-icon aria-hidden="true">work</mat-icon>LinkedIn</a>
             }
-            @if (profile.github) {
-              <a [href]="profile.github" target="_blank" rel="noopener nofollow"><mat-icon aria-hidden="true">code</mat-icon>GitHub</a>
+            @if (externalUrl(profile.github); as href) {
+              <a [href]="href" target="_blank" rel="noopener nofollow"><mat-icon aria-hidden="true">code</mat-icon>GitHub</a>
             }
           </nav>
         }

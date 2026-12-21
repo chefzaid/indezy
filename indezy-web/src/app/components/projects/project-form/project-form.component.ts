@@ -27,6 +27,7 @@ import { ProjectDto, ClientDto, SourceDto, User, ProjectStatus, LOST_REASONS, is
 import { NotificationService } from '../../../services/notification/notification.service';
 import { fromIsoDate, toIsoDate } from '../../../shared/locale/app-locale';
 import { blankToNull } from '../../../shared/utils/form-payload';
+import { trimmed } from '../../../shared/utils/trimmed-email';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { OfferLinkFieldComponent } from './offer-link-field/offer-link-field.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -220,7 +221,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private createForm(): FormGroup {
     return this.fb.group({
-      role: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
+      role: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
       description: [''],
       techStack: [''],
       pricingKind: ['REGIE'],

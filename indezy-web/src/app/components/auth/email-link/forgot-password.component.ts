@@ -50,7 +50,7 @@ export class ForgotPasswordComponent {
   sent = false;
 
   send(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.sending) {
       return;
     }
     this.sending = true;

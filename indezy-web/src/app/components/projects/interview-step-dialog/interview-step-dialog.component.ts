@@ -18,6 +18,7 @@ import { InterviewStepDto, STEP_STATUS_COLORS, StepChecklistItem, StepStatus } f
 import { toIsoDate } from '../../../shared/locale/app-locale';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
+import { trimmed } from '../../../shared/utils/trimmed-email';
 
 export interface InterviewStepDialogData {
   projectId: number;
@@ -88,7 +89,7 @@ export class InterviewStepDialogComponent {
     this.isEditMode = !!data.step?.id;
     const existingDate = data.step?.date ? new Date(data.step.date) : null;
     this.stepForm = this.fb.group({
-      title: [data.step?.title ?? '', [Validators.required, Validators.maxLength(255)]],
+      title: [data.step?.title ?? '', [trimmed(Validators.required), Validators.maxLength(255)]],
       status: [data.step?.status ?? StepStatus.TO_PLAN, Validators.required],
       date: [existingDate],
       time: [existingDate ? InterviewStepDialogComponent.toTimeInput(existingDate) : ''],

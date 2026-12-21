@@ -11,6 +11,8 @@
 
   @if (isLoading) {
     <app-loading [message]="'common.loading' | translate"></app-loading>
+  } @else if (loadFailed) {
+    <app-load-failed (retry)="loadArchive()"></app-load-failed>
   } @else if (filteredProjects.length === 0) {
     <div class="archive-empty">
       <mat-icon>inbox</mat-icon>
@@ -42,7 +44,7 @@
             @if (project.archivedAt) {
               <div class="archive-archived">
                 <span>{{ 'archive.archived' | translate:{ date: (project.archivedAt | date:'mediumDate') } }}</span>
-                <button mat-stroked-button type="button" (click)="restore(project, $event)">
+                <button mat-stroked-button type="button" [disabled]="restoringIds.has(project.id!)" (click)="restore(project, $event)">
                   <mat-icon>unarchive</mat-icon>
                   {{ 'archive.restore' | translate }}
                 </button>

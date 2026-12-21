@@ -17,6 +17,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { ActivityReportLayout, ClientDto, CreateClientDto, DocumentLanguage } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { billingId, compactId } from '../../../shared/utils/billing-validators';
+import { trimmed } from '../../../shared/utils/trimmed-email';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { Company, CompanyService } from '../../../services/company/company.service';
@@ -127,8 +128,8 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private createForm(): FormGroup {
     return this.fb.group({
-      companyName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
-      city: ['', [Validators.required, Validators.maxLength(255)]],
+      companyName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
+      city: ['', [trimmed(Validators.required), Validators.maxLength(255)]],
       address: ['', Validators.maxLength(255)],
       domain: ['', Validators.maxLength(255)],
       notes: [''],

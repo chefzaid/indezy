@@ -4,6 +4,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
 import { TranslateModule } from '@ngx-translate/core';
+import { externalUrl } from '../../../shared/utils/external-url';
 
 @Component({
   selector: 'app-project-resources',
@@ -25,9 +26,13 @@ import { TranslateModule } from '@ngx-translate/core';
         @if (link) {
           <div class="link-row">
             <span class="label"><mat-icon>link</mat-icon>{{ 'projects.detail.projectLink' | translate }}</span>
-            <a [href]="link" target="_blank" rel="noopener noreferrer">
-              <span class="link-text">{{ link }}</span><mat-icon>open_in_new</mat-icon>
-            </a>
+            @if (safeLink; as href) {
+              <a [href]="href" target="_blank" rel="noopener noreferrer">
+                <span class="link-text">{{ link }}</span><mat-icon>open_in_new</mat-icon>
+              </a>
+            } @else {
+              <span class="link-text">{{ link }}</span>
+            }
           </div>
         }
       </mat-card-content>
@@ -55,4 +60,8 @@ export class ProjectResourcesComponent {
   @Input({ required: true }) projectId!: number;
   @Input() documents: string[] = [];
   @Input() link?: string;
+
+  get safeLink(): string | null {
+    return externalUrl(this.link);
+  }
 }

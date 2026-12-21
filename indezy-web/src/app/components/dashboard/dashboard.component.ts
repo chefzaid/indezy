@@ -23,6 +23,7 @@ import { ThemeService } from '../../shared/theme/theme.service';
 import { KanbanBoardComponent } from '../kanban-board/kanban-board.component';
 import { SeasonPickerComponent } from '../seasons/season-picker/season-picker.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { Season } from '../../models/season.models';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
@@ -50,7 +51,8 @@ type ViewMode = 'overview' | 'kanban';
         DashboardRemindersComponent,
         DailyRateChartComponent,
         DashboardOffersComponent,
-        DashboardAnalyticsComponent
+        DashboardAnalyticsComponent,
+        LoadFailedComponent
     ],
     templateUrl: './dashboard.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -66,6 +68,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   recentProjects: ProjectDto[] = [];
   viewMode: ViewMode = 'overview';
   dashboardStats: DashboardStatsDto | null = null;
+  loadFailed = false;
 
   /** Season whose dashboard is shown; null shows every opportunity. */
   selectedSeason: Season | null = null;
@@ -148,12 +151,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
       error: (err) => console.error('Error loading recent projects:', err)
     });
 
+    this.loadFailed = false;
     this.statsSubscription?.unsubscribe();
     this.statsSubscription = forkJoin({
       stats: this.projectService.getDashboardStats(freelanceId, seasonId),
       global: seasonId === null ? of(null) : this.projectService.getDashboardStats(freelanceId)
     }).subscribe({
       next: ({ stats, global }) => {
+        this.loadFailed = false;
         this.dashboardStats = stats;
         this.globalStats = global;
         this.stats = {
@@ -166,7 +171,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
         this.buildCharts();
       },
-      error: (err) => console.error('Error loading dashboard stats:', err)
+      error: (err) => {
+        console.error('Error loading dashboard stats:', err);
+        this.loadFailed = true;
+      }
     });
   }
 
@@ -247,7 +255,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   customize(): void {
     this.dialog.open(DashboardCustomizeDialogComponent, { data: this.widgets, width: '480px', autoFocus: false })
       .afterClosed().subscribe((arranged: DashboardWidget[] | undefined) => {
-        if (!arranged || !this.preferences) {
+        if (!arranged) {
           return;
         }
         const before = this.widgets;

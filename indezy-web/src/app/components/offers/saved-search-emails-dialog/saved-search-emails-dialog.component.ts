@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 import { SavedOfferSearch, SavedSearchEmailFrequency, SavedSearchEmailsUpdate } from '../../../models/offer.models';
 import { getSavedLanguage } from '../../../shared/locale/app-locale';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface SavedSearchEmailsDialogData {
   search: SavedOfferSearch;
@@ -35,6 +36,11 @@ export class SavedSearchEmailsDialogComponent {
   readonly hours = Array.from({ length: 24 }, (_, hour) => hour);
   frequency: SavedSearchEmailFrequency = this.search.emails.frequency;
   hour = this.search.emails.hour ?? DEFAULT_HOUR;
+
+  constructor() {
+    const initialHour = this.search.emails.hour ?? DEFAULT_HOUR;
+    askBeforeClosing(this.dialogRef, () => this.frequency !== this.search.emails.frequency || this.hour !== initialHour);
+  }
 
   /** When sending stopped after 60 days of emails left unopened, while they are still off. */
   get stoppedOn(): string | null {

@@ -75,7 +75,11 @@
         </app-loading>
       }
 
-      @if (!isLoading && filteredClients.length === 0) {
+      @if (!isLoading && loadFailed) {
+        <app-load-failed (retry)="loadClients()"></app-load-failed>
+      }
+
+      @if (!isLoading && !loadFailed && filteredClients.length === 0) {
         <div class="no-data">
           <mat-icon>business_center</mat-icon>
           <h3>{{ 'clients.noClientsFound' | translate }}</h3>

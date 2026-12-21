@@ -21,11 +21,13 @@ import { SourceDto, SourceType } from '../../../models/source.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { countKey } from '../../../shared/utils/count-key';
+import { externalUrl } from '../../../shared/utils/external-url';
 
 @Component({
   selector: 'app-source-list',
-  imports: [PageHeaderComponent, 
+  imports: [PageHeaderComponent, LoadFailedComponent,
     FormsModule,
     MatTableModule,
     MatButtonModule,
@@ -46,10 +48,12 @@ import { countKey } from '../../../shared/utils/count-key';
 export class SourceListComponent implements OnInit, OnDestroy {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
+  readonly externalUrl = externalUrl;
 
   sources: SourceDto[] = [];
   filteredSources: SourceDto[] = [];
   isLoading = false;
+  loadFailed = false;
   displayedColumns: string[] = ['name', 'type', 'link', 'popularityRating', 'usefulnessRating', 'actions'];
 
   readonly sourceTypes = this.sourceService.getSourceTypes();
@@ -100,10 +104,11 @@ export class SourceListComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  private loadSources(): void {
+  loadSources(): void {
     const user = this.authService.getUser();
     if (!user?.id) {return;}
     this.isLoading = true;
+    this.loadFailed = false;
 
     this.sourceService.getByFreelanceId(user.id)
       .pipe(takeUntil(this.destroy$))
@@ -115,6 +120,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
         },
         error: () => {
           this.notificationService.error('errors.loadingSources');
+          this.loadFailed = true;
           this.isLoading = false;
         }
       });

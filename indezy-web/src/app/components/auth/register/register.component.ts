@@ -14,7 +14,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { passwordMaxBytes } from '../../../shared/utils/password-max-bytes';
-import { trimmedEmail } from '../../../shared/utils/trimmed-email';
+import { trimmed, trimmedEmail } from '../../../shared/utils/trimmed-email';
 
 @Component({
     selector: 'app-register',
@@ -49,9 +49,9 @@ export class RegisterComponent implements OnInit {
     private readonly translateService: TranslateService
   ) {
     this.registerForm = this.fb.group({
-      firstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
-      lastName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
-      email: ['', [Validators.required, trimmedEmail, Validators.maxLength(255)]],
+      firstName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(100)]],
+      lastName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(100)]],
+      email: ['', [trimmed(Validators.required), trimmedEmail, Validators.maxLength(255)]],
       password: ['', [Validators.required, Validators.minLength(8), passwordMaxBytes]],
       confirmPassword: ['', [Validators.required]]
     }, { validators: this.passwordMatchValidator } as AbstractControlOptions);
@@ -91,11 +91,11 @@ export class RegisterComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.registerForm.valid) {
+    if (this.registerForm.valid && !this.isLoading) {
       this.isLoading = true;
       const userData = {
-        firstName: this.registerForm.value.firstName,
-        lastName: this.registerForm.value.lastName,
+        firstName: this.registerForm.value.firstName?.trim(),
+        lastName: this.registerForm.value.lastName?.trim(),
         email: this.registerForm.value.email?.trim(),
         password: this.registerForm.value.password
       };

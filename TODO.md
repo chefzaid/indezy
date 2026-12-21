@@ -29,17 +29,17 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 - [x] **Encrypt `User.twoFactorSecret` and `Webhook.secret` at rest** (`User`, `Webhook`): encrypt via AES-256-GCM JPA converter with backwards-compatible plaintext read fallback for existing rows.
 - [x] **Tighten K8s intra-namespace ingress & Prometheus/Swagger exposure** (`infra/k8s/network-policy.yaml`, `SecurityConfig`, `application-kubernetes.yml`, `infra/k8s/ingress.yaml`, `infra/k8s/server.yaml`, `infra/k8s/observability.yaml`): narrow `allow-indezy-ingress`, disable public Swagger/OpenAPI in prod, and expose Actuator/Prometheus only on internal management port `8081`.
 - [x] **SSRF hardening** (`WebhookAddresses`, `PublicHosts`, `WebhookDeliveryJob`, `SiteHttpClient`, `PostingReader`): restrict webhook ports to 443 (or `-1`), block `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4`, `64:ff9b::/96`, fix `PostingReader` `www.` stripping, and harden redirect/DNS IP validation.
-- [ ] **Fix inverted null semantics & skill alias matching in `project-filter.util.ts`** (`project-filter.util.ts`): reject missing `dailyRate`/`techStack`/`startDate`/`durationInMonths` when those filters are active, and match skills by normalized aliases instead of raw `.includes()`.
-- [ ] **Normalize external `[href]` URLs app-wide** (`public-profile`, `source-list`, `project-resources`, shared helper): extract a shared `externalUrl()` helper rejecting unsafe schemes and prepending `https://` for bare domains.
-- [ ] **Fix frontend vs backend form validation mismatches** (`client-form`, `contact-form`, `project-form`, `source-form`, `interview-step-dialog`, `register`, `contact-page`, `support`): use `trimmed(Validators.required)` / `trimmed(Validators.minLength(2))`, add missing `Validators.maxLength(...)` and integer validators, and apply `blankToNull()` in `SourceForm`.
-- [ ] **Guard double-submits & add missing unsaved-changes guards** (`profile`, `activity-report-validation`, `testimonial-writing`, `activity-report-card`, `login`, `register`, `forgot-password`, `reset-password`, `invoice-bank-dialog`, `archive`, dialogs `CvProfileDialog`, `ActivityValidatorDialog`, `GroupDialog`, `SaveSearchDialog`, `SavedSearchEmailsDialog`, `AiPostingDialog`, routes `/support`, `/contact`, `/testimonial`, `/welcome`).
-- [ ] **Add `<app-load-failed (retry)>` error UI on Dashboard, Archive, and CRM list pages & fix `DashboardComponent.customize()` silent save drop** (`dashboard`, `archive`, `client-list`, `contact-list`, `source-list`, `project-list`).
+- [x] **Fix inverted null semantics & skill alias matching in `project-filter.util.ts`** (`project-filter.util.ts`): reject missing `dailyRate`/`techStack`/`startDate`/`durationInMonths` when those filters are active, and match skills by normalized aliases instead of raw `.includes()`.
+- [x] **Normalize external `[href]` URLs app-wide** (`public-profile`, `source-list`, `project-resources`, shared helper): extract a shared `externalUrl()` helper rejecting unsafe schemes and prepending `https://` for bare domains.
+- [x] **Fix frontend vs backend form validation mismatches** (`client-form`, `contact-form`, `project-form`, `source-form`, `interview-step-dialog`, `register`, `contact-page`, `support`): use `trimmed(Validators.required)` / `trimmed(Validators.minLength(2))`, add missing `Validators.maxLength(...)` and integer validators, and apply `blankToNull()` in `SourceForm`.
+- [x] **Guard double-submits & add missing unsaved-changes guards** (`profile`, `activity-report-validation`, `testimonial-writing`, `activity-report-card`, `login`, `register`, `forgot-password`, `reset-password`, `invoice-bank-dialog`, `archive`, dialogs `CvProfileDialog`, `ActivityValidatorDialog`, `GroupDialog`, `SaveSearchDialog`, `SavedSearchEmailsDialog`, `AiPostingDialog`, routes `/support`, `/contact`, `/testimonial`, `/welcome`).
+- [x] **Add `<app-load-failed (retry)>` error UI on Dashboard, Archive, and CRM list pages & fix `DashboardComponent.customize()` silent save drop** (`dashboard`, `archive`, `client-list`, `contact-list`, `source-list`, `project-list`).
 
 ### Bug fixes — Medium
 
 - [ ] **Full-name search in `ContactListComponent` & cross-field + middleman search in `GlobalSearchService`** (`contact-list`, `GlobalSearchService`).
 - [ ] **Offer Feed `FORFAIT` filter fixes** (`offer-filters`, `offer-feed`, `JobOfferSpecifications`): keep `pricingKind` on Clear Filters, sanitize `budgetMin`/`budgetMax`, and send explicit `REGIE` on Saved/Applied/Hidden views.
-- [ ] **Auto-save dirty Activity Report before `Invoice` and `Download PDF`** (`activity-report-card`).
+- [x] **Auto-save dirty Activity Report before `Invoice` and `Download PDF`** (`activity-report-card`).
 - [ ] **Quote from mission bills `middlemanId ?? clientId` & quote-generated invoices include default `invoiceNotes`** (`quotes`, `InvoiceService`).
 - [ ] **Network-to-Pipeline `workMode` derivation & trimmed `techStack`** (`NetworkPipelineService`).
 - [ ] **Browser extension `fill.js` company-field false-positive fix, `allFrames: true` iframe support, and `options.js` token verification feedback** (`fill.js`, `background.js`, `options.js`).
@@ -89,7 +89,7 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 ### Enhancements — Low
 
 - [ ] **Project AI Chat polish**: Markdown rendering (`shared/components/markdown`), Copy button, `Ctrl/Cmd+Enter` submit, include freelancer profile in `ChatAiService.context()`.
-- [ ] **Sort nulls last on `ProjectList` ascending sorts (`dailyRate`, `startDate`)**.
+- [x] **Sort nulls last on `ProjectList` ascending sorts (`dailyRate`, `startDate`)**.
 
 ## Top priority (owner, 2026-12-03)
 

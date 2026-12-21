@@ -183,6 +183,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   /** Begins 2FA setup: fetches a secret and shows the code-entry step. */
   startTwoFactorSetup(): void {
+    if (this.isProcessingTwoFactor) {
+      return;
+    }
     this.isProcessingTwoFactor = true;
     this.userManagementService.enableTwoFactor().subscribe({
       next: setup => {
@@ -199,7 +202,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   /** Confirms setup by verifying the entered code; activates 2FA on success. */
   verifyTwoFactorSetup(): void {
-    if (!this.twoFactorCode.trim()) {
+    if (this.isProcessingTwoFactor || !this.twoFactorCode.trim()) {
       return;
     }
     this.isProcessingTwoFactor = true;
@@ -224,7 +227,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   /** Disables 2FA after validating a current code. */
   disableTwoFactor(): void {
-    if (!this.twoFactorCode.trim()) {
+    if (this.isProcessingTwoFactor || !this.twoFactorCode.trim()) {
       return;
     }
     this.isProcessingTwoFactor = true;
@@ -389,6 +392,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   onUpdateProfile(): void {
+    if (this.isUpdating || this.profileForm.invalid) {
+      return;
+    }
     if (this.profileForm.valid) {
       this.isUpdating = true;
       const formValue = this.profileForm.value;
@@ -423,6 +429,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   onChangePassword(): void {
+    if (this.isUpdating || this.passwordForm.invalid) {
+      return;
+    }
     if (this.passwordForm.valid) {
       this.isUpdating = true;
       const passwordData: PasswordChangeRequest = this.passwordForm.value;
@@ -475,6 +484,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   onUpdatePreferences(): void {
+    if (this.isUpdating || this.preferencesForm.invalid) {
+      return;
+    }
     if (this.preferencesForm.valid) {
       this.isUpdating = true;
       const preferences: Partial<UserPreferences> = this.preferencesForm.value;
@@ -507,6 +519,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   onAvatarUpload(event: Event): void {
+    if (this.isUpdating) {
+      return;
+    }
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';

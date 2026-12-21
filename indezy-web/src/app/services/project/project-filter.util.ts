@@ -1,6 +1,7 @@
 import { ProjectDto } from '../../models';
 import { CommuteInfoDto } from '../../models/commute.models';
 import { fromIsoDate, toIsoDate } from '../../shared/locale/app-locale';
+import { SkillNames, skillKey } from '../../shared/utils/skill-names';
 
 export type RateFilterValue = number | string | null;
 
@@ -37,15 +38,15 @@ const DURATION_RANGES: Record<string, [number, number]> = {
   '12+': [12, Infinity]
 };
 
-export function filterProjects(projects: ProjectDto[], filters: ProjectFilterValues): ProjectDto[] {
+export function filterProjects(projects: ProjectDto[], filters: ProjectFilterValues, skills: SkillNames = SkillNames.NONE): ProjectDto[] {
   return projects.filter(project =>
     matchesSearchQuery(project, filters) &&
     matchesRate(project, filters) &&
     matchesWorkMode(project, filters) &&
     matchesStatus(project, filters) &&
     matchesSeason(project, filters) &&
-    matchesTechStack(project, filters) &&
-    matchesSelectedTechStack(project, filters) &&
+    matchesTechStack(project, filters, skills) &&
+    matchesSelectedTechStack(project, filters, skills) &&
     matchesDateRange(project, filters) &&
     matchesDuration(project, filters) &&
     matchesClient(project, filters) &&
@@ -66,8 +67,15 @@ export function sortProjects(
   return projects.sort((a, b) => {
     const aValue = sortValue(a, sortBy);
     const bValue = sortValue(b, sortBy);
-    if (aValue === null || bValue === null) {
+    if (aValue === null && bValue === null) {
       return 0;
+    }
+    // Missing dates or rates always sort last, never ahead of real values on ascending sorts.
+    if (aValue === null) {
+      return 1;
+    }
+    if (bValue === null) {
+      return -1;
     }
     return compare(aValue, bValue, sortOrder);
   });
@@ -139,12 +147,18 @@ function matchesSearchQuery(project: ProjectDto, filters: ProjectFilterValues): 
 }
 
 function matchesRate(project: ProjectDto, filters: ProjectFilterValues): boolean {
-  const min = filters.minRate ? Number(filters.minRate) : null;
-  const max = filters.maxRate ? Number(filters.maxRate) : null;
-  if (min !== null && project.dailyRate && project.dailyRate < min) {
+  const min = filters.minRate !== null && filters.minRate !== undefined && filters.minRate !== '' ? Number(filters.minRate) : null;
+  const max = filters.maxRate !== null && filters.maxRate !== undefined && filters.maxRate !== '' ? Number(filters.maxRate) : null;
+  if (min === null && max === null) {
+    return true;
+  }
+  if (project.dailyRate === null || project.dailyRate === undefined) {
     return false;
   }
-  if (max !== null && project.dailyRate && project.dailyRate > max) {
+  if (min !== null && project.dailyRate < min) {
+    return false;
+  }
+  if (max !== null && project.dailyRate > max) {
     return false;
   }
   return true;
@@ -172,27 +186,47 @@ function matchesSeason(project: ProjectDto, filters: ProjectFilterValues): boole
   return project.seasonId === Number(filters.season);
 }
 
-function matchesTechStack(project: ProjectDto, filters: ProjectFilterValues): boolean {
-  if (filters.techStack && project.techStack &&
-      !project.techStack.toLowerCase().includes(filters.techStack.toLowerCase())) {
-    return false;
-  }
-  return true;
+function projectSkills(project: ProjectDto): string[] {
+  return (project.techStack ?? '').split(',').map(part => part.trim()).filter(Boolean);
 }
 
-function matchesSelectedTechStack(project: ProjectDto, filters: ProjectFilterValues): boolean {
+function matchesTechStack(project: ProjectDto, filters: ProjectFilterValues, skills: SkillNames): boolean {
+  const query = filters.techStack?.trim();
+  if (!query) {
+    return true;
+  }
+  if (!project.techStack) {
+    return false;
+  }
+  const normalizedQuery = skillKey(skills.canonical(query));
+  if (project.techStack.toLowerCase().includes(query.toLowerCase())) {
+    return true;
+  }
+  return projectSkills(project).some(tag =>
+    skills.same(tag, query) || (normalizedQuery.length > 0 && skillKey(skills.canonical(tag)).includes(normalizedQuery))
+  );
+}
+
+function matchesSelectedTechStack(project: ProjectDto, filters: ProjectFilterValues, skills: SkillNames): boolean {
   if (!filters.selectedTechStack || filters.selectedTechStack.length === 0) {
     return true;
   }
-  const projectTechStack = project.techStack?.toLowerCase() ?? '';
-  return filters.selectedTechStack.some(tech => projectTechStack.includes(tech.toLowerCase()));
+  const tags = projectSkills(project);
+  if (tags.length === 0) {
+    return false;
+  }
+  return filters.selectedTechStack.some(wanted =>
+    tags.some(tag => skills.same(tag, wanted) || tag.toLowerCase().includes(wanted.toLowerCase()))
+  );
 }
 
 /** Compares calendar days (yyyy-MM-dd): a day typed as text is not read as UTC midnight against a picked local one. */
 function matchesDateRange(project: ProjectDto, filters: ProjectFilterValues): boolean {
-  const start = toIsoDate(project.startDate);
-  if (start && !within(start, filters.startDateFrom, filters.startDateTo)) {
-    return false;
+  if (filters.startDateFrom || filters.startDateTo) {
+    const start = toIsoDate(project.startDate);
+    if (!start || !within(start, filters.startDateFrom, filters.startDateTo)) {
+      return false;
+    }
   }
   if (filters.endDateFrom || filters.endDateTo) {
     const last = missionLastDay(project);
@@ -209,12 +243,15 @@ function within(day: string, from: DateFilterValue | undefined, to: DateFilterVa
 
 
 function matchesDuration(project: ProjectDto, filters: ProjectFilterValues): boolean {
-  if (!filters.duration || !project.durationInMonths) {
+  if (!filters.duration) {
     return true;
   }
   const range = DURATION_RANGES[filters.duration];
   if (!range) {
     return true;
+  }
+  if (!project.durationInMonths) {
+    return false;
   }
   return project.durationInMonths >= range[0] && project.durationInMonths <= range[1];
 }
@@ -229,9 +266,9 @@ function matchesClient(project: ProjectDto, filters: ProjectFilterValues): boole
 function sortValue(project: ProjectDto, sortBy: string): string | number | null {
   switch (sortBy) {
     case 'startDate':
-      return project.startDate ? new Date(project.startDate).getTime() : 0;
+      return project.startDate ? new Date(project.startDate).getTime() : null;
     case 'dailyRate':
-      return project.dailyRate || 0;
+      return project.dailyRate !== null && project.dailyRate !== undefined ? project.dailyRate : null;
     case 'role':
       return project.role?.toLowerCase() || '';
     case 'clientName':

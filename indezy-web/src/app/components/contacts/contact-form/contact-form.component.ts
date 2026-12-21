@@ -19,7 +19,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { ClientDto, ContactDto, CONTACT_LEGAL_BASES, contactName } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { fieldError } from '../../../shared/utils/form-errors';
-import { trimmedEmail } from '../../../shared/utils/trimmed-email';
+import { trimmed, trimmedEmail } from '../../../shared/utils/trimmed-email';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
@@ -119,8 +119,8 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private createForm(): FormGroup {
     return this.fb.group({
-      firstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
-      lastName: ['', [Validators.required, Validators.maxLength(255)]],
+      firstName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
+      lastName: ['', [trimmed(Validators.required), Validators.maxLength(255)]],
       jobTitle: ['', Validators.maxLength(255)],
       email: ['', [trimmedEmail]],
       phone: ['', Validators.maxLength(255)],

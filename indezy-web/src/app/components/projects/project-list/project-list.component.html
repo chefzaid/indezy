@@ -218,10 +218,14 @@
     </mat-card>
   }
 
+  @if (!isLoading && loadFailed) {
+    <app-load-failed (retry)="loadProjects()"></app-load-failed>
+  }
+
   <!-- Projects Grid -->
   <!-- Told as the filters narrow the list, none matching included (the count below is shown only with results). -->
   <span class="cdk-visually-hidden" role="status">@if (!isLoading) {{{ countKey('projects.resultsCount', filteredProjects.length) | translate:{ count: filteredProjects.length } }}}</span>
-  @if (!isLoading && filteredProjects.length > 0) {
+  @if (!isLoading && !loadFailed && filteredProjects.length > 0) {
     @if (selection.size > 0) {
       <app-project-selection-bar [projectIds]="selection.ids" (done)="loadProjects(true)" (clear)="selection.clear()">
       </app-project-selection-bar>

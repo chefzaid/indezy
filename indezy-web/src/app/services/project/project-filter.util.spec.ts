@@ -1,5 +1,6 @@
 import { ProjectDto, ProjectStatus } from '../../models';
 import { CommuteInfoDto } from '../../models/commute.models';
+import { SkillNames } from '../../shared/utils/skill-names';
 import { countActiveFilters, filterProjects, getProjectStatus, missionLastDay, sortProjects } from './project-filter.util';
 
 const project = (overrides: Partial<ProjectDto>): ProjectDto => ({ role: 'Dev', dailyRate: 600, ...overrides });
@@ -42,9 +43,9 @@ describe('project filters', () => {
 
   it('compares calendar days, a picked day or one typed in the address, both ends included', () => {
     // A picked day is local midnight; the mission's start is read as its day, not as UTC midnight (01:00 in Paris).
-    expect(filterProjects(projects, { startDateTo: new Date(2026, 0, 1) }).map(p => p.id)).toEqual([1, 3]);
-    expect(filterProjects(projects, { startDateFrom: '2026-01-01', startDateTo: '2026-01-01' }).map(p => p.id)).toEqual([1, 3]);
-    expect(filterProjects(projects, { startDateFrom: new Date(2026, 0, 2) }).map(p => p.id)).toEqual([2, 3]);
+    expect(filterProjects(projects, { startDateTo: new Date(2026, 0, 1) }).map(p => p.id)).toEqual([1]);
+    expect(filterProjects(projects, { startDateFrom: '2026-01-01', startDateTo: '2026-01-01' }).map(p => p.id)).toEqual([1]);
+    expect(filterProjects(projects, { startDateFrom: new Date(2026, 0, 2) }).map(p => p.id)).toEqual([2]);
     // The end filters read the mission's last day: 30 June for six months from 1 January.
     expect(filterProjects(projects, { endDateFrom: new Date(2026, 5, 30), endDateTo: '2026-06-30' }).map(p => p.id)).toEqual([1]);
     expect(filterProjects(projects, { endDateTo: new Date(2026, 5, 29) }).map(p => p.id)).toEqual([]);
@@ -89,13 +90,25 @@ describe('project filters', () => {
     expect(filterProjects([project({})], { client: 'Acme' })).toEqual([]);
   });
 
-  it('includes date boundaries and filters by mission duration', () => {
-    expect(filterProjects(projects, { startDateFrom: '2026-02-01' }).map(p => p.id)).toEqual([2, 3]);
-    expect(filterProjects(projects, { startDateTo: '2026-01-01' }).map(p => p.id)).toEqual([1, 3]);
+  it('includes date boundaries, rejects missing values on active filters, and matches skill aliases', () => {
+    expect(filterProjects(projects, { startDateFrom: '2026-02-01' }).map(p => p.id)).toEqual([2]);
+    expect(filterProjects(projects, { startDateTo: '2026-01-01' }).map(p => p.id)).toEqual([1]);
     expect(filterProjects(projects, { endDateTo: '2026-07-01' }).map(p => p.id)).toEqual([1]);
-    expect(filterProjects(projects, { duration: '3-6' }).map(p => p.id)).toEqual([1, 3]);
-    expect(filterProjects(projects, { duration: '12+' }).map(p => p.id)).toEqual([2, 3]);
+    expect(filterProjects(projects, { duration: '3-6' }).map(p => p.id)).toEqual([1]);
+    expect(filterProjects(projects, { duration: '12+' }).map(p => p.id)).toEqual([2]);
     expect(filterProjects(projects, { duration: 'unrecognized' })).toEqual(projects);
+
+    const missingRate = [project({ id: 1, dailyRate: undefined }), project({ id: 2, dailyRate: 600 })];
+    expect(filterProjects(missingRate, { minRate: 500 }).map(p => p.id)).toEqual([2]);
+    expect(filterProjects(missingRate, { maxRate: 700 }).map(p => p.id)).toEqual([2]);
+
+    const skills = new SkillNames({ JavaScript: ['JS'], 'Spring Boot': ['SpringBoot', 'spring-boot'] });
+    const stackItems = [
+      project({ id: 1, techStack: 'JS, spring-boot' }),
+      project({ id: 2, techStack: undefined })
+    ];
+    expect(filterProjects(stackItems, { techStack: 'JavaScript' }, skills).map(p => p.id)).toEqual([1]);
+    expect(filterProjects(stackItems, { selectedTechStack: ['Spring Boot'] }, skills).map(p => p.id)).toEqual([1]);
   });
 
   it('distinguishes upcoming, active, finished and undated missions', () => {
@@ -117,11 +130,11 @@ describe('project filters', () => {
       project({ id: 2, role: 'alpha', clientName: 'Beta', dailyRate: 1000, startDate: '2026-01-01' }),
       project({ id: 3, role: '', dailyRate: undefined })
     ];
-    expect(sortProjects([...opportunities], 'dailyRate', 'asc').map(p => p.id)).toEqual([3, 1, 2]);
+    expect(sortProjects([...opportunities], 'dailyRate', 'asc').map(p => p.id)).toEqual([1, 2, 3]);
     expect(sortProjects([...opportunities], 'dailyRate', 'desc').map(p => p.id)).toEqual([2, 1, 3]);
     expect(sortProjects([...opportunities], 'role', 'asc').map(p => p.id)).toEqual([3, 2, 1]);
     expect(sortProjects([...opportunities], 'clientName', 'desc').map(p => p.id)).toEqual([2, 1, 3]);
-    expect(sortProjects([...opportunities], 'startDate', 'asc').map(p => p.id)).toEqual([3, 2, 1]);
+    expect(sortProjects([...opportunities], 'startDate', 'asc').map(p => p.id)).toEqual([2, 1, 3]);
     expect(sortProjects([...opportunities], 'unknown', 'asc')).toEqual(opportunities);
     expect(sortProjects(projects.slice(0, 2), 'dailyRate', 'asc')).toEqual(projects.slice(0, 2));
   });
