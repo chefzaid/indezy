@@ -82,11 +82,20 @@
   }
 }
 
+.availability-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .availability {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 4px 12px;
   border-radius: 16px;
   background: var(--app-subtle);

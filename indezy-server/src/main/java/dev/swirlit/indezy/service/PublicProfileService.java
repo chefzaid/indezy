@@ -7,9 +7,11 @@ import dev.swirlit.indezy.dto.PublicProfileSettingsDto;
 import dev.swirlit.indezy.dto.TestimonialDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.SkillDetail;
 import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +45,13 @@ public class PublicProfileService {
     private TrainingService trainings;
     private TestimonialService testimonials;
     private CareerService career;
+    private BookingPageRepository bookingPages;
+
+    /** Optional: when a booking page is enabled, its slug is linked on the public profile. */
+    @Autowired(required = false)
+    void setBookingPages(BookingPageRepository bookingPages) {
+        this.bookingPages = bookingPages;
+    }
 
     /** Optional: without the profile's history, the page shows no past position or school. */
     @Autowired(required = false)
@@ -104,7 +113,20 @@ public class PublicProfileService {
             career == null || freelance.isEmpty() ? List.of() : career.experiences(freelance.get().getId()).stream()
                 .filter(CareerDtos.Experience::shownPublicly).toList(),
             career == null || freelance.isEmpty() ? List.of() : career.educations(freelance.get().getId()).stream()
-                .filter(CareerDtos.Education::shownPublicly).toList());
+                .filter(CareerDtos.Education::shownPublicly).toList(),
+            bookingSlug(freelance));
+    }
+
+    private String bookingSlug(Optional<Freelance> freelance) {
+        BookingPageRepository pages = this.bookingPages;
+        if (pages == null || freelance.isEmpty() || freelance.get().getId() == null) {
+            return null;
+        }
+        return pages.findByFreelanceId(freelance.get().getId())
+            .filter(BookingPage::isEnabled)
+            .map(BookingPage::getSlug)
+            .filter(s -> s != null && !s.isBlank())
+            .orElse(null);
     }
 
     /** The training record's valid certifications; none without a workspace or a training record. */

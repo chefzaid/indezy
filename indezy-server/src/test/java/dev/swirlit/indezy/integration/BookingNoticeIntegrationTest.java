@@ -43,7 +43,8 @@ class BookingNoticeIntegrationTest extends TwoAccountsIntegrationTest {
     @SuppressWarnings("unchecked")
     void emailsAliceEachCallBookedOnce() throws Exception {
         when(mailer.configured()).thenReturn(true);
-        when(mailer.send(any())).thenThrow(new MailException("Resend refused it")).thenReturn("49a3999c");
+        // Call 1: recruiter confirmation on book(); Call 2: first notice attempt fails; Call 3: retry succeeds.
+        when(mailer.send(any())).thenReturn("recruiter-confirm").thenThrow(new MailException("Resend refused it")).thenReturn("49a3999c");
         Map<String, Object> page = call(alice, HttpMethod.PUT, "/users/booking-page", Map.of("enabled", true, "title", "Intro call",
             "durationMinutes", 30, "bufferMinutes", 0, "minNoticeHours", 0, "maxDaysAhead", 14, "windows",
             List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY").stream()
@@ -61,8 +62,12 @@ class BookingNoticeIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(notices.sendDue()).isEqualTo(1);
         assertThat(notices.sendDue()).isZero();
         ArgumentCaptor<Email> sent = ArgumentCaptor.forClass(Email.class);
-        verify(mailer, times(2)).send(sent.capture());
-        Email email = sent.getValue();
+        verify(mailer, times(3)).send(sent.capture());
+        Email recruiterConfirm = sent.getAllValues().get(0);
+        assertThat(recruiterConfirm.to()).isEqualTo("jean@esn.example");
+        assertThat(recruiterConfirm.text()).contains("/book/cancel/");
+        assertThat(recruiterConfirm.attachments()).singleElement().satisfies(att -> assertThat(att.fileName()).isEqualTo("call.ics"));
+        Email email = sent.getAllValues().get(2);
         assertThat(email.to()).isEqualTo(aliceEmail);
         assertThat(email.subject()).startsWith("Call booked: Jean Dupont, ");
         assertThat(email.text()).contains("Jean Dupont booked a call with you", "(Paris time), 30 min", "Company: Capgemini",
@@ -70,8 +75,7 @@ class BookingNoticeIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(email.html()).contains("<td style=\"padding:4px 0;white-space:pre-line\">About the Java mission\nNext week</td>");
         assertThat(email.idempotencyKey()).startsWith("booking-notice/");
 
-        // Cancelled before it was told: nothing; turned off: nothing either, and the setting reads back.
-        clearInvocations(mailer);
+        // Cancelled before it was told: recruiter is emailed cancellation, Alice gets no notice; turned off: Alice gets no notice either.
         book(slug, starts.get(starts.size() - 2), null, null);
         long id = ((Number) ((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/bookings", null, List.class).getBody()).stream()
             .filter(booking -> booking.get("cancelledAt") == null && booking.get("company") == null).findFirst().orElseThrow().get("id"))
@@ -82,6 +86,7 @@ class BookingNoticeIntegrationTest extends TwoAccountsIntegrationTest {
         settings.put("bookingEmails", false);
         assertThat(call(alice, HttpMethod.PUT, "/users/notifications", settings, Map.class).getBody()).containsEntry("bookingEmails", false);
         book(slug, starts.get(0), "Sopra", null);
+        clearInvocations(mailer);
         assertThat(notices.sendDue()).isZero();
         verify(mailer, never()).send(any());
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM bookings WHERE notice_sent_at IS NULL AND cancelled_at IS NULL",

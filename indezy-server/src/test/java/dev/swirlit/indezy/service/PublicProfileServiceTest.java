@@ -71,6 +71,23 @@ class PublicProfileServiceTest {
     }
 
     @Test
+    void exposesBookingSlugOnlyWhenBookingPageIsEnabled() {
+        Freelance freelance = new Freelance();
+        freelance.setId(5L);
+        when(freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(freelance));
+        dev.swirlit.indezy.repository.BookingPageRepository pages = mock(dev.swirlit.indezy.repository.BookingPageRepository.class);
+        dev.swirlit.indezy.model.BookingPage page = new dev.swirlit.indezy.model.BookingPage();
+        page.setEnabled(true);
+        page.setSlug("alice-call-12345");
+        when(pages.findByFreelanceId(5L)).thenReturn(Optional.of(page));
+        service.setBookingPages(pages);
+
+        assertThat(service.view("alice").bookingSlug()).isEqualTo("alice-call-12345");
+        page.setEnabled(false);
+        assertThat(service.view("alice").bookingSlug()).isNull();
+    }
+
+    @Test
     void saysNothingAboutAHiddenOrDeletedProfile() {
         user.setPublicProfileEnabled(false);
         assertThatThrownBy(() -> service.view("alice")).isInstanceOf(ResourceNotFoundException.class);

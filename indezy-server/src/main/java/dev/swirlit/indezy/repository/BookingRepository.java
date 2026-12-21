@@ -21,6 +21,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     Optional<Booking> findByIdAndFreelanceId(Long id, Long freelanceId);
 
+    Optional<Booking> findByCancelToken(String cancelToken);
+
     long countByFreelanceIdAndCreatedAtAfter(Long freelanceId, LocalDateTime after);
 
     /** The calls booked since the given time whose email is still to send, the oldest first. */

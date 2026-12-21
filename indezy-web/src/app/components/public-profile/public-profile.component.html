@@ -37,16 +37,24 @@
           </div>
         </div>
 
-        <p class="availability" [class.now]="profile.availableNow" data-availability>
-          <mat-icon aria-hidden="true">{{ profile.availableNow ? 'check_circle' : 'event' }}</mat-icon>
-          @if (profile.availableNow) {
-            {{ 'publicProfile.availableNow' | translate }}
-          } @else if (profile.availableFrom) {
-            {{ 'publicProfile.availableFrom' | translate:{ date: (profile.availableFrom | date:'longDate') } }}
-          } @else {
-            {{ 'publicProfile.availabilityUnknown' | translate }}
+        <div class="availability-row">
+          <p class="availability" [class.now]="profile.availableNow" data-availability>
+            <mat-icon aria-hidden="true">{{ profile.availableNow ? 'check_circle' : 'event' }}</mat-icon>
+            @if (profile.availableNow) {
+              {{ 'publicProfile.availableNow' | translate }}
+            } @else if (profile.availableFrom) {
+              {{ 'publicProfile.availableFrom' | translate:{ date: (profile.availableFrom | date:'longDate') } }}
+            } @else {
+              {{ 'publicProfile.availabilityUnknown' | translate }}
+            }
+          </p>
+          @if (profile.bookingSlug) {
+            <a mat-flat-button color="primary" [routerLink]="['/book', profile.bookingSlug]" class="book-cta" data-book-cta>
+              <mat-icon aria-hidden="true">event_available</mat-icon>
+              {{ 'publicProfile.bookCall' | translate }}
+            </a>
           }
-        </p>
+        </div>
 
         @if (profile.bio) {
           <section>

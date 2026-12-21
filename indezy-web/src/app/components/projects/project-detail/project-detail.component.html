@@ -469,6 +469,12 @@
                           }
                         </mat-menu>
                         <span class="step-actions">
+                          @if (step.date) {
+                            <button mat-icon-button (click)="downloadStepIcs(step)"
+                              [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate">
+                              <mat-icon>event</mat-icon>
+                            </button>
+                          }
                           <button mat-icon-button (click)="openStepDialog(step)"
                             [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
                             <mat-icon>edit</mat-icon>

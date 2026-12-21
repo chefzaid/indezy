@@ -38,6 +38,9 @@ public interface InterviewStepRepository extends JpaRepository<InterviewStep, Lo
     @Query("SELECT s FROM InterviewStep s WHERE s.project.freelance.id = :freelanceId AND (:status IS NULL OR s.status = :status)")
     List<InterviewStep> findByFreelanceIdAndStatus(@Param("freelanceId") Long freelanceId, @Param("status") StepStatus status);
 
+    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p LEFT JOIN FETCH p.client WHERE p.freelance.id = :freelanceId AND s.date IS NOT NULL ORDER BY s.date ASC")
+    List<InterviewStep> findDatedByFreelanceId(@Param("freelanceId") Long freelanceId);
+
     /** Owner workspace of the interviewstep, used by access checks without loading the entity graph. */
     @Query("SELECT s.project.freelance.id FROM InterviewStep s WHERE s.id = :id")
     Optional<Long> findOwnerFreelanceIdById(@Param("id") Long id);

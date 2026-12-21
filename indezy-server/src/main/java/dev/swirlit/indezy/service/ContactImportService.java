@@ -7,16 +7,20 @@ import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -45,13 +49,31 @@ public class ContactImportService {
     private static final Set<String> JOB_TITLE = Set.of(
         "title", "jobtitle", "position", "poste", "fonction", "intitule", "intituledeposte", "organizationtitle");
 
+    /** The headers naming a contact's company / organization. */
+    private static final Set<String> COMPANY = Set.of(
+        "company", "companyname", "entreprise", "societe", "organization", "org", "organisation",
+        "organizationname", "nomdelentreprise", "nomentreprise", "nomdelasociete", "nomsociete");
+
+    private static final String FALLBACK_CLIENT_NAME = "Sans entreprise";
+    private static final String DEFAULT_CLIENT_CITY = "France";
+
     private final ClientRepository clientRepository;
     private final ContactRepository contactRepository;
+    private FreelanceRepository freelanceRepository;
+
+    @Autowired(required = false)
+    void setFreelanceRepository(FreelanceRepository repo) {
+        this.freelanceRepository = repo;
+    }
 
     /** A single contact parsed from an import payload, before persistence. */
-    public record ParsedContact(String firstName, String lastName, String email, String phone, String jobTitle) {
+    public record ParsedContact(String firstName, String lastName, String email, String phone, String jobTitle, String company) {
         public ParsedContact(String firstName, String lastName, String email, String phone) {
-            this(firstName, lastName, email, phone, null);
+            this(firstName, lastName, email, phone, null, null);
+        }
+
+        public ParsedContact(String firstName, String lastName, String email, String phone, String jobTitle) {
+            this(firstName, lastName, email, phone, jobTitle, null);
         }
     }
 
@@ -94,6 +116,91 @@ public class ContactImportService {
         return new ContactImportResultDto(imported, skipped, parsed.size());
     }
 
+    /**
+     * Multi-company workspace import: matches each contact's CSV Company or vCard ORG against existing clients
+     * (case-insensitively), creating missing clients on the fly, or falling back to {@code defaultClientId} /
+     * {@value #FALLBACK_CLIENT_NAME}.
+     */
+    @Transactional
+    public ContactImportResultDto importForFreelance(Long freelanceId, String content, Long defaultClientId) {
+        FreelanceRepository repo = this.freelanceRepository;
+        if (repo == null) {
+            throw new IllegalStateException("Freelance repository not configured");
+        }
+        Freelance freelance = repo.findById(freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Freelance not found with id: " + freelanceId));
+        List<ParsedContact> parsed = parse(content);
+        if (parsed.size() > CONTACTS_MAX) {
+            throw new IllegalArgumentException("Import at most 1,000 contacts at once");
+        }
+
+        Map<String, Client> clientsByLower = new HashMap<>();
+        Client defaultClient = null;
+        for (Client existing : clientRepository.findByFreelanceId(freelanceId)) {
+            if (existing.getCompanyName() != null) {
+                clientsByLower.putIfAbsent(existing.getCompanyName().strip().toLowerCase(Locale.ROOT), existing);
+            }
+            if (defaultClientId != null && defaultClientId.equals(existing.getId())) {
+                defaultClient = existing;
+            }
+        }
+        if (defaultClientId != null && defaultClient == null) {
+            throw new ResourceNotFoundException("Client not found with id: " + defaultClientId);
+        }
+
+        Set<String> emails = new HashSet<>();
+        parsed.forEach(parsedContact -> java.util.Optional.ofNullable(email(parsedContact.email()))
+            .ifPresent(email -> emails.add(email.toLowerCase(Locale.ROOT))));
+        Set<String> seen = emails.isEmpty() ? new HashSet<>() : new HashSet<>(contactRepository.findLowerEmailsIn(freelanceId, emails));
+
+        int imported = 0;
+        int skipped = 0;
+        for (ParsedContact parsedContact : parsed) {
+            String email = email(parsedContact.email());
+            if (email != null && !seen.add(email.toLowerCase(Locale.ROOT))) {
+                skipped++;
+                continue;
+            }
+            Client targetClient = resolveClient(freelance, clientsByLower, parsedContact.company(), defaultClient);
+            Contact contact = new Contact();
+            contact.setFirstName(cut(parsedContact.firstName()));
+            contact.setLastName(cut(emptyToNull(parsedContact.lastName())));
+            contact.setJobTitle(cut(emptyToNull(parsedContact.jobTitle())));
+            contact.setEmail(email);
+            contact.setPhone(cut(emptyToNull(parsedContact.phone())));
+            contact.setClient(targetClient);
+            contact.setFreelance(freelance);
+            contactRepository.save(contact);
+            imported++;
+        }
+        log.debug("Imported {} multi-company contact(s), skipped {} duplicate(s) for freelance {}", imported, skipped, freelanceId);
+        return new ContactImportResultDto(imported, skipped, parsed.size());
+    }
+
+    private Client resolveClient(Freelance freelance, Map<String, Client> byLower, String company, Client defaultClient) {
+        String name = emptyToNull(company);
+        if (name == null) {
+            if (defaultClient != null) {
+                return defaultClient;
+            }
+            name = FALLBACK_CLIENT_NAME;
+        }
+        String trimmed = cut(name.strip());
+        String key = trimmed.toLowerCase(Locale.ROOT);
+        Client existing = byLower.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        Client created = new Client();
+        created.setCompanyName(trimmed);
+        created.setCity(DEFAULT_CLIENT_CITY);
+        created.setIsFinal(true);
+        created.setFreelance(freelance);
+        Client saved = clientRepository.save(created);
+        byLower.put(key, saved);
+        return saved;
+    }
+
     /** Detects the payload format and parses it into contacts with a usable first name. */
     public List<ParsedContact> parse(String content) {
         if (content == null || content.isBlank()) {
@@ -124,6 +231,7 @@ public class ContactImportService {
         int emailCol = column(headers, ContactImportService::isEmailHeader);
         int phoneCol = column(headers, ContactImportService::isPhoneHeader);
         int jobTitleCol = column(headers, h -> JOB_TITLE.contains(h));
+        int companyCol = column(headers, h -> COMPANY.contains(h));
 
         for (int i = headerIndex + 1; i < lines.length; i++) {
             if (lines[i].isBlank()) {
@@ -139,7 +247,8 @@ public class ContactImportService {
             }
             if (!firstName.isBlank()) {
                 contacts.add(new ParsedContact(firstName, blankToNull(lastName),
-                    at(fields, emailCol), at(fields, phoneCol), blankToNull(at(fields, jobTitleCol))));
+                    at(fields, emailCol), at(fields, phoneCol), blankToNull(at(fields, jobTitleCol)),
+                    blankToNull(at(fields, companyCol))));
             }
         }
         return contacts;
@@ -223,6 +332,7 @@ public class ContactImportService {
         String email = "";
         String phone = "";
         String jobTitle = "";
+        String company = "";
         for (String rawLine : unfolded(content)) {
             // A group's prefix aside: Apple writes "item1.EMAIL;type=INTERNET:…".
             String line = rawLine.trim().replaceFirst("^[A-Za-z0-9-]+\\.(?=[A-Za-z])", "");
@@ -233,10 +343,11 @@ public class ContactImportService {
                 email = "";
                 phone = "";
                 jobTitle = "";
+                company = "";
             } else if (upper.equals("END:VCARD")) {
                 if (!firstName.isBlank()) {
                     contacts.add(new ParsedContact(firstName, blankToNull(lastName),
-                        blankToNull(email), blankToNull(phone), blankToNull(jobTitle)));
+                        blankToNull(email), blankToNull(phone), blankToNull(jobTitle), blankToNull(company)));
                 }
             } else if (upper.startsWith("N:") || upper.startsWith("N;")) {
                 String[] name = parseStructuredName(rawAfterColon(line), firstName);
@@ -252,6 +363,9 @@ public class ContactImportService {
                 phone = valueAfterColon(line);
             } else if ((upper.startsWith("TITLE:") || upper.startsWith("TITLE;")) && jobTitle.isBlank()) {
                 jobTitle = valueAfterColon(line);
+            } else if ((upper.startsWith("ORG:") || upper.startsWith("ORG;")) && company.isBlank()) {
+                String[] orgParts = rawAfterColon(line).split("(?<!\\\\);");
+                company = orgParts.length > 0 ? unescape(orgParts[0]).trim() : "";
             }
         }
         return contacts;

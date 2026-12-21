@@ -5,8 +5,12 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
+import { environment } from '../../../environments/environment';
+import { CopyService } from '../../shared/services/copy.service';
+import { saveBlob } from '../../shared/utils/download-file';
 
 import { Booking, InterviewStepDto, STEP_STATUS_COLORS } from '../../models';
 import { BookingService } from '../../services/booking/booking.service';
@@ -29,7 +33,7 @@ export type CalendarView = 'month' | 'upcoming';
  */
 @Component({
   selector: 'app-calendar',
-  imports: [PageHeaderComponent, DatePipe, RouterModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatTooltipModule, TranslateModule,
+  imports: [PageHeaderComponent, DatePipe, RouterModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatTooltipModule, TranslateModule,
     BookingLinkComponent],
   templateUrl: './calendar.component.html',
   styleUrls: ['./calendar.component.scss'],
@@ -59,6 +63,7 @@ export class CalendarComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly copier = inject(CopyService);
 
   ngOnInit(): void {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -110,6 +115,27 @@ export class CalendarComponent implements OnInit {
 
   select(day: CalendarDay): void {
     this.selected = day;
+  }
+
+  /** Downloads the workspace's dated interview steps and booked calls as an .ics file. */
+  exportIcs(): void {
+    this.bookingService.exportCalendarIcs().subscribe({
+      next: blob => saveBlob(blob, 'indezy-calendar.ics'),
+      error: () => this.notificationService.error('calendar.exportError')
+    });
+  }
+
+  /** Copies the private subscribable .ics feed URL for external calendar apps. */
+  copyFeedUrl(renew = false): void {
+    const request = renew ? this.bookingService.renewCalendarFeedToken() : this.bookingService.calendarFeedToken();
+    request.subscribe({
+      next: ({ token }) => {
+        const base = environment.apiUrl.startsWith('http') ? environment.apiUrl : `${globalThis.location.origin}${environment.apiUrl}`;
+        this.copier.copy(`${base}/public/calendar/${encodeURIComponent(token)}.ics`,
+          renew ? 'calendar.feedRenewed' : 'calendar.feedCopied');
+      },
+      error: () => this.notificationService.error('calendar.exportError')
+    });
   }
 
   private layout(): void {

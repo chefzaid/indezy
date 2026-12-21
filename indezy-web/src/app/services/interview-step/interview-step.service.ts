@@ -47,4 +47,9 @@ export class InterviewStepService {
     return this.http.patch<InterviewStepDto>(`${this.API_URL}/${id}/status`, null, { params });
   }
 
+  /** Downloads a single interview step as an RFC 5545 .ics file. */
+  downloadIcs(id: number): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/${id}/ics`, { responseType: 'blob' });
+  }
+
 }

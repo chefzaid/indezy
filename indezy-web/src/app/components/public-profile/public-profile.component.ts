@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,7 +21,7 @@ import { externalUrl } from '../../shared/utils/external-url';
 /** A freelancer's public profile, opened from its link without an account. */
 @Component({
   selector: 'app-public-profile',
-  imports: [CommonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
+  imports: [CommonModule, RouterLink, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
     PublicPageHeaderComponent, LoadFailedComponent],
   templateUrl: './public-profile.component.html',
   styleUrls: ['./public-profile.component.scss'],

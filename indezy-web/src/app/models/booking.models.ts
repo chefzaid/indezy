@@ -35,6 +35,8 @@ export interface Booking {
   company: string | null;
   message: string | null;
   cancelledAt: string | null;
+  contactId?: number | null;
+  projectId?: number | null;
 }
 
 /** What the link shows a recruiter. */
@@ -58,4 +60,11 @@ export interface BookingConfirmation {
   startsAt: string;
   endsAt: string;
   freelancer: string;
+  cancelToken?: string | null;
+}
+
+export interface BookingConvertResult {
+  clientId: number;
+  contactId: number;
+  projectId?: number | null;
 }

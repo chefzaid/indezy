@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { Booking, BookingPage, BookingSettings } from '../../../models';
@@ -17,7 +19,7 @@ import { countKey } from '../../../shared/utils/count-key';
 /** The booking link under the calendar: its address to share, its settings, and the calls booked, each cancellable. */
 @Component({
   selector: 'app-booking-link',
-  imports: [DatePipe, MatButtonModule, MatCardModule, MatIconModule, TranslateModule],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, TranslateModule],
   templateUrl: './booking-link.component.html',
   styleUrls: ['./booking-link.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -37,6 +39,7 @@ export class BookingLinkComponent implements OnInit {
 
   page: BookingPage | null = null;
   calls: Booking[] = [];
+  converting = new Set<number>();
 
   get url(): string | null {
     return this.page?.slug ? `${globalThis.location.origin}/book/${this.page.slug}` : null;
@@ -103,6 +106,26 @@ export class BookingLinkComponent implements OnInit {
         },
         error: () => this.notifications.error('booking.saveError')
       });
+    });
+  }
+
+  /** Creates a CRM contact (and optionally a pipeline opportunity) directly from a booked call. */
+  convert(call: Booking, createProject: boolean): void {
+    if (this.converting.has(call.id)) {
+      return;
+    }
+    this.converting.add(call.id);
+    this.bookingService.convert(call.id, createProject).subscribe({
+      next: result => {
+        this.converting.delete(call.id);
+        this.calls = this.calls.map(item => item.id === call.id ?
+          { ...item, contactId: result.contactId, projectId: result.projectId ?? item.projectId } : item);
+        this.notifications.success(result.projectId ? 'booking.convertedWithProject' : 'booking.convertedContact');
+      },
+      error: () => {
+        this.converting.delete(call.id);
+        this.notifications.error('booking.convertError');
+      }
     });
   }
 

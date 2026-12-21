@@ -75,6 +75,7 @@ import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
 import { AiChatComponent } from './ai-chat/ai-chat.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
+import { saveBlob } from '../../../shared/utils/download-file';
 import { countKey } from '../../../shared/utils/count-key';
 
 @Component({
@@ -380,6 +381,19 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
           this.refreshAfterStepChange();
         },
         error: () => this.notificationService.error('errors.updatingStep')
+      });
+  }
+
+  /** Downloads a dated interview step as a standalone .ics calendar file. */
+  downloadStepIcs(step: InterviewStepDto): void {
+    if (!step.id || !step.date) {
+      return;
+    }
+    this.interviewStepService.downloadIcs(step.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: blob => saveBlob(blob, `interview-step-${step.id}.ics`),
+        error: () => this.notificationService.error('calendar.exportError')
       });
   }
 

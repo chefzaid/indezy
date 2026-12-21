@@ -11,4 +11,7 @@ public class ContactImportRequest {
     @NotBlank(message = "Import content is required")
     @Size(max = ContactImportService.CONTENT_MAX, message = "Import at most 1,000 contacts at once")
     private String content;
+
+    /** Optional fallback client when importing at workspace level without a Company/ORG column. */
+    private Long defaultClientId;
 }

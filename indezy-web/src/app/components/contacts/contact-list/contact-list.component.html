@@ -33,6 +33,10 @@
         </div>
 
         <div class="action-buttons">
+          <button mat-stroked-button type="button" (click)="onImport()" data-import-contacts>
+            <mat-icon>upload_file</mat-icon>
+            {{ 'contacts.import.action' | translate }}
+          </button>
           <button mat-flat-button color="primary" (click)="onCreate()">
             <mat-icon>add</mat-icon>
             {{ 'contacts.newContact' | translate }}

@@ -18,6 +18,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ContactService } from '../../../services/contact/contact.service';
 import { ClientService } from '../../../services/client/client.service';
+import { AuthService } from '../../../services/auth/auth.service';
+import { ContactImportDialogComponent } from '../contact-import-dialog/contact-import-dialog.component';
 import { ContactDto, ClientDto, contactName } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -71,6 +73,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   deletingSelection = false;
 
   private readonly locale = inject(LOCALE_ID);
+  private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private readonly searchSubject = new Subject<string>();
 
@@ -172,6 +175,36 @@ export class ContactListComponent implements OnInit, OnDestroy {
   onCreate(): void {
     const clientId = this.selectedClient;
     void this.router.navigate(['/contacts/new'], clientId !== '' ? { queryParams: { clientId } } : {});
+  }
+
+  onImport(): void {
+    const freelanceId = this.authService.getUser()?.id;
+    if (!freelanceId) {
+      return;
+    }
+    this.dialog.open(ContactImportDialogComponent, { width: '560px', maxWidth: '95vw' })
+      .afterClosed()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((content?: string) => {
+        if (!content) {
+          return;
+        }
+        const defaultClientId = this.selectedClient !== '' ? this.selectedClient : null;
+        this.contactService.importForFreelance(freelanceId, content, defaultClientId)
+          .pipe(takeUntil(this.destroy$))
+          .subscribe({
+            next: result => {
+              this.notificationService.success(
+                result.skipped > 0 ? 'contacts.import.successWithSkipped' : 'contacts.import.success',
+                4500,
+                { imported: result.imported, skipped: result.skipped }
+              );
+              this.loadContacts();
+              this.loadClients();
+            },
+            error: () => this.notificationService.error('contacts.import.error')
+          });
+      });
   }
 
   onView(contact: ContactDto): void {

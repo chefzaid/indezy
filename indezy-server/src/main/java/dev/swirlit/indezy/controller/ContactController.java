@@ -93,6 +93,16 @@ public class ContactController {
         return contactImportService.importForClient(clientId, request.getContent());
     }
 
+    @Operation(summary = "Import contacts across companies",
+        description = "Parses a CSV or vCard payload, auto-matching or creating clients from Company/ORG columns")
+    @PostMapping("/import/by-freelance/{freelanceId}")
+    public ContactImportResultDto importWorkspaceContacts(@PathVariable Long freelanceId,
+                                                          @Valid @RequestBody ContactImportRequest request) {
+        accessGuard.requireFreelance(freelanceId);
+        accessGuard.requireClientIfPresent(request.getDefaultClientId());
+        return contactImportService.importForFreelance(freelanceId, request.getContent(), request.getDefaultClientId());
+    }
+
     @Operation(summary = "Delete several contacts, with their exchanges")
     @PostMapping("/bulk-delete")
     public BulkDeleteResult deleteAll(@Valid @RequestBody BulkDeleteRequest request) {

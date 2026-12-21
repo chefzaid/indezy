@@ -111,6 +111,51 @@ class BookingIntegrationTest extends TwoAccountsIntegrationTest {
             "email", "not-an-email")), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void exportsIcsFeedsConvertsBookingToCrmAndCancelsByToken() {
+        Map<String, Object> settings = Map.of("enabled", true, "title", "Intro", "durationMinutes", 30, "bufferMinutes", 0,
+            "minNoticeHours", 0, "maxDaysAhead", 14, "windows", WEEKDAYS);
+        String slug = (String) call(alice, HttpMethod.PUT, "/users/booking-page", settings, Map.class).getBody().get("slug");
+        String start = offered(slug).get(0);
+
+        Map<String, Object> confirmation = exchange("/public/booking/" + slug, HttpMethod.POST,
+            new HttpEntity<>(Map.of("start", start, "name", "Claire Moreau", "email", "claire@esn.example", "company", "Soprasteria")),
+            Map.class).getBody();
+        String cancelToken = (String) confirmation.get("cancelToken");
+        assertThat(cancelToken).isNotBlank();
+
+        // Recruiter .ics download and workspace .ics export + subscribable feed.
+        ResponseEntity<String> bookingIcs = exchange("/public/booking/ics/" + cancelToken, HttpMethod.GET, HttpEntity.EMPTY, String.class);
+        assertThat(bookingIcs.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(bookingIcs.getBody()).contains("BEGIN:VCALENDAR", "BEGIN:VEVENT", "claire@esn.example");
+
+        ResponseEntity<String> workspaceIcs = call(alice, HttpMethod.GET, "/calendar/export.ics", null, String.class);
+        assertThat(workspaceIcs.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(workspaceIcs.getBody()).contains("BEGIN:VCALENDAR", "Claire Moreau");
+
+        String feedToken = (String) call(alice, HttpMethod.GET, "/calendar/feed-token", null, Map.class).getBody().get("token");
+        assertThat(exchange("/public/calendar/" + feedToken + ".ics", HttpMethod.GET, HttpEntity.EMPTY, String.class).getBody())
+            .contains("BEGIN:VCALENDAR", "Claire Moreau");
+        String renewedToken = (String) call(alice, HttpMethod.POST, "/calendar/feed-token/renew", null, Map.class).getBody().get("token");
+        assertThat(renewedToken).isNotEqualTo(feedToken);
+        assertThat(exchange("/public/calendar/" + feedToken + ".ics", HttpMethod.GET, HttpEntity.EMPTY, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+
+        // Convert booking to CRM contact + opportunity.
+        long bookingId = ((Number) ((Map<String, Object>) call(alice, HttpMethod.GET, "/bookings", null, List.class).getBody().get(0))
+            .get("id")).longValue();
+        Map<String, Object> converted = call(alice, HttpMethod.POST, "/bookings/" + bookingId + "/convert",
+            Map.of("createProject", true, "projectRole", "Lead Java"), Map.class).getBody();
+        assertThat(converted.get("contactId")).isNotNull();
+        assertThat(converted.get("projectId")).isNotNull();
+
+        // Recruiter cancels via token, freeing the slot.
+        ResponseEntity<Map> cancelled = exchange("/public/booking/cancel/" + cancelToken, HttpMethod.POST, HttpEntity.EMPTY, Map.class);
+        assertThat(cancelled.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(offered(slug)).contains(start);
+    }
+
     @SuppressWarnings("unchecked")
     private List<String> offered(String slug) {
         return ((List<Map<String, Object>>) exchange("/public/booking/" + slug, HttpMethod.GET, HttpEntity.EMPTY, Map.class).getBody()

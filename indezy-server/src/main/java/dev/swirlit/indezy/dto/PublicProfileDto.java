@@ -30,7 +30,9 @@ public record PublicProfileDto(
     /** The past positions the freelancer chose to show, the running and latest first. */
     List<CareerDtos.Experience> experiences,
     /** The schools the freelancer chose to show, the latest first. */
-    List<CareerDtos.Education> educations) {
+    List<CareerDtos.Education> educations,
+    /** Slug of the freelancer's public booking page when enabled, so visitors can book a call directly. */
+    String bookingSlug) {
 
     public PublicProfileDto {
         skills = List.copyOf(skills);

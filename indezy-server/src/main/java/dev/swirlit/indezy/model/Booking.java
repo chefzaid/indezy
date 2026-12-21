@@ -48,6 +48,18 @@ public class Booking extends BaseEntity {
     @Column(name = "notice_sent_at")
     private Instant noticeSentAt;
 
+    /** Private token sent to the recruiter to download the .ics invite or cancel the booked call. */
+    @Column(name = "cancel_token", unique = true, length = 64)
+    private String cancelToken;
+
+    /** Contact created or linked when converting this booking to the CRM. */
+    @Column(name = "contact_id")
+    private Long contactId;
+
+    /** Opportunity created when converting this booking to the CRM. */
+    @Column(name = "project_id")
+    private Long projectId;
+
     @Override
     public String toString() {
         return "Booking[" + getId() + "]";

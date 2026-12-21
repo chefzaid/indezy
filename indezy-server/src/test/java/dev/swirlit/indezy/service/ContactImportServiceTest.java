@@ -286,4 +286,29 @@ class ContactImportServiceTest {
         assertThat(contactImportService.parse(null)).isEmpty();
         assertThat(contactImportService.parse("  \n ")).isEmpty();
     }
+
+    @Test
+    void parsesCompanyFromCsvAndVcardAndImportsAcrossCompanies() {
+        String csv = "First Name,Last Name,Company,Email\nClaire,Moreau,Capgemini,claire@cap.fr\nLuc,Roy,NewCo,luc@newco.fr\n";
+        List<ContactImportService.ParsedContact> parsed = contactImportService.parse(csv);
+        assertThat(parsed).extracting(ContactImportService.ParsedContact::company).containsExactly("Capgemini", "NewCo");
+
+        String vcard = "BEGIN:VCARD\nFN:Jean Dupont\nORG:Sopra Steria;Digital\nEMAIL:jean@sopra.fr\nEND:VCARD\n";
+        assertThat(contactImportService.parse(vcard)).singleElement()
+            .extracting(ContactImportService.ParsedContact::company).isEqualTo("Sopra Steria");
+
+        dev.swirlit.indezy.repository.FreelanceRepository freelanceRepo = mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        contactImportService.setFreelanceRepository(freelanceRepo);
+        Freelance freelance = client.getFreelance();
+        client.setCompanyName("Capgemini");
+        when(freelanceRepo.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clientRepository.findByFreelanceId(1L)).thenReturn(List.of(client));
+        when(clientRepository.save(any(Client.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(contactRepository.findLowerEmailsIn(eq(1L), any())).thenReturn(List.of());
+
+        ContactImportResultDto result = contactImportService.importForFreelance(1L, csv, null);
+        assertThat(result.getImported()).isEqualTo(2);
+        verify(clientRepository, times(1)).save(any(Client.class));
+        verify(contactRepository, times(2)).save(any(Contact.class));
+    }
 }

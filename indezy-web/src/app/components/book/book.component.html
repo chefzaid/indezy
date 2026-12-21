@@ -2,7 +2,25 @@
   <app-public-page-header></app-public-page-header>
   <mat-card class="book-card">
     <mat-card-content>
-      @if (loading) {
+      @if (cancelledConfirmation; as cancelled) {
+        <div class="state" role="status" data-book-cancelled>
+          <mat-icon class="state-icon" aria-hidden="true">event_busy</mat-icon>
+          <h1>{{ 'booking.public.cancelledTitle' | translate }}</h1>
+          <p>{{ 'booking.public.cancelled' | translate:{ freelancer: cancelled.freelancer, date: (cancelled.startsAt | date:'fullDate'), time: (cancelled.startsAt | date:'HH:mm') } }}</p>
+        </div>
+      } @else if (cancelToken) {
+        <div class="state" data-book-cancel-prompt>
+          <mat-icon class="state-icon" aria-hidden="true">event_busy</mat-icon>
+          <h1>{{ 'booking.public.cancelPromptTitle' | translate }}</h1>
+          <p>{{ 'booking.public.cancelPromptMessage' | translate }}</p>
+          @if (cancelError) {
+            <p class="form-error" role="alert">{{ 'booking.public.cancelError' | translate }}</p>
+          }
+          <button mat-flat-button color="warn" type="button" (click)="cancelCall(cancelToken)" [disabled]="cancelling" data-book-confirm-cancel>
+            {{ 'booking.public.cancelAction' | translate }}
+          </button>
+        </div>
+      } @else if (loading) {
         <div class="state"><mat-spinner diameter="40" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (failed) {
         <app-load-failed data-book-failed (retry)="retry()"></app-load-failed>
@@ -17,6 +35,16 @@
           <mat-icon class="state-icon done" aria-hidden="true">event_available</mat-icon>
           <h1>{{ 'booking.public.confirmedTitle' | translate }}</h1>
           <p>{{ 'booking.public.confirmed' | translate:{ freelancer: confirmation.freelancer, date: (confirmation.startsAt | date:'fullDate'), time: (confirmation.startsAt | date:'HH:mm') } }}</p>
+          @if (confirmation.cancelToken; as token) {
+            <div class="confirmation-actions">
+              <a mat-stroked-button [href]="icsUrl(token)" download="call.ics" data-book-download-ics>
+                <mat-icon>event</mat-icon>{{ 'calendar.downloadIcs' | translate }}
+              </a>
+              <button mat-button color="warn" type="button" (click)="cancelCall(token)" [disabled]="cancelling" data-book-cancel>
+                {{ 'booking.public.cancelAction' | translate }}
+              </button>
+            </div>
+          }
         </div>
       } @else {
         <h1>{{ page.title }}</h1>

@@ -1,27 +1,41 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.BookingDtos;
+import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.exception.TooManyRequestsException;
+import dev.swirlit.indezy.mail.BookingEmailComposer;
+import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.mail.MailException;
+import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.BookingWindow;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
 import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -64,6 +78,11 @@ public class BookingService {
     private final SecureRandom random = new SecureRandom();
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private UserRepository users;
+    private ClientRepository clients;
+    private ContactRepository contacts;
+    private ProjectService projectService;
+    private ResendMailer mailer;
+    private BookingEmailComposer emailComposer;
     private final RecentAttempts byAddress = new RecentAttempts(PER_ADDRESS_PER_HOUR, Duration.ofHours(1), 1_000);
 
     /** Tells the workspace's webhooks of the calls booked; none until Spring sets it (unit tests build the service by hand). */
@@ -75,6 +94,19 @@ public class BookingService {
     @Autowired(required = false)
     void setUsers(UserRepository users) {
         this.users = users;
+    }
+
+    @Autowired(required = false)
+    void setCrmDependencies(ClientRepository clientRepo, ContactRepository contactRepo, ProjectService projects) {
+        this.clients = clientRepo;
+        this.contacts = contactRepo;
+        this.projectService = projects;
+    }
+
+    @Autowired(required = false)
+    void setMailDependencies(ResendMailer mailSender, BookingEmailComposer composer) {
+        this.mailer = mailSender;
+        this.emailComposer = composer;
     }
 
     @Transactional(readOnly = true)
@@ -135,8 +167,92 @@ public class BookingService {
         Booking booking = bookings.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
+            String freelancerName = freelancer(freelanceId);
+            DocumentLanguage lang = ownerLanguage(freelanceId);
+            sendAfterCommit(emailComposer == null ? null :
+                emailComposer.composeCancellation(booking, booking.getEmail(), freelancerName, false, lang));
         }
         return toDto(booking);
+    }
+
+    /** Downloads a single booked call's .ics calendar invite by its private recruiter token. */
+    @Transactional(readOnly = true)
+    public String icsByCancelToken(String token) {
+        Booking booking = byCancelToken(token);
+        return CalendarIcsService.bookingIcs(booking, freelancer(booking.getFreelanceId()), clock.instant());
+    }
+
+    /** Cancels a booked call using the private token emailed to the recruiter and notifies the freelancer. */
+    @Transactional
+    public BookingDtos.Confirmation cancelByToken(String token) {
+        Booking booking = byCancelToken(token);
+        if (booking.getCancelledAt() == null) {
+            booking.setCancelledAt(clock.instant());
+            String ownerEmail = ownerEmail(booking.getFreelanceId());
+            if (ownerEmail != null) {
+                DocumentLanguage lang = ownerLanguage(booking.getFreelanceId());
+                sendAfterCommit(emailComposer == null ? null :
+                    emailComposer.composeCancellation(booking, ownerEmail, booking.getName(), true, lang));
+            }
+        }
+        return new BookingDtos.Confirmation(booking.getStartsAt(), booking.getEndsAt(),
+            freelancer(booking.getFreelanceId()), booking.getCancelToken());
+    }
+
+    /** Converts a booked call into a CRM client + contact (reusing matches) and optionally creates a pipeline opportunity. */
+    @Transactional
+    public BookingDtos.ConvertResult convertToCrm(Long freelanceId, Long bookingId, BookingDtos.ConvertRequest request) {
+        Booking booking = bookings.findByIdAndFreelanceId(bookingId, freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        ClientRepository clientRepo = this.clients;
+        ContactRepository contactRepo = this.contacts;
+        ProjectService projects = this.projectService;
+        if (clientRepo == null || contactRepo == null || projects == null) {
+            throw new IllegalStateException("CRM repositories not configured");
+        }
+        Freelance freelance = freelances.findById(freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+
+        String companyName = booking.getCompany() != null && !booking.getCompany().isBlank() ?
+            booking.getCompany().strip() : booking.getName().strip();
+        Client client = clientRepo.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelanceId, companyName).orElseGet(() -> {
+            Client created = new Client();
+            created.setCompanyName(companyName);
+            created.setCity("France");
+            created.setIsFinal(false);
+            created.setFreelance(freelance);
+            return clientRepo.save(created);
+        });
+
+        Contact contact = findContactByEmail(contactRepo, freelanceId, booking.getEmail()).orElseGet(() -> {
+            String[] parts = splitName(booking.getName());
+            Contact created = new Contact();
+            created.setFirstName(parts[0]);
+            created.setLastName(parts[1]);
+            created.setEmail(booking.getEmail());
+            created.setNotes(booking.getMessage());
+            created.setClient(client);
+            created.setFreelance(freelance);
+            return contactRepo.save(created);
+        });
+        booking.setContactId(contact.getId());
+
+        Long projectId = booking.getProjectId();
+        if (request != null && request.createProject() && projectId == null) {
+            ProjectDto dto = new ProjectDto();
+            String role = request.projectRole() != null && !request.projectRole().isBlank() ?
+                request.projectRole().strip() : "Appel — " + companyName;
+            dto.setRole(role);
+            dto.setStatus(ProjectStatus.CONTACT);
+            dto.setDailyRate(freelances.findTargetDailyRate(freelanceId).orElse(0));
+            dto.setDescription(booking.getMessage());
+            dto.setClientId(client.getId());
+            dto.setFreelanceId(freelanceId);
+            projectId = projects.create(dto).getId();
+            booking.setProjectId(projectId);
+        }
+        bookings.save(booking);
+        return new BookingDtos.ConvertResult(client.getId(), contact.getId(), projectId);
     }
 
     @Transactional(readOnly = true)
@@ -168,10 +284,16 @@ public class BookingService {
         booking.setEmail(request.email().strip());
         booking.setCompany(blankToNull(request.company()));
         booking.setMessage(blankToNull(request.message()));
+        booking.setCancelToken(Tokens.random());
         Booking saved = bookings.save(booking);
+        String freelancerName = freelancer(page.getFreelanceId());
         log.info("Booking {} made through the link of workspace {}", saved.getId(), page.getFreelanceId());
         webhooks.publish(page.getFreelanceId(), WebhookEvent.CALL_BOOKED, WebhookPayloads.booking(saved));
-        return new BookingDtos.Confirmation(saved.getStartsAt(), saved.getEndsAt(), freelancer(page.getFreelanceId()));
+        String ics = CalendarIcsService.bookingIcs(saved, freelancerName, clock.instant());
+        DocumentLanguage lang = ownerLanguage(page.getFreelanceId());
+        sendAfterCommit(emailComposer == null ? null :
+            emailComposer.composeRecruiterConfirmation(saved, freelancerName, ownerEmail(page.getFreelanceId()), ics, lang));
+        return new BookingDtos.Confirmation(saved.getStartsAt(), saved.getEndsAt(), freelancerName, saved.getCancelToken());
     }
 
     private List<BookingDtos.Day> free(BookingPage page) {
@@ -248,8 +370,77 @@ public class BookingService {
             .map(window -> new BookingDtos.Window(window.getDayOfWeek(), window.getStart(), window.getEnd())).toList(), page.getVersion()));
     }
 
+    private Booking byCancelToken(String token) {
+        if (token == null || token.isBlank()) {
+            throw new ResourceNotFoundException("Booking not found");
+        }
+        return bookings.findByCancelToken(token.strip())
+            .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+    }
+
+    private Optional<Contact> findContactByEmail(ContactRepository contactRepo, Long freelanceId, String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return contactRepo.findByFreelanceId(freelanceId).stream()
+            .filter(c -> c.getEmail() != null && c.getEmail().equalsIgnoreCase(email.strip()))
+            .findFirst();
+    }
+
+    private static String[] splitName(String fullName) {
+        String trimmed = fullName == null ? "" : fullName.strip();
+        int space = trimmed.lastIndexOf(' ');
+        if (space < 0) {
+            return new String[]{trimmed.isEmpty() ? "Contact" : trimmed, null};
+        }
+        return new String[]{trimmed.substring(0, space).strip(), trimmed.substring(space + 1).strip()};
+    }
+
+    private String ownerEmail(Long freelanceId) {
+        return freelances.findById(freelanceId).map(Freelance::getEmail).orElse(null);
+    }
+
+    private DocumentLanguage ownerLanguage(Long freelanceId) {
+        UserRepository userRepo = this.users;
+        if (userRepo == null) {
+            return DocumentLanguage.FR;
+        }
+        return freelances.findById(freelanceId)
+            .flatMap(f -> userRepo.findByEmail(f.getEmail()))
+            .filter(u -> "en".equalsIgnoreCase(u.getLanguagePreference()))
+            .map(u -> DocumentLanguage.EN)
+            .orElse(DocumentLanguage.FR);
+    }
+
+    /** Sends an email after the surrounding DB transaction commits so no DB lock is held across HTTP. */
+    private void sendAfterCommit(Email email) {
+        ResendMailer mailSender = this.mailer;
+        if (email == null || mailSender == null || !mailSender.configured()) {
+            return;
+        }
+        Runnable send = () -> {
+            try {
+                mailSender.send(email);
+            } catch (MailException e) {
+                log.warn("Booking email {} could not be sent: {}", email, e.getMessage());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
+        }
+    }
+
     private static BookingDtos.Booking toDto(Booking booking) {
         return new BookingDtos.Booking(booking.getId(), booking.getStartsAt(), booking.getEndsAt(), booking.getName(), booking.getEmail(),
-            booking.getCompany(), booking.getMessage(), booking.getCancelledAt());
+            booking.getCompany(), booking.getMessage(), booking.getCancelledAt(), booking.getContactId(), booking.getProjectId());
     }
 }

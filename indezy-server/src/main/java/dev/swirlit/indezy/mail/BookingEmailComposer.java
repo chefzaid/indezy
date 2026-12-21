@@ -4,6 +4,7 @@ import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -75,5 +76,58 @@ public class BookingEmailComposer {
         text.append("--\n").append(why).append('\n').append(change).append(": ").append(settings).append('\n');
         return new Email(recipient, subject, EmailHtml.document(SavedSearchEmailComposer.page(html), language), text.toString(), Map.of(),
             "booking-notice/" + booking.getId());
+    }
+
+    /** Confirmation email sent to the recruiter after booking, with a cancel link and attached .ics calendar invite. */
+    public Email composeRecruiterConfirmation(Booking booking, String freelancerName, String freelancerEmail,
+                                              String icsContent, DocumentLanguage language) {
+        boolean english = language == DocumentLanguage.EN;
+        Locale locale = language.locale();
+        ZonedDateTime start = booking.getStartsAt().atZone(PARIS);
+        String when = start.format(DateTimeFormatter.ofPattern(english ? "EEEE d MMMM, HH:mm" : "EEEE d MMMM, HH'h'mm", locale));
+        long minutes = Duration.between(booking.getStartsAt(), booking.getEndsAt()).toMinutes();
+        String subject = english ? "Call confirmed with " + freelancerName + " — " + when :
+            "Appel confirmé avec " + freelancerName + " — " + when;
+        String heading = english ? "Your call with " + freelancerName + " is confirmed" :
+            "Votre appel avec " + freelancerName + " est confirmé";
+        String cancelUrl = properties.appUrl() + "/book/cancel/" + booking.getCancelToken();
+        String cancelLabel = english ? "Cancel this call" : "Annuler cet appel";
+
+        StringBuilder html = new StringBuilder("<h1 style=\"font-size:20px;margin:0 0 16px\">").append(escape(heading)).append("</h1>")
+            .append("<p style=\"margin:0 0 16px\">").append(escape(when))
+            .append(english ? " (Paris time), " : " (heure de Paris), ").append(minutes).append(" min</p>")
+            .append("<p style=\"margin:16px 0\"><a href=\"").append(escape(cancelUrl)).append("\" style=\"color:").append(ACCENT).append("\">")
+            .append(escape(cancelLabel)).append("</a></p>");
+        StringBuilder text = new StringBuilder(heading).append("\n\n")
+            .append(when).append(english ? " (Paris time), " : " (heure de Paris), ").append(minutes).append(" min\n\n")
+            .append(cancelLabel).append(": ").append(cancelUrl).append('\n');
+
+        Email base = new Email(booking.getEmail(), subject, EmailHtml.document(SavedSearchEmailComposer.page(html), language),
+            text.toString(), Map.of(), "booking-confirm/" + booking.getId(), freelancerName, freelancerEmail, List.of());
+        if (icsContent != null && !icsContent.isBlank()) {
+            return base.withAttachments(List.of(new Email.Attachment("call.ics", "text/calendar; charset=UTF-8",
+                icsContent.getBytes(StandardCharsets.UTF_8))));
+        }
+        return base;
+    }
+
+    /** Cancellation notice sent to the other party when either the freelancer or the recruiter cancels a call. */
+    public Email composeCancellation(Booking booking, String recipient, String otherPartyName,
+                                     boolean cancelledByRecruiter, DocumentLanguage language) {
+        boolean english = language == DocumentLanguage.EN;
+        Locale locale = language.locale();
+        ZonedDateTime start = booking.getStartsAt().atZone(PARIS);
+        String when = start.format(DateTimeFormatter.ofPattern(english ? "EEEE d MMMM, HH:mm" : "EEEE d MMMM, HH'h'mm", locale));
+        String subject = english ? "Call cancelled: " + otherPartyName + ", " + when :
+            "Appel annulé : " + otherPartyName + ", " + when;
+        String heading = cancelledByRecruiter ?
+            (english ? otherPartyName + " cancelled the call" : otherPartyName + " a annulé l'appel") :
+            (english ? "Your call with " + otherPartyName + " was cancelled" : "Votre appel avec " + otherPartyName + " a été annulé");
+        String html = "<h1 style=\"font-size:20px;margin:0 0 16px\">" + escape(heading) + "</h1>" +
+            "<p style=\"margin:0 0 16px\">" + escape(when) + (english ? " (Paris time)" : " (heure de Paris)") + "</p>";
+        String text = heading + "\n\n" + when + (english ? " (Paris time)\n" : " (heure de Paris)\n");
+        String key = "booking-cancel/" + booking.getId() + "/" + (cancelledByRecruiter ? "freelancer" : "recruiter");
+        return new Email(recipient, subject, EmailHtml.document(SavedSearchEmailComposer.page(new StringBuilder(html)), language),
+            text, Map.of(), key);
     }
 }

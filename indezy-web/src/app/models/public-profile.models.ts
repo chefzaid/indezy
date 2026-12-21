@@ -30,6 +30,8 @@ export interface PublicProfile {
   experiences?: import('./career.models').Experience[];
   /** The schools the freelancer chose to show. */
   educations?: import('./career.models').Education[];
+  /** Booking page slug when the freelancer enabled their booking link. */
+  bookingSlug?: string | null;
 }
 
 /** An address name built from a name: lower case, no accents, words joined by dashes, at most 40 characters. */

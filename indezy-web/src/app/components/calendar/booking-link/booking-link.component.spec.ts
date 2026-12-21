@@ -100,7 +100,7 @@ describe('BookingLinkComponent', () => {
     const { component, element, detect } = create();
     const changed = spyOn(component.changed, 'emit');
     confirm.confirm.and.returnValue(of(false));
-    (element.querySelector('[data-booking="3"] button') as HTMLButtonElement).click();
+    (element.querySelector('[data-booking="3"] [data-booking-cancel]') as HTMLButtonElement).click();
     expect(service.cancel).not.toHaveBeenCalled();
     expect(confirm.confirm).toHaveBeenCalledWith(jasmine.objectContaining({ messageParams: { name: 'Bob' } }));
 

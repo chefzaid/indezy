@@ -147,6 +147,12 @@ export const routes: Routes = [
     loadComponent: () => import('./components/shared-cv/shared-cv.component').then(m => m.SharedCvComponent)
   },
   {
+    // Recruiter cancellation link sent with the booking confirmation email.
+    path: 'book/cancel/:token',
+    title: 'booking.public.cancelPromptTitle',
+    loadComponent: () => import('./components/book/book.component').then(m => m.BookComponent)
+  },
+  {
     // A freelancer's booking link, opened by recruiters without an account.
     path: 'book/:slug',
     title: 'booking.public.pageTitle',

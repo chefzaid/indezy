@@ -35,8 +35,31 @@
             <span class="message">{{ call.message }}</span>
           }
         </div>
-        <button mat-button color="warn" type="button" (click)="cancel(call)"
-          [attr.aria-label]="'booking.cancelNamed' | translate:{ name: call.name }">{{ 'booking.cancelCall' | translate }}</button>
+        <div class="call-actions">
+          @if (call.contactId) {
+            <a mat-button [routerLink]="['/contacts', call.contactId]" data-booking-contact>{{ 'booking.openContact' | translate }}</a>
+          }
+          @if (call.projectId) {
+            <a mat-button [routerLink]="['/projects', call.projectId]" data-booking-project>{{ 'booking.openOpportunity' | translate }}</a>
+          }
+          @if (!call.contactId || !call.projectId) {
+            <button mat-button type="button" [matMenuTriggerFor]="convertMenu" [disabled]="converting.has(call.id)" data-booking-convert>
+              <mat-icon>person_add</mat-icon>{{ 'booking.addToCrm' | translate }}
+            </button>
+            <mat-menu #convertMenu="matMenu">
+              @if (!call.contactId) {
+                <button mat-menu-item type="button" (click)="convert(call, false)">
+                  <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
+                </button>
+              }
+              <button mat-menu-item type="button" (click)="convert(call, true)">
+                <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
+              </button>
+            </mat-menu>
+          }
+          <button mat-button color="warn" type="button" (click)="cancel(call)" data-booking-cancel
+            [attr.aria-label]="'booking.cancelNamed' | translate:{ name: call.name }">{{ 'booking.cancelCall' | translate }}</button>
+        </div>
       </div>
     } @empty {
       <p class="hint">{{ 'booking.noCall' | translate }}</p>

@@ -77,18 +77,26 @@ public final class BookingDtos {
 
     /** A call as the freelancer sees it. */
     public record Booking(Long id, Instant startsAt, Instant endsAt, String name, String email, String company, String message,
-                          Instant cancelledAt) {
+                          Instant cancelledAt, Long contactId, Long projectId) {
         @Override
         public String toString() {
             return "Booking[" + id + "]";
         }
     }
 
-    /** What the recruiter is told once booked. */
-    public record Confirmation(Instant startsAt, Instant endsAt, String freelancer) {
+    /** What the recruiter is told once booked, including their token to download the .ics or cancel. */
+    public record Confirmation(Instant startsAt, Instant endsAt, String freelancer, String cancelToken) {
         @Override
         public String toString() {
             return "Confirmation[" + startsAt + "]";
         }
+    }
+
+    /** Options when turning a booked call into a CRM contact (and optionally a pipeline opportunity). */
+    public record ConvertRequest(boolean createProject, @Size(max = 255) String projectRole) {
+    }
+
+    /** Identifiers of the CRM records created or linked from a booking. */
+    public record ConvertResult(Long clientId, Long contactId, Long projectId) {
     }
 }

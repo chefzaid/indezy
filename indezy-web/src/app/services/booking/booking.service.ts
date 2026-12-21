@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { SharedReads } from '../shared-reads/shared-reads.service';
-import { Booking, BookingConfirmation, BookingPage, BookingRequest, BookingSettings, PublicBookingPage } from '../../models';
+import { Booking, BookingConfirmation, BookingConvertResult, BookingPage, BookingRequest, BookingSettings, PublicBookingPage } from '../../models';
 
 /** The booking link: its settings and calls for the freelancer, its free times and booking for a recruiter. */
 @Injectable({
@@ -34,6 +34,38 @@ export class BookingService {
 
   cancel(id: number): Observable<Booking> {
     return this.http.post<Booking>(`${this.API_URL}/bookings/${id}/cancel`, null);
+  }
+
+  /** Creates or links a CRM contact (and optionally a pipeline opportunity) from a booked call. */
+  convert(id: number, createProject = false, projectRole?: string | null): Observable<BookingConvertResult> {
+    return this.http.post<BookingConvertResult>(`${this.API_URL}/bookings/${id}/convert`,
+      { createProject, projectRole: projectRole ?? null });
+  }
+
+  /** Downloads the workspace's full .ics calendar (dated interview steps + booked calls). */
+  exportCalendarIcs(): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/calendar/export.ics`, { responseType: 'blob' });
+  }
+
+  /** Gets (or initializes) the private token for subscribing to the workspace .ics feed. */
+  calendarFeedToken(): Observable<{ token: string }> {
+    return this.http.get<{ token: string }>(`${this.API_URL}/calendar/feed-token`);
+  }
+
+  /** Rotates the private .ics feed token so the previous subscription URL stops working. */
+  renewCalendarFeedToken(): Observable<{ token: string }> {
+    return this.http.post<{ token: string }>(`${this.API_URL}/calendar/feed-token/renew`, null);
+  }
+
+  /** Public URL for downloading a booked call's .ics calendar invite. */
+  publicBookingIcsUrl(token: string): string {
+    return `${this.API_URL}/public/booking/ics/${encodeURIComponent(token)}`;
+  }
+
+  /** Cancels a booked call using the private token emailed to the recruiter. */
+  cancelByToken(token: string): Observable<BookingConfirmation> {
+    return this.http.post<BookingConfirmation>(`${this.API_URL}/public/booking/cancel/${encodeURIComponent(token)}`, null,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** A booking link's page, for a visitor; the page tells a failure itself. */

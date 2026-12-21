@@ -75,6 +75,10 @@ public class Freelance extends BaseEntity {
     @Column(name = "job_board_sources_seeded")
     private Boolean jobBoardSourcesSeeded;
 
+    /** Private secret token for subscribing to the workspace's .ics calendar feed. */
+    @Column(name = "calendar_feed_token", unique = true, length = 64)
+    private String calendarFeedToken;
+
     @OneToMany(mappedBy = "freelance", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Project> projects = new ArrayList<>();
 

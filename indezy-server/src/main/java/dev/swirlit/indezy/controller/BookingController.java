@@ -55,6 +55,13 @@ public class BookingController {
         return bookings.cancel(workspace(), id);
     }
 
+    @Operation(summary = "Create or link a CRM contact (and optionally an opportunity) from a booked call")
+    @PostMapping("/bookings/{id}/convert")
+    public BookingDtos.ConvertResult convert(@PathVariable Long id,
+                                             @Valid @RequestBody(required = false) BookingDtos.ConvertRequest request) {
+        return bookings.convertToCrm(workspace(), id, request == null ? new BookingDtos.ConvertRequest(false, null) : request);
+    }
+
     private Long workspace() {
         return accessGuard.requireWorkspace(null);
     }

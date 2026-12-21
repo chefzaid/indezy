@@ -3,12 +3,17 @@ package dev.swirlit.indezy.controller;
 import dev.swirlit.indezy.dto.InterviewStepDto;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.service.AccessGuard;
+import dev.swirlit.indezy.service.CalendarIcsService;
 import dev.swirlit.indezy.service.InterviewStepService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,6 +27,12 @@ public class InterviewStepController {
 
     private final InterviewStepService interviewStepService;
     private final AccessGuard accessGuard;
+    private CalendarIcsService calendarIcs;
+
+    @Autowired(required = false)
+    void setCalendarIcs(CalendarIcsService service) {
+        this.calendarIcs = service;
+    }
 
     @Operation(summary = "List the interview steps of a workspace", description = "Optionally with one status")
     @GetMapping("/by-freelance/{freelanceId}")
@@ -60,6 +71,21 @@ public class InterviewStepController {
     public InterviewStepDto updateInterviewStepStatus(@PathVariable Long id, @RequestParam StepStatus status) {
         accessGuard.requireInterviewStep(id);
         return interviewStepService.updateStatus(id, status);
+    }
+
+    @Operation(summary = "Download a single interview step as an .ics file")
+    @GetMapping("/{id}/ics")
+    public ResponseEntity<String> downloadIcs(@PathVariable Long id) {
+        accessGuard.requireInterviewStep(id);
+        CalendarIcsService service = this.calendarIcs;
+        if (service == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType("text/calendar; charset=UTF-8"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("interview-step-" + id + ".ics").build().toString())
+            .header(HttpHeaders.CACHE_CONTROL, "no-store")
+            .body(service.exportStep(id));
     }
 
     @Operation(summary = "Delete an interview step")

@@ -4,6 +4,20 @@
       <mat-button-toggle value="month" data-calendar-view="month">{{ 'calendar.monthView' | translate }}</mat-button-toggle>
       <mat-button-toggle value="upcoming" data-calendar-view="upcoming">{{ 'calendar.upcomingView' | translate }}</mat-button-toggle>
     </mat-button-toggle-group>
+    <button mat-stroked-button type="button" [matMenuTriggerFor]="icsMenu" data-calendar-ics-menu>
+      <mat-icon>event</mat-icon>{{ 'calendar.exportIcs' | translate }}
+    </button>
+    <mat-menu #icsMenu="matMenu">
+      <button mat-menu-item type="button" (click)="exportIcs()" data-calendar-export-ics>
+        <mat-icon>download</mat-icon>{{ 'calendar.downloadIcs' | translate }}
+      </button>
+      <button mat-menu-item type="button" (click)="copyFeedUrl(false)" data-calendar-copy-feed>
+        <mat-icon>rss_feed</mat-icon>{{ 'calendar.copyFeed' | translate }}
+      </button>
+      <button mat-menu-item type="button" (click)="copyFeedUrl(true)" data-calendar-renew-feed>
+        <mat-icon>refresh</mat-icon>{{ 'calendar.renewFeed' | translate }}
+      </button>
+    </mat-menu>
     @if (view === 'month') {
       <div class="month-nav">
         <button mat-icon-button type="button" (click)="go(-1)" [attr.aria-label]="'calendar.previous' | translate"

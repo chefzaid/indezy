@@ -76,6 +76,12 @@ export class ContactService {
     return this.http.post<ContactImportResult>(`${this.API_URL}/import/by-client/${clientId}`, { content });
   }
 
+  /** Multi-company workspace import: auto-matches or creates clients from CSV Company / vCard ORG columns. */
+  importForFreelance(freelanceId: number, content: string, defaultClientId?: number | null): Observable<ContactImportResult> {
+    return this.http.post<ContactImportResult>(`${this.API_URL}/import/by-freelance/${freelanceId}`,
+      { content, defaultClientId: defaultClientId ?? null });
+  }
+
   /** Whether email can go from Indezy, and how many went in the last 24 hours. */
   emailStatus(): Observable<ContactEmailStatus> {
     return this.http.get<ContactEmailStatus>(`${this.API_URL}/emails/status`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });

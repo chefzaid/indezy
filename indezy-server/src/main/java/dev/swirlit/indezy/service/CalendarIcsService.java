@@ -1,0 +1,243 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Booking;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.StepStatus;
+import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.util.Tokens;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Generates RFC 5545 {@code .ics} calendars for CRM interview steps and booked calls: full workspace export,
+ * single interview step download, single booking download, and a private subscribable feed URL.
+ */
+@Service
+@RequiredArgsConstructor
+public class CalendarIcsService {
+
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+    private static final DateTimeFormatter UTC = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
+    private static final Set<StepStatus> EXCLUDED_STEP_STATUSES = Set.of(StepStatus.CANCELED, StepStatus.FAILED);
+    private static final Duration DEFAULT_STEP_DURATION = Duration.ofHours(1);
+    private static final int MAX_LINE_OCTETS = 75;
+
+    private final InterviewStepRepository steps;
+    private final BookingRepository bookings;
+    private final FreelanceRepository freelances;
+    private final UserRepository users;
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(Clock clockBean) {
+        if (clockBean != null) {
+            this.clock = clockBean;
+        }
+    }
+
+    /** Returns the workspace's private calendar feed token, generating one on first request. */
+    @Transactional
+    public String feedToken(Long freelanceId) {
+        Freelance freelance = freelances.findById(freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        if (freelance.getCalendarFeedToken() == null || freelance.getCalendarFeedToken().isBlank()) {
+            freelance.setCalendarFeedToken(Tokens.random());
+            freelances.save(freelance);
+        }
+        return freelance.getCalendarFeedToken();
+    }
+
+    /** Replaces the workspace's private calendar feed token so the previous subscription URL stops working. */
+    @Transactional
+    public String renewFeedToken(Long freelanceId) {
+        Freelance freelance = freelances.findById(freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        freelance.setCalendarFeedToken(Tokens.random());
+        freelances.save(freelance);
+        return freelance.getCalendarFeedToken();
+    }
+
+    /** Exports the workspace's calendar via its private feed token (404 when unknown or account inactive). */
+    @Transactional(readOnly = true)
+    public String exportByFeedToken(String token) {
+        if (token == null || token.isBlank()) {
+            throw new ResourceNotFoundException("Calendar feed not found");
+        }
+        Freelance freelance = freelances.findByCalendarFeedToken(token.strip())
+            .filter(this::ownerActive)
+            .orElseThrow(() -> new ResourceNotFoundException("Calendar feed not found"));
+        return exportWorkspace(freelance.getId());
+    }
+
+    /** Exports every dated non-canceled interview step and non-cancelled booking of a workspace. */
+    @Transactional(readOnly = true)
+    public String exportWorkspace(Long freelanceId) {
+        Instant stamp = clock.instant();
+        StringBuilder ics = beginCalendar("Indezy");
+        List<InterviewStep> allSteps = steps.findDatedByFreelanceId(freelanceId);
+        for (InterviewStep step : allSteps) {
+            if (step.getDate() != null && !EXCLUDED_STEP_STATUSES.contains(step.getStatus())) {
+                appendStep(ics, step, stamp);
+            }
+        }
+        List<Booking> allBookings = bookings.findByFreelanceIdOrderByStartsAtAsc(freelanceId);
+        for (Booking booking : allBookings) {
+            if (booking.getCancelledAt() == null) {
+                appendBooking(ics, booking, null, stamp);
+            }
+        }
+        endCalendar(ics);
+        return ics.toString();
+    }
+
+    /** Exports a single interview step as a standalone {@code .ics} event. */
+    @Transactional(readOnly = true)
+    public String exportStep(Long stepId) {
+        InterviewStep step = steps.findById(stepId)
+            .orElseThrow(() -> new ResourceNotFoundException("Interview step not found"));
+        if (step.getDate() == null) {
+            throw new IllegalArgumentException("This interview step has no scheduled date");
+        }
+        StringBuilder ics = beginCalendar("Indezy");
+        appendStep(ics, step, clock.instant());
+        endCalendar(ics);
+        return ics.toString();
+    }
+
+    /** Generates a standalone {@code .ics} calendar invite for a single booked call. */
+    public static String bookingIcs(Booking booking, String freelancerName, Instant stamp) {
+        StringBuilder ics = beginCalendar("Indezy");
+        appendBooking(ics, booking, freelancerName, stamp);
+        endCalendar(ics);
+        return ics.toString();
+    }
+
+    private boolean ownerActive(Freelance freelance) {
+        return users.findByEmail(freelance.getEmail()).map(User::isActive).orElse(true);
+    }
+
+    private static StringBuilder beginCalendar(String name) {
+        StringBuilder ics = new StringBuilder();
+        line(ics, "BEGIN:VCALENDAR");
+        line(ics, "VERSION:2.0");
+        line(ics, "PRODID:-//Indezy//Calendar//FR");
+        line(ics, "CALSCALE:GREGORIAN");
+        line(ics, "METHOD:PUBLISH");
+        line(ics, "X-WR-CALNAME:" + escape(name));
+        return ics;
+    }
+
+    private static void endCalendar(StringBuilder ics) {
+        line(ics, "END:VCALENDAR");
+    }
+
+    private static void appendStep(StringBuilder ics, InterviewStep step, Instant stamp) {
+        LocalDateTime localStart = step.getDate();
+        Instant start = localStart.atZone(PARIS).toInstant();
+        Instant end = start.plus(DEFAULT_STEP_DURATION);
+        Project project = step.getProject();
+        String summary = step.getTitle();
+        if (project != null && project.getRole() != null && !project.getRole().isBlank()) {
+            summary = summary + " — " + project.getRole();
+        }
+        StringBuilder description = new StringBuilder();
+        if (project != null && project.getClient() != null && project.getClient().getCompanyName() != null) {
+            description.append(project.getClient().getCompanyName());
+        }
+        if (step.getNotes() != null && !step.getNotes().isBlank()) {
+            if (!description.isEmpty()) {
+                description.append("\n\n");
+            }
+            description.append(step.getNotes());
+        }
+        line(ics, "BEGIN:VEVENT");
+        line(ics, "UID:indezy-step-" + step.getId() + "@indezy");
+        line(ics, "DTSTAMP:" + UTC.format(stamp));
+        line(ics, "DTSTART:" + UTC.format(start));
+        line(ics, "DTEND:" + UTC.format(end));
+        line(ics, "SUMMARY:" + escape(summary));
+        if (!description.isEmpty()) {
+            line(ics, "DESCRIPTION:" + escape(description.toString()));
+        }
+        if (project != null && project.getWorkAddress() != null && !project.getWorkAddress().isBlank()) {
+            line(ics, "LOCATION:" + escape(project.getWorkAddress()));
+        }
+        line(ics, "STATUS:" + (step.getStatus() == StepStatus.CANCELED ? "CANCELLED" : "CONFIRMED"));
+        line(ics, "END:VEVENT");
+    }
+
+    private static void appendBooking(StringBuilder ics, Booking booking, String freelancerName, Instant stamp) {
+        String summary = freelancerName != null && !freelancerName.isBlank() ?
+            "Call — " + freelancerName :
+            "Call — " + booking.getName() + (booking.getCompany() != null ? " (" + booking.getCompany() + ")" : "");
+        StringBuilder description = new StringBuilder();
+        description.append(booking.getName());
+        if (booking.getCompany() != null && !booking.getCompany().isBlank()) {
+            description.append(" · ").append(booking.getCompany());
+        }
+        description.append("\n").append(booking.getEmail());
+        if (booking.getMessage() != null && !booking.getMessage().isBlank()) {
+            description.append("\n\n").append(booking.getMessage());
+        }
+        line(ics, "BEGIN:VEVENT");
+        line(ics, "UID:indezy-booking-" + booking.getId() + "@indezy");
+        line(ics, "DTSTAMP:" + UTC.format(stamp));
+        line(ics, "DTSTART:" + UTC.format(booking.getStartsAt()));
+        line(ics, "DTEND:" + UTC.format(booking.getEndsAt()));
+        line(ics, "SUMMARY:" + escape(summary));
+        line(ics, "DESCRIPTION:" + escape(description.toString()));
+        line(ics, "STATUS:" + (booking.getCancelledAt() != null ? "CANCELLED" : "CONFIRMED"));
+        line(ics, "END:VEVENT");
+    }
+
+    /** Escapes RFC 5545 text values (\, ;, ,, newlines). */
+    private static String escape(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.replace("\\", "\\\\")
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .replace("\n", "\\n")
+            .replace(";", "\\;")
+            .replace(",", "\\,");
+    }
+
+    /** Folds a single iCalendar line at 75 UTF-8 octets per RFC 5545 §3.1. */
+    private static void line(StringBuilder out, String value) {
+        int octets = 0;
+        for (int i = 0; i < value.length();) {
+            int cp = value.codePointAt(i);
+            String ch = new String(Character.toChars(cp));
+            int size = ch.getBytes(StandardCharsets.UTF_8).length;
+            if (octets > 0 && octets + size > MAX_LINE_OCTETS) {
+                out.append("\r\n ");
+                octets = 1;
+            }
+            out.append(ch);
+            octets += size;
+            i += Character.charCount(cp);
+        }
+        out.append("\r\n");
+    }
+}

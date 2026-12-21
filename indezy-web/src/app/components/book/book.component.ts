@@ -41,6 +41,11 @@ export class BookComponent implements OnInit, OnDestroy {
   chosen: string | null = null;
   sending = false;
   confirmation: BookingConfirmation | null = null;
+  /** Cancel link mode (/book/cancel/:token): allows a recruiter to cancel their booked call without an account. */
+  cancelToken: string | null = null;
+  cancelling = false;
+  cancelledConfirmation: BookingConfirmation | null = null;
+  cancelError = false;
   /** Why the last booking failed, if it did. */
   error: 'taken' | 'tooMany' | 'failed' | null = null;
   readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -57,12 +62,44 @@ export class BookComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.routeSub = (this.route.paramMap ?? of(this.route.snapshot.paramMap)).subscribe(params => {
-      this.slug = params.get('slug') ?? '';
+      this.cancelToken = params.get('token');
+      this.cancelledConfirmation = null;
+      this.cancelError = false;
       this.chosen = null;
       this.confirmation = null;
       this.error = null;
+      if (this.cancelToken) {
+        this.loading = false;
+        this.page = null;
+        return;
+      }
+      this.slug = params.get('slug') ?? '';
       this.loading = true;
       this.load();
+    });
+  }
+
+  /** Public download URL for the booked call's .ics calendar invite. */
+  icsUrl(token: string): string {
+    return this.bookings.publicBookingIcsUrl(token);
+  }
+
+  /** Cancels a booked call using its private token (from the confirmation screen or the cancel link). */
+  cancelCall(token: string): void {
+    if (this.cancelling) {
+      return;
+    }
+    this.cancelling = true;
+    this.cancelError = false;
+    this.bookings.cancelByToken(token).subscribe({
+      next: confirmed => {
+        this.cancelling = false;
+        this.cancelledConfirmation = confirmed;
+      },
+      error: () => {
+        this.cancelling = false;
+        this.cancelError = true;
+      }
     });
   }
 
