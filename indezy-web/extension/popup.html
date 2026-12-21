@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Indezy</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header class="head">
+      <h1 data-i18n="popupTitle"></h1>
+      <button id="options-btn" type="button" class="link-btn" data-i18n="popupOptions"></button>
+    </header>
+    <div class="actions">
+      <button id="add-btn" type="button" class="primary" data-i18n="popupAdd"></button>
+      <button id="fill-btn" type="button" class="secondary" data-i18n="popupFill"></button>
+    </div>
+    <section id="cv-section" class="cv-section" hidden>
+      <label for="cv-profile" data-i18n="popupCv"></label>
+      <select id="cv-profile">
+        <option value="" data-i18n="optionsCvClosest"></option>
+      </select>
+    </section>
+    <p id="status" class="status" role="status"></p>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

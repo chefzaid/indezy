@@ -9,12 +9,24 @@ async function base() {
   return normalizeBase(saved) ?? DEFAULT_BASE;
 }
 
+/** Reads the visible text of the active tab so login-walled postings can prefill Indezy's form. */
+async function capturePageText(tabId) {
+  if (!tabId) {
+    return '';
+  }
+  const [page] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => `${document.title}\n${document.body?.innerText ?? ''}`.slice(0, 20000)
+  }).catch(() => []);
+  return page?.result ?? '';
+}
+
 /** Opens Indezy's form for the offer at {@code address}, next to the current tab; a page that is not one is ignored. */
-async function openInIndezy(address, index, active = true) {
+async function openInIndezy(address, index, active = true, posting = '') {
   if (!isWebPage(address)) {
     return null;
   }
-  return chrome.tabs.create({ url: addressOfForm(await base(), address), index: index === undefined ? undefined : index + 1, active });
+  return chrome.tabs.create({ url: addressOfForm(await base(), address, posting), index: index === undefined ? undefined : index + 1, active });
 }
 
 /** What the page says once filled, shown in the page itself: there is no other place an extension's worker can write. */
@@ -57,14 +69,13 @@ async function fillForm(tab) {
     return null;
   }
   // The page's text, so that Indezy picks the CV profile closest to the posting when no CV file is kept.
-  const [page] = await chrome.scripting.executeScript({ target: { tabId: tab.id },
-    func: () => `${document.title}\n${document.body?.innerText ?? ''}`.slice(0, 20000) }).catch(() => []);
-  const cv = await readCv(token, page?.result ?? '');
+  const pageText = await capturePageText(tab.id);
+  const cv = await readCv(token, pageText);
   const results = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: fillFields, args: [valuesOf(profile), cv] });
   const filled = (results ?? []).reduce((sum, frame) => sum + (frame?.result ?? 0), 0);
   await say(filled ? chrome.i18n.getMessage('fillDone', [String(filled)]) : chrome.i18n.getMessage('fillNothing'));
   if (filled) {
-    await openInIndezy(tab.url, tab.index, false);
+    await openInIndezy(tab.url, tab.index, false, pageText);
   }
   return filled;
 }
@@ -107,7 +118,27 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-chrome.action.onClicked.addListener(tab => openInIndezy(tab.url, tab.index));
+chrome.action.onClicked.addListener(async tab => {
+  const text = await capturePageText(tab?.id);
+  return openInIndezy(tab.url, tab.index, true, text);
+});
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'add-to-pipeline') {
+    capturePageText(message.tabId)
+      .then(text => openInIndezy(message.url, message.index, true, text))
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.type === 'fill-form') {
+    fillForm({ id: message.tabId, url: message.url, index: message.index })
+      .then(filled => sendResponse({ ok: filled !== null, filled }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  return false;
+});
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === MENU_ID) {

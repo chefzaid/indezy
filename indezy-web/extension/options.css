@@ -52,6 +52,12 @@ select {
   font-size: 0.875rem;
 }
 
+.buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 button {
   padding: 8px 16px;
   border: 0;
@@ -60,6 +66,12 @@ button {
   color: var(--bg);
   font: inherit;
   cursor: pointer;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
 }
 
 .error {

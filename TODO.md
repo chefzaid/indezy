@@ -80,15 +80,15 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 - [x] **Invoices & Quotes UX**: search, year/client filters, `CREDITED`/`EXPIRED` tabs, pagination, "Send invoice by email", and "Duplicate as draft".
 - [x] **Expenses purchase journal (`AC`) in FEC / accountant export + selectable export year on Projects CSV**.
 - [x] **Offer Feed consistency**: skill alias normalization in `JobOfferSpecifications`, site facets/counts scoped to active Régie/Forfait mode, "Budget" sort label in Forfait mode.
-- [ ] **Browser Extension upgrade**: action popup (Add to pipeline, Fill form, CV profile switcher), "Test connection" in options, pass captured page text for login-walled postings.
+- [x] **Browser Extension upgrade**: action popup (Add to pipeline, Fill form, CV profile switcher), "Test connection" in options, pass captured page text for login-walled postings.
 - [ ] **CRM list & Global Search consistency**: add Invoices, Quotes, Expenses, Sources to Global Search; add pagination, sorting, Clear Filters CTA to `ContactList` & `SourceList` (plus bulk select/delete & opportunity counts on `SourceList`); add status/reason filters & bulk restore/delete to `Archive`; search `middlemanName`/`sourceName`/`workAddress`/`notes` in `ProjectList`.
 - [ ] **Frontend performance & bundle optimization**: debounce `ProjectListComponent` search, tree-shake Chart.js (`registerAppCharts()`), hoist `Intl.NumberFormat` & precompute Kanban card data, avoid redundant Dashboard `allProjects` reloads, run global polling outside `NgZone`, migrate hot-path & `markForCheck()`-ready components to `OnPush`.
-- [ ] **One-click "Reload" action on HTTP 409 optimistic-lock conflicts in Client, Contact, Source, and Project forms**.
-- [ ] **Observability & alerting (`infra/alerts.yaml`)**: add `critical` `IndezyServerDown` + severe 5xx alerts, plus `warning` alerts for HikariCP pending connections, JVM heap >85%, and ClamAV scan unavailability.
+- [x] **One-click "Reload" action on HTTP 409 optimistic-lock conflicts in Client, Contact, Source, and Project forms**.
+- [x] **Observability & alerting (`infra/alerts.yaml`)**: add `critical` `IndezyServerDown` + severe 5xx alerts, plus `warning` alerts for HikariCP pending connections, JVM heap >85%, and ClamAV scan unavailability.
 
 ### Enhancements — Low
 
-- [ ] **Project AI Chat polish**: Markdown rendering (`shared/components/markdown`), Copy button, `Ctrl/Cmd+Enter` submit, include freelancer profile in `ChatAiService.context()`.
+- [x] **Project AI Chat polish**: Markdown rendering (`shared/components/markdown`), Copy button, `Ctrl/Cmd+Enter` submit, include freelancer profile in `ChatAiService.context()`.
 - [x] **Sort nulls last on `ProjectList` ascending sorts (`dailyRate`, `startDate`)**.
 
 ## Top priority (owner, 2026-12-03)

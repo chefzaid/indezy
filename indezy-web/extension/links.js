@@ -32,9 +32,11 @@ export function isWebPage(address) {
   }
 }
 
-/** Indezy's new-opportunity form, opened to look the offer at {@code address} up. */
-export function addressOfForm(base, address) {
-  return `${normalizeBase(base) ?? DEFAULT_BASE}/projects/new?from=link&url=${encodeURIComponent(address)}`;
+/** Indezy's new-opportunity form, opened to look the offer at {@code address} up (with optional captured page text for login-walled postings). */
+export function addressOfForm(base, address, posting = '') {
+  const query = postingQuery(posting);
+  const extra = query ? `&${query.slice(1)}` : '';
+  return `${normalizeBase(base) ?? DEFAULT_BASE}/projects/new?from=link&url=${encodeURIComponent(address)}${extra}`;
 }
 
 /** At most this many characters of the posting go in the CV's address, once encoded: the request stays within what a server reads. */

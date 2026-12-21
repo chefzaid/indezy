@@ -83,5 +83,41 @@
         "content": "$2"
       }
     }
+  },
+  "optionsTest": {
+    "message": "Test connection"
+  },
+  "optionsTestOk": {
+    "message": "Connection succeeded: Indezy accepted this token."
+  },
+  "optionsTestInvalidToken": {
+    "message": "Indezy rejected this token. Check or regenerate it."
+  },
+  "optionsTestUnreachable": {
+    "message": "Indezy could not be reached. Check the address and try again."
+  },
+  "optionsTestNoToken": {
+    "message": "Enter an API token to test the connection."
+  },
+  "popupTitle": {
+    "message": "Indezy"
+  },
+  "popupAdd": {
+    "message": "Add to pipeline"
+  },
+  "popupFill": {
+    "message": "Fill application form"
+  },
+  "popupCv": {
+    "message": "CV profile"
+  },
+  "popupOptions": {
+    "message": "Options"
+  },
+  "popupNoWebPage": {
+    "message": "Open a web page to add an offer or fill a form."
+  },
+  "popupTokenMissing": {
+    "message": "Add an API token in Options to fill forms and pick a CV."
   }
 }

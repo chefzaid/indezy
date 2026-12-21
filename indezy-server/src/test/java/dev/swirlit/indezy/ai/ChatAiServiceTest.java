@@ -7,10 +7,12 @@ import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.ProjectChatMessage;
 import dev.swirlit.indezy.model.ProjectNote;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.repository.ProjectChatMessageRepository;
 import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -154,5 +156,24 @@ class ChatAiServiceTest {
 
         service.clear(12L);
         verify(chat).deleteByProjectId(12L);
+    }
+
+    @Test
+    void includesFreelancerProfileInSystemContextWhenAvailable() {
+        UserRepository userRepo = mock(UserRepository.class);
+        User member = new User();
+        member.setPosition("Principal Java Architect");
+        member.setTargetDailyRate(750);
+        member.setCity("Lyon");
+        member.setSkills(List.of("Java", "Kafka"));
+        when(userRepo.findById(7L)).thenReturn(Optional.of(member));
+        service.setUsers(userRepo);
+
+        service.ask(7L, 12L, "Quel TJM demander ?");
+
+        ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
+        verify(ai).chat(eq(7L), eq(AiFeature.CHAT), system.capture(), anyList(), eq(4_000L), eq(OutputConfig.Effort.MEDIUM));
+        assertThat(system.getValue()).contains("<freelancer>", "Position: Principal Java Architect",
+            "Target daily rate: 750 EUR", "City: Lyon", "Skills: Java, Kafka", "</freelancer>");
     }
 }

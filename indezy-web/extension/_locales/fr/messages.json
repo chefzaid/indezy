@@ -83,5 +83,41 @@
         "content": "$2"
       }
     }
+  },
+  "optionsTest": {
+    "message": "Tester la connexion"
+  },
+  "optionsTestOk": {
+    "message": "Connexion réussie : Indezy a accepté ce jeton."
+  },
+  "optionsTestInvalidToken": {
+    "message": "Indezy a refusé ce jeton. Vérifiez-le ou générez-en un nouveau."
+  },
+  "optionsTestUnreachable": {
+    "message": "Indezy est injoignable. Vérifiez l'adresse et réessayez."
+  },
+  "optionsTestNoToken": {
+    "message": "Saisissez un jeton d'API pour tester la connexion."
+  },
+  "popupTitle": {
+    "message": "Indezy"
+  },
+  "popupAdd": {
+    "message": "Ajouter au pipeline"
+  },
+  "popupFill": {
+    "message": "Remplir le formulaire"
+  },
+  "popupCv": {
+    "message": "Profil de CV"
+  },
+  "popupOptions": {
+    "message": "Options"
+  },
+  "popupNoWebPage": {
+    "message": "Ouvrez une page web pour ajouter une offre ou remplir un formulaire."
+  },
+  "popupTokenMissing": {
+    "message": "Ajoutez un jeton d'API dans Options pour remplir les formulaires et choisir un CV."
   }
 }

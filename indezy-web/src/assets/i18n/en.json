@@ -3,6 +3,7 @@
     "close": "Close",
     "cancel": "Cancel",
     "confirm": "Confirm",
+    "reload": "Reload",
     "save": "Save",
     "delete": "Delete",
     "deleteError": "This could not be deleted. Please try again.",
@@ -5838,7 +5839,9 @@
       "ask": "Ask",
       "clear": "Clear the conversation",
       "clearConfirm": "Clear the whole conversation about this opportunity?",
-      "clearError": "The conversation could not be cleared. Try again."
+      "clearError": "The conversation could not be cleared. Try again.",
+      "copy": "Copy reply",
+      "copied": "Reply copied"
     },
     "triage": {
       "title": "Should I apply? (AI)",

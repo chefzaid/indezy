@@ -2,7 +2,7 @@ import { Injectable, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable } from 'rxjs';
 
 const DEFAULT_DURATION = 3000;
 /** An error shown with **Report** stays this long, to leave time to choose it. */
@@ -59,6 +59,16 @@ export class NotificationService {
                     params?: Record<string, unknown>): Observable<void> {
     return this.snackBar.open(this.translate.instant(messageKey, params), this.translate.instant(actionKey),
       { duration, panelClass: ['success-snackbar'] }).onAction();
+  }
+
+  /** An error notification offering an action (such as Reload on a 409 conflict); emits when the action is chosen. */
+  errorWithAction(messageKey: string, actionKey: string, duration: number = REPORTABLE_DURATION,
+                  params?: Record<string, unknown>): Observable<void> {
+    if (Date.now() < this.quietUntil) {
+      return EMPTY;
+    }
+    return this.snackBar.open(this.translate.instant(messageKey, params), this.translate.instant(actionKey),
+      { duration, panelClass: ['error-snackbar'] }).onAction();
   }
 
   /** Shows an already-built message (e.g. server-provided text) as a success notification. */

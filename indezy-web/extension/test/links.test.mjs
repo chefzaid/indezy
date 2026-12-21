@@ -25,6 +25,8 @@ test('opens the new-opportunity form to look the offer up', () => {
   assert.equal(addressOfForm('https://indezy.example.com/', 'https://jobs.example/offer?id=7&utm=x#apply'),
     'https://indezy.example.com/projects/new?from=link&url=https%3A%2F%2Fjobs.example%2Foffer%3Fid%3D7%26utm%3Dx%23apply');
   assert.equal(addressOfForm('ftp://bad', 'https://jobs.example/7'), `${DEFAULT_BASE}/projects/new?from=link&url=https%3A%2F%2Fjobs.example%2F7`);
+  assert.equal(addressOfForm('https://indezy.example.com', 'https://jobs.example/7', 'Lead   Java\nParis'),
+    'https://indezy.example.com/projects/new?from=link&url=https%3A%2F%2Fjobs.example%2F7&posting=Lead%20Java%20Paris');
 });
 
 test('sends the posting the form is on, spaces collapsed, cut to fit an address', () => {

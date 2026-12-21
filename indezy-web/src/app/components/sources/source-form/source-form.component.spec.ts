@@ -18,7 +18,8 @@ describe('SourceFormComponent', () => {
 
   function create(id?: number, load: Observable<SourceDto> = of(malt), userId = 7): ComponentFixture<SourceFormComponent> {
     sources = jasmine.createSpyObj('SourceService', ['getById', 'create', 'update']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     sources.getById.and.returnValue(load);
     TestBed.configureTestingModule({
       imports: [SourceFormComponent, TranslateModule.forRoot()],
@@ -170,7 +171,7 @@ describe('SourceFormComponent', () => {
       expect(component.isSubmitting).toBeFalse();
     });
 
-    it('sends back the version read, and says the source changed elsewhere since it was opened', () => {
+    it('sends back the version read, and says the source changed elsewhere with one-click reload', () => {
       spyOn(console, 'error');
       const component = create(4, of({ ...malt, version: 2 })).componentInstance;
       sources.update.and.returnValue(throwError(() => ({ status: 409 })));
@@ -178,7 +179,8 @@ describe('SourceFormComponent', () => {
       component.onSubmit();
 
       expect(sources.update.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ version: 2 }));
-      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+      expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+      expect(sources.getById).toHaveBeenCalledTimes(2);
     });
 
     it('returns to the list when the source cannot be loaded', () => {

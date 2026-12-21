@@ -39,7 +39,8 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
     projects.getById.and.returnValue(of({ ...saved }));
     clients = jasmine.createSpyObj('ClientService', ['getByFreelanceId']);
     clients.getByFreelanceId.and.returnValue(of([{ id: 1, companyName: 'Airbus', city: 'Toulouse', isFinal: true }] as ClientDto[]));
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     TestBed.configureTestingModule({
       imports: [ProjectFormComponent, TranslateModule.forRoot()],
       providers: [
@@ -154,14 +155,15 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
       expect(consoleError).toHaveBeenCalled();
     });
 
-    it('says the opportunity changed elsewhere since it was opened, saving nothing over it', () => {
+    it('says the opportunity changed elsewhere since it was opened and offers one-click reload', () => {
       spyOn(console, 'error');
       const component = create({ id: 40 }).componentInstance;
       projects.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
 
       component.onSubmit();
 
-      expect(notifications.error).toHaveBeenCalledWith('errors.projectChangedMeanwhile', 8000);
+      expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.projectChangedMeanwhile', 'common.reload', 8000);
+      expect(projects.getById).toHaveBeenCalledTimes(2);
       expect(component.isSubmitting).toBeFalse();
       expect(navigate).not.toHaveBeenCalled();
     });

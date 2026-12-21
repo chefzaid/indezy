@@ -7,10 +7,13 @@ import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.ProjectChatMessage;
 import dev.swirlit.indezy.model.ProjectNote;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.repository.ProjectChatMessageRepository;
 import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +48,12 @@ public class ChatAiService {
     private final ProjectRepository projects;
     private final ProjectNoteRepository notes;
     private final ProjectChatMessageRepository chat;
+    private UserRepository users;
+
+    @Autowired(required = false)
+    void setUsers(UserRepository userRepository) {
+        this.users = userRepository;
+    }
 
     /** A turn as the page shows it. */
     public record Turn(Long id, boolean fromMember, String text, LocalDateTime createdAt) {
@@ -77,7 +86,7 @@ public class ChatAiService {
                 turns.removeFirst();
             }
             turns.add(new AiClient.Turn(true, asked));
-            return new Asked(asked, context(project), turns);
+            return new Asked(asked, context(project, userId), turns);
         });
         String answer = ai.chat(userId, AiFeature.CHAT, SYSTEM + "\n\n" + read.context(), read.turns(), MAX_TOKENS, OutputConfig.Effort.MEDIUM);
         return transactions.write(() -> {
@@ -104,7 +113,7 @@ public class ChatAiService {
         chat.deleteByProjectId(projectId);
     }
 
-    private String context(Project project) {
+    private String context(Project project, Long userId) {
         String description = Objects.toString(project.getDescription(), "");
         String own = Objects.toString(project.getNotes(), "");
         StringBuilder context = new StringBuilder("<mission>\n")
@@ -130,7 +139,36 @@ public class ChatAiService {
         for (ProjectNote note : notes.findByProjectIdOrderByCreatedAtDesc(project.getId()).stream().limit(JOURNAL).toList()) {
             context.append("Journal: ").append(Objects.toString(note.getContent(), "").strip()).append('\n');
         }
-        return context.append("</mission>").toString();
+        context.append("</mission>");
+        appendFreelancerContext(context, userId);
+        return context.toString();
+    }
+
+    private void appendFreelancerContext(StringBuilder context, Long userId) {
+        UserRepository userRepo = this.users;
+        if (userRepo == null || userId == null) {
+            return;
+        }
+        User member = userRepo.findById(userId).orElse(null);
+        if (member == null) {
+            return;
+        }
+        StringBuilder profile = new StringBuilder();
+        if (member.getPosition() != null && !member.getPosition().isBlank()) {
+            profile.append("Position: ").append(member.getPosition().strip()).append('\n');
+        }
+        if (member.getTargetDailyRate() != null) {
+            profile.append("Target daily rate: ").append(member.getTargetDailyRate()).append(" EUR\n");
+        }
+        if (member.getCity() != null && !member.getCity().isBlank()) {
+            profile.append("City: ").append(member.getCity().strip()).append('\n');
+        }
+        if (!member.getSkills().isEmpty()) {
+            profile.append("Skills: ").append(String.join(", ", member.getSkills())).append('\n');
+        }
+        if (!profile.isEmpty()) {
+            context.append("\n<freelancer>\n").append(profile).append("</freelancer>");
+        }
     }
 
     private void save(Long projectId, boolean fromMember, String text) {

@@ -47,6 +47,37 @@ async function listProfiles(address, secret) {
 
 await listProfiles(input.value, token.value);
 
+document.getElementById('test-btn').addEventListener('click', async () => {
+  const normalized = normalizeBase(input.value);
+  status.classList.toggle('error', !normalized);
+  if (!normalized) {
+    status.textContent = chrome.i18n.getMessage('optionsInvalid');
+    input.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  input.removeAttribute('aria-invalid');
+  const typed = token.value.trim();
+  if (!typed) {
+    status.classList.remove('error');
+    status.textContent = chrome.i18n.getMessage('optionsTestNoToken');
+    return;
+  }
+  if (!normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE) {
+    await chrome.permissions.request({ origins: [`${normalized}/*`] }).catch(() => false);
+  }
+  const verification = await listProfiles(normalized, typed);
+  if (verification === 'ok') {
+    status.classList.remove('error');
+    status.textContent = chrome.i18n.getMessage('optionsTestOk');
+  } else if (verification === 'invalid') {
+    status.classList.add('error');
+    status.textContent = chrome.i18n.getMessage('optionsTestInvalidToken');
+  } else {
+    status.classList.add('error');
+    status.textContent = chrome.i18n.getMessage('optionsTestUnreachable');
+  }
+});
+
 document.getElementById('form').addEventListener('submit', async event => {
   event.preventDefault();
   const normalized = normalizeBase(input.value);

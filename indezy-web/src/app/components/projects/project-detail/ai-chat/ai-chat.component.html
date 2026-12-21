@@ -26,8 +26,20 @@
       <ol class="turns" aria-live="polite" data-ai-chat-turns>
         @for (turn of turns; track turn.id) {
           <li [class.mine]="turn.fromMember" [attr.data-ai-chat-turn]="turn.fromMember ? 'member' : 'ai'">
-            <span class="who">{{ (turn.fromMember ? 'ai.chat.you' : 'ai.chat.ai') | translate }}</span>
-            <p>{{ turn.text }}</p>
+            <div class="turn-head">
+              <span class="who">{{ (turn.fromMember ? 'ai.chat.you' : 'ai.chat.ai') | translate }}</span>
+              @if (!turn.fromMember) {
+                <button mat-icon-button type="button" class="copy-turn" (click)="copyReply(turn.text)"
+                  [attr.aria-label]="'ai.chat.copy' | translate" data-ai-chat-copy>
+                  <mat-icon>content_copy</mat-icon>
+                </button>
+              }
+            </div>
+            @if (turn.fromMember) {
+              <p>{{ turn.text }}</p>
+            } @else {
+              <div class="ai-markdown" [innerHTML]="renderMarkdown(turn.text)"></div>
+            }
           </li>
         }
       </ol>
@@ -37,7 +49,8 @@
       <div class="ask">
         <mat-form-field appearance="outline" class="full" subscriptSizing="dynamic">
           <mat-label>{{ 'ai.chat.question' | translate }}</mat-label>
-          <textarea matInput [formControl]="question" rows="2" [attr.maxlength]="max" data-ai-chat-question></textarea>
+          <textarea matInput [formControl]="question" rows="2" [attr.maxlength]="max"
+            (keydown.control.enter)="onShortcut($event)" (keydown.meta.enter)="onShortcut($event)" data-ai-chat-question></textarea>
         </mat-form-field>
         <button mat-flat-button color="primary" type="button" (click)="ask()" [disabled]="asking" data-ai-chat-ask>
           @if (asking) {

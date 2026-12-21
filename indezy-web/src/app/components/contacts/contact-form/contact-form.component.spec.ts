@@ -34,7 +34,8 @@ describe('ContactFormComponent', () => {
     contacts = jasmine.createSpyObj('ContactService', ['getById', 'create', 'update', 'getForCurrentFreelance']);
     contacts.getForCurrentFreelance.and.returnValue(options.managers ?? of([]));
     clients = jasmine.createSpyObj('ClientService', ['getForCurrentFreelance']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     backNavigation = {
       previousUrl: options.previousUrl ?? null,
       back: jasmine.createSpy('back').and.callFake((fallback: unknown[]) => void TestBed.inject(Router).navigate(fallback)),
@@ -299,14 +300,15 @@ describe('ContactFormComponent', () => {
       expect(component.isSubmitting).toBeFalse();
     });
 
-    it('says the contact changed elsewhere since it was opened', () => {
+    it('says the contact changed elsewhere since it was opened and offers one-click reload', () => {
       spyOn(console, 'error');
       const component = create({ params: { contactId: 3 } }).componentInstance;
       contacts.update.and.returnValue(throwError(() => ({ status: 409 })));
 
       component.onSubmit();
 
-      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+      expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+      expect(contacts.getById).toHaveBeenCalledTimes(2);
     });
 
     it('cancels back to the contact', () => {

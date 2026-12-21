@@ -152,6 +152,13 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
     this.startFromLink = this.route.snapshot.queryParamMap.get('from') === 'link';
     this.initialLink = this.startFromLink ? this.route.snapshot.queryParamMap.get('url') : null;
+    const initialPosting = this.startFromLink ? this.route.snapshot.queryParamMap.get('posting')?.trim() : null;
+    if (initialPosting) {
+      this.projectForm.patchValue({
+        link: this.initialLink ?? '',
+        description: initialPosting
+      });
+    }
     this.projectForm.get('status')?.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe(status => this.followStatus(status));
@@ -399,7 +406,12 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           // Changed meanwhile (in another tab, on another device): reloaded, the change is made on what is saved now.
           const changedMeanwhile = this.isEditMode && error?.status === 409;
           if (changedMeanwhile) {
-            this.notificationService.error('errors.projectChangedMeanwhile', 8000);
+            this.notificationService.errorWithAction('errors.projectChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntil(this.destroy$))
+              .subscribe(() => {
+                this.projectForm.markAsPristine();
+                this.loadProject();
+              });
           } else {
             this.notificationService.error(inPipeline ? 'projects.offerLink.alreadyInPipeline'
               : this.isEditMode ? 'errors.updatingProject' : 'errors.creatingProject');

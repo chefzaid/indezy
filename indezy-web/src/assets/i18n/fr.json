@@ -3,6 +3,7 @@
     "close": "Fermer",
     "cancel": "Annuler",
     "confirm": "Confirmer",
+    "reload": "Recharger",
     "save": "Sauvegarder",
     "delete": "Supprimer",
     "deleteError": "La suppression n'a pas abouti. Veuillez réessayer.",
@@ -5838,7 +5839,9 @@
       "ask": "Demander",
       "clear": "Effacer la conversation",
       "clearConfirm": "Effacer toute la conversation sur cette opportunité ?",
-      "clearError": "La conversation n'a pas pu être effacée. Réessayez."
+      "clearError": "La conversation n'a pas pu être effacée. Réessayez.",
+      "copy": "Copier la réponse",
+      "copied": "Réponse copiée"
     },
     "triage": {
       "title": "Postuler ? (IA)",

@@ -13,6 +13,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AiChatTurn } from '../../../../models';
 import { AiService, aiErrorKey } from '../../../../services/ai/ai.service';
 import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog.service';
+import { CopyService } from '../../../../shared/services/copy.service';
+import { MarkdownService } from '../../../../shared/services/markdown.service';
 
 const QUESTION_MAX = 2_000;
 
@@ -33,6 +35,8 @@ export class AiChatComponent implements OnChanges, OnDestroy {
 
   private readonly ai = inject(AiService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly copyService = inject(CopyService);
+  private readonly markdown = inject(MarkdownService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly translate = inject(TranslateService);
 
@@ -84,6 +88,22 @@ export class AiChatComponent implements OnChanges, OnDestroy {
   /** Fills a suggested question in, for the freelancer to send or change. */
   suggest(suggestion: typeof this.suggestions[number]): void {
     this.question.setValue(this.translate.instant(`ai.chat.suggestions.${suggestion}`));
+  }
+
+  /** Renders an assistant reply as sanitized Markdown HTML. */
+  renderMarkdown(text: string): string {
+    return this.markdown.render(text);
+  }
+
+  /** Copies an assistant reply to the clipboard. */
+  copyReply(text: string): void {
+    this.copyService.copy(text, 'ai.chat.copied');
+  }
+
+  /** Submits the question on Ctrl+Enter or Cmd+Enter. */
+  onShortcut(event: Event): void {
+    event.preventDefault();
+    this.ask();
   }
 
   ask(): void {

@@ -17,7 +17,8 @@ describe('ClientFormComponent', () => {
 
   function create(id?: number, type?: string): ClientFormComponent {
     clients = jasmine.createSpyObj('ClientService', ['getById', 'create', 'update']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     directory = jasmine.createSpyObj('CompanyService', ['search']);
     directory.search.and.returnValue(of([]));
     TestBed.configureTestingModule({
@@ -139,7 +140,7 @@ describe('ClientFormComponent', () => {
     }));
   });
 
-  it('says the client changed elsewhere since it was opened, saving nothing over it', () => {
+  it('says the client changed elsewhere since it was opened and offers one-click reload', () => {
     spyOn(console, 'error');
     const component = create(9);
     clients.getById.and.returnValue(of({ id: 9, version: 4, companyName: 'Capgemini', city: 'Paris', isFinal: false, freelanceId: 7 } as ClientDto));
@@ -148,7 +149,8 @@ describe('ClientFormComponent', () => {
 
     component.onSubmit();
 
-    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(clients.getById).toHaveBeenCalledTimes(2);
   });
 
   it('defaults the template of a client saved before templates existed', () => {

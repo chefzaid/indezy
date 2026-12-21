@@ -62,3 +62,60 @@ groups:
           runbook_url: https://gitlab.swirlit.dev/swirl/indezy/-/blob/main/docs/operations.md#indezyapislow
           summary: The Indezy API is slow
           description: 'One Indezy API request in twenty took over {{ $value | humanizeDuration }} for 15 minutes.'
+      - alert: IndezyServerDown
+        expr: max(up{namespace="apps",app="indezy-server"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+          owner: application
+        annotations:
+          runbook_url: https://gitlab.swirlit.dev/swirl/indezy/-/blob/main/docs/operations.md#indezyserverdown
+          summary: Indezy API is down
+          description: 'Prometheus has not scraped any healthy indezy-server target in the apps namespace for 2 minutes.'
+      - alert: IndezyApiSevereErrors
+        expr: |
+          sum(rate(http_server_requests_seconds_count{namespace="apps",app="indezy-server",uri!~".*actuator.*",status=~"5.."}[5m]))
+          / sum(rate(http_server_requests_seconds_count{namespace="apps",app="indezy-server",uri!~".*actuator.*"}[5m])) > 0.15
+          and sum(increase(http_server_requests_seconds_count{namespace="apps",app="indezy-server",uri!~".*actuator.*"}[5m])) >= 20
+        for: 5m
+        labels:
+          severity: critical
+          owner: application
+        annotations:
+          runbook_url: https://gitlab.swirlit.dev/swirl/indezy/-/blob/main/docs/operations.md#indezyapisevereerrors
+          summary: The Indezy API is failing heavily
+          description: '{{ $value | humanizePercentage }} of Indezy API requests failed with a 5xx over the last 5 minutes.'
+      - alert: IndezyHikariPendingConnections
+        expr: max(hikaricp_connections_pending{namespace="apps",app="indezy-server"}) > 5
+        for: 5m
+        labels:
+          severity: warning
+          owner: application
+        annotations:
+          runbook_url: https://gitlab.swirlit.dev/swirl/indezy/-/blob/main/docs/operations.md#indezyhikaripendingconnections
+          summary: Indezy database connection pool is saturated
+          description: '{{ $value | printf "%.0f" }} requests are waiting for a HikariCP database connection in indezy-server.'
+      - alert: IndezyJvmHeapHigh
+        expr: |
+          max(
+            jvm_memory_used_bytes{namespace="apps",app="indezy-server",area="heap"}
+            / jvm_memory_max_bytes{namespace="apps",app="indezy-server",area="heap"}
+          ) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+          owner: application
+        annotations:
+          runbook_url: https://gitlab.swirlit.dev/swirl/indezy/-/blob/main/docs/operations.md#indezyjvmheaphigh
+          summary: Indezy JVM heap usage is high
+          description: 'indezy-server JVM heap usage stayed at {{ $value | humanizePercentage }} for 10 minutes.'
+      - alert: IndezyClamavUnavailable
+        expr: sum(increase(indezy_malware_scan_unavailable_total{namespace="apps",app="indezy-server"}[15m])) >= 3
+        for: 5m
+        labels:
+          severity: warning
+          owner: application
+        annotations:
+          runbook_url: https://gitlab.swirlit.dev/swirl/indezy/-/blob/main/docs/operations.md#indezyclamavunavailable
+          summary: Indezy cannot reach ClamAV for document scanning
+          description: '{{ $value | printf "%.0f" }} file upload malware checks failed because ClamAV was unavailable over the last 15 minutes.'

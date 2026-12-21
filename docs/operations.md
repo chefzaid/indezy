@@ -205,6 +205,41 @@ out) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
 is the known one (its target is 300 ms, see the TODO). Check the pod's CPU
 throttling and the database's load before scaling the Deployment.
 
+### IndezyServerDown
+
+No `indezy-server` pod in `apps` has answered Prometheus scrapes for 2 minutes.
+Check `kubectl -n apps get pods -l app=indezy-server`, describe crashing pods,
+and inspect `kubectl -n apps logs deploy/indezy-server --previous`. See
+[Backend is running but not ready](#backend-is-running-but-not-ready) and
+[Backend waits for PostgreSQL](#backend-waits-for-postgresql).
+
+### IndezyApiSevereErrors
+
+Over 15 % of API requests (at least 20 in 5 minutes, excluding actuator) returned
+5xx for 5 minutes. Inspect `kubectl -n apps logs deploy/indezy-server` and the
+**Server Errors by Route** dashboard panel immediately, verify PostgreSQL
+reachability, and roll back the latest release if the spike started after a
+rollout.
+
+### IndezyHikariPendingConnections
+
+More than 5 threads waited on the HikariCP database pool for 5 minutes. Look for
+long-running queries in PostgreSQL (`pg_stat_activity`), external HTTP calls held
+inside a transaction, or connection exhaustion during traffic spikes.
+
+### IndezyJvmHeapHigh
+
+JVM heap usage exceeded 85 % of max heap for 10 minutes. Inspect GC pause panels
+and recent heap allocation spikes (large PDF/export jobs or scraping runs) and
+consider increasing memory limits or capturing a heap summary before OOMKill.
+
+### IndezyClamavUnavailable
+
+Three or more document uploads were rejected with HTTP 503 because ClamAV did not
+answer within the scan timeout. Check the platform ClamAV deployment and
+`NetworkPolicy` (`allow-indezy-egress` to port `3310`); uploads stay safely
+blocked until ClamAV recovers.
+
 ## Backup And Recovery
 
 Indezy data is stored in the shared PostgreSQL service. Confirm the platform backup policy includes the `indezy` database and test restores before production use. Take an additional logical backup before risky schema or data work from a trusted environment that can reach PostgreSQL:

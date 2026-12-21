@@ -180,8 +180,13 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         error: (error) => {
           console.error('Error saving source:', error);
           if (this.isEditMode && error?.status === 409) {
-            // Changed meanwhile (another tab, another device): reloaded, the change is made on what is saved now.
-            this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+            // Changed meanwhile (another tab, another device): offer one-click reload of the latest version.
+            this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntil(this.destroy$))
+              .subscribe(() => {
+                this.sourceForm.markAsPristine();
+                this.loadSource();
+              });
           } else {
             this.notificationService.error(this.isEditMode ? 'errors.updatingSource' : 'errors.creatingSource');
           }
