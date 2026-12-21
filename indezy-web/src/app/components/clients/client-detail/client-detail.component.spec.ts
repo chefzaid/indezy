@@ -47,7 +47,7 @@ describe('ClientDetailComponent', () => {
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     clients.getById.and.returnValue(options.load ?? of(client));
-    contacts.getByClientId.and.returnValue(of([contact(1, 'Alice', { email: 'alice@acme.fr', phone: '0601' }), contact(2, 'Bob')]));
+    contacts.getByClientId.and.returnValue(of([contact(1, 'Alice', { jobTitle: 'Tech Lead', email: 'alice@acme.fr', phone: '0601' }), contact(2, 'Bob')]));
     const list = options.projectList ?? [];
     projects.getByFreelanceId.and.returnValue(of(list));
     projects.getByClientId.and.returnValue(of(list));
@@ -188,7 +188,9 @@ describe('ClientDetailComponent', () => {
     const page = text(fixture);
 
     expect(page).toContain('Alice Martin');
+    expect(page).toContain('Tech Lead');
     expect(page).toContain('Bob Martin');
+    expect(component.contactDisplayedColumns).toContain('jobTitle');
     expect(fixture.nativeElement.querySelector('a[href="mailto:alice@acme.fr"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="tel:0601"]')).not.toBeNull();
 

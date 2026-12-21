@@ -28,6 +28,9 @@ public class Contact extends BaseEntity {
     @Column(name = "last_name")
     private String lastName;
 
+    @Column(name = "job_title")
+    private String jobTitle;
+
     @Email
     @Column(name = "email")
     private String email;

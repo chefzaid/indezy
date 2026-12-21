@@ -81,6 +81,17 @@
                 </div>
               </td>
             </ng-container>
+            <!-- Job Title Column -->
+            <ng-container matColumnDef="jobTitle">
+              <th mat-header-cell *matHeaderCellDef>{{ 'contacts.jobTitle' | translate }}</th>
+              <td mat-cell *matCellDef="let contact">
+                @if (contact.jobTitle) {
+                  <span class="job-title">{{ contact.jobTitle }}</span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+            </ng-container>
             <!-- Email Column -->
             <ng-container matColumnDef="email">
               <th mat-header-cell *matHeaderCellDef>{{ 'common.email' | translate }}</th>

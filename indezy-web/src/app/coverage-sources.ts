@@ -405,6 +405,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/guards/unsaved-changes.guard',
   'shared/i18n/translated-paginator-intl',
   'shared/locale/app-locale',
+  'shared/services/back-navigation.service',
   'shared/services/confirm-dialog.service',
   'shared/services/connectivity.service',
   'shared/services/copy.service',

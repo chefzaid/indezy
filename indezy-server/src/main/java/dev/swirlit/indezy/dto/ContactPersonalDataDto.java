@@ -12,9 +12,9 @@ import java.util.List;
  * What the workspace holds about one contact, handed to them on request (GDPR article 15): their details, why and
  * since when they are kept, the exchanges with them and the notes on whom they work with. Others' names are left out.
  */
-public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String firstName, String lastName, String email, String phone,
-                                     String company, String notes, ContactLegalBasis legalBasis, boolean doNotContact, LocalDateTime keptSince,
-                                     LocalDateTime lastChanged, List<Exchange> exchanges, List<Link> worksWith) {
+public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String firstName, String lastName, String jobTitle, String email,
+                                     String phone, String company, String notes, ContactLegalBasis legalBasis, boolean doNotContact,
+                                     LocalDateTime keptSince, LocalDateTime lastChanged, List<Exchange> exchanges, List<Link> worksWith) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);

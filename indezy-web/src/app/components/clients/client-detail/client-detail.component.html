@@ -214,6 +214,16 @@
                     <a class="row-link" [routerLink]="['/contacts', contact.id]" (click)="$event.stopPropagation()"><strong>{{ getContactName(contact) }}</strong></a>
                   </td>
                 </ng-container>
+                <ng-container matColumnDef="jobTitle">
+                  <th mat-header-cell *matHeaderCellDef>{{ 'contacts.jobTitle' | translate }}</th>
+                  <td mat-cell *matCellDef="let contact">
+                    @if (contact.jobTitle) {
+                      <span>{{ contact.jobTitle }}</span>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                </ng-container>
                 <ng-container matColumnDef="email">
                   <th mat-header-cell *matHeaderCellDef>{{ 'common.email' | translate }}</th>
                   <td mat-cell *matCellDef="let contact">

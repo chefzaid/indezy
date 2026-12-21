@@ -19,17 +19,34 @@
       // The page's title, in the same style as every page's (.page-title in styles.scss).
       .contact-name {
         min-width: 0;
+        overflow-wrap: anywhere;
       }
 
       .contact-subtitle {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
         margin-top: 8px;
         font-size: 0.9rem;
         color: var(--app-text-muted);
+        min-width: 0;
+
+        .contact-job-title,
+        .contact-company {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .subtitle-sep {
+          color: var(--app-text-faint);
+        }
 
         mat-icon {
+          flex-shrink: 0;
           font-size: 18px;
           width: 18px;
           height: 18px;
@@ -39,6 +56,8 @@
           color: var(--app-link);
           font-weight: 500;
           text-decoration: none;
+          min-width: 0;
+          overflow-wrap: anywhere;
 
           &:hover {
             text-decoration: underline;
@@ -78,14 +97,16 @@
     
     .details-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
       gap: 24px;
       
       @media (max-width: 768px) {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
       
       .info-card {
+        min-width: 0;
+
         mat-card-header {
           mat-card-title {
             display: flex;
@@ -93,6 +114,7 @@
             gap: 8px;
             
             mat-icon {
+              flex-shrink: 0;
               font-size: 1.2rem;
               width: 1.2rem;
               height: 1.2rem;
@@ -114,11 +136,12 @@
               display: flex;
               align-items: center;
               gap: 8px;
+              flex: 0 0 auto;
               font-weight: 500;
               color: var(--app-text-muted);
-              min-width: 120px;
               
               mat-icon {
+                flex-shrink: 0;
                 font-size: 1rem;
                 width: 1rem;
                 height: 1rem;
@@ -127,18 +150,17 @@
             }
             
             .info-value {
-              flex: 1;
+              flex: 1 1 0;
               min-width: 0;
+              max-width: 100%;
               text-align: right;
               overflow-wrap: anywhere;
               
               .contact-link {
                 color: var(--app-link);
                 text-decoration: none;
-                display: flex;
-                align-items: center;
-                justify-content: flex-end;
-                gap: 4px;
+                display: inline;
+                overflow-wrap: anywhere;
                 
                 &:hover {
                   text-decoration: underline;
@@ -152,11 +174,8 @@
               gap: 4px;
               
               .info-value {
+                width: 100%;
                 text-align: left;
-                
-                .contact-link {
-                  justify-content: flex-start;
-                }
               }
             }
           }
@@ -176,6 +195,7 @@
             border-radius: 4px;
             line-height: 1.6;
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
           }
         }
       }
@@ -230,4 +250,5 @@
   color: var(--app-text-muted);
   font-size: 0.875rem;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }

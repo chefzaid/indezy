@@ -34,11 +34,15 @@
 
 .org-name {
   font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .org-external {
   font-size: 13px;
   color: var(--app-text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .org-link {
@@ -49,8 +53,11 @@
   border-radius: 12px;
   font-size: 12px;
   background: var(--app-subtle);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 
   mat-icon {
+    flex-shrink: 0;
     font-size: 14px;
     width: 14px;
     height: 14px;

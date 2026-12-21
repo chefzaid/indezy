@@ -149,7 +149,7 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
     ul { margin: 0 0 8px; padding-left: 20px; }
     li { margin-bottom: 4px; }
     .subject { margin: 0 0 4px; }
-    .body { white-space: pre-line; margin: 0 0 8px; }
+    .body { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 8px; }
     .thanks-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .disclaimer { margin: 12px 0 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
     .error { color: var(--mat-sys-error); }

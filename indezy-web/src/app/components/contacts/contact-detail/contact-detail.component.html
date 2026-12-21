@@ -15,10 +15,23 @@
             <mat-icon>person</mat-icon>
             {{ getFullName() }}
           </h1>
-          @if (contact.clientName) {
+          @if (contact.jobTitle || contact.clientName) {
             <div class="contact-subtitle">
-              <mat-icon>business</mat-icon>
-              <a [routerLink]="['/clients', contact.clientId]">{{ contact.clientName }}</a>
+              @if (contact.jobTitle) {
+                <span class="contact-job-title">
+                  <mat-icon>badge</mat-icon>
+                  {{ contact.jobTitle }}
+                </span>
+              }
+              @if (contact.jobTitle && contact.clientName) {
+                <span class="subtitle-sep" aria-hidden="true">·</span>
+              }
+              @if (contact.clientName) {
+                <span class="contact-company">
+                  <mat-icon>business</mat-icon>
+                  <a [routerLink]="['/clients', contact.clientId]">{{ contact.clientName }}</a>
+                </span>
+              }
             </div>
           }
         </mat-card-content>
@@ -93,6 +106,20 @@
               </div>
               <div class="info-value">
                 <a [routerLink]="['/clients', contact.clientId]" class="contact-link">{{ contact.clientName }}</a>
+              </div>
+            </div>
+            <mat-divider></mat-divider>
+            <div class="info-item">
+              <div class="info-label">
+                <mat-icon>badge</mat-icon>
+                {{ 'contacts.jobTitle' | translate }}
+              </div>
+              <div class="info-value">
+                @if (contact.jobTitle) {
+                  {{ contact.jobTitle }}
+                } @else {
+                  {{ 'common.notSpecified' | translate }}
+                }
               </div>
             </div>
           </mat-card-content>

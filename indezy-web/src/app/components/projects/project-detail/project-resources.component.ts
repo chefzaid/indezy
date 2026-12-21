@@ -26,7 +26,7 @@ import { TranslateModule } from '@ngx-translate/core';
           <div class="link-row">
             <span class="label"><mat-icon>link</mat-icon>{{ 'projects.detail.projectLink' | translate }}</span>
             <a [href]="link" target="_blank" rel="noopener noreferrer">
-              {{ link }}<mat-icon>open_in_new</mat-icon>
+              <span class="link-text">{{ link }}</span><mat-icon>open_in_new</mat-icon>
             </a>
           </div>
         }
@@ -42,12 +42,13 @@ import { TranslateModule } from '@ngx-translate/core';
     .document { padding: 8px 0; overflow-wrap: anywhere; }
     .document mat-icon, .label mat-icon { flex-shrink: 0; font-size: 1rem; width: 1rem; height: 1rem; }
     .document mat-icon, .label { color: var(--app-text-muted); }
-    .label { font-weight: 500; }
-    .link-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; }
-    a { color: var(--app-link); text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
+    .label { flex: 0 0 auto; font-weight: 500; }
+    .link-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 0; }
+    a { flex: 1 1 0; justify-content: flex-end; color: var(--app-link); text-decoration: none; min-width: 0; max-width: 100%; }
+    .link-text { min-width: 0; overflow-wrap: anywhere; text-align: right; }
     a:hover { text-decoration: underline; }
     a mat-icon { flex-shrink: 0; font-size: .9rem; width: .9rem; height: .9rem; }
-    @media (max-width: 600px) { .link-row { flex-direction: column; } }
+    @media (max-width: 600px) { .link-row { flex-direction: column; } a { width: 100%; justify-content: flex-start; } .link-text { text-align: left; } }
   `
 })
 export class ProjectResourcesComponent {

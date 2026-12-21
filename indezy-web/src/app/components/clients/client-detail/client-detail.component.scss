@@ -31,10 +31,12 @@
 
   .header-subtitle {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     margin-top: 8px;
     color: var(--app-text-muted);
+    overflow-wrap: anywhere;
 
     mat-icon {
       font-size: 18px;
@@ -122,6 +124,7 @@
 
 .info-card {
   border-radius: var(--app-radius);
+  min-width: 0;
 
   .card-title {
     display: flex;
@@ -132,6 +135,7 @@
     font-weight: 500;
 
     mat-icon {
+      flex-shrink: 0;
       color: var(--app-link);
     }
   }
@@ -152,6 +156,7 @@
       color: var(--app-text-muted);
 
       mat-icon {
+        flex-shrink: 0;
         font-size: 18px;
         width: 18px;
         height: 18px;
@@ -160,11 +165,26 @@
     }
 
     .info-value {
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 100%;
       text-align: right;
       overflow-wrap: anywhere;
 
       a {
         color: var(--app-link);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    @media (max-width: 600px) {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+
+      .info-value {
+        width: 100%;
+        text-align: left;
       }
     }
   }
@@ -175,6 +195,7 @@
     border-left: 4px solid var(--app-link);
     background: var(--app-hover);
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
     line-height: 1.6;
   }
 
@@ -184,6 +205,8 @@
     gap: 8px;
     margin: 0 0 12px;
     color: var(--app-danger);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -280,6 +303,7 @@
 @media (max-width: 600px) {
 
   .data-table .mat-column-startDate,
+  .data-table .mat-column-jobTitle,
   .data-table .mat-column-email {
     display: none;
   }

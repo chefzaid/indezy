@@ -63,7 +63,7 @@ public class GlobalSearchService {
         List<Hit> contactHits = contacts.findByFreelanceId(freelanceId).stream()
             .sorted(Comparator.comparing(Contact::getFullName, String.CASE_INSENSITIVE_ORDER))
             .map(contact -> hit(words, contact.getId(), contact.getFullName(), clientName(contact.getClient()),
-                contact.getFullName(), clientName(contact.getClient()), contact.getEmail(), contact.getPhone(), contact.getNotes()))
+                contact.getFullName(), clientName(contact.getClient()), contact.getJobTitle(), contact.getEmail(), contact.getPhone(), contact.getNotes()))
             .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
         List<Hit> noteHits = notes.findByFreelanceId(freelanceId).stream()
             .map(note -> noteHit(words, note))

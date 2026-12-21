@@ -128,12 +128,13 @@ FROM generate_series(1, 24) AS series(n);
 
 -- Two contacts per company, including deliberately old activity for reminder views.
 INSERT INTO contacts (
-    first_name, last_name, email, phone, notes, client_id, freelance_id,
+    first_name, last_name, job_title, email, phone, notes, client_id, freelance_id,
     created_at, updated_at, version
 )
 SELECT
     (ARRAY['Camille', 'Alex', 'Sarah', 'Nicolas', 'Emma', 'Hugo', 'Lea', 'Thomas'])[1 + ((n - 1) % 8)],
     (ARRAY['Martin', 'Bernard', 'Dubois', 'Robert', 'Richard', 'Petit', 'Durand', 'Moreau'])[1 + ((n + 2) % 8)],
+    (ARRAY['Engineering Manager', 'Talent Acquisition', 'CTO', 'Account Manager', 'Tech Lead', 'Delivery Manager'])[1 + ((n - 1) % 6)],
     format('contact%s@company-%s.example', n, 1 + ((n - 1) / 2)),
     format('+33 6 %s %s %s %s',
         lpad(((n * 3) % 100)::text, 2, '0'),

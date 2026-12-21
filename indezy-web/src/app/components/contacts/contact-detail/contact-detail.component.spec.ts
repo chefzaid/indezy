@@ -7,6 +7,7 @@ import { ContactService } from '../../../services/contact/contact.service';
 import { ProjectService } from '../../../services/project/project.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { ContactDetailComponent } from './contact-detail.component';
 
 describe('ContactDetailComponent', () => {
@@ -16,8 +17,8 @@ describe('ContactDetailComponent', () => {
   let navigate: jasmine.Spy;
   let params: BehaviorSubject<Record<string, unknown>>;
 
-  const alice: ContactDto = { id: 3, firstName: 'Alice', lastName: 'Martin', email: 'alice@acme.fr', phone: '0601', clientId: 1,
-    clientName: 'Acme', notes: 'Prefers calls' };
+  const alice: ContactDto = { id: 3, firstName: 'Alice', lastName: 'Martin', jobTitle: 'Delivery Manager', email: 'alice@acme.fr', phone: '0601',
+    clientId: 1, clientName: 'Acme', notes: 'Prefers calls' };
 
   function create(contact: Observable<ContactDto | null> = of(alice), id = 3): ComponentFixture<ContactDetailComponent> {
     contacts = jasmine.createSpyObj('ContactService', ['getById', 'delete', 'getInteractions', 'getForCurrentFreelance', 'getRelations',
@@ -70,6 +71,7 @@ describe('ContactDetailComponent', () => {
     expect(contacts.getById).toHaveBeenCalledWith(3);
     const page = text(fixture);
     expect(page).toContain('Alice Martin');
+    expect(page).toContain('Delivery Manager');
     expect(page).toContain('Acme');
     expect(page).toContain('Prefers calls');
     expect(fixture.nativeElement.querySelector('a[href="mailto:alice@acme.fr"]')).not.toBeNull();
@@ -115,12 +117,14 @@ describe('ContactDetailComponent', () => {
     expect(component.isLoading).toBeFalse();
   });
 
-  it('goes back to the list or edits the contact from the header buttons', () => {
+  it('goes back through back navigation or edits the contact from the header buttons', () => {
     const fixture = create();
+    const back = spyOn(TestBed.inject(BackNavigationService), 'back').and.callThrough();
     const buttons: NodeListOf<HTMLButtonElement> = fixture.nativeElement.querySelectorAll('button');
     const byLabel = (label: string): HTMLButtonElement =>
       Array.from(buttons).find(button => button.textContent!.includes(label))!;
     byLabel('common.back').click();
+    expect(back).toHaveBeenCalledWith(['/contacts']);
     expect(navigate).toHaveBeenCalledWith(['/contacts']);
     byLabel('common.edit').click();
     expect(navigate).toHaveBeenCalledWith(['/contacts', 3, 'edit']);

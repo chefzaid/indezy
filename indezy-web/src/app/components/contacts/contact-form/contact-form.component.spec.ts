@@ -7,6 +7,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { ClientService } from '../../../services/client/client.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { ContactFormComponent } from './contact-form.component';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
@@ -14,9 +15,10 @@ describe('ContactFormComponent', () => {
   let contacts: jasmine.SpyObj<ContactService>;
   let clients: jasmine.SpyObj<ClientService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let backNavigation: { previousUrl: string | null; back: jasmine.Spy };
   let navigate: jasmine.Spy;
 
-  const loaded: ContactDto = { id: 3, firstName: 'Alice', lastName: 'Martin', email: 'alice@acme.fr', phone: '0601',
+  const loaded: ContactDto = { id: 3, firstName: 'Alice', lastName: 'Martin', jobTitle: 'Engineering Manager', email: 'alice@acme.fr', phone: '0601',
     clientId: 1, clientName: 'Acme', freelanceId: 42, notes: 'CTO' };
 
   interface Options {
@@ -25,6 +27,7 @@ describe('ContactFormComponent', () => {
     query?: Record<string, string>;
     clientList?: Observable<ClientDto[]>;
     contact?: Observable<ContactDto | null>;
+    previousUrl?: string | null;
   }
 
   function create(options: Options = {}): ComponentFixture<ContactFormComponent> {
@@ -32,6 +35,7 @@ describe('ContactFormComponent', () => {
     contacts.getForCurrentFreelance.and.returnValue(options.managers ?? of([]));
     clients = jasmine.createSpyObj('ClientService', ['getForCurrentFreelance']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    backNavigation = { previousUrl: options.previousUrl ?? null, back: jasmine.createSpy('back') };
     clients.getForCurrentFreelance.and.returnValue(options.clientList ?? of([
       { id: 2, companyName: 'Zenika', city: 'Paris', isFinal: false },
       { id: 1, companyName: 'Acme', city: 'Lyon', isFinal: true }
@@ -48,7 +52,8 @@ describe('ContactFormComponent', () => {
         { provide: ContactService, useValue: contacts },
         { provide: ClientService, useValue: clients },
         { provide: AuthService, useValue: { getUser: () => ({ id: 7 }) } },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: BackNavigationService, useValue: backNavigation }
       ]
     });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -78,15 +83,15 @@ describe('ContactFormComponent', () => {
       expect(component.submitButtonText).toBe('common.create');
       expect(text(fixture)).toContain('contacts.newSubtitle');
 
-      fill(component, { email: 'bob@acme.fr' });
+      fill(component, { jobTitle: ' Tech Lead ', email: 'bob@acme.fr' });
       (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
 
       expect(contacts.create).toHaveBeenCalledWith({
-        firstName: 'Bob', lastName: 'Durand', email: 'bob@acme.fr', phone: null, notes: null, legalBasis: 'LEGITIMATE_INTEREST',
-        doNotContact: false, clientId: 1, managerId: null, freelanceId: 7
+        firstName: 'Bob', lastName: 'Durand', jobTitle: 'Tech Lead', email: 'bob@acme.fr', phone: null, notes: null,
+        legalBasis: 'LEGITIMATE_INTEREST', doNotContact: false, clientId: 1, managerId: null, freelanceId: 7
       });
       expect(notifications.success).toHaveBeenCalledWith('contacts.createSuccess');
-      expect(navigate).toHaveBeenCalledWith(['/contacts', 12]);
+      expect(navigate).toHaveBeenCalledWith(['/contacts', 12], { replaceUrl: true });
     });
 
     it('returns to the list when the saved contact has no id', () => {
@@ -194,11 +199,11 @@ describe('ContactFormComponent', () => {
 
       fill(component, { clientId: 5 });
       component.onSubmit();
-      expect(navigate).toHaveBeenCalledWith(['/clients', 5], { queryParams: { tab: 'contacts' } });
+      expect(navigate).toHaveBeenCalledWith(['/clients', 5], { queryParams: { tab: 'contacts' }, replaceUrl: true });
 
       navigate.calls.reset();
       component.onCancel();
-      expect(navigate).toHaveBeenCalledWith(['/clients', 5], { queryParams: { tab: 'contacts' } });
+      expect(navigate).toHaveBeenCalledWith(['/clients', 5], { queryParams: { tab: 'contacts' }, replaceUrl: true });
     });
   });
 
@@ -237,22 +242,32 @@ describe('ContactFormComponent', () => {
       expect(component.isEditMode).toBeTrue();
       expect(component.isLoading).toBeFalse();
       expect(component.contactForm.value).toEqual({
-        firstName: 'Alice', lastName: 'Martin', email: 'alice@acme.fr', phone: '0601', clientId: 1, managerId: null, notes: 'CTO',
-        legalBasis: 'LEGITIMATE_INTEREST', doNotContact: false
+        firstName: 'Alice', lastName: 'Martin', jobTitle: 'Engineering Manager', email: 'alice@acme.fr', phone: '0601', clientId: 1,
+        managerId: null, notes: 'CTO', legalBasis: 'LEGITIMATE_INTEREST', doNotContact: false
       });
       expect(component.pageTitle).toBe('contacts.editContact');
       expect(component.submitButtonText).toBe('common.edit');
       expect(text(fixture)).toContain('contacts.editSubtitle');
 
       // An emptied field is sent as null, so it is cleared.
-      component.contactForm.patchValue({ lastName: ' Martin-Durand ', phone: ' 0700 ', notes: ' ', legalBasis: 'CONSENT', doNotContact: true });
+      component.contactForm.patchValue({ lastName: ' Martin-Durand ', jobTitle: '  ', phone: ' 0700 ', notes: ' ', legalBasis: 'CONSENT',
+        doNotContact: true });
       component.onSubmit();
 
       expect(contacts.update).toHaveBeenCalledWith(3, {
-        ...loaded, lastName: 'Martin-Durand', phone: '0700', notes: null, legalBasis: 'CONSENT', doNotContact: true, managerId: null, freelanceId: 42
+        ...loaded, lastName: 'Martin-Durand', jobTitle: null, phone: '0700', notes: null, legalBasis: 'CONSENT', doNotContact: true,
+        managerId: null, freelanceId: 42
       });
       expect(notifications.success).toHaveBeenCalledWith('contacts.updateSuccess');
-      expect(navigate).toHaveBeenCalledWith(['/contacts', 3]);
+      expect(navigate).toHaveBeenCalledWith(['/contacts', 3], { replaceUrl: true });
+    });
+
+    it('pops history when returning to the contact detail page it was opened from', () => {
+      const component = create({ params: { contactId: 3 }, previousUrl: '/contacts/3' }).componentInstance;
+      component.onCancel();
+
+      expect(backNavigation.back).toHaveBeenCalledWith(['/contacts', 3]);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('falls back to the edited contact when the save returns nothing', () => {
@@ -261,7 +276,7 @@ describe('ContactFormComponent', () => {
 
       component.onSubmit();
 
-      expect(navigate).toHaveBeenCalledWith(['/contacts', 3]);
+      expect(navigate).toHaveBeenCalledWith(['/contacts', 3], { replaceUrl: true });
     });
 
     it('reports a failed update', () => {
@@ -290,7 +305,7 @@ describe('ContactFormComponent', () => {
 
       component.onCancel();
 
-      expect(navigate).toHaveBeenCalledWith(['/contacts', 3]);
+      expect(navigate).toHaveBeenCalledWith(['/contacts', 3], { replaceUrl: true });
     });
 
     it('returns to the list when the contact is missing', () => {

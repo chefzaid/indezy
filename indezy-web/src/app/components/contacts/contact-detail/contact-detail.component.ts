@@ -19,6 +19,7 @@ import { ContactNetworkComponent } from '../contact-network/contact-network.comp
 import { ContactInviteComponent } from '../../network/invite/contact-invite.component';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 @Component({
     selector: 'app-contact-detail',
@@ -42,6 +43,7 @@ import { TranslatedTitleStrategy } from '../../../shared/services/translated-tit
 export class ContactDetailComponent implements OnInit, OnDestroy {
   /** Names the browser tab after the record shown. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
+  private readonly backNavigation = inject(BackNavigationService);
   contact?: ContactDto;
   isLoading = false;
   contactId?: number;
@@ -175,7 +177,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
   }
 
   onBack(): void {
-    void this.router.navigate(['/contacts']);
+    this.backNavigation.back(['/contacts']);
   }
 
   getFullName(): string {

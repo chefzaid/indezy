@@ -65,7 +65,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   selectedTabIndex = 0;
 
   readonly statusColors = PROJECT_STATUS_COLORS;
-  contactDisplayedColumns: string[] = ['name', 'email', 'phone', 'actions'];
+  contactDisplayedColumns: string[] = ['name', 'jobTitle', 'email', 'phone', 'actions'];
   projectDisplayedColumns: string[] = ['role', 'status', 'dailyRate', 'startDate'];
 
   private readonly destroy$ = new Subject<void>();

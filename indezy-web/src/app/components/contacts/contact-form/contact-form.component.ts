@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, inject } from '@angular/core';
 
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -23,6 +23,7 @@ import { trimmedEmail } from '../../../shared/utils/trimmed-email';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 @Component({
     selector: 'app-contact-form',
@@ -45,6 +46,7 @@ import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 })
 export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   readonly freeTextMax = FREE_TEXT_MAX;
+  private readonly backNavigation = inject(BackNavigationService);
   /** Set once saved: the page is then left without asking. */
   private saved = false;
 
@@ -119,6 +121,7 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     return this.fb.group({
       firstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       lastName: ['', [Validators.required, Validators.maxLength(255)]],
+      jobTitle: ['', Validators.maxLength(255)],
       email: ['', [trimmedEmail]],
       phone: ['', Validators.maxLength(255)],
       clientId: [null, [Validators.required]],
@@ -173,6 +176,7 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
             this.contactForm.patchValue({
               firstName: contact.firstName,
               lastName: contact.lastName,
+              jobTitle: contact.jobTitle ?? '',
               email: contact.email,
               phone: contact.phone,
               clientId: contact.clientId,
@@ -211,6 +215,7 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         firstName: formValue.firstName.trim(),
         lastName: formValue.lastName?.trim() ?? '',
         // Null, not undefined: a field emptied is sent, and cleared.
+        jobTitle: formValue.jobTitle?.trim() || null,
         email: formValue.email?.trim() || null,
         phone: formValue.phone?.trim() || null,
         notes: formValue.notes?.trim() || null,
@@ -252,12 +257,16 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     this.navigateAway(this.isEditMode ? this.contactId : undefined);
   }
 
-  /** Returns to the client page when opened from it, otherwise to the contact (or the list). */
+  /** Returns to the client page when opened from it, otherwise to the contact (or the list) without leaving the form in Back history. */
   private navigateAway(contactId?: number): void {
     if (this.parentClientId) {
-      void this.router.navigate(['/clients', this.parentClientId], { queryParams: { tab: 'contacts' } });
+      void this.router.navigate(['/clients', this.parentClientId], { queryParams: { tab: 'contacts' }, replaceUrl: true });
     } else if (contactId) {
-      void this.router.navigate(['/contacts', contactId]);
+      if (this.backNavigation.previousUrl === `/contacts/${contactId}`) {
+        this.backNavigation.back(['/contacts', contactId]);
+      } else {
+        void this.router.navigate(['/contacts', contactId], { replaceUrl: true });
+      }
     } else {
       void this.router.navigate(['/contacts']);
     }

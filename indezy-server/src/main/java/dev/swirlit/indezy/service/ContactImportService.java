@@ -41,11 +41,18 @@ public class ContactImportService {
     /** The headers naming the whole name. */
     private static final Set<String> FULL_NAME = Set.of("name", "fullname", "displayname", "nomcomplet", "nometprenom", "prenometnom");
 
+    /** The headers naming a contact's job title. */
+    private static final Set<String> JOB_TITLE = Set.of(
+        "title", "jobtitle", "position", "poste", "fonction", "intitule", "intituledeposte", "organizationtitle");
+
     private final ClientRepository clientRepository;
     private final ContactRepository contactRepository;
 
     /** A single contact parsed from an import payload, before persistence. */
-    public record ParsedContact(String firstName, String lastName, String email, String phone) {
+    public record ParsedContact(String firstName, String lastName, String email, String phone, String jobTitle) {
+        public ParsedContact(String firstName, String lastName, String email, String phone) {
+            this(firstName, lastName, email, phone, null);
+        }
     }
 
     @Transactional
@@ -75,6 +82,7 @@ public class ContactImportService {
             Contact contact = new Contact();
             contact.setFirstName(cut(parsedContact.firstName()));
             contact.setLastName(cut(emptyToNull(parsedContact.lastName())));
+            contact.setJobTitle(cut(emptyToNull(parsedContact.jobTitle())));
             contact.setEmail(email);
             contact.setPhone(cut(emptyToNull(parsedContact.phone())));
             contact.setClient(client);
@@ -117,6 +125,7 @@ public class ContactImportService {
         int emailCol = column(headers, h -> (h.contains("email") || h.contains("courriel") || h.equals("mail")) && !label(h));
         int phoneCol = column(headers, h -> (h.contains("phone") || h.contains("mobile") || h.contains("portable") || h.startsWith("tel")) &&
             !label(h));
+        int jobTitleCol = column(headers, h -> JOB_TITLE.contains(h));
 
         for (int i = headerIndex + 1; i < lines.length; i++) {
             if (lines[i].isBlank()) {
@@ -132,7 +141,7 @@ public class ContactImportService {
             }
             if (!firstName.isBlank()) {
                 contacts.add(new ParsedContact(firstName, blankToNull(lastName),
-                    at(fields, emailCol), at(fields, phoneCol)));
+                    at(fields, emailCol), at(fields, phoneCol), blankToNull(at(fields, jobTitleCol))));
             }
         }
         return contacts;
@@ -173,6 +182,7 @@ public class ContactImportService {
         String lastName = "";
         String email = "";
         String phone = "";
+        String jobTitle = "";
         for (String rawLine : unfolded(content)) {
             // A group's prefix aside: Apple writes "item1.EMAIL;type=INTERNET:…".
             String line = rawLine.trim().replaceFirst("^[A-Za-z0-9-]+\\.(?=[A-Za-z])", "");
@@ -182,10 +192,11 @@ public class ContactImportService {
                 lastName = "";
                 email = "";
                 phone = "";
+                jobTitle = "";
             } else if (upper.equals("END:VCARD")) {
                 if (!firstName.isBlank()) {
                     contacts.add(new ParsedContact(firstName, blankToNull(lastName),
-                        blankToNull(email), blankToNull(phone)));
+                        blankToNull(email), blankToNull(phone), blankToNull(jobTitle)));
                 }
             } else if (upper.startsWith("N:") || upper.startsWith("N;")) {
                 String[] name = parseStructuredName(rawAfterColon(line), firstName);
@@ -199,6 +210,8 @@ public class ContactImportService {
                 email = valueAfterColon(line);
             } else if (upper.startsWith("TEL") && phone.isBlank()) {
                 phone = valueAfterColon(line);
+            } else if ((upper.startsWith("TITLE:") || upper.startsWith("TITLE;")) && jobTitle.isBlank()) {
+                jobTitle = valueAfterColon(line);
             }
         }
         return contacts;

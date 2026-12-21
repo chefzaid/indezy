@@ -28,6 +28,9 @@ public class ContactDto {
     @Size(max = 255)
     private String lastName;
 
+    @Size(max = 255)
+    private String jobTitle;
+
     @Email(message = "Email should be valid")
     @Size(max = 255)
     private String email;

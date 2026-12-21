@@ -1000,6 +1000,7 @@
     "firstName": "First name",
     "phone": "Phone",
     "position": "Position",
+    "jobTitle": "Job title",
     "personalInfo": "Personal information",
     "professionalInfo": "Professional information",
     "notesPlaceholder": "Notes about the contact...",

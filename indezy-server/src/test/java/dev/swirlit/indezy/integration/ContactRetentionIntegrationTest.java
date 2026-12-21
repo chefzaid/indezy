@@ -24,8 +24,9 @@ class ContactRetentionIntegrationTest extends TwoAccountsIntegrationTest {
     private ContactRetentionService retention;
 
     private long contact(Account account, String firstName, long clientId) {
-        return idOf(call(account, HttpMethod.POST, "/contacts", Map.of("firstName", firstName, "lastName", "Doe", "email", firstName + "@esn.example",
-            "phone", "0601020304", "notes", "Some note", "clientId", clientId, "freelanceId", account.freelanceId()), Map.class));
+        return idOf(call(account, HttpMethod.POST, "/contacts", Map.of("firstName", firstName, "lastName", "Doe", "jobTitle", "Recruiter",
+            "email", firstName + "@esn.example", "phone", "0601020304", "notes", "Some note", "clientId", clientId,
+            "freelanceId", account.freelanceId()), Map.class));
     }
 
     private void exchange(long contactId, LocalDate on, String summary) {
@@ -67,8 +68,8 @@ class ContactRetentionIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(retention.anonymizeDormant(LocalDateTime.now())).isEqualTo(2);
 
         Map<String, Object> erased = call(alice, HttpMethod.GET, "/contacts/" + jean, null, Map.class).getBody();
-        assertThat(erased).containsEntry("firstName", "Anonymized").containsEntry("lastName", null).containsEntry("email", null)
-            .containsEntry("phone", null).containsEntry("notes", null).containsKey("anonymizedAt");
+        assertThat(erased).containsEntry("firstName", "Anonymized").containsEntry("lastName", null).containsEntry("jobTitle", null)
+            .containsEntry("email", null).containsEntry("phone", null).containsEntry("notes", null).containsKey("anonymizedAt");
         assertThat(erased.get("anonymizedAt")).isNotNull();
         assertThat(call(alice, HttpMethod.GET, "/contacts/" + marie, null, Map.class).getBody()).containsEntry("firstName", "Anonymized");
         List<Map<String, Object>> exchanges = (List<Map<String, Object>>) call(alice, HttpMethod.GET, "/contacts/" + jean + "/interactions", null,

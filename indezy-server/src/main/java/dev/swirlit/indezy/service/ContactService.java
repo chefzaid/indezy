@@ -116,6 +116,7 @@ public class ContactService {
         contactMapper.updateEntity(contactDto, existingContact);
         // The form sends every field: one emptied clears it, which the mapping, ignoring what is missing, would not.
         existingContact.setLastName(contactDto.getLastName());
+        existingContact.setJobTitle(contactDto.getJobTitle());
         existingContact.setEmail(contactDto.getEmail());
         existingContact.setPhone(contactDto.getPhone());
         existingContact.setNotes(contactDto.getNotes());

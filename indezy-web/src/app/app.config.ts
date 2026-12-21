@@ -13,6 +13,7 @@ import { AuthService } from './services/auth/auth.service';
 import { provideAppLocale } from './shared/locale/app-locale';
 import { ThemeService } from './shared/theme/theme.service';
 import { TranslatedTitleStrategy } from './shared/services/translated-title.strategy';
+import { BackNavigationService } from './shared/services/back-navigation.service';
 import { environment } from '../environments/environment';
 
 export const appConfig: ApplicationConfig = {
@@ -36,6 +37,7 @@ export const appConfig: ApplicationConfig = {
     provideAppLocale(),
     provideAppInitializer(() => inject(ThemeService).restore()),
     provideAppInitializer(() => inject(AuthService).initializeSso()),
+    provideAppInitializer(() => inject(BackNavigationService).start()),
     provideTranslateService({
       fallbackLang: 'fr',
       loader: provideTranslateHttpLoader({ prefix: './assets/i18n/', suffix: '.json' })

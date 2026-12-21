@@ -106,6 +106,7 @@ section h2 {
 .bio {
   margin: 0;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .skill-detail {
@@ -144,6 +145,7 @@ section h2 {
   p {
     margin: 4px 0 0;
     white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -174,6 +176,7 @@ section h2 {
     padding-left: 12px;
     border-left: 3px solid var(--app-border);
     white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 
   figcaption {

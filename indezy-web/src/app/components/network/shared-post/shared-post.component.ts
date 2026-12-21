@@ -30,7 +30,7 @@ import { MemberAvatarComponent } from '../avatar/member-avatar.component';
       border-radius: 12px; background: var(--app-surface); color: var(--app-text); text-decoration: none; }
     a.shared:hover { border-color: var(--app-link); }
     .who { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; }
-    .text { color: var(--app-text-muted); font-size: 0.8125rem; line-height: 1.4; white-space: pre-line; }
+    .text { color: var(--app-text-muted); font-size: 0.8125rem; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
     .gone { flex-direction: row; align-items: center; color: var(--app-text-muted); font-size: 0.8125rem; }
     .gone mat-icon { width: 18px; height: 18px; font-size: 18px; }
   `],

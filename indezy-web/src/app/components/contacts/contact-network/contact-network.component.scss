@@ -10,9 +10,13 @@
 
 .network-lines {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 12px;
   margin: 8px 0 16px;
+
+  > div {
+    min-width: 0;
+  }
 
   dt {
     font-size: 12px;
@@ -22,6 +26,8 @@
   dd {
     margin: 2px 0 0;
     font-weight: 500;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .team {
@@ -58,12 +64,14 @@
 
 .relation-name {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .relation-company {
   margin-left: 8px;
   font-size: 13px;
   color: var(--app-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .relation-note {

@@ -23,9 +23,9 @@ class ContactPrivacyIntegrationTest extends TwoAccountsIntegrationTest {
     @Test
     @SuppressWarnings("unchecked")
     void handsOutThenErasesWhatAliceHoldsAboutAContact() {
-        long jean = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Jean", "lastName", "Dupont", "email",
-            "jean@esn.example", "phone", "0601020304", "notes", "Met at Devoxx", "clientId", aliceClientId, "legalBasis", "CONSENT", "freelanceId", alice.freelanceId()),
-            Map.class));
+        long jean = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Jean", "lastName", "Dupont", "jobTitle", "Delivery Manager",
+            "email", "jean@esn.example", "phone", "0601020304", "notes", "Met at Devoxx", "clientId", aliceClientId, "legalBasis", "CONSENT",
+            "freelanceId", alice.freelanceId()), Map.class));
         long other = idOf(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Capgemini", "city", "Paris", "isFinal", false,
             "freelanceId", alice.freelanceId()),
             Map.class));
@@ -51,7 +51,8 @@ class ContactPrivacyIntegrationTest extends TwoAccountsIntegrationTest {
         ResponseEntity<Map> data = call(alice, HttpMethod.GET, "/contacts/" + jean + "/personal-data", null, Map.class);
         assertThat(data.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).isEqualTo("attachment; filename=\"contact-" + jean + ".json\"");
         assertThat(data.getHeaders().getCacheControl()).isEqualTo("no-store");
-        assertThat(data.getBody()).containsEntry("firstName", "Jean").containsEntry("email", "jean@esn.example")
+        assertThat(data.getBody()).containsEntry("firstName", "Jean").containsEntry("jobTitle", "Delivery Manager")
+            .containsEntry("email", "jean@esn.example")
             .containsEntry("phone", "0611223344").containsEntry("notes", "Met at Devoxx").containsEntry("legalBasis", "CONSENT")
             .containsKeys("keptBy", "keptSince", "exportedOn");
         assertThat((List<Map<String, Object>>) data.getBody().get("exchanges")).singleElement()

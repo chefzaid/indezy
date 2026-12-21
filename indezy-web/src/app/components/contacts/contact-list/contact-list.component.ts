@@ -61,7 +61,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   searchQuery = '';
   selectedClient: number | '' = '';
 
-  displayedColumns: string[] = ['select', 'name', 'email', 'phone', 'client', 'lastContact', 'actions'];
+  displayedColumns: string[] = ['select', 'name', 'jobTitle', 'email', 'phone', 'client', 'lastContact', 'actions'];
   /** The contacts picked to delete at once. */
   readonly selection = new IdSelection();
   deletingSelection = false;
@@ -146,7 +146,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
       if (!query) {
         return true;
       }
-      return [contact.firstName, contact.lastName, contact.email, contact.phone, contact.clientName]
+      return [contact.firstName, contact.lastName, contact.jobTitle, contact.email, contact.phone, contact.clientName]
         .some(value => value?.toLowerCase().includes(query));
     });
   }

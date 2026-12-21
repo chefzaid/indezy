@@ -14,6 +14,9 @@
   <li class="org-node">
     <div class="org-person">
       <a [routerLink]="['/contacts', node.contact.id]" class="org-name">{{ nameOf(node.contact) }}</a>
+      @if (node.contact.jobTitle) {
+        <span class="org-external">{{ node.contact.jobTitle }}</span>
+      }
       @if (node.externalManager) {
         <span class="org-external">{{ 'clients.orgChart.reportsTo' | translate:{ name: node.externalManager } }}</span>
       }

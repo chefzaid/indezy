@@ -49,6 +49,13 @@
               <h3>{{ 'contacts.professionalInfo' | translate }}</h3>
               <div class="form-row">
                 <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>{{ 'contacts.jobTitle' | translate }}</mat-label>
+                  <input aria-label="{{ 'contacts.jobTitle' | translate }}" matInput formControlName="jobTitle" maxlength="255" autocomplete="off">
+                  <mat-error>{{ getFieldError('jobTitle') }}</mat-error>
+                </mat-form-field>
+              </div>
+              <div class="form-row">
+                <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'common.client' | translate }}</mat-label>
                   <mat-select formControlName="clientId">
                     @for (client of clients; track client.id) {

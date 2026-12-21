@@ -166,6 +166,7 @@ export const PREPARED_SHOWN = 5;
       .body {
         margin: 4px 0 0;
         white-space: pre-line;
+        overflow-wrap: anywhere;
         color: inherit;
       }
 

@@ -16,6 +16,7 @@ export interface ContactDto {
   firstName: string;
   /** Null clears a field emptied in the form. */
   lastName?: string | null;
+  jobTitle?: string | null;
   email?: string | null;
   phone?: string | null;
   clientId: number;

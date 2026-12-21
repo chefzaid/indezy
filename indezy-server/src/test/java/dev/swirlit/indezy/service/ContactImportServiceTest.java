@@ -241,6 +241,24 @@ class ContactImportServiceTest {
     }
 
     @Test
+    void readsJobTitleFromCsvAndVcardAndPersistsIt() {
+        String csv = "First Name,Last Name,Job Title,Email\nMarie,Dubois,Engineering Manager,marie@x.com\n";
+        List<ContactImportService.ParsedContact> csvParsed = contactImportService.parse(csv);
+        assertThat(csvParsed).singleElement().extracting(ContactImportService.ParsedContact::jobTitle).isEqualTo("Engineering Manager");
+
+        String vcard = "BEGIN:VCARD\nFN:Jean Dupont\nTITLE:Tech Lead\nEMAIL:jean@x.com\nEND:VCARD\n";
+        List<ContactImportService.ParsedContact> vcardParsed = contactImportService.parse(vcard);
+        assertThat(vcardParsed).singleElement().extracting(ContactImportService.ParsedContact::jobTitle).isEqualTo("Tech Lead");
+
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        when(contactRepository.findLowerEmailsIn(eq(1L), any())).thenReturn(List.of());
+        contactImportService.importForClient(5L, csv);
+        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
+        verify(contactRepository).save(saved.capture());
+        assertThat(saved.getValue().getJobTitle()).isEqualTo("Engineering Manager");
+    }
+
+    @Test
     void readsNothingFromAnEmptyFileOrOneWithoutAHeader() {
         assertThat(contactImportService.parse(null)).isEmpty();
         assertThat(contactImportService.parse("  \n ")).isEmpty();

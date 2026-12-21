@@ -16,8 +16,8 @@ describe('ContactListComponent', () => {
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let navigate: jasmine.Spy;
 
-  const zoe: ContactDto = { id: 1, firstName: 'Zoé', lastName: 'Leroy', clientId: 2, clientName: 'Zenika', email: 'zoe@zenika.fr',
-    phone: '0601' };
+  const zoe: ContactDto = { id: 1, firstName: 'Zoé', lastName: 'Leroy', jobTitle: 'Engineering Manager', clientId: 2, clientName: 'Zenika',
+    email: 'zoe@zenika.fr', phone: '0601' };
   const alice: ContactDto = { id: 2, firstName: 'Alice', lastName: 'Martin', clientId: 1, clientName: 'Acme' };
   const bob: ContactDto = { id: 3, firstName: 'Bob', clientId: 1, clientName: 'Acme' };
 
@@ -84,7 +84,9 @@ describe('ContactListComponent', () => {
     expect(component.isLoading).toBeFalse();
     const page = text(fixture);
     expect(page).toContain('Zoé Leroy');
+    expect(page).toContain('Engineering Manager');
     expect(page).toContain('Zenika');
+    expect(component.displayedColumns).toContain('jobTitle');
     expect(fixture.nativeElement.querySelector('a.email-link').getAttribute('href')).toBe('mailto:zoe@zenika.fr');
     expect(fixture.nativeElement.querySelector('a.phone-link').getAttribute('href')).toBe('tel:0601');
     // The count a screen reader hears as the filters narrow the list.
@@ -125,6 +127,10 @@ describe('ContactListComponent', () => {
     tick(200);
     expect(names(component)).toEqual(['Zoé Leroy']);
     expect(component.hasActiveFilters()).toBeTrue();
+
+    component.onSearchChange('engineering');
+    tick(200);
+    expect(names(component)).toEqual(['Zoé Leroy']);
 
     component.onSearchChange('nobody');
     tick(200);

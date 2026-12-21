@@ -112,6 +112,10 @@
           font-weight: 500;
           color: var(--app-text-muted);
         }
+
+        .job-title {
+          color: var(--app-text-muted);
+        }
         
         .action-buttons {
           display: flex;
@@ -200,6 +204,7 @@
   .contact-list-container {
 
     .table-card .table-container .contacts-table {
+      .mat-column-jobTitle,
       .mat-column-email,
       .mat-column-actions {
         display: none;

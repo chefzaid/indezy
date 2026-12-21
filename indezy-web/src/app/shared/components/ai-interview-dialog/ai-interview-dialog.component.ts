@@ -73,7 +73,7 @@ export interface AiInterviewDialogData {
     ul { margin: 0 0 8px; padding-left: 20px; }
     li { margin-bottom: 6px; }
     .hint { display: block; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
-    .pitch { white-space: pre-line; margin: 0 0 8px; }
+    .pitch { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 8px; }
     .disclaimer { margin: 12px 0 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
     .error { color: var(--mat-sys-error); }
   `],

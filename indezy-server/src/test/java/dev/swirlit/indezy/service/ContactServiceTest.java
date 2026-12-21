@@ -186,6 +186,8 @@ class ContactServiceTest {
 
     @Test
     void update_WithValidData_ShouldUpdateContact() {
+        testContact.setJobTitle("Lead Developer");
+        testContactDto.setJobTitle("Engineering Manager");
         when(contactRepository.findById(1L)).thenReturn(Optional.of(testContact));
         when(contactRepository.saveAndFlush(testContact)).thenReturn(testContact);
         when(contactMapper.toDto(testContact)).thenReturn(testContactDto);
@@ -193,8 +195,22 @@ class ContactServiceTest {
         ContactDto result = contactService.update(1L, testContactDto);
 
         assertThat(result).isNotNull();
+        assertThat(testContact.getJobTitle()).isEqualTo("Engineering Manager");
         verify(contactMapper).updateEntity(testContactDto, testContact);
         verify(contactRepository).saveAndFlush(testContact);
+    }
+
+    @Test
+    void update_WithClearedJobTitle_ShouldClearJobTitle() {
+        testContact.setJobTitle("CTO");
+        testContactDto.setJobTitle(null);
+        when(contactRepository.findById(1L)).thenReturn(Optional.of(testContact));
+        when(contactRepository.saveAndFlush(testContact)).thenReturn(testContact);
+        when(contactMapper.toDto(testContact)).thenReturn(testContactDto);
+
+        contactService.update(1L, testContactDto);
+
+        assertThat(testContact.getJobTitle()).isNull();
     }
 
     @Test

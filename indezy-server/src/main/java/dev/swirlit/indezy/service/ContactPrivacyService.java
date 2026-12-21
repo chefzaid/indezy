@@ -51,8 +51,9 @@ public class ContactPrivacyService {
             })
             .toList();
         accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
-        return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)), contact.getFirstName(), contact.getLastName(),
-            contact.getEmail(), contact.getPhone(), contact.getClient() == null ? null : contact.getClient().getCompanyName(),
+        return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
+            contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
+            contact.getClient() == null ? null : contact.getClient().getCompanyName(),
             contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(), contact.getUpdatedAt(), exchanges, links);
     }
 

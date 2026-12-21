@@ -147,11 +147,22 @@ body {
    card styles load with the first card, after these, hence the extra level. */
 html .mat-mdc-card {
   border: 1px solid var(--app-border);
+  min-width: 0;
+}
+
+.mat-mdc-card-content {
+  min-width: 0;
+}
+
+.mat-mdc-card-actions {
+  flex-wrap: wrap;
 }
 
 /* A card's title with its icon, the same size and colour on every page. */
 .mat-mdc-card-title {
   color: var(--app-text);
+  min-width: 0;
+  overflow-wrap: anywhere;
 
   > .mat-icon:first-child {
     width: 20px;
@@ -187,6 +198,7 @@ h1.page-title {
   font-weight: 600;
   line-height: 1.25;
   color: var(--app-text);
+  overflow-wrap: anywhere;
 
   > .mat-icon {
     flex: none;
@@ -202,6 +214,7 @@ p.page-subtitle {
   font-size: 0.9375rem;
   line-height: 1.5;
   color: var(--app-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .page-actions {

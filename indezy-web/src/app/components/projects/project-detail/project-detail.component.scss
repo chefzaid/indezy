@@ -47,7 +47,7 @@
     
     .details-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
       gap: 24px;
 
       app-project-journal {
@@ -55,10 +55,12 @@
       }
       
       @media (max-width: 768px) {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
       
       .info-card {
+        min-width: 0;
+
         mat-card-header {
           mat-card-title {
             display: flex;
@@ -66,6 +68,7 @@
             gap: 8px;
             
             mat-icon {
+              flex-shrink: 0;
               font-size: 1.2rem;
               width: 1.2rem;
               height: 1.2rem;
@@ -87,11 +90,12 @@
               display: flex;
               align-items: center;
               gap: 8px;
+              flex: 0 0 auto;
               font-weight: 500;
               color: var(--app-text-muted);
-              min-width: 120px;
               
               mat-icon {
+                flex-shrink: 0;
                 font-size: 1rem;
                 width: 1rem;
                 height: 1rem;
@@ -100,8 +104,9 @@
             }
             
             .info-value {
-              flex: 1;
+              flex: 1 1 0;
               min-width: 0;
+              max-width: 100%;
               text-align: right;
               overflow-wrap: anywhere;
             }
@@ -112,6 +117,7 @@
               gap: 4px;
               
               .info-value {
+                width: 100%;
                 text-align: left;
                 
               }
@@ -160,6 +166,7 @@
             border-radius: 4px;
             line-height: 1.6;
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
           }
         }
       }
@@ -275,6 +282,7 @@
       .step-title {
         font-weight: 600;
         color: var(--app-text);
+        overflow-wrap: anywhere;
       }
 
       .step-actions {
@@ -308,6 +316,7 @@
       font-size: 0.85rem;
       color: var(--app-text-muted);
       white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
   }
 

@@ -1,0 +1,80 @@
+import { Injectable, inject } from '@angular/core';
+import { Location } from '@angular/common';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+
+interface HistoryEntry {
+  id: number;
+  url: string;
+}
+
+/**
+ * Tracks the in-app navigation stack so detail pages' Back buttons return to where the user came from
+ * (for example, a company's Contacts tab) instead of a fixed list, falling back when opened directly.
+ */
+@Injectable({ providedIn: 'root' })
+export class BackNavigationService {
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+
+  private readonly stack: HistoryEntry[] = [];
+  private cursor = -1;
+  private pendingTrigger: NavigationStart['navigationTrigger'] | null = null;
+  private pendingRestoredId: number | null = null;
+  private pendingReplace = false;
+  private started = false;
+
+  /** Begins tracking router navigations; safe to call more than once. */
+  start(): void {
+    if (this.started) {
+      return;
+    }
+    this.started = true;
+    this.router.events.subscribe(event => {
+      if (event instanceof NavigationStart) {
+        this.pendingTrigger = event.navigationTrigger ?? 'imperative';
+        this.pendingRestoredId = event.restoredState?.navigationId ?? null;
+        this.pendingReplace = !!this.router.currentNavigation()?.extras.replaceUrl;
+      } else if (event instanceof NavigationEnd) {
+        this.record(event.id, event.urlAfterRedirects);
+      }
+    });
+  }
+
+  private record(id: number, url: string): void {
+    if (this.pendingTrigger === 'popstate' && this.pendingRestoredId !== null) {
+      const index = this.stack.findIndex(entry => entry.id === this.pendingRestoredId);
+      if (index >= 0) {
+        this.cursor = index;
+        // Keep the browser history entry's navigationId so repeated popstate visits match it again.
+        this.stack[index] = { id: this.pendingRestoredId, url };
+        return;
+      }
+    }
+    if (this.pendingReplace && this.cursor >= 0) {
+      this.stack[this.cursor] = { id, url };
+      return;
+    }
+    this.stack.splice(this.cursor + 1);
+    this.stack.push({ id, url });
+    this.cursor = this.stack.length - 1;
+  }
+
+  /** Whether there is an earlier page in this session's stack to return to. */
+  get canGoBack(): boolean {
+    return this.cursor > 0;
+  }
+
+  /** The URL directly behind the current page in the session stack, or null when at the start. */
+  get previousUrl(): string | null {
+    return this.cursor > 0 ? this.stack[this.cursor - 1].url : null;
+  }
+
+  /** Returns to the previous in-app page, or navigates to {@code fallback} when opened directly. */
+  back(fallback: unknown[]): void {
+    if (this.canGoBack) {
+      this.location.back();
+    } else {
+      void this.router.navigate(fallback);
+    }
+  }
+}
