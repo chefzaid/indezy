@@ -434,6 +434,7 @@
     "subtitle": "Les missions que vous suivez, du premier contact à l'acceptation",
     "newProject": "Nouvelle mission",
     "exportSummary": "Exporter le récapitulatif",
+    "exportAllYears": "Toutes les années",
     "exportError": "Erreur lors de l'export du récapitulatif",
     "notes": {
       "title": "Journal",
@@ -2583,6 +2584,7 @@
     "sort": {
       "NEWEST": "Plus récentes",
       "RATE": "TJM le plus haut",
+      "BUDGET": "Budget le plus haut",
       "DISTANCE": "Plus proches",
       "MATCH": "Meilleure correspondance"
     },
@@ -3639,8 +3641,15 @@
       "DRAFT": "Brouillons",
       "ISSUED": "En attente de paiement",
       "OVERDUE": "En retard",
-      "PAID": "Payées"
+      "PAID": "Payées",
+      "CREDITED": "Annulées par avoir"
     },
+    "yearFilter": "Année",
+    "duplicate": "Dupliquer en brouillon",
+    "sendByEmail": "Envoyer par e-mail",
+    "sendEmailTitle": "Envoyer la facture {{number}}",
+    "sendEmailSubject": "Facture {{number}}{{role}}",
+    "sendEmailBody": "{{greeting}},\n\nVeuillez trouver ci-joint la facture {{number}} d'un montant de {{amount}} (échéance : {{dueDate}}).\n\nCordialement,\n{{signature}}",
     "none": "Aucune facture pour l'instant. Créez-en une, ou facturez un CRA avec « Depuis un CRA ».",
     "noneForFilter": "Aucune facture ici.",
     "resultsCount": "{{count}} factures",
@@ -4354,6 +4363,7 @@
       "ALL": "Tous",
       "DRAFT": "Brouillons",
       "SENT": "Envoyés",
+      "EXPIRED": "Expirés",
       "ACCEPTED": "Acceptés",
       "REFUSED": "Refusés"
     },

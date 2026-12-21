@@ -75,11 +75,11 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 
 ### Enhancements — Medium
 
-- [ ] **Keep recently ended missions visible on `/activity-reports` during the following month's billing window**.
-- [ ] **Auto-assign active job-hunting `seasonId` on 1-click Offer Feed & Social Network imports**.
-- [ ] **Invoices & Quotes UX**: search, year/client filters, `CREDITED`/`EXPIRED` tabs, pagination, "Send invoice by email", and "Duplicate as draft".
-- [ ] **Expenses purchase journal (`AC`) in FEC / accountant export + selectable export year on Projects CSV**.
-- [ ] **Offer Feed consistency**: skill alias normalization in `JobOfferSpecifications`, site facets/counts scoped to active Régie/Forfait mode, "Budget" sort label in Forfait mode.
+- [x] **Keep recently ended missions visible on `/activity-reports` during the following month's billing window**.
+- [x] **Auto-assign active job-hunting `seasonId` on 1-click Offer Feed & Social Network imports**.
+- [x] **Invoices & Quotes UX**: search, year/client filters, `CREDITED`/`EXPIRED` tabs, pagination, "Send invoice by email", and "Duplicate as draft".
+- [x] **Expenses purchase journal (`AC`) in FEC / accountant export + selectable export year on Projects CSV**.
+- [x] **Offer Feed consistency**: skill alias normalization in `JobOfferSpecifications`, site facets/counts scoped to active Régie/Forfait mode, "Budget" sort label in Forfait mode.
 - [ ] **Browser Extension upgrade**: action popup (Add to pipeline, Fill form, CV profile switcher), "Test connection" in options, pass captured page text for login-walled postings.
 - [ ] **CRM list & Global Search consistency**: add Invoices, Quotes, Expenses, Sources to Global Search; add pagination, sorting, Clear Filters CTA to `ContactList` & `SourceList` (plus bulk select/delete & opportunity counts on `SourceList`); add status/reason filters & bulk restore/delete to `Archive`; search `middlemanName`/`sourceName`/`workAddress`/`notes` in `ProjectList`.
 - [ ] **Frontend performance & bundle optimization**: debounce `ProjectListComponent` search, tree-shake Chart.js (`registerAppCharts()`), hoist `Intl.NumberFormat` & precompute Kanban card data, avoid redundant Dashboard `allProjects` reloads, run global polling outside `NgZone`, migrate hot-path & `markForCheck()`-ready components to `OnPush`.

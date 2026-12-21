@@ -8,6 +8,7 @@ import dev.swirlit.indezy.model.OfferSiteExclusion;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.WorkMode;
+import dev.swirlit.indezy.util.SkillNames;
 import dev.swirlit.indezy.util.TextFolding;
 import jakarta.persistence.criteria.CommonAbstractCriteria;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -319,8 +320,16 @@ public final class JobOfferSpecifications {
         Subquery<Long> match = query.subquery(Long.class);
         Root<JobOffer> offer = match.from(JobOffer.class);
         Join<JobOffer, String> skills = offer.join("skills");
-        match.select(offer.get("id")).where(cb.equal(offer, root),
-            cb.equal(cb.lower(skills), skill.strip().toLowerCase(java.util.Locale.ROOT)));
+        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        names.add(skill.strip().toLowerCase(java.util.Locale.ROOT));
+        String canonical = SkillNames.canonical(skill);
+        if (!canonical.isBlank()) {
+            names.add(canonical.toLowerCase(java.util.Locale.ROOT));
+        }
+        for (String variant : SkillNames.variants(skill)) {
+            names.add(variant.toLowerCase(java.util.Locale.ROOT));
+        }
+        match.select(offer.get("id")).where(cb.equal(offer, root), cb.lower(skills).in(names));
         return cb.exists(match);
     }
 

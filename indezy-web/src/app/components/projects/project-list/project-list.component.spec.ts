@@ -303,14 +303,20 @@ describe('ProjectListComponent', () => {
       const exportButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.page-actions button'))
         .find(button => button.textContent!.includes('projects.exportSummary'))!;
       exportButton.click();
+      fixture.detectChanges();
+      const yearItem = Array.from(document.querySelectorAll<HTMLButtonElement>('[mat-menu-item]'))
+        .find(item => item.textContent!.trim() === String(year))!;
+      yearItem.click();
 
       // In the interface's language: French unless it is English.
       expect(projectService.downloadYearlySummary).toHaveBeenCalledWith(7, year, 'FR');
       expect(createUrl).toHaveBeenCalledWith(blob);
       expect(downloaded).toBe(`indezy-summary-${year}.csv`);
       spyOn(TestBed.inject(TranslateService), 'getCurrentLang').and.returnValue('en');
-      exportButton.click();
+      fixture.componentInstance.exportSummary(year);
       expect(projectService.downloadYearlySummary).toHaveBeenCalledWith(7, year, 'EN');
+      fixture.componentInstance.exportSummary(null);
+      expect(projectService.downloadYearlySummary).toHaveBeenCalledWith(7, null, 'EN');
     });
 
     it('reports a summary that could not be exported', () => {

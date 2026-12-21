@@ -18,6 +18,7 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.OfferSiteStatus;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.OfferSuspicion;
 import dev.swirlit.indezy.model.enums.TravelMode;
@@ -151,10 +152,15 @@ public class OfferSearchService {
 
     /** Every job board of the feed, with its open offers, collection health and whether the workspace (if any) keeps it. */
     public List<OfferSiteDto> sites(Long freelanceId) {
+        return sites(freelanceId, null);
+    }
+
+    /** Same as {@link #sites(Long)}, scoped to {@code pricingKind} (REGIE or FORFAIT) when supplied. */
+    public List<OfferSiteDto> sites(Long freelanceId, OfferPricingKind pricingKind) {
         Set<OfferSite> excluded = excludedSites(freelanceId);
         Map<OfferSite, OfferSiteStatus> byStatus = statuses.findAll().stream()
             .collect(Collectors.toMap(OfferSiteStatus::getSite, Function.identity()));
-        Map<OfferSite, Long> open = openBySite.get(clock.instant());
+        Map<OfferSite, Long> open = pricingKind == null ? openBySite.get(clock.instant()) : countOpenBySite(pricingKind);
         return Arrays.stream(OfferSite.values())
             .map(site -> {
                 OfferSiteStatus status = byStatus.get(site);
@@ -178,6 +184,14 @@ public class OfferSearchService {
     private Map<OfferSite, Long> countOpenBySite() {
         Map<OfferSite, Long> open = new EnumMap<>(OfferSite.class);
         for (Object[] row : offers.countOpenBySite(clock.instant())) {
+            open.put((OfferSite) row[0], (Long) row[1]);
+        }
+        return open;
+    }
+
+    private Map<OfferSite, Long> countOpenBySite(OfferPricingKind pricingKind) {
+        Map<OfferSite, Long> open = new EnumMap<>(OfferSite.class);
+        for (Object[] row : offers.countOpenBySiteAndPricingKind(clock.instant(), pricingKind)) {
             open.put((OfferSite) row[0], (Long) row[1]);
         }
         return open;

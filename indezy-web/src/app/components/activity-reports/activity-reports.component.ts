@@ -92,16 +92,17 @@ export class ActivityReportsComponent implements OnInit {
 }
 
 /**
- * The missions in progress on `today`: won, not archived, started by the end of its month (or without a start), and
- * not ended before the month began, so the month of its end still lists it. Earliest start first.
+ * The missions in progress (or ended during the previous month, still open for end-of-month CRA & invoicing) on
+ * `today`: won, not archived, started by the end of the current month (or without a start), and not ended before the
+ * previous month began. Earliest start first.
  */
 export function activeMissions(projects: ProjectDto[], today: Date): ProjectDto[] {
-  const monthStart = toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1))!;
+  const previousMonthStart = toIsoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1))!;
   const monthEnd = toIsoDate(new Date(today.getFullYear(), today.getMonth() + 1, 0))!;
   return projects
     .filter(project => project.status === ProjectStatus.WON && !project.archivedAt &&
       (!project.startDate || project.startDate.substring(0, 10) <= monthEnd) &&
-      (!project.endedOn || project.endedOn >= monthStart))
+      (!project.endedOn || project.endedOn >= previousMonthStart))
     .sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''));
 }
 

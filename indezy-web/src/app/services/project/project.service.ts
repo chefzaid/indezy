@@ -105,9 +105,12 @@ export class ProjectService {
     return this.http.put<void>(`${this.API_URL}/kanban/${freelanceId}/reorder`, orderedProjectIds);
   }
 
-  /** Downloads an accountant CSV summary of the freelance's projects for the given year, in French (semicolons) or English. */
-  downloadYearlySummary(freelanceId: number, year: number, language: 'FR' | 'EN' = 'FR'): Observable<Blob> {
-    const params = new HttpParams().set('year', year).set('language', language);
+  /** Downloads an accountant CSV summary of the freelance's projects for the given year (or all years when omitted). */
+  downloadYearlySummary(freelanceId: number, year: number | null, language: 'FR' | 'EN' = 'FR'): Observable<Blob> {
+    let params = new HttpParams().set('language', language);
+    if (year !== null) {
+      params = params.set('year', year);
+    }
     return this.http.get(`${this.API_URL}/export/csv/${freelanceId}`, { params, responseType: 'blob' });
   }
 

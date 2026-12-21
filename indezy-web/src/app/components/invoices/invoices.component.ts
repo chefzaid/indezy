@@ -1,16 +1,22 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, forkJoin } from 'rxjs';
+import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
@@ -35,13 +41,14 @@ import { InvoiceReportDialogComponent } from './report-dialog/invoice-report-dia
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { countKey } from '../../shared/utils/count-key';
 
-export type InvoiceFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'OVERDUE' | 'PAID';
+export type InvoiceFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'OVERDUE' | 'PAID' | 'CREDITED';
 
 /** The workspace's invoices: drafts to write and issue, issued ones to settle, and what is still owed. */
 @Component({
+  providers: [TRANSLATED_PAGINATOR],
   selector: 'app-invoices',
-  imports: [PageHeaderComponent, ClientSharesComponent, RevenueCeilingsComponent, ContributionsComponent, TaxCalendarComponent, DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatMenuModule,
-    MatProgressSpinnerModule, TranslateModule],
+  imports: [PageHeaderComponent, ClientSharesComponent, RevenueCeilingsComponent, ContributionsComponent, TaxCalendarComponent, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule,
+    MatPaginatorModule, MatProgressSpinnerModule, MatSelectModule, TranslateModule],
   templateUrl: './invoices.component.html',
   styleUrls: ['./invoices.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -60,17 +67,61 @@ export class InvoicesComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
 
-  readonly filters: InvoiceFilter[] = ['ALL', 'DRAFT', 'ISSUED', 'OVERDUE', 'PAID'];
+  readonly filters: InvoiceFilter[] = ['ALL', 'DRAFT', 'ISSUED', 'OVERDUE', 'PAID', 'CREDITED'];
   filter: InvoiceFilter = 'ALL';
+  searchQuery = '';
+  selectedYear: number | '' = '';
+  selectedClient = '';
+  pageIndex = 0;
+  pageSize = 20;
+  readonly pageSizeOptions = [10, 20, 50];
   invoices: Invoice[] = [];
   billing: BillingIdentity | null = null;
   /** The months of activity reports not invoiced yet, counted on the button that invoices them. */
   toInvoice: InvoiceableReport[] = [];
   loading = true;
 
+  get clientNames(): string[] {
+    return [...new Set(this.invoices.map(invoice => invoice.clientName).filter((name): name is string => !!name))]
+      .sort((a, b) => a.localeCompare(b));
+  }
+
   get shown(): Invoice[] {
-    return this.invoices.filter(invoice => this.filter === 'ALL' || (this.filter === 'OVERDUE' ? invoice.overdue :
-      this.filter === 'ISSUED' ? invoice.status === 'ISSUED' && invoice.kind !== 'CREDIT_NOTE' && !invoice.overdue : invoice.status === this.filter));
+    const q = this.searchQuery.trim().toLowerCase();
+    return this.invoices.filter(invoice => {
+      const statusOk = this.filter === 'ALL' || (this.filter === 'OVERDUE' ? invoice.overdue :
+        this.filter === 'ISSUED' ? invoice.status === 'ISSUED' && invoice.kind !== 'CREDIT_NOTE' && !invoice.overdue : invoice.status === this.filter);
+      if (!statusOk) {
+        return false;
+      }
+      if (this.selectedYear !== '' && Number((invoice.issueDate ?? invoice.periodStart ?? '').slice(0, 4)) !== this.selectedYear) {
+        return false;
+      }
+      if (this.selectedClient && invoice.clientName !== this.selectedClient) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return [invoice.number, invoice.clientName, invoice.projectRole, invoice.notes]
+        .filter(Boolean).join(' ').toLowerCase().includes(q);
+    });
+  }
+
+  get pagedShown(): Invoice[] {
+    const all = this.shown;
+    const maxPage = Math.max(0, Math.ceil(all.length / this.pageSize) - 1);
+    const index = Math.min(this.pageIndex, maxPage);
+    return all.slice(index * this.pageSize, (index + 1) * this.pageSize);
+  }
+
+  onPageChange(event: PageEvent): void {
+    this.pageIndex = event.pageIndex;
+    this.pageSize = event.pageSize;
+  }
+
+  resetPage(): void {
+    this.pageIndex = 0;
   }
 
   /** The years with an issued invoice or credit note, the latest first: what the accountant's export can hold. */
@@ -176,6 +227,46 @@ export class InvoicesComponent implements OnInit {
           this.invoices = this.invoices.map(kept => kept.id === reminded.id ? reminded : kept);
         }
       });
+  }
+
+  /** Opens a prefilled email dialog to send an issued invoice to one of its client's contacts. */
+  sendByEmail(invoice: Invoice): void {
+    const number = invoice.number ?? '';
+    const amount = `${invoice.total.toFixed(2)} ${this.symbol(invoice)}`;
+    const data: ClientEmailDialogData = {
+      title: this.translate.instant('invoices.sendEmailTitle', { number }),
+      clientId: invoice.clientId,
+      projectId: invoice.projectId ?? null,
+      language: invoice.language === 'EN' ? 'EN' : 'FR',
+      prefer: /compt|factur|billing|finance|admin/i,
+      write: (firstName, signature) => {
+        const greeting = firstName ? this.translate.instant('emails.greetingNamed', { firstName }) : this.translate.instant('emails.greeting');
+        return {
+          subject: this.translate.instant('invoices.sendEmailSubject', { number, role: invoice.projectRole ? ` — ${invoice.projectRole}` : '' }),
+          body: this.translate.instant('invoices.sendEmailBody', { greeting, number, amount, dueDate: invoice.dueDate ?? '', signature })
+        };
+      }
+    };
+    this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
+      { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+  }
+
+  /** Opens a new invoice draft prefilled with the client, mission, language, notes, and lines of an existing invoice. */
+  duplicate(invoice: Invoice): void {
+    const draft: InvoiceDraft = {
+      clientId: invoice.clientId,
+      projectId: invoice.projectId,
+      language: invoice.language,
+      currency: invoice.currency,
+      notes: invoice.notes,
+      lines: invoice.lines.map(line => ({
+        description: line.description,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        vatRate: line.vatRate
+      }))
+    };
+    this.write(undefined, draft);
   }
 
   markPaid(invoice: Invoice): void {

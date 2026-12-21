@@ -1,16 +1,20 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.InvoiceBuyer;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.ExpenseCategory;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.util.CsvText;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,19 +65,33 @@ public class AccountingExportService {
         "VAT", "Total", "Due date", "Paid on", "Status", "Credited invoice", "Currency", "Total in currency"};
 
     private static final String CLIENTS = "411000";
+    private static final String SUPPLIERS = "401000";
+    private static final String OWNER_ACCOUNT = "455000";
     private static final String SERVICES = "706000";
     private static final String VAT_COLLECTED = "445710";
+    private static final String VAT_DEDUCTIBLE = "445660";
     private static final String BANK = "512000";
 
     private final InvoiceRepository invoices;
     private final FreelanceRepository freelances;
+    private ExpenseRepository expenses;
+
+    @Autowired(required = false)
+    void setExpenses(ExpenseRepository expenseRepo) {
+        this.expenses = expenseRepo;
+    }
 
     @Transactional(readOnly = true)
     public ExportFile export(Long freelanceId, int year, Format format, DocumentLanguage language) {
         List<Invoice> issued = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
             .filter(invoice -> invoice.getNumber() != null && invoice.getIssueDate() != null).toList();
         if (format == Format.FEC) {
-            return new ExportFile(fecName(freelanceId, year), "text/plain; charset=UTF-8", fec(issued, year).getBytes(StandardCharsets.UTF_8));
+            ExpenseRepository expenseRepo = this.expenses;
+            List<Expense> yearExpenses = expenseRepo == null ? List.of() :
+                expenseRepo.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(
+                    freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+            return new ExportFile(fecName(freelanceId, year), "text/plain; charset=UTF-8",
+                fec(issued, yearExpenses, year).getBytes(StandardCharsets.UTF_8));
         }
         boolean english = language == DocumentLanguage.EN;
         return new ExportFile((english ? "invoices-" : "factures-") + year + ".csv", "text/csv; charset=UTF-8",
@@ -81,10 +99,10 @@ public class AccountingExportService {
     }
 
     /**
-     * The year's entries, numbered in date order: each invoice in the sales journal (the client debited with the total,
-     * the services and the VAT credited), each credit note the other way round, and each payment in the bank journal.
+     * The year's entries, numbered in date order: each invoice in the sales journal (VE), each payment in the bank
+     * journal (BQ), and each business expense in the purchases journal (AC).
      */
-    private String fec(List<Invoice> issued, int year) {
+    private String fec(List<Invoice> issued, List<Expense> yearExpenses, int year) {
         Map<Long, List<Invoice>> notesByInvoice = issued.stream().filter(Invoice::isCreditNote)
             .collect(Collectors.groupingBy(Invoice::getCreditedInvoiceId));
         List<Entry> entries = new ArrayList<>();
@@ -121,6 +139,29 @@ public class AccountingExportService {
                 }
             }
         }
+        for (Expense expense : yearExpenses) {
+            if (expense.getAmount() == null || expense.getAmount().signum() <= 0) {
+                continue;
+            }
+            BigDecimal total = expense.getAmount();
+            BigDecimal vat = Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO);
+            BigDecimal excludingVat = total.subtract(vat);
+            String[] chargeAccount = expenseAccount(expense.getCategory());
+            List<Posting> postings = new ArrayList<>();
+            if (excludingVat.signum() > 0) {
+                postings.add(Posting.of(chargeAccount[0], chargeAccount[1], null, excludingVat, false));
+            }
+            if (vat.signum() > 0) {
+                postings.add(Posting.of(VAT_DEDUCTIBLE, "TVA déductible", null, vat, false));
+            }
+            boolean mileage = expense.getCategory() == ExpenseCategory.MILEAGE;
+            postings.add(Posting.of(mileage ? OWNER_ACCOUNT : SUPPLIERS,
+                mileage ? "Indemnités kilométriques" : "Fournisseurs", null, total, true));
+            String piece = "NDF-" + (expense.getId() != null ? expense.getId() : expense.getSpentOn().format(FEC_DATE));
+            String label = expense.getLabel() != null && !expense.getLabel().isBlank() ?
+                expense.getLabel() : chargeAccount[1];
+            entries.add(new Entry(expense.getSpentOn(), "AC", piece, expense.getSpentOn(), label, postings));
+        }
         entries.sort(Comparator.comparing(Entry::date).thenComparing(Entry::journal, Comparator.reverseOrder()).thenComparing(Entry::piece));
 
         StringBuilder text = new StringBuilder(String.join("\t", FEC_COLUMNS)).append(CRLF);
@@ -129,7 +170,7 @@ public class AccountingExportService {
             number++;
             for (Posting posting : entry.postings()) {
                 String date = entry.date().format(FEC_DATE);
-                text.append(String.join("\t", entry.journal(), "VE".equals(entry.journal()) ? "Ventes" : "Banque", String.valueOf(number),
+                text.append(String.join("\t", entry.journal(), journalLabel(entry.journal()), String.valueOf(number),
                     date, posting.account(), posting.label(), posting.auxiliary(), fecText(posting.auxiliaryLabel()), entry.piece(),
                     entry.pieceDate().format(FEC_DATE), fecText(entry.label()), fecAmount(posting.debit()), fecAmount(posting.credit()),
                     "", "", date, posting.currency() == null ? "" : fecAmount(posting.currencyAmount()),
@@ -137,6 +178,38 @@ public class AccountingExportService {
             }
         }
         return text.toString();
+    }
+
+    private static String journalLabel(String code) {
+        return switch (code) {
+            case "VE" -> "Ventes";
+            case "AC" -> "Achats";
+            default -> "Banque";
+        };
+    }
+
+    /** French Plan Comptable Général (PCG) charge account number and label for each expense category. */
+    private static String[] expenseAccount(ExpenseCategory category) {
+        if (category == null) {
+            return new String[]{"628000", "Charges diverses"};
+        }
+        return switch (category) {
+            case EQUIPMENT -> new String[]{"606300", "Matériel informatique"};
+            case OFFICE -> new String[]{"606400", "Fournitures de bureau"};
+            case SOFTWARE -> new String[]{"613500", "Logiciels et abonnements"};
+            case TELEWORK, COWORKING -> new String[]{"613200", "Locations immobilières"};
+            case INSURANCE -> new String[]{"616000", "Primes d'assurance"};
+            case TRAINING -> new String[]{"618500", "Formation professionnelle"};
+            case BOOKS -> new String[]{"618100", "Documentation générale"};
+            case FEES -> new String[]{"622600", "Honoraires"};
+            case TRAIN, PLANE, TAXI, PUBLIC_TRANSPORT, CAR_RENTAL, FUEL, TOLLS, PARKING, TRAVEL, MILEAGE ->
+                new String[]{"625100", "Voyages et déplacements"};
+            case ACCOMMODATION -> new String[]{"625600", "Missions et hébergement"};
+            case MEALS, CLIENT_MEALS -> new String[]{"625700", "Réceptions et repas"};
+            case PHONE_INTERNET, POSTAGE -> new String[]{"626000", "Frais postaux et télécommunications"};
+            case BANK_FEES -> new String[]{"627000", "Services bancaires"};
+            case OTHER -> new String[]{"628000", "Charges diverses"};
+        };
     }
 
     /** The year's invoices and credit notes, a credit note's amounts negative, then their totals. */

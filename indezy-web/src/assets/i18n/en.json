@@ -434,6 +434,7 @@
     "subtitle": "The missions you follow, from first contact to acceptance",
     "newProject": "New project",
     "exportSummary": "Export summary",
+    "exportAllYears": "All years",
     "exportError": "Error exporting summary",
     "notes": {
       "title": "Journal",
@@ -2583,6 +2584,7 @@
     "sort": {
       "NEWEST": "Newest",
       "RATE": "Highest daily rate",
+      "BUDGET": "Highest budget",
       "DISTANCE": "Closest",
       "MATCH": "Best match"
     },
@@ -3639,8 +3641,15 @@
       "DRAFT": "Drafts",
       "ISSUED": "Awaiting payment",
       "OVERDUE": "Overdue",
-      "PAID": "Paid"
+      "PAID": "Paid",
+      "CREDITED": "Credited"
     },
+    "yearFilter": "Year",
+    "duplicate": "Duplicate as draft",
+    "sendByEmail": "Send by email",
+    "sendEmailTitle": "Send invoice {{number}}",
+    "sendEmailSubject": "Invoice {{number}}{{role}}",
+    "sendEmailBody": "{{greeting}},\n\nPlease find attached invoice {{number}} for {{amount}} (due {{dueDate}}).\n\nBest regards,\n{{signature}}",
     "none": "No invoice yet. Create one, or invoice an activity report with “From an activity report”.",
     "noneForFilter": "No invoice here.",
     "resultsCount": "{{count}} invoices",
@@ -4354,6 +4363,7 @@
       "ALL": "All",
       "DRAFT": "Drafts",
       "SENT": "Sent",
+      "EXPIRED": "Expired",
       "ACCEPTED": "Accepted",
       "REFUSED": "Refused"
     },

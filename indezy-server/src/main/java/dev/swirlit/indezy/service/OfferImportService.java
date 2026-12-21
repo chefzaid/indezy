@@ -9,6 +9,7 @@ import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.JobOfferState;
+import dev.swirlit.indezy.model.Season;
 import dev.swirlit.indezy.model.Source;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
@@ -58,7 +59,13 @@ public class OfferImportService {
     private final ProjectRepository projects;
     private final ProjectService projectService;
     private final ProjectNoteService projectNotes;
+    private SeasonService seasonService;
     private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setSeasonService(SeasonService service) {
+        this.seasonService = service;
+    }
 
     @Autowired(required = false)
     void setClock(Clock clockBean) {
@@ -102,6 +109,7 @@ public class OfferImportService {
         if (project.getSourceId() == null) {
             project.setSourceId(source(freelance, offer.getSite()).getId());
         }
+        assignActiveSeason(project, freelanceId);
         ProjectDto created = projectService.create(project);
         state.setImportedProject(projects.getReferenceById(created.getId()));
         if (state.getSeenAt() == null) {
@@ -173,6 +181,7 @@ public class OfferImportService {
         if (project.getSourceId() == null) {
             project.setSourceId(source(freelance, cut(request.getSourceName()), request.getSourceLink()).getId());
         }
+        assignActiveSeason(project, freelanceId);
         ProjectDto created = projectService.create(project);
         log.info("Imported a posting from another site as project {}", created.getId());
         return created;
@@ -199,7 +208,15 @@ public class OfferImportService {
         project.setLink(offer.getUrl());
         project.setWorkAddress(workAddress(offer));
         project.setFreelanceId(freelanceId);
+        assignActiveSeason(project, freelanceId);
         return project;
+    }
+
+    private void assignActiveSeason(ProjectDto project, Long freelanceId) {
+        SeasonService seasons = this.seasonService;
+        if (seasons != null && project.getSeasonId() == null) {
+            seasons.findCurrentSeason(freelanceId).map(Season::getId).ifPresent(project::setSeasonId);
+        }
     }
 
     /** The highest rate the offer states, otherwise the profile's target, otherwise 0 to fill in. */

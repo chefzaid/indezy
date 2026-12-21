@@ -18,6 +18,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -74,6 +75,7 @@ import { countKey } from '../../../shared/utils/count-key';
         MatExpansionModule,
         MatDividerModule,
         MatButtonToggleModule,
+        MatMenuModule,
         MatTooltipModule,
         MatPaginatorModule,
         TranslateModule,
@@ -167,6 +169,7 @@ export class ProjectListComponent implements OnInit {
   ];
 
   seasons: Season[] = [];
+  readonly exportYears = [new Date().getFullYear(), new Date().getFullYear() - 1, new Date().getFullYear() - 2];
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly seasonService = inject(SeasonService);
@@ -341,14 +344,13 @@ export class ProjectListComponent implements OnInit {
     });
   }
 
-  /** Downloads a CSV summary of the current year's projects for the accountant, in the interface's language. */
-  exportSummary(): void {
+  /** Downloads a CSV summary of the chosen year's (or all) projects for the accountant, in the interface's language. */
+  exportSummary(year: number | null = new Date().getFullYear()): void {
     if (!this.currentUser?.id) {return;}
 
-    const year = new Date().getFullYear();
     const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
     this.projectService.downloadYearlySummary(this.currentUser.id, year, language).subscribe({
-      next: (blob) => saveBlob(blob, `indezy-summary-${year}.csv`),
+      next: (blob) => saveBlob(blob, `indezy-summary-${year ?? 'all'}.csv`),
       error: () => this.notificationService.error('projects.exportError')
     });
   }

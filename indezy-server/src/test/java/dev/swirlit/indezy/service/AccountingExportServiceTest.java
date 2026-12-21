@@ -91,6 +91,31 @@ class AccountingExportServiceTest {
         assertThat(french).contains(";Payée;", ";Annulée par avoir;", ";En attente de paiement;", ";Avoir;", "Total;;;;;;;125,00");
     }
 
+    @Test
+    void includesExpensesAsBalancedPurchaseJournalEntriesInFec() {
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of());
+        when(freelances.findById(7L)).thenReturn(Optional.empty());
+        dev.swirlit.indezy.repository.ExpenseRepository expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dev.swirlit.indezy.model.Expense laptop = new dev.swirlit.indezy.model.Expense();
+        laptop.setId(42L);
+        laptop.setSpentOn(LocalDate.of(2026, 5, 10));
+        laptop.setLabel("MacBook");
+        laptop.setCategory(dev.swirlit.indezy.model.enums.ExpenseCategory.EQUIPMENT);
+        laptop.setAmount(new BigDecimal("1200.00"));
+        laptop.setVat(new BigDecimal("200.00"));
+        when(expenseRepo.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(
+            7L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))).thenReturn(List.of(laptop));
+        service.setExpenses(expenseRepo);
+
+        String fec = new String(service.export(7L, 2026, AccountingExportService.Format.FEC, DocumentLanguage.FR).content(),
+            StandardCharsets.UTF_8);
+        List<String> acLines = fec.lines().filter(line -> line.startsWith("AC\tAchats\t")).toList();
+        assertThat(acLines).hasSize(3);
+        assertThat(acLines.get(0)).contains("\t606300\t", "\t1000,00\t0,00\t");
+        assertThat(acLines.get(1)).contains("\t445660\t", "\t200,00\t0,00\t");
+        assertThat(acLines.get(2)).contains("\t401000\t", "\t0,00\t1200,00\t");
+    }
+
     private static Invoice invoice(Long id, String number, LocalDate issueDate, String amount) {
         Invoice invoice = new Invoice();
         invoice.setId(id);

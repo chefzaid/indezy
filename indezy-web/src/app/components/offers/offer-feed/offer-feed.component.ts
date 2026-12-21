@@ -104,11 +104,15 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   private readonly reload$ = new BehaviorSubject<void>(undefined);
   /** The query of the page shown, whose total another page or sort of the same filters reuses. */
   private shownQuery: OfferQuery | null = null;
+  private loadedSitesKind: OfferPricingKind | null = null;
 
   ngOnInit(): void {
+    const initialKind: OfferPricingKind = this.route.snapshot?.queryParamMap &&
+      offerQueryFromParams(this.route.snapshot.queryParamMap).pricingKind === 'FORFAIT' ? 'FORFAIT' : 'REGIE';
+    this.loadedSitesKind = initialKind;
     forkJoin({
       regions: this.offerService.regions().pipe(catchError(() => of([]))),
-      sites: this.offerService.sites().pipe(catchError(() => of([])))
+      sites: this.offerService.sites(initialKind).pipe(catchError(() => of([])))
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ regions, sites }) => {
       this.regions = regions;
       this.sites = sites;
@@ -117,6 +121,17 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
     });
     combineLatest([this.route.queryParamMap, this.reload$]).pipe(
       map(([params]) => offerQueryFromParams(params)),
+      tap(query => {
+        const kind: OfferPricingKind = query.pricingKind === 'FORFAIT' ? 'FORFAIT' : 'REGIE';
+        if (this.loadedSitesKind !== kind) {
+          this.loadedSitesKind = kind;
+          this.offerService.sites(kind).pipe(catchError(() => of(this.sites)), takeUntilDestroyed(this.destroyRef)).subscribe(sites => {
+            this.sites = sites;
+            this.keptSites = sites.filter(site => !site.excluded);
+            this.changes.markForCheck();
+          });
+        }
+      }),
       tap(query => {
         this.query = query;
         this.loading = true;

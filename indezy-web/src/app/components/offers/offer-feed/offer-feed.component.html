@@ -51,7 +51,7 @@
       <mat-select [value]="query.sort" (selectionChange)="setSort($event.value)">
         @for (sort of sorts; track sort) {
           <mat-option [value]="sort" [disabled]="sortUnavailable(sort)">
-            {{ 'offers.sort.' + sort | translate }}
+            {{ 'offers.sort.' + (sort === 'RATE' && activePricingKind === 'FORFAIT' ? 'BUDGET' : sort) | translate }}
           </mat-option>
         }
       </mat-select>

@@ -1,16 +1,22 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, forkJoin } from 'rxjs';
+import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, ClientDto, Invoice, Quote, QuoteDraft } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
@@ -30,13 +36,14 @@ import { ClientEmailDialogComponent } from '../../shared/components/client-email
 import { quoteFollowUp } from './quote-follow-up';
 import { countKey } from '../../shared/utils/count-key';
 
-export type QuoteFilter = 'ALL' | 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REFUSED';
+export type QuoteFilter = 'ALL' | 'DRAFT' | 'SENT' | 'EXPIRED' | 'ACCEPTED' | 'REFUSED';
 
 /** The workspace's quotes: drafts to write and send, sent ones the client accepts or refuses, accepted ones to invoice. */
 @Component({
+  providers: [TRANSLATED_PAGINATOR],
   selector: 'app-quotes',
-  imports: [PageHeaderComponent, DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule,
-    MatMenuModule, MatProgressSpinnerModule, TranslateModule],
+  imports: [PageHeaderComponent, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatMenuModule, MatPaginatorModule, MatProgressSpinnerModule, MatSelectModule, TranslateModule],
   templateUrl: './quotes.component.html',
   styleUrls: ['./quotes.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -57,14 +64,82 @@ export class QuotesComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  readonly filters: QuoteFilter[] = ['ALL', 'DRAFT', 'SENT', 'ACCEPTED', 'REFUSED'];
+  readonly filters: QuoteFilter[] = ['ALL', 'DRAFT', 'SENT', 'EXPIRED', 'ACCEPTED', 'REFUSED'];
   filter: QuoteFilter = 'ALL';
+  searchQuery = '';
+  selectedYear: number | '' = '';
+  selectedClient = '';
+  pageIndex = 0;
+  pageSize = 20;
+  readonly pageSizeOptions = [10, 20, 50];
   quotes: Quote[] = [];
   billing: BillingIdentity | null = null;
   loading = true;
 
+  get years(): number[] {
+    const years = this.quotes.map(quote => Number((quote.issueDate ?? quote.createdAt ?? '').slice(0, 4))).filter(y => Number.isFinite(y) && y > 0);
+    return [...new Set(years)].sort((a, b) => b - a);
+  }
+
+  get clientNames(): string[] {
+    return [...new Set(this.quotes.map(quote => quote.clientName).filter((name): name is string => !!name))]
+      .sort((a, b) => a.localeCompare(b));
+  }
+
   get shown(): Quote[] {
-    return this.quotes.filter(quote => this.filter === 'ALL' || quote.status === this.filter);
+    const q = this.searchQuery.trim().toLowerCase();
+    return this.quotes.filter(quote => {
+      const statusOk = this.filter === 'ALL' || (this.filter === 'EXPIRED' ? quote.expired : quote.status === this.filter);
+      if (!statusOk) {
+        return false;
+      }
+      if (this.selectedYear !== '' && Number((quote.issueDate ?? quote.createdAt ?? '').slice(0, 4)) !== this.selectedYear) {
+        return false;
+      }
+      if (this.selectedClient && quote.clientName !== this.selectedClient) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return [quote.number, quote.clientName, quote.projectRole, quote.notes]
+        .filter(Boolean).join(' ').toLowerCase().includes(q);
+    });
+  }
+
+  get pagedShown(): Quote[] {
+    const all = this.shown;
+    const maxPage = Math.max(0, Math.ceil(all.length / this.pageSize) - 1);
+    const index = Math.min(this.pageIndex, maxPage);
+    return all.slice(index * this.pageSize, (index + 1) * this.pageSize);
+  }
+
+  onPageChange(event: PageEvent): void {
+    this.pageIndex = event.pageIndex;
+    this.pageSize = event.pageSize;
+  }
+
+  resetPage(): void {
+    this.pageIndex = 0;
+  }
+
+  /** Opens a new quote draft prefilled from an existing quote so recurring proposals take one click. */
+  duplicate(quote: Quote): void {
+    const draft: QuoteDraft = {
+      clientId: quote.clientId,
+      projectId: quote.projectId,
+      language: quote.language,
+      validityDays: quote.validityDays,
+      depositPercent: quote.depositPercent,
+      notes: quote.notes,
+      lines: quote.lines.map(line => ({
+        description: line.description,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        vatRate: line.vatRate
+      }))
+    };
+    this.write(undefined, draft);
   }
 
   /** Sent quotes still waiting for the client's answer, before VAT: the work in the balance. */

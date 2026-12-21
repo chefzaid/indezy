@@ -30,20 +30,21 @@ const mission = (id: number, overrides: Partial<ProjectDto> = {}): ProjectDto =>
 describe('activeMissions', () => {
   const today = new Date(2026, 9, 28);
 
-  it('keeps the won missions started by the end of the month and not ended before it began, earliest first', () => {
+  it('keeps the won missions started by the end of the month and ended no earlier than the previous month, earliest first', () => {
     const projects = [
       mission(1, { startDate: '2026-10-20' }),
       mission(2, { startDate: '2026-01-05', durationInMonths: 3 }),
       mission(3, { startDate: '2026-11-02' }),
       mission(4, { startDate: '2026-02-01', endedOn: '2026-10-15' }),
       mission(5, { startDate: '2026-02-01', endedOn: '2026-09-30' }),
+      mission(9, { startDate: '2026-02-01', endedOn: '2026-08-31' }),
       mission(6, { startDate: '2026-02-01', archivedAt: '2026-10-01T03:30:00' }),
       mission(7, { startDate: '2026-02-01', status: ProjectStatus.OFFER }),
       mission(8)
     ];
 
-    // Without a start, past its planned end without being ended, ended this month, and started this month.
-    expect(activeMissions(projects, today).map(project => project.id)).toEqual([8, 2, 4, 1]);
+    // Without a start, past its planned end without being ended, ended this month or last month (billing window), and started this month.
+    expect(activeMissions(projects, today).map(project => project.id)).toEqual([8, 2, 4, 5, 1]);
   });
 });
 

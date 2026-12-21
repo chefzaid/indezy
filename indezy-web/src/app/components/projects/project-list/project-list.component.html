@@ -1,9 +1,15 @@
 <div class="project-list-container">
   <app-page-header icon="work" [title]="'projects.title' | translate" [subtitle]="'projects.subtitle' | translate">
-        <button mat-stroked-button type="button" (click)="exportSummary()">
+        <button mat-stroked-button type="button" [matMenuTriggerFor]="exportSummaryMenu" data-export-projects-csv>
           <mat-icon>download</mat-icon>
           {{ 'projects.exportSummary' | translate }}
         </button>
+        <mat-menu #exportSummaryMenu="matMenu">
+          @for (year of exportYears; track year) {
+            <button mat-menu-item type="button" (click)="exportSummary(year)">{{ year }}</button>
+          }
+          <button mat-menu-item type="button" (click)="exportSummary(null)">{{ 'projects.exportAllYears' | translate }}</button>
+        </mat-menu>
         <a mat-stroked-button routerLink="/projects/map" data-open-map>
           <mat-icon>map</mat-icon>
           {{ 'projects.map.open' | translate }}

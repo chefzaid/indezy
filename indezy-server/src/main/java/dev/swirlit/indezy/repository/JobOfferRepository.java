@@ -106,6 +106,13 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long>, JpaSp
     @Query("select o.site, count(o) from JobOffer o where o.expiresAt is null or o.expiresAt > :now group by o.site")
     List<Object[]> countOpenBySite(@Param("now") Instant now);
 
+    /** Offers still open per site for a pricing kind (REGIE includes legacy null pricingKind). */
+    @Query("select o.site, count(o) from JobOffer o where (o.expiresAt is null or o.expiresAt > :now) and " +
+        "((:pricingKind = dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE and (o.pricingKind is null or o.pricingKind = :pricingKind)) or " +
+        "o.pricingKind = :pricingKind) group by o.site")
+    List<Object[]> countOpenBySiteAndPricingKind(@Param("now") Instant now,
+                                                 @Param("pricingKind") dev.swirlit.indezy.model.enums.OfferPricingKind pricingKind);
+
     /**
      * What each site brought, as {@code [site, offers first seen since day, since week, newest publication]} rows; a
      * site without offers has none.

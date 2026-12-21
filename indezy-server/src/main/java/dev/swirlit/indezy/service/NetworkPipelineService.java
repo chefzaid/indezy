@@ -13,6 +13,7 @@ import dev.swirlit.indezy.model.NetworkOpportunityCard;
 import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.NetworkPostDetails;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.Season;
 import dev.swirlit.indezy.model.Source;
 import dev.swirlit.indezy.model.enums.NetworkPostKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
@@ -27,6 +28,7 @@ import dev.swirlit.indezy.repository.SourceRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +62,12 @@ public class NetworkPipelineService {
     private final FreelanceRepository freelances;
     private final ClientRepository clients;
     private final SourceRepository sources;
+    private SeasonService seasonService;
+
+    @Autowired(required = false)
+    void setSeasonService(SeasonService service) {
+        this.seasonService = service;
+    }
 
     /**
      * Adds the mission to the reader's pipeline, once; answers the opportunity it became. Taken twice at the same moment
@@ -96,6 +104,7 @@ public class NetworkPipelineService {
         project.setFreelanceId(freelance.getId());
         project.setClientId(client(freelance, facts.getClient() != null ? facts.getClient() : CONFIDENTIAL_CLIENT, facts.getCity()).getId());
         project.setSourceId(source(freelance, handle).getId());
+        assignActiveSeason(project, freelance.getId());
         ProjectDto created = projects.create(project);
         NetworkMissionTake take = earlier.orElseGet(NetworkMissionTake::new);
         take.setPostId(postId);
@@ -147,6 +156,7 @@ public class NetworkPipelineService {
         project.setFreelanceId(freelance.getId());
         project.setClientId(client(freelance, CONFIDENTIAL_CLIENT, card.getCity()).getId());
         project.setSourceId(source(freelance, handle).getId());
+        assignActiveSeason(project, freelance.getId());
         ProjectDto created = projects.create(project);
         card.setTakenProjectId(created.getId());
         log.info("Member {} took a shared opportunity into project {}", userId, created.getId());
@@ -228,5 +238,12 @@ public class NetworkPipelineService {
             source.setFreelance(freelance);
             return sources.save(source);
         });
+    }
+
+    private void assignActiveSeason(ProjectDto project, Long freelanceId) {
+        SeasonService seasons = this.seasonService;
+        if (seasons != null && project.getSeasonId() == null) {
+            seasons.findCurrentSeason(freelanceId).map(Season::getId).ifPresent(project::setSeasonId);
+        }
     }
 }

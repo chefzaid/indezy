@@ -12,6 +12,7 @@ import {
   OfferLink,
   OfferMarket,
   OfferPage,
+  OfferPricingKind,
   OfferPublisher,
   OfferPublisherBlock, OfferPublisherSuggestion, OfferWordSuggestion,
   OfferQuery,
@@ -114,8 +115,9 @@ export class OfferService {
     return this.http.delete<OfferState>(`${this.API_URL}/${id}/application`);
   }
 
-  sites(): Observable<OfferSiteInfo[]> {
-    return this.http.get<OfferSiteInfo[]>(`${this.API_URL}/sites`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  sites(pricingKind?: OfferPricingKind): Observable<OfferSiteInfo[]> {
+    const params = pricingKind ? new HttpParams().set('pricingKind', pricingKind) : undefined;
+    return this.http.get<OfferSiteInfo[]>(`${this.API_URL}/sites`, { params, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   skills(prefix: string): Observable<OfferFacet[]> {

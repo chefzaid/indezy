@@ -31,11 +31,44 @@
     </mat-card>
   </div>
 
-  <mat-button-toggle-group [value]="filter" (change)="filter = $event.value" [attr.aria-label]="'invoices.filter' | translate">
-    @for (option of filters; track option) {
-      <mat-button-toggle [value]="option">{{ 'quotes.filters.' + option | translate }}</mat-button-toggle>
+  <div class="filter-bar">
+    <mat-button-toggle-group [value]="filter" (change)="filter = $event.value; resetPage()" [attr.aria-label]="'invoices.filter' | translate">
+      @for (option of filters; track option) {
+        <mat-button-toggle [value]="option">{{ 'quotes.filters.' + option | translate }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    @if (quotes.length > 0) {
+      <div class="search-controls">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'common.search' | translate }}</mat-label>
+          <input matInput [(ngModel)]="searchQuery" (ngModelChange)="resetPage()" [attr.aria-label]="'common.search' | translate" data-quote-search>
+          <mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+        @if (years.length > 1) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'invoices.yearFilter' | translate }}</mat-label>
+            <mat-select [(ngModel)]="selectedYear" (selectionChange)="resetPage()">
+              <mat-option value="">{{ 'quotes.filters.ALL' | translate }}</mat-option>
+              @for (year of years; track year) {
+                <mat-option [value]="year">{{ year }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @if (clientNames.length > 1) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'common.client' | translate }}</mat-label>
+            <mat-select [(ngModel)]="selectedClient" (selectionChange)="resetPage()">
+              <mat-option value="">{{ 'quotes.filters.ALL' | translate }}</mat-option>
+              @for (name of clientNames; track name) {
+                <mat-option [value]="name">{{ name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      </div>
     }
-  </mat-button-toggle-group>
+  </div>
   <span class="cdk-visually-hidden" role="status">@if (!loading) {{{ countKey('quotes.resultsCount', shown.length) | translate:{ count: shown.length } }}}</span>
 
   @if (loading) {
@@ -44,7 +77,7 @@
     <p class="empty">{{ (quotes.length === 0 ? 'quotes.none' : 'quotes.noneForFilter') | translate }}</p>
   } @else {
     <ul class="list">
-      @for (quote of shown; track quote.id) {
+      @for (quote of pagedShown; track quote.id) {
         <li class="quote" [attr.data-quote]="quote.id">
           <div class="main">
             <span class="number">{{ quote.number ?? ('invoices.draft' | translate) }}</span>
@@ -90,6 +123,7 @@
             @if (quote.invoiceId || quote.depositInvoiceId) {
               <a mat-menu-item routerLink="/invoices"><mat-icon>receipt_long</mat-icon>{{ 'quotes.openInvoices' | translate }}</a>
             }
+            <button mat-menu-item type="button" (click)="duplicate(quote)" data-quote-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
             <button mat-menu-item type="button" (click)="download(quote)"><mat-icon>picture_as_pdf</mat-icon>{{ 'invoices.pdf' | translate }}</button>
             <button mat-menu-item type="button" (click)="download(quote, true)" data-quote-word><mat-icon>description</mat-icon>{{ 'invoices.word' | translate }}</button>
             @if (quote.status === 'DRAFT') {
@@ -99,5 +133,9 @@
         </li>
       }
     </ul>
+    @if (shown.length > pageSize) {
+      <mat-paginator [length]="shown.length" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions"
+        (page)="onPageChange($event)"></mat-paginator>
+    }
   }
 </div>

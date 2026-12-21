@@ -69,11 +69,44 @@
   <app-tax-calendar></app-tax-calendar>
   <app-client-shares [invoices]="invoices"></app-client-shares>
 
-  <mat-button-toggle-group [value]="filter" (change)="filter = $event.value" [attr.aria-label]="'invoices.filter' | translate">
-    @for (option of filters; track option) {
-      <mat-button-toggle [value]="option">{{ 'invoices.filters.' + option | translate }}</mat-button-toggle>
+  <div class="filter-bar">
+    <mat-button-toggle-group [value]="filter" (change)="filter = $event.value; resetPage()" [attr.aria-label]="'invoices.filter' | translate">
+      @for (option of filters; track option) {
+        <mat-button-toggle [value]="option">{{ 'invoices.filters.' + option | translate }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    @if (invoices.length > 0) {
+      <div class="search-controls">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'common.search' | translate }}</mat-label>
+          <input matInput [(ngModel)]="searchQuery" (ngModelChange)="resetPage()" [attr.aria-label]="'common.search' | translate" data-invoice-search>
+          <mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+        @if (exportYears.length > 1) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'invoices.yearFilter' | translate }}</mat-label>
+            <mat-select [(ngModel)]="selectedYear" (selectionChange)="resetPage()">
+              <mat-option value="">{{ 'invoices.filters.ALL' | translate }}</mat-option>
+              @for (year of exportYears; track year) {
+                <mat-option [value]="year">{{ year }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @if (clientNames.length > 1) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'common.client' | translate }}</mat-label>
+            <mat-select [(ngModel)]="selectedClient" (selectionChange)="resetPage()">
+              <mat-option value="">{{ 'invoices.filters.ALL' | translate }}</mat-option>
+              @for (name of clientNames; track name) {
+                <mat-option [value]="name">{{ name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      </div>
     }
-  </mat-button-toggle-group>
+  </div>
   <span class="cdk-visually-hidden" role="status">@if (!loading) {{{ countKey('invoices.resultsCount', shown.length) | translate:{ count: shown.length } }}}</span>
 
   @if (loading) {
@@ -82,7 +115,7 @@
     <p class="empty">{{ (invoices.length === 0 ? 'invoices.none' : 'invoices.noneForFilter') | translate }}</p>
   } @else {
     <ul class="list">
-      @for (invoice of shown; track invoice.id) {
+      @for (invoice of pagedShown; track invoice.id) {
         <li class="invoice" [attr.data-invoice]="invoice.id">
           <div class="main">
             <span class="number">
@@ -144,7 +177,11 @@
               <button mat-menu-item type="button" (click)="issue(invoice)"><mat-icon>send</mat-icon>{{ 'invoices.issue' | translate }}</button>
             }
             @if (invoice.kind !== 'CREDIT_NOTE' && (invoice.status === 'ISSUED' || invoice.status === 'PAID')) {
+              <button mat-menu-item type="button" (click)="sendByEmail(invoice)" data-invoice-send-email><mat-icon>mail</mat-icon>{{ 'invoices.sendByEmail' | translate }}</button>
               <button mat-menu-item type="button" (click)="creditNote(invoice)"><mat-icon>undo</mat-icon>{{ 'invoices.createCreditNote' | translate }}</button>
+            }
+            @if (invoice.kind !== 'CREDIT_NOTE') {
+              <button mat-menu-item type="button" (click)="duplicate(invoice)" data-invoice-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
             }
             @if (invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED') {
               <button mat-menu-item type="button" (click)="markPaid(invoice)"><mat-icon>paid</mat-icon>{{ 'invoices.markPaid' | translate }}</button>
@@ -164,5 +201,9 @@
         </li>
       }
     </ul>
+    @if (shown.length > pageSize) {
+      <mat-paginator [length]="shown.length" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions"
+        (page)="onPageChange($event)"></mat-paginator>
+    }
   }
 </div>
