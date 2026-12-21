@@ -26,6 +26,15 @@
             </mat-select>
           </mat-form-field>
 
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
+            <mat-label>{{ 'common.sortBy' | translate }}</mat-label>
+            <mat-select [(ngModel)]="sortBy" (selectionChange)="onSortChange()" data-contacts-sort>
+              <mat-option value="name">{{ 'common.name' | translate }}</mat-option>
+              <mat-option value="client">{{ 'common.client' | translate }}</mat-option>
+              <mat-option value="lastContact">{{ 'contacts.interactions.lastContact' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+
           <button mat-button (click)="clearFilters()" class="clear-filters-btn" [disabled]="!hasActiveFilters()">
             <mat-icon>clear</mat-icon>
             {{ 'common.clearFilters' | translate }}
@@ -67,7 +76,7 @@
             (clear)="selection.clear()"></app-list-selection-bar>
         }
         <div class="table-container">
-          <table mat-table [dataSource]="filteredContacts" class="contacts-table">
+          <table mat-table [dataSource]="pagedContacts" class="contacts-table">
             <ng-container matColumnDef="select">
               <th mat-header-cell *matHeaderCellDef class="select-cell">
                 <mat-checkbox [checked]="selection.hasAll(pageIds)" [indeterminate]="selection.hasSome(pageIds)"
@@ -174,13 +183,22 @@
               <mat-icon>contacts</mat-icon>
               <h3>{{ 'contacts.noContactsFound' | translate }}</h3>
               <p>{{ hasActiveFilters() ? ('contacts.noMatchingContacts' | translate) : ('contacts.addFirstContact' | translate) }}</p>
-              @if (!hasActiveFilters()) {
+              @if (hasActiveFilters()) {
+                <button mat-stroked-button type="button" (click)="clearFilters()" data-contacts-clear-empty>
+                  <mat-icon>filter_alt_off</mat-icon>
+                  {{ 'common.clearFilters' | translate }}
+                </button>
+              } @else {
                 <button mat-flat-button color="primary" (click)="onCreate()">
                   <mat-icon>add</mat-icon>
                   {{ 'contacts.addContact' | translate }}
                 </button>
               }
             </div>
+          }
+          @if (filteredContacts.length > pageSize) {
+            <mat-paginator [length]="filteredContacts.length" [pageIndex]="pageIndex" [pageSize]="pageSize"
+              [pageSizeOptions]="pageSizeOptions" (page)="onPageChange($event)"></mat-paginator>
           }
         </div>
       }

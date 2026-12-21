@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, NgZone, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -43,7 +43,7 @@ interface ChatWindow {
   imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule, TranslateModule, MemberAvatarComponent, MessageThreadComponent, TimeAgoPipe],
   templateUrl: './messenger-dock.component.html',
   styleUrls: ['./messenger-dock.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MessengerDockComponent implements OnInit {
   private readonly api = inject(NetworkMessagesService);
@@ -52,6 +52,7 @@ export class MessengerDockComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly zone = inject(NgZone);
 
   conversations: Conversation[] = [];
   /** The visitor has not joined the network: no corner. */
@@ -84,11 +85,13 @@ export class MessengerDockComponent implements OnInit {
     this.load();
     this.stream.events.pipe(filter(event => event.type === 'message' || event.type === 'read'), debounceTime(DOCK_SETTLE_MS),
       takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
-    // Who is online changes without an event: the list is read again while the page is shown.
-    interval(DOCK_REFRESH_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (!document.hidden && !this.notMember) {
-        this.load();
-      }
+    // Who is online changes without an event: run the polling interval outside NgZone to avoid idle change detection cycles.
+    this.zone.runOutsideAngular(() => {
+      interval(DOCK_REFRESH_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        if (!document.hidden && !this.notMember) {
+          this.zone.run(() => this.load());
+        }
+      });
     });
   }
 
@@ -121,6 +124,7 @@ export class MessengerDockComponent implements OnInit {
 
   toggleList(): void {
     this.listOpen = !this.listOpen;
+    this.changes.markForCheck();
   }
 
   /** Opens the conversation as a chat window, unfolded, the oldest window closing when there is no room left. */
@@ -134,14 +138,17 @@ export class MessengerDockComponent implements OnInit {
     if (this.narrow()) {
       this.listOpen = false;
     }
+    this.changes.markForCheck();
   }
 
   fold(chat: ChatWindow): void {
     chat.folded = !chat.folded;
+    this.changes.markForCheck();
   }
 
   close(id: number): void {
     this.windows = this.windows.filter(window => window.id !== id);
+    this.changes.markForCheck();
   }
 
   /** The conversation changed in its window (a message went, it was read, or archived): its row follows. */
@@ -152,12 +159,14 @@ export class MessengerDockComponent implements OnInit {
     }
     const others = this.conversations.filter(item => item.id !== conversation.id);
     this.conversations = [conversation, ...others].sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''));
+    this.changes.markForCheck();
   }
 
   /** The conversation was left (a group): its window closes and its row goes. */
   left(id: number): void {
     this.close(id);
     this.conversations = this.conversations.filter(item => item.id !== id);
+    this.changes.markForCheck();
   }
 
   conversation(id: number): Conversation | undefined {

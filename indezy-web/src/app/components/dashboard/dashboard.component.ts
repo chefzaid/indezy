@@ -26,11 +26,12 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { Season } from '../../models/season.models';
 import { forkJoin, of, skip, Subscription } from 'rxjs';
-import { Chart, ChartConfiguration, registerables } from 'chart.js';
+import { Chart, ChartConfiguration } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../shared/charts/chart-theme';
+import { registerAppCharts } from '../../shared/charts/register-charts';
 import { countKey } from '../../shared/utils/count-key';
 
-Chart.register(...registerables);
+registerAppCharts();
 
 type ViewMode = 'overview' | 'kanban';
 
@@ -77,6 +78,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   /** All-time statistics, loaded to compare a season against the global view. */
   globalStats: DashboardStatsDto | null = null;
   private allProjects: ProjectDto[] = [];
+  private loadedProjectsForUserId: number | null = null;
   private statsSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
   stats = {
@@ -150,13 +152,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const freelanceId = this.currentUser.id;
     const seasonId = this.selectedSeason?.id ?? null;
 
-    this.projectService.getByFreelanceId(freelanceId).subscribe({
-      next: (projects) => {
-        this.allProjects = projects;
-        this.updateRecentProjects();
-      },
-      error: (err) => console.error('Error loading recent projects:', err)
-    });
+    if (this.loadedProjectsForUserId === freelanceId) {
+      this.updateRecentProjects();
+    } else {
+      this.projectService.getByFreelanceId(freelanceId).subscribe({
+        next: (projects) => {
+          this.loadedProjectsForUserId = freelanceId;
+          this.allProjects = projects;
+          this.updateRecentProjects();
+        },
+        error: (err) => console.error('Error loading recent projects:', err)
+      });
+    }
 
     this.loadFailed = false;
     this.statsSubscription?.unsubscribe();

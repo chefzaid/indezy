@@ -2,12 +2,65 @@
   <app-page-header icon="inventory_2" [title]="'archive.title' | translate" [subtitle]="'archive.subtitle' | translate">
   </app-page-header>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="archive-search">
-    <mat-label>{{ 'archive.search' | translate }}</mat-label>
-    <mat-icon matPrefix>search</mat-icon>
-    <input aria-label="{{ 'archive.search' | translate }}" matInput [(ngModel)]="searchQuery" (ngModelChange)="onSearch()"
-           [placeholder]="'archive.searchPlaceholder' | translate">
-  </mat-form-field>
+  <div class="archive-filters">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="archive-search">
+      <mat-label>{{ 'archive.search' | translate }}</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input aria-label="{{ 'archive.search' | translate }}" matInput [(ngModel)]="searchQuery" (ngModelChange)="onSearch()"
+             [placeholder]="'archive.searchPlaceholder' | translate">
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="archive-filter">
+      <mat-label>{{ 'common.status' | translate }}</mat-label>
+      <mat-select [(ngModel)]="statusFilter" (ngModelChange)="onSearch()" data-archive-status>
+        <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+        @for (status of statusOptions; track status) {
+          <mat-option [value]="status">
+            {{ (status === 'ARCHIVED' ? 'archive.archivedOnly' : 'projects.statuses.' + status) | translate }}
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="archive-filter">
+      <mat-label>{{ 'projects.form.lostReason' | translate }}</mat-label>
+      <mat-select [(ngModel)]="lostReasonFilter" (ngModelChange)="onSearch()" data-archive-reason>
+        <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+        @for (reason of lostReasons; track reason) {
+          <mat-option [value]="reason">{{ 'projects.lostReason.' + reason | translate }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (hasActiveFilters()) {
+      <button mat-button type="button" (click)="clearFilters()" data-archive-clear>
+        <mat-icon>filter_alt_off</mat-icon>
+        {{ 'common.clearFilters' | translate }}
+      </button>
+    }
+  </div>
+
+  @if (!isLoading && !loadFailed && selection.size > 0) {
+    <div class="archive-selection-bar" role="region" [attr.aria-label]="'common.selection.bar' | translate" data-archive-bulk>
+      <mat-checkbox [checked]="selection.hasAll(filteredIds)" [indeterminate]="selection.hasSome(filteredIds)"
+        (change)="selection.toggleAll(filteredIds)" [aria-label]="'common.selection.selectAll' | translate">
+      </mat-checkbox>
+      <span class="selection-count">{{ countKey('common.selection.selected', selection.size) | translate:{ count: selection.size } }}</span>
+      @if (selectedRestorableIds.length > 0) {
+        <button mat-stroked-button type="button" [disabled]="bulkBusy" (click)="restoreSelected()" data-archive-bulk-restore>
+          <mat-icon>unarchive</mat-icon>
+          {{ 'archive.restore' | translate }} ({{ selectedRestorableIds.length }})
+        </button>
+      }
+      <button mat-stroked-button color="warn" type="button" [disabled]="bulkBusy" (click)="deleteSelected()" data-archive-bulk-delete>
+        <mat-icon>delete</mat-icon>
+        {{ 'common.delete' | translate }}
+      </button>
+      <button mat-button type="button" [disabled]="bulkBusy" (click)="selection.clear()">
+        {{ 'common.cancel' | translate }}
+      </button>
+    </div>
+  }
 
   @if (isLoading) {
     <app-loading [message]="'common.loading' | translate"></app-loading>
@@ -17,14 +70,26 @@
     <div class="archive-empty">
       <mat-icon>inbox</mat-icon>
       <p>{{ 'archive.empty' | translate }}</p>
+      @if (hasActiveFilters()) {
+        <button mat-stroked-button type="button" (click)="clearFilters()">
+          <mat-icon>filter_alt_off</mat-icon>
+          {{ 'common.clearFilters' | translate }}
+        </button>
+      }
     </div>
   } @else {
     <div class="archive-grid">
       @for (project of filteredProjects; track project.id) {
-        <mat-card class="archive-card" [routerLink]="['/projects', project.id]" appEnterOpens>
+        <mat-card class="archive-card" [class.selected]="selection.has(project.id)" [routerLink]="['/projects', project.id]" appEnterOpens>
           <mat-card-content>
             <div class="archive-card-header">
-              <span class="archive-role">{{ project.role }}</span>
+              <div class="archive-title-row">
+                <mat-checkbox [checked]="selection.has(project.id)" (click)="$event.stopPropagation()"
+                  (change)="selection.toggle(project.id)"
+                  [aria-label]="'common.selection.select' | translate:{ name: project.role }">
+                </mat-checkbox>
+                <span class="archive-role">{{ project.role }}</span>
+              </div>
               <mat-chip [class.status-won]="project.status === 'WON'"
                         [class.status-lost]="project.status === 'LOST'"
                         [class.status-withdrawn]="project.status === 'WITHDRAWN'">

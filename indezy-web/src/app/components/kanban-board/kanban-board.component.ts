@@ -78,6 +78,17 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   private readonly locale = inject(LOCALE_ID);
   private readonly translate = inject(TranslateService);
   private readonly commuteService = inject(CommuteService);
+  private readonly currencyFormatter = new Intl.NumberFormat(this.locale, {
+    style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0
+  });
+  /** Precomputed card display metadata rebuilt when the board updates, avoiding repeated date/currency formatting during change detection. */
+  cardMeta = new Map<number, {
+    formattedRate: string | null;
+    formattedBudget: string | null;
+    ratingStars: string[];
+    daysSinceActivity: number | null;
+    stale: boolean;
+  }>();
   /**
    * Each opportunity's one-way drive off-peak then at rush hour ("≈ 18 min – 26 min") and its distance, when known,
    * whatever its work mode, and whether it exceeds the profile's longest.
@@ -130,6 +141,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
       .subscribe({
         next: (board) => {
           this.kanbanBoard = board;
+          this.rebuildCardMeta();
           this.isLoading = false;
         },
         error: () => {
@@ -308,14 +320,39 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   formatCurrency(amount: number): string {
-    return new Intl.NumberFormat(this.locale, {
-      style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0
-    }).format(amount);
+    return this.currencyFormatter.format(amount);
   }
 
   getRatingStars(rating?: number): string[] {
     if (!rating) {return [];}
     return new Array(rating).fill('star');
+  }
+
+  /** Recomputes per-card formatted amounts, rating stars, and aging info once per board load. */
+  rebuildCardMeta(): void {
+    const meta = new Map<number, {
+      formattedRate: string | null;
+      formattedBudget: string | null;
+      ratingStars: string[];
+      daysSinceActivity: number | null;
+      stale: boolean;
+    }>();
+    if (this.kanbanBoard) {
+      const threshold = this.kanbanBoard.inactivityDays;
+      for (const cards of Object.values(this.kanbanBoard.columns)) {
+        for (const card of cards) {
+          const days = this.getDaysSinceActivity(card);
+          meta.set(card.projectId, {
+            formattedRate: card.dailyRate ? this.formatCurrency(card.dailyRate) : null,
+            formattedBudget: card.fixedBudget ? this.formatCurrency(card.fixedBudget) : null,
+            ratingStars: this.getRatingStars(card.personalRating),
+            daysSinceActivity: days,
+            stale: days !== null && threshold !== undefined && days >= threshold
+          });
+        }
+      }
+    }
+    this.cardMeta = meta;
   }
 
   /** Whole days elapsed since the card's last activity, or null when unknown. */

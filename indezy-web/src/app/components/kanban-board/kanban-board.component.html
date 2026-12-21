@@ -76,12 +76,12 @@
                       @if (card.pricingKind === 'FORFAIT' && card.fixedBudget) {
                         <span class="meta-item rate" data-card-forfait>
                           <mat-icon>payments</mat-icon>
-                          {{ formatCurrency(card.fixedBudget) }} ({{ 'offers.forfaitBudget' | translate }})
+                          {{ cardMeta.get(card.projectId)?.formattedBudget ?? formatCurrency(card.fixedBudget) }} ({{ 'offers.forfaitBudget' | translate }})
                         </span>
                       } @else if (card.dailyRate) {
                         <span class="meta-item rate">
                           <mat-icon>payments</mat-icon>
-                          {{ formatCurrency(card.dailyRate) }}{{ 'kanban.perDayShort' | translate }}
+                          {{ cardMeta.get(card.projectId)?.formattedRate ?? formatCurrency(card.dailyRate) }}{{ 'kanban.perDayShort' | translate }}
                         </span>
                       }
                       @if (card.workMode) {
@@ -127,7 +127,7 @@
                     }
                     @if (card.personalRating) {
                       <div class="card-rating" data-card-rating>
-                        @for (s of getRatingStars(card.personalRating); track $index) {
+                        @for (s of cardMeta.get(card.projectId)?.ratingStars ?? getRatingStars(card.personalRating); track $index) {
                           <mat-icon class="star-icon" aria-hidden="true">star</mat-icon>
                         }
                         <span class="cdk-visually-hidden">{{ 'projects.form.personalRating' | translate }}: {{ card.personalRating }}/5</span>
@@ -138,12 +138,19 @@
                         <span class="card-lost-reason">{{ 'projects.lostReason.' + card.lostReason | translate }}</span>
                       </div>
                     }
-                    @if (getDaysSinceActivity(card) !== null) {
+                    @if ((cardMeta.get(card.projectId)?.daysSinceActivity ?? getDaysSinceActivity(card)); as days) {
                       <div class="card-aging"
-                        [class.stale]="isStale(card)"
-                        [matTooltip]="countKey('kanban.lastActivity', getDaysSinceActivity(card)) | translate:{ days: getDaysSinceActivity(card) }">
-                        <mat-icon>{{ isStale(card) ? 'hourglass_bottom' : 'schedule' }}</mat-icon>
-                        <span>{{ 'kanban.daysAgo' | translate:{ days: getDaysSinceActivity(card) } }}</span>
+                        [class.stale]="cardMeta.get(card.projectId)?.stale ?? isStale(card)"
+                        [matTooltip]="countKey('kanban.lastActivity', days) | translate:{ days }">
+                        <mat-icon>{{ (cardMeta.get(card.projectId)?.stale ?? isStale(card)) ? 'hourglass_bottom' : 'schedule' }}</mat-icon>
+                        <span>{{ 'kanban.daysAgo' | translate:{ days } }}</span>
+                      </div>
+                    } @else if ((cardMeta.get(card.projectId)?.daysSinceActivity ?? getDaysSinceActivity(card)) === 0) {
+                      <div class="card-aging"
+                        [class.stale]="cardMeta.get(card.projectId)?.stale ?? isStale(card)"
+                        [matTooltip]="countKey('kanban.lastActivity', 0) | translate:{ days: 0 }">
+                        <mat-icon>{{ (cardMeta.get(card.projectId)?.stale ?? isStale(card)) ? 'hourglass_bottom' : 'schedule' }}</mat-icon>
+                        <span>{{ 'kanban.daysAgo' | translate:{ days: 0 } }}</span>
                       </div>
                     }
                     @if (card.isPotentialDuplicate) {

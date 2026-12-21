@@ -28,7 +28,7 @@ const ADDRESS = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
     PublicPageHeaderComponent],
   templateUrl: './contact-page.component.html',
   styleUrls: ['./contact-page.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ContactPageComponent implements LeavesUnsaved {
   readonly auth = inject(AuthService);

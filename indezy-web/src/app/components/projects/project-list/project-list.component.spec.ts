@@ -1,6 +1,6 @@
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { By } from '@angular/platform-browser';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -170,10 +170,11 @@ describe('ProjectListComponent', () => {
     expect(page).not.toContain('projects.reversion.title');
   });
 
-  it('offers to clear filters that match no project', () => {
+  it('offers to clear filters that match no project', fakeAsync(() => {
     const fixture = create();
     const component = fixture.componentInstance;
     component.filterForm.patchValue({ searchQuery: 'Cobol' });
+    tick(150);
 
     const page = text(fixture);
     expect(page).toContain('projects.noMatchingProjects');
@@ -184,7 +185,7 @@ describe('ProjectListComponent', () => {
 
     expect(component.filterForm.value.searchQuery).toBeNull();
     expect(titles(fixture).length).toBe(3);
-  });
+  }));
 
   it('reports projects that could not be loaded', () => {
     const consoleError = spyOn(console, 'error');
@@ -352,15 +353,16 @@ describe('ProjectListComponent', () => {
       expect(component.pagedProjects.length).toBe(6);
     });
 
-    it('goes back to the first page when the filters change', () => {
+    it('goes back to the first page when the filters change', fakeAsync(() => {
       const fixture = create(many(30));
       const component = fixture.componentInstance;
       component.onPageChange({ pageIndex: 2, pageSize: 12, length: 30 });
 
       component.filterForm.patchValue({ searchQuery: 'Mission' });
+      tick(150);
 
       expect(component.pageIndex).toBe(0);
-    });
+    }));
   });
 
   it('opens the filters and focuses the search on the keyboard shortcut', async () => {
@@ -407,7 +409,7 @@ describe('ProjectListComponent', () => {
     expect(element.querySelector('app-project-selection-bar')).toBeNull();
   });
 
-  it('starts from the filters in the address and keeps the address in step', () => {
+  it('starts from the filters in the address and keeps the address in step', fakeAsync(() => {
     const fixture = create([
       { id: 1, role: 'Java', dailyRate: 600, techStack: 'Java' },
       { id: 2, role: 'Kafka', dailyRate: 700, techStack: 'Kafka', archivedAt: '2026-10-01T03:30:00' },
@@ -422,12 +424,13 @@ describe('ProjectListComponent', () => {
     expect(component.filterForm.value.archived).toBe('active');
 
     component.filterForm.patchValue({ archived: '', searchQuery: 'kafka' });
+    tick(150);
 
     expect(titles(fixture)).toEqual(['Kafka']);
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
       queryParams: { q: 'kafka', min: '500' }, replaceUrl: true
     }));
-  });
+  }));
 
   it('derives the reversion rate from the official URSSAF rate when one is known, else from 40 %', () => {
     const estimated = create().componentInstance;

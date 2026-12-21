@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, debounce, forkJoin, of, timer } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -271,8 +271,17 @@ export class ProjectListComponent implements OnInit {
   /** Starts from the filters in the address, and keeps the address in step so the view can be bookmarked. */
   setupFilters(): void {
     this.filterForm.patchValue(filtersFromParams(this.route.snapshot.queryParamMap), { emitEvent: false });
+    let previousQuery = this.filterForm.value.searchQuery ?? '';
     this.filterForm.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        debounce(filters => {
+          const query = filters?.searchQuery ?? '';
+          const queryChanged = query !== previousQuery;
+          previousQuery = query;
+          return queryChanged && query !== '' ? timer(150) : of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
       .subscribe(filters => {
         this.applyFilters();
         void this.router.navigate([], { relativeTo: this.route, queryParams: filtersToParams(filters), replaceUrl: true });

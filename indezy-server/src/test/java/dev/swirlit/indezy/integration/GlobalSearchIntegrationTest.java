@@ -69,6 +69,27 @@ class GlobalSearchIntegrationTest {
             insert into project_notes (id, project_id, content, created_at, updated_at, version)
             values (400, 400, 'Appel avec Hélène : la mission démarre en janvier, budget validé.', CURRENT_TIMESTAMP,
                     CURRENT_TIMESTAMP, 0)""");
+        jdbc.update("""
+            insert into sources (id, name, type, is_listing, link, notes, freelance_id, created_at, updated_at, version)
+            values (400, 'Free-Work', 'JOB_BOARD', false, 'https://www.free-work.com', 'Portail freelance', 100,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)""");
+        jdbc.update("""
+            insert into invoices (id, freelance_id, client_id, project_id, project_role, kind, number, status,
+                                  issue_date, due_date, language, notes, created_at, updated_at, version)
+            values (400, 100, 400, 400, 'Développeur Kafka', 'INVOICE', 'F2026-0400', 'ISSUED',
+                    DATE '2026-05-01', DATE '2026-05-31', 'FR', 'Facture mai',
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)""");
+        jdbc.update("""
+            insert into quotes (id, freelance_id, client_id, project_id, project_role, number, status,
+                                issue_date, validity_days, valid_until, language, notes, created_at, updated_at, version)
+            values (400, 100, 400, 400, 'Développeur Kafka', 'D2026-0400', 'SENT',
+                    DATE '2026-04-15', 30, DATE '2026-05-15', 'FR', 'Proposition initiale',
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)""");
+        jdbc.update("""
+            insert into expenses (id, freelance_id, spent_on, label, category, amount, vat, rebillable, project_role,
+                                  notes, created_at, updated_at, version)
+            values (400, 100, DATE '2026-05-10', 'TGV Paris Lyon', 'TRAIN', 120.00, 10.91, false, 'Développeur Kafka',
+                    'Déplacement client', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)""");
     }
 
     @Test
@@ -92,6 +113,16 @@ class GlobalSearchIntegrationTest {
         search("kafka janvier")
             .andExpect(jsonPath("$.notes", hasSize(0)))
             .andExpect(jsonPath("$.projects", hasSize(0)));
+        search("F2026-0400")
+            .andExpect(jsonPath("$.invoices[0].title").value("F2026-0400"))
+            .andExpect(jsonPath("$.invoices[0].subtitle").value("Société Générale"));
+        search("D2026-0400")
+            .andExpect(jsonPath("$.quotes[0].title").value("D2026-0400"))
+            .andExpect(jsonPath("$.quotes[0].subtitle").value("Société Générale"));
+        search("TGV Lyon")
+            .andExpect(jsonPath("$.expenses[0].title").value("TGV Paris Lyon"));
+        search("Free-Work")
+            .andExpect(jsonPath("$.sources[0].title").value("Free-Work"));
     }
 
     @Test

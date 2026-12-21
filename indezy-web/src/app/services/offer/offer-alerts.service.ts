@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, catchError, of } from 'rxjs';
 import { OfferService } from './offer.service';
@@ -13,6 +13,7 @@ export const OFFER_ALERTS_REFRESH_MS = 5 * 60 * 1000;
 export class OfferAlertsService {
   private readonly offerService = inject(OfferService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly zone = inject(NgZone);
   private readonly count$ = new BehaviorSubject(0);
   private timer: ReturnType<typeof setInterval> | null = null;
   /** A count skipped while the tab was hidden, made once it shows again. */
@@ -20,7 +21,7 @@ export class OfferAlertsService {
   private readonly onShown = (): void => {
     if (!document.hidden && this.missed) {
       this.missed = false;
-      this.refresh();
+      this.zone.run(() => this.refresh());
     }
   };
   readonly newOffers$: Observable<number> = this.count$.asObservable();
@@ -33,14 +34,16 @@ export class OfferAlertsService {
   start(): void {
     this.refresh();
     if (this.timer === null) {
-      this.timer = setInterval(() => {
-        if (document.hidden) {
-          this.missed = true;
-        } else {
-          this.refresh();
-        }
-      }, OFFER_ALERTS_REFRESH_MS);
-      document.addEventListener('visibilitychange', this.onShown);
+      this.zone.runOutsideAngular(() => {
+        this.timer = setInterval(() => {
+          if (document.hidden) {
+            this.missed = true;
+          } else {
+            this.zone.run(() => this.refresh());
+          }
+        }, OFFER_ALERTS_REFRESH_MS);
+        document.addEventListener('visibilitychange', this.onShown);
+      });
     }
   }
 

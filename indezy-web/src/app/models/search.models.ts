@@ -19,4 +19,8 @@ export interface GlobalSearchResult {
   members: SearchHit[];
   posts: SearchHit[];
   messages: SearchHit[];
+  invoices?: SearchHit[];
+  quotes?: SearchHit[];
+  expenses?: SearchHit[];
+  sources?: SearchHit[];
 }

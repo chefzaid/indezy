@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, catchError, combineLatest, map, of } from 'rxjs';
 import { NetworkService } from './network.service';
@@ -18,6 +18,7 @@ export const NETWORK_NOTICES_REFRESH_MS = 60 * 1000;
 export class NetworkNoticesService {
   private readonly network = inject(NetworkService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly zone = inject(NgZone);
   private readonly messagesApi = inject(NetworkMessagesService);
   private readonly stream = inject(NetworkStreamService);
   private readonly count$ = new BehaviorSubject(0);
@@ -28,7 +29,7 @@ export class NetworkNoticesService {
   private readonly onShown = (): void => {
     if (!document.hidden && this.missed) {
       this.missed = false;
-      this.refresh();
+      this.zone.run(() => this.refresh());
     }
   };
   readonly unread$: Observable<number> = this.count$.asObservable();
@@ -56,17 +57,19 @@ export class NetworkNoticesService {
     this.refresh();
     this.stream.start();
     if (this.timer === null) {
-      this.timer = setInterval(() => {
-        if (this.stream.connected) {
-          return;
-        }
-        if (document.hidden) {
-          this.missed = true;
-        } else {
-          this.refresh();
-        }
-      }, NETWORK_NOTICES_REFRESH_MS);
-      document.addEventListener('visibilitychange', this.onShown);
+      this.zone.runOutsideAngular(() => {
+        this.timer = setInterval(() => {
+          if (this.stream.connected) {
+            return;
+          }
+          if (document.hidden) {
+            this.missed = true;
+          } else {
+            this.zone.run(() => this.refresh());
+          }
+        }, NETWORK_NOTICES_REFRESH_MS);
+        document.addEventListener('visibilitychange', this.onShown);
+      });
     }
   }
 

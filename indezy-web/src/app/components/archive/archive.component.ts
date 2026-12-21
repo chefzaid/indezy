@@ -1,20 +1,26 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatButtonModule } from '@angular/material/button';
+import { forkJoin } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { ProjectService } from '../../services/project/project.service';
 import { AuthService } from '../../services/auth/auth.service';
-import { ProjectDto, isClosedStatus } from '../../models';
+import { LOST_REASONS, LostReason, ProjectDto, ProjectStatus, isClosedStatus } from '../../models';
 import { LoadingComponent } from '../../shared/components/loading/loading.component';
 import { NotificationService } from '../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
+import { IdSelection } from '../../shared/utils/id-selection';
+import { countKey } from '../../shared/utils/count-key';
 import { EnterOpensDirective } from '../../shared/directives/enter-opens.directive';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
@@ -27,21 +33,32 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
 @Component({
   selector: 'app-archive',
   imports: [PageHeaderComponent, LoadFailedComponent,
-    CommonModule, FormsModule, RouterModule, MatCardModule, MatIconModule, EnterOpensDirective,
-    MatFormFieldModule, MatInputModule, MatChipsModule, MatButtonModule, TranslateModule, LoadingComponent
+    CommonModule, FormsModule, RouterModule, MatCardModule, MatCheckboxModule, MatIconModule, EnterOpensDirective,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule, MatButtonModule, TranslateModule, LoadingComponent
   ],
   templateUrl: './archive.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./archive.component.scss']
 })
 export class ArchiveComponent implements OnInit {
+  readonly countKey = countKey;
+  readonly lostReasons = LOST_REASONS;
+  readonly statusOptions: (ProjectStatus | 'ARCHIVED')[] = [
+    ProjectStatus.WON, ProjectStatus.LOST, ProjectStatus.WITHDRAWN, 'ARCHIVED'
+  ];
+
   filteredProjects: ProjectDto[] = [];
   searchQuery = '';
+  statusFilter: '' | ProjectStatus | 'ARCHIVED' = '';
+  lostReasonFilter: '' | LostReason = '';
   isLoading = false;
   loadFailed = false;
+  bulkBusy = false;
   readonly restoringIds = new Set<number>();
+  readonly selection = new IdSelection();
 
   private archivedProjects: ProjectDto[] = [];
+  private readonly confirmDialog = inject(ConfirmDialogService);
 
   constructor(
     private readonly projectService: ProjectService,
@@ -63,6 +80,7 @@ export class ArchiveComponent implements OnInit {
     this.projectService.getByFreelanceId(freelanceId).subscribe({
       next: projects => {
         this.archivedProjects = this.toArchived(projects);
+        this.selection.retain(this.archivedProjects.map(item => item.id));
         this.applySearch();
         this.isLoading = false;
       },
@@ -75,6 +93,27 @@ export class ArchiveComponent implements OnInit {
 
   onSearch(): void {
     this.applySearch();
+  }
+
+  hasActiveFilters(): boolean {
+    return !!this.searchQuery.trim() || !!this.statusFilter || !!this.lostReasonFilter;
+  }
+
+  clearFilters(): void {
+    this.searchQuery = '';
+    this.statusFilter = '';
+    this.lostReasonFilter = '';
+    this.applySearch();
+  }
+
+  get filteredIds(): (number | undefined)[] {
+    return this.filteredProjects.map(project => project.id);
+  }
+
+  get selectedRestorableIds(): number[] {
+    return this.archivedProjects
+      .filter(project => project.id !== undefined && this.selection.has(project.id) && !!project.archivedAt)
+      .map(project => project.id!);
   }
 
   /** Keeps closed (won/lost) and archived opportunities, most recent first: archived ones by when they were archived. */
@@ -96,6 +135,7 @@ export class ArchiveComponent implements OnInit {
       next: saved => {
         this.restoringIds.delete(id);
         this.archivedProjects = this.toArchived(this.archivedProjects.map(item => item.id === saved.id ? saved : item));
+        this.selection.retain(this.archivedProjects.map(item => item.id));
         this.applySearch();
         this.notificationService.success('archive.restoredSuccess');
       },
@@ -106,6 +146,61 @@ export class ArchiveComponent implements OnInit {
     });
   }
 
+  restoreSelected(): void {
+    const ids = this.selectedRestorableIds;
+    if (!ids.length || this.bulkBusy) {
+      return;
+    }
+    this.bulkBusy = true;
+    forkJoin(ids.map(id => this.projectService.restore(id))).subscribe({
+      next: restored => {
+        const byId = new Map(restored.filter(item => item.id !== undefined).map(item => [item.id!, item]));
+        this.archivedProjects = this.toArchived(this.archivedProjects.map(item => item.id && byId.has(item.id) ? byId.get(item.id)! : item));
+        this.selection.clear();
+        this.applySearch();
+        this.bulkBusy = false;
+        this.notificationService.success('archive.restoredSuccess');
+      },
+      error: () => {
+        this.bulkBusy = false;
+        this.notificationService.error('archive.restoreError');
+      }
+    });
+  }
+
+  deleteSelected(): void {
+    const ids = this.selection.ids;
+    if (!ids.length || this.bulkBusy) {
+      return;
+    }
+    this.confirmDialog.confirm({
+      messageKey: countKey('archive.confirmBulkDelete', ids.length),
+      messageParams: { count: ids.length },
+      confirmKey: 'common.delete',
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.bulkBusy = true;
+      forkJoin(ids.map(id => this.projectService.delete(id))).subscribe({
+        next: () => {
+          const removed = new Set(ids);
+          this.archivedProjects = this.archivedProjects.filter(item => !item.id || !removed.has(item.id));
+          this.selection.clear();
+          this.applySearch();
+          this.bulkBusy = false;
+          this.notificationService.success(countKey('archive.bulkDeleted', ids.length), 3000, { count: ids.length });
+        },
+        error: () => {
+          this.bulkBusy = false;
+          this.notificationService.error('errors.deletingProject');
+          this.loadArchive();
+        }
+      });
+    });
+  }
+
   /** Filters projects whose searchable text fields contain the query (case-insensitive). */
   matchQuery(projects: ProjectDto[], query: string): ProjectDto[] {
     const normalized = query.trim().toLowerCase();
@@ -113,12 +208,21 @@ export class ArchiveComponent implements OnInit {
       return projects;
     }
     return projects.filter(project =>
-      [project.role, project.description, project.techStack, project.notes, project.clientName]
+      [project.role, project.description, project.techStack, project.notes, project.clientName, project.middlemanName]
         .some(field => (field ?? '').toLowerCase().includes(normalized)));
   }
 
   private applySearch(): void {
-    this.filteredProjects = this.matchQuery(this.archivedProjects, this.searchQuery);
+    let list = this.matchQuery(this.archivedProjects, this.searchQuery);
+    if (this.statusFilter === 'ARCHIVED') {
+      list = list.filter(project => !!project.archivedAt);
+    } else if (this.statusFilter) {
+      list = list.filter(project => project.status === this.statusFilter);
+    }
+    if (this.lostReasonFilter) {
+      list = list.filter(project => project.lostReason === this.lostReasonFilter);
+    }
+    this.filteredProjects = list;
   }
 
   private time(project: ProjectDto): number {

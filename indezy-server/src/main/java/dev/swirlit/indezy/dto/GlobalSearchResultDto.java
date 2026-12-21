@@ -6,7 +6,8 @@ import java.util.List;
 
 /** What the global search found in a workspace, by kind, each list at most a few hits, best first. */
 public record GlobalSearchResultDto(List<Hit> projects, List<Hit> clients, List<Hit> contacts, List<Hit> notes, List<Hit> members,
-                                    List<Hit> posts, List<Hit> messages) {
+                                    List<Hit> posts, List<Hit> messages, List<Hit> invoices, List<Hit> quotes, List<Hit> expenses,
+                                    List<Hit> sources) {
 
     public GlobalSearchResultDto {
         projects = List.copyOf(projects);
@@ -16,6 +17,15 @@ public record GlobalSearchResultDto(List<Hit> projects, List<Hit> clients, List<
         members = List.copyOf(members);
         posts = List.copyOf(posts);
         messages = List.copyOf(messages);
+        invoices = invoices == null ? List.of() : List.copyOf(invoices);
+        quotes = quotes == null ? List.of() : List.copyOf(quotes);
+        expenses = expenses == null ? List.of() : List.copyOf(expenses);
+        sources = sources == null ? List.of() : List.copyOf(sources);
+    }
+
+    public GlobalSearchResultDto(List<Hit> projects, List<Hit> clients, List<Hit> contacts, List<Hit> notes, List<Hit> members,
+                                 List<Hit> posts, List<Hit> messages) {
+        this(projects, clients, contacts, notes, members, posts, messages, List.of(), List.of(), List.of(), List.of());
     }
 
     /**

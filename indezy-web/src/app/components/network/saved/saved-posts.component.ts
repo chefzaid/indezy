@@ -17,7 +17,7 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
   imports: [NetworkNavComponent, PageHeaderComponent, MatButtonModule, MatChipsModule, TranslateModule, PostCardComponent, NetworkFilesComponent],
   templateUrl: './saved-posts.component.html',
   styleUrls: ['./saved-posts.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SavedPostsComponent implements OnInit {
   /** Within the reader's own page, as one of its tabs: without the network's tabs and its own header. */
@@ -43,6 +43,7 @@ export class SavedPostsComponent implements OnInit {
 
   showDocuments(on: boolean): void {
     this.documentsOnly = on;
+    this.changes.markForCheck();
   }
 
   ngOnInit(): void {
@@ -72,6 +73,7 @@ export class SavedPostsComponent implements OnInit {
   changed(post: NetworkPost): void {
     if (!post.bookmarked) {
       this.posts = this.posts.filter(item => item.id !== post.id);
+      this.changes.markForCheck();
     }
   }
 }

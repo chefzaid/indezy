@@ -25,7 +25,7 @@ const TRENDING = 5;
   imports: [RouterLink, MatButtonModule, TranslateModule, MemberAvatarComponent],
   templateUrl: './network-side.component.html',
   styleUrls: ['./network-side.component.scss', '../feed/network-feed-side.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NetworkSideComponent implements OnInit {
   private readonly network = inject(NetworkService);

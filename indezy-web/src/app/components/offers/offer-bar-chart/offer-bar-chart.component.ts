@@ -3,11 +3,12 @@ import {
   OnChanges, OnDestroy, ViewChild, inject
 } from '@angular/core';
 import { skip, Subscription } from 'rxjs';
-import { Chart, registerables } from 'chart.js';
+import { Chart } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../../shared/charts/chart-theme';
+import { registerAppCharts } from '../../../shared/charts/register-charts';
 import { ThemeService } from '../../../shared/theme/theme.service';
 
-Chart.register(...registerables);
+registerAppCharts();
 
 /** A small bar chart of the market snapshot; screen readers get its values from `description`. */
 @Component({

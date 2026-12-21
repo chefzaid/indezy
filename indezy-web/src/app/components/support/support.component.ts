@@ -32,7 +32,7 @@ import { version as APP_VERSION } from '../../../../package.json';
     MatSelectModule, TranslateModule, PageHeaderComponent],
   templateUrl: './support.component.html',
   styleUrls: ['./support.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SupportComponent implements OnInit, LeavesUnsaved {
   /** The form's directive, reset with it after a send so its emptied fields show no error. */

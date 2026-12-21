@@ -111,7 +111,12 @@
     "restoredSuccess": "Opportunity back in its pipeline column",
     "archiveError": "The opportunity could not be archived",
     "restoreError": "The opportunity could not be restored",
-    "archiveHint": "Take it out of the pipeline; it keeps its status"
+    "archiveHint": "Take it out of the pipeline; it keeps its status",
+    "archivedOnly": "Archived only",
+    "confirmBulkDelete": "Delete {{count}} archived opportunities permanently?",
+    "confirmBulkDeleteOne": "Delete {{count}} archived opportunity permanently?",
+    "bulkDeleted": "{{count}} opportunities deleted",
+    "bulkDeletedOne": "{{count}} opportunity deleted"
   },
   "auth": {
     "forgotPassword": "Forgot your password?",
@@ -1144,6 +1149,11 @@
     "addSource": "Add a source",
     "addPlatforms": "Start by adding your search platforms!",
     "confirmDelete": "Are you sure you want to delete the source \"{{name}}\"?",
+    "confirmBulkDelete": "Delete {{count}} selected sources?",
+    "confirmBulkDeleteOne": "Delete {{count}} selected source?",
+    "bulkDeleted": "{{count}} sources deleted",
+    "bulkDeletedOne": "{{count}} source deleted",
+    "opportunities": "Opportunities",
     "deleteSuccess": "Source deleted successfully",
     "createSuccess": "Source created successfully",
     "updateSuccess": "Source updated successfully",
@@ -3318,6 +3328,10 @@
       "clients": "Clients",
       "contacts": "Contacts",
       "notes": "Notes",
+      "invoices": "Invoices",
+      "quotes": "Quotes",
+      "expenses": "Expense reports",
+      "sources": "Sources",
       "members": "Members",
       "posts": "Posts",
       "messages": "Messages"

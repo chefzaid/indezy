@@ -17,7 +17,7 @@ import { finalize } from 'rxjs';
   imports: [NetworkNavComponent, DatePipe, MatButtonModule, TranslateModule, PageHeaderComponent],
   templateUrl: './network-drafts.component.html',
   styleUrls: ['./network-drafts.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NetworkDraftsComponent implements OnInit {
   /** Within the reader's own page, as one of its tabs: without the network's tabs and its own header. */
@@ -50,10 +50,15 @@ export class NetworkDraftsComponent implements OnInit {
       return;
     }
     this.publishing.add(draft.id);
-    this.network.publishDraft(draft.id).pipe(finalize(() => this.publishing.delete(draft.id))).subscribe({
+    this.changes.markForCheck();
+    this.network.publishDraft(draft.id).pipe(finalize(() => {
+      this.publishing.delete(draft.id);
+      this.changes.markForCheck();
+    })).subscribe({
       next: answer => {
         this.drafts = this.drafts.filter(item => item.id !== draft.id);
         this.notifications.success(isHeld(answer) ? 'network.feed.held' : 'network.drafts.published');
+        this.changes.markForCheck();
       },
       error: () => this.notifications.error('network.feed.postError')
     });
@@ -63,7 +68,10 @@ export class NetworkDraftsComponent implements OnInit {
     this.confirm.confirm({ messageKey: 'network.drafts.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
       if (confirmed) {
         this.network.deleteDraft(draft.id).subscribe({
-          next: () => this.drafts = this.drafts.filter(item => item.id !== draft.id),
+          next: () => {
+            this.drafts = this.drafts.filter(item => item.id !== draft.id);
+            this.changes.markForCheck();
+          },
           error: () => this.notifications.error('common.deleteError')
         });
       }

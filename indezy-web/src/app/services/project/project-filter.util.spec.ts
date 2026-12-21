@@ -88,6 +88,14 @@ describe('project filters', () => {
     expect(filterProjects(opportunities, { client: 'studio' }).map(p => p.id)).toEqual([3]);
     expect(filterProjects([project({})], { selectedTechStack: ['Java'], client: 'Acme' })).toEqual([]);
     expect(filterProjects([project({})], { client: 'Acme' })).toEqual([]);
+
+    const extended = [
+      project({ id: 10, middlemanName: 'Capgemini', sourceName: 'Free-Work', workAddress: 'La Défense', notes: 'Urgent renewal' })
+    ];
+    expect(filterProjects(extended, { searchQuery: 'capgemini' }).map(p => p.id)).toEqual([10]);
+    expect(filterProjects(extended, { searchQuery: 'free-work' }).map(p => p.id)).toEqual([10]);
+    expect(filterProjects(extended, { searchQuery: 'défense' }).map(p => p.id)).toEqual([10]);
+    expect(filterProjects(extended, { searchQuery: 'renewal' }).map(p => p.id)).toEqual([10]);
   });
 
   it('includes date boundaries, rejects missing values on active filters, and matches skill aliases', () => {

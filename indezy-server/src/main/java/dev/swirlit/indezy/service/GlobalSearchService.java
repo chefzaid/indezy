@@ -4,19 +4,30 @@ import dev.swirlit.indezy.dto.GlobalSearchResultDto;
 import dev.swirlit.indezy.dto.GlobalSearchResultDto.Hit;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.Expense;
+import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.ProjectNote;
+import dev.swirlit.indezy.model.Quote;
+import dev.swirlit.indezy.model.Source;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
+import dev.swirlit.indezy.repository.SourceRepository;
 import dev.swirlit.indezy.util.TextFolding;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
@@ -40,6 +51,30 @@ public class GlobalSearchService {
     private final ContactRepository contacts;
     private final ProjectNoteRepository notes;
     private final NetworkSearchService networkSearch;
+    private InvoiceRepository invoices;
+    private QuoteRepository quotes;
+    private ExpenseRepository expenses;
+    private SourceRepository sources;
+
+    @Autowired(required = false)
+    void setInvoices(InvoiceRepository invoiceRepository) {
+        this.invoices = invoiceRepository;
+    }
+
+    @Autowired(required = false)
+    void setQuotes(QuoteRepository quoteRepository) {
+        this.quotes = quoteRepository;
+    }
+
+    @Autowired(required = false)
+    void setExpenses(ExpenseRepository expenseRepository) {
+        this.expenses = expenseRepository;
+    }
+
+    @Autowired(required = false)
+    void setSources(SourceRepository sourceRepository) {
+        this.sources = sourceRepository;
+    }
 
     /** The workspace's records holding every word, and, for its member, the network's members and posts. */
     public GlobalSearchResultDto search(Long freelanceId, Long userId, String query) {
@@ -49,13 +84,20 @@ public class GlobalSearchService {
             throw new IllegalArgumentException(
                 String.format("Search for %d to %d characters", MIN_QUERY, MAX_QUERY));
         }
+        List<Client> allClients = clients.findByFreelanceId(freelanceId);
+        Map<Long, String> clientNames = new HashMap<>();
+        for (Client client : allClients) {
+            if (client.getId() != null) {
+                clientNames.put(client.getId(), client.getCompanyName());
+            }
+        }
         List<Hit> projectHits = projects.findByFreelanceId(freelanceId).stream()
             .sorted(Comparator.comparing(Project::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
             .map(project -> hit(words, project.getId(), project.getRole(), clientName(project.getClient()),
                 project.getRole(), clientName(project.getClient()), clientName(project.getMiddleman()),
                 project.getTechStack(), project.getDescription(), project.getNotes()))
             .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
-        List<Hit> clientHits = clients.findByFreelanceId(freelanceId).stream()
+        List<Hit> clientHits = allClients.stream()
             .sorted(Comparator.comparing(Client::getCompanyName, String.CASE_INSENSITIVE_ORDER))
             .map(client -> hit(words, client.getId(), client.getCompanyName(), client.getCity(),
                 client.getCompanyName(), client.getCity(), client.getDomain(), client.getNotes()))
@@ -68,8 +110,79 @@ public class GlobalSearchService {
         List<Hit> noteHits = notes.findByFreelanceId(freelanceId).stream()
             .map(note -> noteHit(words, note))
             .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+        List<Hit> invoiceHits = searchInvoices(freelanceId, words, clientNames);
+        List<Hit> quoteHits = searchQuotes(freelanceId, words, clientNames);
+        List<Hit> expenseHits = searchExpenses(freelanceId, words);
+        List<Hit> sourceHits = searchSources(freelanceId, words);
         NetworkSearchService.Found network = networkSearch.search(userId, words, HITS_PER_KIND);
-        return new GlobalSearchResultDto(projectHits, clientHits, contactHits, noteHits, network.members(), network.posts(), network.messages());
+        return new GlobalSearchResultDto(projectHits, clientHits, contactHits, noteHits, network.members(), network.posts(), network.messages(),
+            invoiceHits, quoteHits, expenseHits, sourceHits);
+    }
+
+    private List<Hit> searchInvoices(Long freelanceId, List<String> words, Map<Long, String> clientNames) {
+        InvoiceRepository repo = this.invoices;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
+            .map(invoice -> invoiceHit(words, invoice, clientNames.get(invoice.getClientId())))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private static Hit invoiceHit(List<String> words, Invoice invoice, String buyer) {
+        String title = invoice.getNumber() != null && !invoice.getNumber().isBlank() ? invoice.getNumber() : invoice.getProjectRole();
+        String subtitle = buyer != null ? buyer : invoice.getProjectRole();
+        return hit(words, invoice.getId(), title != null ? title : "#" + invoice.getId(), subtitle,
+            invoice.getNumber(), buyer, invoice.getProjectRole(), invoice.getQuoteNumber(), invoice.getCreditedNumber(), invoice.getNotes());
+    }
+
+    private List<Hit> searchQuotes(Long freelanceId, List<String> words, Map<Long, String> clientNames) {
+        QuoteRepository repo = this.quotes;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
+            .map(quote -> quoteHit(words, quote, clientNames.get(quote.getClientId())))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private static Hit quoteHit(List<String> words, Quote quote, String buyer) {
+        String title = quote.getNumber() != null && !quote.getNumber().isBlank() ? quote.getNumber() : quote.getProjectRole();
+        String subtitle = buyer != null ? buyer : quote.getProjectRole();
+        return hit(words, quote.getId(), title != null ? title : "#" + quote.getId(), subtitle,
+            quote.getNumber(), buyer, quote.getProjectRole(), quote.getTerms(), quote.getNotes());
+    }
+
+    private List<Hit> searchExpenses(Long freelanceId, List<String> words) {
+        ExpenseRepository repo = this.expenses;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByFreelanceIdOrderBySpentOnDescIdDesc(freelanceId).stream()
+            .map(expense -> expenseHit(words, expense))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private static Hit expenseHit(List<String> words, Expense expense) {
+        String category = expense.getCategory() == null ? null : expense.getCategory().name();
+        String title = expense.getLabel() != null && !expense.getLabel().isBlank() ? expense.getLabel() : category;
+        String subtitle = expense.getProjectRole() != null ? expense.getProjectRole() :
+            expense.getSpentOn() != null ? expense.getSpentOn().toString() : null;
+        return hit(words, expense.getId(), title != null ? title : "#" + expense.getId(), subtitle,
+            expense.getLabel(), expense.getProjectRole(), category, expense.getNotes());
+    }
+
+    private List<Hit> searchSources(Long freelanceId, List<String> words) {
+        SourceRepository repo = this.sources;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByFreelanceId(freelanceId).stream()
+            .sorted(Comparator.comparing(Source::getName, String.CASE_INSENSITIVE_ORDER))
+            .map(source -> hit(words, source.getId(), source.getName(),
+                source.getType() == null ? null : source.getType().name(),
+                source.getName(), source.getLink(), source.getNotes()))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
     }
 
     /**

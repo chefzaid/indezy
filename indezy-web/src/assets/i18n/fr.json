@@ -111,7 +111,12 @@
     "restoredSuccess": "Opportunité remise dans sa colonne du pipeline",
     "archiveError": "L'opportunité n'a pas pu être archivée",
     "restoreError": "L'opportunité n'a pas pu être restaurée",
-    "archiveHint": "La sortir du pipeline ; elle garde son statut"
+    "archiveHint": "La sortir du pipeline ; elle garde son statut",
+    "archivedOnly": "Archivées uniquement",
+    "confirmBulkDelete": "Supprimer définitivement {{count}} opportunités archivées ?",
+    "confirmBulkDeleteOne": "Supprimer définitivement {{count}} opportunité archivée ?",
+    "bulkDeleted": "{{count}} opportunités supprimées",
+    "bulkDeletedOne": "{{count}} opportunité supprimée"
   },
   "auth": {
     "forgotPassword": "Mot de passe oublié ?",
@@ -1144,6 +1149,11 @@
     "addSource": "Ajouter une source",
     "addPlatforms": "Commencez par ajouter vos plateformes de recherche !",
     "confirmDelete": "Êtes-vous sûr de vouloir supprimer la source « {{name}} » ?",
+    "confirmBulkDelete": "Supprimer {{count}} sources sélectionnées ?",
+    "confirmBulkDeleteOne": "Supprimer {{count}} source sélectionnée ?",
+    "bulkDeleted": "{{count}} sources supprimées",
+    "bulkDeletedOne": "{{count}} source supprimée",
+    "opportunities": "Opportunités",
     "deleteSuccess": "Source supprimée avec succès",
     "createSuccess": "Source créée avec succès",
     "updateSuccess": "Source modifiée avec succès",
@@ -3318,6 +3328,10 @@
       "clients": "Clients",
       "contacts": "Contacts",
       "notes": "Notes",
+      "invoices": "Factures",
+      "quotes": "Devis",
+      "expenses": "Notes de frais",
+      "sources": "Sources",
       "members": "Membres",
       "posts": "Publications",
       "messages": "Messages"

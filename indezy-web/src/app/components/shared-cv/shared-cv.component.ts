@@ -69,7 +69,7 @@ import { dashedWords } from '../../shared/utils/dashed-words';
     .state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px 0; }
     .state-icon { width: 40px; height: 40px; font-size: 40px; color: var(--mat-sys-on-surface-variant); }
   `],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SharedCvComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

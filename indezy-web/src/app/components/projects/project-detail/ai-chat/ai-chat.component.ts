@@ -28,7 +28,7 @@ const QUESTION_MAX = 2_000;
     TranslateModule],
   templateUrl: './ai-chat.component.html',
   styleUrls: ['./ai-chat.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AiChatComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) projectId!: number;

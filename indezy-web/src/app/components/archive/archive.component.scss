@@ -1,7 +1,42 @@
-.archive-search {
-  width: 100%;
-  max-width: 480px;
+.archive-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 16px;
+}
+
+.archive-search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.archive-filter {
+  flex: 0 1 200px;
+  min-width: 160px;
+}
+
+.archive-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--app-surface-subtle, rgba(0, 0, 0, 0.04));
+
+  .selection-count {
+    font-weight: 500;
+    margin-right: auto;
+  }
+}
+
+.archive-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .archive-empty {

@@ -34,7 +34,7 @@ import { MemberAvatarComponent } from '../avatar/member-avatar.component';
     .gone { flex-direction: row; align-items: center; color: var(--app-text-muted); font-size: 0.8125rem; }
     .gone mat-icon { width: 18px; height: 18px; font-size: 18px; }
   `],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SharedPostComponent implements OnChanges {
   private readonly network = inject(NetworkService);

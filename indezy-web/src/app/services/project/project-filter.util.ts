@@ -141,7 +141,8 @@ function matchesSearchQuery(project: ProjectDto, filters: ProjectFilterValues): 
   }
   const query = filters.searchQuery.toLowerCase();
   const searchableText = [
-    project.role, project.clientName, project.description, project.techStack
+    project.role, project.clientName, project.middlemanName, project.sourceName,
+    project.workAddress, project.description, project.techStack, project.notes
   ].filter(Boolean).join(' ').toLowerCase();
   return searchableText.includes(query);
 }

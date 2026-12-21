@@ -1,21 +1,23 @@
 import {
-  AfterViewInit, Component, ElementRef, Input, LOCALE_ID, NgZone,
+  AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, Input, LOCALE_ID, NgZone,
   OnChanges, OnDestroy, ViewChild, inject
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { skip, Subscription } from 'rxjs';
-import { Chart, registerables } from 'chart.js';
+import { Chart } from 'chart.js';
 import { DailyRateRange } from '../../../models';
 import { applyChartTheme, themeColor } from '../../../shared/charts/chart-theme';
+import { registerAppCharts } from '../../../shared/charts/register-charts';
 import { ThemeService } from '../../../shared/theme/theme.service';
 
-Chart.register(...registerables);
+registerAppCharts();
 
 /** Exact negotiated rates, with the same localized values on the axis and for screen readers. */
 @Component({
   selector: 'app-daily-rate-chart',
   template: '<canvas #canvas role="img" [attr.aria-label]="description"></canvas>',
-  styles: ':host { display: block; height: 100%; }'
+  styles: ':host { display: block; height: 100%; }',
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input({ required: true }) rates: DailyRateRange[] = [];

@@ -12,6 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog } from '@angular/material/dialog';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -30,9 +31,11 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { relativeDay } from '../../../shared/utils/relative-time';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { countKey } from '../../../shared/utils/count-key';
+import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
 
 @Component({
     selector: 'app-contact-list',
+    providers: [TRANSLATED_PAGINATOR],
     imports: [PageHeaderComponent, 
     RouterModule,
     FormsModule,
@@ -44,6 +47,7 @@ import { countKey } from '../../../shared/utils/count-key';
     MatSelectModule,
     MatCardModule,
     MatProgressSpinnerModule,
+    MatPaginatorModule,
     MatTooltipModule,
     TranslateModule,
     DatePipe,
@@ -61,11 +65,16 @@ export class ContactListComponent implements OnInit, OnDestroy {
 
   contacts: ContactDto[] = [];
   filteredContacts: ContactDto[] = [];
+  pagedContacts: ContactDto[] = [];
   clients: ClientDto[] = [];
   isLoading = false;
   loadFailed = false;
   searchQuery = '';
   selectedClient: number | '' = '';
+  sortBy: 'name' | 'client' | 'lastContact' = 'name';
+  pageIndex = 0;
+  pageSize = 20;
+  readonly pageSizeOptions = [10, 20, 50];
 
   displayedColumns: string[] = ['select', 'name', 'jobTitle', 'email', 'phone', 'client', 'lastContact', 'actions'];
   /** The contacts picked to delete at once. */
@@ -143,12 +152,24 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   onClientFilterChange(): void {
+    this.pageIndex = 0;
     this.applyFilters();
+  }
+
+  onSortChange(): void {
+    this.pageIndex = 0;
+    this.applyFilters();
+  }
+
+  onPageChange(event: PageEvent): void {
+    this.pageIndex = event.pageIndex;
+    this.pageSize = event.pageSize;
+    this.updatePagedContacts();
   }
 
   private applyFilters(): void {
     const words = this.searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    this.filteredContacts = this.contacts.filter(contact => {
+    const matches = this.contacts.filter(contact => {
       if (this.selectedClient !== '' && contact.clientId !== this.selectedClient) {
         return false;
       }
@@ -160,6 +181,32 @@ export class ContactListComponent implements OnInit, OnDestroy {
         .filter(Boolean).join(' ').toLowerCase();
       return words.every(word => haystack.includes(word));
     });
+    this.filteredContacts = matches.sort((a, b) => this.compareContacts(a, b));
+    const maxPage = Math.max(0, Math.ceil(this.filteredContacts.length / this.pageSize) - 1);
+    if (this.pageIndex > maxPage) {
+      this.pageIndex = 0;
+    }
+    this.updatePagedContacts();
+  }
+
+  private updatePagedContacts(): void {
+    const start = this.pageIndex * this.pageSize;
+    this.pagedContacts = this.filteredContacts.slice(start, start + this.pageSize);
+  }
+
+  private compareContacts(a: ContactDto, b: ContactDto): number {
+    if (this.sortBy === 'client') {
+      const cmp = (a.clientName ?? '').localeCompare(b.clientName ?? '');
+      return cmp !== 0 ? cmp : this.getFullName(a).localeCompare(this.getFullName(b));
+    }
+    if (this.sortBy === 'lastContact') {
+      const aDate = a.lastContactedOn ?? '';
+      const bDate = b.lastContactedOn ?? '';
+      if (aDate !== bDate) {
+        return bDate.localeCompare(aDate);
+      }
+    }
+    return this.getFullName(a).localeCompare(this.getFullName(b));
   }
 
   hasActiveFilters(): boolean {
@@ -169,6 +216,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   clearFilters(): void {
     this.searchQuery = '';
     this.selectedClient = '';
+    this.pageIndex = 0;
     this.applyFilters();
   }
 
@@ -258,7 +306,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   get pageIds(): (number | undefined)[] {
-    return this.filteredContacts.map(item => item.id);
+    return this.pagedContacts.map(item => item.id);
   }
 
   /** Deletes the picked contacts once confirmed. */

@@ -66,7 +66,11 @@ describe('SavedPostsComponent', () => {
     component.showDocuments(true);
     fixture.detectChanges();
     expect(element.querySelector('[data-saved-no-documents]')).not.toBeNull();
-    component.posts = [{ ...component.posts[0], files: [pdf, { ...pdf, id: 10, kind: 'IMAGE' as const }] }, component.posts[1]];
+    network.saved.and.returnValue(of({
+      page: { posts: [{ ...component.posts[0], files: [pdf, { ...pdf, id: 10, kind: 'IMAGE' as const }] }, component.posts[1]], page: 0, more: false },
+      tags: ['kafka', 'spark']
+    }));
+    component.load(0);
     fixture.detectChanges();
     expect(component.documents.map(file => file.id)).toEqual([9]);
     expect(element.querySelector('[data-saved-document-list]')?.textContent).toContain('mission.pdf');
