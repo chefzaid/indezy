@@ -35,6 +35,9 @@ public class WebhookAddresses {
         if (!secure || uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawFragment() != null) {
             throw new IllegalArgumentException("A webhook address is an https:// URL without credentials");
         }
+        if (!allowPrivate && uri.getPort() != -1 && uri.getPort() != 443) {
+            throw new IllegalArgumentException("A webhook address must use standard HTTPS port 443");
+        }
         requirePublic(uri.getHost());
         return uri;
     }
@@ -58,21 +61,6 @@ public class WebhookAddresses {
     }
 
     static boolean isPublic(InetAddress address) {
-        if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress() || address.isAnyLocalAddress() ||
-            address.isMulticastAddress()) {
-            return false;
-        }
-        byte[] bytes = address.getAddress();
-        if (bytes.length == 4) {
-            int first = bytes[0] & 0xFF;
-            int second = bytes[1] & 0xFF;
-            // 100.64.0.0/10 (carrier-grade NAT, also used inside clusters) and 0.0.0.0/8.
-            return !(first == 100 && second >= 64 && second <= 127) && first != 0;
-        }
-        // fc00::/7 (unique local) and IPv4-mapped addresses are judged by what they map to.
-        if ((bytes[0] & 0xFE) == 0xFC) {
-            return false;
-        }
-        return true;
+        return dev.swirlit.indezy.scraping.PublicHosts.isPublicAddress(address);
     }
 }

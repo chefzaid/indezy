@@ -1,9 +1,11 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.WebhookEvent;
+import dev.swirlit.indezy.security.EncryptedStringConverter;
 import jakarta.persistence.Index;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -36,8 +38,9 @@ public class Webhook extends BaseEntity {
     @Column(name = "url", nullable = false, length = 500)
     private String url;
 
-    /** The HMAC key of the signatures, given to the freelancer when the webhook is created. */
-    @Column(name = "secret", nullable = false, length = 64)
+    /** The HMAC key of the signatures, encrypted at rest, given to the freelancer when the webhook is created. */
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "secret", nullable = false, length = 255)
     private String secret;
 
     @Enumerated(EnumType.STRING)

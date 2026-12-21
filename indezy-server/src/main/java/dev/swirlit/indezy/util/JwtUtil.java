@@ -3,6 +3,7 @@ package dev.swirlit.indezy.util;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,8 @@ import java.util.function.Function;
 @Slf4j
 public class JwtUtil {
 
+    static final String DEFAULT_DEV_SECRET = "indezy-super-secret-key-change-in-production";
+    private static final int MIN_PROD_SECRET_BYTES = 32;
     private static final String SESSION_CLAIM = "sid";
 
     @Value("${jwt.secret}")
@@ -27,6 +30,20 @@ public class JwtUtil {
 
     @Value("${jwt.expiration}")
     private Long expiration;
+
+    @Value("${indezy.security.require-strong-secret:false}")
+    private boolean requireStrongSecret;
+
+    @PostConstruct
+    void validateSecret() {
+        if (!requireStrongSecret) {
+            return;
+        }
+        if (secret == null || secret.isBlank() || DEFAULT_DEV_SECRET.equals(secret.strip()) ||
+            secret.getBytes(StandardCharsets.UTF_8).length < MIN_PROD_SECRET_BYTES) {
+            throw new IllegalStateException("JWT_SECRET must be set to a strong, non-default secret of at least 32 bytes in production");
+        }
+    }
 
     private SecretKey getSigningKey() {
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);

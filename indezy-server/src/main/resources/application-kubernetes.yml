@@ -7,7 +7,24 @@ logging:
     format:
       console: logstash
 
+# Disable public Swagger UI & OpenAPI docs in production unless explicitly enabled.
+springdoc:
+  api-docs:
+    enabled: ${INDEZY_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${INDEZY_SWAGGER_UI_ENABLED:false}
+
+# Serve Actuator health probes and Prometheus metrics on an internal-only management port (not routed by Traefik).
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      base-path: /actuator
+
 indezy:
+  security:
+    require-strong-secret: true
   clamav:
     # The platform's scanner in infra (TCP 3310, reachable from apps only).
     host: ${INDEZY_CLAMAV_HOST:clamav.infra.svc.cluster.local}

@@ -16,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -27,13 +26,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Tells the browsers that turned push on (see docs/features.md#web-push) of an interview starting within the hour and,
- * each weekday morning, of the follow-ups due. Each reminder is claimed in the database first, so several replicas send it
- * once. Interview times are the freelancer's, in Paris time. Each account is told in a transaction of its own: one that
- * fails is skipped and logged, the others still told, and the claims made for them kept (a single transaction would undo
- * them all, and push them again on the next run).
+ * each weekday morning, of the follow-ups due. Each reminder is claimed in a short database transaction first, so
+ * several replicas send it once and no database connection is held while outbound Web Push HTTP requests execute.
  */
 @Slf4j
 @Component
@@ -53,6 +51,9 @@ public class PushReminders {
     private final ContactInteractionService interactions;
     private final Clock clock;
 
+    private record PendingPush(PushEvent event, Long userId, Map<DocumentLanguage, String[]> text, String path) {
+    }
+
     @Scheduled(fixedDelay = 5 * 60 * 1000L, initialDelay = 2 * 60 * 1000L)
     public void interviewsSoon() {
         if (push.available()) {
@@ -63,17 +64,28 @@ public class PushReminders {
     private dev.swirlit.indezy.service.SavedOfferSearchService savedSearches;
     private org.springframework.transaction.support.TransactionTemplate isolated;
 
-    /** Each account in a transaction of its own; without one, as in tests, each runs as it comes. */
+    /** Each claim runs in its own short transaction; without one, as in unit tests, it runs directly. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setTransactions(org.springframework.transaction.PlatformTransactionManager transactions) {
         this.isolated = new org.springframework.transaction.support.TransactionTemplate(transactions);
         this.isolated.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /** Whether {@code account} told its account: false when it told nothing or failed, the failure logged with {@code what}. */
-    private boolean each(String what, Object id, java.util.function.BooleanSupplier account) {
+    /** Claims the reminder in a short transaction, then sends the Web Push outside any database transaction. */
+    private boolean claimAndPush(String what, Object id, Supplier<PendingPush> claim) {
+        PendingPush pending;
         try {
-            return isolated == null ? account.getAsBoolean() : Boolean.TRUE.equals(isolated.execute(status -> account.getAsBoolean()));
+            pending = isolated == null ? claim.get() : isolated.execute(status -> claim.get());
+        } catch (RuntimeException e) {
+            log.warn("The {} push claim of {} failed: {}", what, id, e.getMessage());
+            return false;
+        }
+        if (pending == null) {
+            return false;
+        }
+        try {
+            push.notify(pending.event(), List.of(pending.userId()), pending.text(), pending.path());
+            return true;
         } catch (RuntimeException e) {
             log.warn("The {} push of {} could not be made: {}", what, id, e.getMessage());
             return false;
@@ -98,7 +110,6 @@ public class PushReminders {
      * Pushes each account with a browser whose saved searches have more new offers than when it was last told, once per
      * increase (fewer, as once the searches are opened, are only noted); how many accounts were told.
      */
-    @Transactional
     public int newOffers() {
         dev.swirlit.indezy.service.SavedOfferSearchService searches = savedSearches;
         if (searches == null) {
@@ -106,19 +117,18 @@ public class PushReminders {
         }
         int pushed = 0;
         for (Long userId : subscriptions.findUserIds()) {
-            boolean told = each("new offers", userId, () -> {
+            boolean told = claimAndPush("new offers", userId, () -> {
                 Optional<User> user = users.findById(userId).filter(User::isActive);
                 Optional<Long> freelanceId = user.flatMap(account -> freelances.findByEmail(account.getEmail())).map(Freelance::getId);
                 if (freelanceId.isEmpty()) {
-                    return false;
+                    return null;
                 }
                 long total = searches.alerts(freelanceId.get()).newOffers();
                 long previous = Optional.ofNullable(user.get().getOffersPushedTotal()).orElse(0L);
                 if (total == previous || users.claimOffersPush(userId, previous, total) == 0 || total < previous) {
-                    return false;
+                    return null;
                 }
-                push.notify(PushEvent.OFFERS, List.of(userId), offersText(total), "/offers");
-                return true;
+                return new PendingPush(PushEvent.OFFERS, userId, offersText(total), "/offers");
             });
             pushed += told ? 1 : 0;
         }
@@ -140,18 +150,16 @@ public class PushReminders {
     }
 
     /** Pushes the interviews starting within the hour, each once; how many were pushed. */
-    @Transactional
     public int interviews() {
         LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
         int pushed = 0;
         for (InterviewStep step : steps.findRemindersDue(StepStatus.PLANNED, now, now.plus(AHEAD))) {
-            boolean told = each("interview", step.getId(), () -> {
+            boolean told = claimAndPush("interview", step.getId(), () -> {
                 Optional<User> user = users.findByEmail(step.getProject().getFreelance().getEmail()).filter(User::isActive);
                 if (user.isEmpty() || subscriptions.findByUserId(user.get().getId()).isEmpty() || steps.claimReminder(step.getId(), clock.instant()) == 0) {
-                    return false;
+                    return null;
                 }
-                push.notify(PushEvent.INTERVIEWS, List.of(user.get().getId()), interviewText(step), "/projects/" + step.getProject().getId());
-                return true;
+                return new PendingPush(PushEvent.INTERVIEWS, user.get().getId(), interviewText(step), "/projects/" + step.getProject().getId());
             });
             pushed += told ? 1 : 0;
         }
@@ -162,24 +170,22 @@ public class PushReminders {
     }
 
     /** Pushes each account with a browser to tell its follow-ups due, once a day; how many accounts were told. */
-    @Transactional
     public int followUps() {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         int pushed = 0;
         for (Long userId : subscriptions.findUserIds()) {
-            boolean told = each("follow-ups", userId, () -> {
+            boolean told = claimAndPush("follow-ups", userId, () -> {
                 Optional<Long> freelanceId = users.findById(userId).filter(User::isActive)
                     .flatMap(user -> freelances.findByEmail(user.getEmail())).map(Freelance::getId);
                 if (freelanceId.isEmpty()) {
-                    return false;
+                    return null;
                 }
                 int followUpDays = freelances.findFollowUpDays(freelanceId.get()).orElse(UserPreferenceDefaults.FOLLOW_UP_DAYS);
                 int due = interactions.followUpsDue(freelanceId.get(), followUpDays, today).size();
                 if (due == 0 || users.claimFollowUpsPush(userId, today) == 0) {
-                    return false;
+                    return null;
                 }
-                push.notify(PushEvent.FOLLOW_UPS, List.of(userId), followUpText(due), "/dashboard");
-                return true;
+                return new PendingPush(PushEvent.FOLLOW_UPS, userId, followUpText(due), "/dashboard");
             });
             pushed += told ? 1 : 0;
         }

@@ -1,7 +1,6 @@
 package dev.swirlit.indezy.pdf;
 
 import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.multipdf.LayerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -47,10 +46,7 @@ public final class Letterhead implements Closeable {
             if (pages == 0 || pages > 2) {
                 throw new IllegalArgumentException("A letterhead has one or two pages");
             }
-            COSDictionary catalog = document.getDocumentCatalog().getCOSObject();
-            boolean scripts = catalog.containsKey(COSName.OPEN_ACTION) || catalog.containsKey(COSName.AA) ||
-                document.getDocumentCatalog().getNames() != null && document.getDocumentCatalog().getNames().getJavaScript() != null;
-            if (scripts) {
+            if (PdfFormTemplate.scripted(document)) {
                 throw new IllegalArgumentException("This PDF runs scripts or actions: save it without them");
             }
             for (PDPage page : document.getPages()) {

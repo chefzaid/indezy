@@ -62,8 +62,9 @@ public class PostingReader {
         }
         String html;
         try {
-            // The page's site: its host, its apex too when the page is on www.
-            html = http.fetcherFor(host.replaceFirst("^www\\.", ""), isPublic).get(uri.toString());
+            // The page's site: its host, its apex too when the page is on www.<domain>.<tld> (never bare www.<tld>).
+            String siteHost = host.startsWith("www.") && host.indexOf('.', 4) > 0 ? host.substring(4) : host;
+            html = http.fetcherFor(siteHost, isPublic).get(uri.toString());
         } catch (SiteResponseException e) {
             return new Reading(e.getStatus() == 404 || e.getStatus() == 410 ? Outcome.NONE : Outcome.UNAVAILABLE, null);
         } catch (IOException e) {

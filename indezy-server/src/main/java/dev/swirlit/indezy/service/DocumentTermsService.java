@@ -7,6 +7,7 @@ import dev.swirlit.indezy.media.NetworkDocuments;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.DocumentTermsFile;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.pdf.PdfFormTemplate;
 import dev.swirlit.indezy.repository.DocumentTermsFileRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +57,12 @@ public class DocumentTermsService {
         });
         int pages;
         try (PDDocument document = Loader.loadPDF(bytes)) {
+            if (document.isEncrypted()) {
+                throw new IllegalArgumentException("This PDF is protected: save it without a password");
+            }
+            if (PdfFormTemplate.scripted(document)) {
+                throw new IllegalArgumentException("This PDF runs scripts or actions: save it without them");
+            }
             pages = document.getNumberOfPages();
         } catch (IOException e) {
             throw new IllegalArgumentException("This PDF cannot be opened: send it without a password", e);

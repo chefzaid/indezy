@@ -36,8 +36,8 @@ spec:
         app: indezy-server
       annotations:
         prometheus.io/scrape: "true"
-        prometheus.io/path: /api/actuator/prometheus
-        prometheus.io/port: "8080"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8081"
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
@@ -80,7 +80,10 @@ spec:
         - name: indezy-server
           image: registry.swirlit.dev/swirl/indezy/indezy-server:initial
           ports:
-            - containerPort: 8080
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
           env:
             - name: SPRING_PROFILES_ACTIVE
               valueFrom:
@@ -164,15 +167,15 @@ spec:
           # three minutes the fixed delays allowed, so it serves as soon as it is up.
           startupProbe:
             httpGet:
-              path: /api/actuator/health/liveness
-              port: 8080
+              path: /actuator/health/liveness
+              port: 8081
             periodSeconds: 5
             timeoutSeconds: 5
             failureThreshold: 36
           livenessProbe:
             httpGet:
-              path: /api/actuator/health/liveness
-              port: 8080
+              path: /actuator/health/liveness
+              port: 8081
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
@@ -184,8 +187,8 @@ spec:
                 command: ["sleep", "10"]
           readinessProbe:
             httpGet:
-              path: /api/actuator/health/readiness
-              port: 8080
+              path: /actuator/health/readiness
+              port: 8081
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3

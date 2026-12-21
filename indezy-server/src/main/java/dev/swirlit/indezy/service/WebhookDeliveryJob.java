@@ -112,8 +112,7 @@ public class WebhookDeliveryJob {
 
     private Outcome send(Attempt attempt) {
         try {
-            URI uri = URI.create(attempt.url());
-            addresses.requirePublic(uri.getHost());
+            URI uri = addresses.requireValid(attempt.url());
             String timestamp = String.valueOf(clock.instant().getEpochSecond());
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")

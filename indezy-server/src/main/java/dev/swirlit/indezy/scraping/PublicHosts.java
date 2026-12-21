@@ -62,20 +62,42 @@ public final class PublicHosts {
         }
     }
 
-    /** Whether an address is on the public internet. */
-    static boolean isPublicAddress(InetAddress address) {
+    /** Whether an address is on the public internet (rejecting RFC 1918, CGNAT, IETF/benchmark/reserved, ULA, NAT64). */
+    public static boolean isPublicAddress(InetAddress address) {
         if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress() ||
             address.isMulticastAddress()) {
             return false;
         }
         byte[] bytes = address.getAddress();
         if (address instanceof Inet4Address && bytes.length == IPV4_BYTES) {
-            int first = bytes[0] & 0xff;
-            int second = bytes[1] & 0xff;
-            // 0.0.0.0/8 and 100.64.0.0/10 (carrier-grade NAT, which clusters use for their pods).
-            return first != 0 && !(first == CGNAT_FIRST && second >= CGNAT_SECOND_MIN && second <= CGNAT_SECOND_MAX);
+            int b0 = bytes[0] & 0xff;
+            int b1 = bytes[1] & 0xff;
+            int b2 = bytes[2] & 0xff;
+            // 0.0.0.0/8, 100.64.0.0/10 (CGNAT), 192.0.0.0/24 (IETF), 192.0.2.0/24 (TEST-NET-1),
+            // 198.18.0.0/15 (benchmarking), 198.51.100.0/24, 203.0.113.0/24, 240.0.0.0/4 (reserved/broadcast).
+            if (b0 == 0 || b0 >= 240 ||
+                (b0 == CGNAT_FIRST && b1 >= CGNAT_SECOND_MIN && b1 <= CGNAT_SECOND_MAX) ||
+                (b0 == 192 && b1 == 0 && (b2 == 0 || b2 == 2)) ||
+                (b0 == 198 && (b1 == 18 || b1 == 19)) ||
+                (b0 == 198 && b1 == 51 && b2 == 100) ||
+                (b0 == 203 && b1 == 0 && b2 == 113)) {
+                return false;
+            }
+            return true;
         }
-        // fc00::/7, IPv6's private range.
-        return !(address instanceof Inet6Address) || (bytes[0] & UNIQUE_LOCAL_MASK) != UNIQUE_LOCAL_PREFIX;
+        if (address instanceof Inet6Address && bytes.length == 16) {
+            int b0 = bytes[0] & 0xff;
+            int b1 = bytes[1] & 0xff;
+            int b2 = bytes[2] & 0xff;
+            int b3 = bytes[3] & 0xff;
+            // fc00::/7 (ULA), 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64), 100::/64 (discard), 2001:db8::/32 (doc).
+            if ((b0 & UNIQUE_LOCAL_MASK) == UNIQUE_LOCAL_PREFIX ||
+                (b0 == 0x00 && b1 == 0x64 && b2 == 0xff && b3 == 0x9b) ||
+                (b0 == 0x01 && b1 == 0x00 && b2 == 0x00 && b3 == 0x00) ||
+                (b0 == 0x20 && b1 == 0x01 && b2 == 0x0d && b3 == 0xb8)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

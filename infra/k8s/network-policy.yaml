@@ -15,7 +15,13 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - indezy-server
+                  - indezy-web
       ports:
         - protocol: TCP
           port: 8080
@@ -38,7 +44,7 @@ spec:
               app: prometheus
       ports:
         - protocol: TCP
-          port: 8080
+          port: 8081
     - from:
         - namespaceSelector:
             matchLabels:

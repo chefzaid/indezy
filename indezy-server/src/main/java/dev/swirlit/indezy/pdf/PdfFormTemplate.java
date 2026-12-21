@@ -91,11 +91,10 @@ public final class PdfFormTemplate {
     }
 
     /**
-     * Whether the form runs something that would stay in the documents it fills: document scripts, an action on opening other than
-     * going to a page, triggers of the document or a page, or an annotation's action other than a link. The fields' own scripts go
-     * with them when the form is flattened.
+     * Whether the PDF runs active content (document scripts, an OpenAction other than navigating to a page, document or
+     * page triggers, or non-widget annotation actions other than links). Shared across PDF upload paths.
      */
-    private static boolean scripted(PDDocument document) throws IOException {
+    public static boolean scripted(PDDocument document) throws IOException {
         COSDictionary catalog = document.getDocumentCatalog().getCOSObject();
         if (document.getDocumentCatalog().getNames() != null && document.getDocumentCatalog().getNames().getJavaScript() != null ||
             catalog.containsKey(COSName.AA) || running(catalog.getDictionaryObject(COSName.OPEN_ACTION))) {

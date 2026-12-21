@@ -26,6 +26,9 @@ public class SecurityConfig {
     @Value("${indezy.security.permit-all:false}")
     private boolean permitAll;
 
+    @Value("${springdoc.api-docs.enabled:true}")
+    private boolean apiDocsEnabled;
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            CorsConfigurationSource corsConfigurationSource,
@@ -44,11 +47,13 @@ public class SecurityConfig {
                     .requestMatchers("/auth/**").permitAll()
                     .requestMatchers("/public/**").permitAll()
                     .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                    .requestMatchers("/actuator/prometheus").permitAll()
-                    // Swagger/OpenAPI endpoints
-                    .requestMatchers("/v3/api-docs/**").permitAll()
-                    .requestMatchers("/swagger-ui/**").permitAll()
-                    .requestMatchers("/swagger-ui.html").permitAll();
+                    .requestMatchers("/actuator/prometheus").permitAll();
+                if (apiDocsEnabled) {
+                    authz
+                        .requestMatchers("/v3/api-docs/**").permitAll()
+                        .requestMatchers("/swagger-ui/**").permitAll()
+                        .requestMatchers("/swagger-ui.html").permitAll();
+                }
                 if (permitAll) {
                     authz.anyRequest().permitAll();
                 } else {

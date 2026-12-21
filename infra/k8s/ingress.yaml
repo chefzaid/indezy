@@ -64,8 +64,8 @@ spec:
                 port:
                   number: 8080
 ---
-# Behind the platform's OAuth2 Proxy: the Keycloak sign-in exchange (Continue with SSO), and the paths the backend
-# leaves open for the cluster (metrics, health details, the OpenAPI document and Swagger UI). These longer paths win over /api.
+# Behind the platform's OAuth2 Proxy: the Keycloak sign-in exchange (Continue with SSO). This longer path wins over /api.
+# Actuator/Prometheus stay internal on management port 8081 and OpenAPI/Swagger stay off in production.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -88,34 +88,6 @@ spec:
         paths:
           - path: /api/auth/sso
             pathType: Prefix
-            backend:
-              service:
-                name: indezy-server
-                port:
-                  number: 8080
-          - path: /api/actuator
-            pathType: Prefix
-            backend:
-              service:
-                name: indezy-server
-                port:
-                  number: 8080
-          - path: /api/v3
-            pathType: Prefix
-            backend:
-              service:
-                name: indezy-server
-                port:
-                  number: 8080
-          - path: /api/swagger-ui
-            pathType: Prefix
-            backend:
-              service:
-                name: indezy-server
-                port:
-                  number: 8080
-          - path: /api/swagger-ui.html
-            pathType: Exact
             backend:
               service:
                 name: indezy-server

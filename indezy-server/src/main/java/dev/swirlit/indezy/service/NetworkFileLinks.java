@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +15,8 @@ import java.util.Base64;
 /**
  * The signed addresses of the network's files (see docs/security.md#member-network): handed only to a reader who may
  * see the post or the message, each valid one to two hours (to the end of the next hour, so that a page read again
- * within the hour gets the same address and the browser's copy); signed with a key derived from the token secret.
+ * within the hour gets the same address and the browser's copy); signed with a key derived from
+ * {@code indezy.encryption.key} (or {@code jwt.secret} when unset).
  */
 @Component
 public final class NetworkFileLinks {
@@ -25,9 +27,15 @@ public final class NetworkFileLinks {
 
     private final SecretKeySpec key;
 
-    public NetworkFileLinks(@Value("${jwt.secret}") String secret) {
+    public NetworkFileLinks(String secret) {
+        this("", secret);
+    }
+
+    @Autowired
+    public NetworkFileLinks(@Value("${indezy.encryption.key:}") String encryptionKey, @Value("${jwt.secret}") String jwtSecret) {
+        String source = encryptionKey != null && !encryptionKey.isBlank() ? encryptionKey : jwtSecret;
         try {
-            byte[] derived = MessageDigest.getInstance("SHA-256").digest(("network-files|" + secret).getBytes(StandardCharsets.UTF_8));
+            byte[] derived = MessageDigest.getInstance("SHA-256").digest(("network-files|" + source).getBytes(StandardCharsets.UTF_8));
             this.key = new SecretKeySpec(derived, "HmacSHA256");
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("SHA-256 is missing", e);

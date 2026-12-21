@@ -371,7 +371,8 @@ public class User extends BaseEntity {
     @Column(name = "two_factor_enabled")
     private Boolean twoFactorEnabled = false;
 
-    @Column(name = "two_factor_secret")
+    @Convert(converter = dev.swirlit.indezy.security.EncryptedStringConverter.class)
+    @Column(name = "two_factor_secret", length = 255)
     private String twoFactorSecret;
 
     /** The weekly digest's sections the account keeps: all but those it left out, so a new section is in at first. */

@@ -129,6 +129,11 @@ public final class ExpenseReportPdfRenderer {
     /** The image as PDFBox draws it (PNG, JPEG, GIF), or read by the JDK first; null when neither can. */
     private static PDImageXObject image(PDDocument document, byte[] content) {
         try {
+            dev.swirlit.indezy.media.ImageDimensions.checkMaxPixels(content, dev.swirlit.indezy.media.ImageDimensions.MAX_PIXELS);
+        } catch (IllegalArgumentException tooLarge) {
+            return null;
+        }
+        try {
             return PDImageXObject.createFromByteArray(document, content, "receipt");
         } catch (IOException | IllegalArgumentException notDrawn) {
             try {

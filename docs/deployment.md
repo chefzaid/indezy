@@ -28,20 +28,21 @@ The public endpoint is `https://indezy.swirlit.dev`. Application resources run i
 |---|---|---|---|
 | `indezy-ingress` | `/` | `indezy-web` | upload limit |
 | `indezy-api-ingress` | `/api` | `indezy-server` | upload limit |
-| `indezy-sso-api-ingress` | `/api/auth/sso`, `/api/actuator`, `/api/v3`, `/api/swagger-ui`, `/api/swagger-ui.html` | `indezy-server` | `indezy-sso` ForwardAuth, upload limit |
+| `indezy-sso-api-ingress` | `/api/auth/sso` | `indezy-server` | `indezy-sso` ForwardAuth, upload limit |
 | `indezy-public-api-ingress` | `/api/public` | `indezy-server` | upload limit |
 
 The API authenticates each request with Indezy's own token, so members with a password sign in on Indezy's login screen
 (open registration, the email confirmed first: `INDEZY_AUTH_EMAIL_VERIFICATION=true` in `indezy-server-config`). The
 `indezy-sso` Middleware, which sends requests to the shared Keycloak OAuth2 Proxy, preserves login return URLs and backend
-`401`s and forwards the signed access token, guards only **Continue with SSO**'s exchange (`/api/auth/sso`) and the paths
-the backend leaves open for the cluster (`/api/actuator`, the OpenAPI document and Swagger UI). `/api/public` skips it: shared links are opened by people without an account, and each request is authorized by its own token (see [Security](./security.md#activity-report-validation-links)). Traefik prefers the longer path. The same file owns the 52 MiB request-body limit and the `indezy-backend` ServersTransport (120 seconds for response headers). TLS uses the cluster's `swirlit-dev-tls` Secret; connection timeouts and HTTP-to-HTTPS redirects are platform settings. `indezy-ingress` publishes Indezy in the Homepage `Applications - PROD` group.
+`401`s and forwards the signed access token, guards **Continue with SSO**'s exchange (`/api/auth/sso`). Actuator health
+probes and Prometheus metrics listen on the internal management port `8081` (never routed through Traefik), and
+Swagger/OpenAPI docs are disabled in the `kubernetes` profile. `/api/public` skips it: shared links are opened by people without an account, and each request is authorized by its own token (see [Security](./security.md#activity-report-validation-links)). Traefik prefers the longer path. The same file owns the 52 MiB request-body limit and the `indezy-backend` ServersTransport (120 seconds for response headers). TLS uses the cluster's `swirlit-dev-tls` Secret; connection timeouts and HTTP-to-HTTPS redirects are platform settings. `indezy-ingress` publishes Indezy in the Homepage `Applications - PROD` group.
 
 The Keycloak issuer, internal JWKS URI and required audience live in `infra/k8s/server.yaml`; identity-provider secrets stay platform-owned.
 
 The backend connects to `postgres.swirl.internal:5432/indezy` as `indezy_user`. The `indezy-db-setup` Argo CD sync hook creates or updates that role and database, sets the role's planner settings and enables `pg_trgm` before the Deployments roll out. The hook and the server's `wait-for-db` init container use the public PostgreSQL 18.7 Alpine image pinned by digest in `kustomization.yaml`, without registry credentials.
 
-Network policy admits Traefik, Prometheus, CI job pods and pods in `apps` on port `8080` to both services. The backend reads the job boards, `geo.api.gouv.fr` and Resend over HTTP(S), so its egress policy admits DNS (`kube-system/kube-dns`), PostgreSQL (`app: postgres`, or `cnpg.io/cluster: postgres-ha` under the platform's HA profile), Keycloak (`app: keycloak`), and ClamAV (`app: clamav`, TCP `3310`) in `infra`, plus public addresses on TCP `80`/`443`; private, link-local and carrier-grade NAT ranges are refused, and `indezy-web` denies all egress, so a new in-cluster dependency needs its own rule.
+Network policy admits Traefik, CI job pods and Indezy's own pods in `apps` on port `8080`, and Prometheus on internal management port `8081`. The backend reads the job boards, `geo.api.gouv.fr` and Resend over HTTP(S), so its egress policy admits DNS (`kube-system/kube-dns`), PostgreSQL (`app: postgres`, or `cnpg.io/cluster: postgres-ha` under the platform's HA profile), Keycloak (`app: keycloak`), and ClamAV (`app: clamav`, TCP `3310`) in `infra`, plus public addresses on TCP `80`/`443`; private, link-local and carrier-grade NAT ranges are refused, and `indezy-web` denies all egress, so a new in-cluster dependency needs its own rule.
 
 Background work runs inside the server and is turned off by environment variable, without a new image:
 

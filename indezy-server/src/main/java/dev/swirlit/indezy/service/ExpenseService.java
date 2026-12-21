@@ -4,6 +4,8 @@ import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.ExpenseDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.media.ImageDimensions;
+import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.ExpenseReceipt;
@@ -22,6 +24,7 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.tax.KilometreScale;
 import dev.swirlit.indezy.util.AttachmentTypes;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +71,14 @@ public class ExpenseService {
     private static final Set<String> RECEIPT_TYPES = Set.of("application/pdf", "image/png", "image/jpeg", "image/webp");
 
     private final ExpenseRepository expenses;
+    private MalwareScanner scanner;
+    private Transactions transactions;
+
+    @Autowired(required = false)
+    void setReceiptUploadSupport(MalwareScanner malwareScanner, Transactions tx) {
+        this.scanner = malwareScanner;
+        this.transactions = tx;
+    }
     private final ExpenseReceiptRepository receipts;
     private final FreelanceRepository freelances;
     private final ProjectRepository projects;
@@ -159,9 +170,9 @@ public class ExpenseService {
 
     /**
      * Keeps a receipt for an expense to be saved: a PDF, PNG, JPEG or WebP file of 10 MB at most, its type read from
-     * its content. It is the workspace's until an expense takes it, at most {@value #MAX_UNATTACHED_RECEIPTS} waiting.
+     * its content, validated and scanned for malware outside any database transaction. It is the workspace's until an
+     * expense takes it, at most {@value #MAX_UNATTACHED_RECEIPTS} waiting.
      */
-    @Transactional(rollbackFor = IOException.class)
     public ExpenseDtos.Receipt uploadReceipt(Long freelanceId, MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException(ErrorMessages.ATTACHMENT_EMPTY);
@@ -169,13 +180,30 @@ public class ExpenseService {
         if (file.getSize() > ExpenseReceipt.MAX_BYTES) {
             throw new IllegalArgumentException("A receipt is 10 MB at most");
         }
-        if (receipts.countByFreelanceIdAndExpenseIdIsNull(freelanceId) >= MAX_UNATTACHED_RECEIPTS) {
-            throw new InvalidStateException("Save the expenses of the receipts already added first");
-        }
         byte[] content = file.getBytes();
         String name = ProjectAttachmentService.fileName(file.getOriginalFilename());
         AttachmentTypes.Type type = AttachmentTypes.detect(name, content).filter(found -> RECEIPT_TYPES.contains(found.contentType()))
             .orElseThrow(() -> new IllegalArgumentException("A receipt is a PDF, PNG, JPEG or WebP file"));
+        if (type.contentType().startsWith("image/")) {
+            ImageDimensions.checkMaxPixels(content, ImageDimensions.MAX_PIXELS);
+        } else if ("application/pdf".equals(type.contentType())) {
+            ProjectAttachmentService.rejectScriptedPdf(content);
+        }
+        MalwareScanner malware = this.scanner;
+        if (malware != null) {
+            malware.scan(content).ifPresent(signature -> {
+                throw new IllegalArgumentException(MalwareScanner.refusal(signature));
+            });
+        }
+        Transactions tx = this.transactions;
+        return tx == null ? persistReceipt(freelanceId, name, type, content) :
+            tx.write(() -> persistReceipt(freelanceId, name, type, content));
+    }
+
+    private ExpenseDtos.Receipt persistReceipt(Long freelanceId, String name, AttachmentTypes.Type type, byte[] content) {
+        if (receipts.countByFreelanceIdAndExpenseIdIsNull(freelanceId) >= MAX_UNATTACHED_RECEIPTS) {
+            throw new InvalidStateException("Save the expenses of the receipts already added first");
+        }
         ExpenseReceipt receipt = new ExpenseReceipt();
         receipt.setFreelanceId(freelanceId);
         receipt.setFileName(name);

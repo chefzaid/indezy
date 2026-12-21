@@ -51,6 +51,10 @@ google:
     api-key: ${GOOGLE_MAPS_API_KEY:}
 
 indezy:
+  # Optional dedicated key for at-rest encryption (AI keys, TOTP secrets, webhook secrets) and file-link signing.
+  # When unset, derives from jwt.secret so existing rows remain readable across upgrades.
+  encryption:
+    key: ${INDEZY_ENCRYPTION_KEY:}
   # Runs scheduled work at all: the jobs switched below, webhook deliveries, nightly clean-ups, digests and emails.
   scheduling-enabled: ${INDEZY_SCHEDULING_ENABLED:true}
   contacts:
