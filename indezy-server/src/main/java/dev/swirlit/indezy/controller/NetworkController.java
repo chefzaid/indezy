@@ -20,6 +20,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -195,14 +196,18 @@ public class NetworkController {
 
     @Operation(summary = "The members, still in the network, who follow a member")
     @GetMapping("/members/{handle}/followers")
-    public List<NetworkDtos.MemberCard> followers(@PathVariable String handle) {
-        return follows.followers(SecurityUtils.getCurrentUserId(), handle);
+    public ResponseEntity<List<NetworkDtos.MemberCard>> followers(@PathVariable String handle,
+                                                                  @RequestParam(required = false) Integer page,
+                                                                  @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(follows.followers(SecurityUtils.getCurrentUserId(), handle), page, size);
     }
 
     @Operation(summary = "The members, still in the network, a member follows")
     @GetMapping("/members/{handle}/following")
-    public List<NetworkDtos.MemberCard> following(@PathVariable String handle) {
-        return follows.following(SecurityUtils.getCurrentUserId(), handle);
+    public ResponseEntity<List<NetworkDtos.MemberCard>> following(@PathVariable String handle,
+                                                                  @RequestParam(required = false) Integer page,
+                                                                  @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(follows.following(SecurityUtils.getCurrentUserId(), handle), page, size);
     }
 
     @Operation(summary = "Mute a member: their posts are hidden, the follow stays")
@@ -237,8 +242,9 @@ public class NetworkController {
 
     @Operation(summary = "The viewer's notifications, grouped, the newest first")
     @GetMapping("/notifications")
-    public List<NetworkDtos.NotificationGroup> notifications() {
-        return notices.list(SecurityUtils.getCurrentUserId());
+    public ResponseEntity<List<NetworkDtos.NotificationGroup>> notifications(@RequestParam(required = false) Integer page,
+                                                                             @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(notices.list(SecurityUtils.getCurrentUserId()), page, size);
     }
 
     @Operation(summary = "Delete a group of the viewer's notifications", description = "Those of a kind about a post, or about none")

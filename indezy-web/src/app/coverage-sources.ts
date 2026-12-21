@@ -31,6 +31,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/compliance-pack/compliance-pack.component',
   'components/compliance/compliance.component',
   'components/compliance/document-dialog/compliance-document-dialog.component',
+  'components/compliance/preview-dialog/compliance-preview-dialog.component',
   'components/compliance/share-dialog/compliance-share-dialog.component',
   'components/compliance/training-dialog/training-dialog.component',
   'components/compliance/trainings/trainings-section.component',

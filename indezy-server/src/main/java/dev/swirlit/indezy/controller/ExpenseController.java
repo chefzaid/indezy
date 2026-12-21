@@ -47,8 +47,10 @@ public class ExpenseController {
 
     @Operation(summary = "The workspace's expenses of a year, or all of them, the latest first")
     @GetMapping
-    public List<ExpenseDtos.Expense> list(@RequestParam(required = false) @Min(2000) @Max(2100) Integer year) {
-        return expenses.list(workspace(), year);
+    public ResponseEntity<List<ExpenseDtos.Expense>> list(@RequestParam(required = false) @Min(2000) @Max(2100) Integer year,
+                                                          @RequestParam(required = false) Integer page,
+                                                          @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(expenses.list(workspace(), year), page, size);
     }
 
     @Operation(summary = "A year's totals and what they change in the net income under the workspace's status")

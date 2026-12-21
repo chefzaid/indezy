@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,8 +36,9 @@ public class QuoteController {
 
     @Operation(summary = "The workspace's quotes, newest first")
     @GetMapping
-    public List<QuoteDtos.Quote> list() {
-        return quotes.list(workspace());
+    public ResponseEntity<List<QuoteDtos.Quote>> list(@RequestParam(required = false) Integer page,
+                                                      @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(quotes.list(workspace()), page, size);
     }
 
     @Operation(summary = "Write a draft")

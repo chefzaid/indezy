@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -19,6 +19,7 @@ import {
   ComplianceDocumentDialogComponent, ComplianceDocumentDialogData, ComplianceDocumentDialogResult
 } from './document-dialog/compliance-document-dialog.component';
 import { ComplianceShareDialogComponent, ComplianceShareDialogData } from './share-dialog/compliance-share-dialog.component';
+import { CompliancePreviewDialogComponent } from './preview-dialog/compliance-preview-dialog.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TrainingsSectionComponent } from './trainings/trainings-section.component';
 import { mailtoLink } from '../../shared/utils/email-template';
@@ -52,6 +53,8 @@ export class ComplianceComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
 
+  @ViewChild('replaceFileInput') private replaceFileInput?: ElementRef<HTMLInputElement>;
+  private replacingDocument: ComplianceDocument | null = null;
   documents: ComplianceDocument[] = [];
   packs: CompliancePack[] = [];
   loading = true;
@@ -114,6 +117,40 @@ export class ComplianceComponent implements OnInit {
     this.compliance.content(document.id).subscribe({
       next: blob => saveBlob(blob, document.fileName),
       error: () => this.notifications.error('compliance.downloadError')
+    });
+  }
+
+  /** Opens an inline PDF or image preview of the stored document. */
+  preview(document: ComplianceDocument): void {
+    this.dialog.open(CompliancePreviewDialogComponent, { data: document, width: '820px', maxWidth: '95vw' });
+  }
+
+  /** Triggers the hidden file input to replace a document's file in place without breaking share links. */
+  startReplaceFile(document: ComplianceDocument): void {
+    this.replacingDocument = document;
+    const input = this.replaceFileInput?.nativeElement;
+    if (input) {
+      input.value = '';
+      input.click();
+    }
+  }
+
+  onReplaceFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const target = this.replacingDocument;
+    this.replacingDocument = null;
+    if (!file || !target) {
+      return;
+    }
+    this.compliance.replaceFile(target.id, file).subscribe({
+      next: saved => {
+        this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
+        this.notifications.success('compliance.fileReplaced');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.notifications.error(error.status === 400 ? 'compliance.refused' : 'compliance.saveError');
+      }
     });
   }
 

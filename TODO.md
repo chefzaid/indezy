@@ -69,9 +69,9 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 - [x] **`.ics` calendar export & private subscribable feed for CRM `/calendar`, Interview Steps, and recruiter `/book/:slug` confirmations**.
 - [x] **Booking → CRM conversion ("Create contact / opportunity" from booked call) + recruiter confirmation (with `.ics` + cancel link) & cancellation emails**.
 - [x] **Connect Public Profile (`/p/:slug`) to Public Booking (`/book/:slug`) with "Book a call" CTA (and optional CV/dossier download)**.
-- [ ] **"Edit & send" action for AI Autopilot drafts opening prefilled email dialog before sending**.
-- [ ] **In-place Compliance Document file replacement (`PUT /compliance-documents/{id}/file`, preserving active share packs) + inline PDF/image preview**.
-- [ ] **Optional server-side pagination (`page`/`size`) on high-growth `GET` endpoints** (`SupportController.received()`, network `comments`/`likers`/`followers`/`following`/`members`/`notifications`, workspace lists).
+- [x] **"Edit & send" action for AI Autopilot drafts opening prefilled email dialog before sending**.
+- [x] **In-place Compliance Document file replacement (`PUT /compliance-documents/{id}/file`, preserving active share packs) + inline PDF/image preview**.
+- [x] **Optional server-side pagination (`page`/`size`) on high-growth `GET` endpoints** (`SupportController.received()`, network `comments`/`likers`/`followers`/`following`/`members`/`notifications`, workspace lists).
 
 ### Enhancements — Medium
 

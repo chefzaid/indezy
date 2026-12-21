@@ -56,7 +56,9 @@
             <mat-icon>more_vert</mat-icon>
           </button>
           <mat-menu #menu="matMenu">
+            <button mat-menu-item type="button" (click)="preview(document)" data-preview-document><mat-icon>visibility</mat-icon><span>{{ 'compliance.preview' | translate }}</span></button>
             <button mat-menu-item type="button" (click)="download(document)"><mat-icon>download</mat-icon><span>{{ 'compliance.download' | translate }}</span></button>
+            <button mat-menu-item type="button" (click)="startReplaceFile(document)" data-replace-file><mat-icon>upload_file</mat-icon><span>{{ 'compliance.replaceFile' | translate }}</span></button>
             <button mat-menu-item type="button" (click)="edit(document)"><mat-icon>edit</mat-icon><span>{{ 'common.edit' | translate }}</span></button>
             <button mat-menu-item type="button" (click)="remove(document)"><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
           </mat-menu>
@@ -64,6 +66,8 @@
       } @empty {
         <p class="empty">{{ 'compliance.none' | translate }}</p>
       }
+      <input #replaceFileInput type="file" hidden accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+        (change)="onReplaceFileSelected($event)">
     </section>
 
     <app-trainings-section></app-trainings-section>

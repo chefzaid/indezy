@@ -54,9 +54,11 @@ public class InvoiceController {
 
     @Operation(summary = "The workspace's invoices, newest first")
     @GetMapping("/by-freelance/{freelanceId}")
-    public List<InvoiceDtos.Invoice> list(@PathVariable Long freelanceId) {
+    public ResponseEntity<List<InvoiceDtos.Invoice>> list(@PathVariable Long freelanceId,
+                                                          @RequestParam(required = false) Integer page,
+                                                          @RequestParam(required = false) Integer size) {
         accessGuard.requireFreelance(freelanceId);
-        return invoices.list(freelanceId);
+        return OptionalPagination.slice(invoices.list(freelanceId), page, size);
     }
 
     @Operation(summary = "One invoice")

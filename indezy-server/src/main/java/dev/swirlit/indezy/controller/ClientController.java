@@ -34,9 +34,11 @@ public class ClientController {
 
     @Operation(summary = "List the clients of a workspace")
     @GetMapping("/by-freelance/{freelanceId}")
-    public List<ClientDto> getClientsByFreelanceId(@PathVariable Long freelanceId) {
+    public ResponseEntity<List<ClientDto>> getClientsByFreelanceId(@PathVariable Long freelanceId,
+                                                                   @RequestParam(required = false) Integer page,
+                                                                   @RequestParam(required = false) Integer size) {
         accessGuard.requireFreelance(freelanceId);
-        return clientService.findByFreelanceId(freelanceId);
+        return OptionalPagination.slice(clientService.findByFreelanceId(freelanceId), page, size);
     }
 
     @Operation(summary = "Get a client")

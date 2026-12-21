@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -9,6 +10,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { AiService } from '../../../services/ai/ai.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
 import { CopyService } from '../../../shared/services/copy.service';
 import { countKey } from '../../../shared/utils/count-key';
@@ -84,6 +86,8 @@ export const PREPARED_SHOWN = 5;
                 <div class="actions">
                   <button mat-flat-button color="primary" type="button" (click)="send(draft)" [disabled]="sending.has(draft.id)"
                     [attr.data-autopilot-send]="draft.id">{{ 'dashboard.autopilot.send' | translate }}</button>
+                  <button mat-stroked-button type="button" (click)="editAndSend(draft)" [disabled]="sending.has(draft.id)"
+                    [attr.data-autopilot-edit]="draft.id">{{ 'dashboard.autopilot.editAndSend' | translate }}</button>
                   <button mat-button type="button" (click)="copy(draft)" data-autopilot-copy>{{ 'dashboard.autopilot.copy' | translate }}</button>
                   @if (draft.projectId) {
                     <a mat-button [routerLink]="['/projects', draft.projectId]">{{ 'dashboard.autopilot.openOpportunity' | translate }}</a>
@@ -207,6 +211,7 @@ export class AutopilotQueueComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly contacts = inject(ContactService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
 
   /** The drafts being sent, their button disabled meanwhile. */
@@ -302,6 +307,26 @@ export class AutopilotQueueComponent implements OnInit {
         this.changes.markForCheck();
       }
     });
+  }
+
+  /** Opens the prefilled email dialog so the user can edit the AI draft before sending it. */
+  editAndSend(draft: AiDraftedFollowUp): void {
+    const data: ClientEmailDialogData = {
+      title: this.translate.instant('dashboard.autopilot.editAndSendTitle', { contact: draft.contact }),
+      contactId: draft.contactId,
+      projectId: draft.projectId ?? null,
+      language: this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR',
+      write: () => ({ subject: draft.subject ?? '', body: draft.body }),
+      sent: () => this.ai.dismissDraft(draft.id).pipe(catchError(() => of(undefined)))
+    };
+    this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
+      { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
+      .afterClosed().subscribe(sent => {
+        if (sent && this.queue) {
+          this.queue = { ...this.queue, drafts: this.drafts.filter(kept => kept.id !== draft.id) };
+          this.changes.markForCheck();
+        }
+      });
   }
 
   /** Sets the draft aside, for good. */

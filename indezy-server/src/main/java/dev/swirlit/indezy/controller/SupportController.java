@@ -73,8 +73,9 @@ public class SupportController {
 
     @Operation(summary = "Every request to support, open ones first", description = "Administrators only")
     @GetMapping("/admin/support/requests")
-    public List<SupportDtos.Received> received() {
-        return support.received(SecurityUtils.getCurrentUserId());
+    public ResponseEntity<List<SupportDtos.Received>> received(@RequestParam(required = false) Integer page,
+                                                               @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(support.received(SecurityUtils.getCurrentUserId()), page, size);
     }
 
     @Operation(summary = "Answer a request to support, closing it on request", description = "Administrators only; emails the member")

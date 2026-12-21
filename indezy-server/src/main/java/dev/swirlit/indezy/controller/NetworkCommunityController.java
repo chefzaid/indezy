@@ -117,8 +117,10 @@ public class NetworkCommunityController {
 
     @Operation(summary = "A community's members, its moderators first")
     @GetMapping("/{slug}/members")
-    public List<NetworkCommunityDtos.CommunityMember> members(@PathVariable String slug) {
-        return communities.members(SecurityUtils.getCurrentUserId(), slug);
+    public ResponseEntity<List<NetworkCommunityDtos.CommunityMember>> members(@PathVariable String slug,
+                                                                              @RequestParam(required = false) Integer page,
+                                                                              @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(communities.members(SecurityUtils.getCurrentUserId(), slug), page, size);
     }
 
     @Operation(summary = "Remove a member from a community, who cannot join again", description = "A moderator only by the creator")

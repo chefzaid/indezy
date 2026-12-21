@@ -5,6 +5,7 @@ import dev.swirlit.indezy.dto.DashboardStatsDto;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.media.ImageDimensions;
 import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.model.ComplianceDocument;
 import dev.swirlit.indezy.model.enums.ComplianceDocumentType;
@@ -78,6 +79,29 @@ public class ComplianceDocumentService {
      * and clients, then keeps it.
      */
     public ComplianceDtos.Document upload(Long freelanceId, MultipartFile file, ComplianceDtos.Details details) throws IOException {
+        ValidatedFile validated = validateAndScan(freelanceId, file);
+        return transactions.write(() -> keep(freelanceId, validated.name(), validated.type(), validated.content(), details));
+    }
+
+    /**
+     * Replaces the stored file of an existing compliance document in place (validating and scanning outside any DB
+     * transaction) so active share packs automatically serve the updated file without breaking links.
+     */
+    public ComplianceDtos.Document replaceFile(Long freelanceId, Long id, MultipartFile file) throws IOException {
+        ValidatedFile validated = validateAndScan(freelanceId, file);
+        return transactions.write(() -> {
+            ComplianceDocument document = document(freelanceId, id);
+            document.setFileName(validated.name());
+            document.setContentType(validated.type().contentType());
+            document.setSizeBytes(validated.content().length);
+            document.setContent(validated.content());
+            documents.saveAndFlush(document);
+            log.info("Replaced file of compliance document {} ({} bytes) in workspace {}", id, validated.content().length, freelanceId);
+            return get(freelanceId, id);
+        });
+    }
+
+    private ValidatedFile validateAndScan(Long freelanceId, MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("The file is empty");
         }
@@ -88,12 +112,19 @@ public class ComplianceDocumentService {
         String name = ProjectAttachmentService.fileName(file.getOriginalFilename());
         AttachmentTypes.Type type = AttachmentTypes.detect(name, content).filter(found -> TYPES.contains(found.contentType()))
             .orElseThrow(() -> new IllegalArgumentException("A document is a PDF, PNG or JPEG file"));
+        if (type.contentType().startsWith("image/")) {
+            ImageDimensions.checkMaxPixels(content, ImageDimensions.MAX_PIXELS);
+        } else if ("application/pdf".equals(type.contentType())) {
+            ProjectAttachmentService.rejectScriptedPdf(content);
+        }
         scanner.scan(content).ifPresent(signature -> {
             log.warn("Workspace {} uploaded a compliance document holding {}: refused", freelanceId, signature);
             throw new IllegalArgumentException(MalwareScanner.refusal(signature));
         });
-        return transactions.write(() -> keep(freelanceId, name, type, content, details));
+        return new ValidatedFile(name, type, content);
     }
+
+    private record ValidatedFile(String name, AttachmentTypes.Type type, byte[] content) { }
 
     private ComplianceDtos.Document keep(Long freelanceId, String name, AttachmentTypes.Type type, byte[] content, ComplianceDtos.Details details) {
         if (documents.countByFreelanceId(freelanceId) >= MAX_DOCUMENTS) {

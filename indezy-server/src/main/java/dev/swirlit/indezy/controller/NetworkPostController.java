@@ -168,14 +168,18 @@ public class NetworkPostController {
 
     @Operation(summary = "The members who like a post, the latest first")
     @GetMapping("/posts/{id}/likes")
-    public List<NetworkDtos.MemberCard> likers(@PathVariable Long id) {
-        return posts.likers(SecurityUtils.getCurrentUserId(), id);
+    public ResponseEntity<List<NetworkDtos.MemberCard>> likers(@PathVariable Long id,
+                                                               @RequestParam(required = false) Integer page,
+                                                               @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(posts.likers(SecurityUtils.getCurrentUserId(), id), page, size);
     }
 
     @Operation(summary = "The comments under a post, each with its replies, the pinned one first")
     @GetMapping("/posts/{id}/comments")
-    public List<NetworkDtos.Comment> comments(@PathVariable Long id) {
-        return comments.list(SecurityUtils.getCurrentUserId(), id);
+    public ResponseEntity<List<NetworkDtos.Comment>> comments(@PathVariable Long id,
+                                                              @RequestParam(required = false) Integer page,
+                                                              @RequestParam(required = false) Integer size) {
+        return OptionalPagination.slice(comments.list(SecurityUtils.getCurrentUserId(), id), page, size);
     }
 
     @Operation(summary = "Comment a post, or reply to one of its comments",

@@ -56,9 +56,11 @@ public class ProjectController {
 
     @Operation(summary = "List the projects of a workspace")
     @GetMapping("/by-freelance/{freelanceId}")
-    public List<ProjectDto> getProjectsByFreelanceId(@PathVariable Long freelanceId) {
+    public ResponseEntity<List<ProjectDto>> getProjectsByFreelanceId(@PathVariable Long freelanceId,
+                                                                     @RequestParam(required = false) Integer page,
+                                                                     @RequestParam(required = false) Integer size) {
         accessGuard.requireFreelance(freelanceId);
-        return projectService.findByFreelanceId(freelanceId);
+        return OptionalPagination.slice(projectService.findByFreelanceId(freelanceId), page, size);
     }
 
     @Operation(summary = "List the projects of a client")

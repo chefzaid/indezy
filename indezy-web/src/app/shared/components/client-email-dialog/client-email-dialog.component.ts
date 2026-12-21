@@ -23,7 +23,9 @@ import { CopyService } from '../../services/copy.service';
 export interface ClientEmailDialogData {
   /** The title, translated. */
   title: string;
-  clientId: number;
+  clientId?: number;
+  /** When set, targets this specific contact directly instead of listing all contacts of a client. */
+  contactId?: number;
   projectId: number | null;
   /** The language the email is written in (that of its document). */
   language: DocumentLanguage;
@@ -113,11 +115,17 @@ export class ClientEmailDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.write();
-    forkJoin({
-      contacts: this.contactService.getByClientId(this.data.clientId, true).pipe(catchError(() => {
+    const contacts$ = this.data.contactId !== undefined ?
+      this.contactService.getById(this.data.contactId).pipe(map(contact => [contact]), catchError(() => {
         this.contactsFailed = true;
         return of([] as ContactDto[]);
-      })),
+      })) :
+      this.contactService.getByClientId(this.data.clientId!, true).pipe(catchError(() => {
+        this.contactsFailed = true;
+        return of([] as ContactDto[]);
+      }));
+    forkJoin({
+      contacts: contacts$,
       status: this.contactService.emailStatus().pipe(catchError(() => of(null))),
       profile: this.users.getUserProfile().pipe(map((profile): UserProfile | null => profile), catchError(() => of(null)))
     }).subscribe(({ contacts, status, profile }) => {
