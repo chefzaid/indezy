@@ -99,6 +99,29 @@ class ContactImportServiceTest {
     }
 
     @Test
+    void readsLinkedInConnectionsCsvWithNotesPreambleAndFrenchLastNameVariant() {
+        String linkedin = """
+            Notes:
+            "When exporting your connection data, you may notice that some of the email addresses are missing."
+
+            First Name,Last Name,URL,Email Address,Company,Position,Connected On
+            Claire,Moreau,https://www.linkedin.com/in/claire,claire@acme.fr,Acme,VP Engineering,20 Dec 2026
+            """;
+        List<ContactImportService.ParsedContact> parsedLinkedIn = contactImportService.parse(linkedin);
+        assertThat(parsedLinkedIn).singleElement().satisfies(contact -> {
+            assertThat(contact.firstName()).isEqualTo("Claire");
+            assertThat(contact.lastName()).isEqualTo("Moreau");
+            assertThat(contact.email()).isEqualTo("claire@acme.fr");
+            assertThat(contact.jobTitle()).isEqualTo("VP Engineering");
+        });
+
+        String frenchVariant = "Prénom;Nom de famille;Nom de l'entreprise;Email\nLucas;Martin;Capgemini;lucas@cap.fr\n";
+        List<ContactImportService.ParsedContact> parsedFrench = contactImportService.parse(frenchVariant);
+        assertThat(parsedFrench).singleElement().extracting(ContactImportServiceTest::row)
+            .isEqualTo(List.of("Lucas", "Martin", "lucas@cap.fr", ""));
+    }
+
+    @Test
     void splitsAWholeNameColumnWhenNoFirstNameIsGiven() {
         String csv = "Name\tEmail Address\nMarie Curie\tmarie@lab.fr\n";
 

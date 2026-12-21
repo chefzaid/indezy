@@ -28,6 +28,11 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     @Query("UPDATE Expense e SET e.invoiceId = NULL WHERE e.invoiceId = :invoiceId")
     int release(@Param("invoiceId") Long invoiceId);
 
+    /** Detaches expenses from a project being deleted so tax/accounting expense records are preserved. */
+    @Modifying
+    @Query("UPDATE Expense e SET e.projectId = NULL WHERE e.projectId = :projectId")
+    int clearProject(@Param("projectId") Long projectId);
+
     /** A workspace's mileage allowances priced from their distance, between two days, in the order they were driven. */
     @Query("SELECT e FROM Expense e WHERE e.freelanceId = :freelanceId AND e.category = dev.swirlit.indezy.model.enums.ExpenseCategory.MILEAGE " +
         "AND e.distanceKm IS NOT NULL AND e.spentOn BETWEEN :from AND :to ORDER BY e.spentOn, e.id")

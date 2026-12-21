@@ -94,7 +94,7 @@ public class ProjectDto {
     private Integer daysPerYear;
     @Size(max = 50)
     private List<@NotBlank @Size(max = 255) String> documents;
-    @Size(max = 255)
+    @Size(max = Project.LINK_MAX)
     private String link;
 
     @Min(value = 1, message = "Personal rating must be between 1 and 5")

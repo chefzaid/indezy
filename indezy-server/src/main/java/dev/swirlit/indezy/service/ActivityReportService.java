@@ -21,12 +21,14 @@ import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.pdf.ActivityReportDocument;
 import dev.swirlit.indezy.pdf.ActivityReportPdfRenderer;
 import dev.swirlit.indezy.pdf.ActivityReportTemplate;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.util.FrenchPublicHolidays;
 import dev.swirlit.indezy.util.Tokens;
@@ -74,6 +76,12 @@ public class ActivityReportService {
     private final ActivityReportPdfRenderer pdfRenderer;
     private final Clock clock;
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
+    private InvoiceRepository invoiceRepository;
+
+    @Autowired(required = false)
+    void setInvoiceRepository(InvoiceRepository invoiceRepository) {
+        this.invoiceRepository = invoiceRepository;
+    }
 
     /** A rendered report: the file name to offer and the PDF bytes. */
     public record PdfFile(String fileName, byte[] content) {
@@ -238,10 +246,13 @@ public class ActivityReportService {
         return issueLink(project, report);
     }
 
-    /** Back to draft: the link stops working and any approval or rejection is forgotten. */
+    /** Back to draft: the link stops working and any approval or rejection is forgotten; refused once invoiced. */
     public ActivityReportDto reopen(Long projectId, YearMonth month) {
         Project project = findProject(projectId);
         ActivityReport report = requireReport(projectId, month);
+        if (invoiceRepository != null && invoiceRepository.existsByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED)) {
+            throw new InvalidStateException("An invoiced activity report cannot be reopened until its invoice is deleted or credited");
+        }
         report.clearValidation();
         report.setSubmittedAt(null);
         report.setStatus(ActivityReportStatus.DRAFT);

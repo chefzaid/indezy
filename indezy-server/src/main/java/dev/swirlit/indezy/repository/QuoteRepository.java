@@ -14,4 +14,8 @@ public interface QuoteRepository extends JpaRepository<Quote, Long> {
     Optional<Quote> findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(Long freelanceId);
 
     Optional<Quote> findByIdAndFreelanceId(Long id, Long freelanceId);
+
+    boolean existsByClientId(Long clientId);
+
+    boolean existsByProjectId(Long projectId);
 }

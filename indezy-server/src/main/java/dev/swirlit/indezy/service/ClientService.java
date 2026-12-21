@@ -12,9 +12,12 @@ import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.PipelineTemplateRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +37,14 @@ public class ClientService {
     private final ClientMapper clientMapper;
     private final PipelineTemplateRepository pipelineTemplateRepository;
     private final ContactRepository contactRepository;
+    private InvoiceRepository invoiceRepository;
+    private QuoteRepository quoteRepository;
+
+    @Autowired(required = false)
+    void setDocumentRepositories(InvoiceRepository invoices, QuoteRepository quotes) {
+        this.invoiceRepository = invoices;
+        this.quoteRepository = quotes;
+    }
 
     @Transactional(readOnly = true)
     public ClientDto findById(Long id) {
@@ -102,16 +113,19 @@ public class ClientService {
         if (hasProjects(client)) {
             throw new ResourceInUseException(String.format(ErrorMessages.CLIENT_HAS_PROJECTS, id));
         }
+        if (hasFinancialDocuments(client)) {
+            throw new ResourceInUseException(String.format(ErrorMessages.CLIENT_HAS_DOCUMENTS, id));
+        }
         remove(client);
     }
 
-    /** Deletes the clients of {@code ids} that no mission depends on, and keeps the others. */
+    /** Deletes the clients of {@code ids} that no mission or billing document depends on, and keeps the others. */
     public BulkDeleteResult deleteAll(List<Long> ids) {
         int deleted = 0;
         // One at a time: detaching a client from the pipeline templates clears the persistence context.
         for (Long id : ids) {
             Client client = clientRepository.findById(id).orElse(null);
-            if (client != null && !hasProjects(client)) {
+            if (client != null && !hasProjects(client) && !hasFinancialDocuments(client)) {
                 remove(client);
                 deleted++;
             }
@@ -122,6 +136,12 @@ public class ClientService {
 
     private static boolean hasProjects(Client client) {
         return !client.getProjects().isEmpty() || !client.getMiddlemanProjects().isEmpty();
+    }
+
+    private boolean hasFinancialDocuments(Client client) {
+        boolean hasInvoices = invoiceRepository != null && invoiceRepository.existsByClientId(client.getId());
+        boolean hasQuotes = quoteRepository != null && quoteRepository.existsByClientId(client.getId());
+        return hasInvoices || hasQuotes;
     }
 
     private void remove(Client client) {

@@ -498,6 +498,9 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
   }
 
   calculateTotalRevenue(): number {
+    if (this.project?.pricingKind === 'FORFAIT' && this.project?.fixedBudget !== null && this.project?.fixedBudget !== undefined) {
+      return this.project.fixedBudget;
+    }
     if (!this.project?.dailyRate || !this.project?.durationInMonths) { return 0; }
     const daysPerMonth = (this.project.daysPerYear ?? DEFAULT_DAYS_PER_YEAR) / 12;
     return this.project.dailyRate * daysPerMonth * this.project.durationInMonths;

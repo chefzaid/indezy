@@ -153,6 +153,24 @@
               <h2>{{ 'projects.form.ratesSection' | translate }}</h2>
               <div class="form-row">
                 <mat-form-field appearance="outline" class="half-width">
+                  <mat-label>{{ 'projects.form.pricingKind' | translate }}</mat-label>
+                  <mat-select formControlName="pricingKind" data-pricing-kind>
+                    <mat-option value="REGIE">{{ 'projects.form.regie' | translate }}</mat-option>
+                    <mat-option value="FORFAIT">{{ 'projects.form.forfait' | translate }}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                @if (isForfait) {
+                  <mat-form-field appearance="outline" class="half-width" subscriptSizing="dynamic">
+                    <mat-label>{{ 'projects.form.fixedBudget' | translate }}</mat-label>
+                    <input aria-label="{{ 'projects.form.fixedBudget' | translate }}" matInput type="number" formControlName="fixedBudget" placeholder="15000" data-fixed-budget>
+                    <span matTextSuffix>€</span>
+                    <mat-hint>{{ 'projects.form.fixedBudgetHint' | translate }}</mat-hint>
+                    <mat-error>{{ getFieldError('fixedBudget') }}</mat-error>
+                  </mat-form-field>
+                }
+              </div>
+              <div class="form-row">
+                <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'projects.form.dailyRate' | translate }}</mat-label>
                   <input aria-label="{{ 'projects.form.dailyRate' | translate }}" matInput type="number" formControlName="dailyRate" placeholder="600">
                   <span matTextSuffix>€</span>
@@ -279,7 +297,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>{{ 'projects.form.projectLink' | translate }}</mat-label>
-                  <input aria-label="{{ 'projects.form.projectLink' | translate }}" matInput inputmode="url" formControlName="link" placeholder="https://..." maxlength="255">
+                  <input aria-label="{{ 'projects.form.projectLink' | translate }}" matInput inputmode="url" formControlName="link" placeholder="https://..." maxlength="1000">
                 </mat-form-field>
               </div>
               <div class="form-row">

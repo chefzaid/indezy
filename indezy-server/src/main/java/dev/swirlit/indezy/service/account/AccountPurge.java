@@ -55,6 +55,8 @@ public class AccountPurge {
 
     private static final String POSTS = "(SELECT id FROM network_posts WHERE author_id = ?)";
     private static final String COMMENTS = "(SELECT id FROM network_comments WHERE author_id = ? OR post_id IN " + POSTS + ")";
+    private static final String ALL_COMMENTS = "(SELECT id FROM network_comments WHERE author_id = ? OR post_id IN " + POSTS +
+        " OR parent_id IN " + COMMENTS + ")";
     private static final String COMMENTED_POSTS = "(SELECT post_id FROM network_comments WHERE author_id = ? OR post_id IN " + POSTS + ")";
     private static final String PROJECTS = "(SELECT id FROM projects WHERE freelance_id = ?)";
     private static final String CONTACTS = "(SELECT id FROM contacts WHERE freelance_id = ?)";
@@ -89,12 +91,11 @@ public class AccountPurge {
 
     private int network(Long u) {
         int rows = 0;
-        // Others' posts no longer answer or pin the account's comments.
-        // A post pins or answers only a comment under it, so only the posts those comments are under are read.
+        // Others' posts no longer answer or pin the account's comments or any replies deleted with them.
         rows += jdbc.update("UPDATE network_posts SET answer_comment_id = NULL WHERE id IN " + COMMENTED_POSTS +
-            " AND answer_comment_id IN " + COMMENTS, u, u, u, u);
+            " AND answer_comment_id IN " + ALL_COMMENTS, u, u, u, u, u, u);
         rows += jdbc.update("UPDATE network_posts SET pinned_comment_id = NULL WHERE id IN " + COMMENTED_POSTS +
-            " AND pinned_comment_id IN " + COMMENTS, u, u, u, u);
+            " AND pinned_comment_id IN " + ALL_COMMENTS, u, u, u, u, u, u);
         for (String table : List.of("network_post_tags", "network_post_versions", "network_likes",
             "network_mission_takes", "network_poll_votes", "network_bookmarks", "network_notifications", "network_post_impressions",
             "network_post_dismissals")) {

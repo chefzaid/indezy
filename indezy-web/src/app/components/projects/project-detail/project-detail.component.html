@@ -223,15 +223,31 @@
             </mat-card-title>
           </mat-card-header>
           <mat-card-content>
-            <div class="info-item">
-              <div class="info-label">
-                <mat-icon>payments</mat-icon>
-                {{ 'projects.form.dailyRate' | translate }}
+            @if (project.pricingKind === 'FORFAIT' && project.fixedBudget) {
+              <div class="info-item" data-fixed-budget>
+                <div class="info-label">
+                  <mat-icon>payments</mat-icon>
+                  {{ 'projects.detail.fixedBudget' | translate }}
+                </div>
+                <div class="info-value">
+                  {{ project.fixedBudget | number:'1.0-0' }}€ ({{ 'offers.forfaitBudget' | translate }})
+                </div>
               </div>
-              <div class="info-value">
-                {{ project.dailyRate }}€{{ 'common.perDay' | translate }}
+              @if (project.dailyRate) {
+                <mat-divider></mat-divider>
+              }
+            }
+            @if (project.pricingKind !== 'FORFAIT' || project.dailyRate) {
+              <div class="info-item">
+                <div class="info-label">
+                  <mat-icon>payments</mat-icon>
+                  {{ 'projects.form.dailyRate' | translate }}
+                </div>
+                <div class="info-value">
+                  {{ project.dailyRate }}€{{ 'common.perDay' | translate }}
+                </div>
               </div>
-            </div>
+            }
             @if (project.clientDailyRate) {
               <mat-divider></mat-divider>
               <div class="info-item">

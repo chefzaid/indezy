@@ -61,6 +61,8 @@ export interface KanbanProjectCardDto {
   /** Its place of work, else its client's city. */
   place?: string | null;
   dailyRate: number;
+  pricingKind?: 'REGIE' | 'FORFAIT';
+  fixedBudget?: number | null;
   workMode?: string;
   techStack?: string;
   sourceName?: string;

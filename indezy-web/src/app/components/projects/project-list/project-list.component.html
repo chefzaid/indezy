@@ -253,7 +253,12 @@
           </mat-card-header>
           <mat-card-content>
             <div class="project-details">
-              @if (project.dailyRate) {
+              @if (project.pricingKind === 'FORFAIT' && project.fixedBudget) {
+                <div class="detail-item" data-forfait-budget>
+                  <mat-icon>euro</mat-icon>
+                  <span>{{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.forfaitBudget' | translate }})</span>
+                </div>
+              } @else if (project.dailyRate) {
                 <div class="detail-item">
                   <mat-icon>euro</mat-icon>
                   <span>{{ project.dailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}</span>
@@ -261,8 +266,6 @@
                     ({{ 'projects.reversion.net' | translate }} : {{ getNetDailyRate(project) | number:'1.0-0' }} €)
                   </span>
                 </div>
-              }
-              @if (project.dailyRate) {
                 <div class="detail-item revenue-item">
                   <mat-icon>account_balance_wallet</mat-icon>
                   <span class="net-revenue">

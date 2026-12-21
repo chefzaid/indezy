@@ -45,6 +45,9 @@ public class Project extends BaseEntity {
     /** The tags of the tech stack, comma-separated, fit in its column. */
     public static final int TECH_STACK_MAX = 255;
 
+    /** Maximum URL length for an opportunity link, matching {@link JobOffer}'s URL column. */
+    public static final int LINK_MAX = 1_000;
+
     @NotBlank
     @Column(name = "role", nullable = false)
     private String role;
@@ -130,7 +133,7 @@ public class Project extends BaseEntity {
     @Column(name = "document_path")
     private List<String> documents = new ArrayList<>();
 
-    @Column(name = "link")
+    @Column(name = "link", length = LINK_MAX)
     private String link;
 
     @Min(1)

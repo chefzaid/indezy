@@ -244,12 +244,12 @@ public class NetworkPostService {
         Set<Long> saved = bookmarks.findByUserIdAndPostIdIn(readerId, ids).stream().map(NetworkBookmark::getPostId).collect(Collectors.toSet());
         Set<Long> unseen = new HashSet<>(blocked);
         unseen.addAll(follows.locked(readerId));
-        Map<Long, NetworkDtos.Original> originals = originals(found.getContent(), unseen);
+        Set<Long> closed = closedCommunities(readerId);
+        Map<Long, NetworkDtos.Original> originals = originals(found.getContent(), unseen, closed);
         Map<Long, Integer> reposts = repostCounts(ids);
         Map<Long, NetworkDtos.Poll> pollViews = polls.views(found.getContent(), readerId);
         Map<Long, NetworkDtos.Taken> taken = missionTakes.views(found.getContent(), readerId);
         Map<Long, List<NetworkFileDtos.File>> carried = files.forPosts(ids);
-        Set<Long> closed = closedCommunities(readerId);
         Map<Long, NetworkDtos.CommunityRef> places = new HashMap<>();
         List<NetworkDtos.Post> shown = found.getContent().stream()
             .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId()))
@@ -315,16 +315,21 @@ public class NetworkPostService {
     }
 
     /** The originals of the reposts among these posts, as the reader can read them, by the reposts' ids. */
-    private Map<Long, NetworkDtos.Original> originals(List<NetworkPost> shown, Set<Long> blocked) {
+    private Map<Long, NetworkDtos.Original> originals(List<NetworkPost> shown, Set<Long> hiddenAuthors, Set<Long> closedCommunities) {
         Set<Long> ids = shown.stream().map(NetworkPost::getRepostOfId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, NetworkPost> found = posts.findAllById(ids).stream().collect(Collectors.toMap(NetworkPost::getId, post -> post));
-        Map<Long, Optional<NetworkDtos.MemberCard>> authors = authorCards(found.values().stream().map(NetworkPost::getAuthorId)
-            .filter(authorId -> !blocked.contains(authorId)).toList());
+        Map<Long, Optional<NetworkDtos.MemberCard>> authors = authorCards(found.values().stream()
+            .filter(post -> post.getCommunityId() == null || !closedCommunities.contains(post.getCommunityId()))
+            .map(NetworkPost::getAuthorId)
+            .filter(authorId -> !hiddenAuthors.contains(authorId)).toList());
         Map<Long, NetworkDtos.Original> originals = new HashMap<>();
         for (NetworkPost post : shown) {
             if (post.getRepostOfId() != null) {
                 NetworkPost original = found.get(post.getRepostOfId());
-                Optional<NetworkDtos.MemberCard> author = original == null || blocked.contains(original.getAuthorId()) ? Optional.empty() :
+                boolean inaccessible = original == null ||
+                    hiddenAuthors.contains(original.getAuthorId()) ||
+                    (original.getCommunityId() != null && closedCommunities.contains(original.getCommunityId()));
+                Optional<NetworkDtos.MemberCard> author = inaccessible ? Optional.empty() :
                     authors.getOrDefault(original.getAuthorId(), Optional.empty());
                 originals.put(post.getId(), author.map(card -> new NetworkDtos.Original(original.getId(), card, original.getText(),
                     original.getCreatedAt(), true)).orElseGet(() -> new NetworkDtos.Original(post.getRepostOfId(), null, null, null, false)));
@@ -373,9 +378,13 @@ public class NetworkPostService {
     /** A single post as the reader now reads it. */
     NetworkDtos.Post reread(NetworkPost post, Long readerId) {
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(readerId));
+        Set<Long> unseen = new HashSet<>(blocked);
+        unseen.addAll(follows.locked(readerId));
+        Set<Long> closed = closedCommunities(readerId);
         return toDto(post, authorCard(post.getAuthorId()).orElseThrow(), readerId, likes.findByPostIdIn(List.of(post.getId())),
             new Seen(seenComments(post, readerId, blocked, comments.findByPostIdIn(List.of(post.getId()))),
-                bookmarks.findByUserIdAndPostId(readerId, post.getId()).isPresent(), originals(List.of(post), blocked).get(post.getId()),
+                bookmarks.findByUserIdAndPostId(readerId, post.getId()).isPresent(),
+                originals(List.of(post), unseen, closed).get(post.getId()),
                 repostCounts(List.of(post.getId())).getOrDefault(post.getId(), 0), polls.views(List.of(post), readerId).get(post.getId()),
                 missionTakes.views(List.of(post), readerId).get(post.getId()), files.forPosts(List.of(post.getId())).getOrDefault(post.getId(), List.of()),
                 communityRef(post.getCommunityId())));

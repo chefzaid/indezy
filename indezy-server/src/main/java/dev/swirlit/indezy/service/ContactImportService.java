@@ -108,23 +108,21 @@ public class ContactImportService {
     private List<ParsedContact> parseCsv(String content) {
         List<ParsedContact> contacts = new ArrayList<>();
         String[] lines = content.split("\\r?\\n");
-        int headerIndex = firstNonBlankIndex(lines);
+        int headerIndex = findCsvHeaderIndex(lines);
         if (headerIndex < 0) {
             return contacts;
         }
         char separator = separator(lines[headerIndex]);
         List<String> headers = parseCsvLine(lines[headerIndex], separator).stream().map(ContactImportService::header).toList();
-        int firstNameCol = column(headers, h -> h.contains("first") || h.startsWith("prenom") || h.equals("givenname"));
-        int lastNameCol = column(headers, h -> h.contains("last") || h.equals("nom") || h.equals("nomdefamille") || h.equals("surname") ||
-            h.equals("familyname"));
+        int firstNameCol = column(headers, ContactImportService::isFirstNameHeader);
+        int lastNameCol = column(headers, ContactImportService::isLastNameHeader);
         int nameCol = column(headers, h -> FULL_NAME.contains(h));
         if (nameCol < 0) {
             nameCol = column(headers, h -> h.contains("name") && !h.contains("first") && !h.contains("last") && !h.contains("middle"));
         }
         // A value column, not the label naming its kind (Google's "E-mail 1 - Label" before "E-mail 1 - Value").
-        int emailCol = column(headers, h -> (h.contains("email") || h.contains("courriel") || h.equals("mail")) && !label(h));
-        int phoneCol = column(headers, h -> (h.contains("phone") || h.contains("mobile") || h.contains("portable") || h.startsWith("tel")) &&
-            !label(h));
+        int emailCol = column(headers, ContactImportService::isEmailHeader);
+        int phoneCol = column(headers, ContactImportService::isPhoneHeader);
         int jobTitleCol = column(headers, h -> JOB_TITLE.contains(h));
 
         for (int i = headerIndex + 1; i < lines.length; i++) {
@@ -145,6 +143,48 @@ public class ContactImportService {
             }
         }
         return contacts;
+    }
+
+    /**
+     * Locates the real CSV header row, skipping leading notes/preambles such as LinkedIn's 3-line "Notes:" block.
+     * Falls back to the first non-blank line if no line looks like a contact header.
+     */
+    private int findCsvHeaderIndex(String[] lines) {
+        int fallback = firstNonBlankIndex(lines);
+        int scanned = 0;
+        for (int i = 0; i < lines.length && scanned < 15; i++) {
+            if (lines[i].isBlank()) {
+                continue;
+            }
+            scanned++;
+            char sep = separator(lines[i]);
+            List<String> headers = parseCsvLine(lines[i], sep).stream().map(ContactImportService::header).toList();
+            if (headers.size() >= 2 && (column(headers, ContactImportService::isFirstNameHeader) >= 0 ||
+                column(headers, ContactImportService::isLastNameHeader) >= 0 ||
+                column(headers, h -> FULL_NAME.contains(h)) >= 0 ||
+                column(headers, ContactImportService::isEmailHeader) >= 0)) {
+                return i;
+            }
+        }
+        return fallback;
+    }
+
+    private static boolean isFirstNameHeader(String h) {
+        return h.contains("first") || h.startsWith("prenom") || h.equals("givenname");
+    }
+
+    private static boolean isLastNameHeader(String h) {
+        return h.contains("last") || h.equals("nom") || h.equals("nomdefamille") || h.equals("surname") || h.equals("familyname") ||
+            (h.contains("nom") && !h.contains("prenom") && !FULL_NAME.contains(h) &&
+                !h.contains("entreprise") && !h.contains("societe") && !h.contains("company"));
+    }
+
+    private static boolean isEmailHeader(String h) {
+        return (h.contains("email") || h.contains("courriel") || h.equals("mail")) && !label(h);
+    }
+
+    private static boolean isPhoneHeader(String h) {
+        return (h.contains("phone") || h.contains("mobile") || h.contains("portable") || h.startsWith("tel")) && !label(h);
     }
 
     /** A header as compared: accents, case, spaces and punctuation aside ("E-mail Address" is {@code emailaddress}, "Prénom" {@code prenom}). */

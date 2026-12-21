@@ -202,7 +202,8 @@ public class QuoteService {
         if (quote.getStatus() != QuoteStatus.ACCEPTED) {
             throw new InvalidStateException("Only an accepted quote can be invoiced");
         }
-        if (invoiceRepository.findByQuoteId(quote.getId()).stream().anyMatch(invoice -> invoice.getKind() == InvoiceKind.INVOICE)) {
+        if (invoiceRepository.findByQuoteId(quote.getId()).stream()
+                .anyMatch(invoice -> invoice.getKind() == InvoiceKind.INVOICE && invoice.getStatus() != InvoiceStatus.CREDITED)) {
             throw new InvalidStateException("This quote is already invoiced");
         }
         return quote;

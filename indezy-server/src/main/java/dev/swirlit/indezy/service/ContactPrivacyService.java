@@ -5,11 +5,17 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.enums.AccountEventType;
+import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRelationRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
+import dev.swirlit.indezy.repository.TestimonialRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +41,22 @@ public class ContactPrivacyService {
     private final ContactService contactService;
     private final AccountEventService accountEvents;
     private final Clock clock;
+    private ScheduledContactEmailRepository scheduledEmails;
+    private AutopilotDraftRepository autopilotDrafts;
+    private InboxEmailRepository inboxEmails;
+    private TestimonialRepository testimonials;
+    private NetworkInvitationRepository invitations;
+
+    @Autowired(required = false)
+    void setSupplementaryRepositories(ScheduledContactEmailRepository scheduledRepo, AutopilotDraftRepository draftRepo,
+                                      InboxEmailRepository inboxRepo, TestimonialRepository testimonialRepo,
+                                      NetworkInvitationRepository invitationRepo) {
+        this.scheduledEmails = scheduledRepo;
+        this.autopilotDrafts = draftRepo;
+        this.inboxEmails = inboxRepo;
+        this.testimonials = testimonialRepo;
+        this.invitations = invitationRepo;
+    }
 
     @Transactional(readOnly = true)
     public ContactPersonalDataDto personalData(Long contactId, Long userId) {
@@ -50,11 +72,30 @@ public class ContactPrivacyService {
                 return new ContactPersonalDataDto.Link(other.getClient() == null ? null : other.getClient().getCompanyName(), relation.getNote());
             })
             .toList();
+        List<ContactPersonalDataDto.ScheduledEmail> waiting = scheduledEmails == null ? List.of() :
+            scheduledEmails.findByContactIdOrderBySendAtAsc(contactId).stream()
+                .map(email -> new ContactPersonalDataDto.ScheduledEmail(email.getSendAt(), email.getSubject(), email.getBody()))
+                .toList();
+        List<ContactPersonalDataDto.Draft> drafts = autopilotDrafts == null ? List.of() :
+            autopilotDrafts.findByContactIdOrderByCreatedAtDesc(contactId).stream()
+                .map(draft -> new ContactPersonalDataDto.Draft(draft.getCreatedAt(), draft.getSubject(), draft.getBody()))
+                .toList();
+        List<ContactPersonalDataDto.ForwardedEmail> forwarded = inboxEmails == null ? List.of() :
+            inboxEmails.findByContactIdOrderByCreatedAtDesc(contactId).stream()
+                .map(email -> new ContactPersonalDataDto.ForwardedEmail(email.getCreatedAt(), email.getSender(), email.getSubject()))
+                .toList();
+        List<ContactPersonalDataDto.Recommendation> recommendations = testimonials == null ? List.of() :
+            testimonials.findByContactIdOrderByIdDesc(contactId).stream()
+                .map(t -> new ContactPersonalDataDto.Recommendation(t.getStatus().name(), t.getRecipientName(), t.getRecipientEmail(),
+                    t.getAuthorName(), t.getAuthorTitle(), t.getText()))
+                .toList();
+        boolean invited = invitations != null && invitations.existsByContactId(contactId);
         accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
         return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
             contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(),
-            contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(), contact.getUpdatedAt(), exchanges, links);
+            contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(),
+            contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited);
     }
 
     /** Erases the contact on their request: the contact, its exchanges and links go, and the request is recorded. */

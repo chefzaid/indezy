@@ -32,4 +32,10 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
     @Modifying
     @Query("update ScheduledContactEmail e set e.claimedAt = :now where e.id = :id and (e.claimedAt is null or e.claimedAt < :stale)")
     int claim(@Param("id") Long id, @Param("now") Instant now, @Param("stale") Instant stale);
+
+    List<ScheduledContactEmail> findByContactIdOrderBySendAtAsc(Long contactId);
+
+    @Modifying
+    @Query("DELETE FROM ScheduledContactEmail e WHERE e.contact.id IN :contactIds")
+    int deleteByContactIdIn(@Param("contactIds") java.util.Collection<Long> contactIds);
 }

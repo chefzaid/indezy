@@ -2,8 +2,12 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.NetworkInvitation;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,4 +23,14 @@ public interface NetworkInvitationRepository extends JpaRepository<NetworkInvita
 
     /** For the account's data export. */
     List<NetworkInvitation> findByInviterIdOrderByCreatedAtAsc(Long inviterId);
+
+    boolean existsByContactId(Long contactId);
+
+    @Modifying
+    @Query("UPDATE NetworkInvitation i SET i.contactId = NULL WHERE i.contactId IN :contactIds")
+    int clearContact(@Param("contactIds") Collection<Long> contactIds);
+
+    @Modifying
+    @Query("DELETE FROM NetworkInvitation i WHERE i.contactId IN :contactIds")
+    int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 }

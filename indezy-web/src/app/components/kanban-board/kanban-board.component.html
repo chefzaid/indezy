@@ -73,7 +73,12 @@
                   </mat-card-header>
                   <mat-card-content>
                     <div class="card-meta">
-                      @if (card.dailyRate) {
+                      @if (card.pricingKind === 'FORFAIT' && card.fixedBudget) {
+                        <span class="meta-item rate" data-card-forfait>
+                          <mat-icon>payments</mat-icon>
+                          {{ formatCurrency(card.fixedBudget) }} ({{ 'offers.forfaitBudget' | translate }})
+                        </span>
+                      } @else if (card.dailyRate) {
                         <span class="meta-item rate">
                           <mat-icon>payments</mat-icon>
                           {{ formatCurrency(card.dailyRate) }}{{ 'kanban.perDayShort' | translate }}

@@ -8,12 +8,18 @@ import dev.swirlit.indezy.mapper.ContactMapper;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
+import dev.swirlit.indezy.repository.TestimonialRepository;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +41,22 @@ public class ContactService {
     private final FreelanceRepository freelanceRepository;
     private final ContactMapper contactMapper;
     private final ContactInteractionService interactionService;
+    private AutopilotDraftRepository autopilotDraftRepository;
+    private InboxEmailRepository inboxEmailRepository;
+    private TestimonialRepository testimonialRepository;
+    private NetworkInvitationRepository networkInvitationRepository;
+    private ScheduledContactEmailRepository scheduledContactEmailRepository;
+
+    @Autowired(required = false)
+    void setCleanupRepositories(AutopilotDraftRepository drafts, InboxEmailRepository inbox,
+                                TestimonialRepository testimonials, NetworkInvitationRepository invitations,
+                                ScheduledContactEmailRepository scheduled) {
+        this.autopilotDraftRepository = drafts;
+        this.inboxEmailRepository = inbox;
+        this.testimonialRepository = testimonials;
+        this.networkInvitationRepository = invitations;
+        this.scheduledContactEmailRepository = scheduled;
+    }
 
     @Transactional(readOnly = true)
     public ContactDto findById(Long id) {
@@ -137,18 +159,40 @@ public class ContactService {
             throw new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, id));
         }
 
+        cleanupContactReferences(List.of(id));
         contactRepository.clearManager(List.of(id));
         contactRepository.deleteById(id);
         log.info("Deleted contact with id: {}", id);
     }
 
-    /** Deletes the contacts of {@code ids}, with their exchanges. */
+    /** Deletes the contacts of {@code ids}, with their exchanges and auxiliary personal data. */
     public BulkDeleteResult deleteAll(List<Long> ids) {
-        contactRepository.clearManager(ids);
+        if (!ids.isEmpty()) {
+            cleanupContactReferences(ids);
+            contactRepository.clearManager(ids);
+        }
         List<Contact> contacts = contactRepository.findAllById(ids);
         contactRepository.deleteAll(contacts);
         log.info("Bulk deleted {} contacts", contacts.size());
         return new BulkDeleteResult(contacts.size(), 0);
+    }
+
+    private void cleanupContactReferences(List<Long> ids) {
+        if (autopilotDraftRepository != null) {
+            autopilotDraftRepository.deleteByContactIdIn(ids);
+        }
+        if (inboxEmailRepository != null) {
+            inboxEmailRepository.anonymizeContacts(ids);
+        }
+        if (testimonialRepository != null) {
+            testimonialRepository.deleteByContactIdIn(ids);
+        }
+        if (networkInvitationRepository != null) {
+            networkInvitationRepository.deleteByContactIdIn(ids);
+        }
+        if (scheduledContactEmailRepository != null) {
+            scheduledContactEmailRepository.deleteByContactIdIn(ids);
+        }
     }
 
     /** The contact {@code managerId}, checked not to be {@code contact} nor anyone it manages, directly or not. */

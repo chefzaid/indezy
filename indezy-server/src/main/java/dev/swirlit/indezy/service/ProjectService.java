@@ -5,6 +5,7 @@ import dev.swirlit.indezy.constants.UserPreferenceDefaults;
 import dev.swirlit.indezy.dto.KanbanBoardDto;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.ResourceInUseException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mapper.ProjectMapper;
 import dev.swirlit.indezy.model.Client;
@@ -16,8 +17,14 @@ import dev.swirlit.indezy.model.enums.LostReason;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.RefusedBy;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
+import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
+import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
 import dev.swirlit.indezy.repository.ProjectReferralRepository;
 import dev.swirlit.indezy.repository.PurchaseOrderRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
@@ -73,11 +80,29 @@ public class ProjectService {
     private final SeasonService seasonService;
 
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
+    private InvoiceRepository invoiceRepository;
+    private QuoteRepository quoteRepository;
+    private ExpenseRepository expenseRepository;
+    private AutopilotDraftRepository autopilotDraftRepository;
+    private InboxEmailRepository inboxEmailRepository;
+    private NetworkMissionTakeRepository networkMissionTakeRepository;
 
     /** Tells the workspace's webhooks of the changes; none until Spring sets it (unit tests build the service by hand). */
     @Autowired
     void setWebhooks(WebhookPublisher webhooks) {
         this.webhooks = webhooks;
+    }
+
+    @Autowired(required = false)
+    void setDeletionRepositories(InvoiceRepository invoices, QuoteRepository quotes,
+                                 ExpenseRepository expenses, AutopilotDraftRepository drafts,
+                                 InboxEmailRepository inbox, NetworkMissionTakeRepository takes) {
+        this.invoiceRepository = invoices;
+        this.quoteRepository = quotes;
+        this.expenseRepository = expenses;
+        this.autopilotDraftRepository = drafts;
+        this.inboxEmailRepository = inbox;
+        this.networkMissionTakeRepository = takes;
     }
 
     private static final List<ProjectStatus> KANBAN_COLUMN_ORDER = Arrays.asList(
@@ -305,9 +330,25 @@ public class ProjectService {
         if (!projectRepository.existsById(id)) {
             throw new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id));
         }
+        if ((invoiceRepository != null && invoiceRepository.existsByProjectId(id)) ||
+            (quoteRepository != null && quoteRepository.existsByProjectId(id))) {
+            throw new ResourceInUseException(String.format(ErrorMessages.PROJECT_HAS_DOCUMENTS, id));
+        }
 
         // Interview steps cascade with the project; journal notes, files and activity reports are not mapped on it.
         contactInteractionRepository.clearProject(id);
+        if (expenseRepository != null) {
+            expenseRepository.clearProject(id);
+        }
+        if (autopilotDraftRepository != null) {
+            autopilotDraftRepository.deleteByProjectId(id);
+        }
+        if (inboxEmailRepository != null) {
+            inboxEmailRepository.clearProject(id);
+        }
+        if (networkMissionTakeRepository != null) {
+            networkMissionTakeRepository.deleteByProjectId(id);
+        }
         projectNoteRepository.deleteByProjectId(id);
         projectChatMessageRepository.deleteByProjectId(id);
         projectAttachmentRepository.deleteByProjectId(id);
@@ -483,6 +524,8 @@ public class ProjectService {
         card.setClientName(project.getClient() != null ? project.getClient().getCompanyName() : null);
         card.setPlace(project.getPlace());
         card.setDailyRate(project.getDailyRate());
+        card.setPricingKind(project.getPricingKind() != null ? project.getPricingKind().name() : null);
+        card.setFixedBudget(project.getFixedBudget());
         card.setWorkMode(project.getWorkMode() != null ? project.getWorkMode().toString() : null);
         card.setTechStack(project.getTechStack());
         card.setSourceName(project.getSource() != null ? project.getSource().getName() : null);

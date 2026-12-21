@@ -20,6 +20,8 @@ public class KanbanBoardDto {
         /** Its place of work, else its client's city. */
         private String place;
         private Integer dailyRate;
+        private String pricingKind;
+        private Integer fixedBudget;
         private String workMode;
         private String techStack;
         private String sourceName;

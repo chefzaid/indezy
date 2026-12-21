@@ -4,21 +4,29 @@ import dev.swirlit.indezy.model.enums.ContactLegalBasis;
 import dev.swirlit.indezy.model.enums.InteractionChannel;
 import dev.swirlit.indezy.model.enums.InteractionDirection;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
  * What the workspace holds about one contact, handed to them on request (GDPR article 15): their details, why and
- * since when they are kept, the exchanges with them and the notes on whom they work with. Others' names are left out.
+ * since when they are kept, the exchanges with them, the notes on whom they work with, and any scheduled emails,
+ * AI drafts, forwarded inbox items, testimonials, or network invitation tied to them. Others' names are left out.
  */
 public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String firstName, String lastName, String jobTitle, String email,
                                      String phone, String company, String notes, ContactLegalBasis legalBasis, boolean doNotContact,
-                                     LocalDateTime keptSince, LocalDateTime lastChanged, List<Exchange> exchanges, List<Link> worksWith) {
+                                     LocalDateTime keptSince, LocalDateTime lastChanged, List<Exchange> exchanges, List<Link> worksWith,
+                                     List<ScheduledEmail> scheduledEmails, List<Draft> autopilotDrafts,
+                                     List<ForwardedEmail> inboxEmails, List<Recommendation> testimonials, boolean invitedToNetwork) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
         worksWith = worksWith == null ? List.of() : List.copyOf(worksWith);
+        scheduledEmails = scheduledEmails == null ? List.of() : List.copyOf(scheduledEmails);
+        autopilotDrafts = autopilotDrafts == null ? List.of() : List.copyOf(autopilotDrafts);
+        inboxEmails = inboxEmails == null ? List.of() : List.copyOf(inboxEmails);
+        testimonials = testimonials == null ? List.of() : List.copyOf(testimonials);
     }
 
     /** One exchange with the contact. */
@@ -27,6 +35,22 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
 
     /** Someone the contact works with, by company only, and the note on how. */
     public record Link(String company, String note) {
+    }
+
+    /** A scheduled email waiting to go to the contact. */
+    public record ScheduledEmail(Instant sendAt, String subject, String body) {
+    }
+
+    /** An AI follow-up or reply draft prepared for the contact. */
+    public record Draft(LocalDateTime createdAt, String subject, String body) {
+    }
+
+    /** A forwarded email recorded against the contact. */
+    public record ForwardedEmail(LocalDateTime createdAt, String sender, String subject) {
+    }
+
+    /** A testimonial requested from or written by the contact. */
+    public record Recommendation(String status, String recipientName, String recipientEmail, String authorName, String authorTitle, String text) {
     }
 
     @Override

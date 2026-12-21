@@ -24,6 +24,14 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     Optional<Invoice> findFirstByActivityReportId(Long activityReportId);
 
+    Optional<Invoice> findFirstByActivityReportIdAndStatusNot(Long activityReportId, InvoiceStatus status);
+
+    boolean existsByActivityReportIdAndStatusNot(Long activityReportId, InvoiceStatus status);
+
+    boolean existsByClientId(Long clientId);
+
+    boolean existsByProjectId(Long projectId);
+
     List<Invoice> findByCreditedInvoiceIdAndNumberIsNotNull(Long creditedInvoiceId);
 
     /** The invoices billing a quote: its deposit and its final invoice. */

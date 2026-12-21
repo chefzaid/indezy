@@ -23,6 +23,10 @@ public interface NetworkMissionTakeRepository extends JpaRepository<NetworkMissi
     @Query("delete from NetworkMissionTake t where t.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 
+    @Modifying
+    @Query("delete from NetworkMissionTake t where t.projectId = :projectId")
+    int deleteByProjectId(@Param("projectId") Long projectId);
+
     /** How many members took the author's missions since a time. */
     @Query("select count(t) from NetworkMissionTake t where t.createdAt >= :since and t.postId in " +
         "(select p.id from NetworkPost p where p.authorId = :authorId)")

@@ -154,6 +154,9 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     this.projectForm.get('status')?.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe(status => this.followStatus(status));
+    this.projectForm.get('pricingKind')?.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(kind => this.followPricingKind(kind));
 
     const requestedStatus = this.route.snapshot.queryParamMap.get('status');
     if (requestedStatus && this.statusOptions.includes(requestedStatus as ProjectStatus)) {
@@ -188,6 +191,26 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     }
   }
 
+  /** Switches validation between daily-rate (REGIE) and fixed-price (FORFAIT) missions. */
+  private followPricingKind(kind: 'REGIE' | 'FORFAIT' | null): void {
+    const dailyRate = this.projectForm.get('dailyRate');
+    const fixedBudget = this.projectForm.get('fixedBudget');
+    if (kind === 'FORFAIT') {
+      dailyRate?.setValidators([Validators.min(0), Validators.max(RATE_MAX)]);
+      fixedBudget?.setValidators([Validators.required, Validators.min(1), Validators.max(10_000_000)]);
+    } else {
+      dailyRate?.setValidators([Validators.required, Validators.min(1), Validators.max(RATE_MAX)]);
+      fixedBudget?.setValidators([Validators.min(1), Validators.max(10_000_000)]);
+      fixedBudget?.setValue(null, { emitEvent: false });
+    }
+    dailyRate?.updateValueAndValidity({ emitEvent: false });
+    fixedBudget?.updateValueAndValidity({ emitEvent: false });
+  }
+
+  get isForfait(): boolean {
+    return this.projectForm.get('pricingKind')?.value === 'FORFAIT';
+  }
+
   readonly refused = isRefusedStatus;
 
   ngOnDestroy(): void {
@@ -200,6 +223,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       role: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
       description: [''],
       techStack: [''],
+      pricingKind: ['REGIE'],
+      fixedBudget: ['', [Validators.min(1), Validators.max(10_000_000)]],
       dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(RATE_MAX)]],
       clientDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
       askedDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
@@ -214,7 +239,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       nonSolicitationMonths: ['', [Validators.min(1), Validators.max(36), Validators.pattern('^[0-9]+$')]],
       workAddress: ['', [Validators.maxLength(255)]],
       daysPerYear: [DEFAULT_DAYS_PER_YEAR, [Validators.min(1), Validators.max(366)]],
-      link: ['', Validators.maxLength(255)],
+      link: ['', Validators.maxLength(1000)],
       personalRating: [''],
       notes: [''],
       isFavorite: [false],
@@ -271,6 +296,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
               role: project.role,
               description: project.description,
               techStack: project.techStack,
+              pricingKind: project.pricingKind ?? 'REGIE',
+              fixedBudget: project.fixedBudget ?? '',
               dailyRate: project.dailyRate,
               clientDailyRate: project.clientDailyRate,
               askedDailyRate: project.askedDailyRate,
@@ -296,6 +323,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
               sourceId: project.sourceId ?? null,
               seasonId: project.seasonId ?? null
             });
+            this.followPricingKind(project.pricingKind ?? 'REGIE');
           } else {
             this.notificationService.error('errors.projectNotFound');
             void this.router.navigate(['/projects']);
@@ -327,6 +355,9 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       const projectData: ProjectDto = {
         ...(this.loadedProject ?? {}),
         ...formValue,
+        pricingKind: formValue.pricingKind ?? 'REGIE',
+        dailyRate: formValue.pricingKind === 'FORFAIT' ? (formValue.dailyRate ?? 0) : formValue.dailyRate,
+        fixedBudget: formValue.pricingKind === 'FORFAIT' ? formValue.fixedBudget : null,
         // Who refused is the status: abandoned by the recruiter, withdrawn by the freelance.
         refusedBy: undefined,
         lostReason: isRefusedStatus(formValue.status) ? formValue.lostReason ?? undefined : undefined,
@@ -394,6 +425,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       role: project.role,
       description: project.description ?? '',
       techStack: project.techStack ?? '',
+      pricingKind: project.pricingKind ?? 'REGIE',
+      fixedBudget: project.fixedBudget ?? '',
       dailyRate: project.dailyRate,
       workMode: project.workMode ?? '',
       remoteDaysPerMonth: project.remoteDaysPerMonth ?? '',
@@ -404,6 +437,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       clientId: project.clientId ?? NEW_RECORD,
       sourceId: project.sourceId ?? NEW_RECORD
     });
+    this.followPricingKind(project.pricingKind ?? 'REGIE');
     this.projectForm.markAsDirty();
   }
 

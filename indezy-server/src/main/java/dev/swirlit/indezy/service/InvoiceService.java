@@ -147,6 +147,7 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public List<InvoiceDtos.InvoiceableReport> invoiceableReports(Long freelanceId) {
         Set<Long> invoiced = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
+            .filter(invoice -> invoice.getStatus() != InvoiceStatus.CREDITED)
             .map(Invoice::getActivityReportId).filter(Objects::nonNull).collect(Collectors.toSet());
         List<ActivityReportDto> reports = activityReports.findByFreelanceId(freelanceId).stream()
             .filter(report -> invoiceable(report) && !invoiced.contains(report.getId()))
@@ -176,7 +177,7 @@ public class InvoiceService {
         if (!invoiceable(report)) {
             throw new InvalidStateException("Only an activity report with days worked, and not rejected, can be invoiced");
         }
-        invoices.findFirstByActivityReportId(report.getId()).ifPresent(existing -> {
+        invoices.findFirstByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED).ifPresent(existing -> {
             throw new InvalidStateException("This activity report is already invoiced");
         });
         Project project = projects.findById(request.projectId())
@@ -382,6 +383,7 @@ public class InvoiceService {
         invoice.setStatus(InvoiceStatus.ISSUED);
         if (credited != null && creditedTotal(credited).compareTo(InvoiceTotals.of(credited.getLines()).total()) >= 0) {
             credited.setStatus(InvoiceStatus.CREDITED);
+            expenses.release(credited.getId());
         }
         log.info("Workspace {} issued invoice {}", freelanceId, invoice.getId());
         webhooks.publish(freelanceId, WebhookEvent.INVOICE_ISSUED, WebhookPayloads.invoice(invoice));

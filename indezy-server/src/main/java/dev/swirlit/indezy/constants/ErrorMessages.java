@@ -10,8 +10,10 @@ public final class ErrorMessages {
 
     public static final String CLIENT_NOT_FOUND = "Client not found with id: %d";
     public static final String CLIENT_HAS_PROJECTS = "Client %d is still linked to projects";
+    public static final String CLIENT_HAS_DOCUMENTS = "Client %d is still linked to invoices or quotes";
 
     public static final String PROJECT_NOT_FOUND = "Project not found with id: %d";
+    public static final String PROJECT_HAS_DOCUMENTS = "Project %d is still linked to invoices or quotes";
     public static final String PROJECT_CLIENT_REQUIRED = "A project must be linked to a client";
 
     public static final String SOURCE_NOT_FOUND = "Source not found with id: %d";

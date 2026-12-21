@@ -113,7 +113,10 @@ public class ChatAiService {
             .append("Through: ").append(project.getMiddleman() == null ? "direct" : project.getMiddleman().getCompanyName()).append('\n')
             .append("Stage: ").append(project.getStatus()).append('\n')
             .append("Stack: ").append(Objects.toString(project.getTechStack(), "")).append('\n')
-            .append("Daily rate: ").append(project.getDailyRate() == null ? "unknown" : project.getDailyRate() + " EUR").append('\n')
+            .append(project.getPricingKind() == dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT ?
+                "Pricing: fixed price (forfait), budget: " + (project.getFixedBudget() == null ? "unknown" : project.getFixedBudget() + " EUR") :
+                "Daily rate: " + (project.getDailyRate() == null ? "unknown" : project.getDailyRate() + " EUR"))
+            .append('\n')
             .append("Work mode: ").append(Objects.toString(project.getWorkMode(), "unknown")).append('\n')
             .append("Start: ").append(Objects.toString(project.getStartDate(), "unknown")).append(", duration: ")
             .append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
