@@ -37,7 +37,8 @@ export function fillFields(values, cv) {
     ['title', /\b(job.?title|current.?title|position|poste|titre|headline)\b/]
   ];
   const AUTOCOMPLETE = { 'given-name': 'firstName', 'family-name': 'lastName', name: 'fullName', email: 'email', tel: 'phone',
-    'address-level2': 'city', url: 'website', 'organization-title': 'title' };
+    'address-level2': 'city', url: 'website', 'organization-title': 'title', organization: null };
+  const NON_PERSON_NAME = /\b(company|entreprise|soci[ée]t[ée]|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|[ée]cole)\b/;
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
     return [field.name, field.id, field.placeholder, field.getAttribute('aria-label'), labels].filter(Boolean).join(' ')
@@ -65,9 +66,16 @@ export function fillFields(values, cv) {
         field.offsetParent === null) {
       continue;
     }
-    const auto = AUTOCOMPLETE[(field.getAttribute('autocomplete') || '').toLowerCase()];
+    const autoAttr = (field.getAttribute('autocomplete') || '').toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(AUTOCOMPLETE, autoAttr) && AUTOCOMPLETE[autoAttr] === null) {
+      continue;
+    }
+    const auto = AUTOCOMPLETE[autoAttr];
     const text = describe(field);
-    const kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone' : RULES.find(([, pattern]) => pattern.test(text))?.[0]);
+    let kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone' : RULES.find(([, pattern]) => pattern.test(text))?.[0]);
+    if ((kind === 'fullName' || kind === 'lastName') && !auto && NON_PERSON_NAME.test(text)) {
+      kind = undefined;
+    }
     let value = kind ? values[kind] : undefined;
     if (value === undefined || (field.tagName === 'TEXTAREA' && kind !== 'fullName')) {
       continue;

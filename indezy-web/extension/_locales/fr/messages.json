@@ -26,6 +26,15 @@
   "optionsSaved": {
     "message": "Enregistré."
   },
+  "optionsSavedConnected": {
+    "message": "Enregistré et connecté à Indezy."
+  },
+  "optionsSavedInvalidToken": {
+    "message": "Enregistré, mais Indezy a refusé ce jeton. Vérifiez-le ou générez-en un nouveau."
+  },
+  "optionsSavedUnreachable": {
+    "message": "Enregistré, mais Indezy est injoignable. Vérifiez l'adresse et réessayez."
+  },
   "optionsInvalid": {
     "message": "Saisissez une adresse https:// sans chemin."
   },

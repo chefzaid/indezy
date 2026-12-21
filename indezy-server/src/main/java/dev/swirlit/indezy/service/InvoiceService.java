@@ -270,7 +270,7 @@ public class InvoiceService {
         return toDto(invoices.save(billing(freelanceId, quote, InvoiceKind.DEPOSIT, lines)));
     }
 
-    private static Invoice billing(Long freelanceId, Quote quote, InvoiceKind kind, List<InvoiceLine> lines) {
+    private Invoice billing(Long freelanceId, Quote quote, InvoiceKind kind, List<InvoiceLine> lines) {
         Invoice invoice = new Invoice();
         invoice.setFreelanceId(freelanceId);
         invoice.setKind(kind);
@@ -281,6 +281,10 @@ public class InvoiceService {
         invoice.setProjectRole(quote.getProjectRole());
         invoice.setLanguage(quote.getLanguage());
         invoice.setLines(lines);
+        freelances.findById(freelanceId)
+            .map(BillingIdentityService::toDto)
+            .map(BillingIdentityDto::invoiceNotes)
+            .ifPresent(invoice::setNotes);
         return invoice;
     }
 

@@ -32,4 +32,22 @@ class GlobalSearchServiceTest {
         assertThat(GlobalSearchService.excerpt("Court texte", "texte")).isEqualTo("Court texte");
         assertThat(GlobalSearchService.excerpt("Ville: Saint-Étienne", "etienne")).isEqualTo("Ville: Saint-Étienne");
     }
+
+    @Test
+    void matchesWordsAcrossFieldsAndSurfacesAnExcerptFromExtraFields() {
+        var matched = GlobalSearchService.hit(GlobalSearchService.words("Java Capgemini"), 1L,
+            "Développeur Java", "Société Générale",
+            "Développeur Java", "Société Générale", "Capgemini", "Spring Boot");
+        assertThat(matched).isNotNull();
+        assertThat(matched.excerpt()).isEqualTo("Capgemini");
+
+        var titleAndSubtitle = GlobalSearchService.hit(GlobalSearchService.words("Java Générale"), 2L,
+            "Développeur Java", "Société Générale",
+            "Développeur Java", "Société Générale");
+        assertThat(titleAndSubtitle).isNotNull();
+        assertThat(titleAndSubtitle.excerpt()).isNull();
+
+        assertThat(GlobalSearchService.hit(GlobalSearchService.words("Java Rust"), 3L,
+            "Développeur Java", "Acme", "Développeur Java", "Acme")).isNull();
+    }
 }

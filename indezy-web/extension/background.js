@@ -60,8 +60,8 @@ async function fillForm(tab) {
   const [page] = await chrome.scripting.executeScript({ target: { tabId: tab.id },
     func: () => `${document.title}\n${document.body?.innerText ?? ''}`.slice(0, 20000) }).catch(() => []);
   const cv = await readCv(token, page?.result ?? '');
-  const [result] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fillFields, args: [valuesOf(profile), cv] });
-  const filled = result?.result ?? 0;
+  const results = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: fillFields, args: [valuesOf(profile), cv] });
+  const filled = (results ?? []).reduce((sum, frame) => sum + (frame?.result ?? 0), 0);
   await say(filled ? chrome.i18n.getMessage('fillDone', [String(filled)]) : chrome.i18n.getMessage('fillNothing'));
   if (filled) {
     await openInIndezy(tab.url, tab.index, false);

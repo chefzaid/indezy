@@ -23,22 +23,26 @@ async function listProfiles(address, secret) {
     option.remove();
   }
   if (!secret) {
-    return;
+    return 'none';
   }
   try {
     const response = await fetch(`${address}/api/application-profile/cv-profiles`, { headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' } });
+    if (response.status === 401 || response.status === 403) {
+      return 'invalid';
+    }
     if (!response.ok) {
-      return;
+      return 'unreachable';
     }
     for (const profile of await response.json()) {
       cvProfile.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
     }
     listed = true;
   } catch {
-    return;
+    return 'unreachable';
   }
   const { cvProfileId } = await chrome.storage.local.get('cvProfileId');
   cvProfile.value = [...cvProfile.options].some(option => option.value === String(cvProfileId)) ? String(cvProfileId) : '';
+  return 'ok';
 }
 
 await listProfiles(input.value, token.value);
@@ -70,6 +74,18 @@ document.getElementById('form').addEventListener('submit', async event => {
   if (!normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE && typed) {
     await chrome.permissions.request({ origins: [`${normalized}/*`] }).catch(() => false);
   }
-  status.textContent = chrome.i18n.getMessage('optionsSaved');
-  await listProfiles(normalized, typed);
+  const verification = await listProfiles(normalized, typed);
+  if (verification === 'ok') {
+    status.classList.remove('error');
+    status.textContent = chrome.i18n.getMessage('optionsSavedConnected');
+  } else if (verification === 'invalid') {
+    status.classList.add('error');
+    status.textContent = chrome.i18n.getMessage('optionsSavedInvalidToken');
+  } else if (verification === 'unreachable') {
+    status.classList.add('error');
+    status.textContent = chrome.i18n.getMessage('optionsSavedUnreachable');
+  } else {
+    status.classList.remove('error');
+    status.textContent = chrome.i18n.getMessage('optionsSaved');
+  }
 });

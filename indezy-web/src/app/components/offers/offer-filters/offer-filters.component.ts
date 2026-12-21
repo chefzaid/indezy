@@ -145,7 +145,7 @@ export class OfferFiltersComponent implements OnInit, OnChanges {
   }
 
   clear(): void {
-    this.draft = emptyOfferFilters();
+    this.draft = { ...emptyOfferFilters(), pricingKind: this.draft.pricingKind };
     this.startBefore = null;
     this.emit();
   }
@@ -176,6 +176,8 @@ export class OfferFiltersComponent implements OnInit, OnChanges {
       exclude: exclude ? exclude : undefined,
       rateMin: positive(this.draft.rateMin),
       rateMax: positive(this.draft.rateMax),
+      budgetMin: positive(this.draft.budgetMin),
+      budgetMax: positive(this.draft.budgetMax),
       rateKnown: this.draft.rateKnown || undefined,
       unseenOnly: this.draft.unseenOnly || undefined,
       hideSuspicious: this.draft.hideSuspicious || undefined,

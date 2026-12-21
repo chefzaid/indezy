@@ -37,12 +37,12 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 
 ### Bug fixes — Medium
 
-- [ ] **Full-name search in `ContactListComponent` & cross-field + middleman search in `GlobalSearchService`** (`contact-list`, `GlobalSearchService`).
-- [ ] **Offer Feed `FORFAIT` filter fixes** (`offer-filters`, `offer-feed`, `JobOfferSpecifications`): keep `pricingKind` on Clear Filters, sanitize `budgetMin`/`budgetMax`, and send explicit `REGIE` on Saved/Applied/Hidden views.
+- [x] **Full-name search in `ContactListComponent` & cross-field + middleman search in `GlobalSearchService`** (`contact-list`, `GlobalSearchService`).
+- [x] **Offer Feed `FORFAIT` filter fixes** (`offer-filters`, `offer-feed`, `JobOfferSpecifications`): keep `pricingKind` on Clear Filters, sanitize `budgetMin`/`budgetMax`, and send explicit `REGIE` on Saved/Applied/Hidden views.
 - [x] **Auto-save dirty Activity Report before `Invoice` and `Download PDF`** (`activity-report-card`).
-- [ ] **Quote from mission bills `middlemanId ?? clientId` & quote-generated invoices include default `invoiceNotes`** (`quotes`, `InvoiceService`).
-- [ ] **Network-to-Pipeline `workMode` derivation & trimmed `techStack`** (`NetworkPipelineService`).
-- [ ] **Browser extension `fill.js` company-field false-positive fix, `allFrames: true` iframe support, and `options.js` token verification feedback** (`fill.js`, `background.js`, `options.js`).
+- [x] **Quote from mission bills `middlemanId ?? clientId` & quote-generated invoices include default `invoiceNotes`** (`quotes`, `InvoiceService`).
+- [x] **Network-to-Pipeline `workMode` derivation & trimmed `techStack`** (`NetworkPipelineService`).
+- [x] **Browser extension `fill.js` company-field false-positive fix, `allFrames: true` iframe support, and `options.js` token verification feedback** (`fill.js`, `background.js`, `options.js`).
 - [ ] **Optimistic locking (`@Version`) on remaining editable entities** (`ExpenseService`, `ActivityReportService`, `CvProfileService`, `CvVersionService`, `EmailTemplateService`, `PipelineTemplateService`, `PurchaseOrderService`, `BookingService`, `ComplianceDocumentService`, `SavedOfferSearchService`, `TestimonialService`, `UserService`, `FreelanceService`).
 - [ ] **Fix N+1 queries & `ClientMapper.averageDailyRate`** (`InvoiceService`, `RateBenchmarkService` + `@BatchSize` on `User.skillDetails`, `NetworkMeetupService`, `NetworkGroupService`, `ProspectionAiService`, `ClientMapper`/`SourceMapper`).
 - [ ] **Fix Workspace GDPR export/import** (`WorkspaceImportRun`, `ProjectMapper`, `UserDataExportService`): validate `ProjectNoteDto` in preview, restore `archivedAt`/`endedOn`/`endReason` on import, warn on missing optional refs, and export missing user-owned tables.

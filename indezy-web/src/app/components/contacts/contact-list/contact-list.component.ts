@@ -144,16 +144,18 @@ export class ContactListComponent implements OnInit, OnDestroy {
   }
 
   private applyFilters(): void {
-    const query = this.searchQuery.trim().toLowerCase();
+    const words = this.searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
     this.filteredContacts = this.contacts.filter(contact => {
       if (this.selectedClient !== '' && contact.clientId !== this.selectedClient) {
         return false;
       }
-      if (!query) {
+      if (!words.length) {
         return true;
       }
-      return [contact.firstName, contact.lastName, contact.jobTitle, contact.email, contact.phone, contact.clientName]
-        .some(value => value?.toLowerCase().includes(query));
+      const haystack = [this.getFullName(contact), contact.firstName, contact.lastName,
+        contact.jobTitle, contact.email, contact.phone, contact.clientName]
+        .filter(Boolean).join(' ').toLowerCase();
+      return words.every(word => haystack.includes(word));
     });
   }
 

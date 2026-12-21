@@ -105,7 +105,8 @@ export class QuotesComponent implements OnInit {
     this.projectService.getByFreelanceId(freelanceId).subscribe({
       next: projects => {
         const project = projects.find(item => item.id === projectId);
-        if (!project || !project.clientId) {
+        const clientId = project?.middlemanId ?? project?.clientId;
+        if (!project || !clientId) {
           return;
         }
         const unitPrice = project.pricingKind === 'FORFAIT'
@@ -114,7 +115,7 @@ export class QuotesComponent implements OnInit {
         const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
         const vatRate = this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0;
         const draft: QuoteDraft = {
-          clientId: project.clientId,
+          clientId,
           projectId: project.id,
           language,
           validityDays: 30,

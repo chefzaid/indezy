@@ -123,10 +123,15 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
         this.failed = false;
         this.changes.markForCheck();
       }),
-      switchMap(query => this.offerService.search(query, this.knownTotal(query)).pipe(
-        catchError(() => of(null)),
-        map(page => ({ query, page }))
-      )),
+      switchMap(query => {
+        const effective = query.view !== 'FEED' && !query.pricingKind
+          ? { ...query, pricingKind: 'REGIE' as OfferPricingKind }
+          : query;
+        return this.offerService.search(effective, this.knownTotal(query)).pipe(
+          catchError(() => of(null)),
+          map(page => ({ query, page }))
+        );
+      }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(({ query, page }) => {
       // A new page brings its offers without descriptions: fold every card.
@@ -235,7 +240,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   }
 
   clearFilters(): void {
-    this.navigate({ ...defaultOfferQuery(), view: this.query.view, sort: this.query.sort });
+    this.navigate({ ...defaultOfferQuery(), view: this.query.view, sort: this.query.sort, pricingKind: this.query.pricingKind });
   }
 
   redraw(): void {

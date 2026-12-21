@@ -26,6 +26,15 @@
   "optionsSaved": {
     "message": "Saved."
   },
+  "optionsSavedConnected": {
+    "message": "Saved and connected to Indezy."
+  },
+  "optionsSavedInvalidToken": {
+    "message": "Saved, but Indezy rejected this token. Check or regenerate it."
+  },
+  "optionsSavedUnreachable": {
+    "message": "Saved, but Indezy could not be reached. Check the address and try again."
+  },
   "optionsInvalid": {
     "message": "Enter an https:// address without a path."
   },

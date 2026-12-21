@@ -52,8 +52,8 @@ public class GlobalSearchService {
         List<Hit> projectHits = projects.findByFreelanceId(freelanceId).stream()
             .sorted(Comparator.comparing(Project::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
             .map(project -> hit(words, project.getId(), project.getRole(), clientName(project.getClient()),
-                project.getRole(), clientName(project.getClient()), project.getTechStack(), project.getDescription(),
-                project.getNotes()))
+                project.getRole(), clientName(project.getClient()), clientName(project.getMiddleman()),
+                project.getTechStack(), project.getDescription(), project.getNotes()))
             .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
         List<Hit> clientHits = clients.findByFreelanceId(freelanceId).stream()
             .sorted(Comparator.comparing(Client::getCompanyName, String.CASE_INSENSITIVE_ORDER))
@@ -73,17 +73,40 @@ public class GlobalSearchService {
     }
 
     /**
-     * The record as a hit when one of {@code fields} contains every word: the first two are its title and subtitle, the
-     * passage is shown when the words were found in another field only.
+     * The record as a hit when its fields hold every word (in one field or across fields): the first two are its title
+     * and subtitle, and a passage is shown when a match comes from another field.
      */
-    private static Hit hit(List<String> words, Long id, String title, String subtitle, String... fields) {
+    static Hit hit(List<String> words, Long id, String title, String subtitle, String... fields) {
         for (int i = 0; i < fields.length; i++) {
             if (containsAll(fields[i], words)) {
                 String excerpt = i < 2 ? null : excerpt(fields[i], words.getFirst());
                 return new Hit(id, title, subtitle, excerpt, null);
             }
         }
-        return null;
+        String[] folded = new String[fields.length];
+        for (int i = 0; i < fields.length; i++) {
+            folded[i] = TextFolding.fold(fields[i]);
+        }
+        int excerptIndex = -1;
+        String excerptWord = null;
+        for (String word : words) {
+            int matchedAt = -1;
+            for (int i = 0; i < folded.length; i++) {
+                if (folded[i] != null && folded[i].contains(word)) {
+                    matchedAt = i;
+                    break;
+                }
+            }
+            if (matchedAt < 0) {
+                return null;
+            }
+            if (matchedAt >= 2 && excerptIndex < 0) {
+                excerptIndex = matchedAt;
+                excerptWord = word;
+            }
+        }
+        String excerpt = excerptIndex < 0 ? null : excerpt(fields[excerptIndex], excerptWord);
+        return new Hit(id, title, subtitle, excerpt, null);
     }
 
     private static Hit noteHit(List<String> words, ProjectNote note) {

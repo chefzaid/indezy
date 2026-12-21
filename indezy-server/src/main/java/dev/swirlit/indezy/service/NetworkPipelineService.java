@@ -17,6 +17,7 @@ import dev.swirlit.indezy.model.Source;
 import dev.swirlit.indezy.model.enums.NetworkPostKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.SourceType;
+import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
@@ -29,10 +30,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * **Add to my pipeline** on a mission passed on in the network (see docs/features.md#member-network): the reader's
@@ -83,10 +86,11 @@ public class NetworkPipelineService {
         project.setRole(facts.getRole());
         project.setStatus(ProjectStatus.CONTACT);
         project.setDescription(post.getText() + "\n\n— @" + handle);
-        project.setTechStack(facts.getStack() == null ? null : String.join(", ", facts.getStack().split(",")));
+        project.setTechStack(cleanStack(facts.getStack()));
         project.setDailyRate(facts.getRateMax() != null ? facts.getRateMax() : facts.getRateMin() != null ? facts.getRateMin() :
             freelances.findTargetDailyRate(freelance.getId()).orElse(0));
         project.setRemoteDaysPerMonth(facts.getRemoteDays() == null ? null : (int) Math.round(facts.getRemoteDays() * WEEKS_PER_MONTH));
+        project.setWorkMode(workModeFromWeekly(facts.getRemoteDays()));
         project.setStartDate(facts.getStart());
         project.setWorkAddress(facts.getCity());
         project.setFreelanceId(freelance.getId());
@@ -134,9 +138,10 @@ public class NetworkPipelineService {
         project.setRole(card.getRole());
         project.setStatus(ProjectStatus.CONTACT);
         project.setDescription("— @" + handle);
-        project.setTechStack(card.getTechStack());
+        project.setTechStack(cleanStack(card.getTechStack()));
         project.setDailyRate(card.getDailyRate() != null ? card.getDailyRate() : freelances.findTargetDailyRate(freelance.getId()).orElse(0));
         project.setRemoteDaysPerMonth(card.getRemoteDaysPerMonth());
+        project.setWorkMode(workModeFromMonthly(card.getRemoteDaysPerMonth()));
         project.setStartDate(card.getStartDate());
         project.setWorkAddress(card.getCity());
         project.setFreelanceId(freelance.getId());
@@ -176,6 +181,40 @@ public class NetworkPipelineService {
             client.setFreelance(freelance);
             return clients.save(client);
         });
+    }
+
+    /** Derives the work mode from weekly remote days (0 -> ONSITE, 5+ -> REMOTE, 1..4 -> HYBRID). */
+    static WorkMode workModeFromWeekly(Integer remoteDaysPerWeek) {
+        if (remoteDaysPerWeek == null) {
+            return null;
+        }
+        if (remoteDaysPerWeek <= 0) {
+            return WorkMode.ONSITE;
+        }
+        return remoteDaysPerWeek >= 5 ? WorkMode.REMOTE : WorkMode.HYBRID;
+    }
+
+    /** Derives the work mode from monthly remote days (0 -> ONSITE, 20+ -> REMOTE, 1..19 -> HYBRID). */
+    static WorkMode workModeFromMonthly(Integer remoteDaysPerMonth) {
+        if (remoteDaysPerMonth == null) {
+            return null;
+        }
+        if (remoteDaysPerMonth <= 0) {
+            return WorkMode.ONSITE;
+        }
+        return remoteDaysPerMonth >= 20 ? WorkMode.REMOTE : WorkMode.HYBRID;
+    }
+
+    /** Trims each comma-separated tag and drops blank entries. */
+    static String cleanStack(String stack) {
+        if (stack == null || stack.isBlank()) {
+            return null;
+        }
+        String joined = Arrays.stream(stack.split(","))
+            .map(String::trim)
+            .filter(tag -> !tag.isEmpty())
+            .collect(Collectors.joining(", "));
+        return joined.isEmpty() ? null : joined;
     }
 
     /** The author on the network as the opportunity's source, created when missing. */
