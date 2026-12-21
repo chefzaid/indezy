@@ -165,6 +165,8 @@
     "noAccount": "Pas encore de compte ?",
     "createAccount": "Créer un compte",
     "hasAccount": "Déjà un compte ?",
+    "firstNamePlaceholder": "Jean",
+    "lastNamePlaceholder": "Dupont",
     "emailPlaceholder": "votre@email.com",
     "emailRequired": "Email requis",
     "passwordRequired": "Mot de passe requis",
@@ -3735,6 +3737,7 @@
       "pastScale": "Votre bénéfice à ce jour ({{profit}} €) dépasse trois plafonds de la sécurité sociale, là où s'arrête le barème officiel : indiquez votre propre taux, d'après le simulateur de l'URSSAF.",
       "setRate": "Indiquez votre propre taux dans Profil → Facturation",
       "payslip": "Sur {{gross}} € de rémunération brute : environ {{employer}} € payés par la société et {{employee}} € prélevés sur votre rémunération, soit un net d'environ {{net}} € avant impôt.",
+      "contributionColumn": "Cotisation",
       "employer": "Société",
       "employee": "Vous",
       "payrollLines": {

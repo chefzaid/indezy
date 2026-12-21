@@ -4,9 +4,9 @@
   }
   <div class="article-page">
   <nav class="index" [attr.aria-label]="'help.title' | translate" data-help-index>
-    <a routerLink="/help" class="home"><mat-icon aria-hidden="true">arrow_back</mat-icon>{{ 'help.title' | translate }}</a>
+    <a [routerLink]="basePath" class="home"><mat-icon aria-hidden="true">arrow_back</mat-icon>{{ 'help.title' | translate }}</a>
     @for (item of articles; track item.slug) {
-      <a [routerLink]="['/help', item.slug]" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-help-index-item]="item.slug">
+      <a [routerLink]="[basePath, item.slug]" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-help-index-item]="item.slug">
         <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>{{ 'help.articles.' + item.slug + '.title' | translate }}
       </a>
     }
@@ -31,12 +31,12 @@
         </aside>
         <footer class="pager">
           @if (previous; as before) {
-            <a [routerLink]="['/help', before.slug]" class="previous" data-help-previous>
+            <a [routerLink]="[basePath, before.slug]" class="previous" data-help-previous>
               <span>{{ 'help.previous' | translate }}</span><strong>{{ 'help.articles.' + before.slug + '.title' | translate }}</strong>
             </a>
           }
           @if (next; as after) {
-            <a [routerLink]="['/help', after.slug]" class="next" data-help-next>
+            <a [routerLink]="[basePath, after.slug]" class="next" data-help-next>
               <span>{{ 'help.next' | translate }}</span><strong>{{ 'help.articles.' + after.slug + '.title' | translate }}</strong>
             </a>
           }
@@ -46,7 +46,7 @@
       <section class="card missing" data-help-not-found>
         <mat-icon aria-hidden="true">help_center</mat-icon>
         <p>{{ 'help.notFound' | translate }}</p>
-        <a routerLink="/help">{{ 'help.title' | translate }}</a>
+        <a [routerLink]="basePath">{{ 'help.title' | translate }}</a>
       </section>
     }
   </div>

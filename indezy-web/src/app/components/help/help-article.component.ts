@@ -41,6 +41,8 @@ export class HelpArticleComponent implements OnInit {
   answered: boolean | null = null;
 
   readonly articles = HELP_ARTICLES;
+  /** Preserves the localized help URL prefix (/aide, /en/help, or /help) across article links. */
+  basePath = '/help';
   article: HelpArticle | undefined;
   previous: HelpArticle | undefined;
   next: HelpArticle | undefined;
@@ -48,6 +50,8 @@ export class HelpArticleComponent implements OnInit {
 
   ngOnInit(): void {
     useAddressLanguage(this.route, this.auth, this.translate);
+    const language = this.route.snapshot?.data?.['language'];
+    this.basePath = language === 'fr' ? '/aide' : language === 'en' ? '/en/help' : '/help';
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.article = helpArticle(params.get('slug'));
       if (this.article) {

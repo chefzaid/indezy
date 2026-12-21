@@ -414,6 +414,14 @@ public class InvoiceService {
             throw new InvalidStateException("A credit note, or an invoice it cancelled, is not paid");
         }
         LocalDate paidOn = payment == null ? null : payment.paidOn();
+        if (paidOn != null) {
+            if (invoice.getIssueDate() != null && paidOn.isBefore(invoice.getIssueDate())) {
+                throw new IllegalArgumentException("The payment date cannot be before the invoice issue date");
+            }
+            if (paidOn.isAfter(LocalDate.now(clock.withZone(PARIS)))) {
+                throw new IllegalArgumentException("The payment date cannot be in the future");
+            }
+        }
         invoice.setPaidOn(paidOn);
         invoice.setStatus(paidOn == null ? InvoiceStatus.ISSUED : InvoiceStatus.PAID);
         if (paidOn != null) {

@@ -144,8 +144,12 @@ export class MessengerDockComponent implements OnInit {
     this.windows = this.windows.filter(window => window.id !== id);
   }
 
-  /** The conversation changed in its window (a message went, it was read): its row follows. */
+  /** The conversation changed in its window (a message went, it was read, or archived): its row follows. */
   changed(conversation: Conversation): void {
+    if (conversation.archived) {
+      this.left(conversation.id);
+      return;
+    }
     const others = this.conversations.filter(item => item.id !== conversation.id);
     this.conversations = [conversation, ...others].sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''));
   }

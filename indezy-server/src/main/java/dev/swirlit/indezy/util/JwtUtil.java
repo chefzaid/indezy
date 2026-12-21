@@ -5,11 +5,13 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.Date;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,6 +35,15 @@ public class JwtUtil {
 
     @Value("${indezy.security.require-strong-secret:false}")
     private boolean requireStrongSecret;
+
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(Clock clockBean) {
+        if (clockBean != null) {
+            this.clock = clockBean;
+        }
+    }
 
     @PostConstruct
     void validateSecret() {
@@ -72,7 +83,7 @@ public class JwtUtil {
     }
 
     private Boolean isTokenExpired(String token) {
-        return extractExpiration(token).isBefore(Instant.now());
+        return extractExpiration(token).isBefore(Instant.now(clock));
     }
 
     /** A token for the account's session {@code sessionKey}, which must stay open for the token to work. */
@@ -89,7 +100,7 @@ public class JwtUtil {
     }
 
     private String createToken(Map<String, Object> claims, String subject) {
-        Instant issuedAt = Instant.now();
+        Instant issuedAt = Instant.now(clock);
         // JJWT 0.12 accepts Date at its API boundary; all time arithmetic uses Instant.
         return Jwts.builder()
                 .claims(claims)

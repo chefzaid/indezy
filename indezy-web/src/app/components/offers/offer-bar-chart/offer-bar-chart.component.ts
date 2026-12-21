@@ -2,8 +2,10 @@ import {
   AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, Input, NgZone,
   OnChanges, OnDestroy, ViewChild, inject
 } from '@angular/core';
+import { skip, Subscription } from 'rxjs';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../../shared/charts/chart-theme';
+import { ThemeService } from '../../../shared/theme/theme.service';
 
 Chart.register(...registerables);
 
@@ -24,10 +26,13 @@ export class OfferBarChartComponent implements AfterViewInit, OnChanges, OnDestr
   @ViewChild('canvas') private canvas?: ElementRef<HTMLCanvasElement>;
 
   private readonly zone = inject(NgZone);
+  private readonly theme = inject(ThemeService);
   private chart?: Chart;
+  private themeSub?: Subscription;
 
   ngAfterViewInit(): void {
     this.render();
+    this.themeSub = this.theme.isDark$?.pipe(skip(1)).subscribe(() => this.render());
   }
 
   ngOnChanges(): void {
@@ -35,6 +40,7 @@ export class OfferBarChartComponent implements AfterViewInit, OnChanges, OnDestr
   }
 
   ngOnDestroy(): void {
+    this.themeSub?.unsubscribe();
     this.chart?.destroy();
   }
 

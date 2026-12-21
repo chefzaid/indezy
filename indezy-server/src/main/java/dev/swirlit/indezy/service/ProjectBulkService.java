@@ -10,11 +10,15 @@ import dev.swirlit.indezy.repository.SourceRepository;
 import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,9 +32,19 @@ import java.util.function.Consumer;
 @Transactional
 public class ProjectBulkService {
 
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+
     private final ProjectRepository projectRepository;
     private final SourceRepository sourceRepository;
     private final ProjectService projectService;
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(Clock clockBean) {
+        if (clockBean != null) {
+            this.clock = clockBean;
+        }
+    }
 
     /**
      * Applies {@code request} in one transaction: a new status (and lost reason), a source, a tag added to each tech
@@ -49,19 +63,20 @@ public class ProjectBulkService {
         if (action == ProjectBulkUpdateRequest.Action.TAG && (tag.isEmpty() || tag.contains(","))) {
             throw new IllegalArgumentException("A tag without commas is required to add a tag");
         }
+        List<Long> uniqueIds = List.copyOf(new LinkedHashSet<>(request.projectIds()));
         if (action == ProjectBulkUpdateRequest.Action.TAG) {
-            return addTag(request.projectIds(), tag);
+            return addTag(uniqueIds, tag);
         }
         if (action == ProjectBulkUpdateRequest.Action.DELETE) {
             // One by one, so each goes with its notes, files and activity reports as a single delete does.
-            request.projectIds().forEach(projectService::delete);
-            log.info("Bulk DELETE of {} projects", request.projectIds().size());
-            return request.projectIds().size();
+            uniqueIds.forEach(projectService::delete);
+            log.info("Bulk DELETE of {} projects", uniqueIds.size());
+            return uniqueIds.size();
         }
         Source source = action == ProjectBulkUpdateRequest.Action.SOURCE ?
             sourceRepository.findById(request.sourceId()).orElseThrow(() ->
                 new ResourceNotFoundException(String.format("Source not found with id: %d", request.sourceId()))) : null;
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
         Consumer<Project> change = switch (action) {
             case STATUS -> project -> {
                 project.setStatus(request.status());
@@ -77,7 +92,7 @@ public class ProjectBulkService {
             };
             case TAG, DELETE -> throw new IllegalStateException(action + " is applied above");
         };
-        List<Project> projects = projectRepository.findAllById(request.projectIds());
+        List<Project> projects = projectRepository.findAllById(uniqueIds);
         Map<Long, ProjectStatus> before = new HashMap<>();
         projects.forEach(project -> before.put(project.getId(), project.getStatus()));
         projects.forEach(change);

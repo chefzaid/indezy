@@ -70,7 +70,7 @@ export class InvoicesComponent implements OnInit {
 
   get shown(): Invoice[] {
     return this.invoices.filter(invoice => this.filter === 'ALL' || (this.filter === 'OVERDUE' ? invoice.overdue :
-      this.filter === 'ISSUED' ? invoice.status === 'ISSUED' && !invoice.overdue : invoice.status === this.filter));
+      this.filter === 'ISSUED' ? invoice.status === 'ISSUED' && invoice.kind !== 'CREDIT_NOTE' && !invoice.overdue : invoice.status === this.filter));
   }
 
   /** The years with an issued invoice or credit note, the latest first: what the accountant's export can hold. */

@@ -202,10 +202,8 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
             .contains("Net à payer", "TVA non applicable, art. 293 B du CGI");
         assertThat(call(bob, HttpMethod.GET, "/invoices/" + second + "/docx", null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
-        // Paid, then not after all.
-        assertThat(call(alice, HttpMethod.PUT, "/invoices/" + first + "/payment", Map.of("paidOn", "2027-01-05"), Map.class).getBody())
-            .containsEntry("status", "PAID").containsEntry("paidOn", "2027-01-05").containsEntry("overdue", false)
-            .containsEntry("lateFees", null);
+        // Paid, then not after all: payment before the issue date or in the future is rejected.
+        assertPaymentValidationAndSettlement(first);
         assertThat((List<?>) call(alice, HttpMethod.GET, "/projects/stats/dashboard/" + alice.freelanceId(), null, Map.class).getBody()
             .get("overdueInvoices")).isEmpty();
         // How the client pays: one paid invoice; Bob sees nothing of it.
@@ -213,9 +211,9 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
             .singleElement().satisfies(delay -> assertThat(delay).containsEntry("paidInvoices", 1).containsKeys("averageDays", "averageDaysLate"));
         assertThat((List<?>) call(bob, HttpMethod.GET, "/invoices/payment-delays", null, List.class).getBody()).isEmpty();
         // The year it was paid counts it against the ceilings; Bob's revenue is his own.
-        assertThat(new java.math.BigDecimal(call(alice, HttpMethod.GET, "/invoices/ceilings?year=2027", null, Map.class).getBody()
+        assertThat(new java.math.BigDecimal(call(alice, HttpMethod.GET, "/invoices/ceilings?year=2026", null, Map.class).getBody()
             .get("received").toString())).isPositive();
-        assertThat(call(bob, HttpMethod.GET, "/invoices/ceilings?year=2027", null, Map.class).getBody()).containsEntry("received", 0.0);
+        assertThat(call(bob, HttpMethod.GET, "/invoices/ceilings?year=2026", null, Map.class).getBody()).containsEntry("received", 0.0);
         // Exempt from VAT, Bob's calendar holds the CFE alone.
         assertThat((List<Map<String, Object>>) call(bob, HttpMethod.GET, "/invoices/tax-calendar", null, List.class).getBody())
             .isNotEmpty().allSatisfy(deadline -> assertThat(deadline).containsEntry("kind", "CFE"));
@@ -240,6 +238,16 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(bob, HttpMethod.GET, "/invoices/by-freelance/" + bob.freelanceId(), null, List.class).getBody()).isEmpty();
         call(alice, HttpMethod.DELETE, "/projects/" + project, null, String.class);
         assertThat(call(alice, HttpMethod.GET, "/invoices/by-freelance/" + alice.freelanceId(), null, List.class).getBody()).hasSize(3);
+    }
+
+    private void assertPaymentValidationAndSettlement(long invoiceId) {
+        assertThat(call(alice, HttpMethod.PUT, "/invoices/" + invoiceId + "/payment", Map.of("paidOn", "2026-08-31"), String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.PUT, "/invoices/" + invoiceId + "/payment", Map.of("paidOn", LocalDate.now().plusDays(2).toString()),
+            String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(alice, HttpMethod.PUT, "/invoices/" + invoiceId + "/payment", Map.of("paidOn", "2026-10-05"), Map.class).getBody())
+            .containsEntry("status", "PAID").containsEntry("paidOn", "2026-10-05").containsEntry("overdue", false)
+            .containsEntry("lateFees", null);
     }
 
     @Test

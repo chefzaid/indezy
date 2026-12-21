@@ -70,9 +70,19 @@ public class UserService {
         userMapper.updateEntity(userDto, user);
         User savedUser = userRepository.saveAndFlush(user);
         UserDto profile = userMapper.toDto(savedUser);
-        // The availability date is the workspace's, edited with the profile.
+        // Keep shared identity fields and availability date in sync with the workspace record.
         freelances.findByEmail(savedUser.getEmail()).ifPresent(freelance -> {
+            if (savedUser.getFirstName() != null && !savedUser.getFirstName().isBlank()) {
+                freelance.setFirstName(savedUser.getFirstName());
+            }
+            if (savedUser.getLastName() != null && !savedUser.getLastName().isBlank()) {
+                freelance.setLastName(savedUser.getLastName());
+            }
+            freelance.setPhone(savedUser.getPhone());
+            freelance.setAddress(savedUser.getAddress());
+            freelance.setCity(savedUser.getCity());
             freelance.setAvailabilityDate(userDto.getAvailabilityDate());
+            freelances.save(freelance);
             profile.setAvailabilityDate(freelance.getAvailabilityDate());
         });
         return profile;

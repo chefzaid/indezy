@@ -23,6 +23,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -158,9 +161,9 @@ public class ProjectController {
 
     @Operation(summary = "Rename a skill tag on every project of a workspace")
     @PutMapping("/by-freelance/{freelanceId}/tags/rename")
-    public int renameTag(@PathVariable Long freelanceId, @RequestBody Map<String, String> body) {
+    public int renameTag(@PathVariable Long freelanceId, @Valid @RequestBody RenameTagRequest body) {
         accessGuard.requireFreelance(freelanceId);
-        return projectService.renameTag(freelanceId, body.get("from"), body.get("to"));
+        return projectService.renameTag(freelanceId, body.from(), body.to());
     }
 
     @Operation(summary = "Kanban board", description = "Projects grouped by status, optionally for one season")
@@ -176,7 +179,7 @@ public class ProjectController {
     @PutMapping("/kanban/{freelanceId}/reorder")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> reorderKanbanColumn(@PathVariable Long freelanceId,
-                                                    @RequestBody List<Long> orderedProjectIds) {
+                                                    @RequestBody @NotNull @Size(max = 500) List<@NotNull Long> orderedProjectIds) {
         accessGuard.requireFreelance(freelanceId);
         projectService.reorderKanbanColumn(freelanceId, orderedProjectIds);
         return ResponseEntity.noContent().build();
@@ -226,4 +229,6 @@ public class ProjectController {
         accessGuard.requireSourceIfPresent(projectDto.getSourceId());
         accessGuard.requireSeasonIfPresent(projectDto.getSeasonId());
     }
+
+    public record RenameTagRequest(@NotBlank @Size(max = 60) String from, @NotBlank @Size(max = 60) String to) { }
 }

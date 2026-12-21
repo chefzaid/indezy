@@ -165,6 +165,8 @@
     "noAccount": "Don't have an account?",
     "createAccount": "Create an account",
     "hasAccount": "Already have an account?",
+    "firstNamePlaceholder": "Jane",
+    "lastNamePlaceholder": "Doe",
     "emailPlaceholder": "your@email.com",
     "emailRequired": "Email is required",
     "passwordRequired": "Password is required",
@@ -3735,6 +3737,7 @@
       "pastScale": "Your profit so far (€{{profit}}) is past three times the social security ceiling, where the official table stops: give your own rate, from the URSSAF simulator.",
       "setRate": "Set your own rate in Profile → Billing",
       "payslip": "On €{{gross}} of gross pay: about €{{employer}} paid by the company and €{{employee}} taken from your pay, a net of about €{{net}} before income tax.",
+      "contributionColumn": "Contribution",
       "employer": "Company",
       "employee": "You",
       "payrollLines": {

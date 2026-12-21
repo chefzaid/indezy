@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Location } from '@angular/common';
-import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router } from '@angular/router';
 
 interface HistoryEntry {
   id: number;
@@ -36,8 +36,17 @@ export class BackNavigationService {
         this.pendingReplace = !!this.router.currentNavigation()?.extras.replaceUrl;
       } else if (event instanceof NavigationEnd) {
         this.record(event.id, event.urlAfterRedirects);
+        this.resetPending();
+      } else if (event instanceof NavigationCancel || event instanceof NavigationError) {
+        this.resetPending();
       }
     });
+  }
+
+  private resetPending(): void {
+    this.pendingTrigger = null;
+    this.pendingRestoredId = null;
+    this.pendingReplace = false;
   }
 
   private record(id: number, url: string): void {
@@ -90,10 +99,14 @@ export class BackNavigationService {
    * from {@code targetPath}, otherwise replaces the form's history entry with {@code target}.
    */
   leaveForm(target: unknown[], targetPath?: string): void {
-    if (targetPath && this.previousUrl === targetPath && this.canGoBack) {
+    if (targetPath && this.previousUrl && stripQueryAndFragment(this.previousUrl) === stripQueryAndFragment(targetPath) && this.canGoBack) {
       this.location.back();
     } else {
       void this.router.navigate(target, { replaceUrl: true });
     }
   }
+}
+
+function stripQueryAndFragment(url: string): string {
+  return url.split(/[?#]/, 1)[0];
 }

@@ -135,13 +135,11 @@ public class ContactService {
             existingContact.setClient(client);
         }
 
+        String previousFirstName = existingContact.getFirstName();
         contactMapper.updateEntity(contactDto, existingContact);
-        // The form sends every field: one emptied clears it, which the mapping, ignoring what is missing, would not.
-        existingContact.setLastName(contactDto.getLastName());
-        existingContact.setJobTitle(contactDto.getJobTitle());
-        existingContact.setEmail(contactDto.getEmail());
-        existingContact.setPhone(contactDto.getPhone());
-        existingContact.setNotes(contactDto.getNotes());
+        if (existingContact.getFirstName() == null || existingContact.getFirstName().isBlank()) {
+            existingContact.setFirstName(previousFirstName);
+        }
         // The form always sends whom the contact reports to: none clears it.
         existingContact.setManager(manager(existingContact, contactDto.getManagerId()));
         // Flushed, the answer carries the new version for the next change.

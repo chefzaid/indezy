@@ -243,7 +243,7 @@ export class AutopilotQueueComponent implements OnInit {
   }
 
   get packs(): AiPreparedPack[] {
-    return this.queue?.packs ?? [];
+    return this.queue?.on ? (this.queue.packs ?? []) : [];
   }
 
   /** Copies the application as it would be sent, its subject first. */

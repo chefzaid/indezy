@@ -3,9 +3,11 @@ import {
   OnChanges, OnDestroy, ViewChild, inject
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { skip, Subscription } from 'rxjs';
 import { Chart, registerables } from 'chart.js';
 import { DailyRateRange } from '../../../models';
 import { applyChartTheme, themeColor } from '../../../shared/charts/chart-theme';
+import { ThemeService } from '../../../shared/theme/theme.service';
 
 Chart.register(...registerables);
 
@@ -21,10 +23,12 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
 
   private readonly translate = inject(TranslateService);
   private readonly zone = inject(NgZone);
+  private readonly theme = inject(ThemeService);
   private readonly currency = new Intl.NumberFormat(inject(LOCALE_ID), {
     style: 'currency', currency: 'EUR', maximumFractionDigits: 0
   });
   private chart?: Chart;
+  private themeSub?: Subscription;
 
   get description(): string {
     const title = this.translate.instant('dashboard.charts.dailyRateDistribution');
@@ -34,6 +38,7 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
 
   ngAfterViewInit(): void {
     this.render();
+    this.themeSub = this.theme.isDark$?.pipe(skip(1)).subscribe(() => this.render());
   }
 
   ngOnChanges(): void {
@@ -41,6 +46,7 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   ngOnDestroy(): void {
+    this.themeSub?.unsubscribe();
     this.chart?.destroy();
   }
 

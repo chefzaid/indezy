@@ -259,7 +259,7 @@
                   </td>
                 </ng-container>
                 <ng-container matColumnDef="actions">
-                  <th mat-header-cell *matHeaderCellDef></th>
+                  <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">{{ 'common.actions' | translate }}</span></th>
                   <td mat-cell *matCellDef="let contact" class="actions-cell">
                     <span (click)="$event.stopPropagation()">
                       <button mat-icon-button (click)="onEditContact(contact)"

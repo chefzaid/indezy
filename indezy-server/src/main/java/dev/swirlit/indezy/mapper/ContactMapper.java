@@ -34,6 +34,5 @@ public interface ContactMapper {
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "manager", ignore = true)
     @Mapping(target = "anonymizedAt", ignore = true)
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(ContactDto contactDto, @MappingTarget Contact contact);
 }

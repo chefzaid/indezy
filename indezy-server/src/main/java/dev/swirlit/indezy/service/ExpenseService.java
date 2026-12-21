@@ -323,6 +323,7 @@ public class ExpenseService {
             throw new IllegalArgumentException("The amount is required, except for a mileage allowance with its distance");
         }
         expense.setDistanceKm(null);
+        expense.setVehicleType(null);
         expense.setVehicleHorsepower(null);
         expense.setVehicleElectric(null);
         BigDecimal rate = draft.vatRate();
@@ -343,18 +344,25 @@ public class ExpenseService {
     }
 
     /**
-     * A mileage allowance from its distance, with the profile's car: without VAT, its amount set once the year's
-     * allowances are priced.
+     * A mileage allowance from its distance, with the profile's car (or keeping the vehicle already recorded on an
+     * existing mileage allowance so editing a past trip after changing vehicles does not rewrite its history): without
+     * VAT, its amount set once the year's allowances are priced.
      */
     private void drive(Expense expense, ExpenseDtos.Draft draft) {
-        User car = freelances.findById(expense.getFreelanceId()).map(Freelance::getEmail).flatMap(users::findByEmail)
-            .filter(ExpenseService::hasVehicle)
-            .orElseThrow(() -> new IllegalArgumentException("Set your vehicle in your profile to compute a mileage allowance"));
-        VehicleType type = car.getVehicleType() == null ? VehicleType.CAR : car.getVehicleType();
+        boolean keepRecordedVehicle = expense.getId() != null &&
+            expense.getCategory() == ExpenseCategory.MILEAGE &&
+            expense.getDistanceKm() != null &&
+            (expense.getVehicleType() != null || expense.getVehicleHorsepower() != null);
+        if (!keepRecordedVehicle) {
+            User car = freelances.findById(expense.getFreelanceId()).map(Freelance::getEmail).flatMap(users::findByEmail)
+                .filter(ExpenseService::hasVehicle)
+                .orElseThrow(() -> new IllegalArgumentException("Set your vehicle in your profile to compute a mileage allowance"));
+            VehicleType type = car.getVehicleType() == null ? VehicleType.CAR : car.getVehicleType();
+            expense.setVehicleType(type);
+            expense.setVehicleHorsepower(KilometreScale.horsepower(type, car.getVehicleHorsepower()));
+            expense.setVehicleElectric(Boolean.TRUE.equals(car.getVehicleElectric()));
+        }
         expense.setDistanceKm(draft.distanceKm());
-        expense.setVehicleType(type);
-        expense.setVehicleHorsepower(KilometreScale.horsepower(type, car.getVehicleHorsepower()));
-        expense.setVehicleElectric(Boolean.TRUE.equals(car.getVehicleElectric()));
         expense.setSpentOn(draft.spentOn());
         expense.setLabel(draft.label() == null || draft.label().isBlank() ? null : draft.label().strip());
         expense.setCategory(draft.category());

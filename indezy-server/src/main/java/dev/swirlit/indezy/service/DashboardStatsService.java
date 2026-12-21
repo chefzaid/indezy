@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.ZoneId;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -56,6 +57,14 @@ public class DashboardStatsService {
     private final BilledDaysService billedDaysService;
     private OfferRateBenchmarkService benchmarks;
     private TrainingService trainings;
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(Clock clockBean) {
+        if (clockBean != null) {
+            this.clock = clockBean;
+        }
+    }
 
     /** Notice period applied when the freelance has not configured one. */
     private static final int DEFAULT_NOTICE_PERIOD_DAYS = 30;
@@ -103,7 +112,7 @@ public class DashboardStatsService {
 
         // Accepted missions only: what they are worth over their whole period, and what they still bring from today.
         // Today in France, as invoices and activity reports are dated, whatever the container's zone.
-        LocalDate today = LocalDate.now(PARIS);
+        LocalDate today = LocalDate.now(clock.withZone(PARIS));
         List<Project> missions = projects.stream().filter(p -> ProjectStatus.WON.equals(p.getStatus())).toList();
         double totalRevenue = missions.stream().mapToDouble(Project::missionValue).sum();
         double forecastRevenue = missions.stream().mapToDouble(p -> p.missionValueFrom(today)).sum();
@@ -129,7 +138,7 @@ public class DashboardStatsService {
             today.minusDays(DashboardAnalytics.HEATMAP_WINDOW_DAYS).atStartOfDay(),
             today.plusDays(1).atStartOfDay()), seasonId);
 
-        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
         List<InterviewStep> upcomingSteps = inSeason(interviewStepRepository.findByFreelanceIdAndDateBetween(
             freelanceId, now, now.plusDays(DashboardReminders.UPCOMING_INTERVIEW_DAYS)), seasonId);
 
@@ -163,11 +172,11 @@ public class DashboardStatsService {
             .missionsEndingSoon(DashboardReminders.buildMissionsEndingSoon(projects, today))
             .benchPlan(DashboardReminders.buildBenchPlan(projects, today))
             .staleOpportunities(DashboardReminders.buildStaleOpportunities(
-                projects, LocalDateTime.now(ZoneId.systemDefault()), inactivityDays))
+                projects, now, inactivityDays))
             .upcomingRenewals(DashboardReminders.buildUpcomingRenewals(projects, today, noticePeriodInDays, this::market))
             .onThisDay(DashboardReminders.buildOnThisDay(projects, contacts, today))
             .dormantContacts(DashboardReminders.buildDormantContacts(contacts,
-                contactInteractionService.lastContactedInWorkspace(freelanceId), LocalDateTime.now(ZoneId.systemDefault())))
+                contactInteractionService.lastContactedInWorkspace(freelanceId), now))
             .upcomingInterviews(DashboardReminders.buildUpcomingInterviews(upcomingSteps, now))
             .followUpsDue(contactInteractionService.followUpsDue(freelanceId, followUpDays, today))
             .statusSuggestions(contactInteractionService.statusSuggestions(freelanceId, today))

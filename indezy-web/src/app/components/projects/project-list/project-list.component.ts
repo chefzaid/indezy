@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -442,8 +442,17 @@ export class ProjectListComponent implements OnInit {
     if (!this.currentUser?.id) {
       return;
     }
-    this.freelanceService.getById(this.currentUser.id).subscribe({
-      next: (profile) => {
+    // Load profile and official contribution estimate together so a faster contributions response never overwrites a saved custom rate.
+    forkJoin({
+      profile: this.freelanceService.getById(this.currentUser.id).pipe(
+        catchError(err => {
+          console.error('Error loading freelance profile:', err);
+          return of(null);
+        })
+      ),
+      estimate: this.invoiceService.contributions().pipe(catchError(() => of(null)))
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ profile, estimate }) => {
+      if (profile) {
         this.freelanceProfile = profile;
         if (profile.reversionRate !== undefined && profile.reversionRate !== null) {
           this.reversionRate = profile.reversionRate;
@@ -452,22 +461,16 @@ export class ProjectListComponent implements OnInit {
         if (profile.incomeTaxRate !== undefined && profile.incomeTaxRate !== null) {
           this.incomeTaxRate = profile.incomeTaxRate;
         }
-      },
-      error: (err) => console.error('Error loading freelance profile:', err)
-    });
-    // The micro-entreprise's official contribution rate (or the member's own) replaces the 40 % estimate.
-    this.invoiceService.contributions().subscribe({
-      next: estimate => {
-        if (estimate.rate !== null && estimate.rate !== undefined) {
-          this.socialChargesRate = estimate.rate;
-          this.knownChargesRate = true;
-          // A rate the member never set follows it, as the income tax does.
-          if (!this.useCustomRate) {
-            this.reversionRate = Math.max(0, 100 - this.socialChargesRate - this.incomeTaxRate);
-          }
+      }
+      // The micro-entreprise's official contribution rate (or the member's own) replaces the 40 % estimate.
+      if (estimate?.rate !== null && estimate?.rate !== undefined) {
+        this.socialChargesRate = estimate.rate;
+        this.knownChargesRate = true;
+        // A rate the member never set follows it, as the income tax does.
+        if (!this.useCustomRate) {
+          this.reversionRate = Math.max(0, 100 - this.socialChargesRate - this.incomeTaxRate);
         }
-      },
-      error: () => undefined
+      }
     });
   }
 

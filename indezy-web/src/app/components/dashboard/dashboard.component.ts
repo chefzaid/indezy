@@ -25,7 +25,7 @@ import { SeasonPickerComponent } from '../seasons/season-picker/season-picker.co
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { Season } from '../../models/season.models';
-import { forkJoin, of, Subscription } from 'rxjs';
+import { forkJoin, of, skip, Subscription } from 'rxjs';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../shared/charts/chart-theme';
 import { countKey } from '../../shared/utils/count-key';
@@ -78,6 +78,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   globalStats: DashboardStatsDto | null = null;
   private allProjects: ProjectDto[] = [];
   private statsSubscription: Subscription | null = null;
+  private themeSubscription: Subscription | null = null;
   stats = {
     totalProjects: 0,
     averageDailyRate: 0,
@@ -122,6 +123,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       // Nothing to pick a season for; keep the page usable.
       this.seasonResolved = true;
     }
+    this.themeSubscription = this.theme.isDark$?.pipe(skip(1)).subscribe(() => {
+      if (this.dashboardStats && this.isOverviewMode()) {
+        this.buildCharts();
+      }
+    }) ?? null;
   }
 
   /** Switches the dashboard (and its board) to another season, or to every season. */
@@ -133,6 +139,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.statsSubscription?.unsubscribe();
+    this.themeSubscription?.unsubscribe();
     this.destroyCharts();
   }
 

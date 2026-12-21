@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { of, Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -29,7 +30,7 @@ import { trimmedEmail } from '../../shared/utils/trimmed-email';
   styleUrls: ['./book.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class BookComponent implements OnInit {
+export class BookComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly bookings = inject(BookingService);
 
@@ -44,6 +45,8 @@ export class BookComponent implements OnInit {
   error: 'taken' | 'tooMany' | 'failed' | null = null;
   readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   private slug = '';
+  private routeSub?: Subscription;
+  private loadSub?: Subscription;
 
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
@@ -53,8 +56,19 @@ export class BookComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.slug = this.route.snapshot.paramMap.get('slug') ?? '';
-    this.load();
+    this.routeSub = (this.route.paramMap ?? of(this.route.snapshot.paramMap)).subscribe(params => {
+      this.slug = params.get('slug') ?? '';
+      this.chosen = null;
+      this.confirmation = null;
+      this.error = null;
+      this.loading = true;
+      this.load();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.routeSub?.unsubscribe();
+    this.loadSub?.unsubscribe();
   }
 
   choose(start: string): void {
@@ -95,7 +109,8 @@ export class BookComponent implements OnInit {
   /** Reads the page; again after a time was taken, its free starts refreshed under the form. */
   private load(): void {
     this.failed = false;
-    this.bookings.publicPage(this.slug).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.bookings.publicPage(this.slug).subscribe({
       next: page => {
         this.page = page;
         this.loading = false;

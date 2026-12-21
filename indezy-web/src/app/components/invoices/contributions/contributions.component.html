@@ -40,7 +40,7 @@
         </p>
         <table class="payroll">
           <thead>
-            <tr><th scope="col"></th><th scope="col">{{ 'invoices.contributions.employer' | translate }}</th><th scope="col">{{ 'invoices.contributions.employee' | translate }}</th></tr>
+            <tr><th scope="col"><span class="cdk-visually-hidden">{{ 'invoices.contributions.contributionColumn' | translate }}</span></th><th scope="col">{{ 'invoices.contributions.employer' | translate }}</th><th scope="col">{{ 'invoices.contributions.employee' | translate }}</th></tr>
           </thead>
           <tbody>
             @for (line of figures.payroll; track line.kind) {

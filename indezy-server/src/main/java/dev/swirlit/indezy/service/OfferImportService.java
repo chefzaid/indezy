@@ -23,9 +23,11 @@ import dev.swirlit.indezy.repository.SourceRepository;
 import dev.swirlit.indezy.util.FrenchGeography;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -56,6 +58,14 @@ public class OfferImportService {
     private final ProjectRepository projects;
     private final ProjectService projectService;
     private final ProjectNoteService projectNotes;
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(Clock clockBean) {
+        if (clockBean != null) {
+            this.clock = clockBean;
+        }
+    }
 
     public ProjectDto importOffer(Long freelanceId, Long offerId) {
         return importOffer(freelanceId, offerId, null);
@@ -95,7 +105,7 @@ public class OfferImportService {
         ProjectDto created = projectService.create(project);
         state.setImportedProject(projects.getReferenceById(created.getId()));
         if (state.getSeenAt() == null) {
-            state.setSeenAt(Instant.now());
+            state.setSeenAt(Instant.now(clock));
         }
         states.save(state);
         // The workspace's note on the mission (on any of its copies) becomes the opportunity's first note.

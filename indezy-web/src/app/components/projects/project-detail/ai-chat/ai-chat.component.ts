@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -27,7 +28,7 @@ const QUESTION_MAX = 2_000;
   styleUrls: ['./ai-chat.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class AiChatComponent implements OnChanges {
+export class AiChatComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) projectId!: number;
 
   private readonly ai = inject(AiService);
@@ -44,17 +45,22 @@ export class AiChatComponent implements OnChanges {
   errorKey: string | null = null;
   /** The opportunity the conversation and the question are about. */
   private shownId?: number;
+  private historySub?: Subscription;
+  private askSub?: Subscription;
 
   ngOnChanges(): void {
-    // Another opportunity: its own conversation, the question being typed for the one before left out.
+    // Another opportunity: cancel prior in-flight calls and reset the previous conversation state.
     if (this.shownId !== undefined && this.projectId !== this.shownId) {
+      this.askSub?.unsubscribe();
+      this.asking = false;
       this.question.reset('');
       this.turns = [];
       this.open = false;
       this.errorKey = null;
     }
     this.shownId = this.projectId;
-    this.ai.chatHistory(this.projectId).subscribe({
+    this.historySub?.unsubscribe();
+    this.historySub = this.ai.chatHistory(this.projectId).subscribe({
       next: turns => {
         this.turns = turns;
         // A conversation already started opens.
@@ -63,6 +69,11 @@ export class AiChatComponent implements OnChanges {
       },
       error: () => undefined
     });
+  }
+
+  ngOnDestroy(): void {
+    this.historySub?.unsubscribe();
+    this.askSub?.unsubscribe();
   }
 
   start(): void {
@@ -82,7 +93,8 @@ export class AiChatComponent implements OnChanges {
     }
     this.asking = true;
     this.errorKey = null;
-    this.ai.ask(this.projectId, text).subscribe({
+    this.askSub?.unsubscribe();
+    this.askSub = this.ai.ask(this.projectId, text).subscribe({
       next: turns => {
         this.turns = turns;
         this.question.reset();

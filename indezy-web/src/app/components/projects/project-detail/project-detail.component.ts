@@ -281,10 +281,11 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
             if (this.route.snapshot.queryParamMap.get('focus') === 'status') {
               afterNextRender(() => this.statusTrigger?.openMenu(), { injector: this.injector });
             }
-            // A reminder's link (the rate review before a renewal) opens the email on its template.
+            // A reminder's link (the rate review before a renewal) opens the email on its template once, then clears the URL param.
             const emailTemplate = this.route.snapshot.queryParamMap.get('email');
             if (emailTemplate) {
               this.dialog.open(ProjectEmailDialogComponent, { data: { ...project, emailTemplate }, autoFocus: 'first-tabbable', maxWidth: '95vw' });
+              void this.router.navigate([], { relativeTo: this.route, queryParams: { email: null }, queryParamsHandling: 'merge', replaceUrl: true });
             }
           } else {
             this.notificationService.error('errors.projectNotFound');
