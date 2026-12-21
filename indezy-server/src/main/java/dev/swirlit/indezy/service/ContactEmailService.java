@@ -17,6 +17,7 @@ import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.model.enums.InteractionChannel;
@@ -29,6 +30,7 @@ import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.util.SkillNames;
 import org.springframework.beans.factory.annotation.Autowired;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -84,6 +86,12 @@ public class ContactEmailService {
     private final DossierService dossiers;
     private final Clock clock;
     private final Transactions transactions;
+    private UserRepository users;
+
+    @Autowired(required = false)
+    void setUsers(UserRepository users) {
+        this.users = users;
+    }
 
     /**
      * What to send: about an opportunity or not, with open tracking or not, with a copy to the sender or not, with the
@@ -392,6 +400,9 @@ public class ContactEmailService {
     private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message) {
         if (!mailer.configured()) {
             throw new InvalidStateException("Email cannot be sent from Indezy yet");
+        }
+        if (users != null && userId != null && users.findById(userId).filter(User::isActive).isEmpty()) {
+            throw new InvalidStateException("Account is not active");
         }
         Contact contact = contacts.findById(contactId).orElseThrow(() ->
             new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, contactId)));

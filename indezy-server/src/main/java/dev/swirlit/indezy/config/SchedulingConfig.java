@@ -6,7 +6,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Runs the background jobs ({@code @Scheduled}: offer collection, webhook deliveries, nightly clean-ups, digests and
- * emails) unless {@code indezy.scheduling-enabled} is false, as in the one-off seed and schema migration runs and in tests.
+ * emails) on the multi-thread scheduler pool ({@code spring.task.scheduling.pool.size}) unless
+ * {@code indezy.scheduling-enabled} is false, as in the one-off seed and schema migration runs and in tests.
  */
 @Configuration
 @EnableScheduling

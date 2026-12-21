@@ -144,9 +144,9 @@ public class NetworkService {
         return card(activeMember(handle));
     }
 
-    /** The viewer's own membership, refused until the account joins: only members see members. */
+    /** The viewer's own membership, refused until the account joins and while active: only active members see members. */
     NetworkMember requireMember(Long userId) {
-        return members.findByUserId(userId).filter(NetworkMember::isActive)
+        return members.findActiveMember(userId)
             .orElseThrow(() -> new InvalidStateException("Join the network to see its members"));
     }
 
@@ -179,9 +179,9 @@ public class NetworkService {
         return membership(member, user(userId));
     }
 
-    /** Whether the account is in the network. */
+    /** Whether the account is active and in the network. */
     boolean isMember(Long userId) {
-        return members.findByUserId(userId).filter(NetworkMember::isActive).isPresent();
+        return members.findActiveMember(userId).isPresent();
     }
 
     /** The account's handle, if it ever joined. */
@@ -189,10 +189,10 @@ public class NetworkService {
         return members.findByUserId(userId).map(NetworkMember::getHandle);
     }
 
-    /** The member holding the handle, still in the network and with an account; not found otherwise. */
+    /** The member holding the handle, still in the network and with an active account; not found otherwise. */
     NetworkMember activeMember(String handle) {
         return members.findByHandle(handle.toLowerCase(Locale.ROOT)).filter(NetworkMember::isActive)
-            .filter(member -> users.findById(member.getUserId()).filter(owner -> owner.getDeletedAt() == null).isPresent())
+            .filter(member -> users.findById(member.getUserId()).filter(User::isActive).isPresent())
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
     }
 
@@ -201,19 +201,19 @@ public class NetworkService {
         return card(member, user(member.getUserId()));
     }
 
-    /** The member's card, unless the account is gone or deleted. */
+    /** The member's card, unless the account is gone, deleted or disabled. */
     Optional<NetworkDtos.MemberCard> liveCard(NetworkMember member) {
-        return users.findById(member.getUserId()).filter(owner -> owner.getDeletedAt() == null).map(owner -> card(member, owner));
+        return users.findById(member.getUserId()).filter(User::isActive).map(owner -> card(member, owner));
     }
 
     /**
-     * As {@link #liveCard} for many members, by user id, the members whose account is gone or deleted left out: the
-     * accounts, the workspaces and the missions won read once for them all rather than member by member.
+     * As {@link #liveCard} for many members, by user id, the members whose account is gone, deleted or disabled left out:
+     * the accounts, the workspaces and the missions won read once for them all rather than member by member.
      */
     Map<Long, NetworkDtos.MemberCard> liveCards(java.util.Collection<NetworkMember> many) {
         Map<Long, User> owners = new HashMap<>();
         users.findAllById(many.stream().map(NetworkMember::getUserId).distinct().toList()).stream()
-            .filter(owner -> owner.getDeletedAt() == null).forEach(owner -> owners.put(owner.getId(), owner));
+            .filter(User::isActive).forEach(owner -> owners.put(owner.getId(), owner));
         Set<String> emails = new HashSet<>();
         many.stream().filter(member -> owners.containsKey(member.getUserId()) && (member.getVerifiedSiret() != null || member.isShowAvailability()))
             .map(member -> owners.get(member.getUserId()).getEmail()).filter(Objects::nonNull).forEach(emails::add);

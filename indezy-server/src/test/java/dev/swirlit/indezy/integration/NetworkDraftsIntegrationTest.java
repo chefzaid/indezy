@@ -73,5 +73,21 @@ class NetworkDraftsIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.DELETE, "/network/drafts/" + gone, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(call(alice, HttpMethod.POST, "/network/drafts/" + gone + "/publish", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
+
+        // A member who leaves the network has their scheduled draft unscheduled so it never blocks another member's scheduled draft.
+        call(bob, HttpMethod.PUT, "/network/membership", Map.of("handle", "member_" + UUID.randomUUID().toString().replace("-", "")
+            .substring(0, 8), "fields", ALL_SHOWN), Map.class);
+        long bobDraft = idOf(call(bob, HttpMethod.POST, "/network/drafts", Map.of("text", "Bob parti", "scheduledAt", soon.toString()),
+            Map.class));
+        long aliceNext = idOf(call(alice, HttpMethod.POST, "/network/drafts", Map.of("text", "Alice suit", "scheduledAt", soon.toString()),
+            Map.class));
+        assertThat(call(bob, HttpMethod.DELETE, "/network/membership", null, String.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        jdbcTemplate.update("update network_drafts set scheduled_at = ? where id = ?",
+            java.sql.Timestamp.from(Instant.now().minusSeconds(60)), bobDraft);
+        jdbcTemplate.update("update network_drafts set scheduled_at = ? where id = ?",
+            java.sql.Timestamp.from(Instant.now().minusSeconds(5)), aliceNext);
+        drafts.publishDue();
+        assertThat(feedTexts(alice)).contains("Alice suit");
+        assertThat(jdbcTemplate.queryForObject("select scheduled_at from network_drafts where id = ?", Object.class, bobDraft)).isNull();
     }
 }

@@ -5,13 +5,16 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.ScheduledContactEmail;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.FrenchPublicHolidays;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -59,6 +62,12 @@ public class ContactEmailScheduleService {
     private final ContactEmailService emails;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private UserRepository users;
+
+    @Autowired(required = false)
+    void setUsers(UserRepository users) {
+        this.users = users;
+    }
 
     /** An email to plan: its contact, subject and body, and the CV profile it carries in place of the plan's (none for the plan's). */
     public record Draft(Long contactId, String subject, String body, Long cvProfileId) {
@@ -163,6 +172,9 @@ public class ContactEmailScheduleService {
     private Due due(Long id) {
         ScheduledContactEmail email = scheduled.findById(id).orElse(null);
         if (email == null) {
+            return null;
+        }
+        if (users != null && email.getUserId() != null && users.findById(email.getUserId()).filter(User::isActive).isEmpty()) {
             return null;
         }
         Contact contact = email.getContact();

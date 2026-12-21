@@ -9,12 +9,14 @@ import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.BookingWindow;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,12 +63,18 @@ public class BookingService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
+    private UserRepository users;
     private final RecentAttempts byAddress = new RecentAttempts(PER_ADDRESS_PER_HOUR, Duration.ofHours(1), 1_000);
 
     /** Tells the workspace's webhooks of the calls booked; none until Spring sets it (unit tests build the service by hand). */
     @Autowired
     void setWebhooks(WebhookPublisher webhooks) {
         this.webhooks = webhooks;
+    }
+
+    @Autowired(required = false)
+    void setUsers(UserRepository users) {
+        this.users = users;
     }
 
     @Transactional(readOnly = true)
@@ -194,8 +202,20 @@ public class BookingService {
         }
     }
 
-    private static BookingPage open(Optional<BookingPage> page) {
-        return page.filter(BookingPage::isEnabled).orElseThrow(() -> new ResourceNotFoundException("Booking link not found"));
+    private BookingPage open(Optional<BookingPage> page) {
+        return page.filter(BookingPage::isEnabled).filter(this::ownerActive)
+            .orElseThrow(() -> new ResourceNotFoundException("Booking link not found"));
+    }
+
+    private boolean ownerActive(BookingPage page) {
+        UserRepository userRepo = this.users;
+        if (userRepo == null) {
+            return true;
+        }
+        return freelances.findById(page.getFreelanceId())
+            .flatMap(freelance -> userRepo.findByEmail(freelance.getEmail()))
+            .map(User::isActive)
+            .orElse(true);
     }
 
     private String freelancer(Long freelanceId) {

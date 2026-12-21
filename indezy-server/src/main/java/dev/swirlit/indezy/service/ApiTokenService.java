@@ -75,6 +75,16 @@ public class ApiTokenService {
         log.info("Account {} revoked API token {}", userId, tokenId);
     }
 
+    /** Revokes every active personal API token belonging to the account (for example when disabled or password reset). */
+    @Transactional
+    public int revokeAll(Long userId) {
+        int revoked = tokens.revokeAll(userId, LocalDateTime.now(clock));
+        if (revoked > 0) {
+            log.info("Revoked {} active API token(s) for account {}", revoked, userId);
+        }
+        return revoked;
+    }
+
     /** The account a usable token belongs to, its last use noted every 5 minutes at most. */
     @Transactional
     public Optional<ApiTokenDtos.Authenticated> authenticate(String secret) {

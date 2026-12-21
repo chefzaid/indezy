@@ -9,6 +9,14 @@ spring:
     name: indezy-server
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  task:
+    scheduling:
+      pool:
+        size: ${INDEZY_SCHEDULING_POOL_SIZE:8}
+      thread-name-prefix: indezy-sched-
+      shutdown:
+        await-termination: true
+        await-termination-period: 10s
   
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:indezy}

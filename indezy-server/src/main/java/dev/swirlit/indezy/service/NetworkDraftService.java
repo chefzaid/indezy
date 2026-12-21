@@ -33,6 +33,8 @@ public class NetworkDraftService {
     static final int MAX_DRAFTS = 50;
     static final Duration EARLIEST = Duration.ofMinutes(1);
     static final Duration LATEST = Duration.ofDays(30);
+    static final int MAX_ATTEMPTS = 5;
+    static final Duration RETRY_BACKOFF = Duration.ofMinutes(15);
     private static final int BATCH = 20;
 
     private final NetworkService network;
@@ -95,20 +97,54 @@ public class NetworkDraftService {
         return post;
     }
 
-    /** Publishes, every minute, the scheduled drafts whose time came; a draft that cannot be published yet waits. */
+    /**
+     * Publishes, every minute, the scheduled drafts whose time came. Terminal failures (left the network, suspended,
+     * inactive account) clear the schedule while keeping the draft text; transient failures (such as the hourly post
+     * limit) back off and stop after {@value #MAX_ATTEMPTS} attempts so they never head-of-line block other members.
+     */
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1M")
     public void publishDue() {
         if (!publishing) {
             return;
         }
-        for (NetworkDraft due : drafts.findByScheduledAtLessThanEqualOrderByScheduledAtAsc(clock.instant(), PageRequest.of(0, BATCH))) {
+        for (NetworkDraft due : drafts.findDue(clock.instant(), PageRequest.of(0, BATCH))) {
             try {
                 transaction.executeWithoutResult(status -> publish(due.getAuthorId(), due.getId()));
+            } catch (ResourceNotFoundException e) {
+                // Already published or deleted concurrently by the member or another replica.
+                log.debug("Scheduled draft {} already gone", due.getId());
+            } catch (InvalidStateException e) {
+                // Terminal state (left the network, suspended, disabled/deleted account): unschedule so the queue keeps moving.
+                log.debug("Unscheduling draft {} after terminal failure: {}", due.getId(), e.getMessage());
+                transaction.executeWithoutResult(status -> unschedule(due.getId()));
             } catch (RuntimeException e) {
-                // Away from the network, over the hourly limit, or published by another replica first: it waits.
-                log.debug("Scheduled draft {} not published: {}", due.getId(), e.getClass().getSimpleName());
+                // Transient failure (hourly rate limit, etc.): back off, then unschedule after MAX_ATTEMPTS.
+                log.debug("Scheduled draft {} deferred: {}", due.getId(), e.getClass().getSimpleName());
+                transaction.executeWithoutResult(status -> backoffOrUnschedule(due.getId()));
             }
         }
+    }
+
+    private void unschedule(Long draftId) {
+        drafts.findById(draftId).ifPresent(draft -> {
+            draft.setScheduledAt(null);
+            draft.setNextAttemptAt(null);
+            draft.setPublishAttempts(0);
+        });
+    }
+
+    private void backoffOrUnschedule(Long draftId) {
+        drafts.findById(draftId).ifPresent(draft -> {
+            int attempts = (draft.getPublishAttempts() == null ? 0 : draft.getPublishAttempts()) + 1;
+            if (attempts >= MAX_ATTEMPTS) {
+                draft.setScheduledAt(null);
+                draft.setNextAttemptAt(null);
+                draft.setPublishAttempts(0);
+            } else {
+                draft.setPublishAttempts(attempts);
+                draft.setNextAttemptAt(clock.instant().plus(RETRY_BACKOFF.multipliedBy(attempts)));
+            }
+        });
     }
 
     private void write(NetworkDraft draft, NetworkDtos.DraftRequest request) {
@@ -119,6 +155,8 @@ public class NetworkDraftService {
         }
         draft.setText(request.text().strip());
         draft.setScheduledAt(at);
+        draft.setPublishAttempts(0);
+        draft.setNextAttemptAt(null);
     }
 
     private NetworkDraft own(Long userId, Long id) {

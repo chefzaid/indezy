@@ -114,7 +114,6 @@ variables:
     - export APP_VERSION="$(infra/scripts/current-version.sh)"
   script:
     - infra/scripts/ci-verify.sh "test-$SUITE"
-  allow_failure: true
   artifacts:
     name: "indezy-tests-$SUITE-$CI_COMMIT_SHORT_SHA"
     when: always
@@ -316,8 +315,9 @@ variables:
     - mkdir -p security-reports
     - trivy fs --offline-scan --include-dev-deps --scanners vuln,misconfig,secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --format json --output security-reports/trivy.json .
     - trivy convert --scanners vuln,misconfig,secret --format sarif --output security-reports/trivy.sarif security-reports/trivy.json
-    - trivy convert --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --format table --exit-code 1 security-reports/trivy.json
-  allow_failure: true
+    - trivy convert --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --format table security-reports/trivy.json
+    - trivy convert --scanners vuln,misconfig --severity CRITICAL --format table --exit-code 1 security-reports/trivy.json
+    - trivy convert --scanners secret --format table --exit-code 1 security-reports/trivy.json
   artifacts:
     name: "indezy-security-$CI_COMMIT_SHORT_SHA"
     when: always
@@ -331,11 +331,9 @@ variables:
       when: never
     - if: '$SONAR_SCAN_ONLY == "true"'
       when: never
-    - if: '$PIPELINE_MODE == "full" && $CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$PIPELINE_MODE == "full" && $CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: manual
-      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$PIPELINE_MODE == "full" && $CI_COMMIT_BRANCH'
     - if: '$CI_COMMIT_BRANCH'
       when: manual
       allow_failure: true
@@ -345,6 +343,12 @@ variables:
   needs:
     - job: 01-build
       artifacts: true
+    - job: 02-test
+      parallel:
+        matrix:
+          - SUITE: server
+          - SUITE: web
+      artifacts: false
     - job: 03-package
       artifacts: false
   image:

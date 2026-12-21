@@ -29,4 +29,12 @@ public class NetworkDraft extends BaseEntity {
     /** When it is published on its own; none for a draft kept until its author publishes it. */
     @Column(name = "scheduled_at")
     private Instant scheduledAt;
+
+    /** How many scheduled publishing attempts failed transiently; cleared when rescheduled or abandoned. */
+    @Column(name = "publish_attempts")
+    private Integer publishAttempts = 0;
+
+    /** Earliest time for the next retry after a transient failure, so stuck drafts never block later ones. */
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
 }

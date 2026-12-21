@@ -6,12 +6,12 @@ Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and impleme
 
 ### Bug fixes — Critical
 
-- [ ] **Multi-threaded `@Scheduled` pool** (`SchedulingConfig`, `application.yml`): configure a dedicated multi-thread `ThreadPoolTaskScheduler` (e.g. pool size 8) so heavy scraping/AI/network jobs never starve 25 s SSE heartbeats or 1-minute schedulers.
-- [ ] **`NetworkDraftService.publishDue()` head-of-line blocking** (`NetworkDraftService`): track failure attempts / retry backoff and clear `scheduledAt` on terminal failures (left network, banned, disabled/deleted user, max retries).
-- [ ] **Disabled & deletion-held account enforcement** (`AdminService`, `NetworkService`, `NetworkDraftService`, `AutopilotService`, `ContactEmailScheduleService`, `ContactEmailService`, `SavedSearchEmailService`, `PushReminders`, `BookingService`, `PublicProfileService`): enforce `User::isActive` (`deletedAt == null && disabledAt == null`) across background senders, public endpoints, and network/booking flows.
-- [ ] **CI/CD release gate hardening** (`.gitlab-ci.yml`): remove `allow_failure: true` on `02-test` (and fail security scans on criticals/secrets where appropriate), add `02-test` to `01-release.needs`, and align security scan / Trivy image scan rules with `docs/deployment.md`.
-- [ ] **Auth logout race in `AppComponent`** (`app.component.ts`): replace nested uncancelled `.subscribe()` calls inside `currentUser$` with `switchMap` returning `EMPTY` on sign-out so background polling & SSE never restart after logout.
-- [ ] **`ActivityHeatmapComponent` change-detection performance bug** (`activity-heatmap.component.ts`/`.html`): precompute `cell.ariaLabel` and `busiestDate` once in `ngOnChanges()` with a shared `Intl.DateTimeFormat` and switch to `ChangeDetectionStrategy.OnPush`.
+- [x] **Multi-threaded `@Scheduled` pool** (`SchedulingConfig`, `application.yml`): configure a dedicated multi-thread `ThreadPoolTaskScheduler` (e.g. pool size 8) so heavy scraping/AI/network jobs never starve 25 s SSE heartbeats or 1-minute schedulers.
+- [x] **`NetworkDraftService.publishDue()` head-of-line blocking** (`NetworkDraftService`): track failure attempts / retry backoff and clear `scheduledAt` on terminal failures (left network, banned, disabled/deleted user, max retries).
+- [x] **Disabled & deletion-held account enforcement** (`AdminService`, `NetworkService`, `NetworkDraftService`, `AutopilotService`, `ContactEmailScheduleService`, `ContactEmailService`, `SavedSearchEmailService`, `PushReminders`, `BookingService`, `PublicProfileService`): enforce `User::isActive` (`deletedAt == null && disabledAt == null`) across background senders, public endpoints, and network/booking flows.
+- [x] **CI/CD release gate hardening** (`.gitlab-ci.yml`): remove `allow_failure: true` on `02-test` (and fail security scans on criticals/secrets where appropriate), add `02-test` to `01-release.needs`, and align security scan / Trivy image scan rules with `docs/deployment.md`.
+- [x] **Auth logout race in `AppComponent`** (`app.component.ts`): replace nested uncancelled `.subscribe()` calls inside `currentUser$` with `switchMap` returning `EMPTY` on sign-out so background polling & SSE never restart after logout.
+- [x] **`ActivityHeatmapComponent` change-detection performance bug** (`activity-heatmap.component.ts`/`.html`): precompute `cell.ariaLabel` and `busiestDate` once in `ngOnChanges()` with a shared `Intl.DateTimeFormat` and switch to `ChangeDetectionStrategy.OnPush`.
 
 ### Bug fixes — High
 

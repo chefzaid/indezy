@@ -134,7 +134,7 @@ public class AutopilotService {
 
     /** Triages the account's new offers that fit and have no verdict yet; how many were. */
     int run(User user) {
-        if (user.getDeletedAt() != null || !Boolean.TRUE.equals(user.getAutopilot())) {
+        if (!user.isActive() || !Boolean.TRUE.equals(user.getAutopilot())) {
             return 0;
         }
         Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());
@@ -220,7 +220,7 @@ public class AutopilotService {
      * first, {@value #MAX_DRAFTS} at most, none for a contact drafted for this week; how many were.
      */
     int draft(User user) {
-        if (user.getDeletedAt() != null || !Boolean.TRUE.equals(user.getAutopilot())) {
+        if (!user.isActive() || !Boolean.TRUE.equals(user.getAutopilot())) {
             return 0;
         }
         Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());

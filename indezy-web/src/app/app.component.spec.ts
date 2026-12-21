@@ -12,9 +12,10 @@ import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { UserManagementService } from './services/user-management/user-management.service';
 import { OfferAlertsService } from './services/offer/offer-alerts.service';
+import { NetworkNoticesService } from './services/network/network-notices.service';
 import { CapabilitiesService, DEFAULT_CAPABILITIES } from './services/admin/capabilities.service';
 import { Capabilities, UserPreferences } from './models';
 import { Router, provideRouter } from '@angular/router';
@@ -27,7 +28,7 @@ describe('AppComponent', () => {
 
   beforeEach(async () => {
     mockAuthService = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'logout'], {
-      currentUser$: { subscribe: jasmine.createSpy() }
+      currentUser$: of(null)
     });
 
     await TestBed.configureTestingModule({
@@ -234,6 +235,28 @@ describe('AppComponent offer alerts', () => {
     badge = 'error';
     user$.next({ id: 2, email: 'jane@example.com', firstName: 'Jane', lastName: 'Doe' });
     expect(alerts.start).toHaveBeenCalled();
+  });
+
+  it('cancels in-flight capability and notification calls on logout so polling never restarts after sign-out', () => {
+    const pendingCapabilities = new Subject<Capabilities>();
+    const notices = TestBed.inject(NetworkNoticesService);
+    const startNotices = spyOn(notices, 'start');
+    const stopNotices = spyOn(notices, 'stop');
+    spyOn(capabilitiesService, 'refresh').and.returnValue(pendingCapabilities.asObservable());
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    alerts.start.calls.reset();
+    startNotices.calls.reset();
+
+    user$.next({ id: 1, email: 'john@example.com', firstName: 'John', lastName: 'Doe' });
+    user$.next(null);
+    pendingCapabilities.next({ admin: false, features: { ...DEFAULT_CAPABILITIES.features, OFFER_FEED: true, SOCIAL_NETWORK: true } });
+    pendingCapabilities.complete();
+
+    expect(alerts.start).not.toHaveBeenCalled();
+    expect(startNotices).not.toHaveBeenCalled();
+    expect(stopNotices).toHaveBeenCalled();
   });
 
   it('folds the side menu to its icons with the burger, remembering it, and opens the drawer on a narrow screen', () => {

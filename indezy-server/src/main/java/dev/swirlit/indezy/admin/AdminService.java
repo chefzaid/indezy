@@ -12,9 +12,11 @@ import dev.swirlit.indezy.model.enums.FeatureFlag;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.AccountEventService;
 import dev.swirlit.indezy.service.AccountSessionService;
+import dev.swirlit.indezy.service.ApiTokenService;
 import dev.swirlit.indezy.service.FeatureFlagService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -47,6 +49,12 @@ public class AdminService {
     private final AccountSessionService sessions;
     private final AccountEventService events;
     private final Clock clock;
+    private ApiTokenService apiTokens;
+
+    @Autowired(required = false)
+    void setApiTokens(ApiTokenService apiTokens) {
+        this.apiTokens = apiTokens;
+    }
 
     @Transactional(readOnly = true)
     public boolean isAdmin(Long userId) {
@@ -89,6 +97,9 @@ public class AdminService {
         users.save(account);
         if (disabled) {
             sessions.endAll(accountId);
+            if (apiTokens != null) {
+                apiTokens.revokeAll(accountId);
+            }
         }
         events.record(accountId, disabled ? AccountEventType.ACCOUNT_DISABLED : AccountEventType.ACCOUNT_ENABLED, null);
         log.info("Administrator {} {} account {}", adminId, disabled ? "disabled" : "enabled", accountId);

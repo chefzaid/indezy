@@ -14,6 +14,7 @@ import dev.swirlit.indezy.model.SavedOfferSearch;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.SavedSearchEmails;
 import dev.swirlit.indezy.repository.SavedOfferSearchRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +63,12 @@ public class SavedSearchEmailService {
     private final ResendMailer mailer;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private UserRepository users;
+
+    @Autowired(required = false)
+    void setUsers(UserRepository users) {
+        this.users = users;
+    }
 
     @Autowired
     public SavedSearchEmailService(SavedOfferSearchRepository searches, SavedOfferSearchService savedSearches, OfferSearchService offerSearch,
@@ -173,6 +180,9 @@ public class SavedSearchEmailService {
         }
         DocumentLanguage language = Objects.requireNonNullElse(search.getEmailLanguage(), DocumentLanguage.FR);
         String recipient = search.getFreelance().getEmail();
+        if (users != null && users.findByEmail(recipient).filter(owner -> !owner.isActive()).isPresent()) {
+            return null;
+        }
         if (search.getUnopenedSince() != null && !search.getUnopenedSince().plus(STOP_AFTER).isAfter(now)) {
             search.setEmailFrequency(SavedSearchEmails.OFF);
             search.setEmailsStoppedAt(now);

@@ -20,6 +20,11 @@ public interface NetworkMemberRepository extends JpaRepository<NetworkMember, Lo
 
     Optional<NetworkMember> findByUserId(Long userId);
 
+    /** The member's active network membership, only while their account is neither deleted nor disabled. */
+    @Query("SELECT m FROM NetworkMember m, User u WHERE m.userId = :userId AND u.id = m.userId " +
+        "AND m.active = true AND u.deletedAt IS NULL AND u.disabledAt IS NULL")
+    Optional<NetworkMember> findActiveMember(@Param("userId") Long userId);
+
     List<NetworkMember> findByUserIdInAndActiveTrue(java.util.Collection<Long> userIds);
 
     List<NetworkMember> findByUserIdIn(java.util.Collection<Long> userIds);

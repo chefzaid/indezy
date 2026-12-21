@@ -107,7 +107,7 @@ public class PushReminders {
         int pushed = 0;
         for (Long userId : subscriptions.findUserIds()) {
             boolean told = each("new offers", userId, () -> {
-                Optional<User> user = users.findById(userId);
+                Optional<User> user = users.findById(userId).filter(User::isActive);
                 Optional<Long> freelanceId = user.flatMap(account -> freelances.findByEmail(account.getEmail())).map(Freelance::getId);
                 if (freelanceId.isEmpty()) {
                     return false;
@@ -146,7 +146,7 @@ public class PushReminders {
         int pushed = 0;
         for (InterviewStep step : steps.findRemindersDue(StepStatus.PLANNED, now, now.plus(AHEAD))) {
             boolean told = each("interview", step.getId(), () -> {
-                Optional<User> user = users.findByEmail(step.getProject().getFreelance().getEmail());
+                Optional<User> user = users.findByEmail(step.getProject().getFreelance().getEmail()).filter(User::isActive);
                 if (user.isEmpty() || subscriptions.findByUserId(user.get().getId()).isEmpty() || steps.claimReminder(step.getId(), clock.instant()) == 0) {
                     return false;
                 }
@@ -168,7 +168,8 @@ public class PushReminders {
         int pushed = 0;
         for (Long userId : subscriptions.findUserIds()) {
             boolean told = each("follow-ups", userId, () -> {
-                Optional<Long> freelanceId = users.findById(userId).flatMap(user -> freelances.findByEmail(user.getEmail())).map(Freelance::getId);
+                Optional<Long> freelanceId = users.findById(userId).filter(User::isActive)
+                    .flatMap(user -> freelances.findByEmail(user.getEmail())).map(Freelance::getId);
                 if (freelanceId.isEmpty()) {
                     return false;
                 }

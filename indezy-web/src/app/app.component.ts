@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, ChangeDetectionStrategy, HostListener, ViewChild, inject } from '@angular/core';
 import { AsyncPipe, DOCUMENT } from '@angular/common';
-import { Observable, filter, map } from 'rxjs';
+import { EMPTY, Observable, catchError, filter, map, merge, switchMap, tap } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 
@@ -176,37 +176,46 @@ export class AppComponent implements OnInit {
   }
 
   /** Counts new offers in the menu unless the account turned the badge off; on when its settings cannot be read. */
-  private startOfferAlertsIfWanted(): void {
-    this.userManagementService.getNotificationSettings().subscribe({
-      next: settings => {
+  private startOfferAlertsIfWanted$(): Observable<unknown> {
+    return this.userManagementService.getNotificationSettings().pipe(
+      tap(settings => {
         if (settings.newOffersBadge !== false) {
           this.offerAlerts.start();
         }
-      },
-      error: () => this.offerAlerts.start()
-    });
+      }),
+      catchError(() => {
+        this.offerAlerts.start();
+        return EMPTY;
+      })
+    );
   }
 
   ngOnInit(): void {
-    const userSubscription = this.authService.currentUser$.subscribe(user => {
-      this.currentUser = user;
-      this.syncThemeFromAccount();
-      if (user && this.authService.isAuthenticated()) {
-        this.capabilities.refresh().subscribe(capabilities => {
-          if (capabilities.features.OFFER_FEED !== false) {
-            this.startOfferAlertsIfWanted();
-          }
-          if (capabilities.features.SOCIAL_NETWORK === true) {
-            this.networkNotices.start();
-          }
-        });
-      } else {
-        this.capabilities.clear();
-        this.offerAlerts.stop();
-        this.networkNotices.stop();
-      }
-    });
-    this.destroyRef.onDestroy(() => userSubscription?.unsubscribe?.());
+    this.authService.currentUser$.pipe(
+      switchMap(user => {
+        this.currentUser = user;
+        if (!user || !this.authService.isAuthenticated()) {
+          this.themeSyncedFor = null;
+          this.capabilities.clear();
+          this.offerAlerts.stop();
+          this.networkNotices.stop();
+          return EMPTY;
+        }
+        const theme$ = this.syncThemeFromAccount$(user.id);
+        const services$ = this.capabilities.refresh().pipe(
+          switchMap(capabilities => {
+            if (capabilities.features.SOCIAL_NETWORK === true) {
+              this.networkNotices.start();
+            } else {
+              this.networkNotices.stop();
+            }
+            return capabilities.features.OFFER_FEED !== false ? this.startOfferAlertsIfWanted$() : EMPTY;
+          })
+        );
+        return merge(theme$, services$);
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe();
     this.breakpointObserver.observe(AppComponent.COMPACT_LAYOUT_QUERY)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(state => this.isCompactLayout = state.matches);
@@ -265,16 +274,15 @@ export class AppComponent implements OnInit {
   }
 
   /** Applies the theme saved on the account once per signed-in user. */
-  private syncThemeFromAccount(): void {
-    const accountId = this.currentUser?.id ?? null;
-    if (!accountId || accountId === this.themeSyncedFor || !this.authService.isAuthenticated()) {
-      return;
+  private syncThemeFromAccount$(accountId: number): Observable<unknown> {
+    if (accountId === this.themeSyncedFor) {
+      return EMPTY;
     }
     this.themeSyncedFor = accountId;
-    this.userManagementService.getUserPreferences().subscribe({
-      next: preferences => this.themeService.apply(preferences.theme),
-      error: () => { /* keep the theme stored in this browser */ }
-    });
+    return this.userManagementService.getUserPreferences().pipe(
+      tap(preferences => this.themeService.apply(preferences.theme)),
+      catchError(() => EMPTY)
+    );
   }
 
   /** Opens the help of the page in use in a panel at the side, loaded on first use to keep it out of the first page. */

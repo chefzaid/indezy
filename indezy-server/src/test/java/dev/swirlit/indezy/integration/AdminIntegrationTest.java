@@ -66,13 +66,29 @@ class AdminIntegrationTest extends TwoAccountsIntegrationTest {
         // Typed as it is: an underscore is no wildcard, so "bob_" finds no "bob." address.
         assertThat((List<?>) call(chief, HttpMethod.GET, "/admin/accounts?query=bob_", null, Map.class).getBody().get("accounts")).isEmpty();
 
-        // Disabled, Bob's sessions end and he cannot sign in again; enabled, he signs in again.
+        // Disabled, Bob's sessions and API tokens end, his public profile and booking link hide, and he cannot sign in again; enabled, he signs in again.
+        String apiToken = (String) call(bob, HttpMethod.POST, "/users/api-tokens",
+            Map.of("name", "CLI", "scopes", List.of("PROFILE")), Map.class).getBody().get("token");
+        String slug = "bob-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        call(bob, HttpMethod.PUT, "/users/public-profile", Map.of("enabled", true, "slug", slug), Map.class);
+        String bookingSlug = (String) call(bob, HttpMethod.PUT, "/users/booking-page", Map.of("enabled", true, "title", "Call",
+            "durationMinutes", 30, "bufferMinutes", 15, "minNoticeHours", 24, "maxDaysAhead", 14,
+            "windows", List.of(Map.of("dayOfWeek", "MONDAY", "start", "09:00", "end", "12:00"))), Map.class).getBody().get("slug");
+        assertThat(exchange("/public/profiles/" + slug, HttpMethod.GET, null, String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(exchange("/public/booking/" + bookingSlug, HttpMethod.GET, null, String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
         assertThat(call(chief, HttpMethod.POST, "/admin/accounts/" + bobId + "/disable", null, Map.class).getBody().get("disabledAt"))
             .isNotNull();
         assertThat(call(bob, HttpMethod.GET, "/users/profile", null, String.class).getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+        assertThat(call(new Account(apiToken, bob.freelanceId()), HttpMethod.GET, "/users/profile", null, String.class).getStatusCode())
+            .isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+        assertThat(exchange("/public/profiles/" + slug, HttpMethod.GET, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(exchange("/public/booking/" + bookingSlug, HttpMethod.GET, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(login(bobEmail).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         call(chief, HttpMethod.POST, "/admin/accounts/" + bobId + "/enable", null, Map.class);
         assertThat(call(bob, HttpMethod.GET, "/users/profile", null, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call(new Account(apiToken, bob.freelanceId()), HttpMethod.GET, "/users/profile", null, String.class).getStatusCode())
+            .isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
         ResponseEntity<Map> again = login(bobEmail);
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
         bob = new Account((String) again.getBody().get("token"), bob.freelanceId());

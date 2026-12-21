@@ -206,15 +206,15 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 | Job | Stage | Needs | Runs | What it does |
 |---|---|---|---|---|
 | `01-build` | build | | every pipeline | required: validates the manifests and onboarding contract, packages the JAR (with SpotBugs and Checkstyle) and the production web archive |
-| `02-test: [server]` | build | | every pipeline | allowed to fail: the server tests with Checkstyle, JaCoCo and SpotBugs (`mvn verify`), in forked JVMs; each test class's output goes to its surefire report |
-| `02-test: [web]` | build | | every pipeline | allowed to fail: lint, the Karma unit tests and the Node tests of the extension and build scripts |
+| `02-test: [server]` | build | | every pipeline | required: the server tests with Checkstyle, JaCoCo and SpotBugs (`mvn verify`), in forked JVMs; each test class's output goes to its surefire report |
+| `02-test: [web]` | build | | every pipeline | required: lint, the Karma unit tests and the Node tests of the extension and build scripts |
 | `02-coverage` | build | both `02-test` jobs | every pipeline | allowed to fail: the combined line coverage policy, as a JUnit result |
 | `03-package` | build | `01-build` | every pipeline except Sonar scan-only | required: builds both runtime images with Kaniko, without pushing |
 | `01-e2e` | verify | | manual | allowed to fail: the Playwright suite, on the Angular development server |
 | `02-quality` | verify | both `02-test` jobs | automatic on the default branch and in full mode, manual otherwise | allowed to fail: Sonar analysis from the test artifacts |
-| `03-security` | verify | | automatic in full mode, manual otherwise | allowed to fail: Trivy scan of dependencies, IaC and secrets, failing on high or critical findings |
+| `03-security` | verify | | automatic on merge requests, default branch and in full mode, manual otherwise | required on merge requests and default branch: Trivy scan of dependencies, IaC and secrets, failing on critical findings or detected secrets |
 | `04-reader-canary` | verify | | scheduled (`READER_CANARY=true`) or manual | allowed to fail: runs live job-board reader canaries against real sites |
-| `01-release` | release | `01-build`, `03-package` | default branch, manual with confirmation | publishes the release (below) |
+| `01-release` | release | `01-build`, `02-test`, `03-package` | default branch, manual with confirmation | publishes the release (below) |
 | `02-deploy` | release | `01-release` | default branch, after `01-release` | deploys it (below) |
 | `set-major-version` | version | | default branch, manual | prepares `<NEW_MAJOR_VERSION>.0.0` and synchronizes the Maven and npm manifests |
 

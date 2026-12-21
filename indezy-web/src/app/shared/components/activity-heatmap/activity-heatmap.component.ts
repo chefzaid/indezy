@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, OnChanges, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Input, OnChanges, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { OverlayModule, ConnectedPosition } from '@angular/cdk/overlay';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,7 +13,10 @@ import { AppLanguage, getAppLocale, getSavedLanguage, toIsoDate } from '../../lo
 /** A day of the heatmap: its date, how much happened and what. */
 export interface HeatmapCell {
   date: string;
+  parsedDate: Date;
   count: number;
+  intensity: number;
+  ariaLabel: string;
   opportunities: number;
   interviews: number;
   items: ActivityItem[];
@@ -37,13 +41,23 @@ export interface MonthLabel {
   selector: 'app-activity-heatmap',
   imports: [TranslateModule, DatePipe, RouterLink, OverlayModule, A11yModule, MatIconModule],
   templateUrl: './activity-heatmap.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./activity-heatmap.component.scss']
 })
 export class ActivityHeatmapComponent implements OnChanges {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.cells.length > 0) {
+        this.rebuild();
+        this.changes.markForCheck();
+      }
+    });
+  }
 
   @Input() activity: ActivityDay[] = [];
   /** The last day shown; today by default. */
@@ -73,11 +87,7 @@ export class ActivityHeatmapComponent implements OnChanges {
   ];
 
   ngOnChanges(): void {
-    this.weeks = this.buildWeeks(this.activity ?? [], this.today ?? new Date());
-    this.cells = this.weeks.flat();
-    this.months = this.monthLabels(this.weeks);
-    this.weekdays = this.weekdayNames();
-    this.summarize();
+    this.rebuild();
     this.focusDate = this.cells.at(-1)?.date ?? '';
     this.close();
     // The latest weeks show first on a narrow screen.
@@ -89,19 +99,40 @@ export class ActivityHeatmapComponent implements OnChanges {
     });
   }
 
+  private rebuild(): void {
+    this.weeks = this.buildWeeks(this.activity ?? [], this.today ?? new Date());
+    this.cells = this.weeks.flat();
+    this.months = this.monthLabels(this.weeks);
+    this.weekdays = this.weekdayNames();
+    this.summarize();
+  }
+
   /** Builds ~53 week-columns of daily cells ending at {@code today}. */
   buildWeeks(activity: ActivityDay[], today: Date): HeatmapCell[][] {
     const byDate = new Map(activity.map(day => [day.date, day]));
     const end = this.atMidnight(today);
     const start = this.startOfWeek(this.addDays(end, -370));
+    const dateFormat = new Intl.DateTimeFormat(this.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
     const weeks: HeatmapCell[][] = [];
     let week: HeatmapCell[] = [];
     for (let day = start; day <= end; day = this.addDays(day, 1)) {
       const iso = toIsoDate(day);
+      const parsedDate = new Date(day.getFullYear(), day.getMonth(), day.getDate());
       const found = byDate.get(iso);
-      week.push({ date: iso, count: found?.count ?? 0, opportunities: found?.opportunities ?? 0, interviews: found?.interviews ?? 0,
-        items: found?.items ?? [], week: weeks.length, weekday: (day.getDay() + 6) % 7 });
+      const count = found?.count ?? 0;
+      week.push({
+        date: iso,
+        parsedDate,
+        count,
+        intensity: this.intensity(count),
+        ariaLabel: `${dateFormat.format(parsedDate)}: ${this.activities(count)}`,
+        opportunities: found?.opportunities ?? 0,
+        interviews: found?.interviews ?? 0,
+        items: found?.items ?? [],
+        week: weeks.length,
+        weekday: (day.getDay() + 6) % 7
+      });
       if (day.getDay() === 0) {
         weeks.push(week);
         week = [];
@@ -144,9 +175,7 @@ export class ActivityHeatmapComponent implements OnChanges {
 
   /** What a screen reader reads for the day. */
   label(cell: HeatmapCell): string {
-    const day = new Intl.DateTimeFormat(this.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-      .format(this.parse(cell.date));
-    return `${day}: ${this.activities(cell.count)}`;
+    return cell.ariaLabel;
   }
 
   /** "No activity", "1 activity", "3 activities". */
@@ -197,6 +226,7 @@ export class ActivityHeatmapComponent implements OnChanges {
     this.shown = null;
     this.shownOrigin = null;
     this.pinned = false;
+    this.changes.markForCheck();
   }
 
   /** Escape closes the card and gives the focus back to its day. */
