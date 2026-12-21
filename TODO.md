@@ -1,5 +1,95 @@
 # TODO
 
+## High priority — Full-app audit pass 2 (2026-12-21)
+
+Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and implemented batch by batch.
+
+### Pass 2 Bug fixes — Critical
+
+- [ ] **Production `02-deploy` smoke check & port `8081` wiring** (`infra/scripts/ci-release.sh`, `infra/k8s/server.yaml`, `infra/k8s/network-policy.yaml`, `indezy-server/Dockerfile.runtime`): expose port `8081` (`management`) on `Service/indezy-server`, allow `gitlab-runners` to reach `8081`, update `ci-release.sh` smoke check to `:8081/actuator/health`, and update `Dockerfile.runtime` `HEALTHCHECK`.
+- [ ] **Traefik `buffering` middleware breaks production SSE stream (`/api/network/stream`)** (`infra/k8s/ingress.yaml`): add a dedicated Ingress for `/api/network/stream` without `apps-indezy-upload-limit@kubernetescrd`.
+- [ ] **Gate CI `01-release` on `03-security`** (`.gitlab-ci.yml`): add `03-security` (`artifacts: false`) to `01-release.needs` so critical CVE/secret failures block release.
+- [ ] **Private community & private account privacy leaks** (`NetworkCommunityService`, `NetworkPostService`, `NetworkSearchService`, `NetworkDigestService`, `NetworkMissionAlerts`, `NetworkNotificationService`, `NetworkFeedService`, `NetworkForYouService`): enforce `requireReadable` on community `members()`/`posts()`, pass `communityId` before spam-hold & mentions (store `communityId` on `NetworkHeld`), and apply `closedCommunities` + `follows.locked` consistently across search, digest, mission alerts, notifications, feed, and For You.
+- [ ] **2FA / TOTP security hardening** (`AuthService`, `AuthController`, `UserService`, `UserController`): enforce custom CSRF header & 2FA/MFA check on Keycloak SSO / `/auth/sso/restore`, use atomic conditional `lastTotpStep` claim in `AuthService.login()`, and use `matchingStep()` + per-user rate limiting on `verifyTwoFactor`/`disableTwoFactor`.
+- [ ] **Fix broken i18n keys rendered verbatim in UI & client emails** (`invoices.component.ts`, `kanban-board.component.html`, `project-detail.component.html`, `project-list.component.html`, `archive.component.html`, `contact-list.component.ts`, `en.json`, `fr.json`).
+- [ ] **Fix dead RxJS `switchMap` streams after a single HTTP error** (`admin-accounts`, `member-page`, `network-community`, `post-page`, `tag-page`): wrap inner HTTP calls in `catchError` returning `EMPTY`.
+- [ ] **Fix division by zero (`ArithmeticException`) in `PurchaseOrderService` on Forfait / `dailyRate == 0` missions** (`PurchaseOrderService`).
+
+### Pass 2 Bug fixes — High
+
+- [ ] **AI Autopilot "Edit & send" never removes sent draft from UI** (`autopilot-queue.component.ts`, `client-email-dialog.component.ts`): map `dismissDraft` to `true`, close with `answer ?? true`, and avoid overwriting dirty subject/body after async load.
+- [ ] **Compliance Vault inline image preview broken by `DomSanitizer`** (`compliance-preview-dialog.component.ts`): sanitize image `blob:` URL with `bypassSecurityTrustUrl`.
+- [ ] **Invoice "Send by email" claims PDF is attached without attaching it (+ wrong language & empty due date)** (`invoices.component.ts`, `InvoiceController`, `InvoiceService`, `QuoteController`, `QuoteService`).
+- [ ] **Crediting a quote's final invoice still hides the "Invoice" button** (`QuoteService.toDto()`): exclude `InvoiceStatus.CREDITED` on `invoiceId`.
+- [ ] **French VAT, FEC, Factur-X & invoice-numbering concurrency bugs** (`AccountingExportService`, `InvoiceService`, `FacturXml`): skip `445660` for VAT-exempt expenses & flip negative amounts to positive on opposite side; forbid VAT > 0 on VAT-exempt invoice issue; lock `InvoiceCounter` before `findLatestIssueDate` and lock credited invoice in `creditable()`; use `line.getQuantity().negate()` in `fromQuote()`.
+- [ ] **Block editing invoiced `DRAFT` Activity Reports (CRAs)** (`ActivityReportService.saveReport()`).
+- [ ] **Enforce `User::isActive` across remaining public & background paths** (`CompliancePackService`, `CvShareService`, `ActivityReportService.findByToken`, `BookingService`, `CalendarIcsService`, `NetworkFileService.serve`, `WebhookDeliveryJob`, `AccountEmailService.reset`) and fail closed in `ownerActive()`.
+- [ ] **Complete Client/Contact/Project deletion & Booking cleanup** (`ClientService.remove()`, `ContactService`, `ProjectService`, `BookingService.convertToCrm()`, `ContactPrivacyService`): run contact-reference cleanup on client delete, clear `Booking.contactId`/`projectId`, include bookings in GDPR privacy/retention, and avoid creating an orphan Client before checking existing contact.
+- [ ] **Fix integer overflow in `OptionalPagination.slice()` & expose pagination headers in `CorsConfig`** (`OptionalPagination`, `CorsConfig`).
+- [ ] **Fix Prometheus alert expressions (`IndezyServerDown` & `IndezyJvmHeapHigh`)** (`infra/alerts.yaml`).
+- [ ] **Browser Extension Unicode `\b` fix on French accented fields & move captured text to `#posting=` fragment** (`extension/fill.js`, `extension/links.js`, `project-form.component.ts`).
+- [ ] **Fix CGNAT IP rate-limit bypass under native forwarded headers** (`ClientAddress`).
+- [ ] **Fix HTTP 500 on French accented filenames in `PdfResponses.attachment()`** (`PdfResponses`).
+- [ ] **Wire optimistic locking (`@Version` + 409 handling) on frontend for 9 newly versioned entities + add backend locking to `PipelineTemplateService`, `SavedOfferSearchService`, `TestimonialService`, and `ComplianceDocumentService.replaceFile()`**.
+- [ ] **Clear cross-account state & cancel post-logout in-flight requests in root singletons & `localStorage`** (`MessageDraftsService`, `PostImpressionsService`, `OfferAlertsService`, `NetworkNoticesService`, `CapabilitiesService`, `BackNavigationService`, `SharedReads`, `AppComponent`, `AuthService`).
+- [ ] **Fix remaining Forfait rendering gaps, `reset-password` `passwordMaxBytes`, unsubscribed `OpportunityMapComponent` HTTP call, & missing CRA `canDeactivate` guards** (`client-detail`, `dashboard`, `archive`, `project-email-dialog`, `reset-password`, `opportunity-map`, `/activity-reports`, `/projects/:id`).
+- [ ] **Fail closed in `EncryptedStringConverter.convertToDatabaseColumn()` when delegate is uninitialized** (`EncryptedStringConverter`).
+
+### Pass 2 Bug fixes — Medium
+
+- [ ] **Prevent HA multi-replica duplicate runs in `AutopilotService.runNightly()`** (PostgreSQL advisory lock / claim guard).
+- [ ] **Cache `OfferSearchService.sites(freelanceId, pricingKind)` per `OfferPricingKind`** (`OfferSearchService`).
+- [ ] **Use FR/EN category labels in Global Search for Expenses** (`GlobalSearchService`).
+- [ ] **Fix pagination & filter traps across list pages** (`ContactList` `clearFilters()` `distinctUntilChanged` & `pageIndex`, disappearing `<mat-paginator>` on `ContactList`/`SourceList`/`Invoices`/`Quotes`, `Invoices` draft-only years).
+- [ ] **Invalidate `DashboardComponent` `loadedProjectsForUserId` after Kanban switch or retry** (`dashboard.component.ts`).
+- [ ] **Fix frontend reactivity races & edge bugs** (`OfferFeedComponent` `sites(kind)` `switchMap` + retry, `ArchiveComponent` hidden-selection & partial-restore reload, `BookComponent` confirmation `cancelError`).
+- [ ] **Fix uncancelled async races, stacked dialogs & `OnPush` `markForCheck()` gaps** (`NetworkEvent`, `MemberPage`, `Expenses`, `Invoices`, `Quotes`, `TagPage`, `OfferPage`, `OfferPublisher`, `NetworkSide`).
+- [ ] **Fix remaining form validation mismatches (`trimmed()`, `trimmedEmail`, integer pattern on `dailyRate`/`fixedBudget`) + `externalUrl(meetup.link)` + `CSS.escape` in `HelpPanelComponent`**.
+- [ ] **Fix back-navigation & query-param preservation** (Offer sub-pages `BackNavigationService`, `CalendarComponent.go()` `queryParamsHandling: 'merge'`, reactive `queryParamMap` on `Profile`/`ClientDetail`/`MemberDirectory`).
+- [ ] **Add `<app-load-failed (retry)>` error recovery on 8 remaining pages & `ProfilePrivacyComponent`** (`Invoices`, `Quotes`, `Expenses`, `ActivityReports`, `Compliance`, `Calendar`, `YearlyReview`, `OpportunityMap`, `ProfilePrivacy`).
+- [ ] **Fix dark-mode contrast & undefined CSS variables** (`network-feed`, `member-page`, `archive`, `help-article`, `profile-api-tokens`).
+- [ ] **Fix CSV formula injection edge cases** (`CsvText`, `AccountingExportService.register()`, `BillingIdentityDto.invoicePrefix`).
+- [ ] **Move CPU-heavy image transcoding outside `@Transactional`** (`DocumentLogoService`, `UserService.uploadAvatar`).
+- [ ] **Fix remaining N+1 queries, unbounded scans & Forfait referral math** (`ProjectReferralService`, `NetworkModerationService`, `NetworkMessageService`, `ContactEmailController`, `NetworkMissionAlerts`).
+- [ ] **Standardize `Clock` & Paris timezone across remaining services** (`ProjectService`, `UserService`, `ActivityReportService`, `TotpService`, `ProjectController`, `BookingService`, `NetworkPostService`, `NetworkConversations`, `DashboardReminders`, `BookingNoticeService`, `CvResultsService`).
+- [ ] **Browser extension minor fixes** (remove dead `action.onClicked`, `.catch()` on `allFrames` `executeScript`, move `permissions.request` before `storage` awaits, disable popup buttons while pending, skip `TEXTAREA` in `fill.js`).
+- [ ] **Backend & infra edge cases**: HA `schema-migration` disable management port `8081`; release rebilled expenses when draft `projectId` changes; forbid cancelling past bookings; deduplicate `ClientService.deleteAll` IDs; handle empty `documentIds` in `CompliancePackService.open()`.
+- [ ] **Sync documentation drift** (`docs/operations.md`, `docs/deployment.md`, `README.md`, `docs/owner-actions.md`).
+
+### Pass 2 Bug fixes — Low
+
+- [ ] **Forfait sort, extension fallback & booking conversion polish**: treat `FORFAIT` / `dailyRate: 0` as null on ascending rate sort; preserve extension-captured description in `fillFromOffer()` when scrape description is empty; localize `BookingService.convertToCrm()` role prefix, auto-assign active season, and avoid `dailyRate = 0`.
+- [ ] **Add `@Valid` / null-body guards on remaining 9 `@RequestBody` endpoints** (`ActivityReportController`, `InvoiceController`, `QuoteController`, `AccountDeletionController`, `CvProfileController`, `NetworkMessageController`, `NetworkLiveController`, `PushController`).
+- [ ] **Complete GDPR export & deletion-hold API token revocation** (`UserDataExportService` branding metadata/notifications/preferences, lightweight template summary, null-safe maps; `AccountDeletionService.request()` revoke API tokens).
+- [ ] **Minor K8s, observability & SSRF polish**: add RFC special CIDRs to `allow-indezy-server-egress`, add `preStop` sleep to `web.yaml`, exclude actuator from Grafana Panel 3 denominator, block IPv6 `2002::/16` & `2001:0000::/32` in `PublicHosts`.
+- [ ] **Minor frontend i18n, a11y & dialog-guard polish**: `quotes.component.html` `aria-label`, `/profile?tab=billing` links, `compliance.openedOne` param parity, `ProfileCvCardComponent.translateInto()` busy guard, and `askBeforeClosing()` on 3 dialogs.
+- [ ] **Safe `AiClient` LRU eviction lifecycle** (avoid closing an `AnthropicClient` while an in-flight request uses it).
+
+### Pass 2 Enhancements — High
+
+- [ ] **Attach Factur-X PDF / Quote PDF automatically in "Send invoice/quote by email"** (`POST /api/invoices/{id}/email`, `/quotes/{id}/email` via `ResendMailer`, localized to document language).
+- [ ] **Global Search deep-linking for new categories (`invoices`, `quotes`, `expenses`, `sources`)** so clicking a hit opens or filters the exact record (including month for expenses).
+- [ ] **Connect Browser Extension captured text (`#posting=...`) into `AiPostingDialogComponent`** with 1-click "Extract with AI" on login-walled postings.
+- [ ] **Add missing DB indexes on 10 `@CollectionTable` join columns** (`invoice_lines`, `quote_lines`, `network_post_tags`, `compliance_pack_documents`, `user_skill_details`, `pipeline_template_steps`, `interview_step_checklist`, `project_contract_checks`, `webhook_events`, `api_token_scopes`).
+- [ ] **Hash remaining plaintext public tokens at rest (`Booking.cancelToken`, `Freelance.calendarFeedToken`) & rate-limit public `.ics` feeds**.
+- [ ] **Migrate `Invoices`, `Quotes`, and `Expenses` to precomputed state + `ChangeDetectionStrategy.OnPush`** and add "Clear filters" CTA to Invoices & Quotes.
+
+### Pass 2 Enhancements — Medium
+
+- [ ] **Push `OptionalPagination`, `NetworkPostService.saved()`, and `memberPosts` private-community filtering down to DB-level pagination**.
+- [ ] **Wire dedicated `INDEZY_ENCRYPTION_KEY` in Vault/ExternalSecrets/K8s manifests + add Grafana panels for HikariCP pending, JVM heap %, and ClamAV unavailable**.
+- [ ] **Scan built runtime container images with Trivy in CI** (`.gitlab-ci.yml`).
+- [ ] **Autopilot "Edit & send" recording drafts as `SENT` with overridden subject/body + Compliance replacement busy guard & 413/503 error mapping**.
+- [ ] **Public Profile (`/p/:slug`) optional CV/dossier download CTA + Buyer `CountryID` inference/field in `FacturXml`**.
+- [ ] **Extend optimistic locking to remaining mutable entities** (`ProjectReferral`, `Training`, `Career`, `Webhook`, `ContactInteraction`, `BillingIdentity`, `NetworkMeetup`), cap Resend webhook payload size, and revoke API tokens on password change.
+- [ ] **Frontend UX/perf polish**: hoist remaining `Intl.*` formatters (`offer-format`, `relative-time`, `time-ago`, `offer-card`, `offer-publisher`), support Forfait in Kanban Quick Add, and debounce search inputs across remaining CRM/billing list pages.
+
+### Pass 2 Enhancements — Low
+
+- [ ] **Add `Ctrl/Cmd+K` alias for Global Search & consistent keyboard row link on `ContactList`**.
+- [ ] **Mobile-friendly "Open in new tab" fallback in `CompliancePreviewDialogComponent`**.
+- [ ] **Deferred/reference-counted close on `AiClient` LRU eviction** (paired with safe LRU lifecycle).
+
 ## High priority — Full-app audit (2026-12-21)
 
 Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and implemented one by one.
