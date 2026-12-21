@@ -1,5 +1,96 @@
 # TODO
 
+## High priority — Full-app audit (2026-12-21)
+
+Full-app audit findings (47 bug fixes + 19 enhancements) prioritized and implemented one by one.
+
+### Bug fixes — Critical
+
+- [ ] **Multi-threaded `@Scheduled` pool** (`SchedulingConfig`, `application.yml`): configure a dedicated multi-thread `ThreadPoolTaskScheduler` (e.g. pool size 8) so heavy scraping/AI/network jobs never starve 25 s SSE heartbeats or 1-minute schedulers.
+- [ ] **`NetworkDraftService.publishDue()` head-of-line blocking** (`NetworkDraftService`): track failure attempts / retry backoff and clear `scheduledAt` on terminal failures (left network, banned, disabled/deleted user, max retries).
+- [ ] **Disabled & deletion-held account enforcement** (`AdminService`, `NetworkService`, `NetworkDraftService`, `AutopilotService`, `ContactEmailScheduleService`, `ContactEmailService`, `SavedSearchEmailService`, `PushReminders`, `BookingService`, `PublicProfileService`): enforce `User::isActive` (`deletedAt == null && disabledAt == null`) across background senders, public endpoints, and network/booking flows.
+- [ ] **CI/CD release gate hardening** (`.gitlab-ci.yml`): remove `allow_failure: true` on `02-test` (and fail security scans on criticals/secrets where appropriate), add `02-test` to `01-release.needs`, and align security scan / Trivy image scan rules with `docs/deployment.md`.
+- [ ] **Auth logout race in `AppComponent`** (`app.component.ts`): replace nested uncancelled `.subscribe()` calls inside `currentUser$` with `switchMap` returning `EMPTY` on sign-out so background polling & SSE never restart after logout.
+- [ ] **`ActivityHeatmapComponent` change-detection performance bug** (`activity-heatmap.component.ts`/`.html`): precompute `cell.ariaLabel` and `busiestDate` once in `ngOnChanges()` with a shared `Intl.DateTimeFormat` and switch to `ChangeDetectionStrategy.OnPush`.
+
+### Bug fixes — High
+
+- [ ] **Forfait (fixed-price) project support across form, detail, list, Kanban, and AI** (`project-form`, `project-detail`, `project-list`, `kanban-board`, `KanbanBoardDto`, `ChatAiService`): add `pricingKind`/`fixedBudget` controls & conditional validators, fix revenue calculation, display Forfait budget on list/Kanban cards, and include it in AI chat context.
+- [ ] **Widen `Project.link` to 1000 chars** (`Project`, `ProjectDto`, `project-form`): match `JobOffer.url` (`length = 1000`) so importing long offer URLs never overflows the column.
+- [ ] **Fix French CSV & LinkedIn `Connections.csv` contact import** (`ContactImportService`): stop `lastNameCol` from matching `"prenom"` via `h.contains("nom")` and skip preamble lines (such as LinkedIn's 3-line `"Notes:"` header) to locate the real header row.
+- [ ] **Credited invoices unlock CRA, Quote, and rebillable Expenses** (`InvoiceService`, `QuoteService`): exclude `InvoiceStatus.CREDITED` in `QuoteService.billable()`, `InvoiceService.fromReport()`, and `InvoiceService.invoiceableReports()`, and call `expenses.release(credited.getId())` when marking an invoice `CREDITED`.
+- [ ] **Privacy leak of private members' / private communities' posts via reposts** (`NetworkPostService`): pass `blocked + follows.locked(readerId)` and `closedCommunities(readerId)` to `originals()` in `reread()`.
+- [ ] **GDPR Contact erasure, export, and dormant anonymization completeness** (`ContactPrivacyService`, `ContactService`, `ContactRetentionService`, `ContactRepository`): clean/anonymize/export `autopilot_drafts`, `inbox_emails`, `testimonials`, `network_invitations`, and `scheduled_contact_emails`.
+- [ ] **Client/Project deletion integrity & invoiced CRA reopen guard** (`ClientService`, `ProjectService`, `ActivityReportService`): block client deletion when invoices/quotes exist; block/detach project deletion safely when invoices/quotes/expenses/drafts/inbox/takes reference it; forbid `ActivityReportService.reopen()` when a non-credited invoice references the CRA.
+- [ ] **`AccountPurge` dangling `answer_comment_id` / `pinned_comment_id`** (`AccountPurge`): include reply comment IDs (`parent_id IN COMMENTS`) when nulling `network_posts` pointers before deleting replies.
+- [ ] **`PushReminders` HTTP calls inside `REQUIRES_NEW` DB transactions** (`PushReminders`): remove outer self-invoked `@Transactional`, claim reminder in short `TransactionTemplate`, commit, then send Web Push outside the transaction.
+- [ ] **ClamAV + PDF active-content validation + image pixel-cap across all upload paths** (`ProjectAttachmentService`, `ExpenseService`, `ExpenseReportPdfRenderer`, `DocumentTermsService`, `Letterhead`): scan project attachments & receipts outside transactions, share `PdfFormTemplate.scripted()` checks across receipts/terms/letterheads, and cap image pixel dimensions before `ImageIO.read()`.
+- [ ] **Fail-fast production `jwt.secret` check & separate at-rest encryption key** (`application-kubernetes.yml`, `JwtUtil`, `AiKeyCipher`, `NetworkFileLinks`): reject default/weak `JWT_SECRET` in production and support a dedicated `INDEZY_ENCRYPTION_KEY` (with safe read fallback to `jwt.secret` for existing rows).
+- [ ] **Encrypt `User.twoFactorSecret` and `Webhook.secret` at rest** (`User`, `Webhook`): encrypt via AES-256-GCM JPA converter with backwards-compatible plaintext read fallback for existing rows.
+- [ ] **Tighten K8s intra-namespace ingress & Prometheus/Swagger exposure** (`infra/k8s/network-policy.yaml`, `SecurityConfig`, `application-kubernetes.yml`, `infra/k8s/ingress.yaml`, `infra/k8s/server.yaml`, `infra/k8s/observability.yaml`): narrow `allow-indezy-ingress`, disable public Swagger/OpenAPI in prod, and expose Actuator/Prometheus only on internal management port `8081`.
+- [ ] **SSRF hardening** (`WebhookAddresses`, `PublicHosts`, `WebhookDeliveryJob`, `SiteHttpClient`, `PostingReader`): restrict webhook ports to 443 (or `-1`), block `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4`, `64:ff9b::/96`, fix `PostingReader` `www.` stripping, and harden redirect/DNS IP validation.
+- [ ] **Fix inverted null semantics & skill alias matching in `project-filter.util.ts`** (`project-filter.util.ts`): reject missing `dailyRate`/`techStack`/`startDate`/`durationInMonths` when those filters are active, and match skills by normalized aliases instead of raw `.includes()`.
+- [ ] **Normalize external `[href]` URLs app-wide** (`public-profile`, `source-list`, `project-resources`, shared helper): extract a shared `externalUrl()` helper rejecting unsafe schemes and prepending `https://` for bare domains.
+- [ ] **Fix frontend vs backend form validation mismatches** (`client-form`, `contact-form`, `project-form`, `source-form`, `interview-step-dialog`, `register`, `contact-page`, `support`): use `trimmed(Validators.required)` / `trimmed(Validators.minLength(2))`, add missing `Validators.maxLength(...)` and integer validators, and apply `blankToNull()` in `SourceForm`.
+- [ ] **Guard double-submits & add missing unsaved-changes guards** (`profile`, `activity-report-validation`, `testimonial-writing`, `activity-report-card`, `login`, `register`, `forgot-password`, `reset-password`, `invoice-bank-dialog`, `archive`, dialogs `CvProfileDialog`, `ActivityValidatorDialog`, `GroupDialog`, `SaveSearchDialog`, `SavedSearchEmailsDialog`, `AiPostingDialog`, routes `/support`, `/contact`, `/testimonial`, `/welcome`).
+- [ ] **Add `<app-load-failed (retry)>` error UI on Dashboard, Archive, and CRM list pages & fix `DashboardComponent.customize()` silent save drop** (`dashboard`, `archive`, `client-list`, `contact-list`, `source-list`, `project-list`).
+
+### Bug fixes — Medium
+
+- [ ] **Full-name search in `ContactListComponent` & cross-field + middleman search in `GlobalSearchService`** (`contact-list`, `GlobalSearchService`).
+- [ ] **Offer Feed `FORFAIT` filter fixes** (`offer-filters`, `offer-feed`, `JobOfferSpecifications`): keep `pricingKind` on Clear Filters, sanitize `budgetMin`/`budgetMax`, and send explicit `REGIE` on Saved/Applied/Hidden views.
+- [ ] **Auto-save dirty Activity Report before `Invoice` and `Download PDF`** (`activity-report-card`).
+- [ ] **Quote from mission bills `middlemanId ?? clientId` & quote-generated invoices include default `invoiceNotes`** (`quotes`, `InvoiceService`).
+- [ ] **Network-to-Pipeline `workMode` derivation & trimmed `techStack`** (`NetworkPipelineService`).
+- [ ] **Browser extension `fill.js` company-field false-positive fix, `allFrames: true` iframe support, and `options.js` token verification feedback** (`fill.js`, `background.js`, `options.js`).
+- [ ] **Optimistic locking (`@Version`) on remaining editable entities** (`ExpenseService`, `ActivityReportService`, `CvProfileService`, `CvVersionService`, `EmailTemplateService`, `PipelineTemplateService`, `PurchaseOrderService`, `BookingService`, `ComplianceDocumentService`, `SavedOfferSearchService`, `TestimonialService`, `UserService`, `FreelanceService`).
+- [ ] **Fix N+1 queries & `ClientMapper.averageDailyRate`** (`InvoiceService`, `RateBenchmarkService` + `@BatchSize` on `User.skillDetails`, `NetworkMeetupService`, `NetworkGroupService`, `ProspectionAiService`, `ClientMapper`/`SourceMapper`).
+- [ ] **Fix Workspace GDPR export/import** (`WorkspaceImportRun`, `ProjectMapper`, `UserDataExportService`): validate `ProjectNoteDto` in preview, restore `archivedAt`/`endedOn`/`endReason` on import, warn on missing optional refs, and export missing user-owned tables.
+- [ ] **Narrow `AuthController` `catch` blocks** (`AuthController`): stop catching infrastructure `RuntimeException`s as 401/400 and stop penalizing login lockout on DB outages; map concurrent duplicate email to 409.
+- [ ] **Clear `InterviewStep.reminderPushedAt` when date changes** (`InterviewStepService`).
+- [ ] **Bound in-memory caches & fix frontend blob URL / subscription leaks** (`OfferSearchSuggestionService`, `OfferLinkService`, `AiClient`, `profile-billing`, `file-picker`, `login`, `offer-apply-dialog`, `interview-step-dialog`).
+- [ ] **Security hardening batch**: `server.forward-headers-strategy: native` + security headers (`SecurityConfig`/`ingress.yaml`); revoke `ApiToken`s on password reset & cap max expiration (`AccountEmailService`, `ApiTokenService`); guard `/api/auth/sso` restore (POST/header-guarded + 2FA/MFA check); TOTP replay protection (`lastTotpStep`) + constant-time `MessageDigest.isEqual` (`TotpService`); bounded LRU eviction instead of `windows.clear()` + IP limits on `/verify-email` & `/password/reset` (`AccountRequestLimiter`, `AuthController`); check `file.getSize()` before `file.getBytes()` (`AiController`, `WorkspaceImportService`), cap `LinkedInProfileImport` unpacked bytes & year bounds, cap `SiteHttpClient` user-facing deadline.
+- [ ] **K8s hardening**: label & add `NetworkPolicy` for `indezy-db-setup` and `indezy-schema-migration` jobs, and add `sizeLimit` to `emptyDir` volumes.
+- [ ] **Frontend state, routing, & chart reactivity bugs**: charts react to `ThemeService.isDark$` (`dashboard`, `daily-rate-chart`, `offer-bar-chart`); `BackNavigationService` resets pending flags on `NavigationCancel`/`NavigationError` and compares pathnames in `leaveForm()`; preserve `/aide` & `/en/help` in `HelpArticleComponent`; subscribe to `route.paramMap` in `PublicProfileComponent` and `BookComponent`; fix `ProjectListComponent` reversion-rate `forkJoin` race, clear `?email=` after opening dialog in `ProjectDetailComponent`, cancel prior requests in `AiChatComponent`, exclude `CREDIT_NOTE` from `ISSUED` awaiting-payment filter in `InvoicesComponent`, gate `packs` by `queue.on` in `AutopilotQueueComponent`, remove archived conversation in `MessengerDockComponent`, preserve historical vehicle & clear `vehicleType` on category change in `ExpenseService`.
+
+### Bug fixes — Low
+
+- [ ] **Deduplicate IDs in `ProjectBulkService.apply(DELETE)`** (`ProjectBulkService`).
+- [ ] **Standardize `Clock` & `Europe/Paris` across retention, archiving, bulk, dashboard stats, offer import, JWT**.
+- [ ] **Validate `paidOn` date bounds in `InvoiceService.pay()` and add typed `@Valid` DTOs for `ProjectController.renameTag` & `reorderKanbanColumn`**.
+- [ ] **Clean up `ContactMapper` partial-update semantics & sync `User`/`Freelance` shared identity fields**.
+- [ ] **A11y & i18n polish**: label empty `<th>` cells (`client-detail`, `contributions`), localize hardcoded French placeholders in `register.component.html`, and set `MAT_DIALOG_DEFAULT_OPTIONS` `maxWidth: '95vw'`.
+- [ ] **Check `user.isActive()` in `AccountEmailService.verify()`**.
+- [ ] **Pin `Dockerfile.runtime` base image digest and align UID (`10001`)**.
+
+### Enhancements — High
+
+- [ ] **Multi-company Contact Import button on `/contacts` + CSV `Company` / vCard `ORG` client auto-matching/creation**.
+- [ ] **`.ics` calendar export & private subscribable feed for CRM `/calendar`, Interview Steps, and recruiter `/book/:slug` confirmations**.
+- [ ] **Booking → CRM conversion ("Create contact / opportunity" from booked call) + recruiter confirmation (with `.ics` + cancel link) & cancellation emails**.
+- [ ] **Connect Public Profile (`/p/:slug`) to Public Booking (`/book/:slug`) with "Book a call" CTA (and optional CV/dossier download)**.
+- [ ] **"Edit & send" action for AI Autopilot drafts opening prefilled email dialog before sending**.
+- [ ] **In-place Compliance Document file replacement (`PUT /compliance-documents/{id}/file`, preserving active share packs) + inline PDF/image preview**.
+- [ ] **Optional server-side pagination (`page`/`size`) on high-growth `GET` endpoints** (`SupportController.received()`, network `comments`/`likers`/`followers`/`following`/`members`/`notifications`, workspace lists).
+
+### Enhancements — Medium
+
+- [ ] **Keep recently ended missions visible on `/activity-reports` during the following month's billing window**.
+- [ ] **Auto-assign active job-hunting `seasonId` on 1-click Offer Feed & Social Network imports**.
+- [ ] **Invoices & Quotes UX**: search, year/client filters, `CREDITED`/`EXPIRED` tabs, pagination, "Send invoice by email", and "Duplicate as draft".
+- [ ] **Expenses purchase journal (`AC`) in FEC / accountant export + selectable export year on Projects CSV**.
+- [ ] **Offer Feed consistency**: skill alias normalization in `JobOfferSpecifications`, site facets/counts scoped to active Régie/Forfait mode, "Budget" sort label in Forfait mode.
+- [ ] **Browser Extension upgrade**: action popup (Add to pipeline, Fill form, CV profile switcher), "Test connection" in options, pass captured page text for login-walled postings.
+- [ ] **CRM list & Global Search consistency**: add Invoices, Quotes, Expenses, Sources to Global Search; add pagination, sorting, Clear Filters CTA to `ContactList` & `SourceList` (plus bulk select/delete & opportunity counts on `SourceList`); add status/reason filters & bulk restore/delete to `Archive`; search `middlemanName`/`sourceName`/`workAddress`/`notes` in `ProjectList`.
+- [ ] **Frontend performance & bundle optimization**: debounce `ProjectListComponent` search, tree-shake Chart.js (`registerAppCharts()`), hoist `Intl.NumberFormat` & precompute Kanban card data, avoid redundant Dashboard `allProjects` reloads, run global polling outside `NgZone`, migrate hot-path & `markForCheck()`-ready components to `OnPush`.
+- [ ] **One-click "Reload" action on HTTP 409 optimistic-lock conflicts in Client, Contact, Source, and Project forms**.
+- [ ] **Observability & alerting (`infra/alerts.yaml`)**: add `critical` `IndezyServerDown` + severe 5xx alerts, plus `warning` alerts for HikariCP pending connections, JVM heap >85%, and ClamAV scan unavailability.
+
+### Enhancements — Low
+
+- [ ] **Project AI Chat polish**: Markdown rendering (`shared/components/markdown`), Copy button, `Ctrl/Cmd+Enter` submit, include freelancer profile in `ChatAiService.context()`.
+- [ ] **Sort nulls last on `ProjectList` ascending sorts (`dailyRate`, `startDate`)**.
+
 ## Top priority (owner, 2026-12-03)
 
 Completed (all 19 items shipped 2026-12-05/06, modeled on BoondManager's CRA and notes de frais; only the optional in-app administrator validator question remains in **Needs Input**).
