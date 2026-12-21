@@ -111,15 +111,24 @@ public class NetworkGroupService {
      */
     private Set<Long> joining(NetworkMember creator, List<String> handles, Set<Long> present) {
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(creator.getUserId()));
-        Set<Long> joining = new LinkedHashSet<>();
+        List<NetworkMember> candidates = new java.util.ArrayList<>();
         for (String handle : handles) {
             NetworkMember member = follows.visible(creator, handle.strip().toLowerCase(Locale.ROOT));
-            if (present.contains(member.getUserId())) {
-                continue;
+            if (!present.contains(member.getUserId())) {
+                candidates.add(member);
             }
-            if (blocked.contains(member.getUserId()) ||
-                followRepository.findByFollowerIdAndFollowedId(member.getUserId(), creator.getUserId()).isEmpty() &&
-                    followRepository.findByFollowerIdAndFollowedId(creator.getUserId(), member.getUserId()).isEmpty()) {
+        }
+        List<Long> candidateIds = candidates.stream().map(NetworkMember::getUserId).distinct().toList();
+        Set<Long> connected = new java.util.HashSet<>();
+        if (!candidateIds.isEmpty()) {
+            followRepository.findByFollowerIdAndFollowedIdIn(creator.getUserId(), candidateIds)
+                .forEach(follow -> connected.add(follow.getFollowedId()));
+            followRepository.findByFollowerIdInAndFollowedId(candidateIds, creator.getUserId())
+                .forEach(follow -> connected.add(follow.getFollowerId()));
+        }
+        Set<Long> joining = new LinkedHashSet<>();
+        for (NetworkMember member : candidates) {
+            if (blocked.contains(member.getUserId()) || !connected.contains(member.getUserId())) {
                 throw new InvalidStateException("Every member of a group follows its creator or is followed by them: @" +
                     member.getHandle() + " is neither");
             }

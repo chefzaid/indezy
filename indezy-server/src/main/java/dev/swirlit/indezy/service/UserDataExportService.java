@@ -74,6 +74,18 @@ public class UserDataExportService {
     private final BookingService bookingService;
     private final SupportService supportService;
     private final JsonMapper jsonMapper;
+    private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
+    private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
+    private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setExtraExportRepositories(dev.swirlit.indezy.repository.PushSubscriptionRepository pushRepo,
+                                    dev.swirlit.indezy.repository.AiUsageRepository aiUsageRepo,
+                                    dev.swirlit.indezy.repository.DocumentTemplateRepository templateRepo) {
+        this.pushSubscriptions = pushRepo;
+        this.aiUsage = aiUsageRepo;
+        this.documentTemplates = templateRepo;
+    }
 
     /** The profile of account {@code userId} and the records of its workspace {@code freelanceId}. */
     @Transactional(readOnly = true)
@@ -136,12 +148,32 @@ public class UserDataExportService {
             export.put("webhooks", webhookService.list(freelanceId));
             export.put("cvShares", cvShareService.list(freelanceId));
             export.put("ai", aiDataExport.export(freelanceId));
+            var templatesRepo = this.documentTemplates;
+            if (templatesRepo != null) {
+                export.put("documentTemplates", templatesRepo.findByFreelanceId(freelanceId).stream()
+                    .map(t -> Map.of("id", t.getId(), "kind", t.getKind(), "fileName", t.getFileName(),
+                        "sizeBytes", t.getContent() == null ? 0 : t.getContent().length))
+                    .toList());
+            }
         }
         export.put("sessions", accountSessionService.list(userId, null));
         // Their secrets are not: shown once, when each was made.
         export.put("apiTokens", apiTokenService.list(userId));
         export.put("accountActivity", accountEventService.export(userId));
         export.put("supportRequests", supportService.mine(userId));
+        var pushRepo = this.pushSubscriptions;
+        if (pushRepo != null) {
+            export.put("pushSubscriptions", pushRepo.findByUserId(userId).stream()
+                .map(s -> Map.of("id", s.getId(), "endpoint", s.getEndpoint(), "createdAt", String.valueOf(s.getCreatedAt())))
+                .toList());
+        }
+        var usageRepo = this.aiUsage;
+        if (usageRepo != null) {
+            export.put("aiUsage", usageRepo.findByUserIdOrderByMonthDescFeatureAsc(userId).stream()
+                .map(u -> Map.of("month", u.getMonth(), "feature", u.getFeature(), "ownKey", u.isOwnKey(),
+                    "requests", u.getRequests(), "inputTokens", u.getInputTokens(), "outputTokens", u.getOutputTokens()))
+                .toList());
+        }
 
         try {
             // Dates are ISO-8601 text, Jackson 3's default; each record's properties keep their declaration order, as

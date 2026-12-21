@@ -34,9 +34,10 @@ public class FreelanceService {
         
         Freelance existingFreelance = freelanceRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.FREELANCE_NOT_FOUND, id)));
+        OptimisticLocks.check(Freelance.class, id, freelanceDto.getVersion(), existingFreelance.getVersion());
 
         freelanceMapper.updateEntity(freelanceDto, existingFreelance);
-        Freelance updatedFreelance = freelanceRepository.save(existingFreelance);
+        Freelance updatedFreelance = freelanceRepository.saveAndFlush(existingFreelance);
         
         log.info("Updated freelance with id: {}", updatedFreelance.getId());
         return freelanceMapper.toDto(updatedFreelance);

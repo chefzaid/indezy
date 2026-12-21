@@ -101,6 +101,9 @@ public class BookingService {
             created.setSlug(newSlug());
             return created;
         });
+        if (page.getId() != null) {
+            OptimisticLocks.check(BookingPage.class, page.getId(), settings.version(), page.getVersion());
+        }
         page.setEnabled(settings.enabled());
         page.setTitle(settings.title().strip());
         page.setDurationMinutes(settings.durationMinutes());
@@ -109,7 +112,7 @@ public class BookingService {
         page.setMaxDaysAhead(settings.maxDaysAhead());
         page.setWindows(settings.windows().stream().map(window -> new BookingWindow(window.dayOfWeek(), window.start(), window.end()))
             .sorted(Comparator.comparing(BookingWindow::getDayOfWeek)).toList());
-        return toDto(pages.save(page));
+        return toDto(pages.saveAndFlush(page));
     }
 
     /** A new address for the link; the old one stops working. */
@@ -242,7 +245,7 @@ public class BookingService {
     private static BookingDtos.Page toDto(BookingPage page) {
         return new BookingDtos.Page(page.getSlug(), new BookingDtos.Settings(page.isEnabled(), page.getTitle(), page.getDurationMinutes(),
             page.getBufferMinutes(), page.getMinNoticeHours(), page.getMaxDaysAhead(), page.getWindows().stream()
-            .map(window -> new BookingDtos.Window(window.getDayOfWeek(), window.getStart(), window.getEnd())).toList()));
+            .map(window -> new BookingDtos.Window(window.getDayOfWeek(), window.getStart(), window.getEnd())).toList(), page.getVersion()));
     }
 
     private static BookingDtos.Booking toDto(Booking booking) {

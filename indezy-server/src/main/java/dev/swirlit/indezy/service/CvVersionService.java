@@ -53,7 +53,11 @@ public class CvVersionService {
     }
 
     /** A version's new label; none for the date only. */
-    public record LabelRequest(@Size(max = CvVersion.LABEL_MAX) String label) {
+    public record LabelRequest(@Size(max = CvVersion.LABEL_MAX) String label, Long version) {
+
+        public LabelRequest(String label) {
+            this(label, null);
+        }
     }
 
     /**
@@ -61,10 +65,15 @@ public class CvVersionService {
      * since in the facts it relies on (listed with the opportunity's versions only).
      */
     public record Version(Long id, Long projectId, String label, DocumentLanguage language, LocalDateTime createdAt,
-                          CvRewriteAiService.Reviewed wording, List<CvProfileDtos.Change> changes) {
+                          CvRewriteAiService.Reviewed wording, List<CvProfileDtos.Change> changes, Long version) {
 
         public Version {
             changes = changes == null ? List.of() : List.copyOf(changes);
+        }
+
+        public Version(Long id, Long projectId, String label, DocumentLanguage language, LocalDateTime createdAt,
+                       CvRewriteAiService.Reviewed wording, List<CvProfileDtos.Change> changes) {
+            this(id, projectId, label, language, createdAt, wording, changes, null);
         }
     }
 
@@ -115,8 +124,10 @@ public class CvVersionService {
     @Transactional
     public Version rename(Long userId, Long freelanceId, Long projectId, Long id, LabelRequest request) {
         CvVersion version = owned(projectId, id);
+        OptimisticLocks.check(CvVersion.class, id, request.version(), version.getVersion());
         version.setLabel(request.label() == null || request.label().isBlank() ? null : request.label().strip());
-        return dto(version, anchors(freelanceId), version.getFacts() == null ? null : profiles.facts(userId, freelanceId));
+        CvVersion saved = versions.saveAndFlush(version);
+        return dto(saved, anchors(freelanceId), saved.getFacts() == null ? null : profiles.facts(userId, freelanceId));
     }
 
     /** The wording looked over against the facts as they are now: the version is in step again, its texts with the same items. */
@@ -210,7 +221,7 @@ public class CvVersionService {
             CvProfileService.changes(JSON.readValue(version.getFacts(), CvProfileDtos.Facts.class), facts,
                 kept.skills().isEmpty() ? null : kept.skills(), items(kept.missions(), anchors.missions()), items(kept.positions(), anchors.positions()));
         return new Version(version.getId(), version.getProjectId(), version.getLabel(), version.getLanguage(), version.getCreatedAt(),
-            anchors == null ? kept : renumbered(kept, anchors, now), changes);
+            anchors == null ? kept : renumbered(kept, anchors, now), changes, version.getVersion());
     }
 
     private static CvRewriteAiService.Reviewed wording(CvVersion version, Anchors now) {

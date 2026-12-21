@@ -45,8 +45,7 @@ class ProspectionAiServiceTest {
         exchange.setOccurredOn(LocalDate.of(2026, 9, 1));
         exchange.setDirection(InteractionDirection.INCOMING);
         exchange.setSummary("Merci, je reviens vers vous en janvier");
-        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(anyLong())).thenReturn(List.of());
-        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(1L)).thenReturn(List.of(exchange));
+        when(interactions.exchangesOf(any())).thenReturn(java.util.Map.of(1L, List.of(exchange)));
         // The AI answers a contact twice, one not asked and an empty message: only the first of each asked one is kept.
         when(ai.structured(eq(7L), eq(AiFeature.MESSAGE), any(), any(), eq(ProspectionAiService.Answer.class), anyLong(), eq(OutputConfig.Effort.LOW)))
             .thenReturn(new ProspectionAiService.Answer(List.of(new ProspectionAiService.Item(1L, " Bonjour Léa, "),

@@ -112,7 +112,7 @@ class FreelanceServiceTest {
     void update_WithValidData_ShouldUpdateFreelance() {
         // Given
         when(freelanceRepository.findById(1L)).thenReturn(Optional.of(testFreelance));
-        when(freelanceRepository.save(testFreelance)).thenReturn(testFreelance);
+        when(freelanceRepository.saveAndFlush(testFreelance)).thenReturn(testFreelance);
         when(freelanceMapper.toDto(testFreelance)).thenReturn(testFreelanceDto);
 
         // When
@@ -123,7 +123,7 @@ class FreelanceServiceTest {
         assertThat(result.getId()).isEqualTo(1L);
         verify(freelanceRepository).findById(1L);
         verify(freelanceMapper).updateEntity(testFreelanceDto, testFreelance);
-        verify(freelanceRepository).save(testFreelance);
+        verify(freelanceRepository).saveAndFlush(testFreelance);
         verify(freelanceMapper).toDto(testFreelance);
     }
 

@@ -71,7 +71,12 @@ public class InterviewStepService {
             throw new ObjectOptimisticLockingFailureException(InterviewStep.class, id);
         }
 
+        java.time.LocalDateTime previousDate = existingInterviewStep.getDate();
         interviewStepMapper.updateEntity(interviewStepDto, existingInterviewStep);
+        if (!java.util.Objects.equals(previousDate, existingInterviewStep.getDate())) {
+            // Rescheduled step: allow the upcoming-interview reminder to fire again at the new time.
+            existingInterviewStep.setReminderPushedAt(null);
+        }
         // Flushed, so that the answer carries the new version.
         InterviewStep updatedInterviewStep = interviewStepRepository.saveAndFlush(existingInterviewStep);
         

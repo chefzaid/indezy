@@ -9,9 +9,18 @@ public interface ClientMapper {
 
     @Mapping(target = "freelanceId", source = "freelance.id")
     @Mapping(target = "totalProjects", expression = "java(client.getProjects().size() + client.getMiddlemanProjects().size())")
-    @Mapping(target = "averageDailyRate", expression = "java(client.getProjects().stream().filter(p -> p.getDailyRate() != null).mapToInt(p -> p.getDailyRate()).average().orElse(0.0))")
+    @Mapping(target = "averageDailyRate", expression = "java(averageDailyRate(client))")
     @Mapping(target = "totalContacts", expression = "java(client.getContacts().size())")
     ClientDto toDto(Client client);
+
+    /** Average daily rate across direct and middleman opportunities with a positive rate. */
+    default double averageDailyRate(Client client) {
+        return java.util.stream.Stream.concat(client.getProjects().stream(), client.getMiddlemanProjects().stream())
+            .filter(p -> p.getDailyRate() != null && p.getDailyRate() > 0)
+            .mapToInt(p -> p.getDailyRate())
+            .average()
+            .orElse(0.0);
+    }
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "freelance", ignore = true)

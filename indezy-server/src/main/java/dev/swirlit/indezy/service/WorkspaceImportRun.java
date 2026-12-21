@@ -137,13 +137,31 @@ final class WorkspaceImportRun {
             // A file can say "steps": null, or hold null steps.
             List<InterviewStepDto> projectSteps = java.util.Objects.requireNonNullElse(project.getSteps(), List.<InterviewStepDto>of())
                 .stream().filter(java.util.Objects::nonNull).toList();
+            Long fileMiddlemanId = project.getMiddlemanId();
+            Long fileSourceId = project.getSourceId();
+            Long fileSeasonId = project.getSeasonId();
+            java.time.LocalDateTime archivedAt = project.getArchivedAt();
+            java.time.LocalDate endedOn = project.getEndedOn();
+            String endReason = project.getEndReason();
             project.setId(null);
             project.setFreelanceId(freelanceId);
             project.setClientId(client);
-            project.setMiddlemanId(clientIds.get(project.getMiddlemanId()));
-            project.setSourceId(sourceIds.get(project.getSourceId()));
-            project.setSeasonId(seasonIds.get(project.getSeasonId()));
+            project.setMiddlemanId(clientIds.get(fileMiddlemanId));
+            project.setSourceId(sourceIds.get(fileSourceId));
+            project.setSeasonId(seasonIds.get(fileSeasonId));
             project.setSteps(null);
+            List<String> missingRefs = new java.util.ArrayList<>();
+            if (fileMiddlemanId != null && project.getMiddlemanId() == null) {
+                missingRefs.add("middleman");
+            }
+            if (fileSourceId != null && project.getSourceId() == null) {
+                missingRefs.add("source");
+            }
+            if (fileSeasonId != null && project.getSeasonId() == null) {
+                missingRefs.add("season");
+            }
+            String refWarning = missingRefs.isEmpty() ? null :
+                "Optional reference(s) not in file and left empty: " + String.join(", ", missingRefs);
             String invalidStep = projectSteps.stream().map(this::violations).filter(reason -> !reason.isEmpty()).findFirst().orElse(null);
             if (invalidStep != null) {
                 section.invalid(project.getRole(), "A step: " + invalidStep);
@@ -161,6 +179,9 @@ final class WorkspaceImportRun {
             String key = ImportWorkspaceIndex.project(project.getRole(), clientName, project.getStartDate());
             Matched matched = match(section, project.getRole(), key, known.projects(), project, dto -> {
                 Long id = writers.projects().create(dto).getId();
+                if (archivedAt != null || endedOn != null || endReason != null) {
+                    writers.projects().restoreImportLifecycle(id, archivedAt, endedOn, endReason);
+                }
                 if (!checks.isEmpty()) {
                     writers.contractChecks().replace(id, checks);
                 }
@@ -171,7 +192,7 @@ final class WorkspaceImportRun {
                         writers.steps().create(step);
                     });
                 return id;
-            });
+            }, refWarning);
             if (fileId != null && matched != null) {
                 if (matched.created()) {
                     createdProjects.put(fileId, matched.id());
@@ -187,8 +208,11 @@ final class WorkspaceImportRun {
         ImportSectionBuilder section = new ImportSectionBuilder(Kind.PROJECT_NOTES);
         for (ProjectNoteDto note : items) {
             String label = excerpt(note.getContent());
+            String noteViolations = violations(note);
             if (note.getContent() == null || note.getContent().isBlank()) {
                 section.invalid(label, "It is empty");
+            } else if (!noteViolations.isEmpty()) {
+                section.invalid(label, noteViolations);
             } else if (matchedProjects.contains(note.getProjectId())) {
                 // Its opportunity was already in the workspace, with its journal.
                 section.duplicate(label);
@@ -214,6 +238,11 @@ final class WorkspaceImportRun {
      */
     private <T> Matched match(ImportSectionBuilder section, String label, String key, Map<String, Long> knownIds, T item,
                               Function<T, Long> create) {
+        return match(section, label, key, knownIds, item, create, null);
+    }
+
+    private <T> Matched match(ImportSectionBuilder section, String label, String key, Map<String, Long> knownIds, T item,
+                              Function<T, Long> create, String note) {
         Long existing = knownIds.get(key);
         if (existing != null) {
             section.duplicate(label);
@@ -226,7 +255,7 @@ final class WorkspaceImportRun {
         }
         long id = writers == null ? PENDING : create.apply(item);
         knownIds.put(key, id);
-        section.add(label);
+        section.add(label, note);
         return new Matched(id, true);
     }
 

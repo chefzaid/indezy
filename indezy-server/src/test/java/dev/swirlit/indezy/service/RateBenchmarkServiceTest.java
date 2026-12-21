@@ -20,10 +20,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -90,20 +88,33 @@ class RateBenchmarkServiceTest {
         User bob = sharing(2);
         when(users.findByShareRatesTrue()).thenReturn(List.of(alice, bob));
         when(users.sharingRates()).thenReturn(List.of(1L, 2L));
-        Freelance workspace = new Freelance();
-        workspace.setId(10L);
-        when(freelances.findByEmail(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.of(workspace));
-        Project won = new Project();
-        won.setStatus(ProjectStatus.WON);
-        won.setDailyRate(650);
-        won.setStartDate(LocalDate.of(2026, 3, 1));
-        won.setTechStack("Java, Kafka");
-        when(projects.findByFreelanceIdAndStatus(anyLong(), org.mockito.ArgumentMatchers.eq(ProjectStatus.WON))).thenReturn(List.of(won));
+        Freelance aliceWs = new Freelance();
+        aliceWs.setId(10L);
+        aliceWs.setEmail(alice.getEmail());
+        Freelance bobWs = new Freelance();
+        bobWs.setId(20L);
+        bobWs.setEmail(bob.getEmail());
+        when(freelances.findByEmailIn(org.mockito.ArgumentMatchers.anyCollection())).thenReturn(List.of(aliceWs, bobWs));
+        Project wonAlice = new Project();
+        wonAlice.setFreelance(aliceWs);
+        wonAlice.setStatus(ProjectStatus.WON);
+        wonAlice.setDailyRate(650);
+        wonAlice.setStartDate(LocalDate.of(2026, 3, 1));
+        wonAlice.setTechStack("Java, Kafka");
+        Project wonBob = new Project();
+        wonBob.setFreelance(bobWs);
+        wonBob.setStatus(ProjectStatus.WON);
+        wonBob.setDailyRate(650);
+        wonBob.setStartDate(LocalDate.of(2026, 3, 1));
+        wonBob.setTechStack("Java, Kafka");
+        when(projects.findByFreelanceIdInAndStatus(org.mockito.ArgumentMatchers.anyCollection(),
+            org.mockito.ArgumentMatchers.eq(ProjectStatus.WON))).thenReturn(List.of(wonAlice, wonBob));
 
         assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsExactlyInAnyOrder(1L, 1L, 2L, 2L);
         // Bob stops sharing: out at once, though the missions are not read again.
         when(users.sharingRates()).thenReturn(List.of(1L));
         assertThat(service.points()).extracting(RateBenchmarkService.Point::userId).containsOnly(1L);
-        verify(projects, times(2)).findByFreelanceIdAndStatus(anyLong(), org.mockito.ArgumentMatchers.eq(ProjectStatus.WON));
+        verify(projects, times(1)).findByFreelanceIdInAndStatus(org.mockito.ArgumentMatchers.anyCollection(),
+            org.mockito.ArgumentMatchers.eq(ProjectStatus.WON));
     }
 }

@@ -121,6 +121,7 @@ public class ProspectionAiService {
         StringBuilder text = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n")
             .append("<base_message>\nSubject: ").append(Objects.toString(subject, "")).append("\n").append(Objects.toString(body, ""))
             .append("\n</base_message>\n");
+        var exchangesByContact = interactions.exchangesOf(recipients.stream().map(ContactEmailService.Recipient::id).toList());
         for (ContactEmailService.Recipient recipient : recipients) {
             text.append("<contact id=\"").append(recipient.id()).append("\">\n")
                 .append("First name: ").append(Objects.toString(recipient.firstName(), "")).append("\n")
@@ -129,7 +130,7 @@ public class ProspectionAiService {
             if (recipient.mission() != null) {
                 text.append("Newest mission their company posted for this profile: ").append(recipient.mission()).append("\n");
             }
-            List<ContactInteraction> last = interactions.findByContactIdOrderByOccurredOnDescIdDesc(recipient.id()).stream()
+            List<ContactInteraction> last = exchangesByContact.getOrDefault(recipient.id(), List.of()).stream()
                 .limit(EXCHANGES).toList();
             for (ContactInteraction exchange : last) {
                 String summary = Objects.toString(exchange.getSummary(), "").strip();

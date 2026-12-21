@@ -92,13 +92,14 @@ public class NetworkMeetupService {
             .filter(meetup -> query.isEmpty() || NetworkPost.fold(meetup.getTitle() + " " + Optional.ofNullable(meetup.getDescription()).orElse("") +
                 " " + Optional.ofNullable(meetup.getPlace()).orElse("") + " " + String.join(" ", meetup.tagList())).contains(query))
             .toList();
-        Map<Long, Optional<NetworkDtos.MemberCard>> organizers = new HashMap<>();
-        List<NetworkMeetup> live = found.stream().filter(meetup -> organizers.computeIfAbsent(meetup.getOrganizerId(), this::card).isPresent()).toList();
+        List<Long> organizerIds = found.stream().map(NetworkMeetup::getOrganizerId).distinct().toList();
+        Map<Long, NetworkDtos.MemberCard> organizers = organizerIds.isEmpty() ? Map.of() : network.activeCards(organizerIds);
+        List<NetworkMeetup> live = found.stream().filter(meetup -> organizers.containsKey(meetup.getOrganizerId())).toList();
         int from = (int) Math.min((long) Math.max(page, 0) * PAGE_SIZE, live.size());
         int to = Math.min(from + PAGE_SIZE, live.size());
         Map<Long, long[]> counts = counts();
         boolean administrator = admin.isAdmin(userId);
-        List<NetworkMeetupDtos.Meetup> shown = live.subList(from, to).stream().map(meetup -> view(meetup, organizers.get(meetup.getOrganizerId()).orElse(null),
+        List<NetworkMeetupDtos.Meetup> shown = live.subList(from, to).stream().map(meetup -> view(meetup, organizers.get(meetup.getOrganizerId()),
             counts.getOrDefault(meetup.getId(), new long[2]), Optional.ofNullable(mine.get(meetup.getId())).map(NetworkMeetupAttendee::getStatus).orElse(null),
             userId, administrator)).toList();
         return new NetworkMeetupDtos.Meetups(shown, Math.max(page, 0), to < live.size());

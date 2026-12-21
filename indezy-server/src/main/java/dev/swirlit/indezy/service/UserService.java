@@ -65,9 +65,10 @@ public class UserService {
         log.debug("Updating user profile for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
-        
+        OptimisticLocks.check(User.class, userId, userDto.getVersion(), user.getVersion());
+
         userMapper.updateEntity(userDto, user);
-        User savedUser = userRepository.save(user);
+        User savedUser = userRepository.saveAndFlush(user);
         UserDto profile = userMapper.toDto(savedUser);
         // The availability date is the workspace's, edited with the profile.
         freelances.findByEmail(savedUser.getEmail()).ifPresent(freelance -> {

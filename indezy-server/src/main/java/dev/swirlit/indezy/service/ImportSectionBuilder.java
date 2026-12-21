@@ -23,8 +23,12 @@ final class ImportSectionBuilder {
     }
 
     void add(String label) {
+        add(label, null);
+    }
+
+    void add(String label, String note) {
         added++;
-        record(label, Status.NEW, null);
+        record(label, Status.NEW, note);
     }
 
     void duplicate(String label) {

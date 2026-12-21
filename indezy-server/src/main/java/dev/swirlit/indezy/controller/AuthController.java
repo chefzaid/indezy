@@ -80,17 +80,16 @@ public class AuthController {
             LoginResponse challenge = new LoginResponse();
             challenge.setTwoFactorRequired(true);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(challenge);
-        } catch (ResourceNotFoundException e) {
+        } catch (ResourceNotFoundException | AuthenticationException e) {
             // AuthService reports an unknown email, a wrong password and a wrong two-factor code alike.
             loginAttemptService.loginFailed(request.getEmail());
             failedLogins.failed(address);
             log.warn("Login rejected: invalid credentials");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         } catch (RuntimeException e) {
-            loginAttemptService.loginFailed(request.getEmail());
-            failedLogins.failed(address);
+            // Infrastructure faults (e.g. database outage) must neither masquerade as bad credentials nor lock out the user.
             logFailure("Login", e);
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
@@ -106,7 +105,11 @@ public class AuthController {
             return ResponseEntity.ok(response);
         } catch (AccountAlreadyExistsException e) {
             log.warn("Registration rejected: an account already exists for this email");
-            return ResponseEntity.status(409).build();
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        } catch (DataIntegrityViolationException e) {
+            // Concurrent registration for the same email hits the unique constraint; log constraint only and answer 409.
+            logFailure("Registration", e);
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
         } catch (IllegalArgumentException e) {
             // Invalid input that validation missed (it rejects a password over BCrypt's 72 bytes) is not an existing
             // account, so 400; its message may quote the input, so only its origin is logged.
@@ -114,7 +117,7 @@ public class AuthController {
             return ResponseEntity.badRequest().build();
         } catch (RuntimeException e) {
             logFailure("Registration", e);
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
@@ -191,9 +194,12 @@ public class AuthController {
             // Fixed text or a token validation error (expired, wrong issuer or audience), never a claim value.
             log.warn("Keycloak SSO exchange rejected: {}", exception.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        } catch (DataIntegrityViolationException exception) {
+            logFailure("Keycloak SSO exchange", exception);
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
         } catch (RuntimeException exception) {
             logFailure("Keycloak SSO exchange", exception);
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 

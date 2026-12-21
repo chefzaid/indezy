@@ -79,8 +79,9 @@ public class PurchaseOrderService {
     @Transactional
     public PurchaseOrderDtos.Order update(Long freelanceId, Long id, PurchaseOrderDtos.Write write) {
         PurchaseOrder order = order(freelanceId, id);
+        OptimisticLocks.check(PurchaseOrder.class, id, write.version(), order.getVersion());
         apply(order, write);
-        return orderOf(order.getProject(), order);
+        return orderOf(order.getProject(), orders.saveAndFlush(order));
     }
 
     /** Deletes an amendment, or an order with its amendments. */
@@ -190,7 +191,7 @@ public class PurchaseOrderService {
             amendment.getNotes())).toList();
         return new PurchaseOrderDtos.Order(order.getId(), project.getId(), order.getNumber(), order.getPeriodStart(), order.getPeriodEnd(),
             order.getDayCeiling(), order.getAmountCeiling(), order.getNotes(), amendmentViews,
-            new PurchaseOrderDtos.Usage(dayCeiling, amountCeiling, end, worked, amount, share, daysLeft, level));
+            new PurchaseOrderDtos.Usage(dayCeiling, amountCeiling, end, worked, amount, share, daysLeft, level), order.getVersion());
     }
 
     /** As stored: to the hundredth. */

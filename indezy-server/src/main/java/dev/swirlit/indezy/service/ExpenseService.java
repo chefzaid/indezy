@@ -113,6 +113,7 @@ public class ExpenseService {
     @Transactional
     public ExpenseDtos.Expense update(Long freelanceId, Long id, ExpenseDtos.Draft draft) {
         Expense expense = unbilled(expense(freelanceId, id));
+        OptimisticLocks.check(Expense.class, id, draft.version(), expense.getVersion());
         boolean wasDriven = isDriven(expense);
         int yearBefore = expense.getSpentOn().getYear();
         write(expense, draft);
@@ -125,7 +126,7 @@ public class ExpenseService {
         if (wasDriven || isDriven(expense)) {
             priceMileage(freelanceId, expense.getSpentOn().getYear());
         }
-        return toDto(expense, receipt);
+        return toDto(expenses.saveAndFlush(expense), receipt);
     }
 
     @Transactional
@@ -399,7 +400,7 @@ public class ExpenseService {
         return new ExpenseDtos.Expense(expense.getId(), expense.getSpentOn(), expense.getLabel(), expense.getCategory(), expense.getAmount(),
             expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes(), receipt,
             expense.isRebillable(), expense.getInvoiceId(), expense.getDistanceKm(), expense.getVehicleHorsepower(), expense.isVehicleElectric(),
-            expense.vehicleTypeOrCar());
+            expense.vehicleTypeOrCar(), expense.getVersion());
     }
 
     private static ExpenseDtos.Receipt toDto(ExpenseReceiptRepository.Summary receipt) {

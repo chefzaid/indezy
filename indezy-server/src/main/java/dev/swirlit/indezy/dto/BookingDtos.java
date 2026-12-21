@@ -32,9 +32,15 @@ public final class BookingDtos {
         @Min(0) @Max(60) int bufferMinutes,
         @Min(0) @Max(168) int minNoticeHours,
         @Min(1) @Max(60) int maxDaysAhead,
-        @NotNull @Size(max = 7) List<@Valid Window> windows) {
+        @NotNull @Size(max = 7) List<@Valid Window> windows,
+        Long version) {
         public Settings {
             windows = windows == null ? null : List.copyOf(windows);
+        }
+
+        public Settings(boolean enabled, String title, int durationMinutes, int bufferMinutes, int minNoticeHours,
+                        int maxDaysAhead, List<Window> windows) {
+            this(enabled, title, durationMinutes, bufferMinutes, minNoticeHours, maxDaysAhead, windows, null);
         }
     }
 

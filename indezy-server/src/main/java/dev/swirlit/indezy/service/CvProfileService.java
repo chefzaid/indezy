@@ -190,10 +190,11 @@ public class CvProfileService {
     @Transactional
     public CvProfileDtos.Profile update(Long userId, Long freelanceId, Long id, CvProfileDtos.Details details) {
         CvProfile profile = owned(freelanceId, id);
+        OptimisticLocks.check(CvProfile.class, id, details.version(), profile.getVersion());
         keep(profile, CvProfileRevision.Kind.EDIT, details);
         write(profile, details);
         stamp(profile, facts(userId, freelanceId));
-        return dto(profile);
+        return dto(profiles.saveAndFlush(profile));
     }
 
     /**
@@ -544,7 +545,7 @@ public class CvProfileService {
     static CvProfileDtos.Details details(CvProfile profile) {
         CvProfileDtos.Profile dto = dto(profile);
         return new CvProfileDtos.Details(dto.name(), dto.language(), dto.headline(), dto.summary(), dto.skills(), dto.missions(), dto.positions(),
-            dto.style(), dto.accent(), dto.photo(), dto.availability(), dto.dailyRate());
+            dto.style(), dto.accent(), dto.photo(), dto.availability(), dto.dailyRate(), null);
     }
 
     /**
@@ -672,7 +673,7 @@ public class CvProfileService {
             profile.getSummary(), profile.getSkills() == null ? null : Arrays.asList(JSON.readValue(profile.getSkills(), String[].class)),
             read(profile.getMissions()), read(profile.getPositions()), profile.getUpdatedAt(), profile.getTwinId(), profile.isArchived(),
             profile.getStyle() == null ? DossierStyle.CLASSIC : profile.getStyle(), profile.getAccent(), Boolean.TRUE.equals(profile.getPhoto()), List.of(),
-            profile.getAvailability(), profile.getDailyRate());
+            profile.getAvailability(), profile.getDailyRate(), profile.getVersion());
     }
 
     private static List<CvProfileDtos.Item> read(String json) {

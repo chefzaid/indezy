@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -117,17 +116,34 @@ public class RateBenchmarkService {
 
     private List<Point> readPoints() {
         LocalDate since = LocalDate.now(clock.withZone(PARIS)).minusMonths(MONTHS);
-        List<Point> points = new ArrayList<>();
-        for (User user : users.findByShareRatesTrue()) {
-            if (user.getDeletedAt() != null) {
-                continue;
+        List<User> activeSharing = users.findByShareRatesTrue().stream()
+            .filter(User::isActive)
+            .toList();
+        if (activeSharing.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Freelance> byEmail = new HashMap<>();
+        for (Freelance f : freelances.findByEmailIn(activeSharing.stream().map(User::getEmail).distinct().toList())) {
+            byEmail.put(f.getEmail().toLowerCase(Locale.ROOT), f);
+        }
+        List<Long> freelanceIds = byEmail.values().stream().map(Freelance::getId).distinct().toList();
+        if (freelanceIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<Project>> wonByFreelance = new HashMap<>();
+        for (Project p : projects.findByFreelanceIdInAndStatus(freelanceIds, ProjectStatus.WON)) {
+            if (p.getFreelance() != null) {
+                wonByFreelance.computeIfAbsent(p.getFreelance().getId(), key -> new ArrayList<>()).add(p);
             }
-            Optional<Freelance> freelance = freelances.findByEmail(user.getEmail());
-            if (freelance.isEmpty()) {
+        }
+        List<Point> points = new ArrayList<>();
+        for (User user : activeSharing) {
+            Freelance freelance = byEmail.get(user.getEmail().toLowerCase(Locale.ROOT));
+            if (freelance == null) {
                 continue;
             }
             Map<String, Point> latest = new LinkedHashMap<>();
-            for (Project project : projects.findByFreelanceIdAndStatus(freelance.get().getId(), ProjectStatus.WON)) {
+            for (Project project : wonByFreelance.getOrDefault(freelance.getId(), List.of())) {
                 LocalDate on = project.getStartDate() != null ? project.getStartDate() :
                     project.getCreatedAt() == null ? null : project.getCreatedAt().toLocalDate();
                 if (project.getStatus() != ProjectStatus.WON || project.getDailyRate() == null || project.getDailyRate() <= 0 ||

@@ -156,13 +156,13 @@ class AuthControllerTest {
     }
 
     @Test
-    void login_WhenAnUnexpectedErrorOccurs_ShouldStillCountTheFailureAndLogItAtErrorWithoutTheEmail(CapturedOutput output) {
+    void login_WhenAnUnexpectedErrorOccurs_ShouldReturnServerErrorWithoutCountingAFailureOrLoggingTheEmail(CapturedOutput output) {
         when(authService.login(any(LoginRequest.class))).thenThrow(new IllegalStateException("Database unavailable"));
 
         ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"), new org.springframework.mock.web.MockHttpServletRequest());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        verify(loginAttemptService).loginFailed(EMAIL);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        verify(loginAttemptService, never()).loginFailed(any());
         assertThat(logLine(output, "Login failed with an unexpected error")).contains("ERROR");
         assertThat(output).contains("java.lang.IllegalStateException: Database unavailable", "at " + AuthControllerTest.class.getName());
         assertThat(output).doesNotContain(EMAIL);
@@ -174,8 +174,8 @@ class AuthControllerTest {
 
         ResponseEntity<LoginResponse> response = authController.login(loginRequest("password123"), new org.springframework.mock.web.MockHttpServletRequest());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        verify(loginAttemptService).loginFailed(EMAIL);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        verify(loginAttemptService, never()).loginFailed(any());
         assertLoggedAtWarnOnly(output, "Login rejected by a database constraint: constraint unknown, SQL state unknown");
         assertThat(output).doesNotContain(EMAIL).doesNotContain("Unique index");
     }
@@ -236,25 +236,25 @@ class AuthControllerTest {
     }
 
     @Test
-    void register_WhenAConcurrentRegistrationWins_ShouldReturnBadRequestAndLogTheConstraintAtWarnWithoutTheEmail(CapturedOutput output) {
+    void register_WhenAConcurrentRegistrationWins_ShouldReturnConflictAndLogTheConstraintAtWarnWithoutTheEmail(CapturedOutput output) {
         SQLException sqlException = new SQLException(DUPLICATE_KEY_MESSAGE, "23505");
         when(authService.register(any(RegisterRequest.class))).thenThrow(new DataIntegrityViolationException("could not execute statement",
                 new org.hibernate.exception.ConstraintViolationException(DUPLICATE_KEY_MESSAGE, sqlException, "uk_users_email")));
 
         ResponseEntity<LoginResponse> response = authController.register(registerRequest(), new org.springframework.mock.web.MockHttpServletRequest());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertLoggedAtWarnOnly(output, "Registration rejected by a database constraint: constraint uk_users_email, SQL state 23505");
         assertThat(output).doesNotContain(EMAIL).doesNotContain("Unique index");
     }
 
     @Test
-    void register_WhenAnUnexpectedErrorOccurs_ShouldReturnBadRequestAndLogItAtErrorWithoutTheEmail(CapturedOutput output) {
+    void register_WhenAnUnexpectedErrorOccurs_ShouldReturnServerErrorAndLogItAtErrorWithoutTheEmail(CapturedOutput output) {
         when(authService.register(any(RegisterRequest.class))).thenThrow(new IllegalStateException("Token signing failed"));
 
         ResponseEntity<LoginResponse> response = authController.register(registerRequest(), new org.springframework.mock.web.MockHttpServletRequest());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(logLine(output, "Registration failed with an unexpected error")).contains("ERROR");
         assertThat(output).contains("java.lang.IllegalStateException: Token signing failed").doesNotContain(EMAIL);
     }
@@ -282,23 +282,23 @@ class AuthControllerTest {
     }
 
     @Test
-    void sso_WhenTheKeySetCannotBeFetched_ShouldReturnUnauthorizedAndLogItAtError(CapturedOutput output) {
+    void sso_WhenTheKeySetCannotBeFetched_ShouldReturnServerErrorAndLogItAtError(CapturedOutput output) {
         when(authService.loginWithKeycloak("keycloak-token", false)).thenThrow(new JwtException("Couldn't retrieve remote JWK set"));
 
         ResponseEntity<LoginResponse> response = authController.sso("keycloak-token", false);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(logLine(output, "Keycloak SSO exchange failed with an unexpected error")).contains("ERROR");
         assertThat(output).contains(JwtException.class.getName() + ": Couldn't retrieve remote JWK set");
     }
 
     @Test
-    void sso_WhenAConcurrentSignInCreatesTheAccount_ShouldLogTheConstraintAtWarnWithoutTheEmail(CapturedOutput output) {
+    void sso_WhenAConcurrentSignInCreatesTheAccount_ShouldReturnConflictAndLogTheConstraintAtWarnWithoutTheEmail(CapturedOutput output) {
         when(authService.loginWithKeycloak("keycloak-token", false)).thenThrow(new DataIntegrityViolationException(DUPLICATE_KEY_MESSAGE));
 
         ResponseEntity<LoginResponse> response = authController.sso("keycloak-token", false);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertLoggedAtWarnOnly(output, "Keycloak SSO exchange rejected by a database constraint");
         assertThat(output).doesNotContain(EMAIL);
     }

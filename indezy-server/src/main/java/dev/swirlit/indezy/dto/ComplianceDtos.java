@@ -23,11 +23,16 @@ public final class ComplianceDtos {
     public enum Validity { VALID, EXPIRING, EXPIRED, NO_EXPIRY }
 
     public record Document(Long id, ComplianceDocumentType type, String label, String fileName, String contentType, long sizeBytes,
-                           LocalDate issuedOn, LocalDate expiresOn, Validity validity, LocalDateTime createdAt) {
+                           LocalDate issuedOn, LocalDate expiresOn, Validity validity, LocalDateTime createdAt, Long version) {
     }
 
     /** What a document is: its type, a label (required for {@code OTHER}), and when it was issued and expires. */
-    public record Details(@NotNull ComplianceDocumentType type, @Size(max = 100) String label, LocalDate issuedOn, LocalDate expiresOn) {
+    public record Details(@NotNull ComplianceDocumentType type, @Size(max = 100) String label, LocalDate issuedOn, LocalDate expiresOn,
+                          Long version) {
+
+        public Details(ComplianceDocumentType type, String label, LocalDate issuedOn, LocalDate expiresOn) {
+            this(type, label, issuedOn, expiresOn, null);
+        }
     }
 
     /** Documents to share with someone, for 1 to 30 days (14 when not said). */

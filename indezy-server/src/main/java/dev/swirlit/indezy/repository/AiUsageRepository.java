@@ -23,4 +23,6 @@ public interface AiUsageRepository extends JpaRepository<AiUsage, Long> {
     /** What every account spent on Indezy's key in the month. */
     @Query("SELECT COALESCE(SUM(u.costMicros), 0) FROM AiUsage u WHERE u.month = :month AND u.ownKey = false")
     long spentOnIndezyKey(@Param("month") String month);
+
+    java.util.List<AiUsage> findByUserIdOrderByMonthDescFeatureAsc(Long userId);
 }

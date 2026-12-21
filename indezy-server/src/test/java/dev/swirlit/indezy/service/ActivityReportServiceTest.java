@@ -178,7 +178,7 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         assertThat(saved.getAmount()).isEqualTo(1500);
         assertThat(saved.getComment()).isEqualTo("Formation le 4");
         ArgumentCaptor<ActivityReport> captor = ArgumentCaptor.forClass(ActivityReport.class);
-        verify(reportRepository).save(captor.capture());
+        verify(reportRepository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getProject()).isSameAs(project);
         assertThat(captor.getValue().getPeriod()).isEqualTo(NOVEMBER);
     }

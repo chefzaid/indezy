@@ -95,7 +95,7 @@ class UserServiceTest {
         Freelance workspace = new Freelance();
         workspace.setAvailabilityDate(LocalDate.of(2026, 11, 2));
         when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
-        when(userRepository.save(testUser)).thenReturn(testUser);
+        when(userRepository.saveAndFlush(testUser)).thenReturn(testUser);
         when(userMapper.toDto(testUser)).thenAnswer(invocation -> new UserDto());
         when(freelances.findByEmail("john.doe@example.com")).thenReturn(Optional.of(workspace));
 
@@ -120,14 +120,14 @@ class UserServiceTest {
     @Test
     void updateUserProfile_ShouldMapAndSave() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
-        when(userRepository.save(testUser)).thenReturn(testUser);
+        when(userRepository.saveAndFlush(testUser)).thenReturn(testUser);
         when(userMapper.toDto(testUser)).thenReturn(testUserDto);
 
         UserDto result = userService.updateUserProfile(1L, testUserDto);
 
         assertThat(result).isNotNull();
         verify(userMapper).updateEntity(testUserDto, testUser);
-        verify(userRepository).save(testUser);
+        verify(userRepository).saveAndFlush(testUser);
     }
 
     @Test

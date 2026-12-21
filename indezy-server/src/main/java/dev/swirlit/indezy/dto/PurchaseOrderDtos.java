@@ -30,7 +30,13 @@ public final class PurchaseOrderDtos {
         LocalDate periodEnd,
         @DecimalMin("0.5") @DecimalMax("9999") @Digits(integer = 4, fraction = 2) BigDecimal dayCeiling,
         @DecimalMin("1") @DecimalMax("9999999") @Digits(integer = 7, fraction = 2) BigDecimal amountCeiling,
-        @Size(max = 500) String notes) {
+        @Size(max = 500) String notes,
+        Long version) {
+
+        public Write(Long amendsId, String number, LocalDate periodStart, LocalDate periodEnd, BigDecimal dayCeiling,
+                     BigDecimal amountCeiling, String notes) {
+            this(amendsId, number, periodStart, periodEnd, dayCeiling, amountCeiling, notes, null);
+        }
     }
 
     /** An amendment as listed under its order. */
@@ -47,7 +53,7 @@ public final class PurchaseOrderDtos {
     }
 
     public record Order(Long id, Long projectId, String number, LocalDate periodStart, LocalDate periodEnd, BigDecimal dayCeiling,
-                        BigDecimal amountCeiling, String notes, List<Amendment> amendments, Usage usage) {
+                        BigDecimal amountCeiling, String notes, List<Amendment> amendments, Usage usage, Long version) {
         public Order {
             amendments = List.copyOf(amendments);
         }

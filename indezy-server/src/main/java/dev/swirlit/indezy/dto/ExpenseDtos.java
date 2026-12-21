@@ -46,7 +46,8 @@ public final class ExpenseDtos {
         @Size(max = 500) String notes,
         Long receiptId,
         Boolean rebillable,
-        @Min(1) @Max(MAX_DISTANCE_KM) Integer distanceKm) {
+        @Min(1) @Max(MAX_DISTANCE_KM) Integer distanceKm,
+        Long version) {
     }
 
     /**
@@ -64,7 +65,7 @@ public final class ExpenseDtos {
     public record Expense(Long id, LocalDate spentOn, String label, ExpenseCategory category, BigDecimal amount, BigDecimal vat,
                           BigDecimal vatRate, Long projectId, String projectRole, String notes, Receipt receipt,
                           boolean rebillable, Long invoiceId, Integer distanceKm, Integer vehicleHorsepower, boolean vehicleElectric,
-                          VehicleType vehicleType) {
+                          VehicleType vehicleType, Long version) {
     }
 
     /**

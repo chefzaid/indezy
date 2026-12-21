@@ -34,6 +34,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     List<Invoice> findByCreditedInvoiceIdAndNumberIsNotNull(Long creditedInvoiceId);
 
+    List<Invoice> findByCreditedInvoiceIdInAndNumberIsNotNull(java.util.Collection<Long> creditedInvoiceIds);
+
     /** The invoices billing a quote: its deposit and its final invoice. */
     List<Invoice> findByQuoteId(Long quoteId);
 

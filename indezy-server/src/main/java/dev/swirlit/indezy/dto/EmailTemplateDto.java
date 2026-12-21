@@ -9,5 +9,10 @@ public record EmailTemplateDto(
     Long id,
     @NotBlank @Size(max = EmailTemplate.NAME_MAX) String name,
     @NotBlank @Size(max = EmailTemplate.SUBJECT_MAX) String subject,
-    @NotBlank @Size(max = EmailTemplate.BODY_MAX) String body) {
+    @NotBlank @Size(max = EmailTemplate.BODY_MAX) String body,
+    Long version) {
+
+    public EmailTemplateDto(Long id, String name, String subject, String body) {
+        this(id, name, subject, body, null);
+    }
 }

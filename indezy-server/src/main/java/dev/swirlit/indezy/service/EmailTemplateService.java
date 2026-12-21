@@ -41,7 +41,9 @@ public class EmailTemplateService {
     }
 
     public EmailTemplateDto update(Long freelanceId, Long id, EmailTemplateDto request) {
-        return toDto(fill(find(freelanceId, id), freelanceId, request));
+        EmailTemplate template = find(freelanceId, id);
+        OptimisticLocks.check(EmailTemplate.class, id, request.version(), template.getVersion());
+        return toDto(templates.saveAndFlush(fill(template, freelanceId, request)));
     }
 
     public void delete(Long freelanceId, Long id) {
@@ -66,6 +68,6 @@ public class EmailTemplateService {
     }
 
     private static EmailTemplateDto toDto(EmailTemplate template) {
-        return new EmailTemplateDto(template.getId(), template.getName(), template.getSubject(), template.getBody());
+        return new EmailTemplateDto(template.getId(), template.getName(), template.getSubject(), template.getBody(), template.getVersion());
     }
 }

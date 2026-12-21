@@ -105,7 +105,13 @@ public class InvoiceService {
         clients.findAllById(found.stream().filter(invoice -> invoice.getBuyer() == null || invoice.getBuyer().getName() == null)
             .map(Invoice::getClientId).filter(Objects::nonNull).distinct().toList())
             .forEach(client -> names.put(client.getId(), client.getCompanyName()));
-        return found.stream().map(invoice -> toDto(invoice, names)).toList();
+        LocalDate today = LocalDate.now(clock.withZone(PARIS));
+        List<Long> overdueIds = found.stream()
+            .filter(invoice -> !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED &&
+                invoice.getDueDate() != null && invoice.getDueDate().isBefore(today))
+            .map(Invoice::getId).toList();
+        Map<Long, BigDecimal> credited = creditedTotals(overdueIds);
+        return found.stream().map(invoice -> toDto(invoice, names, credited)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -120,10 +126,13 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public List<DashboardStatsDto.OverdueInvoice> overdue(Long freelanceId) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        return invoices.findByFreelanceIdAndStatusAndDueDateBeforeOrderByDueDateAsc(freelanceId, InvoiceStatus.ISSUED, today).stream()
-            .filter(invoice -> !invoice.isCreditNote())
+        List<Invoice> overdue = invoices.findByFreelanceIdAndStatusAndDueDateBeforeOrderByDueDateAsc(freelanceId, InvoiceStatus.ISSUED, today)
+            .stream().filter(invoice -> !invoice.isCreditNote()).toList();
+        Map<Long, BigDecimal> credited = creditedTotals(overdue.stream().map(Invoice::getId).toList());
+        return overdue.stream()
             .map(invoice -> new DashboardStatsDto.OverdueInvoice(invoice.getId(), invoice.getNumber(), invoice.getBuyer().getName(),
-                inEuros(invoice, InvoiceTotals.of(invoice.getLines()).total().subtract(creditedTotal(invoice))), invoice.getDueDate(),
+                inEuros(invoice, InvoiceTotals.of(invoice.getLines()).total()
+                    .subtract(credited.getOrDefault(invoice.getId(), BigDecimal.ZERO))), invoice.getDueDate(),
                 ChronoUnit.DAYS.between(invoice.getDueDate(), today), invoice.getRemindedOn()))
             .toList();
     }
@@ -661,12 +670,26 @@ public class InvoiceService {
         return buyer;
     }
 
-    private InvoiceDtos.Invoice toDto(Invoice invoice) {
-        return toDto(invoice, null);
+    /** Batch-loads issued credit note totals keyed by credited invoice ID in one query. */
+    private Map<Long, BigDecimal> creditedTotals(List<Long> invoiceIds) {
+        if (invoiceIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, BigDecimal> totals = new java.util.HashMap<>();
+        for (Invoice note : invoices.findByCreditedInvoiceIdInAndNumberIsNotNull(invoiceIds)) {
+            if (note.getCreditedInvoiceId() != null) {
+                totals.merge(note.getCreditedInvoiceId(), InvoiceTotals.of(note.getLines()).total(), BigDecimal::add);
+            }
+        }
+        return totals;
     }
 
-    /** The invoice as the pages show it, its client's name taken from {@code names} when read beforehand. */
-    private InvoiceDtos.Invoice toDto(Invoice invoice, Map<Long, String> names) {
+    private InvoiceDtos.Invoice toDto(Invoice invoice) {
+        return toDto(invoice, null, null);
+    }
+
+    /** The invoice as the pages show it, its client's name and credit note totals taken from maps when read beforehand. */
+    private InvoiceDtos.Invoice toDto(Invoice invoice, Map<Long, String> names, Map<Long, BigDecimal> credited) {
         InvoiceTotals totals = InvoiceTotals.of(invoice.getLines());
         InvoiceTotals euros = InvoiceTotals.inEuros(invoice);
         String clientName = invoice.getBuyer() != null && invoice.getBuyer().getName() != null ? invoice.getBuyer().getName() :
@@ -674,6 +697,8 @@ public class InvoiceService {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         boolean overdue = !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getDueDate() != null &&
             invoice.getDueDate().isBefore(today);
+        BigDecimal creditedAmount = !overdue ? BigDecimal.ZERO :
+            credited != null ? credited.getOrDefault(invoice.getId(), BigDecimal.ZERO) : creditedTotal(invoice);
         return new InvoiceDtos.Invoice(invoice.getId(), Objects.requireNonNullElse(invoice.getKind(), InvoiceKind.INVOICE),
             invoice.getNumber(), invoice.getStatus(), overdue, invoice.getCreditedInvoiceId(), invoice.getCreditedNumber(), invoice.getQuoteId(),
             invoice.getQuoteNumber(), invoice.getClientId(), clientName,
@@ -681,7 +706,7 @@ public class InvoiceService {
             invoice.getPeriodStart(), invoice.getPeriodEnd(), invoice.getLanguage(), invoice.getNotes(), invoice.getLines().stream()
             .map(line -> new InvoiceDtos.Line(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate())).toList(),
             totals.excludingVat(), totals.vat(), totals.total(), invoice.getPaidOn(), invoice.getCreatedAt(),
-            overdue ? lateFees(invoice, totals.total().subtract(creditedTotal(invoice)), today) : null, invoice.getCurrency(),
+            overdue ? lateFees(invoice, totals.total().subtract(creditedAmount), today) : null, invoice.getCurrency(),
             invoice.getExchangeRate(), euros == null ? null : euros.excludingVat(), euros == null ? null : euros.total(), invoice.getRemindedOn(),
             invoice.getVersion());
     }

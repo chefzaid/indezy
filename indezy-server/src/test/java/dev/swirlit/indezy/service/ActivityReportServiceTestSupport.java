@@ -74,6 +74,13 @@ abstract class ActivityReportServiceTestSupport {
             }
             return report;
         });
+        when(reportRepository.saveAndFlush(any(ActivityReport.class))).thenAnswer(invocation -> {
+            ActivityReport report = invocation.getArgument(0);
+            if (report.getId() == null) {
+                report.setId(40L);
+            }
+            return report;
+        });
     }
 
     ActivityReport report(ActivityReportStatus status) {

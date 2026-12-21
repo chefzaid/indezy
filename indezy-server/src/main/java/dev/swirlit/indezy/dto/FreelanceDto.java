@@ -63,4 +63,5 @@ public class FreelanceDto {
     private String fullName;
     private Integer totalProjects;
     private Double averageDailyRate;
+    private Long version;
 }

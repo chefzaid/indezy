@@ -9,8 +9,17 @@ public interface SourceMapper {
 
     @Mapping(target = "freelanceId", source = "freelance.id")
     @Mapping(target = "totalProjects", expression = "java(source.getProjects().size())")
-    @Mapping(target = "averageDailyRate", expression = "java(source.getProjects().stream().filter(p -> p.getDailyRate() != null).mapToInt(p -> p.getDailyRate()).average().orElse(0.0))")
+    @Mapping(target = "averageDailyRate", expression = "java(averageDailyRate(source))")
     SourceDto toDto(Source source);
+
+    /** Average daily rate across opportunities with a positive rate. */
+    default double averageDailyRate(Source source) {
+        return source.getProjects().stream()
+            .filter(p -> p.getDailyRate() != null && p.getDailyRate() > 0)
+            .mapToInt(p -> p.getDailyRate())
+            .average()
+            .orElse(0.0);
+    }
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "freelance", ignore = true)

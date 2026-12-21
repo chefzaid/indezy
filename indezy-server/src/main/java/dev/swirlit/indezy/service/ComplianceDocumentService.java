@@ -113,7 +113,10 @@ public class ComplianceDocumentService {
 
     @Transactional
     public ComplianceDtos.Document update(Long freelanceId, Long id, ComplianceDtos.Details details) {
-        apply(document(freelanceId, id), details);
+        ComplianceDocument document = document(freelanceId, id);
+        OptimisticLocks.check(ComplianceDocument.class, id, details.version(), document.getVersion());
+        apply(document, details);
+        documents.saveAndFlush(document);
         return get(freelanceId, id);
     }
 
@@ -179,7 +182,7 @@ public class ComplianceDocumentService {
     private static ComplianceDtos.Document toDto(ComplianceDocumentRepository.Summary summary, LocalDate today) {
         return new ComplianceDtos.Document(summary.getId(), summary.getType(), summary.getLabel(), summary.getFileName(),
             summary.getContentType(), summary.getSizeBytes(), summary.getIssuedOn(), summary.getExpiresOn(),
-            validity(summary.getExpiresOn(), today), summary.getCreatedAt());
+            validity(summary.getExpiresOn(), today), summary.getCreatedAt(), summary.getVersion());
     }
 
     private ComplianceDocument document(Long freelanceId, Long id) {

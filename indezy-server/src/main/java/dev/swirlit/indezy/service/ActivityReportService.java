@@ -145,9 +145,12 @@ public class ActivityReportService {
         if (!report.getStatus().isEditable()) {
             throw new InvalidStateException(ErrorMessages.ACTIVITY_REPORT_LOCKED);
         }
+        if (report.getId() != null) {
+            OptimisticLocks.check(ActivityReport.class, report.getId(), request.getVersion(), report.getVersion());
+        }
         report.setDays(toDays(month, request.getDays()));
         report.setComment(trimToNull(request.getComment()));
-        ActivityReport saved = activityReportRepository.save(report);
+        ActivityReport saved = activityReportRepository.saveAndFlush(report);
         log.info("Saved activity report {} of project {} ({} days)", saved.getId(), projectId, saved.getDays().size());
         return toDto(project, saved, true);
     }
@@ -439,6 +442,7 @@ public class ActivityReportService {
             dto.setAmount(project.getDailyRate() != null ? report.getWorkedDays() * project.getDailyRate() : null);
             dto.setLinkExpiresAt(report.getValidationExpiresAt());
             dto.setUpdatedAt(report.getUpdatedAt());
+            dto.setVersion(report.getVersion());
         }
         return dto;
     }

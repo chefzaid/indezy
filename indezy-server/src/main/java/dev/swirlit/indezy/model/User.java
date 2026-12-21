@@ -92,6 +92,7 @@ public class User extends BaseEntity {
 
     /** A level and years of experience for some of the skills, keyed by the skill as {@code skills} writes it. */
     @ElementCollection
+    @org.hibernate.annotations.BatchSize(size = 100)
     @CollectionTable(name = "user_skill_details", joinColumns = @JoinColumn(name = "user_id"))
     @MapKeyColumn(name = "skill", length = 60)
     private Map<String, SkillDetail> skillDetails = new HashMap<>();

@@ -126,4 +126,5 @@ public class UserDto {
     private String fullName;
     private UserNotificationSettingsDto notifications;
     private UserPreferencesDto preferences;
+    private Long version;
 }

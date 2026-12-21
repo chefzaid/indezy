@@ -571,4 +571,20 @@ public class ProjectService {
         }
         return duplicateIds;
     }
+
+    /** Restores archive/end lifecycle metadata when importing an exported opportunity. */
+    void restoreImportLifecycle(Long projectId, java.time.LocalDateTime archivedAt, java.time.LocalDate endedOn, String endReason) {
+        projectRepository.findById(projectId).ifPresent(project -> {
+            if (archivedAt != null) {
+                project.setArchivedAt(archivedAt);
+            }
+            if (endedOn != null) {
+                project.setEndedOn(endedOn);
+            }
+            if (endReason != null && !endReason.isBlank()) {
+                project.setEndReason(endReason.strip());
+            }
+            projectRepository.save(project);
+        });
+    }
 }

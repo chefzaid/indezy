@@ -48,4 +48,5 @@ public class ActivityReportDto {
     @ToString.Exclude
     private String decisionComment;
     private LocalDateTime updatedAt;
+    private Long version;
 }

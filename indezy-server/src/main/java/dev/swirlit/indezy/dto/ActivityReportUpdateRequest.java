@@ -19,4 +19,6 @@ public class ActivityReportUpdateRequest {
     @NotNull(message = "Days are required")
     @Size(max = 31, message = "A month has at most 31 days")
     private List<@Valid @NotNull ActivityDayDto> days;
+
+    private Long version;
 }
