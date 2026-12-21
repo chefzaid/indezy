@@ -76,7 +76,7 @@
                       @if (card.pricingKind === 'FORFAIT' && card.fixedBudget) {
                         <span class="meta-item rate" data-card-forfait>
                           <mat-icon>payments</mat-icon>
-                          {{ cardMeta.get(card.projectId)?.formattedBudget ?? formatCurrency(card.fixedBudget) }} ({{ 'offers.forfaitBudget' | translate }})
+                          {{ cardMeta.get(card.projectId)?.formattedBudget ?? formatCurrency(card.fixedBudget) }} ({{ 'offers.card.forfaitBudget' | translate }})
                         </span>
                       } @else if (card.dailyRate) {
                         <span class="meta-item rate">

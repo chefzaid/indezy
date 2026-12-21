@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { map, switchMap } from 'rxjs';
+import { EMPTY, catchError, map, switchMap } from 'rxjs';
 
 import { NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -66,21 +66,24 @@ export class PostPageComponent implements OnInit {
   missing = false;
 
   ngOnInit(): void {
-    this.route.paramMap.pipe(map(params => Number(params.get('id'))), switchMap(id => this.network.onePost(id)),
-      takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: post => {
-        this.post = post;
-        this.missing = false;
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.post = null;
-        this.missing = error.status === 404;
-        if (!this.missing) {
-          this.notifications.error('network.feed.loadError');
-        }
-        this.changes.markForCheck();
-      }
+    this.route.paramMap.pipe(
+      map(params => Number(params.get('id'))),
+      switchMap(id => this.network.onePost(id).pipe(
+        catchError((error: HttpErrorResponse) => {
+          this.post = null;
+          this.missing = error.status === 404;
+          if (!this.missing) {
+            this.notifications.error('network.feed.loadError');
+          }
+          this.changes.markForCheck();
+          return EMPTY;
+        })
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(post => {
+      this.post = post;
+      this.missing = false;
+      this.changes.markForCheck();
     });
   }
 

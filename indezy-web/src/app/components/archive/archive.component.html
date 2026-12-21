@@ -23,7 +23,7 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="archive-filter">
-      <mat-label>{{ 'projects.form.lostReason' | translate }}</mat-label>
+      <mat-label>{{ 'projects.lostReason.label' | translate }}</mat-label>
       <mat-select [(ngModel)]="lostReasonFilter" (ngModelChange)="onSearch()" data-archive-reason>
         <mat-option value="">{{ 'common.all' | translate }}</mat-option>
         @for (reason of lostReasons; track reason) {
@@ -41,11 +41,11 @@
   </div>
 
   @if (!isLoading && !loadFailed && selection.size > 0) {
-    <div class="archive-selection-bar" role="region" [attr.aria-label]="'common.selection.bar' | translate" data-archive-bulk>
+    <div class="archive-selection-bar" role="region" [attr.aria-label]="'common.actions' | translate" data-archive-bulk>
       <mat-checkbox [checked]="selection.hasAll(filteredIds)" [indeterminate]="selection.hasSome(filteredIds)"
         (change)="selection.toggleAll(filteredIds)" [aria-label]="'common.selection.selectAll' | translate">
       </mat-checkbox>
-      <span class="selection-count">{{ countKey('common.selection.selected', selection.size) | translate:{ count: selection.size } }}</span>
+      <span class="selection-count">{{ countKey('common.selection.count', selection.size) | translate:{ count: selection.size } }}</span>
       @if (selectedRestorableIds.length > 0) {
         <button mat-stroked-button type="button" [disabled]="bulkBusy" (click)="restoreSelected()" data-archive-bulk-restore>
           <mat-icon>unarchive</mat-icon>
@@ -104,7 +104,11 @@
               @if (project.startDate) {
                 <span>{{ project.startDate | date:'MMM yyyy' }}</span>
               }
-              <span>{{ project.dailyRate }} €{{ 'common.perDay' | translate }}</span>
+              @if (project.pricingKind === 'FORFAIT' && project.fixedBudget) {
+                <span>{{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.card.forfaitBudget' | translate }})</span>
+              } @else if (project.dailyRate) {
+                <span>{{ project.dailyRate }} €{{ 'common.perDay' | translate }}</span>
+              }
             </div>
             @if (project.archivedAt) {
               <div class="archive-archived">

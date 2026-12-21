@@ -92,6 +92,11 @@ export class SourceListComponent implements OnInit, OnDestroy {
     this.loadSources();
   }
 
+  onFilterChange(): void {
+    this.pageIndex = 0;
+    this.applyFilters();
+  }
+
   applyFilters(): void {
     const search = this.searchQuery.trim().toLowerCase();
     const matches = this.sources.filter(source =>

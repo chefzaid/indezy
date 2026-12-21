@@ -11,7 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, catchError, combineLatest, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, filter, map, of, switchMap, tap } from 'rxjs';
 import {
   Offer,
   OfferFilters,
@@ -107,31 +107,29 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   private loadedSitesKind: OfferPricingKind | null = null;
 
   ngOnInit(): void {
-    const initialKind: OfferPricingKind = this.route.snapshot?.queryParamMap &&
-      offerQueryFromParams(this.route.snapshot.queryParamMap).pricingKind === 'FORFAIT' ? 'FORFAIT' : 'REGIE';
-    this.loadedSitesKind = initialKind;
-    forkJoin({
-      regions: this.offerService.regions().pipe(catchError(() => of([]))),
-      sites: this.offerService.sites(initialKind).pipe(catchError(() => of([])))
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ regions, sites }) => {
+    this.offerService.regions().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe(regions => {
       this.regions = regions;
-      this.sites = sites;
-      this.keptSites = sites.filter(site => !site.excluded);
+      this.changes.markForCheck();
+    });
+    combineLatest([this.route.queryParamMap, this.reload$]).pipe(
+      map(([params]): OfferPricingKind => offerQueryFromParams(params).pricingKind === 'FORFAIT' ? 'FORFAIT' : 'REGIE'),
+      filter(kind => this.loadedSitesKind !== kind),
+      switchMap(kind => this.offerService.sites(kind).pipe(
+        map(sites => ({ kind, sites })),
+        catchError(() => of(null))
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => {
+      if (!result) {
+        return;
+      }
+      this.loadedSitesKind = result.kind;
+      this.sites = result.sites;
+      this.keptSites = result.sites.filter(site => !site.excluded);
       this.changes.markForCheck();
     });
     combineLatest([this.route.queryParamMap, this.reload$]).pipe(
       map(([params]) => offerQueryFromParams(params)),
-      tap(query => {
-        const kind: OfferPricingKind = query.pricingKind === 'FORFAIT' ? 'FORFAIT' : 'REGIE';
-        if (this.loadedSitesKind !== kind) {
-          this.loadedSitesKind = kind;
-          this.offerService.sites(kind).pipe(catchError(() => of(this.sites)), takeUntilDestroyed(this.destroyRef)).subscribe(sites => {
-            this.sites = sites;
-            this.keptSites = sites.filter(site => !site.excluded);
-            this.changes.markForCheck();
-          });
-        }
-      }),
       tap(query => {
         this.query = query;
         this.loading = true;

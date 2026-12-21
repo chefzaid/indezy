@@ -266,7 +266,7 @@
               @if (project.pricingKind === 'FORFAIT' && project.fixedBudget) {
                 <div class="detail-item" data-forfait-budget>
                   <mat-icon>euro</mat-icon>
-                  <span>{{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.forfaitBudget' | translate }})</span>
+                  <span>{{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.card.forfaitBudget' | translate }})</span>
                 </div>
               } @else if (project.dailyRate) {
                 <div class="detail-item">

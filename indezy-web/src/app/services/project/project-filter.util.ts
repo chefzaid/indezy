@@ -269,7 +269,8 @@ function sortValue(project: ProjectDto, sortBy: string): string | number | null 
     case 'startDate':
       return project.startDate ? new Date(project.startDate).getTime() : null;
     case 'dailyRate':
-      return project.dailyRate !== null && project.dailyRate !== undefined ? project.dailyRate : null;
+      return project.pricingKind !== 'FORFAIT' && project.dailyRate !== null && project.dailyRate !== undefined && project.dailyRate > 0
+        ? project.dailyRate : null;
     case 'role':
       return project.role?.toLowerCase() || '';
     case 'clientName':

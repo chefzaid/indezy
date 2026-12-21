@@ -111,7 +111,7 @@ export class ArchiveComponent implements OnInit {
   }
 
   get selectedRestorableIds(): number[] {
-    return this.archivedProjects
+    return this.filteredProjects
       .filter(project => project.id !== undefined && this.selection.has(project.id) && !!project.archivedAt)
       .map(project => project.id!);
   }
@@ -164,6 +164,7 @@ export class ArchiveComponent implements OnInit {
       error: () => {
         this.bulkBusy = false;
         this.notificationService.error('archive.restoreError');
+        this.loadArchive();
       }
     });
   }
@@ -223,6 +224,7 @@ export class ArchiveComponent implements OnInit {
       list = list.filter(project => project.lostReason === this.lostReasonFilter);
     }
     this.filteredProjects = list;
+    this.selection.retain(this.filteredProjects.map(item => item.id));
   }
 
   private time(project: ProjectDto): number {

@@ -1,6 +1,7 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -48,6 +49,7 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly document = inject(DOCUMENT);
@@ -67,7 +69,7 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
     if (!freelanceId) {
       return;
     }
-    this.commute.getMap(freelanceId).subscribe({
+    this.commute.getMap(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => this.show(data),
       error: () => this.notifications.error('projects.map.loadError')
     });
@@ -87,12 +89,16 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.map?.remove();
+    this.map = undefined;
   }
 
   private show(data: OpportunityMap): void {
+    if (!this.map) {
+      return;
+    }
     this.data = data;
     this.changes.markForCheck();
-    const map = this.map!;
+    const map = this.map;
     const points: L.LatLngTuple[] = [];
     if (data.home) {
       const home: L.LatLngTuple = [data.home.latitude, data.home.longitude];

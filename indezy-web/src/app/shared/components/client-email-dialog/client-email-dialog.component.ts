@@ -137,7 +137,9 @@ export class ClientEmailDialogComponent implements OnInit {
       const preferred = prefer ? this.contacts.find(contact =>
         prefer.test([contact.email, contact.firstName, contact.lastName, contact.notes].filter(Boolean).join(' '))) : undefined;
       this.form.patchValue({ recipient: (preferred ?? this.contacts[0])?.id ?? null });
-      this.write();
+      if (!this.form.controls.subject.dirty && !this.form.controls.body.dirty) {
+        this.write();
+      }
       this.changes.markForCheck();
     });
   }
@@ -183,7 +185,7 @@ export class ClientEmailDialogComponent implements OnInit {
           return;
         }
         this.data.sent().subscribe({
-          next: answer => this.dialogRef?.close(answer),
+          next: answer => this.dialogRef?.close(answer ?? true),
           error: () => this.dialogRef?.close(true)
         });
       },

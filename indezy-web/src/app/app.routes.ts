@@ -249,7 +249,8 @@ export const routes: Routes = [
     path: 'activity-reports',
     title: 'activityReportsPage.title',
     loadComponent: () => import('./components/activity-reports/activity-reports.component').then(m => m.ActivityReportsComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard],
+    canDeactivate: [unsavedChangesGuard]
   },
   {
     path: 'invoices',

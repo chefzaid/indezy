@@ -560,7 +560,7 @@
   border-radius: 999px;
 
   &.on {
-    border-color: #15803d;
-    color: #15803d;
+    border-color: var(--app-positive);
+    color: var(--app-positive);
   }
 }

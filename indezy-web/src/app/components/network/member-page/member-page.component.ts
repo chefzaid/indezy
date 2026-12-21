@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, distinctUntilChanged, map, skip, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, distinctUntilChanged, map, skip, switchMap } from 'rxjs';
 
 import { AuthorActivity, MemberAbout, MemberCard, MemberPage, MutualFollows, NetworkPost } from '../../../models';
 import { ShownTestimonial } from '../../../models/testimonial.models';
@@ -103,52 +103,52 @@ export class MemberPageComponent implements OnInit {
     this.route.paramMap.pipe(map(params => params.get('handle') ?? ''), switchMap(handle => {
       this.loading = true;
       this.list = null;
-      return this.network.page(handle);
-    }), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: page => {
-        this.page = page;
-        this.pageTitle.nameCurrentPage(`${page.card.firstName} ${page.card.lastName}`);
-        this.problem = null;
-        this.loading = false;
-        this.loadPosts(0);
-        this.loadRecommendations(page.card.handle);
-        this.loadPinned(page.pinnedPostId ?? null);
-        this.about = null;
-        this.network.memberAbout(page.card.handle).subscribe({
-          next: about => {
-            this.about = about;
+      return this.network.page(handle).pipe(
+        catchError((error: HttpErrorResponse) => {
+          this.loading = false;
+          this.problem = error.status === 409 ? 'notMember' : error.status === 404 ? 'notFound' : 'error';
+          this.changes.markForCheck();
+          return EMPTY;
+        })
+      );
+    }), takeUntilDestroyed(this.destroyRef)).subscribe(page => {
+      this.page = page;
+      this.pageTitle.nameCurrentPage(`${page.card.firstName} ${page.card.lastName}`);
+      this.problem = null;
+      this.loading = false;
+      this.loadPosts(0);
+      this.loadRecommendations(page.card.handle);
+      this.loadPinned(page.pinnedPostId ?? null);
+      this.about = null;
+      this.network.memberAbout(page.card.handle).subscribe({
+        next: about => {
+          this.about = about;
+          this.changes.markForCheck();
+        },
+        error: () => this.about = null
+      });
+      if (!page.own) {
+        // Told to the member under **Who viewed my page**, in the background.
+        this.network.recordView(page.card.handle).subscribe({ error: () => undefined });
+        this.mutual = null;
+        this.network.mutual(page.card.handle).subscribe({
+          next: mutual => {
+            this.mutual = mutual.count ? mutual : null;
             this.changes.markForCheck();
           },
-          error: () => this.about = null
+          error: () => this.mutual = null
         });
-        if (!page.own) {
-          // Told to the member under **Who viewed my page**, in the background.
-          this.network.recordView(page.card.handle).subscribe({ error: () => undefined });
-          this.mutual = null;
-          this.network.mutual(page.card.handle).subscribe({
-            next: mutual => {
-              this.mutual = mutual.count ? mutual : null;
-              this.changes.markForCheck();
-            },
-            error: () => this.mutual = null
-          });
-        } else {
-          this.network.activity(true).subscribe({
-            next: activity => {
-              this.activity = activity;
-              this.changes.markForCheck();
-            },
-            error: () => this.activity = null
-          });
-        }
-        this.openTab(this.route.snapshot.queryParamMap.get('tab'));
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.loading = false;
-        this.problem = error.status === 409 ? 'notMember' : error.status === 404 ? 'notFound' : 'error';
-        this.changes.markForCheck();
+      } else {
+        this.network.activity(true).subscribe({
+          next: activity => {
+            this.activity = activity;
+            this.changes.markForCheck();
+          },
+          error: () => this.activity = null
+        });
       }
+      this.openTab(this.route.snapshot.queryParamMap.get('tab'));
+      this.changes.markForCheck();
     });
     // A tab asked from elsewhere on the same page (the card beside the feed).
     this.route.queryParamMap.pipe(map(params => params.get('tab')), distinctUntilChanged(), skip(1), takeUntilDestroyed(this.destroyRef))

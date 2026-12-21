@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, QueryList, ViewChildren, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,6 +18,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { toIsoDate } from '../../shared/locale/app-locale';
 import { ActivityReportCardComponent } from '../projects/activity-report-card/activity-report-card.component';
 import { MissionEndActionComponent } from '../projects/mission-end-action/mission-end-action.component';
+import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 
 /**
  * The missions in progress, each with its activity report of the month to fill in and send, and the button that ends
@@ -31,9 +32,19 @@ import { MissionEndActionComponent } from '../projects/mission-end-action/missio
   styleUrls: ['./activity-reports.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class ActivityReportsComponent implements OnInit {
+export class ActivityReportsComponent implements OnInit, LeavesUnsaved {
+  @ViewChildren(ActivityReportCardComponent) private reportCards?: QueryList<ActivityReportCardComponent>;
   missions: ProjectDto[] = [];
   isLoading = true;
+
+  hasUnsavedChanges(): boolean {
+    return this.reportCards?.some(card => card.dirty) ?? false;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
 
   private readonly authService = inject(AuthService);
   private readonly projectService = inject(ProjectService);

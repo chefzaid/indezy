@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { passwordMaxBytes } from '../../../shared/utils/password-max-bytes';
 import { emailLinkToken } from './email-link-token';
 
 /** The reset link's page: a new password, typed twice, set and signed in; an expired link says so and offers another. */
@@ -56,7 +57,7 @@ export class ResetPasswordComponent {
   /** The link's token after `#`, never sent to the server or another site; `?token=` from the links emailed before. */
   readonly token = emailLinkToken(inject(ActivatedRoute));
   readonly form = inject(FormBuilder).nonNullable.group({
-    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
+    password: ['', [Validators.required, Validators.minLength(8), passwordMaxBytes]],
     confirm: ['', Validators.required]
   }, { validators: (group: AbstractControl): ValidationErrors | null =>
     group.get('password')?.value === group.get('confirm')?.value ? null : { mismatch: true } });

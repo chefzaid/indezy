@@ -99,7 +99,10 @@ export class ContactListComponent implements OnInit, OnDestroy {
       debounceTime(200),
       distinctUntilChanged(),
       takeUntil(this.destroy$)
-    ).subscribe(() => this.applyFilters());
+    ).subscribe(() => {
+      this.pageIndex = 0;
+      this.applyFilters();
+    });
   }
 
   ngOnInit(): void {
@@ -217,6 +220,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
     this.searchQuery = '';
     this.selectedClient = '';
     this.pageIndex = 0;
+    this.searchSubject.next('');
     this.applyFilters();
   }
 
@@ -243,14 +247,16 @@ export class ContactListComponent implements OnInit, OnDestroy {
           .subscribe({
             next: result => {
               this.notificationService.success(
-                result.skipped > 0 ? 'contacts.import.successWithSkipped' : 'contacts.import.success',
+                'contacts.import.result',
                 4500,
                 { imported: result.imported, skipped: result.skipped }
               );
               this.loadContacts();
               this.loadClients();
             },
-            error: () => this.notificationService.error('contacts.import.error')
+            error: (err: { status?: number }) => this.notificationService.error(
+              err?.status === 400 ? 'contacts.import.tooMany' : 'contacts.import.error'
+            )
           });
       });
   }

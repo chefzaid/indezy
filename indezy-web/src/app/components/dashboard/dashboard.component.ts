@@ -145,14 +145,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.destroyCharts();
   }
 
-  loadDashboardData(): void {
+  loadDashboardData(forceProjects = false): void {
     if (!this.currentUser?.id) {
       return;
     }
     const freelanceId = this.currentUser.id;
     const seasonId = this.selectedSeason?.id ?? null;
 
-    if (this.loadedProjectsForUserId === freelanceId) {
+    if (!forceProjects && this.loadedProjectsForUserId === freelanceId) {
       this.updateRecentProjects();
     } else {
       this.projectService.getByFreelanceId(freelanceId).subscribe({
@@ -240,11 +240,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   switchView(mode: string): void {
     if (mode === 'overview' || mode === 'kanban') {
+      const leavingKanban = this.viewMode === 'kanban' && mode === 'overview';
       this.viewMode = mode;
       try {
         localStorage.setItem(DashboardComponent.VIEW_MODE_KEY, mode);
       } catch {
         // Storage can be unavailable (private mode); the choice then lasts for this visit only.
+      }
+      if (leavingKanban) {
+        this.loadedProjectsForUserId = null;
+        this.loadDashboardData(true);
       }
       this.cdr.detectChanges();
       if (mode === 'overview' && this.dashboardStats) {

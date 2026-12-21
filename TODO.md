@@ -11,14 +11,14 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Gate CI `01-release` on `03-security`** (`.gitlab-ci.yml`): add `03-security` (`artifacts: false`) to `01-release.needs` so critical CVE/secret failures block release.
 - [ ] **Private community & private account privacy leaks** (`NetworkCommunityService`, `NetworkPostService`, `NetworkSearchService`, `NetworkDigestService`, `NetworkMissionAlerts`, `NetworkNotificationService`, `NetworkFeedService`, `NetworkForYouService`): enforce `requireReadable` on community `members()`/`posts()`, pass `communityId` before spam-hold & mentions (store `communityId` on `NetworkHeld`), and apply `closedCommunities` + `follows.locked` consistently across search, digest, mission alerts, notifications, feed, and For You.
 - [ ] **2FA / TOTP security hardening** (`AuthService`, `AuthController`, `UserService`, `UserController`): enforce custom CSRF header & 2FA/MFA check on Keycloak SSO / `/auth/sso/restore`, use atomic conditional `lastTotpStep` claim in `AuthService.login()`, and use `matchingStep()` + per-user rate limiting on `verifyTwoFactor`/`disableTwoFactor`.
-- [ ] **Fix broken i18n keys rendered verbatim in UI & client emails** (`invoices.component.ts`, `kanban-board.component.html`, `project-detail.component.html`, `project-list.component.html`, `archive.component.html`, `contact-list.component.ts`, `en.json`, `fr.json`).
-- [ ] **Fix dead RxJS `switchMap` streams after a single HTTP error** (`admin-accounts`, `member-page`, `network-community`, `post-page`, `tag-page`): wrap inner HTTP calls in `catchError` returning `EMPTY`.
+- [x] **Fix broken i18n keys rendered verbatim in UI & client emails** (`invoices.component.ts`, `kanban-board.component.html`, `project-detail.component.html`, `project-list.component.html`, `archive.component.html`, `contact-list.component.ts`, `en.json`, `fr.json`).
+- [x] **Fix dead RxJS `switchMap` streams after a single HTTP error** (`admin-accounts`, `member-page`, `network-community`, `post-page`, `tag-page`): wrap inner HTTP calls in `catchError` returning `EMPTY`.
 - [ ] **Fix division by zero (`ArithmeticException`) in `PurchaseOrderService` on Forfait / `dailyRate == 0` missions** (`PurchaseOrderService`).
 
 ### Pass 2 Bug fixes — High
 
-- [ ] **AI Autopilot "Edit & send" never removes sent draft from UI** (`autopilot-queue.component.ts`, `client-email-dialog.component.ts`): map `dismissDraft` to `true`, close with `answer ?? true`, and avoid overwriting dirty subject/body after async load.
-- [ ] **Compliance Vault inline image preview broken by `DomSanitizer`** (`compliance-preview-dialog.component.ts`): sanitize image `blob:` URL with `bypassSecurityTrustUrl`.
+- [x] **AI Autopilot "Edit & send" never removes sent draft from UI** (`autopilot-queue.component.ts`, `client-email-dialog.component.ts`): map `dismissDraft` to `true`, close with `answer ?? true`, and avoid overwriting dirty subject/body after async load.
+- [x] **Compliance Vault inline image preview broken by `DomSanitizer`** (`compliance-preview-dialog.component.ts`): sanitize image `blob:` URL with `bypassSecurityTrustUrl`.
 - [ ] **Invoice "Send by email" claims PDF is attached without attaching it (+ wrong language & empty due date)** (`invoices.component.ts`, `InvoiceController`, `InvoiceService`, `QuoteController`, `QuoteService`).
 - [ ] **Crediting a quote's final invoice still hides the "Invoice" button** (`QuoteService.toDto()`): exclude `InvoiceStatus.CREDITED` on `invoiceId`.
 - [ ] **French VAT, FEC, Factur-X & invoice-numbering concurrency bugs** (`AccountingExportService`, `InvoiceService`, `FacturXml`): skip `445660` for VAT-exempt expenses & flip negative amounts to positive on opposite side; forbid VAT > 0 on VAT-exempt invoice issue; lock `InvoiceCounter` before `findLatestIssueDate` and lock credited invoice in `creditable()`; use `line.getQuantity().negate()` in `fromQuote()`.
@@ -32,7 +32,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Fix HTTP 500 on French accented filenames in `PdfResponses.attachment()`** (`PdfResponses`).
 - [ ] **Wire optimistic locking (`@Version` + 409 handling) on frontend for 9 newly versioned entities + add backend locking to `PipelineTemplateService`, `SavedOfferSearchService`, `TestimonialService`, and `ComplianceDocumentService.replaceFile()`**.
 - [ ] **Clear cross-account state & cancel post-logout in-flight requests in root singletons & `localStorage`** (`MessageDraftsService`, `PostImpressionsService`, `OfferAlertsService`, `NetworkNoticesService`, `CapabilitiesService`, `BackNavigationService`, `SharedReads`, `AppComponent`, `AuthService`).
-- [ ] **Fix remaining Forfait rendering gaps, `reset-password` `passwordMaxBytes`, unsubscribed `OpportunityMapComponent` HTTP call, & missing CRA `canDeactivate` guards** (`client-detail`, `dashboard`, `archive`, `project-email-dialog`, `reset-password`, `opportunity-map`, `/activity-reports`, `/projects/:id`).
+- [x] **Fix remaining Forfait rendering gaps, `reset-password` `passwordMaxBytes`, unsubscribed `OpportunityMapComponent` HTTP call, & missing CRA `canDeactivate` guards** (`client-detail`, `dashboard`, `archive`, `project-email-dialog`, `reset-password`, `opportunity-map`, `/activity-reports`, `/projects/:id`).
 - [ ] **Fail closed in `EncryptedStringConverter.convertToDatabaseColumn()` when delegate is uninitialized** (`EncryptedStringConverter`).
 
 ### Pass 2 Bug fixes — Medium
@@ -40,14 +40,14 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Prevent HA multi-replica duplicate runs in `AutopilotService.runNightly()`** (PostgreSQL advisory lock / claim guard).
 - [ ] **Cache `OfferSearchService.sites(freelanceId, pricingKind)` per `OfferPricingKind`** (`OfferSearchService`).
 - [ ] **Use FR/EN category labels in Global Search for Expenses** (`GlobalSearchService`).
-- [ ] **Fix pagination & filter traps across list pages** (`ContactList` `clearFilters()` `distinctUntilChanged` & `pageIndex`, disappearing `<mat-paginator>` on `ContactList`/`SourceList`/`Invoices`/`Quotes`, `Invoices` draft-only years).
-- [ ] **Invalidate `DashboardComponent` `loadedProjectsForUserId` after Kanban switch or retry** (`dashboard.component.ts`).
-- [ ] **Fix frontend reactivity races & edge bugs** (`OfferFeedComponent` `sites(kind)` `switchMap` + retry, `ArchiveComponent` hidden-selection & partial-restore reload, `BookComponent` confirmation `cancelError`).
+- [x] **Fix pagination & filter traps across list pages** (`ContactList` `clearFilters()` `distinctUntilChanged` & `pageIndex`, disappearing `<mat-paginator>` on `ContactList`/`SourceList`/`Invoices`/`Quotes`, `Invoices` draft-only years).
+- [x] **Invalidate `DashboardComponent` `loadedProjectsForUserId` after Kanban switch or retry** (`dashboard.component.ts`).
+- [x] **Fix frontend reactivity races & edge bugs** (`OfferFeedComponent` `sites(kind)` `switchMap` + retry, `ArchiveComponent` hidden-selection & partial-restore reload, `BookComponent` confirmation `cancelError`).
 - [ ] **Fix uncancelled async races, stacked dialogs & `OnPush` `markForCheck()` gaps** (`NetworkEvent`, `MemberPage`, `Expenses`, `Invoices`, `Quotes`, `TagPage`, `OfferPage`, `OfferPublisher`, `NetworkSide`).
 - [ ] **Fix remaining form validation mismatches (`trimmed()`, `trimmedEmail`, integer pattern on `dailyRate`/`fixedBudget`) + `externalUrl(meetup.link)` + `CSS.escape` in `HelpPanelComponent`**.
 - [ ] **Fix back-navigation & query-param preservation** (Offer sub-pages `BackNavigationService`, `CalendarComponent.go()` `queryParamsHandling: 'merge'`, reactive `queryParamMap` on `Profile`/`ClientDetail`/`MemberDirectory`).
 - [ ] **Add `<app-load-failed (retry)>` error recovery on 8 remaining pages & `ProfilePrivacyComponent`** (`Invoices`, `Quotes`, `Expenses`, `ActivityReports`, `Compliance`, `Calendar`, `YearlyReview`, `OpportunityMap`, `ProfilePrivacy`).
-- [ ] **Fix dark-mode contrast & undefined CSS variables** (`network-feed`, `member-page`, `archive`, `help-article`, `profile-api-tokens`).
+- [x] **Fix dark-mode contrast & undefined CSS variables** (`network-feed`, `member-page`, `archive`, `help-article`, `profile-api-tokens`).
 - [ ] **Fix CSV formula injection edge cases** (`CsvText`, `AccountingExportService.register()`, `BillingIdentityDto.invoicePrefix`).
 - [ ] **Move CPU-heavy image transcoding outside `@Transactional`** (`DocumentLogoService`, `UserService.uploadAvatar`).
 - [ ] **Fix remaining N+1 queries, unbounded scans & Forfait referral math** (`ProjectReferralService`, `NetworkModerationService`, `NetworkMessageService`, `ContactEmailController`, `NetworkMissionAlerts`).
@@ -87,7 +87,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 ### Pass 2 Enhancements — Low
 
 - [ ] **Add `Ctrl/Cmd+K` alias for Global Search & consistent keyboard row link on `ContactList`**.
-- [ ] **Mobile-friendly "Open in new tab" fallback in `CompliancePreviewDialogComponent`**.
+- [x] **Mobile-friendly "Open in new tab" fallback in `CompliancePreviewDialogComponent`**.
 - [ ] **Deferred/reference-counted close on `AiClient` LRU eviction** (paired with safe LRU lifecycle).
 
 ## High priority — Full-app audit (2026-12-21)

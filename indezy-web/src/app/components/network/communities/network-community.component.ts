@@ -10,7 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { map, switchMap } from 'rxjs';
+import { EMPTY, catchError, map, switchMap } from 'rxjs';
 
 import { CommunityMember, CommunityPage, MemberCard, NetworkPost } from '../../../models';
 import { NetworkCommunitiesService } from '../../../services/network/network-communities.service';
@@ -71,18 +71,18 @@ export class NetworkCommunityComponent implements OnInit {
       this.missing = false;
       this.tab = 'posts';
       this.members = null;
-      return this.communities.page(slug);
-    }), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: page => {
-        this.page = page;
-        this.pageTitle.nameCurrentPage(page.community.name);
-        this.loadPosts(0);
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.missing = true;
-        this.changes.markForCheck();
-      }
+      return this.communities.page(slug).pipe(
+        catchError(() => {
+          this.missing = true;
+          this.changes.markForCheck();
+          return EMPTY;
+        })
+      );
+    }), takeUntilDestroyed(this.destroyRef)).subscribe(page => {
+      this.page = page;
+      this.pageTitle.nameCurrentPage(page.community.name);
+      this.loadPosts(0);
+      this.changes.markForCheck();
     });
   }
 

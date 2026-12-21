@@ -114,6 +114,11 @@ export class QuotesComponent implements OnInit {
     return all.slice(index * this.pageSize, (index + 1) * this.pageSize);
   }
 
+  get safePageIndex(): number {
+    const maxPage = Math.max(0, Math.ceil(this.shown.length / this.pageSize) - 1);
+    return Math.min(this.pageIndex, maxPage);
+  }
+
   onPageChange(event: PageEvent): void {
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;

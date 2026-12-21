@@ -82,12 +82,12 @@
           <input matInput [(ngModel)]="searchQuery" (ngModelChange)="resetPage()" [attr.aria-label]="'common.search' | translate" data-invoice-search>
           <mat-icon matSuffix>search</mat-icon>
         </mat-form-field>
-        @if (exportYears.length > 1) {
+        @if (filterYears.length > 1) {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'invoices.yearFilter' | translate }}</mat-label>
             <mat-select [(ngModel)]="selectedYear" (selectionChange)="resetPage()">
               <mat-option value="">{{ 'invoices.filters.ALL' | translate }}</mat-option>
-              @for (year of exportYears; track year) {
+              @for (year of filterYears; track year) {
                 <mat-option [value]="year">{{ year }}</mat-option>
               }
             </mat-select>
@@ -201,8 +201,8 @@
         </li>
       }
     </ul>
-    @if (shown.length > pageSize) {
-      <mat-paginator [length]="shown.length" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions"
+    @if (shown.length > pageSizeOptions[0]) {
+      <mat-paginator [length]="shown.length" [pageIndex]="safePageIndex" [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions"
         (page)="onPageChange($event)"></mat-paginator>
     }
   }

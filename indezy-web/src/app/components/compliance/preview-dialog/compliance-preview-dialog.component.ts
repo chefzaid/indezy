@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl, SafeUrl } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -22,13 +22,18 @@ import { saveBlob } from '../../../shared/utils/download-file';
         <div class="state"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (failed) {
         <p class="state" role="alert">{{ 'compliance.downloadError' | translate }}</p>
-      } @else if (isPdf && safeUrl) {
-        <iframe class="pdf-frame" [src]="safeUrl" [title]="document.fileName"></iframe>
-      } @else if (rawUrl) {
-        <img class="image-preview" [src]="rawUrl" [alt]="document.fileName">
+      } @else if (isPdf && safeResourceUrl) {
+        <iframe class="pdf-frame" [src]="safeResourceUrl" [title]="document.fileName"></iframe>
+      } @else if (safeImageUrl) {
+        <img class="image-preview" [src]="safeImageUrl" [alt]="document.fileName">
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      @if (safeOpenUrl) {
+        <a mat-stroked-button [href]="safeOpenUrl" target="_blank" rel="noopener noreferrer" data-preview-open-tab>
+          <mat-icon>open_in_new</mat-icon>{{ 'common.openInNewTab' | translate }}
+        </a>
+      }
       @if (blob) {
         <button mat-stroked-button type="button" (click)="download()">
           <mat-icon>download</mat-icon>{{ 'compliance.download' | translate }}
@@ -75,7 +80,9 @@ export class CompliancePreviewDialogComponent implements OnInit, OnDestroy {
   failed = false;
   blob: Blob | null = null;
   rawUrl: string | null = null;
-  safeUrl: SafeResourceUrl | null = null;
+  safeResourceUrl: SafeResourceUrl | null = null;
+  safeImageUrl: SafeUrl | null = null;
+  safeOpenUrl: SafeUrl | null = null;
   private sub?: Subscription;
 
   get isPdf(): boolean {
@@ -87,7 +94,9 @@ export class CompliancePreviewDialogComponent implements OnInit, OnDestroy {
       next: blob => {
         this.blob = blob;
         this.rawUrl = URL.createObjectURL(blob);
-        this.safeUrl = this.isPdf ? this.sanitizer.bypassSecurityTrustResourceUrl(this.rawUrl) : null;
+        this.safeOpenUrl = this.sanitizer.bypassSecurityTrustUrl(this.rawUrl);
+        this.safeResourceUrl = this.isPdf ? this.sanitizer.bypassSecurityTrustResourceUrl(this.rawUrl) : null;
+        this.safeImageUrl = this.isPdf ? null : this.safeOpenUrl;
         this.loading = false;
         this.changes.markForCheck();
       },

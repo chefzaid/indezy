@@ -94,7 +94,7 @@ export class InvoicesComponent implements OnInit {
       if (!statusOk) {
         return false;
       }
-      if (this.selectedYear !== '' && Number((invoice.issueDate ?? invoice.periodStart ?? '').slice(0, 4)) !== this.selectedYear) {
+      if (this.selectedYear !== '' && Number((invoice.issueDate ?? invoice.periodStart ?? invoice.createdAt ?? '').slice(0, 4)) !== this.selectedYear) {
         return false;
       }
       if (this.selectedClient && invoice.clientName !== this.selectedClient) {
@@ -113,6 +113,19 @@ export class InvoicesComponent implements OnInit {
     const maxPage = Math.max(0, Math.ceil(all.length / this.pageSize) - 1);
     const index = Math.min(this.pageIndex, maxPage);
     return all.slice(index * this.pageSize, (index + 1) * this.pageSize);
+  }
+
+  get safePageIndex(): number {
+    const maxPage = Math.max(0, Math.ceil(this.shown.length / this.pageSize) - 1);
+    return Math.min(this.pageIndex, maxPage);
+  }
+
+  /** Every year represented among invoices (including drafts), latest first, for the list year filter. */
+  get filterYears(): number[] {
+    const years = this.invoices
+      .map(invoice => Number((invoice.issueDate ?? invoice.periodStart ?? invoice.createdAt ?? '').slice(0, 4)))
+      .filter(year => year > 0);
+    return [...new Set(years)].sort((a, b) => b - a);
   }
 
   onPageChange(event: PageEvent): void {
@@ -232,19 +245,25 @@ export class InvoicesComponent implements OnInit {
   /** Opens a prefilled email dialog to send an issued invoice to one of its client's contacts. */
   sendByEmail(invoice: Invoice): void {
     const number = invoice.number ?? '';
-    const amount = `${invoice.total.toFixed(2)} ${this.symbol(invoice)}`;
+    const en = invoice.language === 'EN';
+    const locale = en ? 'en-GB' : 'fr-FR';
+    const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: invoice.currency ?? 'EUR' }).format(invoice.total);
+    const due = invoice.dueDate ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${invoice.dueDate}T12:00:00`)) : '';
+    const roleSuffix = invoice.projectRole ? ` — ${invoice.projectRole}` : '';
     const data: ClientEmailDialogData = {
       title: this.translate.instant('invoices.sendEmailTitle', { number }),
       clientId: invoice.clientId,
       projectId: invoice.projectId ?? null,
-      language: invoice.language === 'EN' ? 'EN' : 'FR',
+      language: en ? 'EN' : 'FR',
       prefer: /compt|factur|billing|finance|admin/i,
       write: (firstName, signature) => {
-        const greeting = firstName ? this.translate.instant('emails.greetingNamed', { firstName }) : this.translate.instant('emails.greeting');
-        return {
-          subject: this.translate.instant('invoices.sendEmailSubject', { number, role: invoice.projectRole ? ` — ${invoice.projectRole}` : '' }),
-          body: this.translate.instant('invoices.sendEmailBody', { greeting, number, amount, dueDate: invoice.dueDate ?? '', signature })
-        };
+        const greeting = en ? `Hello${firstName ? ' ' + firstName : ''},` : `Bonjour${firstName ? ' ' + firstName : ''},`;
+        const duePart = due ? (en ? ` (due on ${due})` : ` (échéance le ${due})`) : '';
+        const subject = en ? `Invoice ${number}${roleSuffix}` : `Facture ${number}${roleSuffix}`;
+        const body = en
+          ? `${greeting}\n\nInvoice ${number} for ${amount}${duePart} is ready.\n\nPlease do not hesitate to reach out if you have any questions.\n\nKind regards,\n${signature}`.trimEnd()
+          : `${greeting}\n\nLa facture ${number} d'un montant de ${amount}${duePart} est prête.\n\nN'hésitez pas à revenir vers moi pour toute question.\n\nBien cordialement,\n${signature}`.trimEnd();
+        return { subject, body };
       }
     };
     this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,

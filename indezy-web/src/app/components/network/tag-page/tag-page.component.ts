@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { map, switchMap } from 'rxjs';
+import { EMPTY, Subscription, catchError, map, switchMap } from 'rxjs';
 
 import { NetworkPost, Offer, TagPage, NetworkMeetup } from '../../../models';
 import { OfferService } from '../../../services/offer/offer.service';
@@ -54,32 +54,48 @@ export class TagPageComponent implements OnInit {
   events: NetworkMeetup[] | null = null;
   /** The offer feed's address for every mission of the skill. */
   allMissions: Record<string, unknown> = {};
+  private orderSub?: Subscription;
+  loadingMore = false;
 
   ngOnInit(): void {
-    this.route.paramMap.pipe(map(params => params.get('tag') ?? ''), switchMap(tag => this.network.tagPage(tag)),
-      takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: page => this.show(page),
-      error: () => this.notifications.error('network.tags.loadError')
-    });
+    this.route.paramMap.pipe(
+      map(params => params.get('tag') ?? ''),
+      switchMap(tag => this.network.tagPage(tag).pipe(
+        catchError(() => {
+          this.notifications.error('network.tags.loadError');
+          return EMPTY;
+        })
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(page => this.show(page));
   }
 
   more(): void {
-    this.network.tagPage(this.page!.tag, this.page!.posts.page + 1, this.sort).subscribe({
+    if (this.loadingMore || !this.page) {
+      return;
+    }
+    this.loadingMore = true;
+    this.network.tagPage(this.page.tag, this.page.posts.page + 1, this.sort).subscribe({
       next: page => {
         this.posts = [...this.posts, ...page.posts.posts];
         this.page = page;
+        this.loadingMore = false;
       },
-      error: () => this.notifications.error('network.tags.loadError')
+      error: () => {
+        this.loadingMore = false;
+        this.notifications.error('network.tags.loadError');
+      }
     });
   }
 
   /** Lists the posts in the other order, from the first page. */
   order(sort: 'recent' | 'liked'): void {
-    if (sort === this.sort) {
+    if (sort === this.sort || !this.page) {
       return;
     }
     this.sort = sort;
-    this.network.tagPage(this.page!.tag, 0, sort).subscribe({
+    this.orderSub?.unsubscribe();
+    this.orderSub = this.network.tagPage(this.page.tag, 0, sort).subscribe({
       next: page => this.show(page),
       error: () => this.notifications.error('network.tags.loadError')
     });

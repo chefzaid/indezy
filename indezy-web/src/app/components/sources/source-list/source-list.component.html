@@ -16,12 +16,12 @@
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
             <mat-label>{{ 'common.search' | translate }}</mat-label>
             <mat-icon matPrefix>search</mat-icon>
-            <input matInput [(ngModel)]="searchQuery" (ngModelChange)="applyFilters()"
+            <input matInput [(ngModel)]="searchQuery" (ngModelChange)="onFilterChange()"
               [placeholder]="'sources.namePlaceholder' | translate">
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'common.type' | translate }}</mat-label>
-            <mat-select [(ngModel)]="typeFilter" (ngModelChange)="applyFilters()">
+            <mat-select [(ngModel)]="typeFilter" (ngModelChange)="onFilterChange()">
               <mat-option value="">{{ 'common.all' | translate }}</mat-option>
               @for (type of sourceTypes; track type) {
                 <mat-option [value]="type">{{ getTypeLabel(type) }}</mat-option>
@@ -30,7 +30,7 @@
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'sources.usefulness' | translate }}</mat-label>
-            <mat-select [(ngModel)]="minRating" (ngModelChange)="applyFilters()">
+            <mat-select [(ngModel)]="minRating" (ngModelChange)="onFilterChange()">
               <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
               @for (rating of [3, 4, 5]; track rating) {
                 <mat-option [value]="rating">{{ getRatingDisplay(rating) }}</mat-option>
@@ -39,7 +39,7 @@
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'common.sortBy' | translate }}</mat-label>
-            <mat-select [(ngModel)]="sortBy" (ngModelChange)="applyFilters()" data-sources-sort>
+            <mat-select [(ngModel)]="sortBy" (ngModelChange)="onFilterChange()" data-sources-sort>
               <mat-option value="name">{{ 'common.name' | translate }}</mat-option>
               <mat-option value="type">{{ 'common.type' | translate }}</mat-option>
               <mat-option value="projects">{{ 'sources.opportunities' | translate }}</mat-option>
@@ -147,7 +147,7 @@
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
             <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
           </table>
-          @if (filteredSources.length > pageSize) {
+          @if (filteredSources.length > pageSizeOptions[0]) {
             <mat-paginator [length]="filteredSources.length" [pageIndex]="pageIndex" [pageSize]="pageSize"
               [pageSizeOptions]="pageSizeOptions" (page)="onPageChange($event)"></mat-paginator>
           }

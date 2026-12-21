@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, debounceTime, distinctUntilChanged, switchMap, takeUntil } from 'rxjs';
+import { Subject, EMPTY, catchError, debounceTime, distinctUntilChanged, switchMap, takeUntil } from 'rxjs';
 
 import { AdminAccount, AdminAccountPage } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
@@ -39,12 +39,14 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
     this.searches.pipe(
       debounceTime(250),
       distinctUntilChanged((a, b) => a.query === b.query && a.page === b.page),
-      switchMap(search => this.admin.accounts(search.query, search.page)),
+      switchMap(search => this.admin.accounts(search.query, search.page).pipe(
+        catchError(() => {
+          this.notifications.error('admin.loadError');
+          return EMPTY;
+        })
+      )),
       takeUntil(this.destroy$)
-    ).subscribe({
-      next: result => this.result = result,
-      error: () => this.notifications.error('admin.loadError')
-    });
+    ).subscribe(result => this.result = result);
     this.search(0);
   }
 

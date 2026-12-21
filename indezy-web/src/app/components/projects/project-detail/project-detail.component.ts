@@ -3,7 +3,7 @@ import { ActivityReportCardComponent } from '../activity-report-card/activity-re
 import { PurchaseOrdersCardComponent } from '../purchase-orders/purchase-orders-card.component';
 import { ReferralCardComponent } from '../referral-card/referral-card.component';
 import { ProjectLinkComponent } from '../../../shared/components/project-link/project-link.component';
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, LOCALE_ID, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, LOCALE_ID, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
 import { CommonModule, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
@@ -77,6 +77,7 @@ import { TranslatedTitleStrategy } from '../../../shared/services/translated-tit
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { countKey } from '../../../shared/utils/count-key';
+import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 
 @Component({
     selector: 'app-project-detail',
@@ -107,7 +108,7 @@ import { countKey } from '../../../shared/utils/count-key';
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./project-detail.component.scss']
 })
-export class ProjectDetailComponent implements OnInit, OnDestroy {
+export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
 
@@ -115,6 +116,16 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
   private readonly pageTitle = inject(TranslatedTitleStrategy);
   private readonly backNavigation = inject(BackNavigationService);
   @ViewChild('statusTrigger') private statusTrigger?: MatMenuTrigger;
+  @ViewChild(ActivityReportCardComponent) private activityReportCard?: ActivityReportCardComponent;
+
+  hasUnsavedChanges(): boolean {
+    return this.activityReportCard?.dirty ?? false;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    warnIfUnsaved(this, event);
+  }
   private readonly injector = inject(Injector);
   project?: ProjectDto;
   /** A declined opportunity as a mission to pass on in the network, its client left out. */

@@ -35,6 +35,9 @@
           <mat-icon class="state-icon done" aria-hidden="true">event_available</mat-icon>
           <h1>{{ 'booking.public.confirmedTitle' | translate }}</h1>
           <p>{{ 'booking.public.confirmed' | translate:{ freelancer: confirmation.freelancer, date: (confirmation.startsAt | date:'fullDate'), time: (confirmation.startsAt | date:'HH:mm') } }}</p>
+          @if (cancelError) {
+            <p class="form-error" role="alert">{{ 'booking.public.cancelError' | translate }}</p>
+          }
           @if (confirmation.cancelToken; as token) {
             <div class="confirmation-actions">
               <a mat-stroked-button [href]="icsUrl(token)" download="call.ics" data-book-download-ics>

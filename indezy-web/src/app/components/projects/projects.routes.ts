@@ -21,6 +21,7 @@ export const projectRoutes: Routes = [
   },
   {
     path: ':id',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-detail/project-detail.component').then(m => m.ProjectDetailComponent)
   },
   {

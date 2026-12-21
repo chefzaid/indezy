@@ -125,8 +125,13 @@ export class ComplianceComponent implements OnInit {
     this.dialog.open(CompliancePreviewDialogComponent, { data: document, width: '820px', maxWidth: '95vw' });
   }
 
+  readonly replacingIds = new Set<number>();
+
   /** Triggers the hidden file input to replace a document's file in place without breaking share links. */
   startReplaceFile(document: ComplianceDocument): void {
+    if (this.replacingIds.has(document.id)) {
+      return;
+    }
     this.replacingDocument = document;
     const input = this.replaceFileInput?.nativeElement;
     if (input) {
@@ -140,16 +145,22 @@ export class ComplianceComponent implements OnInit {
     const file = input.files?.[0];
     const target = this.replacingDocument;
     this.replacingDocument = null;
-    if (!file || !target) {
+    if (!file || !target || this.replacingIds.has(target.id)) {
       return;
     }
+    this.replacingIds.add(target.id);
     this.compliance.replaceFile(target.id, file).subscribe({
       next: saved => {
+        this.replacingIds.delete(target.id);
         this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
         this.notifications.success('compliance.fileReplaced');
       },
       error: (error: HttpErrorResponse) => {
-        this.notifications.error(error.status === 400 ? 'compliance.refused' : 'compliance.saveError');
+        this.replacingIds.delete(target.id);
+        const key = error.status === 413 ? 'compliance.tooLarge'
+          : error.status === 503 ? 'compliance.scanUnavailable'
+            : error.status === 400 ? 'compliance.refused' : 'compliance.saveError';
+        this.notifications.error(key);
       }
     });
   }

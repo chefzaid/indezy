@@ -259,7 +259,9 @@ export class ProjectEmailDialogComponent implements OnInit {
       lastName: contact?.lastName,
       company: contact?.clientName ?? this.project.middlemanName ?? this.project.clientName,
       role: this.project.role,
-      rate: this.project.dailyRate ? `${formatNumber(this.project.dailyRate, this.locale, '1.0-0')} €` : undefined,
+      rate: this.project.pricingKind === 'FORFAIT' && this.project.fixedBudget
+        ? `${formatNumber(this.project.fixedBudget, this.locale, '1.0-0')} €`
+        : this.project.dailyRate ? `${formatNumber(this.project.dailyRate, this.locale, '1.0-0')} €` : undefined,
       availability: profile?.availabilityDate ? formatDate(profile.availabilityDate, 'longDate', this.locale) : undefined,
       myName: profile ? `${profile.firstName ?? ''} ${profile.lastName ?? ''}` : undefined,
       myPhone: profile?.phone,
