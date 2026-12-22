@@ -2,6 +2,26 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Offres au Forfait, 6 nouveaux sites et création de devis
+
+Le fil d'offres couvre désormais 28 sources avec 6 sites de projets au forfait et marchés publics IT (**Codeur.com**, **ProgOnline**, **Graphiste.com**, **Freelancer.com**, **Freelancermap** et **BOAMP**), des filtres **Type de tarification** et **Budget projet**, l'ajout rapide au **Forfait** sur le Kanban et la création directe d'un devis depuis une opportunité au forfait. Voir [Offres](/help/offers).
+
+### Flux calendrier `.ics`, e-mails de réservation et Ajout au CRM
+
+Le **Calendrier** propose désormais **Télécharger (.ics)** et un lien d'abonnement `.ics` privé pour Google Agenda, Outlook et Apple Calendrier. Les appels réservés envoient au recruteur une confirmation (avec invitation `.ics` et lien d'annulation) ainsi qu'un avis en cas d'annulation, se convertissent en Client/Contact/Opportunité avec **Ajouter au CRM**, et affichent un bouton **Réserver un appel** sur votre profil public. Voir [Calendrier](/help/calendar).
+
+### Envoi par e-mail des factures et devis, CV public et journal d'achats FEC
+
+Les factures, avoirs émis et devis envoyés peuvent désormais partir directement par e-mail avec leur PDF Factur-X ou devis en pièce jointe (**Envoyer par e-mail**), l'export FEC inclut vos frais professionnels dans le journal des achats (`AC`), et votre profil public peut afficher un bouton **Télécharger le CV (PDF)**. Voir [Devis et factures](/help/invoices-quotes) et [Prise en main](/help/getting-started).
+
+### Poste sur les contacts, import multi-sociétés et aperçu/remplacement des documents
+
+Les contacts disposent désormais d'un champ facultatif **Poste** et d'un import CSV/vCard multi-sociétés directement depuis **Contacts**. Dans **Documents**, chaque pièce de conformité propose **Aperçu** et **Remplacer le fichier** sur place sans casser vos liens partagés. Voir [Clients, ESN et contacts](/help/clients-contacts) et [Documents](/help/documents).
+
+### Recherche globale (`Ctrl + K` / `⌘ + K`) et menu de l'extension navigateur
+
+La recherche globale s'ouvre désormais aussi avec **`Ctrl + K` / `⌘ + K`** et couvre les **factures**, **devis**, **notes de frais** et **sources** en plus des opportunités, clients, contacts et notes. L'extension navigateur dispose d'un menu dans la barre d'outils avec **Ajouter au pipeline**, **Remplir le formulaire** et un sélecteur rapide de **profil CV**. Voir [Raccourcis clavier](/help/shortcuts) et [Offres](/help/offers).
+
 ### Traduire votre propre CV Word
 
 Avec un CV Word (.docx) conservé dans votre profil, **Traduire mon CV Word (IA)** sous **Mon CV** le traduit en anglais ou en français dans sa propre mise en page, titres et listes compris, les noms et coordonnées laissés tels quels et jamais envoyés à l'IA. Vérifiez chaque paragraphe, puis téléchargez le fichier traduit. Voir [Compte](/help/account).

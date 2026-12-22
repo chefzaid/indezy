@@ -10,7 +10,7 @@ La page **Documents** garde les pièces que les ESN vous réclament avant et pen
 4. Indiquez **Délivré le** et, si vous la connaissez, **Expire le**.
 5. Joignez le fichier : un PDF, PNG ou JPEG de 50 Mo au plus.
 
-Le coffre garde 30 documents au plus. Le menu **⋮** de chaque document propose **Télécharger**, **Modifier** et **Supprimer**. Un document supprimé quitte aussi les liens qui le partagent.
+Le coffre garde 30 documents au plus. Le menu **⋮** de chaque document propose **Aperçu**, **Télécharger**, **Modifier**, **Remplacer le fichier** (met à jour le fichier sur place sans casser vos liens partagés existants) et **Supprimer**. Un document supprimé quitte aussi les liens qui le partagent.
 
 ## Suivre les dates d'expiration
 

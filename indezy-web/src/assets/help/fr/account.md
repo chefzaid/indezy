@@ -1,4 +1,4 @@
-Votre compte se règle dans **Profil**, depuis le menu de votre compte en haut à droite. Cet article couvre la connexion et la sécurité, les notifications et e-mails, les outils pour développeurs, vos données et l'affichage de l'application.
+Votre compte se règle dans **Profil**, depuis le menu de votre compte en haut à droite, réparti en 11 onglets : **Informations personnelles**, **Sécurité**, **Préférences** (dont les réglages **IA** et la **Veille de la boîte mail**), **Notifications**, **Flux d'offres**, **E-mails**, **Facturation**, **Profil public**, **Réseau**, **Confidentialité** et **Compte**. Cet article couvre la connexion et la sécurité, les notifications et e-mails, les outils pour développeurs, vos données et l'affichage de l'application.
 
 ## Se connecter et sécuriser son compte
 
@@ -40,6 +40,7 @@ Une page ouverte quand sa session prend fin (déconnectée depuis un autre appar
 - **Appels réservés** : **M'envoyer chaque appel réservé par e-mail** (voir [Calendrier](/help/calendar)).
 - **Messages du réseau** : **M'envoyer par e-mail les messages non lus depuis une heure**. Un seul e-mail, au plus toutes les trois heures, sans le texte des messages.
 - **Nouvelles offres** : **Compter les nouvelles offres à côté d'Offres dans le menu**.
+- **Notifications sur cet appareil** : activez les notifications **Push web** du navigateur (jusqu'à 10 appareils par compte) pour recevoir en direct les alertes du réseau, des messages et des événements.
 
 Les rappels d'entretiens, de relances et d'opportunités sans nouvelles s'affichent toujours sur le tableau de bord. Chaque recherche enregistrée règle ses propres e-mails (voir [Offres](/help/offers)). Les notifications du réseau se règlent type par type dans **Profil → Réseau** (voir [Réseau](/help/network)). Chaque e-mail contient un lien de désinscription en un clic.
 
@@ -94,7 +95,7 @@ Un CV scanné sans texte ne peut pas être lu. Lire un CV utilise votre quota me
 ## Exporter et importer vos données
 
 - **Profil → Compte → Exporter mes données** télécharge toutes vos données au format JSON.
-- **Profil → Compte → Importer des données** ajoute un export Indezy (50 Mo au plus) à votre espace.
+- **Profil → Compte → Importer des données** ajoute un export Indezy (20 Mo au plus) à votre espace.
 
 Pour importer :
 
@@ -116,7 +117,7 @@ Aussitôt, vous êtes déconnecté partout, personne ne peut se connecter, et vo
 
 ## Langue et thème
 
-- La langue (français ou anglais) se change avec l'icône globe de la barre du haut, ou dans **Profil → Préférences → Langue**. Elle est enregistrée avec votre compte.
+- La langue (français ou anglais) se change sur ce navigateur avec l'icône globe de la barre du haut, ou s'enregistre avec votre compte dans **Profil → Préférences → Langue**.
 - Le thème se règle dans **Profil → Préférences → Thème** : **Clair**, **Sombre** ou **Automatique**, puis **Sauvegarder**. L'icône lune ou soleil de la barre du haut bascule entre clair et sombre.
 
 ## Utiliser Indezy hors ligne

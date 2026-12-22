@@ -1,4 +1,4 @@
-Dernière mise à jour : 23 novembre 2026
+Dernière mise à jour : 22 décembre 2026
 
 ## 1. Objet
 
@@ -10,9 +10,10 @@ Indezy est un outil de travail destiné aux freelances de l'informatique. Il per
 
 - suivre un portefeuille d'opportunités de missions (pipeline, étapes d'entretien, journal, contacts, clients et ESN) ;
 - consulter un flux d'offres de missions freelance collectées sur des sites d'emploi publics ;
-- établir des comptes rendus d'activité (CRA), des bons de commande, des devis, des factures et des avoirs ;
-- conserver et partager des documents administratifs (attestations, extraits d'immatriculation, assurance, RIB, etc.) ;
-- participer à un réseau de membres (publications, messages, communautés, événements).
+- établir des comptes rendus d'activité (CRA), des bons de commande, des devis, des factures, des avoirs et des notes de frais ;
+- conserver et partager des documents administratifs (attestations, extraits d'immatriculation, assurance, RIB, etc.) et des profils CV adaptés ;
+- utiliser de manière facultative des fonctions d'assistance par IA (tri d'offres, rédaction, adaptation de CV, lecture de justificatifs, veille boîte mail) ;
+- participer à un réseau de membres (publications, messages, communautés, événements, avis sur les entreprises, barème de TJM).
 
 En créant un compte ou en utilisant le Service, l'Utilisateur accepte les présentes Conditions sans réserve. S'il ne les accepte pas, il ne doit pas utiliser le Service.
 
@@ -61,9 +62,9 @@ L'Éditeur pourra proposer ultérieurement des offres payantes. Elles feront l'o
 
 ## 6. Informations fournies à titre indicatif
 
-Plusieurs fonctions du Service produisent des estimations ou des indicateurs : correspondance d'une offre avec le profil, comparaison des tarifs avec le marché, temps de trajet estimés, contrôle de santé des entreprises à partir de sources publiques, part du chiffre d'affaires réalisée avec un client, calculs de taux de reversement, signalement d'offres suspectes, etc.
+Plusieurs fonctions du Service produisent des estimations, indicateurs ou brouillons IA facultatifs : correspondance d'une offre avec le profil, comparaison des tarifs avec le marché, temps de trajet estimés, contrôle de santé des entreprises à partir de sources publiques, part du chiffre d'affaires réalisée avec un client, calculs de taux de réversion, signalement d'offres suspectes, synthèses IA, avis sur les offres, brouillons d'e-mails et suggestions de CV, etc.
 
-Ces informations sont fournies à titre indicatif, à partir de données publiques ou saisies par l'Utilisateur, qui peuvent être incomplètes ou erronées. Elles ne constituent ni un conseil juridique, fiscal, social ou comptable, ni une garantie. L'Utilisateur reste seul juge des décisions qu'il prend.
+Ces informations et tout contenu généré par IA sont fournis à titre indicatif, à partir de données publiques ou saisies par l'Utilisateur, qui peuvent être incomplètes ou erronées. Ils ne constituent ni un conseil juridique, fiscal, social ou comptable, ni une garantie. L'Utilisateur relit tout texte généré avant de l'enregistrer ou de l'envoyer, reste seul juge des décisions qu'il prend et — s'il renseigne sa propre clé API Anthropic — demeure seul responsable de sa clé, de son usage et de sa facturation auprès d'Anthropic.
 
 ## 7. Offres issues des sites d'emploi
 
@@ -106,6 +107,7 @@ Rejoindre le réseau des membres est facultatif. Le Membre choisit un identifian
 - **Communautés.** Le créateur d'une communauté et les modérateurs qu'il nomme la modèrent. Les Administrateurs conservent un pouvoir de décision dans toutes les communautés.
 - **Événements.** L'organisateur d'un événement en est seul responsable (contenu, lieu, déroulement, respect des règles applicables). L'Éditeur n'est pas l'organisateur des événements publiés par les Membres.
 - **Invitations.** Un Membre ne peut inviter au réseau que des personnes avec lesquelles il est déjà en relation. L'invitation est envoyée une seule fois par contact ; son destinataire peut demander à ne plus jamais être invité.
+- **Avis et barèmes.** Les avis sur les entreprises et contributions de tarifs doivent reposer sur une expérience professionnelle réelle et rester factuels et licites ; les avis relèvent des règles de modération des articles 11 et 12.
 
 ## 11. Règles d'utilisation
 
@@ -186,7 +188,7 @@ L'Éditeur, en tant que sous-traitant :
 - supprime ces données à la fin du Service, selon la procédure de suppression du compte (article 15), l'Utilisateur pouvant au préalable les récupérer par l'export de ses données ;
 - met à la disposition de l'Utilisateur les informations nécessaires pour démontrer le respect de ces obligations, et permet des audits raisonnables, à la charge de l'Utilisateur, moyennant un préavis écrit d'au moins trente jours.
 
-Les données de ces tiers peuvent faire l'objet d'un transfert vers les États-Unis lorsque le Service leur envoie un e-mail à la demande de l'Utilisateur (demande de recommandation, invitation au réseau), dans les conditions décrites dans la politique de confidentialité.
+Les données de ces tiers peuvent faire l'objet d'un transfert vers les États-Unis lorsque le Service leur envoie un e-mail à la demande de l'Utilisateur (validation de CRA, envoi de facture ou devis, confirmation/annulation d'appel, e-mails et campagnes envoyés depuis Indezy, demande de recommandation, invitation au réseau) ou lorsque l'Utilisateur sollicite une fonction IA facultative (Anthropic), dans les conditions décrites dans la politique de confidentialité. Lorsque l'Utilisateur active le suivi d'ouverture sur un e-mail adressé à un contact, il lui appartient d'en informer le destinataire.
 
 ## 15. Durée, suppression du compte et résiliation
 

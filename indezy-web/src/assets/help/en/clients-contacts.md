@@ -42,13 +42,13 @@ If you are a member of the network, a client's page shows **Reviews by members**
 
 ## Add and import contacts
 
-A contact belongs to one client. It has a name, email, phone, position, notes and the legal basis for keeping their details.
+A contact belongs to one client. It has a name, optional **Job title**, email, phone, notes and the legal basis for keeping their details.
 
 1. Open **Contacts** and click **Add a contact**, or do it from the client's page.
 2. Pick their client and fill in their details.
 3. Save.
 
-To add several at once, open the client's page, click **Import contacts**, paste CSV content (an export from LinkedIn, Google Contacts or Outlook, or a sheet Excel saved, separated by commas or semicolons, its headers in English or French) or vCard content (from Apple Contacts or Google, for example), then click **Import**. Emails your workspace already has, or the content gives twice, are skipped, whatever their capitals; a cell that is not an email is left out, the contact kept. One import takes up to 1,000 contacts: import a longer file in several parts.
+To add several at once, click **Import contacts** on a client's page (or directly on the **Contacts** page for a multi-company file — Indezy matches existing clients or creates missing ones automatically), paste CSV content (an export from LinkedIn, Google Contacts or Outlook, or a sheet Excel saved, separated by commas or semicolons, its headers in English or French) or vCard content (from Apple Contacts or Google, for example), then click **Import**. Emails your workspace already has, or the content gives twice, are skipped, whatever their capitals; a cell that is not an email is left out, the contact kept. One import takes up to 1,000 contacts: import a longer file in several parts.
 
 ![The contacts list with their client and last exchange](/assets/help/screens/contacts-en.jpg)
 
@@ -71,8 +71,8 @@ Tick **Tell me when it is opened** to know when they read it: the email says so 
 
 In **Profile → Preferences**, **Inbox watcher (AI)** gives you an address of your own. Forward your recruiters' and ESNs' emails to it, with a Gmail filter (add the address under Settings → Forwarding and POP/IMAP: Indezy sends you Gmail's confirmation email), an Outlook rule, or one email by hand. The AI then reads each one:
 
-- an **interview invite** adds an **Entretien** step to the opportunity with that company (on the slot it offers, or with its slots in the step's notes), moves it to Interview and drafts your answer, with your booking link when it is on;
-- a **rejection** moves the opportunity to **Abandonné** with the reason guessed;
+- an **interview invite** adds an **Interview** step to the opportunity with that company (on the slot it offers, or with its slots in the step's notes), moves it to Interview and drafts your answer, with your booking link when it is on;
+- a **rejection** moves the opportunity to **Abandoned** with the reason guessed;
 - a question on your **availability or rate** drafts your answer from your profile.
 
 The email is recorded in the contact's exchanges (someone new is added to your contacts, named as their email gives their name, or from their address when it spells one, with their company, found or created from their email's domain; someone writing from a Gmail, Outlook or similar address is not added), the drafts wait on the dashboard under **Prepared for you**, and the card lists what was done with the latest emails. Only what you forward is read, and its text is not kept. **Get a new address** stops the old one, once you confirm: change your forwarding to the new one. An email about no opportunity links its contact instead.
@@ -96,7 +96,7 @@ You are responsible for your contacts' data; Indezy keeps it on your behalf. A c
 
 In **Profile → Preferences**, **Anonymize contacts without exchange for** sets a retention period: **Never**, 1, 2, 3 or 5 years (3 years for new accounts, as the CNIL advises for prospects). Every night, a contact with no exchange or change for that long loses their name, email, phone and notes; the dates and channels of their exchanges stay, so your statistics keep their shape.
 
-> **Tip:** the `{{privacyNotice}}` variable of [email templates](/help/pipeline) tells the recipient who keeps their details and how to see, correct or erase them.
+> **Tip:** the `{{privacyNotice}}` variable of [email templates](/help/documents) tells the recipient who keeps their details and how to see, correct or erase them.
 
 ## Invite a contact to the network
 

@@ -10,7 +10,7 @@ The **Documents** page keeps the papers ESNs ask for before and during a mission
 4. Fill in **Issued on** and, if you know it, **Expires on**.
 5. Attach the file: a PDF, PNG or JPEG of 50 MB at most.
 
-The vault holds 30 documents at most. Each document's **⋮** menu offers **Download**, **Edit** and **Delete**. A deleted document also leaves the links that share it.
+The vault holds 30 documents at most. Each document's **⋮** menu offers **Preview**, **Download**, **Edit**, **Replace file** (updates the file in place while keeping existing shared links valid) and **Delete**. A deleted document also leaves the links that share it.
 
 ## Keep an eye on expiry dates
 

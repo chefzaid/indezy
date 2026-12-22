@@ -1,4 +1,4 @@
-Your account is set up in **Profile**, from your account menu at the top right. This article covers sign-in and security, notifications and emails, developer tools, your data and how the app looks.
+Your account is set up in **Profile**, from your account menu at the top right, across 11 tabs: **Personal information**, **Security**, **Preferences** (including **AI** settings and **Inbox watcher**), **Notifications**, **Offer feed**, **Emails**, **Billing**, **Public profile**, **Network**, **Privacy** and **Account**. This article covers sign-in and security, notifications and emails, developer tools, your data and how the app looks.
 
 ## Sign in and secure your account
 
@@ -40,6 +40,7 @@ A page open when its session ends (signed out from another device, or expired) t
 - **Booked calls**: **Email me each call booked** (see [Calendar](/help/calendar)).
 - **Network messages**: **Email me the messages unread for an hour**. One email, at most every three hours, without the messages' text.
 - **New offers**: **Count new offers next to Offers in the menu**.
+- **Notifications on this device**: turn on **Web Push** browser notifications (up to 10 devices per account) for instant network activity, message and event alerts.
 
 Reminders of interviews, follow-ups and opportunities gone quiet always show on the dashboard. Each saved search sets its own emails (see [Offers](/help/offers)). Network notifications are set kind by kind in **Profile → Network** (see [Network](/help/network)). Every email has a one-click unsubscribe link.
 
@@ -94,7 +95,7 @@ A scanned CV without text cannot be read. Reading a CV uses your monthly AI allo
 ## Export and import your data
 
 - **Profile → Account → Export my data** downloads all your data as JSON.
-- **Profile → Account → Import data** brings an Indezy export (50 MB at most) into your workspace.
+- **Profile → Account → Import data** brings an Indezy export (20 MB at most) into your workspace.
 
 To import:
 
@@ -116,7 +117,7 @@ At once, you are signed out everywhere, nobody can sign in, and your card, posts
 
 ## Language and theme
 
-- Change the language (French or English) with the globe icon in the top bar, or in **Profile → Preferences → Language**. It is saved with your account.
+- Change the language (French or English) on this browser with the globe icon in the top bar, or save your account's default language in **Profile → Preferences → Language**.
 - Set the theme in **Profile → Preferences → Theme**: **Light**, **Dark** or **Auto**, then **Save**. The moon or sun icon in the top bar switches between light and dark.
 
 ## Use Indezy offline

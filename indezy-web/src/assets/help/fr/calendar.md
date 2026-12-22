@@ -21,7 +21,7 @@ Le calendrier ne se remplit pas à la main : il lit les étapes de recrutement d
 - La vue **À venir** ne montre que les étapes **Planifiée** à partir de maintenant.
 - Les relances à faire et les opportunités sans nouvelles ne sont pas dans le calendrier : elles s'affichent dans les rappels du [tableau de bord](/help/dashboard).
 
-> **Astuce :** Indezy ne se synchronise pas avec Google Agenda ou Outlook. Pour un événement du réseau, **Ajouter à mon agenda** télécharge un fichier .ics (voir [Réseau](/help/network)).
+> **Astuce :** utilisez le menu **Calendrier (.ics)** en haut à droite pour **Télécharger (.ics)** (tous vos prochains entretiens et appels réservés) ou **Copier le lien d'abonnement (.ics)** afin de vous abonner dans Google Agenda, Outlook ou Apple Calendrier (**Renouveler le lien d'abonnement** révoque l'ancienne adresse à tout moment). Les événements du réseau s'exportent aussi en `.ics` (voir [Réseau](/help/network)).
 
 ## Créer votre lien de réservation
 
@@ -33,7 +33,7 @@ La carte **Lien de réservation**, sous le calendrier, donne aux recruteurs une 
 4. Choisissez la **Durée d'un appel** (15 à 60 minutes) et la **Marge autour de chaque appel** (0 à 30 minutes).
 5. Réglez le **Délai minimum** (jusqu'à 48 heures) et **Réservable jusqu'à** (7 à 60 jours à l'avance).
 6. Sous **Heures ouvertes**, indiquez une plage horaire pour chaque jour où vous acceptez des appels.
-7. Enregistrez, puis cliquez sur **Copier le lien** et collez-le dans vos e-mails ou votre signature.
+7. Enregistrez, puis cliquez sur **Copier le lien** et collez-le dans vos e-mails ou votre signature. Lorsque votre profil public est activé, un bouton **Réserver un appel** y pointe directement.
 
 Les heures sont celles de Paris et les jours fériés français sont exclus. Le visiteur voit les créneaux dans son propre fuseau horaire.
 
@@ -46,8 +46,9 @@ Un créneau est libre s'il ne chevauche ni un appel déjà réservé, ni une ét
 ## Gérer les appels réservés
 
 - Chaque appel réservé apparaît sur la carte, sous **Appels réservés**, et dans le calendrier.
-- Vous recevez un e-mail pour chaque réservation. Vous pouvez le couper dans **Profil → Notifications**, section **Appels réservés** (voir [Compte](/help/account)).
-- **Annuler l'appel** le retire. Indezy ne prévient pas le recruteur : écrivez-lui vous-même.
+- Vous recevez un e-mail pour chaque réservation (réglable dans **Profil → Notifications**, section **Appels réservés**), et le recruteur reçoit une confirmation par e-mail avec une invitation `.ics` ainsi qu'un lien privé pour annuler lui-même l'appel (vous êtes prévenu s'il annule).
+- **Ajouter au CRM** crée ou réutilise le Client et le Contact correspondants, avec une opportunité dans votre pipeline si vous le souhaitez.
+- **Annuler l'appel** le retire et prévient le recruteur par e-mail.
 - Un webhook abonné à l'événement **Appel réservé** reçoit chaque réservation (voir [Compte](/help/account)).
 
 ## Changer ou couper le lien

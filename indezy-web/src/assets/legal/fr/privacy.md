@@ -1,4 +1,4 @@
-Dernière mise à jour : 23 novembre 2026
+Dernière mise à jour : 22 décembre 2026
 
 La présente politique explique quelles données personnelles le service Indezy (https://indezy.swirlit.dev, le « Service ») traite, pourquoi, sur quelle base, pendant combien de temps, avec qui elles sont partagées et comment exercer vos droits. Elle est établie conformément au règlement (UE) 2016/679 (RGPD) et à la loi n° 78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés.
 
@@ -32,7 +32,7 @@ Par exception, l'Éditeur est responsable du traitement pour deux usages qu'il f
 
 ### Profil et Espace de travail
 
-- **Données :** identité et coordonnées, adresse et ville, société et titre, présentation, liens (site, LinkedIn, GitHub), photo, langues, compétences, tarif cible, disponibilité, préférences de trajet ; identité de facturation (raison sociale, forme juridique, SIRET, numéro de TVA, adresse, IBAN et BIC) ; opportunités, étapes d'entretien, notes de journal, clients, sources, saisons, modèles ; comptes rendus d'activité, bons de commande, devis, factures et avoirs ; documents déposés (pièces jointes, attestations URSSAF, extraits d'immatriculation, assurance, RIB, pièces d'identité) ; formations ; page de réservation ; webhooks et leurs livraisons ; préférences (langue, thème, délais, rétention des contacts).
+- **Données :** identité et coordonnées, adresse et ville, société et titre, présentation, liens (site, LinkedIn, GitHub), photo, langues, compétences, expériences et formations, tarif cible, disponibilité, préférences de trajet ; identité de facturation (raison sociale, forme juridique, SIRET, numéro de TVA, adresse, IBAN et BIC) ; opportunités, étapes d'entretien, notes de journal, clients, sources, saisons, modèles ; comptes rendus d'activité, bons de commande, devis, factures, avoirs, notes de frais et justificatifs (avec véhicule et kilomètres) ; profils CV, versions de CV adaptées et liens de partage de CV ; documents déposés (pièces jointes, attestations URSSAF, extraits d'immatriculation, assurance, RIB, pièces d'identité) ; formations ; page de réservation ; webhooks et leurs livraisons ; préférences (langue, thème, délais, rétention des contacts).
 - **Finalités :** fournir les fonctions du Service : suivi des opportunités, facturation, documents, tableau de bord, bilan annuel, calendrier.
 - **Base légale :** exécution du contrat.
 - **Conservation :** jusqu'à leur suppression par vous ou jusqu'à la suppression du compte ; les livraisons de webhooks, 30 jours.
@@ -48,17 +48,33 @@ Les documents d'identité et bancaires sont sensibles : ne déposez que ceux don
 
 ### E-mails
 
-- **Données :** adresse e-mail du destinataire, objet et contenu de l'e-mail.
-- **E-mails envoyés :** avis de suppression du compte ; nouvelles offres des recherches enregistrées ; récapitulatif hebdomadaire (désactivé par défaut) ; appels réservés par votre lien de réservation ; messages et notifications non lus du réseau ; à votre demande, demandes de recommandation et invitations au réseau adressées à vos contacts.
-- **Finalités :** vous informer de ce qui concerne votre compte et des événements que vous avez choisi de suivre.
-- **Base légale :** exécution du contrat ; pour les e-mails adressés à vos contacts, l'Éditeur agit pour votre compte.
-- **Conservation :** l'Éditeur ne conserve pas le contenu des e-mails envoyés ; leur prestataire d'envoi en conserve une trace technique [à vérifier : durée de conservation chez Resend].
+- **Données :** adresse e-mail du destinataire, objet et contenu de l'e-mail, ainsi que — lorsque la détection des réponses ou la veille boîte mail est activée — les métadonnées et le contenu des e-mails transférés vers votre adresse Indezy dédiée (`reply+<jeton>@…` ou `inbox+<jeton>@…`).
+- **E-mails envoyés :** vérification d'adresse, réinitialisation de mot de passe et avis de suppression du compte ; nouvelles offres des recherches enregistrées ; récapitulatif hebdomadaire (désactivé par défaut) ; appels réservés ou annulés par votre lien de réservation (envoyés à vous et, lors de la réservation ou annulation, au recruteur avec une invitation `.ics` et un lien d'annulation) ; messages et notifications non lus du réseau ; à votre demande, demandes de validation de CRA, factures et devis émis (avec PDF joint), relances d'impayés, campagnes de disponibilité, e-mails adressés à vos contacts depuis Indezy, demandes de recommandation et invitations au réseau.
+- **Finalités :** vous informer de ce qui concerne votre compte et des événements que vous avez choisi de suivre, acheminer les e-mails que vous déclenchez et rattacher les réponses ou e-mails transférés à votre espace.
+- **Base légale :** exécution du contrat ; pour les e-mails adressés à vos contacts ou recruteurs, l'Éditeur agit pour votre compte.
+- **Conservation :** l'Éditeur ne conserve pas le contenu des e-mails envoyés (les échanges conservent date, canal, objet/résumé et compteur d'ouverture s'il est activé) ; les e-mails transférés à la veille boîte mail ne conservent que l'expéditeur, l'objet, la catégorie et l'issue ; leur prestataire d'envoi/réception en conserve une trace technique [à vérifier : durée de conservation chez Resend].
 
-Les e-mails ne contiennent ni pixel de suivi ni lien de redirection de mesure des clics. Chaque e-mail facultatif comporte un lien de désinscription, et chaque catégorie se règle dans **Profil → Notifications** et **Profil → Réseau**.
+Les e-mails transactionnels ne contiennent aucun lien de redirection de mesure des clics. Uniquement lorsque vous cochez explicitement **« Me prévenir à l'ouverture »** sur un e-mail adressé à un contact depuis Indezy, cet e-mail comporte une image transparente 1×1 comptant les ouvertures pendant 30 jours (sans enregistrer l'adresse IP du destinataire). Chaque e-mail facultatif comporte un lien de désinscription, et chaque catégorie se règle dans **Profil → Notifications** et **Profil → Réseau**.
+
+### Assistance par IA
+
+- **Données :** les textes ou fichiers que vous soumettez à une fonction IA facultative (annonce ou PDF, profil/CV, notes d'opportunité, justificatif de dépense, notes d'entretien, e-mail recruteur transféré, brouillon de message, recherche ou question au chat), les compteurs mensuels de jetons et de coût (`ai_usage`), et, si vous choisissez d'utiliser votre propre clé API Anthropic, cette clé (chiffrée au repos en AES-256-GCM et jamais réaffichée).
+- **Finalités :** fournir les aides IA facultatives (tri d'offres/pilote automatique, synthèse de recherche, dossier de candidature, lecture d'annonces, import/adaptation/traduction de CV, lecture de reçus, rédaction/amélioration d'e-mails, préparation d'entretien/négociation, veille boîte mail, recherche sémantique, chat d'opportunité) dans la limite d'un quota mensuel gratuit ou via votre propre clé.
+- **Base légale :** exécution du contrat, uniquement lorsque vous déclenchez une fonction IA ou activez volontairement le pilote automatique / la veille boîte mail.
+- **Conservation :** les compteurs d'usage et résultats enregistrés (avis sur les offres, brouillons/dossiers du pilote automatique, historique du chat d'opportunité) sont conservés jusqu'à suppression, expiration (7 jours pour les brouillons/dossiers du pilote automatique) ou suppression du compte. Les requêtes envoyées à Anthropic sont traitées via l'API commerciale d'Anthropic (pas d'entraînement sur les données API).
+
+Toutes les fonctions essentielles du Service fonctionnent sans IA. Vous pouvez configurer ou désactiver l'IA à tout moment dans **Profil → Préférences → IA**.
+
+### Notifications push web
+
+- **Données :** l'adresse d'abonnement push de votre navigateur et ses clés de chiffrement (jusqu'à 10 appareils par compte).
+- **Finalités :** envoyer les notifications instantanées que vous activez dans **Profil → Notifications** (activité du réseau, messages, événements). Les contenus sont chiffrés pour votre navigateur et ne portent qu'une mention générique et un lien.
+- **Base légale :** votre consentement (autorisation du navigateur et interrupteur dans l'application), retirable à tout moment.
+- **Conservation :** jusqu'à la désactivation sur l'appareil, l'expiration par le service push du navigateur ou la suppression du compte.
 
 ### Réseau des membres
 
-- **Données :** identifiant (@pseudo) et carte de membre (nom, et selon vos choix photo, titre, compétences, ville, disponibilité, langues, télétravail) ; section « À propos » ; publications, brouillons, publications programmées, commentaires, réactions, partages, enregistrements, votes aux sondages ; fichiers (les images sont réencodées sans leurs métadonnées, telles que lieu, appareil et date ; les documents sont analysés par un antivirus ; leur texte est lu au dépôt pour le contrôle de confidentialité et n'est pas conservé) ; messages, réactions, et, si les deux interlocuteurs l'activent, accusés de lecture et indicateur de saisie ; abonnements, demandes d'abonnement, blocages, mises en sourdine ; communautés ; événements et participations ; idées et soutiens ; notifications ; visites de votre page ; affichages de vos publications ; publications écartées (« Pas intéressé ») ; vérification de votre SIRET.
+- **Données :** identifiant (@pseudo) et carte de membre (nom, et selon vos choix photo, titre, compétences, ville, disponibilité, langues, télétravail) ; section « À propos » ; publications, brouillons, publications programmées, commentaires, réactions, partages, enregistrements, votes aux sondages ; avis sur les entreprises et contributions anonymisées au barème de TJM (publiées uniquement sous forme d'agrégats au-delà des seuils minimums) ; fichiers (les images sont réencodées sans leurs métadonnées, telles que lieu, appareil et date ; les documents sont analysés par un antivirus ; leur texte est lu au dépôt pour le contrôle de confidentialité et n'est pas conservé) ; messages, réactions, et, si les deux interlocuteurs l'activent, accusés de lecture et indicateur de saisie ; abonnements, demandes d'abonnement, blocages, mises en sourdine ; communautés ; événements et participations ; idées et soutiens ; notifications ; visites de votre page ; affichages de vos publications ; publications écartées (« Pas intéressé ») ; vérification de votre SIRET.
 - **Finalités :** faire fonctionner le réseau que vous avez choisi de rejoindre, vous suggérer des membres à suivre et vous montrer les statistiques de vos publications et de votre page.
 - **Base légale :** exécution du contrat.
 - **Conservation :** pendant votre adhésion et la vie du compte ; un contenu que vous supprimez est supprimé avec ce qui en dépend (réactions, commentaires, fichiers) ; les visites de page, 90 jours ; les fichiers jamais joints à une publication ou à un message, un jour.
@@ -89,16 +105,17 @@ Une empreinte ne permet pas de lire l'adresse, mais reste une donnée pseudonymi
 
 ### Profil public et recommandations
 
-- **Profil public :** si vous l'activez, une page lisible par toute personne disposant du lien affiche votre nom, titre, ville, présentation, compétences, langues, liens, photo, disponibilité et les recommandations que vous approuvez. Votre e-mail, votre téléphone, votre adresse et votre Espace de travail n'y figurent jamais. Les moteurs de recherche sont invités à ne pas l'indexer (fichier robots.txt). Base légale : exécution du contrat, à votre demande ; vous pouvez la désactiver à tout moment.
+- **Profil public :** si vous l'activez, une page lisible par toute personne disposant du lien affiche votre nom, titre, ville, présentation, compétences, langues, liens, photo, disponibilité, certifications valides, expériences/formations choisies, un CV téléchargeable facultatif (PDF), un lien facultatif **Réserver un appel** lorsque votre page de réservation est active, et les recommandations que vous approuvez. Votre e-mail, votre téléphone, votre adresse et votre Espace de travail n'y figurent jamais. Les moteurs de recherche sont invités à ne pas l'indexer (fichier robots.txt). Base légale : exécution du contrat, à votre demande ; vous pouvez la désactiver à tout moment.
 - **Recommandations :** l'auteur d'une recommandation fournit son nom, son texte et, s'il le souhaite, son titre, et accepte d'être nommé avec son texte. Base légale : son consentement (article 6.1.a), qu'il peut retirer en s'adressant au freelance ou à contact@swirlit.dev. Conservation : jusqu'à la suppression de la recommandation ou du compte du freelance. Une recommandation n'apparaît qu'une fois approuvée par le freelance.
 
 ### Pages ouvertes sans compte
 
-Certaines pages s'ouvrent sans compte, à partir d'un lien envoyé par un utilisateur : validation d'un CRA, partage de documents, réservation d'un appel, recommandation, invitation, désinscription.
+Certaines pages s'ouvrent sans compte, à partir d'un lien envoyé par un utilisateur : validation d'un CRA, partage de documents administratifs, liens de partage de CV (`/shared-cv`), réservation ou annulation d'un appel, flux calendrier privé `.ics`, recommandation, invitation, désinscription.
 
 - **Validation d'un CRA :** nom saisi par le valideur, décision, motif ou commentaire, date et heure.
-- **Réservation d'un appel :** nom, e-mail, et le cas échéant société et message saisis par la personne qui réserve. Aucun e-mail ne lui est envoyé par le Service.
-- **Documents partagés :** nombre d'ouvertures du lien et date de la dernière, sans adresse IP.
+- **Réservation d'un appel :** nom, e-mail, et le cas échéant société et message saisis par la personne qui réserve. À la confirmation, le Service lui envoie un e-mail de confirmation contenant une invitation calendrier `.ics` et un lien privé d'annulation (`/book/cancel/<jeton>`, seule son empreinte SHA-256 est conservée) ; si le freelance annule l'appel, un e-mail d'annulation lui est envoyé.
+- **Documents partagés et liens de CV partagés :** nombre d'ouvertures ou de téléchargements du lien et date de la dernière consultation, sans adresse IP.
+- **Flux calendrier privé (`.ics`) :** export en lecture seule des prochains entretiens et appels réservés authentifié par jeton (révoqué immédiatement lors d'un renouvellement).
 
 Ces données sont traitées pour le compte de l'utilisateur qui a envoyé le lien, qui en est le responsable du traitement. Pour limiter les abus, l'adresse IP d'une personne qui réserve un appel sert uniquement, en mémoire, à compter ses réservations de l'heure ; elle n'est jamais enregistrée en base de données.
 
@@ -130,7 +147,7 @@ Lorsque la loi l'impose, certaines données d'identification peuvent devoir êtr
 
 ### Administration et support
 
-- **Données :** les administrateurs peuvent rechercher un compte par e-mail ou par nom, le désactiver ou le réactiver, et consulter des statistiques d'usage agrégées ; échanges par e-mail avec l'Éditeur ; les messages envoyés sans compte depuis la page Contact (adresse e-mail, objet, message), l'adresse ne servant qu'à y répondre.
+- **Données :** les administrateurs peuvent rechercher un compte par e-mail ou par nom, le désactiver ou le réactiver, et consulter des statistiques d'usage agrégées ; les demandes envoyées depuis `/support` (type, objet, message, jusqu'à 3 pièces jointes de 5 Mo chacune, contexte technique facultatif de page/navigateur et réponses) ; échanges par e-mail avec l'Éditeur ; messages envoyés sans compte depuis la page Contact (adresse e-mail, objet, message), l'adresse ne servant qu'à y répondre.
 - **Finalités :** administrer le Service, répondre à vos demandes.
 - **Base légale :** intérêt légitime de l'Éditeur ; exécution du contrat.
 - **Conservation :** les échanges de support, le temps nécessaire au traitement de la demande, puis [à compléter : durée].
@@ -142,6 +159,9 @@ Certaines fonctions interrogent des services extérieurs, qui ne reçoivent que 
 - **API Géo de l'État (geo.api.gouv.fr) :** ville et code postal d'une offre ou de votre profil, pour situer les offres ; jamais l'adresse d'une personne ni les données de votre compte.
 - **Service de recherche d'adresses de l'IGN (Géoplateforme) :** votre adresse et celle de vos clients, sans aucun nom, pour estimer les temps de trajet et placer les opportunités sur la carte. Les coordonnées obtenues sont gardées dans un cache d'adresses, sans lien avec un compte.
 - **Annuaire des entreprises (recherche-entreprises.api.gouv.fr) et BODACC (DILA) :** les mots saisis dans le nom d'un nouveau client, son SIREN, ou votre SIRET lors de la vérification de votre carte.
+- **Catalogue Mon Compte Formation (opendata.caissedesdepots.fr) :** les mots-clés de compétences que vous dépliez dans **Écart de compétences** pour afficher les formations éligibles CPF (aucune donnée personnelle ni de compte n'est envoyée).
+- **Dictée vocale du navigateur :** lorsque vous cliquez sur **Dicter** dans le journal ou le débrief d'entretien, l'API Web Speech de votre navigateur transmet l'audio directement au service vocal de l'éditeur de votre navigateur (ex. Google ou Microsoft) ; Indezy ne reçoit que le texte transcrit.
+- **Services push des navigateurs (Google FCM, Mozilla Autopush, Apple APNs, Microsoft WNS) :** reçoivent des notifications chiffrées uniquement pour les appareils sur lesquels vous avez activé les notifications push web.
 - **Tuiles cartographiques OpenStreetMap (tile.openstreetmap.org) :** lorsque vous affichez la carte des opportunités, votre navigateur charge les fonds de carte auprès de la Fondation OpenStreetMap, qui reçoit votre adresse IP et les zones affichées. Les lieux sont calculés sur le serveur et ne lui sont pas transmis.
 - **Sites d'emploi publics :** ils sont lus par le serveur et ne reçoivent aucune donnée des utilisateurs.
 - **Aperçus de liens :** pour afficher l'aperçu du premier lien d'une publication ou d'un message, le serveur lit la page liée ; le site concerné reçoit une requête du serveur, et non de votre navigateur.
@@ -164,7 +184,8 @@ Sous-traitants de l'Éditeur :
 | Sous-traitant | Rôle | Localisation |
 | --- | --- | --- |
 | OVH SAS (OVHcloud) | hébergement sur serveurs dédiés | France |
-| Resend | envoi des e-mails transactionnels | États-Unis |
+| Resend | envoi des e-mails transactionnels et réception des réponses/e-mails transférés | États-Unis |
+| Anthropic, PBC | traitement IA facultatif via Claude (uniquement lorsque vous utilisez l'IA) | États-Unis |
 
 Le service de connexion (Keycloak), la base de données, l'antivirus (ClamAV) et les sauvegardes fonctionnent sur la plateforme de l'Éditeur, sur ces mêmes serveurs, sans intervention d'un tiers.
 
@@ -172,9 +193,11 @@ Vos données ne sont ni vendues, ni louées, ni utilisées à des fins publicita
 
 ## Transferts hors de l'Union européenne
 
-Les données sont hébergées en France. Deux transferts ont lieu hors de l'Union européenne :
+Les données sont hébergées en France. Des transferts hors de l'Union européenne n'ont lieu que pour les services suivants :
 
-- **Resend (États-Unis)** reçoit l'adresse, l'objet et le contenu des e-mails envoyés par le Service. Ce transfert est encadré par [à vérifier : le cadre de protection des données UE–États-Unis (Data Privacy Framework) et/ou les clauses contractuelles types de la Commission européenne].
+- **Resend (États-Unis)** reçoit l'adresse, l'objet et le contenu des e-mails envoyés par le Service (ainsi que les réponses ou e-mails transférés lorsque la réception est activée). Ce transfert est encadré par [à vérifier : le cadre de protection des données UE–États-Unis (Data Privacy Framework) et/ou les clauses contractuelles types de la Commission européenne].
+- **Anthropic, PBC (États-Unis)** reçoit uniquement les textes ou fichiers soumis aux fonctions IA facultatives (expurgés des identifiants personnels/clients lorsque applicable). Ce transfert est encadré par les clauses contractuelles types de la Commission européenne dans le cadre de l'accord de traitement de données API commerciale d'Anthropic.
+- **Les services push des navigateurs (États-Unis)** reçoivent des notifications chiffrées uniquement si vous activez les notifications push web sur un appareil.
 - **La Fondation OpenStreetMap (Royaume-Uni)** reçoit, lorsque vous affichez la carte, votre adresse IP ; le Royaume-Uni bénéficie d'une décision d'adéquation de la Commission européenne.
 
 Vous pouvez obtenir une copie des garanties applicables en écrivant à contact@swirlit.dev.
@@ -230,8 +253,8 @@ Le Service n'utilise que les cookies et le stockage local nécessaires à son fo
 | --- | --- | --- |
 | Cookie `_oauth2_proxy` | maintenir votre session de connexion | [à compléter] |
 | Cookies du service de connexion de Swirlit (Keycloak) | authentification | [à compléter : noms et durées] |
-| Stockage local : jeton de session et informations du compte | vous garder connecté à l'application | jusqu'à la déconnexion |
-| Stockage local : langue, thème, menu replié, vue du tableau de bord, saison choisie, panneaux du flux d'offres, recherches récentes du réseau | mémoriser vos préférences d'affichage | jusqu'à leur effacement dans le navigateur |
+| Stockage local : jeton de session, mode de connexion et informations du compte | vous garder connecté à l'application | jusqu'à la déconnexion |
+| Stockage local : langue, thème, menu replié, vue du tableau de bord, saison choisie, panneaux du flux d'offres, recherches récentes du réseau, rappels ignorés, suggestions d'offres écartées, réponses d'utilité de l'aide (`indezy.help.answered`) | mémoriser vos préférences d'affichage et alertes masquées | jusqu'à leur effacement dans le navigateur (clés propres à l'utilisateur effacées à la déconnexion) |
 | Stockage de session : tentative de connexion | éviter une boucle de redirection lors de la connexion | jusqu'à la fermeture de l'onglet |
 | Cache du navigateur (application installable) | consulter hors connexion les dernières pages de votre Espace de travail | 7 jours, effacé à la déconnexion |
 
@@ -257,7 +280,7 @@ Le Service est réservé aux professionnels majeurs et ne s'adresse pas aux mine
 
 ## Extension de navigateur
 
-L'extension de navigateur d'Indezy, si vous l'installez, ne conserve que l'adresse de votre instance Indezy. Elle ne demande l'accès à aucun site : elle ne lit que l'adresse de l'onglet ou du lien sur lequel vous l'utilisez, et ne la transmet au Service que lorsque vous cliquez sur son bouton.
+L'extension de navigateur d'Indezy, si vous l'installez, conserve localement dans votre navigateur (`chrome.storage.local`) l'adresse de votre instance Indezy, le profil CV choisi et, de façon facultative, un jeton d'API en lecture seule pour le remplissage de formulaires. Elle demande l'accès à votre instance Indezy (`indezy.swirlit.dev`, `localhost` ou une autre instance HTTPS que vous autorisez) et n'utilise `activeTab`/`scripting` que lorsque vous cliquez sur son menu ou sa fenêtre : **Ajouter au pipeline** lit l'adresse de l'onglet et jusqu'à 20 000 caractères du texte visible de la page (transmis dans le fragment `#posting=` afin qu'ils n'atteignent jamais les journaux serveur), et **Remplir le formulaire** lit votre profil de candidature/CV depuis Indezy pour préremplir les champs vides de l'onglet actif sans soumettre le formulaire.
 
 ## Modification de la politique
 

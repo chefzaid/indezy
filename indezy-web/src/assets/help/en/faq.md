@@ -6,7 +6,7 @@ Freelancers in French tech, developers, architects, data, DevOps, project and pr
 
 ## Which sites does the feed read?
 
-Free-Work, Collective.work, Cherry Pick, LeHibou, Yeets, WorkDispo, Next Mondays, Mindquest, Freelance-Informatique and about ten more French boards, freelance missions only. Any other posting can be added from its link.
+Free-Work, Collective.work, Cherry Pick, LeHibou, Yeets, WorkDispo, Next Mondays, Mindquest, Freelance-Informatique and 19 more boards (22 daily-rate freelance boards plus 6 fixed-price/forfait & public IT tender boards including Codeur.com and BOAMP — 28 sources total). Any other posting can be added from its link.
 
 See [Offers](/help/offers).
 
@@ -32,7 +32,7 @@ Open **Profile → Account** and click **Export my data**: you download all your
 
 ## Can I import my data?
 
-Yes, from an Indezy export. In **Profile → Account → Import data**, choose the file (50 MB at most): a preview shows what is new, already here or left out, and nothing is saved before you click **Import**. The import brings sources, clients and ESNs, contacts, seasons, opportunities with their steps, and journal notes. The profile, activity reports, offers, templates and attachments are not imported.
+Yes, from an Indezy export. In **Profile → Account → Import data**, choose the file (20 MB at most): a preview shows what is new, already here or left out, and nothing is saved before you click **Import**. The import brings sources, clients and ESNs, contacts, seasons, opportunities with their steps, and journal notes. The profile, activity reports, offers, templates and attachments are not imported.
 
 ## How do I delete my account?
 
@@ -40,15 +40,15 @@ Open **Profile → Account**, click **Delete my account** and type your email to
 
 ## Does Indezy write to my clients or recruiters for me?
 
-Only when you ask. **Write an email** on an opportunity prepares the message, which you open in your mail app, copy, or send with **Send from Indezy**: it then goes in your name, answers come to your own address, and it says so at its foot. Likewise, cancelling a booked call does not tell the recruiter. Indezy does send a few emails you trigger yourself: network invitations, recommendation requests, and the emails meant for you (weekly digest, booked calls, network messages).
+Only when you ask or when a visitor uses your public booking link. **Write an email** on an opportunity prepares the message, which you open in your mail app, copy, or send with **Send from Indezy**: it then goes in your name, answers come to your own address, and it says so at its foot. You can also send issued invoices and quotes directly by email with their PDF attached, send monthly activity reports to their validator, run availability campaigns you confirm, and send network invitations or recommendation requests. When a recruiter books a call through your booking link, Indezy emails them a confirmation with an `.ics` calendar invite and a self-cancellation link (and emails them if you cancel the call).
 
 ## Does Indezy sync with my calendar or mailbox?
 
-No. There is no sync with Gmail, Outlook, LinkedIn or a calendar. The [calendar](/help/calendar) reads your interview steps and the calls booked through your link. A network event goes into your calendar as an .ics file.
+There is no OAuth login sync with Gmail, Outlook or LinkedIn. However, the [calendar](/help/calendar) provides **one-click `.ics` export and a live `.ics` subscription feed** you can subscribe to from Google Calendar, Outlook or Apple Calendar (network events also export as `.ics`), and **Inbox watcher (AI)** plus inbound reply detection let you forward recruiter emails or automatically capture replies to emails sent from Indezy (see [Clients, ESNs and contacts](/help/clients-contacts)).
 
 ## Is there a mobile app?
 
-No mobile app or push notifications for now. Indezy adapts to a phone screen and, on the production instance, installs as a web app.
+There is no native mobile store app yet, but Indezy adapts to a phone screen, installs as a Progressive Web App (PWA) on production, and supports **browser Web Push notifications** on up to 10 devices (see **Profile → Notifications**).
 
 ## Can I use Indezy without a connection?
 
@@ -56,7 +56,7 @@ Partly. Once installed, Indezy shows what it last loaded of your workspace's mai
 
 ## Does Indezy use AI?
 
-No. Offer ranking, suggestions and the skills dossier are worked out from your profile, without AI.
+Optionally. All core features — offer scoring, suggestions, skills dossiers, CRM, activity reports and Factur-X invoicing — work without AI. When enabled (within a free monthly allowance, or using your own Anthropic API key in **Profile → Preferences → AI**), Claude AI assists with offer triage ("Should I apply?" and overnight Autopilot), natural-language search briefs, application packs, posting parsing, CV import/tailoring/Word translation, expense receipt OCR, email drafting/polishing, interview & negotiation prep, Inbox watcher, and semantic search. Nothing is saved or sent without your confirmation.
 
 ## How do I share my documents with an ESN?
 

@@ -2,6 +2,26 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Fixed-price (`Forfait`) offers, 6 new boards & quote handoff
+
+The offer feed now covers 28 sources with 6 fixed-price and public-tender boards (**Codeur.com**, **ProgOnline**, **Graphiste.com**, **Freelancer.com**, **Freelancermap**, and **BOAMP**), dedicated **Pricing model** and **Project budget** filters, `Forfait` Kanban quick-add, and one-click quote creation from imported `Forfait` opportunities. See [Offers](/help/offers).
+
+### Calendar `.ics` feed, booking emails & Add to CRM
+
+**Calendar** now offers **Download .ics** and a private subscribable `.ics` feed for Google Calendar, Outlook and Apple Calendar. Booked calls now email the recruiter a confirmation (with `.ics` invite and self-cancellation link) and cancellation notice, can be converted into a Client/Contact/Opportunity with **Add to CRM**, and surface a **Book a call** button on your public profile. See [Calendar](/help/calendar).
+
+### Direct invoice & quote PDF emailing, public CV & FEC purchases journal
+
+Issued invoices, credit notes and sent quotes can now be emailed directly to a client contact with their Factur-X / quote PDF attached (**Send by email**), FEC exports now include business expenses in the purchases journal (`AC`), and your public profile can offer a **Download CV (PDF)** button. See [Quotes and invoices](/help/invoices-quotes) and [Getting started](/help/getting-started).
+
+### Contact job title, multi-company import & compliance preview/replace
+
+Contacts now include an optional **Job title** field and support multi-company CSV/vCard import directly from **Contacts**. In **Documents**, each compliance document now supports inline **Preview** and in-place **Replace file** without breaking shared links. See [Clients, ESNs and contacts](/help/clients-contacts) and [Documents](/help/documents).
+
+### Faster Global Search (`Ctrl + K` / `⌘ + K`) & browser extension popup
+
+Global Search now opens with **`Ctrl + K` / `⌘ + K`** in addition to `Alt + Shift + S`, and searches **invoices**, **quotes**, **expenses** and **sources** alongside opportunities, clients, contacts and notes. The browser extension now includes a toolbar popup with **Add to pipeline**, **Fill form** and an inline **CV profile** switcher. See [Keyboard shortcuts](/help/shortcuts) and [Offers](/help/offers).
+
 ### Translate your own Word CV
 
 With a Word CV (.docx) kept in your profile, **Translate my Word CV (AI)** under **My CV** translates it into English or French in its own layout, titles and lists too, names and contact details left as they are and never sent to the AI. Review each paragraph, then download the translated file. See [Account](/help/account).
@@ -60,7 +80,7 @@ An expense report now takes its **VAT rate**, 20 %, 10 %, 5.5 %, 2.1 % or 0 %, a
 
 ### Expense reports, after the activity reports
 
-**Expenses** is now **Expense reports**, right after **Activity reports** in the menu and before **Invoices** and **Quotes**. The page now goes month by month, as the activity reports do, listing that month's expenses with their total, and an expense no longer needs a title: its month and category organize it, among 26 categories by group, from the train, taxi or tolls to telework, coworking and bank fees. See [Quotes and invoices](/help/invoices-quotes).
+**Expenses** is now **Expense reports**, right after **Timesheets** in the menu and before **Invoices** and **Quotes**. The page now goes month by month, as the activity reports do, listing that month's expenses with their total, and an expense no longer needs a title: its month and category organize it, among 26 categories by group, from the train, taxi or tolls to telework, coworking and bank fees. See [Quotes and invoices](/help/invoices-quotes).
 
 ### Your company on your activity reports
 

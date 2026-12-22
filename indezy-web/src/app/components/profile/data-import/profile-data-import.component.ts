@@ -10,8 +10,8 @@ import { WorkspaceImportReport, WorkspaceImportSection } from '../../../models/u
 import { NotificationService } from '../../../services/notification/notification.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 
-/** Largest file the server takes, as its upload limit. */
-export const IMPORT_FILE_MAX_BYTES = 50 * 1024 * 1024;
+/** Largest file the server takes, matching WorkspaceImportService.MAX_BYTES (20 MB). */
+export const IMPORT_FILE_MAX_BYTES = 20 * 1024 * 1024;
 
 /**
  * Imports an Indezy account export into the workspace, preview first: each section says what is new, already there or

@@ -22,7 +22,7 @@ Chaque opportunité est à l'une de ces six étapes, une colonne chacune :
 
 - **Faites glisser une carte** vers une autre colonne pour changer son étape. Vers **Abandonné** ou **Désisté**, Indezy demande une **Raison du refus (facultatif)**, affichée ensuite sur la carte.
 - Dans une colonne, l'ordre des cartes est le vôtre ; **Épingler comme favori** (l'étoile) place une carte en tête.
-- Le bouton **Ajout rapide d'une carte** d'une colonne crée une opportunité à partir d'un poste, d'un client et d'un TJM.
+- Le bouton **Ajout rapide d'une carte** d'une colonne crée une opportunité à partir d'un poste, d'un client et d'un TJM ou d'un budget **Forfait**.
 - Chaque carte compte les jours sans activité. Après le **Délai d’inactivité (jours)** (14 par défaut, réglable dans **Profil → Préférences**), elle est mise en évidence.
 - **Doublon possible** signale deux cartes qui partagent le même client et le même poste.
 
@@ -36,7 +36,7 @@ Chaque opportunité est à l'une de ces six étapes, une colonne chacune :
 
 1. Cliquez sur **Nouvelle mission** pour en créer une, ou sur **Depuis le lien d'une offre** pour partir d'une annonce (voir [Offres](/help/offers)).
 2. Filtrez par mots, TJM, mode de travail, technologies, étape, saison, dates, durée, client ou **Archive**. Les filtres restent dans l'adresse de la page.
-3. **Exporter le récapitulatif** télécharge en CSV les opportunités qui démarrent cette année, en français, avec des points-virgules comme les tableurs français les attendent.
+3. **Exporter le récapitulatif** télécharge en CSV les opportunités qui démarrent cette année, dans la langue de l'interface.
 4. **Carte** affiche les opportunités sur une carte, autour de votre domicile.
 
 ## Archiver une opportunité

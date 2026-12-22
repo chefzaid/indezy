@@ -1,4 +1,4 @@
-Last updated: 23 November 2026
+Last updated: 22 December 2026
 
 This English version is a translation provided for convenience. The French version is the reference version and prevails in case of conflict.
 
@@ -12,9 +12,10 @@ Indezy is a work tool for IT freelancers. Among other things, it lets them:
 
 - track a portfolio of mission opportunities (pipeline, interview steps, journal, contacts, clients and ESNs);
 - browse a feed of freelance offers collected from public job boards;
-- prepare monthly activity reports (CRA), purchase orders, quotes, invoices and credit notes;
-- keep and share administrative documents (certificates, registration extracts, insurance, bank details, etc.);
-- take part in a member network (posts, messages, communities, events).
+- prepare monthly activity reports (CRA), purchase orders, quotes, invoices, credit notes and expense reports;
+- keep and share administrative documents (certificates, registration extracts, insurance, bank details, etc.) and tailored CV profiles;
+- optionally use AI assistance (offer triage, drafting, CV tailoring, receipt reading, inbox watcher);
+- take part in a member network (posts, messages, communities, events, company reviews, rate benchmarks).
 
 By creating an account or using the Service, the User accepts these Terms without reservation. A User who does not accept them must not use the Service.
 
@@ -63,9 +64,9 @@ The Publisher may later offer paid plans. They will be subject to specific terms
 
 ## 6. Information provided for guidance only
 
-Several functions of the Service produce estimates or indicators: how well an offer matches the profile, rates compared with the market, estimated commute times, company health checks from public sources, the share of revenue earned from one client, reversion rate calculations, flags on suspicious offers, etc.
+Several functions of the Service produce estimates, indicators or optional AI-generated drafts: how well an offer matches the profile, rates compared with the market, estimated commute times, company health checks from public sources, the share of revenue earned from one client, reversion rate calculations, flags on suspicious offers, AI summaries, verdicts, email drafts and CV suggestions, etc.
 
-This information is provided for guidance only, from public data or data entered by the User, which may be incomplete or wrong. It is neither legal, tax, social security nor accounting advice, nor a guarantee. The User alone decides what to do.
+This information and any AI-generated output are provided for guidance only, from public data or data entered by the User, which may be incomplete or wrong. They are neither legal, tax, social security nor accounting advice, nor a guarantee. The User reviews every generated text before saving or sending it, remains solely responsible for their decisions, and — if they supply their own Anthropic API key — is solely responsible for their key, usage and billing with Anthropic.
 
 ## 7. Offers from job boards
 
@@ -108,6 +109,7 @@ Joining the member network is optional. The Member chooses a handle (@name) and 
 - **Communities.** A community's creator and the moderators they appoint moderate it. Administrators keep decision-making power in every community.
 - **Events.** An event's organiser is solely responsible for it (content, venue, conduct, compliance with applicable rules). The Publisher is not the organiser of events published by Members.
 - **Invitations.** A Member may only invite to the network people with whom they already have a relationship. An invitation is sent only once per contact; its recipient may ask never to be invited again.
+- **Reviews and benchmarks.** Company reviews and rate contributions must reflect genuine professional experience and remain factual and lawful; reviews are subject to the moderation rules in sections 11 and 12.
 
 ## 11. Acceptable use
 
@@ -188,7 +190,7 @@ The Publisher, as processor:
 - deletes this data at the end of the Service, following the account deletion procedure (section 15), the User being able to retrieve it beforehand through the data export;
 - makes available to the User the information needed to demonstrate compliance with these obligations, and allows reasonable audits, at the User's expense, with at least thirty days' written notice.
 
-This third-party data may be transferred to the United States when the Service emails those people at the User's request (recommendation request, invitation to the network), as described in the privacy policy.
+This third-party data may be transferred to the United States when the Service emails those people at the User's request (activity report approval, invoice/quote delivery, booking confirmation/cancellation, emails and campaigns sent from Indezy, recommendation request, network invitation) or when the User invokes an optional AI feature (Anthropic), as described in the privacy policy. Where the User enables open tracking on an email sent to a contact, the User is responsible for informing the recipient.
 
 ## 15. Term, account deletion and termination
 

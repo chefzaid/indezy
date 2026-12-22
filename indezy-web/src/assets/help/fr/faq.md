@@ -6,7 +6,7 @@ Aux freelances de la tech en France, développeurs, architectes, data, DevOps, c
 
 ## Quels sites le flux lit-il ?
 
-Free-Work, Collective.work, Cherry Pick, LeHibou, Yeets, WorkDispo, Next Mondays, Mindquest, Freelance-Informatique et une dizaine d'autres sites français, missions freelance seulement. Toute autre annonce s'ajoute depuis son lien.
+Free-Work, Collective.work, Cherry Pick, LeHibou, Yeets, WorkDispo, Next Mondays, Mindquest, Freelance-Informatique et 19 autres plateformes (22 sites de missions au TJM et 6 sites de projets au forfait et marchés publics IT, dont Codeur.com et le BOAMP — 28 sources au total). Toute autre annonce s'ajoute depuis son lien.
 
 Voir [Offres](/help/offers).
 
@@ -32,7 +32,7 @@ Ouvrez **Profil → Compte** et cliquez sur **Exporter mes données** : vous té
 
 ## Puis-je importer mes données ?
 
-Oui, un export Indezy. Dans **Profil → Compte → Importer des données**, choisissez le fichier (50 Mo au plus) : un aperçu montre ce qui est nouveau, déjà présent ou écarté, et rien n'est enregistré avant **Importer**. L'import reprend les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes, et notes du journal. Le profil, les CRA, les offres, les modèles et les pièces jointes ne sont pas importés.
+Oui, un export Indezy. Dans **Profil → Compte → Importer des données**, choisissez le fichier (20 Mo au plus) : un aperçu montre ce qui est nouveau, déjà présent ou écarté, et rien n'est enregistré avant **Importer**. L'import reprend les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes, et notes du journal. Le profil, les CRA, les offres, les modèles et les pièces jointes ne sont pas importés.
 
 ## Comment supprimer mon compte ?
 
@@ -40,15 +40,15 @@ Ouvrez **Profil → Compte**, cliquez sur **Supprimer mon compte** et saisissez 
 
 ## Indezy écrit-il à mes clients ou à mes recruteurs à ma place ?
 
-Seulement si vous le demandez. **Écrire un e-mail** sur une opportunité prépare le message, que vous ouvrez dans votre messagerie, copiez, ou envoyez avec **Envoyer depuis Indezy** : il part alors en votre nom, les réponses arrivent à votre adresse, et il le dit en pied de message. De même, annuler un appel réservé ne prévient pas le recruteur. Indezy envoie toutefois quelques e-mails que vous déclenchez vous-même : les invitations au réseau, les demandes de recommandation, et les e-mails qui vous sont destinés (résumé hebdomadaire, appels réservés, messages du réseau).
+Seulement quand vous le demandez ou lorsqu'un visiteur réserve via votre lien public. **Écrire un e-mail** sur une opportunité prépare le message, que vous ouvrez dans votre messagerie, copiez, ou envoyez avec **Envoyer depuis Indezy** : il part alors en votre nom, les réponses arrivent à votre adresse, et il le dit en pied de message. Vous pouvez également envoyer vos factures et devis émis par e-mail avec leur PDF joint, envoyer vos CRA à leur valideur, lancer des campagnes de disponibilité que vous validez, ou envoyer des invitations au réseau et demandes de recommandation. Lorsqu'un recruteur réserve un appel via votre lien de réservation, Indezy lui envoie une confirmation avec invitation `.ics` et lien d'annulation (et le prévient si vous annulez l'appel).
 
 ## Indezy se synchronise-t-il avec mon agenda ou ma messagerie ?
 
-Non. Il n'y a pas de synchronisation avec Gmail, Outlook, LinkedIn ou un agenda. Le [calendrier](/help/calendar) lit vos étapes de recrutement et les appels réservés par votre lien. Un événement du réseau s'ajoute à votre agenda avec un fichier .ics.
+Il n'y a pas de connexion OAuth directe avec Gmail, Outlook ou LinkedIn. En revanche, le [calendrier](/help/calendar) propose **l'export `.ics` en un clic et un lien d'abonnement `.ics` dynamique** compatible Google Agenda, Outlook et Apple Calendrier (les événements du réseau s'exportent aussi en `.ics`), et la **Veille de la boîte mail (IA)** ainsi que la détection des réponses permettent de transférer vos e-mails recruteurs ou d'enregistrer automatiquement les réponses aux e-mails envoyés depuis Indezy (voir [Clients, ESN et contacts](/help/clients-contacts)).
 
 ## Existe-t-il une application mobile ?
 
-Pas d'application mobile ni de notifications push pour l'instant. Indezy s'adapte à l'écran du téléphone et, sur l'instance de production, s'installe comme une application web.
+Pas d'application native sur les boutiques mobiles pour l'instant, mais Indezy s'adapte au téléphone, s'installe comme application web progressive (PWA) en production et prend en charge les **notifications push web du navigateur** sur jusqu'à 10 appareils (voir **Profil → Notifications**).
 
 ## Puis-je utiliser Indezy sans connexion ?
 
@@ -56,7 +56,7 @@ En partie. Une fois installé, Indezy affiche ce qu'il a chargé en dernier des 
 
 ## Indezy utilise-t-il l'IA ?
 
-Non. Le classement des offres, les suggestions et le dossier de compétences sont calculés à partir de votre profil, sans IA.
+De manière facultative. Toutes les fonctions essentielles — score des offres, suggestions, dossier de compétences, CRM, CRA et factures Factur-X — fonctionnent sans IA. Une fois activée (dans un quota mensuel gratuit, ou avec votre propre clé API Anthropic dans **Profil → Préférences → IA**), l'IA Claude aide au tri des offres (« Dois-je postuler ? » et Pilote automatique nocturne), à la recherche en langage naturel, aux dossiers de candidature, à la lecture d'annonces, à l'import/adaptation/traduction de CV Word, à la lecture de justificatifs de frais, à la rédaction/amélioration d'e-mails, à la préparation d'entretiens et de négociation, à la veille boîte mail et à la recherche sémantique. Rien n'est enregistré ni envoyé sans votre validation.
 
 ## Comment partager mes documents avec une ESN ?
 

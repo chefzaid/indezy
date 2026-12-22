@@ -48,7 +48,7 @@ Un contact appartient à un client. Il a un nom, un e-mail, un téléphone, un p
 2. Choisissez son client et remplissez ses coordonnées.
 3. Enregistrez.
 
-Pour en ajouter plusieurs d'un coup, ouvrez la page du client, cliquez sur **Importer des contacts**, collez un contenu CSV (un export de LinkedIn, Google Contacts ou Outlook, ou une feuille enregistrée par Excel, séparée par des virgules ou des points-virgules, ses en-têtes en français ou en anglais) ou vCard (de Contacts d'Apple ou de Google, par exemple), puis cliquez sur **Importer**. Les e-mails déjà présents dans votre espace, ou donnés deux fois par le contenu, sont ignorés, majuscules ou non ; une cellule qui n'est pas un e-mail est laissée de côté, le contact gardé. Un import prend jusqu'à 1 000 contacts : importez un fichier plus long en plusieurs parties.
+Pour en ajouter plusieurs d'un coup, cliquez sur **Importer des contacts** sur la page d'un client (ou directement sur la page **Contacts** pour un fichier multi-sociétés : Indezy retrouve les clients existants ou crée ceux qui manquent), collez un contenu CSV (un export de LinkedIn, Google Contacts ou Outlook, ou une feuille enregistrée par Excel, séparée par des virgules ou des points-virgules, ses en-têtes en français ou en anglais) ou vCard (de Contacts d'Apple ou de Google, par exemple), puis cliquez sur **Importer**. Les e-mails déjà présents dans votre espace, ou donnés deux fois par le contenu, sont ignorés, majuscules ou non ; une cellule qui n'est pas un e-mail est laissée de côté, le contact gardé. Un import prend jusqu'à 1 000 contacts : importez un fichier plus long en plusieurs parties.
 
 ![La liste des contacts avec leur client et leur dernier échange](/assets/help/screens/contacts-fr.jpg)
 
@@ -96,7 +96,7 @@ Vous êtes responsable des données de vos contacts ; Indezy les garde pour vous
 
 Dans **Profil → Préférences**, **Anonymiser les contacts sans échange depuis** fixe une durée de conservation : **Jamais**, 1, 2, 3 ou 5 ans (3 ans pour les nouveaux comptes, comme le conseille la CNIL pour les prospects). Chaque nuit, un contact resté sans échange ni modification aussi longtemps perd son nom, son e-mail, son téléphone et ses notes ; les dates et canaux des échanges restent, pour garder vos statistiques.
 
-> **Astuce :** la variable `{{privacyNotice}}` des [modèles d'e-mails](/help/pipeline) explique au destinataire qui garde ses coordonnées et comment les consulter, corriger ou effacer.
+> **Astuce :** la variable `{{privacyNotice}}` des [modèles d'e-mails](/help/documents) explique au destinataire qui garde ses coordonnées et comment les consulter, corriger ou effacer.
 
 ## Inviter un contact sur le réseau
 

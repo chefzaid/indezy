@@ -22,7 +22,7 @@ Each opportunity sits at one of these six stages, one column each:
 
 - **Drag a card** to another column to change its stage. Into **Abandoned** or **Withdrawn**, Indezy asks for a **Reason (optional)**, then shown on the card.
 - Within a column, cards keep your own order; **Pin as favorite** (the star) puts a card at the top.
-- A column's **Quick-add a card** button creates an opportunity from a role, a client and a daily rate.
+- A column's **Quick-add a card** button creates an opportunity from a role, a client and either a daily rate or a fixed-price (`Forfait`) budget.
 - Each card counts its days without activity. After the **Inactivity period (days)** (14 by default, set in **Profile → Preferences**), it is highlighted.
 - **Possible duplicate** flags two cards sharing a client and a role.
 

@@ -1,4 +1,4 @@
-Le fil **Offres** réunit les missions freelance publiées sur une vingtaine de sites (Free-Work, Cherry Pick, LeHibou, Collective.work et d'autres), lues pour vous et notées selon votre profil. Seules les missions freelance y entrent : les CDI et CDD sont écartés.
+Le fil **Offres** réunit les missions freelance et projets au **Forfait** publiés sur 28 plateformes (Free-Work, Cherry Pick, LeHibou, Collective.work, Codeur.com, BOAMP et d'autres), lus pour vous et notés selon votre profil. Les CDI et CDD sont écartés.
 
 ## Lire le fil
 
@@ -14,16 +14,16 @@ Chaque carte montre le site, l'intitulé, l'éditeur, le TJM, le lieu avec sa di
 
 **Décrire ma recherche (IA)** règle les filtres à partir de ce que vous cherchez, dit avec vos mots (« Java et Kafka, 650 € par jour au moins, 2 jours de télétravail, Île-de-France ») ; enregistrez-la ensuite comme recherche.
 
-1. Ouvrez **Filtres**.
-2. Combinez **Mots-clés**, **Écarter les offres qui mentionnent** (un secteur ou un client dont vous ne voulez pas), **TJM (HT, par jour)**, **Régions**, **Départements**, **Distance de ma ville**, **Télétravail**, durée, **Démarrage au plus tard le**, **Séniorité**, **Compétences**, **Publiée depuis** et **Sites**.
+1. Ouvrez **Filtres** (ou utilisez le sélecteur **Type de tarification** dans la barre pour basculer entre **Toutes**, **TJM** et **Forfait**).
+2. Combinez **Mots-clés**, **Écarter les offres qui mentionnent** (un secteur ou un client dont vous ne voulez pas), **TJM (HT, par jour)** ou **Budget projet (forfait)**, **Régions**, **Départements**, **Distance de ma ville**, **Télétravail**, durée, **Démarrage au plus tard le**, **Séniorité**, **Compétences**, **Publiée depuis** et **Sites**.
 3. Cochez au besoin **Seulement les offres non vues**, **Correspond à mon profil** ou **Masquer les offres douteuses**.
-4. Triez par **Plus récentes**, **TJM le plus haut**, **Plus proches** ou **Meilleure correspondance**.
+4. Triez par **Plus récentes**, **TJM le plus haut** (ou **Budget le plus élevé** au forfait), **Plus proches** ou **Meilleure correspondance**.
 
-Les filtres restent dans l'adresse de la page : vous pouvez la mettre en favori. Une offre qui n'indique ni durée, ni démarrage, ni séniorité reste affichée quand vous filtrez sur ces critères.
+Les filtres restent dans l'adresse de la page : vous pouvez la mettre en favori. Une offre qui n'indique ni durée, ni démarrage, ni séniorité reste affichée quand vous filtrez sur ces critères. Importer une offre au **Forfait** dans votre pipeline permet de créer un devis directement depuis l'opportunité.
 
 ## La correspondance avec votre profil
 
-Dès que votre profil nomme des compétences, chaque offre reçoit un score sur 100 : compétences (60 points), TJM par rapport à votre TJM cible (25), lieu (15) et date de démarrage par rapport à votre disponibilité (10). Le badge est vert à partir de 60 et orange à partir de 35 ; survolez-le pour voir le détail. **Correspond à mon profil** garde les offres à 60 ou plus. Dans votre profil, **Ce qui compte dans le score** fait compter une partie double, ou pas du tout (les compétences comptent toujours).
+Dès que votre profil nomme des compétences, chaque offre reçoit un score sur 100, calculé à partir de critères pondérés ramenés sur 100 : compétences (poids 60), TJM par rapport à votre TJM cible (poids 25), lieu (poids 15) et date de démarrage par rapport à votre disponibilité (poids 10). Le badge est vert à partir de 60 et orange à partir de 35 ; survolez-le pour voir le détail. **Correspond à mon profil** garde les offres à 60 ou plus. Dans votre profil, **Ce qui compte dans le score** fait compter une partie double, ou pas du tout (les compétences comptent toujours).
 
 > **Astuce :** un profil sans ville, TJM cible ou date de disponibilité est noté sur le reste. Complétez-le depuis [Prise en main](/help/getting-started) pour des scores plus justes.
 
@@ -162,7 +162,7 @@ La page **Sites d'offres** liste les sites que le fil écarte, et pourquoi :
 L'extension **Indezy : ajouter cette offre**, pour Chrome et les navigateurs Chromium, envoie à Indezy la page ouverte dans votre navigateur. Indezy ouvre alors le formulaire de nouvelle opportunité, prérempli depuis cette offre.
 
 1. Dans les options de l'extension, vérifiez **Votre adresse Indezy**.
-2. Sur la page d'une offre, cliquez sur le bouton **Ajouter cette offre à Indezy**, ou faites un clic droit sur un lien et choisissez **Ajouter ce lien à Indezy**.
+2. Sur la page d'une offre, cliquez sur l'icône de l'extension dans la barre du navigateur pour ouvrir son menu (**Ajouter au pipeline**, **Remplir le formulaire** et sélecteur rapide de **profil CV**), ou faites un clic droit sur un lien et choisissez **Ajouter ce lien à Indezy**. L'ajout depuis une annonce protégée par connexion capture le texte visible dans le fragment `#posting=` afin qu'Indezy préremplisse le formulaire.
 3. Vérifiez le formulaire prérempli, puis enregistrez.
 
 **Remplir un formulaire de candidature** : créez un jeton dans **Profil → Sécurité → Jetons d'API** sans rien cocher sous **Il lit**, collez-le dans les options de l'extension, puis sur le formulaire de candidature d'un site d'offres, faites un clic droit et choisissez **Remplir ce formulaire avec mon profil Indezy**. Elle remplit les champs vides de nom, e-mail, téléphone, ville, liens, titre, TJM et disponibilité, et joint votre CV (le profil de CV choisi sous **CV à joindre aux formulaires de candidature** dans les options de l'extension, listés une fois le jeton enregistré, sinon celui gardé dans votre profil, sinon le profil de CV le plus proche de l'offre de la page, sinon votre dossier de compétences) au champ qui en demande un ; jamais un mot de passe, un autre fichier, une lettre de motivation ni un champ déjà saisi, et n'envoie jamais le formulaire : vérifiez-le et envoyez-le vous-même. Le formulaire de nouvelle opportunité d'Indezy pour l'offre s'ouvre alors à côté, pour garder la candidature dans votre pipeline.

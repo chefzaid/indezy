@@ -1,4 +1,4 @@
-The **Offers** feed gathers the freelance missions posted on some twenty job boards (Free-Work, Cherry Pick, LeHibou, Collective.work and others), read for you and scored against your profile. Only freelance missions get in: permanent and fixed-term jobs are left out.
+The **Offers** feed gathers freelance missions and fixed-price (`Forfait`) projects from 28 boards (Free-Work, Cherry Pick, LeHibou, Collective.work, Codeur.com, BOAMP and more), read for you and scored against your profile. Permanent and fixed-term jobs are left out.
 
 ## Read the feed
 
@@ -14,16 +14,16 @@ Each card shows the site, title, publisher, daily rate, place with its distance 
 
 **Describe my search (AI)** sets the filters from what you look for, said in your own words ("Java and Kafka, 650 € a day at least, 2 remote days, Île-de-France"); then save it as a search.
 
-1. Open **Filters**.
-2. Combine **Keywords**, **Leave out offers mentioning** (a sector or a client you do not want), **Daily rate (excl. VAT)**, **Regions**, **Departments**, **Distance from my city**, **Remote work**, duration, **Starting by**, **Seniority**, **Skills**, **Published within** and **Sites**.
+1. Open **Filters** (or use the **Pricing model** toggle in the toolbar to switch between **All**, **Daily rate** and **Fixed price**).
+2. Combine **Keywords**, **Leave out offers mentioning** (a sector or a client you do not want), **Daily rate (excl. VAT)** or **Project budget (fixed price)**, **Regions**, **Departments**, **Distance from my city**, **Remote work**, duration, **Starting by**, **Seniority**, **Skills**, **Published within** and **Sites**.
 3. Tick **Only offers I have not seen**, **Matches my profile** or **Hide suspicious offers** if you want.
-4. Sort by **Newest**, **Highest daily rate**, **Closest** or **Best match**.
+4. Sort by **Newest**, **Highest daily rate** (or **Highest budget** for fixed-price), **Closest** or **Best match**.
 
-Filters stay in the page's address, so you can bookmark a view. An offer that states no duration, start or seniority stays listed when you filter on them.
+Filters stay in the page's address, so you can bookmark a view. An offer that states no duration, start or seniority stays listed when you filter on them. Importing a fixed-price (`Forfait`) offer into your pipeline lets you generate a matching quote directly from the opportunity.
 
 ## Profile match
 
-Once your profile names skills, every offer gets a score out of 100: skills (60 points), rate against your target daily rate (25), place (15) and start date against your availability (10). The badge is green from 60 and amber from 35; hover it to see why. **Matches my profile** keeps offers scoring 60 or more. In your profile, **What counts in the match score** makes a part count double, or not at all (the skills always count).
+Once your profile names skills, every offer gets a score out of 100, computed from weighted criteria normalized to 100: skills (weight 60), rate against your target daily rate (weight 25), place (weight 15) and start date against your availability (weight 10). The badge is green from 60 and amber from 35; hover it to see why. **Matches my profile** keeps offers scoring 60 or more. In your profile, **What counts in the match score** makes a part count double, or not at all (the skills always count).
 
 > **Tip:** a profile without a city, target rate or availability date is scored on the other parts. Complete it from [Getting started](/help/getting-started) for fairer scores.
 
@@ -162,7 +162,7 @@ The **Job boards** page lists the boards the feed leaves out, and why:
 The **Indezy: add this offer** extension, for Chrome and Chromium browsers, sends the page open in your browser to Indezy. Indezy then opens the new opportunity form, filled in from that offer.
 
 1. In the extension's options, check **Your Indezy address**.
-2. On an offer's page, click the **Add this offer to Indezy** button, or right-click a link and choose **Add this link to Indezy**.
+2. On an offer's page, click the extension toolbar icon to open its popup (**Add to pipeline**, **Fill form**, and inline **CV profile** picker), or right-click a link and choose **Add this link to Indezy**. Adding from a login-walled posting captures visible page text into the `#posting=` URL fragment so Indezy can prefill the form.
 3. Check the filled-in form, then save.
 
 **Fill an application form**: create a token in **Profile → Security → API tokens** with nothing ticked under **It reads**, paste it in the extension's options, then on a job board's application form right-click and choose **Fill this form with my Indezy profile**. It fills the empty name, email, phone, city, links, title, daily rate and availability fields, and attaches your CV (the CV profile picked under **CV to attach to application forms** in the extension's options, listed once the token is saved, else the one kept in your profile, else the CV profile closest to the posting on the page, else your dossier de compétences) to the field asking for one; never a password, another file, a cover letter or a field you already typed in, and never sends the form: check it and send it yourself. Indezy's new opportunity form for the posting then opens beside it, to keep the application in your pipeline.

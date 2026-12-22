@@ -4,7 +4,7 @@ Le **Tableau de bord** vous dit ce qui demande votre attention et comment avance
 
 ![Le tableau de bord avec le sélecteur de saison, le bouton Personnaliser, les chiffres clés et les graphiques par étape et par mode de travail](/assets/screens/dashboard-fr-light.jpg)
 
-Ouvrez **Tableau de bord** dans le menu. Il se compose de six blocs :
+Ouvrez **Tableau de bord** dans le menu. Il se compose de six blocs personnalisables (plus **Objectif de la semaine** en intercontrat ou en fin de mission) :
 
 - **Chiffres clés** : vos opportunités, le TJM moyen, le chiffre d'affaires estimé des missions acceptées (dont la part encore à venir), les opportunités actives et votre TJM cible face au TJM moyen obtenu.
 - **Graphiques** : les opportunités par étape et par mode de travail, et les TJM négociés.

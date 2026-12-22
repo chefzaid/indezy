@@ -11,11 +11,11 @@ Sur chaque page, le bouton **?** de la barre du haut ouvre l'aide de cette page 
 
 L'inscription libre n'est pas encore ouverte sur toutes les instances : si le bouton **Créer mon compte** n'apparaît pas, la création de compte n'y est pas proposée. Un mot de passe compte au moins 8 caractères.
 
-> **Astuce :** il n'existe pas encore de réinitialisation de mot de passe pour les comptes locaux. Notez-le dans un gestionnaire de mots de passe. La sécurité du compte est détaillée dans [Compte, sécurité et données](/help/account).
+> **Astuce :** mot de passe oublié ? Cliquez sur **Mot de passe oublié ?** sur la page de connexion pour recevoir un lien de réinitialisation par e-mail (valable une heure). La sécurité du compte et la double authentification sont détaillées dans [Compte, sécurité et données](/help/account).
 
 ## Les étapes de bienvenue
 
-À la première connexion, Indezy ouvre **Bienvenue sur Indezy**. Trois étapes courtes préparent votre espace, et tout reste modifiable ensuite dans votre profil.
+À la première connexion, Indezy ouvre **Bienvenue sur Indezy**. Trois étapes courtes et un écran de lancement préparent votre espace, et tout reste modifiable ensuite dans votre profil.
 
 1. **Vous** : votre prénom, votre nom, votre **Intitulé**, jusqu'à 30 **Compétences** (tapez-en une, puis Entrée) et votre **Adresse**, qui sert aux temps de trajet. **Partir de LinkedIn ou de mon CV** les remplit depuis votre CV ou l'archive de vos données LinkedIn, une fois cochés ce que vous reprenez.
 2. **TJM et disponibilité** : votre **TJM visé** et la date **Disponible à partir du**.
@@ -70,7 +70,7 @@ La version anonymisée retire vos coordonnées et remplace le nom des clients pa
 Pour remplir votre profil depuis votre CV ou l'archive LinkedIn, voyez [Remplir votre profil depuis votre CV ou LinkedIn](/help/account). Vous pouvez aussi reprendre un export Indezy, par exemple depuis un autre compte.
 
 1. Ouvrez **Profil → Compte → Importer des données**.
-2. Cliquez sur **Choisir un fichier d'export** (50 Mo au plus).
+2. Cliquez sur **Choisir un fichier d'export** (20 Mo au plus).
 3. Lisez l'aperçu : chaque élément est marqué nouveau, déjà présent ou écarté, avec la raison.
 4. Cliquez sur **Importer**. Rien n'est enregistré avant.
 
@@ -82,7 +82,7 @@ Avant d'émettre une facture ou d'envoyer un devis, complétez **Profil → Fact
 
 ## Votre profil public
 
-Une page publique présente votre profil à toute personne qui a le lien : nom, intitulé, ville, présentation, compétences, langues, liens, photo et disponibilité. Votre e-mail, votre téléphone, votre adresse et votre espace restent privés.
+Une page publique présente votre profil à toute personne qui a le lien : nom, intitulé, ville, présentation, compétences, langues, liens, photo, disponibilité, certifications valides, ainsi que les expériences et formations cochées. Vous pouvez aussi choisir un **CV / dossier public** pour afficher un bouton **Télécharger le CV (PDF)**, et dès que votre [lien de réservation](/help/calendar) est actif, votre page affiche un bouton **Réserver un appel**. Votre e-mail, votre téléphone, votre adresse et votre espace restent privés.
 
 1. Ouvrez **Profil → Profil public**.
 2. Activez **Afficher mon profil public**.

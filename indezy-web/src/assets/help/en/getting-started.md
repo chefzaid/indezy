@@ -11,11 +11,11 @@ On any page, the **?** button in the top bar opens the help of that page beside 
 
 Open sign-up is not available on every instance yet: if you see no **Create my account** button, accounts cannot be created there. A password has at least 8 characters.
 
-> **Tip:** there is no password reset for local accounts yet. Keep yours in a password manager. Account security is covered in [Account, security and data](/help/account).
+> **Tip:** forgot your password? Click **Forgot your password?** on the login page to receive a 1-hour reset link by email. Account security and two-factor authentication are covered in [Account, security and data](/help/account).
 
 ## The welcome steps
 
-The first time you sign in, Indezy opens **Welcome to Indezy**. Three short steps set up your workspace, and you can change all of it later in your profile.
+The first time you sign in, Indezy opens **Welcome to Indezy**. Three short setup steps and a summary screen prepare your workspace, and you can change all of it later in your profile.
 
 1. **About you**: your first and last name, your **Title**, up to 30 **Skills** (type one, then Enter) and your **Address**, used to work out commute times. **Start from LinkedIn or my CV** fills them in from your CV or LinkedIn's archive of your data, after you tick what to take.
 2. **Rate and availability**: your **Target daily rate** and the date you are **Available from**.
@@ -70,7 +70,7 @@ The anonymized version leaves out your contact details and shows clients by thei
 To fill in your profile from your CV or LinkedIn's archive, see [Fill in your profile from your CV or LinkedIn](/help/account). You can also bring in an Indezy export, for example from another account.
 
 1. Open **Profile → Account → Import data**.
-2. Click **Choose an export file** (50 MB at most).
+2. Click **Choose an export file** (20 MB at most).
 3. Read the preview: each record is marked new, already here or left out, with the reason.
 4. Click **Import**. Nothing is saved before.
 
@@ -82,7 +82,7 @@ Before you issue an invoice or send a quote, complete **Profile → Billing**: l
 
 ## Your public profile
 
-A public page shows your profile to anyone with the link: name, title, city, presentation, skills, languages, links, photo and availability. Your email, phone, address and workspace stay private.
+A public page shows your profile to anyone with the link: name, title, city, presentation, skills, languages, links, photo, availability, valid certifications, and the past positions and education you ticked. You can also attach a **Public CV / dossier** so visitors get a **Download CV (PDF)** button, and whenever your [booking link](/help/calendar) is enabled, your public page displays a **Book a call** button. Your email, phone, address and workspace stay private.
 
 1. Open **Profile → Public profile**.
 2. Turn on **Show my public profile**.

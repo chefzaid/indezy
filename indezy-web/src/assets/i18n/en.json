@@ -1421,7 +1421,7 @@
       "title": "Import data",
       "description": "Bring an Indezy export into this workspace: its sources, clients, contacts, seasons, opportunities with their steps, and journal notes. You see what it adds before anything is saved.",
       "choose": "Choose an export file",
-      "tooLarge": "The file is over 50 MB",
+      "tooLarge": "The file is over 20 MB",
       "invalidFile": "This file is not an Indezy export",
       "error": "The import failed, nothing was saved",
       "done": "Data imported",

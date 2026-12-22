@@ -21,7 +21,7 @@ You do not fill the calendar by hand: it reads the interview steps of your oppor
 - The **Upcoming** view only shows **Planned** steps from now on.
 - Follow-ups due and opportunities gone quiet are not in the calendar: they show in the [dashboard](/help/dashboard) reminders.
 
-> **Tip:** Indezy does not sync with Google Calendar or Outlook. For a network event, **Add to my calendar** downloads an .ics file (see [Network](/help/network)).
+> **Tip:** use the **Calendar (.ics)** menu at the top right to **Download .ics** (all upcoming interviews and booked calls) or **Copy subscription link (.ics)** to subscribe from Google Calendar, Outlook or Apple Calendar (**Renew subscription link** revokes the previous URL at any time). Network events also export as `.ics` (see [Network](/help/network)).
 
 ## Set up your booking link
 
@@ -33,7 +33,7 @@ The **Booking link** card, below the calendar, gives recruiters a public page to
 4. Choose the **Call length** (15 to 60 minutes) and the **Gap around each call** (0 to 30 minutes).
 5. Set the **Minimum notice** (up to 48 hours) and **Booked up to** (7 to 60 days ahead).
 6. Under **Hours you open**, give one range of hours for each day you take calls.
-7. Save, then click **Copy the link** and paste it in your emails or signature.
+7. Save, then click **Copy the link** and paste it in your emails or signature. When your public profile is enabled, it also displays a **Book a call** button linking directly to this page.
 
 Hours are in Paris time and French public holidays are left out. Visitors see the times in their own time zone.
 
@@ -46,8 +46,9 @@ A time is free when it overlaps neither a call already booked nor a planned inte
 ## Manage booked calls
 
 - Each booked call shows on the card, under **Calls booked**, and in the calendar.
-- You get an email for each booking. You can turn it off in **Profile → Notifications**, under **Booked calls** (see [Account](/help/account)).
-- **Cancel the call** removes it. Indezy does not tell the recruiter: write to them yourself.
+- You get an email for each booking (configurable in **Profile → Notifications**, under **Booked calls**), and the recruiter receives a confirmation email with an `.ics` calendar invite and a private link to cancel the call themselves (you are notified if they do).
+- **Add to CRM** turns a booked call into a Client and Contact (matching existing ones when possible) and optionally creates a pipeline Opportunity in one click.
+- **Cancel the call** removes it and emails the recruiter to let them know.
 - A webhook subscribed to the **Call booked** event receives each booking (see [Account](/help/account)).
 
 ## Change or turn off the link
