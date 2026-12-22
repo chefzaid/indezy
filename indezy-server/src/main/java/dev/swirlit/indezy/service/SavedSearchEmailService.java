@@ -95,6 +95,7 @@ public class SavedSearchEmailService {
     public SavedOfferSearchDto update(Long freelanceId, Long id, SavedSearchEmailsRequest request) {
         SavedOfferSearch search = searches.findByIdAndFreelanceId(id, freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.SAVED_SEARCH_NOT_FOUND, id)));
+        OptimisticLocks.check(SavedOfferSearch.class, id, request.version(), search.getVersion());
         Instant now = clock.instant();
         boolean wasSending = search.getEmailFrequency() != SavedSearchEmails.OFF;
         search.setEmailFrequency(request.frequency());

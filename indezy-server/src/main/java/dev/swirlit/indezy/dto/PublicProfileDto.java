@@ -32,7 +32,9 @@ public record PublicProfileDto(
     /** The schools the freelancer chose to show, the latest first. */
     List<CareerDtos.Education> educations,
     /** Slug of the freelancer's public booking page when enabled, so visitors can book a call directly. */
-    String bookingSlug) {
+    String bookingSlug,
+    /** Whether the freelancer attached a public CV/dossier PDF downloadable at /public/profiles/{slug}/cv.pdf. */
+    boolean hasPublicCv) {
 
     public PublicProfileDto {
         skills = List.copyOf(skills);

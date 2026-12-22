@@ -256,13 +256,15 @@ export class InvoicesComponent implements OnInit {
       projectId: invoice.projectId ?? null,
       language: en ? 'EN' : 'FR',
       prefer: /compt|factur|billing|finance|admin/i,
+      attachmentHintKey: 'invoices.pdfAttachedHint',
+      deliver: (contactId, { subject, body }) => this.invoiceService.sendByEmail(invoice.id, { contactId, subject, body, copy: true }),
       write: (firstName, signature) => {
         const greeting = en ? `Hello${firstName ? ' ' + firstName : ''},` : `Bonjour${firstName ? ' ' + firstName : ''},`;
         const duePart = due ? (en ? ` (due on ${due})` : ` (échéance le ${due})`) : '';
         const subject = en ? `Invoice ${number}${roleSuffix}` : `Facture ${number}${roleSuffix}`;
         const body = en
-          ? `${greeting}\n\nInvoice ${number} for ${amount}${duePart} is ready.\n\nPlease do not hesitate to reach out if you have any questions.\n\nKind regards,\n${signature}`.trimEnd()
-          : `${greeting}\n\nLa facture ${number} d'un montant de ${amount}${duePart} est prête.\n\nN'hésitez pas à revenir vers moi pour toute question.\n\nBien cordialement,\n${signature}`.trimEnd();
+          ? `${greeting}\n\nPlease find attached invoice ${number} for ${amount}${duePart}.\n\nPlease do not hesitate to reach out if you have any questions.\n\nKind regards,\n${signature}`.trimEnd()
+          : `${greeting}\n\nVeuillez trouver ci-joint la facture ${number} d'un montant de ${amount}${duePart}.\n\nN'hésitez pas à revenir vers moi pour toute question.\n\nBien cordialement,\n${signature}`.trimEnd();
         return { subject, body };
       }
     };

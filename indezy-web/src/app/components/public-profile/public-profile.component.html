@@ -54,6 +54,12 @@
               {{ 'publicProfile.bookCall' | translate }}
             </a>
           }
+          @if (profile.hasPublicCv) {
+            <a mat-stroked-button [href]="publicCvUrl" target="_blank" rel="noopener" class="cv-cta" data-public-cv-cta>
+              <mat-icon aria-hidden="true">description</mat-icon>
+              {{ 'publicProfile.downloadCv' | translate }}
+            </a>
+          }
         </div>
 
         @if (profile.bio) {

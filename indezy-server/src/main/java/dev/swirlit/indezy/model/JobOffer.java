@@ -142,7 +142,8 @@ public class JobOffer extends BaseEntity {
     private Seniority seniority;
 
     @ElementCollection
-    @CollectionTable(name = "job_offer_skills", joinColumns = @JoinColumn(name = "offer_id"))
+    @CollectionTable(name = "job_offer_skills", joinColumns = @JoinColumn(name = "offer_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_job_offer_skills_offer", columnList = "offer_id"))
     @OrderColumn(name = "position")
     @Column(name = "skill", nullable = false, length = 60)
     @BatchSize(size = 100)

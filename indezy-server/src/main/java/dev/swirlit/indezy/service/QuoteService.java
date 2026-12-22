@@ -321,7 +321,9 @@ public class QuoteService {
 
     /** As above, the client's name taken from {@code names} when read beforehand. */
     private QuoteDtos.Quote toDto(Quote quote, List<Invoice> billing, Map<Long, String> names) {
-        Long invoiceId = billing.stream().filter(invoice -> invoice.getKind() == InvoiceKind.INVOICE).map(Invoice::getId).findFirst().orElse(null);
+        Long invoiceId = billing.stream()
+            .filter(invoice -> invoice.getKind() == InvoiceKind.INVOICE && invoice.getStatus() != InvoiceStatus.CREDITED)
+            .map(Invoice::getId).findFirst().orElse(null);
         Long depositInvoiceId = billing.stream().filter(invoice -> invoice.isDeposit() && invoice.getStatus() != InvoiceStatus.CREDITED)
             .map(Invoice::getId).findFirst().orElse(null);
         InvoiceTotals totals = InvoiceTotals.of(quote.getLines());

@@ -165,20 +165,23 @@ public class PurchaseOrderService {
         BigDecimal worked = BigDecimal.valueOf(days.stream()
             .filter(day -> !day.getDate().isBefore(order.getPeriodStart()) && (end == null || !day.getDate().isAfter(end)))
             .mapToDouble(ActivityDay::getWorkedDuration).sum()).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal rate = project.getDailyRate() == null ? null : BigDecimal.valueOf(project.getDailyRate());
+        BigDecimal rate = project.getDailyRate() == null || project.getDailyRate() <= 0 ?
+            null : BigDecimal.valueOf(project.getDailyRate());
         BigDecimal amount = rate == null ? null : worked.multiply(rate).setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal share = null;
         BigDecimal daysLeft = null;
-        if (dayCeiling != null) {
+        if (dayCeiling != null && dayCeiling.signum() > 0) {
             share = worked.divide(dayCeiling, 4, RoundingMode.HALF_UP);
             daysLeft = dayCeiling.subtract(worked);
         }
-        if (amountCeiling != null && amount != null) {
+        if (amountCeiling != null && amountCeiling.signum() > 0 && amount != null) {
             BigDecimal byAmount = amount.divide(amountCeiling, 4, RoundingMode.HALF_UP);
             share = share == null ? byAmount : share.max(byAmount);
-            BigDecimal left = amountCeiling.subtract(amount).divide(rate, 2, RoundingMode.FLOOR);
-            daysLeft = daysLeft == null ? left : daysLeft.min(left);
+            if (rate != null && rate.signum() > 0) {
+                BigDecimal left = amountCeiling.subtract(amount).divide(rate, 2, RoundingMode.FLOOR);
+                daysLeft = daysLeft == null ? left : daysLeft.min(left);
+            }
         }
         PurchaseOrderDtos.Level level = PurchaseOrderDtos.Level.OK;
         if (share != null && share.compareTo(BigDecimal.ONE) > 0) {

@@ -1455,7 +1455,10 @@
       "hiddenNote": "The profile is hidden: its link shows nothing until you turn it on.",
       "loadError": "Could not load the public profile settings",
       "saveError": "Could not save the public profile settings",
-      "unread": "The public profile settings could not be read: reload the page to change them."
+      "unread": "The public profile settings could not be read: reload the page to change them.",
+      "cvProfile": "Public CV / dossier (optional)",
+      "cvProfileNone": "None",
+      "cvProfileHint": "When selected, visitors on your public profile can download this CV as a PDF."
     },
     "sessions": {
       "title": "Where you're signed in",
@@ -3459,6 +3462,7 @@
     "availableFrom": "Available from {{date}}",
     "availabilityUnknown": "Availability on request",
     "bookCall": "Book a call",
+    "downloadCv": "Download CV (PDF)",
     "about": "About",
     "skills": "Skills",
     "years": "{{count}} yr",
@@ -3664,6 +3668,7 @@
     "duplicate": "Duplicate as draft",
     "sendByEmail": "Send by email",
     "sendEmailTitle": "Send invoice {{number}}",
+    "pdfAttachedHint": "The Factur-X invoice PDF will be attached automatically when sent from Indezy.",
     "sendEmailSubject": "Invoice {{number}}{{role}}",
     "sendEmailBody": "{{greeting}},\n\nPlease find attached invoice {{number}} for {{amount}} (due {{dueDate}}).\n\nBest regards,\n{{signature}}",
     "none": "No invoice yet. Create one, or invoice an activity report with “From an activity report”.",
@@ -4407,6 +4412,10 @@
     "depositPercent": "Deposit on order",
     "depositError": "Between 1 and 100 %.",
     "notes": "Notes (printed on the quote)",
+    "actions": "Actions for {{name}}",
+    "sendEmail": "Send by email",
+    "sendEmailTitle": "Send quote {{number}}",
+    "pdfAttachedHint": "The quote PDF (with any attached terms) will be attached automatically when sent from Indezy.",
     "send": "Send",
     "sendTitle": "Send this quote?",
     "sendMessage": "It gets the next quote number of the year and can no longer change or be deleted.",

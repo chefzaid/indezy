@@ -93,7 +93,8 @@ public class User extends BaseEntity {
     /** A level and years of experience for some of the skills, keyed by the skill as {@code skills} writes it. */
     @ElementCollection
     @org.hibernate.annotations.BatchSize(size = 100)
-    @CollectionTable(name = "user_skill_details", joinColumns = @JoinColumn(name = "user_id"))
+    @CollectionTable(name = "user_skill_details", joinColumns = @JoinColumn(name = "user_id"),
+        indexes = @Index(name = "idx_user_skill_details_user", columnList = "user_id"))
     @MapKeyColumn(name = "skill", length = 60)
     private Map<String, SkillDetail> skillDetails = new HashMap<>();
 
@@ -201,6 +202,10 @@ public class User extends BaseEntity {
     /** Whether anyone with the link sees the public profile; off until its owner turns it on. */
     @Column(name = "public_profile_enabled")
     private Boolean publicProfileEnabled = false;
+
+    /** Optional CV profile offered as a downloadable PDF on the public profile. */
+    @Column(name = "public_cv_profile_id")
+    private Long publicCvProfileId;
 
     public Boolean getPublicProfileEnabled() {
         return Boolean.TRUE.equals(publicProfileEnabled);

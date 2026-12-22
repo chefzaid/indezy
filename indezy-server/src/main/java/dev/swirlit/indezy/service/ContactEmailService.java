@@ -375,7 +375,16 @@ public class ContactEmailService {
      * cannot go is taken out of the exchanges again.
      */
     public ContactInteractionDto send(Long userId, Long freelanceId, Long contactId, Message message) {
-        Prepared prepared = transactions.write(() -> prepare(userId, freelanceId, contactId, message));
+        return sendWithAttachment(userId, freelanceId, contactId, message, null);
+    }
+
+    /**
+     * Sends the message with an explicit PDF/file attachment (e.g. a Factur-X invoice or quote PDF) outside any DB
+     * transaction, recording the contact exchange and rolling it back if delivery fails.
+     */
+    public ContactInteractionDto sendWithAttachment(Long userId, Long freelanceId, Long contactId, Message message,
+                                                    Email.Attachment attachment) {
+        Prepared prepared = transactions.write(() -> prepare(userId, freelanceId, contactId, message, attachment));
         try {
             mailer.send(prepared.email());
         } catch (MailException e) {
@@ -397,7 +406,7 @@ public class ContactEmailService {
         transactions.run(() -> interactions.deleteById(prepared.interactionId()));
     }
 
-    private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message) {
+    private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message, Email.Attachment extraAttachment) {
         if (!mailer.configured()) {
             throw new InvalidStateException("Email cannot be sent from Indezy yet");
         }
@@ -443,11 +452,18 @@ public class ContactEmailService {
         String replyTo = replies ? "reply+" + interaction.getReplyToken() + "@" + mailProperties.replyDomain().strip() : freelance.getEmail();
         Email email = composer.compose(contact.getEmail().strip(), subject, message.body(), new ContactEmailComposer.Sender(name,
             replyTo), language, new ContactEmailComposer.Delivery(interaction.getEmailToken(), key, interaction.getObjectionToken()));
+        List<Email.Attachment> files = new ArrayList<>();
+        if (extraAttachment != null) {
+            files.add(extraAttachment);
+        }
         if (message.dossier() && userId != null) {
             Attached dossier = attached(userId, freelanceId, contact, message, language);
             interaction.setCvProfileId(dossier.profileId());
             interaction.setCvVersionId(dossier.versionId());
-            email = email.withAttachments(List.of(new Email.Attachment(dossier.file().fileName(), "application/pdf", dossier.file().content())));
+            files.add(new Email.Attachment(dossier.file().fileName(), "application/pdf", dossier.file().content()));
+        }
+        if (!files.isEmpty()) {
+            email = email.withAttachments(files);
         }
         Email copy = message.copy() && freelance.getEmail() != null ?
             composer.copy(freelance.getEmail(), contact.getFullName(), subject, message.body(), language, key + "-copy") : null;

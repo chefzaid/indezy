@@ -68,8 +68,9 @@ public class ComplianceController {
 
     @Operation(summary = "Replace a document's file in place without breaking active share packs")
     @PutMapping(value = "/compliance-documents/{id}/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ComplianceDtos.Document replaceFile(@PathVariable Long id, @RequestParam("file") MultipartFile file) throws IOException {
-        return documents.replaceFile(workspace(), id, file);
+    public ComplianceDtos.Document replaceFile(@PathVariable Long id, @RequestParam("file") MultipartFile file,
+                                               @RequestParam(required = false) Long version) throws IOException {
+        return documents.replaceFile(workspace(), id, file, version);
     }
 
     @Operation(summary = "Delete a document, which the links sharing it stop showing")

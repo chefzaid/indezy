@@ -1,15 +1,23 @@
 package dev.swirlit.indezy.controller;
 
+import dev.swirlit.indezy.dto.ContactInteractionDto;
 import dev.swirlit.indezy.dto.InvoiceDtos;
 import dev.swirlit.indezy.dto.QuoteDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.model.enums.QuoteStatus;
 import dev.swirlit.indezy.service.ActivityReportService;
 import dev.swirlit.indezy.service.AccessGuard;
+import dev.swirlit.indezy.service.ContactEmailService;
 import dev.swirlit.indezy.service.QuoteService;
+import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +41,12 @@ public class QuoteController {
 
     private final QuoteService quotes;
     private final AccessGuard accessGuard;
+    private ContactEmailService contactEmails;
+
+    @Autowired(required = false)
+    void setContactEmails(ContactEmailService service) {
+        this.contactEmails = service;
+    }
 
     @Operation(summary = "The workspace's quotes, newest first")
     @GetMapping
@@ -63,8 +77,30 @@ public class QuoteController {
 
     @Operation(summary = "Send a draft with the next quote number of the year")
     @PostMapping("/{id}/send")
-    public QuoteDtos.Quote send(@PathVariable Long id, @RequestBody(required = false) QuoteDtos.Send request) {
+    public QuoteDtos.Quote send(@PathVariable Long id, @Valid @RequestBody(required = false) QuoteDtos.Send request) {
         return quotes.send(workspace(), id, request);
+    }
+
+    @Operation(summary = "Send a quote by email with its PDF (and attached terms) automatically attached")
+    @PostMapping("/{id}/email")
+    public ContactInteractionDto sendByEmail(@PathVariable Long id,
+                                             @Valid @RequestBody InvoiceController.EmailDocumentRequest request) {
+        ContactEmailService mailer = this.contactEmails;
+        if (mailer == null) {
+            throw new InvalidStateException("Email service is unavailable");
+        }
+        Long workspace = workspace();
+        accessGuard.requireContact(request.contactId());
+        QuoteDtos.Quote quote = quotes.list(workspace).stream().filter(q -> q.id().equals(id)).findFirst()
+            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("Quote not found"));
+        if (quote.status() == QuoteStatus.DRAFT) {
+            throw new InvalidStateException("Send/finalize the quote before emailing it");
+        }
+        ActivityReportService.PdfFile pdf = quotes.renderPdf(workspace, id);
+        return mailer.sendWithAttachment(SecurityUtils.getCurrentUserId(), workspace, request.contactId(),
+            new ContactEmailService.Message(quote.projectId(), request.subject(), request.body(), false,
+                Boolean.TRUE.equals(request.copy()), quote.language(), false, null, null, null),
+            new Email.Attachment(pdf.fileName(), MediaType.APPLICATION_PDF_VALUE, pdf.content()));
     }
 
     @Operation(summary = "Record that the client accepted or refused a sent quote")

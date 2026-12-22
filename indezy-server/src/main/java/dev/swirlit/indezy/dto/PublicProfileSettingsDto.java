@@ -13,9 +13,14 @@ import java.util.Locale;
 public record PublicProfileSettingsDto(
     boolean enabled,
     @Size(min = 3, max = User.PUBLIC_PROFILE_SLUG_MAX)
-    @Pattern(regexp = SLUG_PATTERN, message = "Use lower-case letters, digits and dashes") String slug) {
+    @Pattern(regexp = SLUG_PATTERN, message = "Use lower-case letters, digits and dashes") String slug,
+    Long cvProfileId) {
 
     public static final String SLUG_PATTERN = "[a-z0-9]++(?:-[a-z0-9]++)*+";
+
+    public PublicProfileSettingsDto(boolean enabled, String slug) {
+        this(enabled, slug, null);
+    }
 
     // Checked as it is kept: trimmed, in lower case, and none when blank.
     public PublicProfileSettingsDto {

@@ -105,4 +105,9 @@ export class InvoiceService {
   downloadDocx(id: number): Observable<Blob> {
     return this.http.get(`${this.API_URL}/${id}/docx`, { responseType: 'blob' });
   }
+
+  /** Sends an issued invoice (or credit note) by email with its Factur-X PDF attached. */
+  sendByEmail(id: number, request: { contactId: number; subject: string; body: string; copy?: boolean }): Observable<unknown> {
+    return this.http.post(`${this.API_URL}/${id}/email`, request);
+  }
 }

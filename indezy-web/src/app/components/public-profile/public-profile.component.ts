@@ -12,6 +12,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subject, of, takeUntil } from 'rxjs';
 
 import { Education, PublicProfile } from '../../models';
+import { environment } from '../../../environments/environment';
 import { PublicProfileService } from '../../services/public-profile/public-profile.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
@@ -89,5 +90,10 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
 
   get initials(): string {
     return `${this.profile?.firstName?.[0] ?? ''}${this.profile?.lastName?.[0] ?? ''}`.toUpperCase();
+  }
+
+  get publicCvUrl(): string {
+    const slug = this.currentSlug || this.route.snapshot.paramMap.get('slug') || '';
+    return `${environment.apiUrl}/public/profiles/${encodeURIComponent(slug)}/cv.pdf`;
   }
 }

@@ -33,7 +33,7 @@ public record BillingIdentityDto(
     @Size(max = 34) String iban,
     @Pattern(regexp = "[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?", message = "A BIC has 8 or 11 letters and digits") String bic,
     @Min(0) @Max(60) Integer paymentTermDays,
-    @Pattern(regexp = "[A-Za-z0-9-]{0,10}", message = "Letters, digits and dashes, 10 at most") String invoicePrefix,
+    @Pattern(regexp = "(?:[A-Za-z0-9][A-Za-z0-9-]{0,9})?", message = "Must start with a letter or digit (letters, digits and dashes, 10 at most)") String invoicePrefix,
     @DecimalMin("0") @DecimalMax("100") Double latePaymentRate,
     @Size(max = BillingIdentityDto.QUOTE_TERMS_MAX) String quoteTerms,
     @Pattern(regexp = "#[0-9A-Fa-f]{6}", message = "A colour as #RRGGBB") String accentColor,
@@ -83,7 +83,8 @@ public record BillingIdentityDto(
     @jakarta.validation.constraints.PositiveOrZero @jakarta.validation.constraints.Max(10_000_000) Integer managerDividends,
     /** For a SASU: the company's accident-at-work rate, in percent. */
     @DecimalMin("0") @DecimalMax("20") Double accidentRate,
-    Boolean complete) {
+    Boolean complete,
+    Long version) {
 
     public static final int QUOTE_TERMS_MAX = 20_000;
 

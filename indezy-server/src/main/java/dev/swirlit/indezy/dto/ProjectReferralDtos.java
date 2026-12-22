@@ -22,7 +22,7 @@ public final class ProjectReferralDtos {
     /** A co-optation to save: who, which way, the bonus (none, or its kind and amount), where it stands. */
     public record Referral(@NotBlank @Size(max = 120) String referrer, @NotNull ReferralDirection direction, ReferralBonusKind bonusKind,
                            @DecimalMin("0") @DecimalMax("1000000") BigDecimal bonusAmount, @NotNull ReferralStatus status, LocalDate paidOn,
-                           @Size(max = 500) String note) {
+                           @Size(max = 500) String note, Long version) {
     }
 
     /**

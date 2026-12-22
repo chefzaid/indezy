@@ -80,6 +80,18 @@ public class AutopilotService {
     private final ApplicationPackAiService applications;
     private final AutopilotPackRepository packs;
     private final Clock clock;
+    private dev.swirlit.indezy.service.ContactEmailService contactEmails;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    /** Distinct PostgreSQL advisory-lock key so multi-replica HA deployments run the nightly job once. */
+    private static final long NIGHTLY_ADVISORY_LOCK_KEY = 738_291_042L;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setOptionalDependencies(dev.swirlit.indezy.service.ContactEmailService emailService,
+                                 org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
+        this.contactEmails = emailService;
+        this.jdbc = jdbcTemplate;
+    }
 
     /** An offer triaged, as the morning's list shows it. */
     public record Prepared(Long offerId, String title, String company, boolean goodFit, String verdict, List<String> dealBreakers,
@@ -119,16 +131,51 @@ public class AutopilotService {
 
     @Scheduled(cron = "0 10 4 * * *", zone = "Europe/Paris")
     public void runNightly() {
-        for (User user : users.findByAutopilotTrue()) {
-            try {
-                int triaged = run(user);
-                int drafted = draft(user);
-                if (triaged + drafted > 0) {
-                    log.info("Autopilot triaged {} offer(s) and drafted {} follow-up(s) for account {}", triaged, drafted, user.getId());
+        boolean locked = tryAcquireNightlyLock();
+        if (!locked) {
+            log.debug("Autopilot nightly run already claimed by another replica");
+            return;
+        }
+        try {
+            for (User user : users.findByAutopilotTrue()) {
+                try {
+                    int triaged = run(user);
+                    int drafted = draft(user);
+                    if (triaged + drafted > 0) {
+                        log.info("Autopilot triaged {} offer(s) and drafted {} follow-up(s) for account {}", triaged, drafted, user.getId());
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("Autopilot run failed for account {}: {}", user.getId(), e.getMessage());
                 }
-            } catch (RuntimeException e) {
-                log.warn("Autopilot run failed for account {}: {}", user.getId(), e.getMessage());
             }
+        } finally {
+            releaseNightlyLock();
+        }
+    }
+
+    private boolean tryAcquireNightlyLock() {
+        org.springframework.jdbc.core.JdbcTemplate template = this.jdbc;
+        if (template == null) {
+            return true;
+        }
+        try {
+            Boolean acquired = template.queryForObject("SELECT pg_try_advisory_lock(?)", Boolean.class, NIGHTLY_ADVISORY_LOCK_KEY);
+            return Boolean.TRUE.equals(acquired);
+        } catch (RuntimeException e) {
+            // Non-PostgreSQL test databases (e.g. H2) do not have pg_try_advisory_lock; proceed single-node.
+            return true;
+        }
+    }
+
+    private void releaseNightlyLock() {
+        org.springframework.jdbc.core.JdbcTemplate template = this.jdbc;
+        if (template == null) {
+            return;
+        }
+        try {
+            template.queryForObject("SELECT pg_advisory_unlock(?)", Boolean.class, NIGHTLY_ADVISORY_LOCK_KEY);
+        } catch (RuntimeException ignored) {
+            // Non-PostgreSQL test databases or connection already closed.
         }
     }
 
@@ -263,6 +310,44 @@ public class AutopilotService {
             .orElseThrow(() -> new ResourceNotFoundException("Draft not found")));
     }
 
+    /** Options for sending an autopilot draft with optional edited subject/body and delivery flags. */
+    public record SendDraftOptions(String subject, String body, boolean track, boolean copy, boolean dossier,
+                                   DocumentLanguage language) {
+    }
+
+    /** Sends an autopilot draft (with optional edited subject/body) through Indezy and records it as SENT. */
+    public dev.swirlit.indezy.dto.ContactInteractionDto sendDraft(Long userId, Long freelanceId, Long draftId,
+                                                                  SendDraftOptions options) {
+        dev.swirlit.indezy.service.ContactEmailService emailService = this.contactEmails;
+        if (emailService == null) {
+            throw new InvalidStateException("Email service is unavailable");
+        }
+        AutopilotDraft draft = drafts.findByIdAndFreelanceId(draftId, freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Draft not found"));
+        if (draft.getSentAt() != null) {
+            throw new InvalidStateException("This draft has already been sent");
+        }
+        String finalSubject = options.subject() != null && !options.subject().isBlank() ?
+            cut(options.subject(), AutopilotDraft.SUBJECT_MAX) : draft.getSubject();
+        String finalBody = options.body() != null && !options.body().isBlank() ?
+            cut(options.body(), AutopilotDraft.BODY_MAX) : draft.getBody();
+        dev.swirlit.indezy.dto.ContactInteractionDto sent = emailService.send(userId, freelanceId, draft.getContactId(),
+            new dev.swirlit.indezy.service.ContactEmailService.Message(draft.getProjectId(), finalSubject, finalBody,
+                options.track(), options.copy(), options.language(), options.dossier(), null, null, null));
+        markDraftSent(freelanceId, draftId, finalSubject, finalBody);
+        return sent;
+    }
+
+    @Transactional
+    protected void markDraftSent(Long freelanceId, Long draftId, String subject, String body) {
+        drafts.findByIdAndFreelanceId(draftId, freelanceId).ifPresent(draft -> {
+            draft.setSubject(subject);
+            draft.setBody(body);
+            draft.setSentAt(clock.instant());
+            drafts.save(draft);
+        });
+    }
+
     private static String cut(String text, int max) {
         String stripped = text == null ? "" : text.strip();
         return stripped.length() > max ? stripped.substring(0, max) : stripped;
@@ -293,7 +378,8 @@ public class AutopilotService {
             .sorted((one, other) -> Boolean.compare(other.goodFit(), one.goodFit()))
             .toList();
         List<AutopilotDraft> written = drafts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(freelanceId,
-            LocalDateTime.now(clock.withZone(PARIS)).minus(DRAFT_KEPT));
+            LocalDateTime.now(clock.withZone(PARIS)).minus(DRAFT_KEPT)).stream()
+            .filter(draft -> draft.getSentAt() == null).toList();
         Map<Long, Contact> people = contacts.findAllById(written.stream().map(AutopilotDraft::getContactId).toList()).stream()
             .collect(Collectors.toMap(Contact::getId, Function.identity()));
         Map<Long, List<ContactInteraction>> later = written.isEmpty() ? Map.of() : interactions.recordedSince(people.keySet(),

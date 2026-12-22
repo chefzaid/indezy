@@ -43,4 +43,8 @@ public class AutopilotDraft extends BaseEntity {
     /** True for the answer to an email the member forwarded to the inbox watcher; null or false for a follow-up. */
     @Column(name = "answer")
     private Boolean answer;
+
+    /** When the member sent this draft through Indezy; null while still waiting in the queue. */
+    @Column(name = "sent_at")
+    private java.time.Instant sentAt;
 }

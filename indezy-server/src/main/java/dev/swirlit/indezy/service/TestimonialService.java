@@ -102,15 +102,22 @@ public class TestimonialService {
     /** Shows a received testimonial on the public profile, or hides it; one not yet written can be neither. */
     @Transactional
     public TestimonialDtos.Testimonial setStatus(Long freelanceId, Long id, TestimonialStatus status) {
+        return setStatus(freelanceId, id, status, null);
+    }
+
+    /** Shows or hides a received testimonial, checking optimistic-lock version when supplied. */
+    @Transactional
+    public TestimonialDtos.Testimonial setStatus(Long freelanceId, Long id, TestimonialStatus status, Long expectedVersion) {
         if (status != TestimonialStatus.APPROVED && status != TestimonialStatus.HIDDEN) {
             throw new IllegalArgumentException("A testimonial is approved or hidden");
         }
         Testimonial testimonial = owned(freelanceId, id);
+        OptimisticLocks.check(Testimonial.class, id, expectedVersion, testimonial.getVersion());
         if (testimonial.getStatus() == TestimonialStatus.REQUESTED) {
             throw new InvalidStateException("This testimonial has not been written yet");
         }
         testimonial.setStatus(status);
-        return dto(testimonials.save(testimonial));
+        return dto(testimonials.saveAndFlush(testimonial));
     }
 
     @Transactional

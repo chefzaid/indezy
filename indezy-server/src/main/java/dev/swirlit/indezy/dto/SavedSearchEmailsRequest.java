@@ -13,5 +13,10 @@ import jakarta.validation.constraints.NotNull;
 public record SavedSearchEmailsRequest(
     @NotNull(message = "Frequency is required") SavedSearchEmails frequency,
     @Min(value = 0, message = "Hour must be between 0 and 23") @Max(value = 23, message = "Hour must be between 0 and 23") Integer hour,
-    DocumentLanguage language) {
+    DocumentLanguage language,
+    Long version) {
+
+    public SavedSearchEmailsRequest(SavedSearchEmails frequency, Integer hour, DocumentLanguage language) {
+        this(frequency, hour, language, null);
+    }
 }

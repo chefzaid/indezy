@@ -98,7 +98,9 @@ public class ContactInteractionService {
     }
 
     public ContactInteractionDto update(Long contactId, Long id, ContactInteractionDto request) {
-        return toDto(fill(find(contactId, id), request));
+        ContactInteraction existing = find(contactId, id);
+        OptimisticLocks.check(ContactInteraction.class, id, request.version(), existing.getVersion());
+        return toDto(interactions.saveAndFlush(fill(existing, request)));
     }
 
     /**
@@ -390,6 +392,6 @@ public class ContactInteractionService {
             interaction.getEmailSentAt() == null ? null : new ContactInteractionDto.SentEmail(interaction.getEmailSentAt(),
                 interaction.getEmailToken() != null, interaction.getEmailOpenedAt(),
                 interaction.getEmailOpens() == null ? 0 : interaction.getEmailOpens(), cv), interaction.getReplyKind(),
-            interaction.getWriteBackOn());
+            interaction.getWriteBackOn(), interaction.getVersion());
     }
 }

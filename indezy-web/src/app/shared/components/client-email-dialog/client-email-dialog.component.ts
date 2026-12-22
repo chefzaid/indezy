@@ -33,6 +33,10 @@ export interface ClientEmailDialogData {
   write: (firstName: string | null | undefined, signature: string) => { subject: string; body: string };
   /** The contacts picked first when one matches, by address, name or notes (accounts for a payment reminder). */
   prefer?: RegExp;
+  /** Optional custom delivery endpoint (e.g. invoice/quote email with PDF attachment, or autopilot draft send). */
+  deliver?: (recipientId: number, payload: { subject: string; body: string; language: DocumentLanguage }) => Observable<unknown>;
+  /** Optional translation key noting a PDF attachment included automatically when sending from Indezy. */
+  attachmentHintKey?: string;
   /** What to record once it was sent from Indezy, the dialog then closing with its answer (or true when it fails). */
   sent?: () => Observable<unknown>;
 }
@@ -71,6 +75,9 @@ export interface ClientEmailDialogData {
           <mat-label>{{ 'emails.body' | translate }}</mat-label>
           <textarea matInput formControlName="body" rows="12" data-client-email-body></textarea>
         </mat-form-field>
+        @if (status?.available && data.attachmentHintKey) {
+          <p class="hint attachment-hint" data-client-email-attachment><mat-icon aria-hidden="true">attach_file</mat-icon>{{ data.attachmentHintKey | translate }}</p>
+        }
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -86,6 +93,8 @@ export interface ClientEmailDialogData {
   styles: [`
     .client-email-form { display: flex; flex-direction: column; min-width: min(560px, 85vw); padding-top: 4px; }
     .hint { margin: -8px 0 12px; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .attachment-hint { display: flex; align-items: center; gap: 6px; margin-top: -4px; }
+    .attachment-hint mat-icon { font-size: 18px; width: 18px; height: 18px; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
@@ -175,7 +184,10 @@ export class ClientEmailDialogComponent implements OnInit {
     this.sending = true;
     const { subject, body } = this.form.getRawValue();
     const language: DocumentLanguage = this.data.language === 'EN' ? 'EN' : 'FR';
-    this.contactService.sendEmail(recipient.id, { projectId: this.data.projectId, subject, body, track: false, copy: true, language }).subscribe({
+    const send$ = this.data.deliver ?
+      this.data.deliver(recipient.id, { subject, body, language }) :
+      this.contactService.sendEmail(recipient.id, { projectId: this.data.projectId, subject, body, track: false, copy: true, language });
+    send$.subscribe({
       next: () => {
         this.sending = false;
         this.notifications.success('emails.send.sent', undefined, { name: `${recipient.firstName ?? ''} ${recipient.lastName ?? ''}`.trim() });

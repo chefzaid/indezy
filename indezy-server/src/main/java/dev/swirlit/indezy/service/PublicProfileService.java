@@ -46,6 +46,13 @@ public class PublicProfileService {
     private TestimonialService testimonials;
     private CareerService career;
     private BookingPageRepository bookingPages;
+    private CvProfileService cvProfiles;
+
+    /** Optional: when a CV profile is picked for the public profile, visitors can download its PDF. */
+    @Autowired(required = false)
+    void setCvProfiles(CvProfileService cvProfileService) {
+        this.cvProfiles = cvProfileService;
+    }
 
     /** Optional: when a booking page is enabled, its slug is linked on the public profile. */
     @Autowired(required = false)
@@ -74,7 +81,7 @@ public class PublicProfileService {
     @Transactional(readOnly = true)
     public PublicProfileSettingsDto settings(Long userId) {
         User user = user(userId);
-        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), user.getPublicProfileSlug());
+        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), user.getPublicProfileSlug(), user.getPublicCvProfileId());
     }
 
     /** Saves the settings; showing the profile needs an address name, and a name taken by another account is refused. */
@@ -87,10 +94,19 @@ public class PublicProfileService {
         if (slug != null && users.findByPublicProfileSlug(slug).filter(owner -> !owner.getId().equals(userId)).isPresent()) {
             throw new InvalidStateException("The address " + slug + " is already taken");
         }
+        Long cvProfileId = settings.cvProfileId();
+        CvProfileService profiles = this.cvProfiles;
+        if (cvProfileId != null && profiles != null) {
+            Long freelanceId = freelances.findByEmail(user.getEmail()).map(Freelance::getId).orElse(null);
+            if (freelanceId == null || !profiles.exists(freelanceId, cvProfileId)) {
+                throw new ResourceNotFoundException("CV profile not found");
+            }
+        }
         user.setPublicProfileSlug(slug);
         user.setPublicProfileEnabled(settings.enabled());
+        user.setPublicCvProfileId(cvProfileId);
         users.save(user);
-        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), slug);
+        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), slug, cvProfileId);
     }
 
     @Transactional(readOnly = true)
@@ -114,7 +130,30 @@ public class PublicProfileService {
                 .filter(CareerDtos.Experience::shownPublicly).toList(),
             career == null || freelance.isEmpty() ? List.of() : career.educations(freelance.get().getId()).stream()
                 .filter(CareerDtos.Education::shownPublicly).toList(),
-            bookingSlug(freelance));
+            bookingSlug(freelance), hasPublicCv(user, freelance));
+    }
+
+    /** Renders the public CV/dossier PDF attached to an active public profile. */
+    @Transactional(readOnly = true)
+    public ActivityReportService.PdfFile publicCv(String slug) {
+        CvProfileService profiles = this.cvProfiles;
+        User user = users.findByPublicProfileSlug(slug.toLowerCase(Locale.ROOT))
+            .filter(owner -> owner.getPublicProfileEnabled() && owner.isActive())
+            .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        Long cvProfileId = user.getPublicCvProfileId();
+        Freelance freelance = freelances.findByEmail(user.getEmail()).orElse(null);
+        if (profiles == null || cvProfileId == null || freelance == null || !profiles.exists(freelance.getId(), cvProfileId)) {
+            throw new ResourceNotFoundException("No public CV attached to this profile");
+        }
+        return profiles.file(user.getId(), freelance.getId(), cvProfileId,
+            dev.swirlit.indezy.model.enums.DossierLayout.NAMED, null, dev.swirlit.indezy.model.enums.DossierFormat.PDF);
+    }
+
+    private boolean hasPublicCv(User user, Optional<Freelance> freelance) {
+        CvProfileService profiles = this.cvProfiles;
+        Long cvProfileId = user.getPublicCvProfileId();
+        return cvProfileId != null && profiles != null && freelance.isPresent() &&
+            freelance.get().getId() != null && profiles.exists(freelance.get().getId(), cvProfileId);
     }
 
     private String bookingSlug(Optional<Freelance> freelance) {

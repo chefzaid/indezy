@@ -72,8 +72,8 @@ final class FacturXml {
         // A seller under the VAT franchise has no VAT number: its SIREN is its tax registration (BT-32, rule BR-E-02).
         String taxRegistration = exempt && seller.getVatNumber() == null && seller.getSiret() != null && seller.getSiret().length() >= 9 ?
             seller.getSiret().substring(0, 9) : null;
-        party("ram:SellerTradeParty", seller.getName(), seller.getSiret(), seller.getAddress(), seller.getVatNumber(), taxRegistration);
-        party("ram:BuyerTradeParty", buyer.getName(), buyer.getSiren(), buyer.getAddress(), buyer.getVatNumber(), null);
+        party("ram:SellerTradeParty", seller.getName(), seller.getSiret(), seller.getAddress(), seller.getVatNumber(), taxRegistration, "FR");
+        party("ram:BuyerTradeParty", buyer.getName(), buyer.getSiren(), buyer.getAddress(), buyer.getVatNumber(), null, countryOf(buyer.getVatNumber()));
         close("ram:ApplicableHeaderTradeAgreement");
         xml.append("<ram:ApplicableHeaderTradeDelivery/>\n");
 
@@ -148,15 +148,15 @@ final class FacturXml {
             .close("ram:IncludedSupplyChainTradeLineItem");
     }
 
-    /** A party: its name, legal identifier (SIRET or SIREN, scheme 0002), address in France, VAT number or tax registration. */
-    private void party(String element, String name, String legalId, String address, String vatNumber, String taxRegistration) {
+    /** A party: its name, legal identifier (SIRET or SIREN, scheme 0002), address, VAT number or tax registration. */
+    private void party(String element, String name, String legalId, String address, String vatNumber, String taxRegistration, String countryId) {
         open(element).text("ram:Name", name == null ? "" : name);
         if (legalId != null) {
             open("ram:SpecifiedLegalOrganization");
             xml.append("<ram:ID schemeID=\"0002\">").append(escape(legalId)).append("</ram:ID>\n");
             close("ram:SpecifiedLegalOrganization");
         }
-        address(address);
+        address(address, countryId);
         if (vatNumber != null) {
             open("ram:SpecifiedTaxRegistration");
             xml.append("<ram:ID schemeID=\"VA\">").append(escape(vatNumber)).append("</ram:ID>\n");
@@ -171,7 +171,7 @@ final class FacturXml {
     }
 
     /** The typed address split as well as it can be: a last line "75002 Paris" gives the postcode and the city. */
-    private void address(String address) {
+    private void address(String address, String countryId) {
         List<String> lines = address == null ? List.of() : Arrays.stream(address.split("\\R")).map(String::strip)
             .filter(line -> !line.isEmpty()).toList();
         open("ram:PostalTradeAddress");
@@ -184,7 +184,20 @@ final class FacturXml {
         if (lines.size() > 1) {
             text("ram:LineOne", String.join(", ", lines.subList(0, lines.size() - 1)));
         }
-        text("ram:CityName", city).text("ram:CountryID", "FR").close("ram:PostalTradeAddress");
+        text("ram:CityName", city).text("ram:CountryID", countryId).close("ram:PostalTradeAddress");
+    }
+
+    /** Infers the ISO 3166-1 alpha-2 country code from an EU/international VAT number prefix, defaulting to FR. */
+    static String countryOf(String vatNumber) {
+        if (vatNumber == null) {
+            return "FR";
+        }
+        String trimmed = vatNumber.strip().toUpperCase(java.util.Locale.ROOT);
+        if (trimmed.length() >= 2 && Character.isLetter(trimmed.charAt(0)) && Character.isLetter(trimmed.charAt(1))) {
+            String prefix = trimmed.substring(0, 2);
+            return "EL".equals(prefix) ? "GR" : prefix;
+        }
+        return "FR";
     }
 
     /** One rate of the VAT breakdown: its basis and amount; a zero rate is exempt, with the franchise reason when it applies. */

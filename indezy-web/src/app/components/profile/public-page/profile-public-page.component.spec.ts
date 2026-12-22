@@ -8,6 +8,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { NEVER, of, throwError } from 'rxjs';
 
 import { ProfilePublicPageComponent } from './profile-public-page.component';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { PublicProfileService } from '../../../services/public-profile/public-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { slugFrom } from '../../../models';
@@ -41,21 +42,22 @@ describe('ProfilePublicPageComponent', () => {
         { provide: NotificationService, useValue: notifications },
         { provide: Clipboard, useValue: clipboard },
         { provide: TestimonialService, useValue: { list: () => of([]) } },
-        { provide: ContactService, useValue: { getForCurrentFreelance: () => of([]) } }
+        { provide: ContactService, useValue: { getForCurrentFreelance: () => of([]) } },
+        { provide: CvProfileService, useValue: { list: () => of([]) } }
       ]
     }).compileComponents();
   });
 
   it('offers an address from the name the first time and shows the profile with it', () => {
     create();
-    expect(component.form.getRawValue()).toEqual({ enabled: false, slug: 'helene-dupont-martin' });
+    expect(component.form.getRawValue()).toEqual({ enabled: false, slug: 'helene-dupont-martin', cvProfileId: null });
     expect(component.link).toBeNull();
 
     component.form.controls.enabled.setValue(true);
     component.form.markAsDirty();
     component.save();
 
-    expect(profiles.save).toHaveBeenCalledWith({ enabled: true, slug: 'helene-dupont-martin' });
+    expect(profiles.save).toHaveBeenCalledWith({ enabled: true, slug: 'helene-dupont-martin', cvProfileId: null });
     // Saved, leaving the profile asks nothing.
     expect(component.hasUnsavedChanges()).toBeFalse();
     expect(component.link).toBe(`${location.origin}/p/helene-dupont-martin`);
@@ -72,7 +74,7 @@ describe('ProfilePublicPageComponent', () => {
   it('keeps a saved address, notes a hidden one and hides it on request', () => {
     profiles.settings.and.returnValue(of({ enabled: true, slug: 'alice' }));
     create();
-    expect(component.form.getRawValue()).toEqual({ enabled: true, slug: 'alice' });
+    expect(component.form.getRawValue()).toEqual({ enabled: true, slug: 'alice', cvProfileId: null });
 
     component.form.controls.enabled.setValue(false);
     component.save();
@@ -83,21 +85,21 @@ describe('ProfilePublicPageComponent', () => {
 
   it('refuses showing without an address, a malformed or taken address, and reports failures', () => {
     create();
-    component.form.setValue({ enabled: true, slug: '  ' });
+    component.form.setValue({ enabled: true, slug: '  ', cvProfileId: null });
     component.save();
     expect(component.form.controls.slug.hasError('required')).toBeTrue();
 
-    component.form.setValue({ enabled: true, slug: 'Bad_Name' });
+    component.form.setValue({ enabled: true, slug: 'Bad_Name', cvProfileId: null });
     component.save();
     expect(profiles.save).not.toHaveBeenCalled();
 
     profiles.save.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-    component.form.setValue({ enabled: true, slug: 'taken' });
+    component.form.setValue({ enabled: true, slug: 'taken', cvProfileId: null });
     component.save();
     expect(component.form.controls.slug.hasError('taken')).toBeTrue();
 
     profiles.save.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-    component.form.setValue({ enabled: false, slug: 'alice' });
+    component.form.setValue({ enabled: false, slug: 'alice', cvProfileId: null });
     component.save();
     expect(notifications.error).toHaveBeenCalledWith('profile.publicPage.saveError');
 

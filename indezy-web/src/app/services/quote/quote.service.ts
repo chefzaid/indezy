@@ -58,6 +58,11 @@ export class QuoteService {
   downloadDocx(id: number): Observable<Blob> {
     return this.http.get(`${this.API_URL}/${id}/docx`, { responseType: 'blob', context: silent() });
   }
+
+  /** Sends a finalized quote by email with its PDF (and attached terms) automatically attached. */
+  sendByEmail(id: number, request: { contactId: number; subject: string; body: string; copy?: boolean }): Observable<unknown> {
+    return this.http.post(`${this.API_URL}/${id}/email`, request);
+  }
 }
 
 function silent(): HttpContext {

@@ -83,6 +83,7 @@ public class WebhookService implements WebhookPublisher {
         Target target = target(write);
         return transactions.write(() -> {
             Webhook webhook = webhook(freelanceId, id);
+            OptimisticLocks.check(Webhook.class, id, write.version(), webhook.getVersion());
             target.applyTo(webhook);
             if (write.active() != null) {
                 if (write.active() && !webhook.isActive()) {
@@ -90,6 +91,7 @@ public class WebhookService implements WebhookPublisher {
                 }
                 webhook.setActive(write.active());
             }
+            webhooks.saveAndFlush(webhook);
             return toDto(webhook);
         });
     }

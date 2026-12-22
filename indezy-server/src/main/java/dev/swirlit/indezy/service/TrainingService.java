@@ -59,7 +59,9 @@ public class TrainingService {
 
     @Transactional
     public TrainingDtos.Training update(Long freelanceId, Long id, TrainingDtos.Details details) {
-        return dto(trainings.save(apply(owned(freelanceId, id), details)), today());
+        Training existing = owned(freelanceId, id);
+        OptimisticLocks.check(Training.class, id, details.version(), existing.getVersion());
+        return dto(trainings.saveAndFlush(apply(existing, details)), today());
     }
 
     @Transactional

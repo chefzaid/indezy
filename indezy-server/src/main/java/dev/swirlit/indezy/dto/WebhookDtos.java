@@ -19,9 +19,13 @@ public final class WebhookDtos {
     }
 
     /** An HTTPS address and the events it is told of. */
-    public record Write(@NotBlank @Size(max = 500) String url, @NotEmpty Set<@NotNull WebhookEvent> events, Boolean active) {
+    public record Write(@NotBlank @Size(max = 500) String url, @NotEmpty Set<@NotNull WebhookEvent> events, Boolean active, Long version) {
         public Write {
             events = events == null ? null : Set.copyOf(events);
+        }
+
+        public Write(String url, Set<WebhookEvent> events, Boolean active) {
+            this(url, events, active, null);
         }
     }
 

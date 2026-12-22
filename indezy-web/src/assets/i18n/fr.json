@@ -1455,7 +1455,10 @@
       "hiddenNote": "Le profil est masqué : son lien n'affiche rien tant que vous ne l'activez pas.",
       "loadError": "Impossible de charger les réglages du profil public",
       "saveError": "Impossible d'enregistrer les réglages du profil public",
-      "unread": "Les réglages du profil public n'ont pas pu être lus : rechargez la page pour les modifier."
+      "unread": "Les réglages du profil public n'ont pas pu être lus : rechargez la page pour les modifier.",
+      "cvProfile": "CV / dossier public (facultatif)",
+      "cvProfileNone": "Aucun",
+      "cvProfileHint": "Si sélectionné, les visiteurs de votre profil public pourront télécharger ce CV au format PDF."
     },
     "sessions": {
       "title": "Où vous êtes connecté",
@@ -3459,6 +3462,7 @@
     "availableFrom": "Disponible à partir du {{date}}",
     "availabilityUnknown": "Disponibilité sur demande",
     "bookCall": "Réserver un appel",
+    "downloadCv": "Télécharger le CV (PDF)",
     "about": "À propos",
     "skills": "Compétences",
     "years": "{{count}} ans",
@@ -3664,6 +3668,7 @@
     "duplicate": "Dupliquer en brouillon",
     "sendByEmail": "Envoyer par e-mail",
     "sendEmailTitle": "Envoyer la facture {{number}}",
+    "pdfAttachedHint": "Le PDF Factur-X de la facture sera joint automatiquement lors de l'envoi depuis Indezy.",
     "sendEmailSubject": "Facture {{number}}{{role}}",
     "sendEmailBody": "{{greeting}},\n\nVeuillez trouver ci-joint la facture {{number}} d'un montant de {{amount}} (échéance : {{dueDate}}).\n\nCordialement,\n{{signature}}",
     "none": "Aucune facture pour l'instant. Créez-en une, ou facturez un CRA avec « Depuis un CRA ».",
@@ -4407,6 +4412,10 @@
     "depositPercent": "Acompte à la commande",
     "depositError": "Entre 1 et 100 %.",
     "notes": "Notes (imprimées sur le devis)",
+    "actions": "Actions pour {{name}}",
+    "sendEmail": "Envoyer par e-mail",
+    "sendEmailTitle": "Envoyer le devis {{number}}",
+    "pdfAttachedHint": "Le PDF du devis (avec ses conditions éventuelles) sera joint automatiquement lors de l'envoi depuis Indezy.",
     "send": "Envoyer",
     "sendTitle": "Envoyer ce devis ?",
     "sendMessage": "Il reçoit le numéro de devis suivant de l'année et ne peut plus être modifié ni supprimé.",

@@ -38,7 +38,7 @@ public final class NetworkMeetupDtos {
     /** An event to organize, or its details changed. */
     public record NewMeetup(@NotBlank @Size(min = 3, max = 120) String title, @Size(max = 2000) String description, @NotNull LocalDateTime startsAt,
                             LocalDateTime endsAt, boolean online, @Size(max = 200) String place, @Size(max = 500) String link,
-                            @Size(max = 10) List<@Size(max = 30) String> tags) {
+                            @Size(max = 10) List<@Size(max = 30) String> tags, Long version) {
 
         public NewMeetup {
             tags = tags == null ? List.of() : List.copyOf(tags);

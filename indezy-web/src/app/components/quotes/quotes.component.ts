@@ -32,7 +32,7 @@ import { InvoiceDateDialogComponent, InvoiceDateDialogData } from '../invoices/d
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from '../invoices/draft-dialog/invoice-draft-dialog.component';
 import { changedMeanwhile } from '../invoices/invoice-errors';
 import { quoteErrorKey } from './quote-errors';
-import { ClientEmailDialogComponent } from '../../shared/components/client-email-dialog/client-email-dialog.component';
+import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
 import { quoteFollowUp } from './quote-follow-up';
 import { countKey } from '../../shared/utils/count-key';
 
@@ -240,6 +240,36 @@ export class QuotesComponent implements OnInit {
         this.apply(this.quoteService.send(quote.id, date), 'quotes.sent');
       }
     });
+  }
+
+  /** Opens an email dialog that sends the finalized quote with its PDF (and terms) automatically attached. */
+  sendByEmail(quote: Quote): void {
+    const number = quote.number ?? `#${quote.id}`;
+    const en = quote.language === 'EN';
+    const locale = en ? 'en-US' : 'fr-FR';
+    const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(quote.total);
+    const validUntil = quote.validUntil ?
+      new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${quote.validUntil}T12:00:00`)) : '';
+    const roleSuffix = quote.projectRole ? ` — ${quote.projectRole}` : '';
+    const data: ClientEmailDialogData = {
+      title: this.translate.instant('quotes.sendEmailTitle', { number }),
+      clientId: quote.clientId,
+      projectId: quote.projectId ?? null,
+      language: en ? 'EN' : 'FR',
+      attachmentHintKey: 'quotes.pdfAttachedHint',
+      deliver: (contactId, { subject, body }) => this.quoteService.sendByEmail(quote.id, { contactId, subject, body, copy: true }),
+      write: (firstName, signature) => {
+        const greeting = en ? `Hello${firstName ? ' ' + firstName : ''},` : `Bonjour${firstName ? ' ' + firstName : ''},`;
+        const validPart = validUntil ? (en ? ` (valid until ${validUntil})` : ` (valable jusqu'au ${validUntil})`) : '';
+        const subject = en ? `Quote ${number}${roleSuffix}` : `Devis ${number}${roleSuffix}`;
+        const body = en
+          ? `${greeting}\n\nPlease find attached quote ${number} for ${amount}${validPart}.\n\nPlease do not hesitate to reach out if you have any questions.\n\nKind regards,\n${signature}`.trimEnd()
+          : `${greeting}\n\nVeuillez trouver ci-joint le devis ${number} d'un montant de ${amount}${validPart}.\n\nN'hésitez pas à revenir vers moi pour toute question.\n\nBien cordialement,\n${signature}`.trimEnd();
+        return { subject, body };
+      }
+    };
+    this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
+      { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
   /** Opens the follow-up of a sent quote awaiting an answer, for one of its client's contacts. */

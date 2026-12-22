@@ -96,7 +96,8 @@ public class NetworkPost extends BaseEntity {
     private NetworkLinkPreview preview;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "network_post_tags", joinColumns = @JoinColumn(name = "post_id"))
+    @CollectionTable(name = "network_post_tags", joinColumns = @JoinColumn(name = "post_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_network_post_tags_post", columnList = "post_id"))
     @Column(name = "tag", length = 40)
     private Set<String> tags = new LinkedHashSet<>();
 

@@ -152,6 +152,10 @@ public class ActivityReportService {
             throw new InvalidStateException(ErrorMessages.ACTIVITY_REPORT_LOCKED);
         }
         if (report.getId() != null) {
+            InvoiceRepository invRepo = this.invoiceRepository;
+            if (invRepo != null && invRepo.existsByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED)) {
+                throw new InvalidStateException("An invoiced activity report cannot be modified until its invoice is deleted or credited");
+            }
             OptimisticLocks.check(ActivityReport.class, report.getId(), request.getVersion(), report.getVersion());
         }
         report.setDays(toDays(month, request.getDays()));

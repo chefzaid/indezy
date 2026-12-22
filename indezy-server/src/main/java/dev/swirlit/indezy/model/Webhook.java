@@ -45,7 +45,8 @@ public class Webhook extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "webhook_events", joinColumns = @JoinColumn(name = "webhook_id"))
+    @CollectionTable(name = "webhook_events", joinColumns = @JoinColumn(name = "webhook_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_webhook_events_webhook", columnList = "webhook_id"))
     @Column(name = "event", nullable = false, length = 40)
     private Set<WebhookEvent> events = EnumSet.noneOf(WebhookEvent.class);
 

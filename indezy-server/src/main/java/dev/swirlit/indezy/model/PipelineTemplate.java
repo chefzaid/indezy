@@ -47,7 +47,8 @@ public class PipelineTemplate extends BaseEntity {
     private Client client;
 
     @ElementCollection
-    @CollectionTable(name = "pipeline_template_steps", joinColumns = @JoinColumn(name = "template_id"))
+    @CollectionTable(name = "pipeline_template_steps", joinColumns = @JoinColumn(name = "template_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_pipeline_template_steps_tpl", columnList = "template_id"))
     @OrderColumn(name = "position")
     private List<TemplateStep> steps = new ArrayList<>();
 }

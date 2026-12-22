@@ -36,6 +36,6 @@ public final class TrainingDtos {
                           @Size(max = 200) String certification, LocalDate certifiedOn, LocalDate certificationExpiresOn,
                           TrainingFund fund, FundingStatus fundingStatus, LocalDate fundingDeadline,
                           @DecimalMin("0.00") @DecimalMax("1000000.00") @Digits(integer = 7, fraction = 2) BigDecimal fundedAmount,
-                          @Size(max = 1000) String notes) {
+                          @Size(max = 1000) String notes, Long version) {
     }
 }

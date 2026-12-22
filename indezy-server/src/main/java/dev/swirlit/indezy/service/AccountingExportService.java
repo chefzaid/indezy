@@ -90,8 +90,10 @@ public class AccountingExportService {
             List<Expense> yearExpenses = expenseRepo == null ? List.of() :
                 expenseRepo.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(
                     freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+            boolean vatExempt = freelances.findById(freelanceId).map(Freelance::getBilling)
+                .map(BillingIdentity::getVatExempt).orElse(false);
             return new ExportFile(fecName(freelanceId, year), "text/plain; charset=UTF-8",
-                fec(issued, yearExpenses, year).getBytes(StandardCharsets.UTF_8));
+                fec(issued, yearExpenses, year, vatExempt).getBytes(StandardCharsets.UTF_8));
         }
         boolean english = language == DocumentLanguage.EN;
         return new ExportFile((english ? "invoices-" : "factures-") + year + ".csv", "text/csv; charset=UTF-8",
@@ -102,7 +104,7 @@ public class AccountingExportService {
      * The year's entries, numbered in date order: each invoice in the sales journal (VE), each payment in the bank
      * journal (BQ), and each business expense in the purchases journal (AC).
      */
-    private String fec(List<Invoice> issued, List<Expense> yearExpenses, int year) {
+    private String fec(List<Invoice> issued, List<Expense> yearExpenses, int year, boolean vatExempt) {
         Map<Long, List<Invoice>> notesByInvoice = issued.stream().filter(Invoice::isCreditNote)
             .collect(Collectors.groupingBy(Invoice::getCreditedInvoiceId));
         List<Entry> entries = new ArrayList<>();
@@ -144,7 +146,9 @@ public class AccountingExportService {
                 continue;
             }
             BigDecimal total = expense.getAmount();
-            BigDecimal vat = Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO);
+            // A VAT-exempt business cannot recover input VAT (445660): the full TTC goes to the charge account.
+            BigDecimal rawVat = vatExempt ? BigDecimal.ZERO : Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO);
+            BigDecimal vat = rawVat.signum() < 0 ? BigDecimal.ZERO : rawVat.compareTo(total) > 0 ? total : rawVat;
             BigDecimal excludingVat = total.subtract(vat);
             String[] chargeAccount = expenseAccount(expense.getCategory());
             List<Posting> postings = new ArrayList<>();
@@ -229,11 +233,11 @@ public class AccountingExportService {
                 sums[i] = sums[i].add(amounts[i]);
             }
             InvoiceBuyer buyer = Objects.requireNonNullElseGet(invoice.getBuyer(), InvoiceBuyer::new);
-            csv.append(CsvText.row(separator, invoice.getNumber(), kind(invoice, english), date(invoice.getIssueDate(), english),
+            csv.append(CsvText.row(separator, CsvText.text(invoice.getNumber()), kind(invoice, english), date(invoice.getIssueDate(), english),
                 CsvText.text(buyer.getName()), CsvText.text(buyer.getSiren()), CsvText.text(buyer.getVatNumber()),
                 CsvText.text(invoice.getProjectRole()), amount(amounts[0], english), amount(amounts[1], english), amount(amounts[2], english),
                 date(invoice.getDueDate(), english), date(invoice.getPaidOn(), english), status(invoice, english),
-                Objects.requireNonNullElse(invoice.getCreditedNumber(), ""), foreign ? invoice.getCurrency().name() : "",
+                CsvText.text(Objects.requireNonNullElse(invoice.getCreditedNumber(), "")), foreign ? invoice.getCurrency().name() : "",
                 foreign ? amount(original.total().multiply(sign), english) : "")).append(CRLF);
         }
         csv.append(CsvText.row(separator, "Total", "", "", "", "", "", "", amount(sums[0], english), amount(sums[1], english),
@@ -306,12 +310,20 @@ public class AccountingExportService {
         static Posting of(String account, String label, Invoice client, BigDecimal amount, boolean credit) {
             String auxiliary = client == null ? "" : String.format("C%06d", client.getClientId());
             String auxiliaryLabel = client == null ? "" : name(client.getBuyer());
-            return new Posting(account, label, auxiliary, auxiliaryLabel, credit ? null : amount, credit ? amount : null, null, null);
+            // FEC requires non-negative amounts on either Debit or Credit: a negative amount flips to the opposite side.
+            boolean sideCredit = credit;
+            BigDecimal positive = amount;
+            if (positive != null && positive.signum() < 0) {
+                positive = positive.abs();
+                sideCredit = !sideCredit;
+            }
+            return new Posting(account, label, auxiliary, auxiliaryLabel, sideCredit ? null : positive, sideCredit ? positive : null, null, null);
         }
 
         /** The same line with its amount in the invoice's currency, unless that is the euro (a null currency). */
         Posting in(String code, BigDecimal amount) {
-            return code == null ? this : new Posting(account, label, auxiliary, auxiliaryLabel, debit, credit, code, amount);
+            return code == null ? this : new Posting(account, label, auxiliary, auxiliaryLabel, debit, credit, code,
+                amount == null ? null : amount.abs());
         }
     }
 }

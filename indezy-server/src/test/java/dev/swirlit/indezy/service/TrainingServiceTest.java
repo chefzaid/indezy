@@ -44,7 +44,7 @@ class TrainingServiceTest {
     private static TrainingDtos.Details details(String title, TrainingFund fund, FundingStatus status, LocalDate deadline,
                                                 String certification, LocalDate expires) {
         return new TrainingDtos.Details(title, " Kubernetes Academy ", LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 18), 21,
-            new BigDecimal("1800.00"), certification, null, expires, fund, status, deadline, null, "  ");
+            new BigDecimal("1800.00"), certification, null, expires, fund, status, deadline, null, "  ", null);
     }
 
     private static Training training(String certification, LocalDate expires) {
@@ -127,7 +127,7 @@ class TrainingServiceTest {
     @Test
     void refusesAnEndBeforeTheStartTooManyTrainingsAndAnotherWorkspacesTraining() {
         assertThatThrownBy(() -> service.create(1L, new TrainingDtos.Details("X", null, TODAY, TODAY.minusDays(1), null, null, null,
-            null, null, null, null, null, null, null))).isInstanceOf(IllegalArgumentException.class);
+            null, null, null, null, null, null, null, null))).isInstanceOf(IllegalArgumentException.class);
         when(repository.findByIdAndFreelanceId(9L, 1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.delete(1L, 9L)).isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
         stored.addAll(Collections.nCopies(TrainingService.MAX_TRAININGS, training(null, null)));

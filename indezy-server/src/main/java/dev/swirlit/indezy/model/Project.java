@@ -123,7 +123,8 @@ public class Project extends BaseEntity {
 
     /** The contract's points checked before signing the mission. */
     @ElementCollection
-    @CollectionTable(name = "project_contract_checks", joinColumns = @JoinColumn(name = "project_id"))
+    @CollectionTable(name = "project_contract_checks", joinColumns = @JoinColumn(name = "project_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_project_contract_checks_project", columnList = "project_id"))
     @OrderColumn(name = "position")
     private List<ContractCheck> contractChecks = new ArrayList<>();
 

@@ -127,7 +127,8 @@ public class Invoice extends BaseEntity {
     private BigDecimal exchangeRate;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"))
+    @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_invoice_lines_invoice", columnList = "invoice_id"))
     @OrderColumn(name = "position")
     private List<InvoiceLine> lines = new ArrayList<>();
 

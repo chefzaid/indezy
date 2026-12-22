@@ -27,6 +27,11 @@ export class AiService {
     return this.http.delete<void>(`${this.API_URL}/autopilot/packs/${id}`);
   }
 
+  /** Sends an autopilot draft (with optional edited subject/body) and marks it SENT on the server. */
+  sendDraft(id: number, request: { subject?: string; body?: string; track?: boolean; copy?: boolean; dossier?: boolean; language?: DocumentLanguage }): Observable<unknown> {
+    return this.http.post(`${this.API_URL}/autopilot/drafts/${id}/send`, request);
+  }
+
   /** Sets aside a follow-up the autopilot drafted. */
   dismissDraft(id: number): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/autopilot/drafts/${id}`);

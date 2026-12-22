@@ -13,16 +13,16 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **2FA / TOTP security hardening** (`AuthService`, `AuthController`, `UserService`, `UserController`): enforce custom CSRF header & 2FA/MFA check on Keycloak SSO / `/auth/sso/restore`, use atomic conditional `lastTotpStep` claim in `AuthService.login()`, and use `matchingStep()` + per-user rate limiting on `verifyTwoFactor`/`disableTwoFactor`.
 - [x] **Fix broken i18n keys rendered verbatim in UI & client emails** (`invoices.component.ts`, `kanban-board.component.html`, `project-detail.component.html`, `project-list.component.html`, `archive.component.html`, `contact-list.component.ts`, `en.json`, `fr.json`).
 - [x] **Fix dead RxJS `switchMap` streams after a single HTTP error** (`admin-accounts`, `member-page`, `network-community`, `post-page`, `tag-page`): wrap inner HTTP calls in `catchError` returning `EMPTY`.
-- [ ] **Fix division by zero (`ArithmeticException`) in `PurchaseOrderService` on Forfait / `dailyRate == 0` missions** (`PurchaseOrderService`).
+- [x] **Fix division by zero (`ArithmeticException`) in `PurchaseOrderService` on Forfait / `dailyRate == 0` missions** (`PurchaseOrderService`).
 
 ### Pass 2 Bug fixes — High
 
 - [x] **AI Autopilot "Edit & send" never removes sent draft from UI** (`autopilot-queue.component.ts`, `client-email-dialog.component.ts`): map `dismissDraft` to `true`, close with `answer ?? true`, and avoid overwriting dirty subject/body after async load.
 - [x] **Compliance Vault inline image preview broken by `DomSanitizer`** (`compliance-preview-dialog.component.ts`): sanitize image `blob:` URL with `bypassSecurityTrustUrl`.
-- [ ] **Invoice "Send by email" claims PDF is attached without attaching it (+ wrong language & empty due date)** (`invoices.component.ts`, `InvoiceController`, `InvoiceService`, `QuoteController`, `QuoteService`).
-- [ ] **Crediting a quote's final invoice still hides the "Invoice" button** (`QuoteService.toDto()`): exclude `InvoiceStatus.CREDITED` on `invoiceId`.
-- [ ] **French VAT, FEC, Factur-X & invoice-numbering concurrency bugs** (`AccountingExportService`, `InvoiceService`, `FacturXml`): skip `445660` for VAT-exempt expenses & flip negative amounts to positive on opposite side; forbid VAT > 0 on VAT-exempt invoice issue; lock `InvoiceCounter` before `findLatestIssueDate` and lock credited invoice in `creditable()`; use `line.getQuantity().negate()` in `fromQuote()`.
-- [ ] **Block editing invoiced `DRAFT` Activity Reports (CRAs)** (`ActivityReportService.saveReport()`).
+- [x] **Invoice "Send by email" claims PDF is attached without attaching it (+ wrong language & empty due date)** (`invoices.component.ts`, `InvoiceController`, `InvoiceService`, `QuoteController`, `QuoteService`).
+- [x] **Crediting a quote's final invoice still hides the "Invoice" button** (`QuoteService.toDto()`): exclude `InvoiceStatus.CREDITED` on `invoiceId`.
+- [x] **French VAT, FEC, Factur-X & invoice-numbering concurrency bugs** (`AccountingExportService`, `InvoiceService`, `FacturXml`): skip `445660` for VAT-exempt expenses & flip negative amounts to positive on opposite side; forbid VAT > 0 on VAT-exempt invoice issue; lock `InvoiceCounter` before `findLatestIssueDate` and lock credited invoice in `creditable()`; use `line.getQuantity().negate()` in `fromQuote()`.
+- [x] **Block editing invoiced `DRAFT` Activity Reports (CRAs)** (`ActivityReportService.saveReport()`).
 - [x] **Enforce `User::isActive` across remaining public & background paths** (`CompliancePackService`, `CvShareService`, `ActivityReportService.findByToken`, `BookingService`, `CalendarIcsService`, `NetworkFileService.serve`, `WebhookDeliveryJob`, `AccountEmailService.reset`) and fail closed in `ownerActive()`.
 - [ ] **Complete Client/Contact/Project deletion & Booking cleanup** (`ClientService.remove()`, `ContactService`, `ProjectService`, `BookingService.convertToCrm()`, `ContactPrivacyService`): run contact-reference cleanup on client delete, clear `Booking.contactId`/`projectId`, include bookings in GDPR privacy/retention, and avoid creating an orphan Client before checking existing contact.
 - [ ] **Fix integer overflow in `OptionalPagination.slice()` & expose pagination headers in `CorsConfig`** (`OptionalPagination`, `CorsConfig`).
@@ -37,7 +37,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 
 ### Pass 2 Bug fixes — Medium
 
-- [ ] **Prevent HA multi-replica duplicate runs in `AutopilotService.runNightly()`** (PostgreSQL advisory lock / claim guard).
+- [x] **Prevent HA multi-replica duplicate runs in `AutopilotService.runNightly()`** (PostgreSQL advisory lock / claim guard).
 - [ ] **Cache `OfferSearchService.sites(freelanceId, pricingKind)` per `OfferPricingKind`** (`OfferSearchService`).
 - [ ] **Use FR/EN category labels in Global Search for Expenses** (`GlobalSearchService`).
 - [x] **Fix pagination & filter traps across list pages** (`ContactList` `clearFilters()` `distinctUntilChanged` & `pageIndex`, disappearing `<mat-paginator>` on `ContactList`/`SourceList`/`Invoices`/`Quotes`, `Invoices` draft-only years).
@@ -67,10 +67,10 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 
 ### Pass 2 Enhancements — High
 
-- [ ] **Attach Factur-X PDF / Quote PDF automatically in "Send invoice/quote by email"** (`POST /api/invoices/{id}/email`, `/quotes/{id}/email` via `ResendMailer`, localized to document language).
+- [x] **Attach Factur-X PDF / Quote PDF automatically in "Send invoice/quote by email"** (`POST /api/invoices/{id}/email`, `/quotes/{id}/email` via `ResendMailer`, localized to document language).
 - [ ] **Global Search deep-linking for new categories (`invoices`, `quotes`, `expenses`, `sources`)** so clicking a hit opens or filters the exact record (including month for expenses).
 - [ ] **Connect Browser Extension captured text (`#posting=...`) into `AiPostingDialogComponent`** with 1-click "Extract with AI" on login-walled postings.
-- [ ] **Add missing DB indexes on 10 `@CollectionTable` join columns** (`invoice_lines`, `quote_lines`, `network_post_tags`, `compliance_pack_documents`, `user_skill_details`, `pipeline_template_steps`, `interview_step_checklist`, `project_contract_checks`, `webhook_events`, `api_token_scopes`).
+- [x] **Add missing DB indexes on 10 `@CollectionTable` join columns** (`invoice_lines`, `quote_lines`, `network_post_tags`, `compliance_pack_documents`, `user_skill_details`, `pipeline_template_steps`, `interview_step_checklist`, `project_contract_checks`, `webhook_events`, `api_token_scopes`).
 - [x] **Hash remaining plaintext public tokens at rest (`Booking.cancelToken`, `Freelance.calendarFeedToken`) & rate-limit public `.ics` feeds**.
 - [ ] **Migrate `Invoices`, `Quotes`, and `Expenses` to precomputed state + `ChangeDetectionStrategy.OnPush`** and add "Clear filters" CTA to Invoices & Quotes.
 
@@ -79,9 +79,9 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Push `OptionalPagination`, `NetworkPostService.saved()`, and `memberPosts` private-community filtering down to DB-level pagination**.
 - [x] **Wire dedicated `INDEZY_ENCRYPTION_KEY` in Vault/ExternalSecrets/K8s manifests + add Grafana panels for HikariCP pending, JVM heap %, and ClamAV unavailable**.
 - [x] **Scan built runtime container images with Trivy in CI** (`.gitlab-ci.yml`).
-- [ ] **Autopilot "Edit & send" recording drafts as `SENT` with overridden subject/body + Compliance replacement busy guard & 413/503 error mapping**.
-- [ ] **Public Profile (`/p/:slug`) optional CV/dossier download CTA + Buyer `CountryID` inference/field in `FacturXml`**.
-- [ ] **Extend optimistic locking to remaining mutable entities** (`ProjectReferral`, `Training`, `Career`, `Webhook`, `ContactInteraction`, `BillingIdentity`, `NetworkMeetup`), cap Resend webhook payload size, and revoke API tokens on password change.
+- [x] **Autopilot "Edit & send" recording drafts as `SENT` with overridden subject/body + Compliance replacement busy guard & 413/503 error mapping**.
+- [x] **Public Profile (`/p/:slug`) optional CV/dossier download CTA + Buyer `CountryID` inference/field in `FacturXml`**.
+- [x] **Extend optimistic locking to remaining mutable entities** (`ProjectReferral`, `Training`, `Career`, `Webhook`, `ContactInteraction`, `BillingIdentity`, `NetworkMeetup`), cap Resend webhook payload size, and revoke API tokens on password change.
 - [ ] **Frontend UX/perf polish**: hoist remaining `Intl.*` formatters (`offer-format`, `relative-time`, `time-ago`, `offer-card`, `offer-publisher`), support Forfait in Kanban Quick Add, and debounce search inputs across remaining CRM/billing list pages.
 
 ### Pass 2 Enhancements — Low

@@ -63,8 +63,9 @@ public class BillingIdentityService {
             throw new FieldRejectedException("iban", "This IBAN is not valid");
         }
         Freelance freelance = freelance(freelanceId);
+        OptimisticLocks.check(Freelance.class, freelanceId, request.version(), freelance.getVersion());
         freelance.setBilling(apply(freelance.getBilling(), request));
-        return toDto(freelance);
+        return toDto(freelances.saveAndFlush(freelance));
     }
 
     /**
@@ -212,7 +213,7 @@ public class BillingIdentityService {
             Objects.requireNonNullElse(billing.getDeclarationFrequency(), DeclarationFrequency.MONTHLY), billing.getOwnContributionRate(),
             Objects.requireNonNullElse(billing.getIncomeTaxFrequency(), DeclarationFrequency.MONTHLY),
             Objects.requireNonNullElse(billing.getVatRegime(), dev.swirlit.indezy.model.enums.VatRegime.SIMPLIFIED),
-            billing.getManagerPay(), billing.getManagerDividends(), billing.getAccidentRate(), complete);
+            billing.getManagerPay(), billing.getManagerDividends(), billing.getAccidentRate(), complete, freelance.getVersion());
     }
 
     private Freelance freelance(Long freelanceId) {

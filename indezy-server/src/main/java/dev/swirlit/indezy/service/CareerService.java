@@ -52,7 +52,9 @@ public class CareerService {
 
     @Transactional
     public CareerDtos.Experience updateExperience(Long freelanceId, Long id, CareerDtos.ExperienceDetails details) {
-        return dto(experiences.save(apply(experience(freelanceId, id), details)));
+        ProfileExperience existing = experience(freelanceId, id);
+        OptimisticLocks.check(ProfileExperience.class, id, details.version(), existing.getVersion());
+        return dto(experiences.saveAndFlush(apply(existing, details)));
     }
 
     @Transactional
@@ -77,7 +79,9 @@ public class CareerService {
 
     @Transactional
     public CareerDtos.Education updateEducation(Long freelanceId, Long id, CareerDtos.EducationDetails details) {
-        return dto(educations.save(apply(education(freelanceId, id), details)));
+        ProfileEducation existing = education(freelanceId, id);
+        OptimisticLocks.check(ProfileEducation.class, id, details.version(), existing.getVersion());
+        return dto(educations.saveAndFlush(apply(existing, details)));
     }
 
     @Transactional

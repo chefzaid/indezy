@@ -44,7 +44,8 @@ public class InterviewStep extends BaseEntity {
 
     /** What to prepare before the step, in the order the freelancer listed it. */
     @ElementCollection
-    @CollectionTable(name = "interview_step_checklist", joinColumns = @JoinColumn(name = "step_id"))
+    @CollectionTable(name = "interview_step_checklist", joinColumns = @JoinColumn(name = "step_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_interview_step_checklist_step", columnList = "step_id"))
     @OrderColumn(name = "position")
     @BatchSize(size = 50)
     private List<StepChecklistItem> checklist = new ArrayList<>();

@@ -1,24 +1,34 @@
 package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.BillingIdentityDto;
+import dev.swirlit.indezy.dto.ContactInteractionDto;
 import dev.swirlit.indezy.dto.InvoiceDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.service.ActivityReportService;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.AccountingExportService;
 import dev.swirlit.indezy.service.BankReconciliationService;
 import dev.swirlit.indezy.service.BillingIdentityService;
+import dev.swirlit.indezy.service.ContactEmailService;
 import dev.swirlit.indezy.service.InvoicePaymentDelays;
 import dev.swirlit.indezy.service.ContributionService;
 import dev.swirlit.indezy.service.InvoiceService;
 import dev.swirlit.indezy.service.RevenueCeilingService;
 import dev.swirlit.indezy.service.TaxCalendarService;
+import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -51,6 +61,23 @@ public class InvoiceController {
     private final RevenueCeilingService ceilings;
     private final ContributionService contributions;
     private final TaxCalendarService taxCalendar;
+    private ContactEmailService contactEmails;
+
+    @Autowired(required = false)
+    void setContactEmails(ContactEmailService service) {
+        this.contactEmails = service;
+    }
+
+    /** Request to email a rendered invoice/quote PDF to a contact through Indezy. */
+    public record EmailDocumentRequest(@NotNull Long contactId,
+                                       @NotBlank @Size(max = ContactEmailService.SUBJECT_MAX) String subject,
+                                       @NotBlank @Size(max = ContactEmailService.BODY_MAX) String body,
+                                       Boolean copy) {
+        @Override
+        public String toString() {
+            return "EmailDocumentRequest[contactId=" + contactId + "]";
+        }
+    }
 
     @Operation(summary = "The workspace's invoices, newest first")
     @GetMapping("/by-freelance/{freelanceId}")
@@ -137,14 +164,34 @@ public class InvoiceController {
 
     @Operation(summary = "Issue a draft with the next number of the year")
     @PostMapping("/{id}/issue")
-    public InvoiceDtos.Invoice issue(@PathVariable Long id, @RequestBody(required = false) InvoiceDtos.Issue request) {
+    public InvoiceDtos.Invoice issue(@PathVariable Long id, @Valid @RequestBody(required = false) InvoiceDtos.Issue request) {
         return invoices.issue(workspace(), id, request);
     }
 
     @Operation(summary = "Record when an issued invoice was paid, or that it is not")
     @PutMapping("/{id}/payment")
-    public InvoiceDtos.Invoice pay(@PathVariable Long id, @RequestBody InvoiceDtos.Payment payment) {
+    public InvoiceDtos.Invoice pay(@PathVariable Long id, @Valid @RequestBody(required = false) InvoiceDtos.Payment payment) {
         return invoices.pay(workspace(), id, payment);
+    }
+
+    @Operation(summary = "Send an issued invoice (or credit note) by email with its Factur-X PDF attached")
+    @PostMapping("/{id}/email")
+    public ContactInteractionDto sendByEmail(@PathVariable Long id, @Valid @RequestBody EmailDocumentRequest request) {
+        ContactEmailService mailer = this.contactEmails;
+        if (mailer == null) {
+            throw new InvalidStateException("Email service is unavailable");
+        }
+        Long workspace = workspace();
+        accessGuard.requireContact(request.contactId());
+        InvoiceDtos.Invoice invoice = invoices.get(workspace, id);
+        if (invoice.status() == InvoiceStatus.DRAFT) {
+            throw new InvalidStateException("Issue the invoice before emailing it");
+        }
+        ActivityReportService.PdfFile pdf = invoices.renderPdf(workspace, id);
+        return mailer.sendWithAttachment(SecurityUtils.getCurrentUserId(), workspace, request.contactId(),
+            new ContactEmailService.Message(invoice.projectId(), request.subject(), request.body(), false,
+                Boolean.TRUE.equals(request.copy()), invoice.language(), false, null, null, null),
+            new Email.Attachment(pdf.fileName(), MediaType.APPLICATION_PDF_VALUE, pdf.content()));
     }
 
     @Operation(summary = "Record that the client was reminded of an overdue invoice today")

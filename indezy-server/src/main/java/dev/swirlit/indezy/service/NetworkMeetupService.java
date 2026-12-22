@@ -133,13 +133,14 @@ public class NetworkMeetupService {
     public NetworkMeetupDtos.Meetup update(Long userId, Long id, NetworkMeetupDtos.NewMeetup request) {
         network.requireMember(userId);
         NetworkMeetup meetup = editable(userId, id);
+        OptimisticLocks.check(NetworkMeetup.class, id, request.version(), meetup.getVersion());
         LocalDateTime startsAt = meetup.getStartsAt();
         fill(meetup, request);
         if (!startsAt.equals(meetup.getStartsAt())) {
             // A new time: the attendees are reminded again the day before.
             attendees.findByMeetupIdOrderByCreatedAtAsc(id).forEach(attendee -> attendee.setReminded(null));
         }
-        meetups.save(meetup);
+        meetups.saveAndFlush(meetup);
         return view(userId, meetup);
     }
 

@@ -5,13 +5,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, catchError, of, takeUntil } from 'rxjs';
 import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
-import { SLUG_PATTERN, slugFrom } from '../../../models';
+import { CvProfile, SLUG_PATTERN, slugFrom } from '../../../models';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PublicProfileService } from '../../../services/public-profile/public-profile.service';
 import { TestimonialsSectionComponent } from '../testimonials/testimonials-section.component';
@@ -24,7 +26,7 @@ import { CopyService } from '../../../shared/services/copy.service';
 @Component({
   selector: 'app-profile-public-page',
   providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfilePublicPageComponent) }],
-  imports: [TestimonialsSectionComponent, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSlideToggleModule,
+  imports: [TestimonialsSectionComponent, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatSlideToggleModule,
     TranslateModule],
   templateUrl: './profile-public-page.component.html',
   styleUrls: ['./profile-public-page.component.scss'],
@@ -32,6 +34,7 @@ import { CopyService } from '../../../shared/services/copy.service';
 })
 export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   private readonly profiles = inject(PublicProfileService);
+  private readonly cvProfiles = inject(CvProfileService);
   private readonly notifications = inject(NotificationService);
   private readonly copier = inject(CopyService);
   private readonly destroy$ = new Subject<void>();
@@ -41,8 +44,11 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
 
   readonly form = inject(FormBuilder).nonNullable.group({
     enabled: false,
-    slug: ['', [Validators.minLength(3), Validators.maxLength(40), Validators.pattern(SLUG_PATTERN)]]
+    slug: ['', [Validators.minLength(3), Validators.maxLength(40), Validators.pattern(SLUG_PATTERN)]],
+    cvProfileId: [null as number | null]
   });
+  /** Available CV profiles to attach to the public profile page. */
+  availableCvs: CvProfile[] = [];
   /** The address as saved, which the link shows. */
   savedSlug: string | null = null;
   savedEnabled = false;
@@ -52,11 +58,18 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.form.disable();
+    this.cvProfiles.list().pipe(catchError(() => of([] as CvProfile[])), takeUntil(this.destroy$)).subscribe(cvs => {
+      this.availableCvs = cvs;
+    });
     this.profiles.settings().pipe(takeUntil(this.destroy$)).subscribe({
       next: settings => {
         this.savedSlug = settings.slug;
         this.savedEnabled = settings.enabled;
-        this.form.setValue({ enabled: settings.enabled, slug: settings.slug ?? slugFrom(this.name) });
+        this.form.setValue({
+          enabled: settings.enabled,
+          slug: settings.slug ?? slugFrom(this.name),
+          cvProfileId: settings.cvProfileId ?? null
+        });
         this.form.enable();
       },
       error: () => {
@@ -84,7 +97,7 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
     if (this.form.disabled) {
       return;
     }
-    const { enabled, slug } = this.form.getRawValue();
+    const { enabled, slug, cvProfileId } = this.form.getRawValue();
     const chosen = slug.trim().toLowerCase();
     if (enabled && !chosen) {
       this.form.controls.slug.setErrors({ required: true });
@@ -94,12 +107,12 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
       return;
     }
     this.isSaving = true;
-    this.profiles.save({ enabled, slug: chosen || null }).pipe(takeUntil(this.destroy$)).subscribe({
+    this.profiles.save({ enabled, slug: chosen || null, cvProfileId: cvProfileId ?? null }).pipe(takeUntil(this.destroy$)).subscribe({
       next: saved => {
         this.isSaving = false;
         this.savedSlug = saved.slug;
         this.savedEnabled = saved.enabled;
-        this.form.setValue({ enabled: saved.enabled, slug: saved.slug ?? '' });
+        this.form.setValue({ enabled: saved.enabled, slug: saved.slug ?? '', cvProfileId: saved.cvProfileId ?? null });
         this.form.markAsPristine();
         this.notifications.success(saved.enabled ? 'profile.publicPage.shown' : 'profile.publicPage.hidden');
       },

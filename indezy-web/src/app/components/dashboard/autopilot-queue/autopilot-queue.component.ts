@@ -11,7 +11,7 @@ import { AiService } from '../../../services/ai/ai.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
-import { catchError, filter, map, of, switchMap, tap } from 'rxjs';
+import { catchError, filter, of, switchMap, tap } from 'rxjs';
 import { CopyService } from '../../../shared/services/copy.service';
 import { countKey } from '../../../shared/utils/count-key';
 
@@ -317,7 +317,7 @@ export class AutopilotQueueComponent implements OnInit {
       projectId: draft.projectId ?? null,
       language: this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR',
       write: () => ({ subject: draft.subject ?? '', body: draft.body }),
-      sent: () => this.ai.dismissDraft(draft.id).pipe(map(() => true), catchError(() => of(true)))
+      deliver: (_contactId, { subject, body, language }) => this.ai.sendDraft(draft.id, { subject, body, track: false, copy: true, language })
     };
     this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
       { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' })

@@ -19,6 +19,19 @@
     }
   </mat-form-field>
 
+  @if (availableCvs.length) {
+    <mat-form-field appearance="outline" class="cv-field">
+      <mat-label>{{ 'profile.publicPage.cvProfile' | translate }}</mat-label>
+      <mat-select formControlName="cvProfileId" data-public-cv-select>
+        <mat-option [value]="null">{{ 'profile.publicPage.cvProfileNone' | translate }}</mat-option>
+        @for (cv of availableCvs; track cv.id) {
+          <mat-option [value]="cv.id">{{ cv.name }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>{{ 'profile.publicPage.cvProfileHint' | translate }}</mat-hint>
+    </mat-form-field>
+  }
+
   @if (link && savedEnabled) {
     <div class="link-row" data-public-link>
       <mat-icon aria-hidden="true">public</mat-icon>

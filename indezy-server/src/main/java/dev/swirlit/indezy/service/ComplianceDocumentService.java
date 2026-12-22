@@ -83,14 +83,19 @@ public class ComplianceDocumentService {
         return transactions.write(() -> keep(freelanceId, validated.name(), validated.type(), validated.content(), details));
     }
 
+    public ComplianceDtos.Document replaceFile(Long freelanceId, Long id, MultipartFile file) throws IOException {
+        return replaceFile(freelanceId, id, file, null);
+    }
+
     /**
      * Replaces the stored file of an existing compliance document in place (validating and scanning outside any DB
-     * transaction) so active share packs automatically serve the updated file without breaking links.
+     * transaction, checking optimistic-lock version when supplied) so active share packs serve the updated file.
      */
-    public ComplianceDtos.Document replaceFile(Long freelanceId, Long id, MultipartFile file) throws IOException {
+    public ComplianceDtos.Document replaceFile(Long freelanceId, Long id, MultipartFile file, Long expectedVersion) throws IOException {
         ValidatedFile validated = validateAndScan(freelanceId, file);
         return transactions.write(() -> {
             ComplianceDocument document = document(freelanceId, id);
+            OptimisticLocks.check(ComplianceDocument.class, id, expectedVersion, document.getVersion());
             document.setFileName(validated.name());
             document.setContentType(validated.type().contentType());
             document.setSizeBytes(validated.content().length);

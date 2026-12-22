@@ -51,7 +51,8 @@ public class CompliancePack extends BaseEntity {
     private Instant lastOpenedAt;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "compliance_pack_documents", joinColumns = @JoinColumn(name = "pack_id"))
+    @CollectionTable(name = "compliance_pack_documents", joinColumns = @JoinColumn(name = "pack_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_compliance_pack_docs_pack", columnList = "pack_id"))
     @Column(name = "document_id", nullable = false)
     private Set<Long> documentIds = new LinkedHashSet<>();
 

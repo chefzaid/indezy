@@ -54,7 +54,10 @@ public final class TestimonialDtos {
     }
 
     /** Show a received testimonial on the public profile, or hide it. */
-    public record StatusChange(@NotNull TestimonialStatus status) {
+    public record StatusChange(@NotNull TestimonialStatus status, Long version) {
+        public StatusChange(TestimonialStatus status) {
+            this(status, null);
+        }
     }
 
     /** What the author sees behind the link: who asks, of whom, and whether it was already written. */

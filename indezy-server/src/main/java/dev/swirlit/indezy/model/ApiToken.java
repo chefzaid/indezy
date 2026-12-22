@@ -54,7 +54,8 @@ public class ApiToken extends BaseEntity {
     /** The parts of the workspace the token reads; none for all of it. */
     @Enumerated(EnumType.STRING)
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "api_token_scopes", joinColumns = @JoinColumn(name = "token_id"))
+    @CollectionTable(name = "api_token_scopes", joinColumns = @JoinColumn(name = "token_id"),
+        indexes = @jakarta.persistence.Index(name = "idx_api_token_scopes_token", columnList = "token_id"))
     @Column(name = "scope", nullable = false, length = 30)
     private Set<ApiTokenScope> scopes = EnumSet.noneOf(ApiTokenScope.class);
 

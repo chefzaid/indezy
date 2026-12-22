@@ -21,7 +21,11 @@ public final class CareerDtos {
     /** A past position as written; it stays off the public profile unless {@code shownPublicly}. */
     public record ExperienceDetails(@NotBlank @Size(max = 200) String employer, @NotBlank @Size(max = 200) String title, LocalDate startsOn,
                                     LocalDate endsOn, @Size(max = 2000) String description, @Size(max = 500) String stack,
-                                    Boolean shownPublicly) {
+                                    Boolean shownPublicly, Long version) {
+        public ExperienceDetails(String employer, String title, LocalDate startsOn, LocalDate endsOn,
+                                 String description, String stack, Boolean shownPublicly) {
+            this(employer, title, startsOn, endsOn, description, stack, shownPublicly, null);
+        }
     }
 
     /** A school or degree. */
@@ -30,6 +34,10 @@ public final class CareerDtos {
 
     /** A school or degree as written; it stays off the public profile unless {@code shownPublicly}. */
     public record EducationDetails(@NotBlank @Size(max = 200) String school, @Size(max = 200) String degree,
-                                   @Min(1950) @Max(2100) Integer startYear, @Min(1950) @Max(2100) Integer endYear, Boolean shownPublicly) {
+                                   @Min(1950) @Max(2100) Integer startYear, @Min(1950) @Max(2100) Integer endYear, Boolean shownPublicly,
+                                   Long version) {
+        public EducationDetails(String school, String degree, Integer startYear, Integer endYear, Boolean shownPublicly) {
+            this(school, degree, startYear, endYear, shownPublicly, null);
+        }
     }
 }

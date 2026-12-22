@@ -112,6 +112,26 @@ public class AiController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Optional edits and delivery flags when sending an autopilot draft through Indezy. */
+    public record SendDraftRequest(@Size(max = dev.swirlit.indezy.model.AutopilotDraft.SUBJECT_MAX) String subject,
+                                   @Size(max = dev.swirlit.indezy.model.AutopilotDraft.BODY_MAX) String body,
+                                   Boolean track, Boolean copy, Boolean dossier, DocumentLanguage language) {
+        @Override
+        public String toString() {
+            return "SendDraftRequest[track=" + track + ", copy=" + copy + ", dossier=" + dossier + "]";
+        }
+    }
+
+    @Operation(summary = "Send an autopilot draft (with optional edited subject/body) and mark it SENT")
+    @PostMapping("/autopilot/drafts/{id}/send")
+    public dev.swirlit.indezy.dto.ContactInteractionDto sendDraft(@PathVariable Long id,
+                                                                  @Valid @RequestBody(required = false) SendDraftRequest request) {
+        SendDraftRequest body = request == null ? new SendDraftRequest(null, null, false, false, false, null) : request;
+        return autopilot.sendDraft(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id,
+            new AutopilotService.SendDraftOptions(body.subject(), body.body(), Boolean.TRUE.equals(body.track()),
+                Boolean.TRUE.equals(body.copy()), Boolean.TRUE.equals(body.dossier()), body.language()));
+    }
+
     @Operation(summary = "Set aside a follow-up the autopilot drafted")
     @DeleteMapping("/autopilot/drafts/{id}")
     public ResponseEntity<Void> dismissDraft(@PathVariable Long id) {

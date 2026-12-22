@@ -60,6 +60,9 @@ public class ProjectReferralService {
             throw new IllegalArgumentException("A share is 100% at most");
         }
         ProjectReferral referral = referrals.findByProjectId(projectId).orElseGet(ProjectReferral::new);
+        if (referral.getId() != null) {
+            OptimisticLocks.check(ProjectReferral.class, referral.getId(), request.version(), referral.getVersion());
+        }
         referral.setProjectId(projectId);
         referral.setReferrer(request.referrer().strip());
         referral.setDirection(request.direction());
@@ -68,7 +71,7 @@ public class ProjectReferralService {
         referral.setStatus(request.status());
         referral.setPaidOn(request.status() == ReferralStatus.PAID ? request.paidOn() : null);
         referral.setNote(request.note() == null || request.note().isBlank() ? null : request.note().strip());
-        return view(project, referrals.save(referral));
+        return view(project, referrals.saveAndFlush(referral));
     }
 
     @Transactional
@@ -81,8 +84,14 @@ public class ProjectReferralService {
     @Transactional(readOnly = true)
     public ProjectReferralDtos.Summary summary(Long freelanceId) {
         Map<Long, Project> mine = projects.findByFreelanceId(freelanceId).stream().collect(Collectors.toMap(Project::getId, Function.identity()));
-        List<ProjectReferralDtos.View> views = referrals.findByProjectIdIn(mine.keySet()).stream()
-            .map(referral -> view(mine.get(referral.getProjectId()), referral))
+        List<ProjectReferral> all = mine.isEmpty() ? List.of() : referrals.findByProjectIdIn(mine.keySet());
+        // Batch-load worked days for the workspace's missions in one query instead of one query per referral.
+        Map<Long, Double> workedByProject = all.isEmpty() ? Map.of() :
+            reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
+                .collect(Collectors.groupingBy(r -> r.getProject().getId(), Collectors.summingDouble(ActivityReport::getWorkedDays)));
+        List<ProjectReferralDtos.View> views = all.stream()
+            .filter(referral -> mine.containsKey(referral.getProjectId()))
+            .map(referral -> view(mine.get(referral.getProjectId()), referral, workedByProject.getOrDefault(referral.getProjectId(), 0.0)))
             .sorted(Comparator.comparing(ProjectReferralDtos.View::projectId).reversed()).toList();
         return new ProjectReferralDtos.Summary(views, owed(views, ReferralDirection.I_PAY), owed(views, ReferralDirection.I_RECEIVE));
     }
@@ -95,15 +104,21 @@ public class ProjectReferralService {
     private ProjectReferralDtos.View view(Project project, ProjectReferral referral) {
         double worked = reports.findByProjectIdOrderByReportYearDescReportMonthDesc(project.getId()).stream()
             .mapToDouble(ActivityReport::getWorkedDays).sum();
+        return view(project, referral, worked);
+    }
+
+    private ProjectReferralDtos.View view(Project project, ProjectReferral referral, double worked) {
         BigDecimal days = BigDecimal.valueOf(worked);
-        BigDecimal earned = project.getDailyRate() == null ? BigDecimal.ZERO : days.multiply(BigDecimal.valueOf(project.getDailyRate()));
+        BigDecimal earned = project.getPricingKind() == dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT ?
+            (project.getFixedBudget() == null ? BigDecimal.ZERO : BigDecimal.valueOf(project.getFixedBudget())) :
+            (project.getDailyRate() == null ? BigDecimal.ZERO : days.multiply(BigDecimal.valueOf(project.getDailyRate())));
         BigDecimal bonus = referral.getBonusKind() == null ? null : switch (referral.getBonusKind()) {
             case FIXED -> referral.getBonusAmount();
             case PER_DAY -> referral.getBonusAmount().multiply(days);
             case PERCENT -> earned.multiply(referral.getBonusAmount()).divide(HUNDRED, 2, RoundingMode.HALF_UP);
         };
         ProjectReferralDtos.Referral saved = new ProjectReferralDtos.Referral(referral.getReferrer(), referral.getDirection(), referral.getBonusKind(),
-            referral.getBonusAmount(), referral.getStatus(), referral.getPaidOn(), referral.getNote());
+            referral.getBonusAmount(), referral.getStatus(), referral.getPaidOn(), referral.getNote(), referral.getVersion());
         return new ProjectReferralDtos.View(project.getId(), project.getRole(), project.getClient() == null ? null : project.getClient().getCompanyName(),
             saved, worked, earned.setScale(2, RoundingMode.HALF_UP), bonus == null ? null : bonus.setScale(2, RoundingMode.HALF_UP));
     }

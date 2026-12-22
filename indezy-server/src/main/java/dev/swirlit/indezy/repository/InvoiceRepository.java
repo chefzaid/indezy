@@ -2,7 +2,9 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,6 +23,10 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByFreelanceIdAndStatus(Long freelanceId, InvoiceStatus status);
 
     Optional<Invoice> findByIdAndFreelanceId(Long id, Long freelanceId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i WHERE i.id = :id AND i.freelanceId = :freelanceId")
+    Optional<Invoice> lockByIdAndFreelanceId(@Param("id") Long id, @Param("freelanceId") Long freelanceId);
 
     Optional<Invoice> findFirstByActivityReportId(Long activityReportId);
 

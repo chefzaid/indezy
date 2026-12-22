@@ -49,7 +49,7 @@ public class TestimonialController {
     @Operation(summary = "Show a received testimonial on the public profile, or hide it")
     @PutMapping("/testimonials/{id}/status")
     public TestimonialDtos.Testimonial setStatus(@PathVariable Long id, @Valid @RequestBody TestimonialDtos.StatusChange change) {
-        return testimonials.setStatus(workspace(), id, change.status());
+        return testimonials.setStatus(workspace(), id, change.status(), change.version());
     }
 
     @Operation(summary = "Delete a testimonial, which its link then no longer opens")

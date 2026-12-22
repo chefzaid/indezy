@@ -257,7 +257,8 @@ public class InvoiceService {
             String date = deposit.getIssueDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(quote.getLanguage().locale()));
             String description = english ? "Deposit invoiced, No. " + deposit.getNumber() + " of " + date :
                 "Acompte facturé N° " + deposit.getNumber() + " du " + date;
-            deposit.getLines().forEach(line -> lines.add(new InvoiceLine(description, BigDecimal.ONE.negate().setScale(2), line.getUnitPrice(),
+            deposit.getLines().forEach(line -> lines.add(new InvoiceLine(description,
+                line.getQuantity().negate().setScale(2, RoundingMode.HALF_UP), line.getUnitPrice(),
                 line.getVatRate())));
         }
         return toDto(invoices.save(billing(freelanceId, quote, InvoiceKind.INVOICE, lines)));
@@ -342,7 +343,11 @@ public class InvoiceService {
         if (draft.version() != null && !draft.version().equals(invoice.getVersion())) {
             throw new ObjectOptimisticLockingFailureException(Invoice.class, id);
         }
+        Long previousProjectId = invoice.getProjectId();
         write(invoice, draft);
+        if (previousProjectId != null && !Objects.equals(previousProjectId, invoice.getProjectId())) {
+            expenses.release(invoice.getId());
+        }
         return toDto(invoices.saveAndFlush(invoice));
     }
 
@@ -376,18 +381,23 @@ public class InvoiceService {
         if (issued.isAfter(today)) {
             throw new IllegalArgumentException("An invoice cannot be issued at a later date");
         }
-        // Numbers follow the issue dates: an invoice cannot be dated before the last one issued.
-        invoices.findLatestIssueDate(freelanceId).filter(issued::isBefore).ifPresent(latest -> {
-            throw new InvalidStateException("An invoice cannot be dated before the last one issued, on " + latest);
-        });
+        if (Boolean.TRUE.equals(seller.vatExempt()) && invoice.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
+            throw new InvalidStateException("A VAT-exempt seller cannot issue an invoice with VAT");
+        }
         if (!invoice.isCreditNote() && InvoiceTotals.of(invoice.getLines()).total().signum() < 0) {
             throw new InvalidStateException("An invoice cannot total less than zero: issue a credit note instead");
         }
         if (invoice.getCurrency() != InvoiceCurrency.EUR && invoice.getExchangeRate() == null) {
             throw new InvalidStateException("An invoice in " + invoice.getCurrency() + " needs its rate to the euro at the issue date");
         }
+        // Acquire the year counter lock before checking latest issue date so concurrent issues serialize chronologically.
+        InvoiceCounter counter = lockCounter(freelanceId, issued.getYear());
+        invoices.findLatestIssueDate(freelanceId).filter(issued::isBefore).ifPresent(latest -> {
+            throw new InvalidStateException("An invoice cannot be dated before the last one issued, on " + latest);
+        });
         Invoice credited = invoice.isCreditNote() ? creditable(freelanceId, invoice) : null;
-        invoice.setNumber(nextNumber(freelanceId, issued.getYear(), seller.invoicePrefix()));
+        counter.setLastNumber(counter.getLastNumber() + 1);
+        invoice.setNumber(String.format("%s%d-%04d", seller.invoicePrefix(), issued.getYear(), counter.getLastNumber()));
         invoice.setIssueDate(issued);
         // A credit note is not paid: it has no due date.
         invoice.setDueDate(invoice.isCreditNote() ? null : issued.plusDays(seller.paymentTermDays()));
@@ -537,9 +547,11 @@ public class InvoiceService {
         return new ActivityReportService.PdfFile(fileName, word ? pdf.renderDocx(invoice, seller, buyer, template) : pdf.render(invoice, seller, buyer));
     }
 
-    /** The invoice a credit note credits, refused when the note would credit more than what is left of it. */
+    /** The invoice a credit note credits (row-locked to prevent concurrent over-crediting). */
     private Invoice creditable(Long freelanceId, Invoice note) {
-        Invoice credited = invoice(freelanceId, note.getCreditedInvoiceId());
+        Invoice credited = invoices.lockByIdAndFreelanceId(note.getCreditedInvoiceId(), freelanceId)
+            .or(() -> invoices.findByIdAndFreelanceId(note.getCreditedInvoiceId(), freelanceId))
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
         if (credited.getStatus() == InvoiceStatus.CREDITED) {
             throw new InvalidStateException("The invoice is already cancelled by its credit notes");
         }
@@ -556,15 +568,13 @@ public class InvoiceService {
             .map(note -> InvoiceTotals.of(note.getLines()).total()).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private String nextNumber(Long freelanceId, int year, String prefix) {
-        InvoiceCounter counter = counters.findByFreelanceIdAndYear(freelanceId, year).orElseGet(() -> {
+    private InvoiceCounter lockCounter(Long freelanceId, int year) {
+        return counters.findByFreelanceIdAndYear(freelanceId, year).orElseGet(() -> {
             InvoiceCounter created = new InvoiceCounter();
             created.setFreelanceId(freelanceId);
             created.setYear(year);
             return counters.saveAndFlush(created);
         });
-        counter.setLastNumber(counter.getLastNumber() + 1);
-        return String.format("%s%d-%04d", prefix, year, counter.getLastNumber());
     }
 
     private void write(Invoice invoice, InvoiceDtos.Draft draft) {

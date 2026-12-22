@@ -5,6 +5,7 @@ import { SkillLevel } from './user-management.models';
 export interface PublicProfileSettings {
   enabled: boolean;
   slug: string | null;
+  cvProfileId?: number | null;
 }
 
 /** A freelancer's profile as anyone with the link sees it. */
@@ -32,6 +33,8 @@ export interface PublicProfile {
   educations?: import('./career.models').Education[];
   /** Booking page slug when the freelancer enabled their booking link. */
   bookingSlug?: string | null;
+  /** Whether the freelancer attached a downloadable public CV/dossier PDF. */
+  hasPublicCv?: boolean;
 }
 
 /** An address name built from a name: lower case, no accents, words joined by dashes, at most 40 characters. */
