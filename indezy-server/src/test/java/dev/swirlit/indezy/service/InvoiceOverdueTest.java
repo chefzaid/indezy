@@ -63,7 +63,8 @@ class InvoiceOverdueTest {
             .thenReturn(List.of(dollars, euros, credit));
         // A credit note of 200 $ issued against the 1,000 $ invoice leaves 800 $ due, 720 € at its rate.
         Invoice note = invoice(4L, "A2026-0002", InvoiceCurrency.USD, "0.900000", "200.00");
-        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(1L)).thenReturn(List.of(note));
+        note.setCreditedInvoiceId(1L);
+        when(invoiceRepository.findByCreditedInvoiceIdInAndNumberIsNotNull(List.of(1L, 2L))).thenReturn(List.of(note));
 
         List<DashboardStatsDto.OverdueInvoice> overdue = invoices.overdue(7L);
 

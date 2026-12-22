@@ -323,8 +323,8 @@ variables:
     - trivy fs --offline-scan --include-dev-deps --scanners vuln,misconfig,secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --format json --output security-reports/trivy.json .
     - trivy convert --scanners vuln,misconfig,secret --format sarif --output security-reports/trivy.sarif security-reports/trivy.json
     - trivy convert --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --format table security-reports/trivy.json
-    - trivy convert --scanners vuln,misconfig --severity CRITICAL --format table --exit-code 1 security-reports/trivy.json
-    - trivy convert --scanners secret --format table --exit-code 1 security-reports/trivy.json
+    - trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy.json
+    - trivy fs --offline-scan --scanners secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --format table --exit-code 1 .
     - trivy image --input image-tars/indezy-server.tar --severity CRITICAL --ignore-unfixed --format table --exit-code 1
     - trivy image --input image-tars/indezy-web.tar --severity CRITICAL --ignore-unfixed --format table --exit-code 1
   artifacts:
