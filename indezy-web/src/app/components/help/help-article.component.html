@@ -19,7 +19,7 @@
           <mat-icon aria-hidden="true">{{ current.icon }}</mat-icon>
           <h1>{{ 'help.articles.' + current.slug + '.title' | translate }}</h1>
         </header>
-        <app-markdown-view folder="help" [name]="current.slug" (headings)="showHeadings($event)"></app-markdown-view>
+        <app-markdown-view folder="help" [name]="current.slug" [helpBasePath]="basePath" (headings)="showHeadings($event)"></app-markdown-view>
         <aside class="helpful" data-help-helpful>
           @if (answered === null) {
             <span>{{ 'help.helpful.question' | translate }}</span>

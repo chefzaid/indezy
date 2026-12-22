@@ -15,12 +15,19 @@ export function slugsOf(source) {
   return [...source.matchAll(/slug: '([a-z0-9-]+)'/g)].map(match => match[1]);
 }
 
+/** An id for a heading, matching src/app/shared/components/markdown/markdown.ts. */
+function headingId(text) {
+  return text.replace(/œ/gi, 'oe').replace(/æ/gi, 'ae')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 /** A line's inline Markdown as HTML: links (to other articles in the same language), bold, italic and code. */
 function inline(text, language) {
   return escape(text)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\W)_([^_]+)_(?=\W|$)/g, '$1<em>$2</em>')
+    .replace(/(^|\W)\*([^*]+)\*(?=\W|$)/g, '$1<em>$2</em>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label, href) => {
       const article = /^\/help\/([a-z0-9-]+)$/.exec(href);
       const target = article ? `${HELP_PATHS[language]}/${article[1]}` : href === '/help' ? HELP_PATHS[language] : href;
@@ -28,12 +35,14 @@ function inline(text, language) {
     });
 }
 
-/** The article's Markdown as plain HTML: headings, paragraphs, lists, quotes and tables; images left out. */
+/** The article's Markdown as plain HTML: headings, paragraphs, lists, quotes, code blocks and semantic tables; images left out. */
 export function markdown(source, language) {
   const html = [];
+  const usedIds = new Map();
   let list = null;
   let paragraph = [];
   let table = [];
+  let codeBlock = null;
   const flush = () => {
     if (paragraph.length) {
       html.push(`<p>${inline(paragraph.join(' '), language)}</p>`);
@@ -44,14 +53,33 @@ export function markdown(source, language) {
       list = null;
     }
     if (table.length) {
-      const rows = table.filter(row => !/^\|?\s*:?-{3,}/.test(row))
-        .map(row => row.replace(/^\||\|$/g, '').split('|').map(cell => `<td>${inline(cell.trim(), language)}</td>`).join(''));
-      html.push(`<table>${rows.map(row => `<tr>${row}</tr>`).join('')}</table>`);
+      const dataRows = table.filter(row => !/^\|?\s*:?-{3,}/.test(row))
+        .map(row => row.replace(/^\||\|$/g, '').split('|').map(cell => inline(cell.trim(), language)));
+      if (dataRows.length) {
+        const [header, ...body] = dataRows;
+        const headHtml = `<thead><tr>${header.map(cell => `<th>${cell}</th>`).join('')}</tr></thead>`;
+        const bodyHtml = body.length ? `<tbody>${body.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>` : '';
+        html.push(`<table>${headHtml}${bodyHtml}</table>`);
+      }
       table = [];
     }
   };
   for (const raw of source.split(/\r?\n/)) {
     const line = raw.trimEnd();
+    if (line.trimStart().startsWith('```')) {
+      if (codeBlock !== null) {
+        html.push(`<pre><code>${escape(codeBlock.join('\n'))}</code></pre>`);
+        codeBlock = null;
+      } else {
+        flush();
+        codeBlock = [];
+      }
+      continue;
+    }
+    if (codeBlock !== null) {
+      codeBlock.push(raw);
+      continue;
+    }
     const heading = /^(#{1,4})\s+(.*)$/.exec(line);
     const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
     const numbered = /^\s*\d+\.\s+(.*)$/.exec(line);
@@ -60,7 +88,15 @@ export function markdown(source, language) {
     } else if (heading) {
       flush();
       const level = Math.min(Math.max(heading[1].length, 2), 4);
-      html.push(`<h${level}>${inline(heading[2], language)}</h${level}>`);
+      if (level === 2) {
+        const base = headingId(heading[2]) || 'section';
+        const count = usedIds.get(base) ?? 0;
+        usedIds.set(base, count + 1);
+        const id = count === 0 ? base : `${base}-${count + 1}`;
+        html.push(`<h2 id="${id}">${inline(heading[2], language)}</h2>`);
+      } else {
+        html.push(`<h${level}>${inline(heading[2], language)}</h${level}>`);
+      }
     } else if (line.startsWith('|')) {
       if (paragraph.length || list) {
         flush();
@@ -82,19 +118,38 @@ export function markdown(source, language) {
       paragraph.push(line.trim());
     }
   }
+  if (codeBlock !== null) {
+    html.push(`<pre><code>${escape(codeBlock.join('\n'))}</code></pre>`);
+  }
   flush();
   return html.join('\n');
 }
 
-/** The head tags of a help page: its description, canonical address and its two languages. */
-export function head(description, slug, language, site = SITE) {
+/** The head tags of a help page: description, canonical, hreflang, Open Graph and Twitter Card. */
+export function head(title, description, slug, language, site = SITE) {
   const path = suffix => `${site}${HELP_PATHS[suffix]}${slug ? '/' + slug : ''}`;
+  const isEn = language === 'en';
+  const image = `${site}/assets/brand/${isEn ? 'og-image-en.png' : 'og-image.png'}`;
   return [
     `<meta name="description" content="${escape(description)}" data-prerendered>`,
     `<link rel="canonical" href="${path(language)}" data-prerendered>`,
     `<link rel="alternate" hreflang="fr" href="${path('fr')}" data-prerendered>`,
     `<link rel="alternate" hreflang="en" href="${path('en')}" data-prerendered>`,
-    `<link rel="alternate" hreflang="x-default" href="${path('fr')}" data-prerendered>`
+    `<link rel="alternate" hreflang="x-default" href="${path('fr')}" data-prerendered>`,
+    `<meta property="og:site_name" content="Indezy" data-prerendered>`,
+    `<meta property="og:type" content="${slug ? 'article' : 'website'}" data-prerendered>`,
+    `<meta property="og:title" content="${escape(title)}" data-prerendered>`,
+    `<meta property="og:description" content="${escape(description)}" data-prerendered>`,
+    `<meta property="og:url" content="${path(language)}" data-prerendered>`,
+    `<meta property="og:locale" content="${isEn ? 'en_US' : 'fr_FR'}" data-prerendered>`,
+    `<meta property="og:locale:alternate" content="${isEn ? 'fr_FR' : 'en_US'}" data-prerendered>`,
+    `<meta property="og:image" content="${image}" data-prerendered>`,
+    `<meta property="og:image:width" content="1200" data-prerendered>`,
+    `<meta property="og:image:height" content="630" data-prerendered>`,
+    `<meta name="twitter:card" content="summary_large_image" data-prerendered>`,
+    `<meta name="twitter:title" content="${escape(title)}" data-prerendered>`,
+    `<meta name="twitter:description" content="${escape(description)}" data-prerendered>`,
+    `<meta name="twitter:image" content="${image}" data-prerendered>`
   ].join('\n  ');
 }
 
@@ -104,7 +159,7 @@ export function page(index, { title, description, body, slug }, language, site =
     .replace(/<html lang="[^"]*">/, `<html lang="${language}">`)
     .replace(/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`)
     .replace(/\s*<meta name="description"[^>]*>/, '')
-    .replace('</head>', `  ${head(description, slug, language, site)}\n</head>`)
+    .replace('</head>', `  ${head(title, description, slug, language, site)}\n</head>`)
     .replace(/<app-root>\s*<\/app-root>/, `<app-root><main class="prerendered-help">${body}</main></app-root>`);
 }
 
@@ -133,12 +188,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const slugs = slugsOf(readFileSync('src/app/components/help/help-articles.ts', 'utf8'));
   for (const language of ['fr', 'en']) {
     const help = JSON.parse(readFileSync(join(dist, 'assets', 'i18n', `${language}.json`), 'utf8')).help;
-    writeFileSync(join(dist, `help-${language}.html`), page(index, { title: `${help.title} · Indezy`, description: help.subtitle ?? help.title,
+    writeFileSync(join(dist, `help-${language}.html`), page(index, { title: `${help.title} – Indezy`, description: help.subtitle ?? help.title,
       body: centerBody(help, slugs, language), slug: null }, language));
     for (const slug of slugs) {
       const article = help.articles[slug];
       const text = readFileSync(join(dist, 'assets', 'help', language, `${slug}.md`), 'utf8');
-      writeFileSync(join(dist, `help-${language}-${slug}.html`), page(index, { title: `${article.title} · ${help.title} · Indezy`,
+      writeFileSync(join(dist, `help-${language}-${slug}.html`), page(index, { title: `${article.title} – ${help.title} – Indezy`,
         description: article.summary, body: `<h1>${escape(article.title)}</h1>\n${markdown(text, language)}`, slug }, language));
     }
   }

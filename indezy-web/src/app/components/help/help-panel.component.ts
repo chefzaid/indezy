@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -77,7 +77,7 @@ export function helpArticleFor(url: string): HelpArticle {
           }
         </ul>
       } @else {
-        <app-markdown-view folder="help" [name]="article.slug" (headings)="reveal()"></app-markdown-view>
+        <app-markdown-view folder="help" [name]="article.slug" [linkHandler]="handleLink" (headings)="reveal()"></app-markdown-view>
       }
     </mat-dialog-content>
     <mat-dialog-actions class="actions">
@@ -132,6 +132,25 @@ export class HelpPanelComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
+
+  /** Keeps /help/:slug links inside the side panel; closes the panel for other internal routes. */
+  readonly handleLink = (href: string): boolean => {
+    const match = /^\/help\/([a-z0-9-]+)(?:#(.+))?$/.exec(href);
+    if (match) {
+      const target = HELP_ARTICLES.find(item => item.slug === match[1]);
+      if (target) {
+        this.show(target);
+        return true;
+      }
+    }
+    if (href.startsWith('/')) {
+      this.close();
+      void this.router.navigateByUrl(href);
+      return true;
+    }
+    return false;
+  };
 
   ngOnInit(): void {
     this.query.valueChanges.pipe(debounceTime(200), map(typed => typed.trim()), distinctUntilChanged(),

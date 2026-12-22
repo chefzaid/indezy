@@ -11,6 +11,7 @@ import { AuthService } from '../../services/auth/auth.service';
 import { MarkdownHeading } from '../../shared/components/markdown/markdown';
 import { MarkdownViewComponent } from '../../shared/components/markdown/markdown-view.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { PublicSeoService } from '../../shared/services/public-seo.service';
 import { HELP_ARTICLES, HelpArticle, helpArticle } from './help-articles';
 import { TranslatedTitleStrategy } from '../../shared/services/translated-title.strategy';
 
@@ -34,6 +35,7 @@ export class HelpArticleComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly translate = inject(TranslateService);
+  private readonly seo = inject(PublicSeoService);
 
   /** The articles answered on this device, so Was this helpful? is asked once each. */
   private static readonly ANSWERED_KEY = 'indezy.help.answered';
@@ -56,6 +58,20 @@ export class HelpArticleComponent implements OnInit {
       this.article = helpArticle(params.get('slug'));
       if (this.article) {
         this.pageTitle.nameCurrentPageAfter(`help.articles.${this.article.slug}.title`);
+        if (!this.auth.isAuthenticated()) {
+          const lang: 'fr' | 'en' = language === 'en' ? 'en' : language === 'fr' ? 'fr'
+            : (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
+          const articleTitle = this.translate.instant(`help.articles.${this.article.slug}.title`);
+          const helpTitle = this.translate.instant('help.title');
+          this.seo.apply({
+            title: `${articleTitle} – ${helpTitle} – Indezy`,
+            description: this.translate.instant(`help.articles.${this.article.slug}.summary`),
+            canonicalPath: `${lang === 'en' ? '/en/help' : '/aide'}/${this.article.slug}`,
+            alternates: { fr: `/aide/${this.article.slug}`, en: `/en/help/${this.article.slug}` },
+            language: lang,
+            ogType: 'article'
+          });
+        }
       }
       const at = this.article ? HELP_ARTICLES.indexOf(this.article) : -1;
       this.previous = at > 0 ? HELP_ARTICLES[at - 1] : undefined;

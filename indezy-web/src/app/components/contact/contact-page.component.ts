@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { AuthService } from '../../services/auth/auth.service';
 import { SupportService } from '../../services/support/support.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
+import { PublicSeoService } from '../../shared/services/public-seo.service';
 import { trimmed, trimmedEmail } from '../../shared/utils/trimmed-email';
 
 /** An address with a domain holding a dot, as the server asks: `name@example` is refused before sending. */
@@ -31,11 +32,24 @@ const ADDRESS = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
   styleUrls: ['./contact-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ContactPageComponent implements LeavesUnsaved {
+export class ContactPageComponent implements OnInit, LeavesUnsaved {
   readonly auth = inject(AuthService);
   private readonly support = inject(SupportService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly seo = inject(PublicSeoService);
+
+  ngOnInit(): void {
+    if (!this.auth.isAuthenticated()) {
+      const lang: 'fr' | 'en' = (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
+      this.seo.apply({
+        title: `${this.translate.instant('contact.title')} – Indezy`,
+        description: this.translate.instant('contact.subtitle'),
+        canonicalPath: '/contact',
+        language: lang
+      });
+    }
+  }
 
   hasUnsavedChanges(): boolean {
     const { subject, description } = this.form.getRawValue();

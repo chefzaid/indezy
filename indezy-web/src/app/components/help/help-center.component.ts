@@ -13,6 +13,7 @@ import { debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../services/auth/auth.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { PublicSeoService } from '../../shared/services/public-seo.service';
 import { HELP_ARTICLES, HELP_SECTIONS, HelpArticle, HelpSection } from './help-articles';
 import { HelpHit, HelpSearchService } from './help-search.service';
 import { countKey } from '../../shared/utils/count-key';
@@ -39,7 +40,10 @@ export class HelpCenterComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+  private readonly seo = inject(PublicSeoService);
 
+  /** Preserves the localized help URL prefix (/aide, /en/help, or /help) across article links. */
+  basePath = '/help';
   readonly sections = HELP_SECTIONS;
   readonly query = new FormControl('', { nonNullable: true });
   /** The articles found while a search is typed (two characters or more); none otherwise. */
@@ -51,6 +55,19 @@ export class HelpCenterComponent implements OnInit {
 
   ngOnInit(): void {
     useAddressLanguage(this.route, this.auth, this.translate);
+    const language = this.route.snapshot?.data?.['language'];
+    this.basePath = language === 'fr' ? '/aide' : language === 'en' ? '/en/help' : '/help';
+    if (!this.auth.isAuthenticated()) {
+      const lang: 'fr' | 'en' = language === 'en' ? 'en' : language === 'fr' ? 'fr'
+        : (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
+      this.seo.apply({
+        title: `${this.translate.instant('help.title')} – Indezy`,
+        description: this.translate.instant('help.subtitle'),
+        canonicalPath: lang === 'en' ? '/en/help' : '/aide',
+        alternates: { fr: '/aide', en: '/en/help' },
+        language: lang
+      });
+    }
     this.query.valueChanges.pipe(debounceTime(200), map(typed => typed.trim()), distinctUntilChanged(),
       switchMap(typed => typed.length < 2 ? of(null) : this.searcher.search(typed)), takeUntilDestroyed(this.destroyRef))
       .subscribe(hits => {

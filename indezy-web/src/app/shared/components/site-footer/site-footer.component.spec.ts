@@ -30,7 +30,7 @@ describe('SiteFooterComponent', () => {
     expect(footer.classList.contains('contained')).toBeTrue();
     expect(footer.textContent).toContain(`© ${new Date().getFullYear()} Indezy`);
     expect(footer.textContent).toContain('The workspace of IT freelancers in France.');
-    expect(element.querySelector('[data-footer-link="help"]')?.getAttribute('href')).toBe('/help');
+    expect(element.querySelector('[data-footer-link="help"]')?.getAttribute('href')).toBe('/en/help');
     expect(element.querySelector('[data-footer-link="support"]')).toBeNull();
     expect(element.querySelector('[data-footer-link="notice"]')?.getAttribute('href')).toBe('/legal/notice');
     expect(element.querySelector('[data-footer-link="terms"]')?.getAttribute('href')).toBe('/legal/terms');

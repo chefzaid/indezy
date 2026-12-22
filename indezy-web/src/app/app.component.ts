@@ -4,7 +4,7 @@ import { EMPTY, Observable, catchError, filter, map, merge, switchMap, tap } fro
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 
-import { NavigationEnd, Router, RouterOutlet, RouterModule } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router, RouterOutlet, RouterModule } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -26,6 +26,7 @@ import { CapabilitiesService } from './services/admin/capabilities.service';
 import { MessageDraftsService } from './services/network/message-drafts.service';
 import { PostImpressionsService } from './services/network/post-impressions.service';
 import { BackNavigationService } from './shared/services/back-navigation.service';
+import { PublicSeoService } from './shared/services/public-seo.service';
 import { SharedReads } from './services/shared-reads/shared-reads.service';
 import { FeatureFlag } from './models';
 import { HelpPanelService } from './components/help/help-panel.service';
@@ -97,6 +98,7 @@ export class AppComponent implements OnInit {
   private readonly messageDrafts = inject(MessageDraftsService);
   private readonly postImpressions = inject(PostImpressionsService);
   private readonly backNavigation = inject(BackNavigationService);
+  private readonly publicSeo = inject(PublicSeoService);
   private readonly sharedReads = inject(SharedReads);
   readonly themeService = inject(ThemeService);
   @ViewChild('sidenav') sidenav?: MatSidenav;
@@ -168,6 +170,12 @@ export class AppComponent implements OnInit {
    */
   private focusEachNewPage(): void {
     let shown: string | undefined;
+    this.router.events.pipe(filter(event => event instanceof NavigationStart), takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const nextPath = (event as NavigationStart).url.split(/[?#]/)[0];
+      if (shown !== undefined && nextPath !== shown) {
+        this.publicSeo.clear();
+      }
+    });
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       const path = (event as NavigationEnd).urlAfterRedirects.split(/[?#]/)[0];
       const moved = shown !== undefined && path !== shown;

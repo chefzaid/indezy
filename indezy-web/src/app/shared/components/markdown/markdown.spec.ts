@@ -20,7 +20,17 @@ describe('renderMarkdown', () => {
   it('reads an article as plain text for the search, and names headings without accents', () => {
     expect(plainText('## Titre\n\n![image](/a.jpg) Voir [la facture](/help/x), **gras**')).toBe('Titre Voir la facture, gras');
     expect(headingId('Écrire à l’ESN !')).toBe('ecrire-a-l-esn');
+    expect(headingId('Mise en œuvre')).toBe('mise-en-oeuvre');
     expect(renderMarkdown("## La page d'une opportunité").headings).toEqual([{ id: 'la-page-d-une-opportunite', text: "La page d'une opportunité" }]);
+  });
+
+  it('deduplicates heading ids, blocks unsafe links/HTML, adds external link attrs, and swaps dark screenshots', () => {
+    const rendered = renderMarkdown('## Tips\n\n## Tips\n\n[Bad](javascript:alert(1))\n\n[Ext](https://example.org)\n\n<script>x</script>\n\n![Shot](/assets/screens/offers-en-light.jpg)', { dark: true });
+    expect(rendered.headings.map(h => h.id)).toEqual(['tips', 'tips-2']);
+    expect(rendered.html).not.toContain('javascript:');
+    expect(rendered.html).not.toContain('<script>');
+    expect(rendered.html).toContain('target="_blank" rel="noopener noreferrer"');
+    expect(rendered.html).toContain('/assets/screens/offers-en-dark.jpg');
   });
 });
 

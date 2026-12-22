@@ -6,7 +6,7 @@
       <span>{{ 'home.footer' | translate }}</span>
     </div>
     <nav class="footer-links" [attr.aria-label]="'legal.title' | translate">
-      <a routerLink="/help" data-home-help data-footer-link="help">{{ 'nav.help' | translate }}</a>
+      <a [routerLink]="helpRoute" data-home-help data-footer-link="help">{{ 'nav.help' | translate }}</a>
       @if (auth.isAuthenticated()) {
         <a routerLink="/support" data-footer-link="support">{{ 'support.title' | translate }}</a>
       }

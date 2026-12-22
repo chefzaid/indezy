@@ -28,7 +28,7 @@
         <p class="empty" data-help-none>{{ 'help.noResult' | translate }}</p>
       }
       @for (hit of hits; track hit.article.slug) {
-        <a class="result card" [routerLink]="['/help', hit.article.slug]" [attr.data-help-hit]="hit.article.slug">
+        <a class="result card" [routerLink]="[basePath, hit.article.slug]" [attr.data-help-hit]="hit.article.slug">
           <mat-icon aria-hidden="true">{{ hit.article.icon }}</mat-icon>
           <span class="text">
             <strong>{{ 'help.articles.' + hit.article.slug + '.title' | translate }}</strong>
@@ -44,7 +44,7 @@
         <ul class="cards">
           @for (article of articles(section); track article.slug) {
             <li>
-              <a class="card article" [routerLink]="['/help', article.slug]" [attr.data-help-article]="article.slug">
+              <a class="card article" [routerLink]="[basePath, article.slug]" [attr.data-help-article]="article.slug">
                 <mat-icon aria-hidden="true">{{ article.icon }}</mat-icon>
                 <strong>{{ 'help.articles.' + article.slug + '.title' | translate }}</strong>
                 <span>{{ 'help.articles.' + article.slug + '.summary' | translate }}</span>

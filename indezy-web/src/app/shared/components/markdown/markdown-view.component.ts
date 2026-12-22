@@ -1,11 +1,16 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ViewEncapsulation, DestroyRef, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnInit,
   Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject, catchError, of, switchMap } from 'rxjs';
 
+import { SILENT_HTTP_ERRORS } from '../../../interceptors/error.interceptor';
+import { ThemeService } from '../../theme/theme.service';
+import { LoadFailedComponent } from '../load-failed/load-failed.component';
 import { MarkdownHeading, renderMarkdown } from './markdown';
 
 /** Which language an article is read in: the interface's, French by default. */
@@ -19,10 +24,16 @@ export function articleLanguage(translate: TranslateService): 'fr' | 'en' {
  */
 @Component({
   selector: 'app-markdown-view',
-  imports: [TranslateModule],
+  imports: [MatProgressSpinnerModule, TranslateModule, LoadFailedComponent],
   template: `
-    @if (failed) {
-      <p class="missing" role="alert" data-markdown-missing>{{ 'help.loadError' | translate }}</p>
+    @if (loading) {
+      <div class="markdown-loading" role="status">
+        <mat-spinner [attr.aria-label]="'common.loading' | translate" diameter="32"></mat-spinner>
+      </div>
+    } @else if (failed) {
+      <div class="missing" data-markdown-missing>
+        <app-load-failed messageKey="help.loadError" (retry)="retry()"></app-load-failed>
+      </div>
     } @else {
       <div class="markdown" [innerHTML]="html" data-markdown></div>
     }
@@ -40,39 +51,85 @@ export class MarkdownViewComponent implements OnInit, OnChanges {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly theme = inject(ThemeService, { optional: true });
 
   /** The folder under assets: `help` or `legal`. */
   @Input({ required: true }) folder!: string;
   @Input({ required: true }) name!: string;
+  /** Rewrites internal `/help` links to the active localized prefix (`/aide` or `/en/help`) when set. */
+  @Input() helpBasePath = '/help';
+  /** Optional interceptor for internal link clicks (used by the Help Panel to navigate in-place). */
+  @Input() linkHandler?: (href: string, event: MouseEvent) => boolean;
   @Output() readonly headings = new EventEmitter<MarkdownHeading[]>();
   html: SafeHtml = '';
+  loading = false;
   failed = false;
 
+  private readonly load$ = new Subject<void>();
+  private sourceText: string | null = null;
+  private isDark = false;
+  private initialized = false;
+
   ngOnInit(): void {
-    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+    this.initialized = true;
+    this.load$.pipe(
+      switchMap(() => {
+        const path = `assets/${this.folder}/${articleLanguage(this.translate)}/${this.name}.md`;
+        this.loading = true;
+        this.failed = false;
+        this.changes.markForCheck();
+        return this.http.get(path, {
+          responseType: 'text',
+          context: new HttpContext().set(SILENT_HTTP_ERRORS, true)
+        }).pipe(catchError(() => of(null)));
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(source => {
+      this.loading = false;
+      if (source === null) {
+        this.sourceText = null;
+        this.failed = true;
+        this.headings.emit([]);
+      } else {
+        this.sourceText = source;
+        this.failed = false;
+        this.renderCurrent();
+      }
+      this.changes.markForCheck();
+    });
+
+    this.theme?.isDark$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(dark => {
+      if (this.isDark !== dark) {
+        this.isDark = dark;
+        if (this.sourceText !== null) {
+          this.renderCurrent();
+          this.changes.markForCheck();
+        }
+      }
+    });
+
+    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load$.next());
+    this.load$.next();
   }
 
   ngOnChanges(): void {
-    this.load();
+    if (this.initialized) {
+      this.load$.next();
+    }
   }
 
-  private load(): void {
-    const path = `assets/${this.folder}/${articleLanguage(this.translate)}/${this.name}.md`;
-    this.http.get(path, { responseType: 'text' }).subscribe({
-      next: source => {
-        const rendered = renderMarkdown(source);
-        // The articles are the app's own files (assets/), never a member's text: their headings keep their ids.
-        this.html = this.sanitizer.bypassSecurityTrustHtml(rendered.html);
-        this.failed = false;
-        this.headings.emit(rendered.headings);
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.failed = true;
-        this.headings.emit([]);
-        this.changes.markForCheck();
-      }
-    });
+  retry(): void {
+    this.load$.next();
+  }
+
+  private renderCurrent(): void {
+    if (this.sourceText === null) {
+      return;
+    }
+    const rendered = renderMarkdown(this.sourceText, { dark: this.isDark });
+    // The articles are the app's own files (assets/), never a member's text: their headings keep their ids.
+    this.html = this.sanitizer.bypassSecurityTrustHtml(rendered.html);
+    this.headings.emit(rendered.headings);
   }
 
   /** A link to a page of the app opens it in place; one to another site opens in a new tab. */
@@ -85,10 +142,26 @@ export class MarkdownViewComponent implements OnInit, OnChanges {
     const href = link.getAttribute('href') ?? '';
     if (href.startsWith('/')) {
       event.preventDefault();
-      void this.router.navigateByUrl(href);
+      if (this.linkHandler?.(href, event)) {
+        return;
+      }
+      void this.router.navigateByUrl(this.rewriteHelpHref(href));
     } else if (/^https?:/.test(href)) {
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
     }
+  }
+
+  private rewriteHelpHref(href: string): string {
+    if (this.helpBasePath === '/help') {
+      return href;
+    }
+    if (href === '/help') {
+      return this.helpBasePath;
+    }
+    if (href.startsWith('/help/')) {
+      return `${this.helpBasePath}${href.slice('/help'.length)}`;
+    }
+    return href;
   }
 }

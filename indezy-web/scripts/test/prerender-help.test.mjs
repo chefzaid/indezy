@@ -16,11 +16,11 @@ test('writes an article as plain HTML, its links kept in its language and its im
   const html = markdown('Intro **bold** and `code`.\n\n## Steps\n\n1. Open [Offers](/help/offers)\n2. Then <b>x</b>\n\n' +
     '![A screen](/assets/help/screens/x.jpg)\n\n- one\n- two\n\n| Key | What |\n| --- | --- |\n| `J` | Next |\n\n> **Tip:** see [Help](/help)', 'fr');
   assert.match(html, /<p>Intro <strong>bold<\/strong> and <code>code<\/code>.<\/p>/);
-  assert.match(html, /<h2>Steps<\/h2>/);
+  assert.match(html, /<h2 id="steps">Steps<\/h2>/);
   assert.match(html, /<ol><li>Open <a href="\/aide\/offers">Offers<\/a><\/li><li>Then &lt;b&gt;x&lt;\/b&gt;<\/li><\/ol>/);
   assert.doesNotMatch(html, /img|screens/);
   assert.match(html, /<ul><li>one<\/li><li>two<\/li><\/ul>/);
-  assert.match(html, /<table><tr><td>Key<\/td><td>What<\/td><\/tr><tr><td><code>J<\/code><\/td><td>Next<\/td><\/tr><\/table>/);
+  assert.match(html, /<table><thead><tr><th>Key<\/th><th>What<\/th><\/tr><\/thead><tbody><tr><td><code>J<\/code><\/td><td>Next<\/td><\/tr><\/tbody><\/table>/);
   assert.match(html, /<blockquote><p><strong>Tip:<\/strong> see <a href="\/aide">Help<\/a><\/p><\/blockquote>/);
   assert.match(markdown('[Offers](/help/offers)', 'en'), /href="\/en\/help\/offers"/);
 });
