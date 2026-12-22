@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, Input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { NetworkFile, NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { PostCardComponent } from '../post-card/post-card.component';
 import { NetworkFilesComponent } from '../files/network-files.component';
@@ -15,7 +17,7 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
 /** The reader's saved posts (`/network/saved`), only theirs, filtered by tag, or the documents they carry. */
 @Component({
   selector: 'app-saved-posts',
-  imports: [NetworkNavComponent, PageHeaderComponent, MatButtonModule, MatChipsModule, MatProgressSpinnerModule, TranslateModule, PostCardComponent, NetworkFilesComponent],
+  imports: [NetworkNavComponent, LoadFailedComponent, PageHeaderComponent, MatButtonModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PostCardComponent, NetworkFilesComponent],
   templateUrl: './saved-posts.component.html',
   styleUrls: ['./saved-posts.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -34,6 +36,7 @@ export class SavedPostsComponent implements OnInit {
   page = 0;
   more = false;
   loaded = false;
+  loadFailed = false;
   /** The documents of the saved posts shown, rather than the posts. */
   documentsOnly = false;
 
@@ -52,11 +55,15 @@ export class SavedPostsComponent implements OnInit {
   }
 
   filter(tag: string | null): void {
+    this.documentsOnly = false;
     this.tag = tag;
     this.load(0);
   }
 
   load(page: number): void {
+    if (page === 0) {
+      this.loadFailed = false;
+    }
     this.network.saved(this.tag, page).subscribe({
       next: saved => {
         this.posts = page === 0 ? saved.page.posts : [...this.posts, ...saved.page.posts];
@@ -64,9 +71,16 @@ export class SavedPostsComponent implements OnInit {
         this.page = saved.page.page;
         this.more = saved.page.more;
         this.loaded = true;
+        this.loadFailed = false;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.savedPosts.loadError')
+      error: () => {
+        if (page === 0) {
+          this.loadFailed = true;
+        }
+        this.notifications.error('network.savedPosts.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

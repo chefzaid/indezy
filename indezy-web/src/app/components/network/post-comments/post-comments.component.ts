@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -45,6 +45,7 @@ export class PostCommentsComponent implements OnInit {
   @Input({ required: true }) post!: NetworkPost;
   /** How many comments the reader sees once one changed here, for the post's count. */
   @Output() readonly counted = new EventEmitter<number>();
+  @ViewChild('commentInput') commentInput?: ElementRef<HTMLTextAreaElement>;
 
   readonly max = COMMENT_MAX;
   readonly draft = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(COMMENT_MAX)] });
@@ -109,6 +110,11 @@ export class PostCommentsComponent implements OnInit {
         this.notifications.error(error.status === 429 ? 'network.post.tooManyComments' : 'network.post.commentError');
       }
     });
+  }
+
+  startReply(comment: NetworkComment): void {
+    this.replyTo = comment;
+    queueMicrotask(() => this.commentInput?.nativeElement.focus());
   }
 
   /** Likes the comment, or no longer, keeping its place in the thread. */

@@ -77,6 +77,9 @@ h2 {
   // Under the network's sections, which stay at the top as the page scrolls.
   position: sticky;
   top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -163,5 +166,7 @@ h2 {
 
   .side {
     position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 }

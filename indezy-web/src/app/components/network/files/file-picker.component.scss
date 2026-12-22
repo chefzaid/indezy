@@ -30,6 +30,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 6px 4px 6px 8px;
   border: 1px solid var(--app-border);
   border-radius: 12px;
@@ -47,12 +49,13 @@
   }
 
   .remove {
+    --mat-icon-button-state-layer-size: 36px;
     position: absolute;
     top: 4px;
     right: 4px;
-    width: 32px;
-    height: 32px;
-    padding: 4px;
+    width: 36px;
+    height: 36px;
+    padding: 6px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--app-surface) 88%, transparent);
     color: var(--app-text);
@@ -117,6 +120,7 @@
 
 .doc {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
   max-width: 260px;

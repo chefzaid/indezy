@@ -5,7 +5,9 @@
   </aside>
 
   <div class="main">
-    @if (missing) {
+    @if (loadFailed) {
+      <app-load-failed messageKey="network.events.loadError" (retry)="reload()"></app-load-failed>
+    } @else if (missing) {
       <section class="card empty" data-event-missing>
         <mat-icon aria-hidden="true">event_busy</mat-icon>
         <p>{{ 'network.events.notFound' | translate }}</p>
@@ -74,7 +76,7 @@
         </section>
       }
     } @else {
-      <p class="status" role="status">{{ 'common.loading' | translate }}</p>
+      <div class="loading-container" role="status"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     }
   </div>
 

@@ -32,7 +32,7 @@
 
 @media (max-width: 1439.98px) {
   .network-layout {
-    grid-template-columns: minmax(0, 720px) minmax(300px, 400px);
+    grid-template-columns: minmax(0, 720px) minmax(280px, 380px);
     grid-template-areas:
       'nav nav'
       'head extra'
@@ -74,6 +74,9 @@
   // Under the network's sections, which stay at the top as the page scrolls.
   position: sticky;
   top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -376,6 +379,8 @@
 
   .side-extra {
     position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 
   .about {
@@ -391,6 +396,10 @@
 }
 
 @media (max-width: 599.98px) {
+  .new-posts {
+    top: 120px;
+  }
+
   .composer {
     padding: 12px;
 
@@ -444,7 +453,7 @@
   .composer.full {
     position: fixed;
     inset: 56px 0 0;
-    z-index: 1000;
+    z-index: 920;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -666,11 +675,11 @@
   }
 }
 
-.mission-match { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; font-size: .85rem; color: var(--mat-sys-on-surface-variant); }
+.mission-match { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; font-size: .85rem; color: var(--app-text-muted); }
 .mission-match mat-icon { font-size: 18px; width: 18px; height: 18px; }
 .mission-match.good { color: var(--app-positive); }
 .mission-match.fair { color: var(--app-warning, #8a5a00); }
-.mission-match .skills { color: var(--mat-sys-on-surface-variant); }
+.mission-match .skills { color: var(--app-text-muted); }
 
 // The composer's dialog wrapper takes no box of its own: the form keeps its layout.
 .composer-dialog {

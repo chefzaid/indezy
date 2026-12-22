@@ -12,7 +12,7 @@
       <h3 class="name">
         {{ card.firstName }} {{ card.lastName }}
         @if (card.verified) {
-          <mat-icon class="verified" data-card-verified [attr.aria-label]="'network.card.verified' | translate"
+          <mat-icon class="verified" role="img" aria-hidden="false" data-card-verified [attr.aria-label]="'network.card.verified' | translate"
             [title]="'network.card.verified' | translate">verified</mat-icon>
         }
       </h3>

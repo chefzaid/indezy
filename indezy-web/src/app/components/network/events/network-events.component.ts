@@ -7,12 +7,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { NetworkMeetup, NewMeetup } from '../../../models';
 import { MeetupScope, NetworkMeetupsService } from '../../../services/network/network-meetups.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { NetworkMeCardComponent } from '../me-card/network-me-card.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
@@ -26,8 +28,8 @@ import { EventFormComponent } from './event-form.component';
  */
 @Component({
   selector: 'app-network-events',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule,
-    PageHeaderComponent, NetworkMeCardComponent, NetworkNavComponent, NetworkSideComponent, EventCardComponent, EventFormComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, TranslateModule,
+    LoadFailedComponent, PageHeaderComponent, NetworkMeCardComponent, NetworkNavComponent, NetworkSideComponent, EventCardComponent, EventFormComponent],
   templateUrl: './network-events.component.html',
   styleUrls: ['./network-events.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -45,6 +47,7 @@ export class NetworkEventsComponent implements OnInit {
   scope: MeetupScope = 'UPCOMING';
   tag: string | null = null;
   list: NetworkMeetup[] | null = null;
+  loadFailed = false;
   page = 0;
   more = false;
   loadingMore = false;
@@ -67,14 +70,20 @@ export class NetworkEventsComponent implements OnInit {
     this.loading?.unsubscribe();
     this.loadingNext?.unsubscribe();
     this.loadingMore = false;
+    this.loadFailed = false;
     this.loading = this.meetups.list(this.scope, this.tag, this.filter.value.trim()).subscribe({
       next: found => {
         this.list = found.meetups;
+        this.loadFailed = false;
         this.page = 0;
         this.more = found.more;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.events.loadError')
+      error: () => {
+        this.loadFailed = true;
+        this.notifications.error('network.events.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

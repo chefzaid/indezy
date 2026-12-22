@@ -137,19 +137,18 @@
   list-style: none;
 }
 
-// A message: the bubble, its tools on hover or focus, its reactions under it; the reader's own on the right.
+// A message: the bubble, its tools floating on hover or focus, its reactions under it; the reader's own on the right.
 .message {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, auto) auto;
-  grid-template-areas: 'bubble tools' 'reactions reactions';
+  grid-template-columns: minmax(0, auto);
+  grid-template-areas: 'bubble' 'reactions';
   justify-content: start;
   align-items: center;
-  column-gap: 4px;
 
   &.mine {
-    grid-template-columns: auto minmax(0, auto);
-    grid-template-areas: 'tools bubble' 'reactions reactions';
+    grid-template-columns: minmax(0, auto);
+    grid-template-areas: 'bubble' 'reactions';
     justify-content: end;
 
     .bubble {
@@ -169,6 +168,11 @@
       }
     }
 
+    .tools {
+      left: 0;
+      right: auto;
+    }
+
     .reactions {
       justify-content: flex-end;
     }
@@ -177,6 +181,7 @@
   &:hover .tools,
   &:focus-within .tools {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
@@ -185,7 +190,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-width: min(560px, 78vw);
+  max-width: min(560px, 85%);
   padding: 8px 12px;
   border: 1px solid var(--app-border);
   border-radius: 18px;
@@ -235,9 +240,17 @@
 }
 
 .tools {
-  grid-area: tools;
+  position: absolute;
+  top: -18px;
+  right: 0;
+  z-index: 2;
   display: flex;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  box-shadow: var(--app-overlay-shadow);
   opacity: 0;
+  pointer-events: none;
   transition: opacity 120ms ease;
 
   .tool {
@@ -263,7 +276,7 @@
   margin-top: -2px;
 
   .reaction {
-    min-height: 32px;
+    min-height: 36px;
     padding: 2px 10px;
     border: 1px solid var(--app-border);
     border-radius: 999px;
@@ -424,10 +437,28 @@
   }
 }
 
-// Touch screens have no hover: the tools stay shown, quieter.
+// Touch screens have no hover: the tools sit cleanly under the bubble so they never cover text or crush the bubble.
 @media (hover: none) {
+  .message {
+    grid-template-areas: 'bubble' 'tools' 'reactions';
+  }
+
+  .message.mine {
+    grid-template-areas: 'bubble' 'tools' 'reactions';
+
+    .tools {
+      justify-self: end;
+    }
+  }
+
   .tools {
-    opacity: 0.7;
+    grid-area: tools;
+    position: static;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    opacity: 0.75;
+    pointer-events: auto;
   }
 }
 

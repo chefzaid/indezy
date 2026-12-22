@@ -35,6 +35,7 @@ h3 {
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
   background: var(--app-surface);
+  box-shadow: var(--app-card-shadow);
 }
 
 .visit-head {
@@ -48,7 +49,13 @@ h3 {
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    border-radius: 4px;
     font-weight: 500;
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
 
     mat-icon {
       width: 16px;

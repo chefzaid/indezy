@@ -126,7 +126,7 @@
   }
 
   .like.liked mat-icon {
-    color: var(--mat-sys-error);
+    color: var(--app-danger);
   }
 }
 
@@ -153,5 +153,5 @@
 }
 
 .mark.answer {
-  color: var(--mat-sys-tertiary);
+  color: var(--app-positive);
 }

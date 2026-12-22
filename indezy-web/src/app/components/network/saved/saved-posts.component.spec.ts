@@ -75,7 +75,7 @@ describe('SavedPostsComponent', () => {
     expect(component.documents.map(file => file.id)).toEqual([9]);
     expect(element.querySelector('[data-saved-document-list]')?.textContent).toContain('mission.pdf');
     expect(element.querySelector('app-post-card')).toBeNull();
-    (element.querySelector('[data-saved-documents]') as HTMLElement).click();
+    (element.querySelector('[data-saved-documents] button') as HTMLElement).click();
     fixture.detectChanges();
     expect(element.querySelector('app-post-card')).not.toBeNull();
   });

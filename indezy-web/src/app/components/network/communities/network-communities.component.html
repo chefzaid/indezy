@@ -14,7 +14,7 @@
         <mat-label>{{ 'network.communities.filter' | translate }}</mat-label>
         <input matInput [formControl]="filter" maxlength="60" data-communities-filter>
       </mat-form-field>
-      <button mat-flat-button type="button" (click)="creating = !creating" [attr.aria-expanded]="creating" data-community-new>
+      <button mat-flat-button color="primary" type="button" (click)="creating = !creating" [attr.aria-expanded]="creating" data-community-new>
         <mat-icon>add</mat-icon>{{ 'network.communities.create' | translate }}
       </button>
     </div>
@@ -33,13 +33,15 @@
         <p class="hint">{{ (privateCommunity.value ? 'network.communities.privateHint' : 'network.communities.createHint') | translate }}</p>
         <div class="actions">
           <button mat-button type="button" (click)="creating = false">{{ 'common.cancel' | translate }}</button>
-          <button mat-flat-button type="submit" [disabled]="name.invalid || saving" data-community-create>{{ 'network.communities.createSubmit' | translate }}</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="name.invalid || saving" data-community-create>{{ 'network.communities.createSubmit' | translate }}</button>
         </div>
       </form>
     }
 
-    @if (list === null) {
-      <p class="status" role="status">{{ 'common.loading' | translate }}</p>
+    @if (loadFailed) {
+      <app-load-failed messageKey="network.communities.loadError" (retry)="reload()"></app-load-failed>
+    } @else if (list === null) {
+      <div class="loading-container" role="status"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     } @else if (list.length === 0) {
       <section class="card empty" data-communities-none>
         <mat-icon aria-hidden="true">diversity_3</mat-icon>

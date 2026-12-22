@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY, catchError, map, switchMap } from 'rxjs';
@@ -15,6 +16,7 @@ import { EMPTY, catchError, map, switchMap } from 'rxjs';
 import { CommunityMember, CommunityPage, MemberCard, NetworkPost } from '../../../models';
 import { NetworkCommunitiesService } from '../../../services/network/network-communities.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { NetworkMeCardComponent } from '../me-card/network-me-card.component';
@@ -30,8 +32,8 @@ import { TranslatedTitleStrategy } from '../../../shared/services/translated-tit
  */
 @Component({
   selector: 'app-network-community',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatSlideToggleModule,
-    TranslateModule, MemberAvatarComponent, NetworkMeCardComponent, NetworkNavComponent, PostCardComponent, NetworkSideComponent],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatProgressSpinnerModule, MatSlideToggleModule,
+    TranslateModule, LoadFailedComponent, MemberAvatarComponent, NetworkMeCardComponent, NetworkNavComponent, PostCardComponent, NetworkSideComponent],
   templateUrl: './network-community.component.html',
   styleUrls: ['./network-community.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -50,6 +52,9 @@ export class NetworkCommunityComponent implements OnInit {
   slug = '';
   page: CommunityPage | null = null;
   missing = false;
+  loadFailed = false;
+  membersFailed = false;
+  requestsFailed = false;
   tab: 'posts' | 'members' | 'requests' = 'posts';
   /** The members asking to join a private community, for its moderators. */
   requests: MemberCard[] | null = null;
@@ -69,20 +74,57 @@ export class NetworkCommunityComponent implements OnInit {
       this.slug = slug;
       this.page = null;
       this.missing = false;
+      this.loadFailed = false;
       this.tab = 'posts';
       this.members = null;
+      this.membersFailed = false;
+      this.requests = null;
+      this.requestsFailed = false;
       return this.communities.page(slug).pipe(
-        catchError(() => {
-          this.missing = true;
+        catchError((error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status !== 404) {
+            this.loadFailed = true;
+            this.notifications.error('network.communities.loadError');
+          } else {
+            this.missing = true;
+          }
           this.changes.markForCheck();
           return EMPTY;
         })
       );
     }), takeUntilDestroyed(this.destroyRef)).subscribe(page => {
       this.page = page;
+      this.loadFailed = false;
       this.pageTitle.nameCurrentPage(page.community.name);
       this.loadPosts(0);
       this.changes.markForCheck();
+    });
+  }
+
+  reload(): void {
+    if (!this.slug) {
+      return;
+    }
+    this.page = null;
+    this.missing = false;
+    this.loadFailed = false;
+    this.changes.markForCheck();
+    this.communities.page(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: page => {
+        this.page = page;
+        this.pageTitle.nameCurrentPage(page.community.name);
+        this.loadPosts(0);
+        this.changes.markForCheck();
+      },
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status !== 404) {
+          this.loadFailed = true;
+          this.notifications.error('network.communities.loadError');
+        } else {
+          this.missing = true;
+        }
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -100,12 +142,18 @@ export class NetworkCommunityComponent implements OnInit {
 
   showMembers(): void {
     this.tab = 'members';
+    this.membersFailed = false;
     this.communities.members(this.slug).subscribe({
       next: members => {
         this.members = members;
+        this.membersFailed = false;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.loadError')
+      error: () => {
+        this.membersFailed = true;
+        this.notifications.error('network.communities.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -125,12 +173,18 @@ export class NetworkCommunityComponent implements OnInit {
   /** The requests to join, for its moderators. */
   showRequests(): void {
     this.tab = 'requests';
+    this.requestsFailed = false;
     this.communities.requests(this.slug).subscribe({
       next: requests => {
         this.requests = requests;
+        this.requestsFailed = false;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.loadError')
+      error: () => {
+        this.requestsFailed = true;
+        this.notifications.error('network.communities.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

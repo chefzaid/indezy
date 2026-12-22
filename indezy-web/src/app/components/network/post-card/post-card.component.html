@@ -7,7 +7,7 @@
       <div class="names">
         <a [routerLink]="['/m', post.author.handle]" class="author">{{ post.author.firstName }} {{ post.author.lastName }}</a>
         @if (post.author.verified) {
-          <mat-icon class="verified" [attr.aria-label]="'network.card.verified' | translate" data-post-verified>verified</mat-icon>
+          <mat-icon class="verified" role="img" aria-hidden="false" [attr.aria-label]="'network.card.verified' | translate" data-post-verified>verified</mat-icon>
         }
       </div>
       <div class="meta">
@@ -255,22 +255,24 @@
 
   <footer class="action-bar">
     <app-reaction-button [post]="post" (changed)="reacted($event)"></app-reaction-button>
-    <button type="button" class="action" (click)="showComments = !showComments" [attr.aria-expanded]="showComments" data-show-comments>
+    <button type="button" class="action" (click)="showComments = !showComments" [attr.aria-expanded]="showComments"
+      [matTooltip]="'network.post.comment' | translate" data-show-comments>
       <mat-icon>chat_bubble_outline</mat-icon>
       <span class="label">{{ 'network.post.comment' | translate }}</span>
     </button>
     @if (!post.repostsOff) {
       <button type="button" class="action" (click)="reposting ? reposting = null : startReposting()" [attr.aria-expanded]="reposting !== null"
-        data-repost>
+        [matTooltip]="'network.post.repost' | translate" data-repost>
         <mat-icon>repeat</mat-icon>
         <span class="label">{{ 'network.post.repost' | translate }}</span>
       </button>
     }
-    <button type="button" class="action" (click)="send()" data-post-send>
+    <button type="button" class="action" (click)="send()" [matTooltip]="'network.send.action' | translate" data-post-send>
       <mat-icon>send</mat-icon>
       <span class="label">{{ 'network.send.action' | translate }}</span>
     </button>
-    <button type="button" class="action save" (click)="toggleBookmark()" [attr.aria-pressed]="post.bookmarked" data-bookmark [class.on]="post.bookmarked">
+    <button type="button" class="action save" (click)="toggleBookmark()" [attr.aria-pressed]="post.bookmarked"
+      [matTooltip]="(post.bookmarked ? 'network.post.saved' : 'network.post.save') | translate" data-bookmark [class.on]="post.bookmarked">
       <mat-icon>{{ post.bookmarked ? 'bookmark' : 'bookmark_border' }}</mat-icon>
       <span class="label">{{ (post.bookmarked ? 'network.post.saved' : 'network.post.save') | translate }}</span>
     </button>

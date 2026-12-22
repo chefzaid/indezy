@@ -1,6 +1,6 @@
-<div class="kinds" role="radiogroup" [attr.aria-label]="'network.kinds.label' | translate" data-post-kind>
+<div class="kinds" role="group" [attr.aria-label]="'network.kinds.label' | translate" data-post-kind>
   @for (option of kinds; track option) {
-    <button type="button" role="radio" class="kind-chip" [class.selected]="kind.value === option" [attr.aria-checked]="kind.value === option"
+    <button type="button" class="kind-chip" [class.selected]="kind.value === option" [attr.aria-pressed]="kind.value === option"
       (click)="kind.setValue(option)" [attr.data-post-kind-option]="option">
       <mat-icon aria-hidden="true">{{ icons[option] }}</mat-icon>{{ 'network.kinds.' + option | translate }}
     </button>

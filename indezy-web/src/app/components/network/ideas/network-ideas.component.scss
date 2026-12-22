@@ -343,8 +343,8 @@
 
   &[data-status='DECLINED'],
   &[data-status='MERGED'] {
-    background: var(--app-border);
-    color: var(--app-text-muted);
+    background: var(--app-chip-neutral-bg);
+    color: var(--app-chip-neutral-text);
   }
 }
 

@@ -126,7 +126,7 @@
       {{ member.firstName }} {{ member.lastName }}
     </a>
     @if (member.verified) {
-      <mat-icon class="verified" [attr.aria-label]="'network.card.verified' | translate">verified</mat-icon>
+      <mat-icon class="verified" role="img" aria-hidden="false" [attr.aria-label]="'network.card.verified' | translate">verified</mat-icon>
     }
     <span class="handle">&#64;{{ member.handle }}</span>
     @if (member.headline) {

@@ -27,7 +27,7 @@
   display: grid;
   grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
   box-sizing: border-box;
-  height: calc(100vh - 180px);
+  height: calc(100dvh - 180px);
   min-height: 420px;
   width: 100%;
   overflow: hidden;
@@ -139,6 +139,11 @@
     border-bottom-color: var(--app-link);
     color: var(--app-link);
   }
+
+  .count {
+    display: inline-block;
+    margin-left: 4px;
+  }
 }
 
 .search {
@@ -155,6 +160,7 @@
   &:focus-within {
     border-color: var(--app-link);
     background: var(--app-surface);
+    box-shadow: 0 0 0 3px var(--app-selected-bg);
   }
 
   input {
@@ -315,7 +321,7 @@
 @media (max-width: 899.98px) {
   .messages-page {
     grid-template-columns: minmax(0, 1fr);
-    height: calc(100vh - 104px);
+    height: calc(100dvh - 168px);
 
     .thread-pane {
       display: none;

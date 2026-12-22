@@ -3,8 +3,8 @@
 // go further on the right, wider, the room left going between them. Two columns on a laptop, one below 1,100 pixels.
 @mixin grid {
   display: grid;
-  // The middle column keeps a reading width when the room runs short, whatever its content (a conversation, tiles).
-  grid-template-columns: minmax(240px, 320px) minmax(560px, 720px) minmax(300px, 420px);
+  // The middle column keeps a reading width when the room runs short, without overflowing at 1440px.
+  grid-template-columns: minmax(240px, 320px) minmax(480px, 720px) minmax(300px, 420px);
   grid-template-areas:
     'nav nav nav'
     'left main right';
@@ -20,7 +20,7 @@
   }
 
   @media (max-width: 1439.98px) {
-    grid-template-columns: minmax(0, 720px) minmax(260px, 380px);
+    grid-template-columns: minmax(0, 720px) minmax(280px, 380px);
     grid-template-areas:
       'nav nav'
       'main right';
@@ -41,6 +41,9 @@
   grid-area: left;
   position: sticky;
   top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -63,6 +66,9 @@
   grid-area: right;
   position: sticky;
   top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -70,5 +76,7 @@
 
   @media (max-width: 1099.98px) {
     position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 }

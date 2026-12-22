@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, Input } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -15,7 +16,7 @@ import { finalize } from 'rxjs';
 /** The reader's drafts (`/network/drafts`): the scheduled ones first, each to publish now or delete. */
 @Component({
   selector: 'app-network-drafts',
-  imports: [NetworkNavComponent, DatePipe, MatButtonModule, MatProgressSpinnerModule, TranslateModule, PageHeaderComponent],
+  imports: [NetworkNavComponent, DatePipe, MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PageHeaderComponent],
   templateUrl: './network-drafts.component.html',
   styleUrls: ['./network-drafts.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

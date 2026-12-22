@@ -37,7 +37,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
     <section class="pack" data-offer-pack aria-labelledby="offer-pack-title">
       <h2 id="offer-pack-title">{{ 'ai.pack.title' | translate }}</h2>
       <div class="row">
-        <mat-button-toggle-group [formControl]="channel" [attr.aria-label]="'ai.pack.channel' | translate">
+        <mat-button-toggle-group class="channel-toggle" hideSingleSelectionIndicator [formControl]="channel" [attr.aria-label]="'ai.pack.channel' | translate">
           @for (option of channels; track option) {
             <mat-button-toggle [value]="option">{{ 'ai.pack.channels.' + option | translate }}</mat-button-toggle>
           }
@@ -100,17 +100,21 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
   `,
   styles: [`
     .pack { margin: 16px 0; padding: 16px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
-    mat-spinner { display: inline-block; margin-right: 8px; vertical-align: middle; }
-    h2 { margin: 0 0 12px; font-size: 1.1rem; }
-    h3 { margin: 16px 0 4px; font-size: 1rem; }
+    h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; }
+    h3 { margin: 16px 0 4px; font-size: 0.9375rem; font-weight: 600; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+    .channel-toggle { max-width: 100%; overflow-x: auto; }
     .full { width: 100%; }
     .subject { margin: 0 0 8px; overflow-wrap: anywhere; }
     .screening { margin: 0; display: grid; gap: 6px; }
     dt { font-weight: 500; }
-    dd { margin: 0; color: var(--mat-sys-on-surface-variant); }
+    dd { margin: 0; color: var(--app-text-muted); }
     ul { margin: 0; padding-left: 20px; }
-    .disclaimer { margin: 12px 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
+    .disclaimer { margin: 12px 0; color: var(--app-text-muted); font-size: .8125rem; }
+    @media (max-width: 599.98px) {
+      .channel-toggle { width: 100%; flex-wrap: wrap; }
+      .channel-toggle mat-button-toggle { flex: 1 1 auto; }
+    }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

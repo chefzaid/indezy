@@ -330,7 +330,8 @@ export class NetworkFeedComponent implements OnInit {
   showNewer(): void {
     this.newer = 0;
     this.load(0);
-    this.feedTop?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.feedTop?.nativeElement.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
   load(page: number): void {

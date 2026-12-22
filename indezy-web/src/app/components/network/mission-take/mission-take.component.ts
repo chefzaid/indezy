@@ -20,6 +20,8 @@ import { countKey } from '../../../shared/utils/count-key';
   imports: [RouterLink, MatButtonModule, MatIconModule, MatMenuModule, TranslateModule],
   templateUrl: './mission-take.component.html',
   styles: [`.take { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+    [data-mission-taken] { display: inline-flex; align-items: center; gap: 4px; color: var(--app-positive); font-size: 0.875rem; font-weight: 500; }
+    [data-mission-taken] mat-icon { width: 18px; height: 18px; font-size: 18px; }
     .takers { margin: 0; padding-left: 20px; font-size: 0.875rem; }`],
   changeDetection: ChangeDetectionStrategy.Eager
 })

@@ -29,6 +29,7 @@
 
   .title {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
 
@@ -37,10 +38,12 @@
     }
 
     h1 {
-      flex: 1;
+      flex: 1 1 200px;
+      min-width: 0;
       margin: 0;
       font-size: 1.375rem;
       font-weight: 700;
+      overflow-wrap: anywhere;
     }
   }
 
@@ -67,6 +70,10 @@
       gap: 4px;
     }
 
+    .mods {
+      flex-wrap: wrap;
+    }
+
     mat-icon {
       width: 18px;
       height: 18px;
@@ -83,8 +90,8 @@
     border-radius: 999px;
 
     &.joined {
-      background: var(--app-hover);
-      color: var(--app-text);
+      --mat-button-filled-container-color: var(--app-selected-bg);
+      --mat-button-filled-label-text-color: var(--app-link);
     }
   }
 
@@ -107,6 +114,7 @@
 
 .tab {
   flex: 1;
+  min-height: 44px;
   padding: 12px 8px;
   border: 0;
   border-bottom: 3px solid transparent;
@@ -115,6 +123,11 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+
+  &:hover {
+    background: var(--app-hover);
+    color: var(--app-text);
+  }
 
   &.active {
     border-bottom-color: var(--app-link);
@@ -159,12 +172,24 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    min-height: 36px;
+    padding: 4px 8px;
     border: 0;
+    border-radius: 8px;
     background: none;
-    color: var(--mat-sys-error);
+    color: var(--app-danger);
     font: inherit;
     font-size: 0.8125rem;
     cursor: pointer;
+
+    &:hover {
+      background: var(--app-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
 
     mat-icon {
       width: 18px;
@@ -202,13 +227,25 @@
 
   .who {
     flex: 1;
+    min-width: 0;
     color: var(--app-text);
     font-weight: 600;
     text-decoration: none;
+    overflow-wrap: anywhere;
+    border-radius: 4px;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
   }
 
   .remove {
-    color: var(--mat-sys-error);
+    --mat-button-text-label-text-color: var(--app-danger);
   }
 }
 

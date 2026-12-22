@@ -18,6 +18,7 @@
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .facts {
@@ -30,11 +31,17 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-width: 100%;
     padding: 4px 10px;
     border: 1px solid var(--app-border);
     border-radius: 999px;
     background: var(--app-surface);
     font-size: 0.8125rem;
+    box-sizing: border-box;
+
+    &.stack {
+      border-radius: 14px;
+    }
   }
 
   dt {
@@ -97,9 +104,9 @@
     align-items: center;
     gap: 8px;
     min-height: 40px;
-    padding: 0 14px;
+    padding: 8px 14px;
     border: 1px solid var(--app-border);
-    border-radius: 999px;
+    border-radius: 16px;
     background: transparent;
     color: inherit;
     font: inherit;

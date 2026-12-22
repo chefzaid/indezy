@@ -9,6 +9,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY, Observable, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
@@ -16,6 +17,7 @@ import { EMPTY, Observable, catchError, debounceTime, distinctUntilChanged, map,
 import { IDEA_STATUSES, IdeaStatus, NetworkIdea } from '../../../models';
 import { IdeaOrder, NetworkIdeasService } from '../../../services/network/network-ideas.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
@@ -37,7 +39,7 @@ export const IDEA_ICONS: Record<IdeaStatus, string> = {
 @Component({
   selector: 'app-network-ideas',
   imports: [DatePipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule,
-    MatSelectModule, TranslateModule, PageHeaderComponent, MemberAvatarComponent, NetworkMeCardComponent, NetworkNavComponent, NetworkSideComponent],
+    MatProgressSpinnerModule, MatSelectModule, TranslateModule, LoadFailedComponent, PageHeaderComponent, MemberAvatarComponent, NetworkMeCardComponent, NetworkNavComponent, NetworkSideComponent],
   templateUrl: './network-ideas.component.html',
   styleUrls: ['./network-ideas.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -63,6 +65,7 @@ export class NetworkIdeasComponent implements OnInit {
   sort: IdeaOrder = 'TOP';
   status: IdeaStatus | null = null;
   ideas: NetworkIdea[] | null = null;
+  loadFailed = false;
   /** The idea asked for by its address, shown above the board. */
   focused: NetworkIdea | null = null;
   page = 0;
@@ -114,15 +117,21 @@ export class NetworkIdeasComponent implements OnInit {
 
   /** The board from its first page, as ordered and narrowed. */
   load(): void {
+    this.loadFailed = false;
     this.ideasService.list(this.sort, this.status, this.filter.value.trim()).subscribe({
       next: found => {
         this.ideas = found.ideas;
+        this.loadFailed = false;
         this.page = 0;
         this.more = found.more;
         this.administrator = found.administrator;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.ideas.loadError')
+      error: () => {
+        this.loadFailed = true;
+        this.notifications.error('network.ideas.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

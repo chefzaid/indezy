@@ -58,7 +58,7 @@
           <span class="cdk-visually-hidden">{{ 'network.post.commentLikes' | translate }}</span>{{ comment.likes }}
         </button>
         @if (top && !post.commentsClosed) {
-          <button mat-button type="button" class="reply" (click)="replyTo = comment" data-comment-reply>{{ 'network.post.reply' | translate }}</button>
+          <button mat-button type="button" class="reply" (click)="startReply(comment)" data-comment-reply>{{ 'network.post.reply' | translate }}</button>
         }
       </div>
       </div>
@@ -86,7 +86,7 @@
     <form class="composer" (submit)="$event.preventDefault(); send()" data-comment-form>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ replyTo ? ('network.post.writeReply' | translate: { name: replyTo.author.firstName }) : ('network.post.writeComment' | translate) }}</mat-label>
-        <textarea matInput appMentions [formControl]="draft" rows="1" [maxlength]="max" data-comment-text></textarea>
+        <textarea #commentInput matInput appMentions [formControl]="draft" rows="1" [maxlength]="max" data-comment-text></textarea>
       </mat-form-field>
       <div class="actions">
         @if (replyTo) {

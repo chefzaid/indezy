@@ -35,7 +35,7 @@ app-network-search {
   gap: 8px;
   min-width: 0;
   overflow-x: auto;
-  padding: 2px 0 4px;
+  padding: 4px 2px;
   scrollbar-width: none;
 }
 
@@ -100,21 +100,26 @@ app-network-search {
 @media (max-width: 599.98px) {
   .network-nav {
     flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   app-network-search {
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .links {
     flex: 1 1 100%;
+    gap: 4px;
+    padding: 4px 2px;
   }
 
   .nav-link {
     flex: 1 1 auto;
     justify-content: center;
-    gap: 6px;
-    padding: 8px 10px;
+    gap: 4px;
+    padding: 6px 8px;
+    font-size: 0.8125rem;
 
     &:not(.active) .label {
       position: absolute;

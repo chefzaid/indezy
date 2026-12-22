@@ -44,7 +44,7 @@
       </span>
     }
     @if (current.muted) {
-      <mat-icon class="muted" [attr.aria-label]="'network.messages.muted' | translate" data-thread-muted>notifications_off</mat-icon>
+      <mat-icon class="muted" role="img" aria-hidden="false" [attr.aria-label]="'network.messages.muted' | translate" data-thread-muted>notifications_off</mat-icon>
     }
     <button mat-icon-button type="button" [matMenuTriggerFor]="options" [attr.aria-label]="'network.messages.options' | translate"
       data-thread-options>

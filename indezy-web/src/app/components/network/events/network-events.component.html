@@ -14,7 +14,7 @@
         <mat-label>{{ 'network.events.filter' | translate }}</mat-label>
         <input matInput [formControl]="filter" maxlength="80" data-events-filter>
       </mat-form-field>
-      <button mat-flat-button type="button" (click)="creating = !creating" [attr.aria-expanded]="creating" data-event-new>
+      <button mat-flat-button color="primary" type="button" (click)="creating = !creating" [attr.aria-expanded]="creating" data-event-new>
         <mat-icon>add</mat-icon>{{ 'network.events.organize' | translate }}
       </button>
     </div>
@@ -42,8 +42,10 @@
       }
     </div>
 
-    @if (list === null) {
-      <p class="status" role="status">{{ 'common.loading' | translate }}</p>
+    @if (loadFailed) {
+      <app-load-failed messageKey="network.events.loadError" (retry)="load()"></app-load-failed>
+    } @else if (list === null) {
+      <div class="loading-container" role="status"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     } @else if (list.length === 0) {
       <section class="card empty" data-events-none>
         <mat-icon aria-hidden="true">event</mat-icon>

@@ -28,9 +28,12 @@
   max-width: min(260px, 75vw);
 
   .search-name {
+    display: inline-block;
+    max-width: 180px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    vertical-align: bottom;
   }
 }
 

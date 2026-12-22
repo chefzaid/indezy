@@ -64,7 +64,7 @@
                 @if (system(group)) {
                   <span class="system"><mat-icon>{{ systemIcon(group) }}</mat-icon></span>
                 } @else {
-                  <app-member-avatar [subject]="group.actors[0]" [size]="44"></app-member-avatar>
+                  <app-member-avatar [subject]="group.actors[0]" [size]="44" [showOpenBadge]="false"></app-member-avatar>
                 }
               </span>
               <span class="body">
@@ -97,6 +97,15 @@
                 <span class="dot" aria-hidden="true"></span>
               }
             </ng-template>
+            @if (link(group); as target) {
+              <a class="row" [routerLink]="target" data-notice-link>
+                <ng-container *ngTemplateOutlet="row"></ng-container>
+              </a>
+            } @else {
+              <div class="row">
+                <ng-container *ngTemplateOutlet="row"></ng-container>
+              </div>
+            }
             <button mat-icon-button type="button" class="more" [matMenuTriggerFor]="noticeMenu"
               [attr.aria-label]="'network.notices.menu' | translate" data-notice-menu>
               <mat-icon>more_horiz</mat-icon>
@@ -111,15 +120,6 @@
                 </button>
               }
             </mat-menu>
-            @if (link(group); as target) {
-              <a class="row" [routerLink]="target" data-notice-link>
-                <ng-container *ngTemplateOutlet="row"></ng-container>
-              </a>
-            } @else {
-              <div class="row">
-                <ng-container *ngTemplateOutlet="row"></ng-container>
-              </div>
-            }
           </li>
         }
       </ul>

@@ -50,9 +50,9 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
   styles: [`.post-page { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: var(--app-network-width); margin: 0 auto; }
     /* The post and its comments in a readable column, its author beside it on a wide screen, under it on a narrow one. */
     .post-layout { display: grid; grid-template-columns: minmax(0, 880px) 320px; justify-content: start; align-items: start; gap: 24px; }
-    .author { position: sticky; top: 64px; display: flex; flex-direction: column; gap: 12px; }
+    .author { position: sticky; top: 64px; max-height: calc(100dvh - 80px); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 12px; }
     .author-page { border-radius: 999px; }
-    @media (max-width: 1199.98px) { .post-layout { grid-template-columns: minmax(0, 1fr); } .author { position: static; } }
+    @media (max-width: 1199.98px) { .post-layout { grid-template-columns: minmax(0, 1fr); } .author { position: static; max-height: none; overflow-y: visible; } }
     .missing { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; color: var(--app-text-muted);
       text-align: center; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
     .missing mat-icon { width: 40px; height: 40px; font-size: 40px; }`],

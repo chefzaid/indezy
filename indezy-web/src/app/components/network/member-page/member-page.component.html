@@ -68,11 +68,11 @@
         <h1>
           {{ page.card.firstName }} {{ page.card.lastName }}
           @if (page.card.verified) {
-            <mat-icon class="verified" data-card-verified [attr.aria-label]="'network.card.verified' | translate"
+            <mat-icon class="verified" role="img" aria-hidden="false" data-card-verified [attr.aria-label]="'network.card.verified' | translate"
               [title]="'network.card.verified' | translate">verified</mat-icon>
           }
           @if (page.privateCard) {
-            <mat-icon class="lock" [attr.aria-label]="'profile.network.privateTitle' | translate" [title]="'profile.network.privateTitle' | translate"
+            <mat-icon class="lock" role="img" aria-hidden="false" [attr.aria-label]="'profile.network.privateTitle' | translate" [title]="'profile.network.privateTitle' | translate"
               data-card-private>lock</mat-icon>
           }
         </h1>
