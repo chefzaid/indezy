@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { PublicPageHeaderComponent } from './public-page-header.component';
@@ -6,7 +7,10 @@ import { LANGUAGE_STORAGE_KEY } from '../../locale/app-locale';
 
 describe('PublicPageHeaderComponent', () => {
   it('switches the language with a reload that keeps the address', () => {
-    TestBed.configureTestingModule({ imports: [PublicPageHeaderComponent, TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({
+      imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([])]
+    });
     const fixture = TestBed.createComponent(PublicPageHeaderComponent);
     fixture.detectChanges();
     const header = fixture.componentInstance;

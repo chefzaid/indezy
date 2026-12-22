@@ -1,9 +1,12 @@
+<app-public-page-header [showLogo]="false"></app-public-page-header>
 <div class="register-container">
   <div class="register-card-container">
     <mat-card class="register-card">
       <mat-card-header>
         <div class="register-header">
-          <app-logo class="register-logo" [height]="48"></app-logo>
+          <a routerLink="/" class="brand-link" [attr.aria-label]="'home.brand' | translate">
+            <app-logo class="register-logo" [height]="48"></app-logo>
+          </a>
           <h1 mat-card-title class="register-title">
             {{ 'auth.registerTitle' | translate }}
           </h1>

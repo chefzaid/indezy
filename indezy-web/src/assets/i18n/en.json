@@ -45,6 +45,7 @@
     "website": "Website",
     "type": "Type",
     "client": "Client",
+    "required": "Required",
     "invalidEmail": "Invalid email",
     "minChars": "Minimum {{count}} characters required",
     "passwordMismatch": "Passwords do not match",

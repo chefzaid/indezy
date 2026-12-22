@@ -146,7 +146,8 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
     .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
     .big { margin: 0; font-size: 2rem; font-weight: 700; }
     .range { margin: 4px 0 0; color: var(--mat-sys-on-surface-variant); }
-    .scroll { overflow-x: auto; }
+    .scroll { overflow-x: auto; border-radius: 8px; }
+    .scroll:focus-visible { outline: 2px solid var(--app-link); outline-offset: 2px; }
     table { width: 100%; border-collapse: collapse; font-size: .875rem; }
     th, td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--app-border); }
     th:first-child, td:first-child { text-align: left; }

@@ -90,11 +90,13 @@
                 </mat-checkbox>
                 <span class="archive-role">{{ project.role }}</span>
               </div>
-              <mat-chip [class.status-won]="project.status === 'WON'"
-                        [class.status-lost]="project.status === 'LOST'"
-                        [class.status-withdrawn]="project.status === 'WITHDRAWN'">
-                {{ 'projects.statuses.' + project.status | translate }}
-              </mat-chip>
+              <mat-chip-set>
+                <mat-chip [class.status-won]="project.status === 'WON'"
+                          [class.status-lost]="project.status === 'LOST'"
+                          [class.status-withdrawn]="project.status === 'WITHDRAWN'">
+                  {{ 'projects.statuses.' + project.status | translate }}
+                </mat-chip>
+              </mat-chip-set>
             </div>
             <div class="archive-client">{{ project.clientName }}</div>
             @if (project.techStack) {

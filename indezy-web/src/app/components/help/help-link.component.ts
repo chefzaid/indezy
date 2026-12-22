@@ -21,7 +21,7 @@ import { HELP_TOPICS, HelpTopicKey } from './help-topics';
   `,
   styles: [`
     :host { display: inline-flex; vertical-align: middle; }
-    .help-link { --mat-icon-button-state-layer-size: 32px; width: 32px; height: 32px; padding: 4px; }
+    .help-link { --mat-icon-button-state-layer-size: 40px; width: 40px; height: 40px; padding: 8px; }
     .help-link mat-icon { font-size: 20px; width: 20px; height: 20px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush

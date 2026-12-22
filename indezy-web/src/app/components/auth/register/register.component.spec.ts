@@ -127,7 +127,7 @@ describe('RegisterComponent template', () => {
     translate.use('fr');
     const fixture = TestBed.createComponent(RegisterComponent);
     fixture.detectChanges();
-    const toggles = (): HTMLButtonElement[] => Array.from(fixture.nativeElement.querySelectorAll('button[aria-pressed]'));
+    const toggles = (): HTMLButtonElement[] => Array.from(fixture.nativeElement.querySelectorAll('form button[aria-pressed]'));
     const labels = (): (string | null)[] => toggles().map(button => button.getAttribute('aria-label'));
 
     expect(labels()).toEqual(['Masquer le mot de passe', 'Masquer la confirmation du mot de passe']);

@@ -7,26 +7,39 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LogoComponent } from '../../../shared/components/logo/logo.component';
+import { PublicPageHeaderComponent } from '../../../shared/components/public-page-header/public-page-header.component';
 import { emailLinkToken } from './email-link-token';
 
 /** The confirmation link's page: confirms the email and opens the account, or says the link no longer works. */
 @Component({
   selector: 'app-verify-email',
-  imports: [RouterLink, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule],
+  imports: [RouterLink, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, LogoComponent, PublicPageHeaderComponent],
   template: `
-    <mat-card class="card">
-      <mat-card-header><h1 mat-card-title>{{ 'auth.verification.title' | translate }}</h1></mat-card-header>
-      <mat-card-content>
-        @if (failed) {
-          <p class="state" role="alert" data-verify-failed><mat-icon aria-hidden="true">link_off</mat-icon>
-            <span>{{ 'auth.verification.failed' | translate }}</span></p>
-          <p class="back"><a routerLink="/login">{{ 'auth.reset.backToLogin' | translate }}</a></p>
-        } @else {
-          <p class="state" role="status"><mat-progress-spinner mode="indeterminate" diameter="24"></mat-progress-spinner>
-            <span>{{ 'auth.verification.checking' | translate }}</span></p>
-        }
-      </mat-card-content>
-    </mat-card>
+    <app-public-page-header [showLogo]="false"></app-public-page-header>
+    <div class="auth-shell">
+      <mat-card class="card">
+        <mat-card-header>
+          <div class="auth-header">
+            <a routerLink="/" class="brand-link" [attr.aria-label]="'home.brand' | translate">
+              <app-logo [height]="40"></app-logo>
+            </a>
+            <h1 mat-card-title>{{ 'auth.verification.title' | translate }}</h1>
+          </div>
+        </mat-card-header>
+        <mat-card-content>
+          @if (failed) {
+            <p class="state" role="alert" data-verify-failed><mat-icon aria-hidden="true">link_off</mat-icon>
+              <span>{{ 'auth.verification.failed' | translate }}</span></p>
+            <p class="back"><a routerLink="/login">{{ 'auth.reset.backToLogin' | translate }}</a></p>
+          } @else {
+            <p class="state" role="status"><mat-progress-spinner mode="indeterminate" diameter="24"
+              [attr.aria-label]="'common.loading' | translate"></mat-progress-spinner>
+              <span>{{ 'auth.verification.checking' | translate }}</span></p>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
   `,
   styleUrls: ['./email-link.scss'],
   changeDetection: ChangeDetectionStrategy.Eager

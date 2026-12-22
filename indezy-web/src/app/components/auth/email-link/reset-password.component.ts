@@ -6,44 +6,78 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LogoComponent } from '../../../shared/components/logo/logo.component';
+import { PublicPageHeaderComponent } from '../../../shared/components/public-page-header/public-page-header.component';
 import { passwordMaxBytes } from '../../../shared/utils/password-max-bytes';
 import { emailLinkToken } from './email-link-token';
 
 /** The reset link's page: a new password, typed twice, set and signed in; an expired link says so and offers another. */
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
+    MatProgressSpinnerModule, TranslateModule, LogoComponent, PublicPageHeaderComponent],
   template: `
-    <mat-card class="card">
-      <mat-card-header><h1 mat-card-title>{{ 'auth.reset.title' | translate }}</h1></mat-card-header>
-      <mat-card-content>
-        @if (expired || !token) {
-          <p class="state" role="alert" data-reset-expired><mat-icon aria-hidden="true">link_off</mat-icon>
-            <span>{{ 'auth.reset.expired' | translate }}</span></p>
-          <p class="back"><a routerLink="/forgot-password">{{ 'auth.reset.askAgain' | translate }}</a></p>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="save()">
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>{{ 'auth.reset.password' | translate }}</mat-label>
-              <input matInput type="password" formControlName="password" autocomplete="new-password" data-reset-password>
-              <mat-hint>{{ 'auth.reset.passwordHint' | translate }}</mat-hint>
-            </mat-form-field>
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>{{ 'auth.reset.confirm' | translate }}</mat-label>
-              <input matInput type="password" formControlName="confirm" autocomplete="new-password" data-reset-confirm>
-              @if (form.hasError('mismatch')) {
-                <mat-hint class="mismatch">{{ 'auth.reset.mismatch' | translate }}</mat-hint>
-              }
-            </mat-form-field>
-            <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving" data-reset-save>{{ 'auth.reset.save' | translate }}</button>
-          </form>
-        }
-      </mat-card-content>
-    </mat-card>
+    <app-public-page-header [showLogo]="false"></app-public-page-header>
+    <div class="auth-shell">
+      <mat-card class="card">
+        <mat-card-header>
+          <div class="auth-header">
+            <a routerLink="/" class="brand-link" [attr.aria-label]="'home.brand' | translate">
+              <app-logo [height]="40"></app-logo>
+            </a>
+            <h1 mat-card-title>{{ 'auth.reset.title' | translate }}</h1>
+          </div>
+        </mat-card-header>
+        <mat-card-content>
+          @if (expired || !token) {
+            <p class="state" role="alert" data-reset-expired><mat-icon aria-hidden="true">link_off</mat-icon>
+              <span>{{ 'auth.reset.expired' | translate }}</span></p>
+            <p class="back"><a routerLink="/forgot-password">{{ 'auth.reset.askAgain' | translate }}</a></p>
+          } @else {
+            <form [formGroup]="form" (ngSubmit)="save()">
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>{{ 'auth.reset.password' | translate }}</mat-label>
+                <input matInput [type]="hidePassword ? 'password' : 'text'" formControlName="password" autocomplete="new-password" data-reset-password>
+                <button mat-icon-button matSuffix type="button" (click)="hidePassword = !hidePassword"
+                  [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hidePassword">
+                  <mat-icon>{{ hidePassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                <mat-hint>{{ 'auth.reset.passwordHint' | translate }}</mat-hint>
+                @if (form.controls.password.hasError('required')) {
+                  <mat-error>{{ 'auth.passwordRequired' | translate }}</mat-error>
+                } @else if (form.controls.password.hasError('minlength')) {
+                  <mat-error>{{ 'common.minChars' | translate:{ count: 8 } }}</mat-error>
+                } @else if (form.controls.password.hasError('maxBytes')) {
+                  <mat-error>{{ 'common.passwordMaxBytes' | translate:{ max: 72 } }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>{{ 'auth.reset.confirm' | translate }}</mat-label>
+                <input matInput [type]="hideConfirm ? 'password' : 'text'" formControlName="confirm" autocomplete="new-password" data-reset-confirm>
+                <button mat-icon-button matSuffix type="button" (click)="hideConfirm = !hideConfirm"
+                  [attr.aria-label]="'auth.hideConfirmPassword' | translate" [attr.aria-pressed]="hideConfirm">
+                  <mat-icon>{{ hideConfirm ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                @if (form.hasError('mismatch') && (form.controls.confirm.touched || form.controls.confirm.dirty)) {
+                  <mat-hint class="mismatch">{{ 'auth.reset.mismatch' | translate }}</mat-hint>
+                }
+              </mat-form-field>
+              <button mat-flat-button color="primary" type="submit" class="submit-button full-width" [disabled]="form.invalid || saving" data-reset-save>
+                @if (saving) {
+                  <mat-spinner diameter="18" class="submit-spinner" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+                }
+                <span>{{ 'auth.reset.save' | translate }}</span>
+              </button>
+            </form>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
   `,
   styleUrls: ['./email-link.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -61,6 +95,8 @@ export class ResetPasswordComponent {
     confirm: ['', Validators.required]
   }, { validators: (group: AbstractControl): ValidationErrors | null =>
     group.get('password')?.value === group.get('confirm')?.value ? null : { mismatch: true } });
+  hidePassword = true;
+  hideConfirm = true;
   saving = false;
   expired = false;
 

@@ -98,10 +98,12 @@
             <ng-container matColumnDef="type">
               <th mat-header-cell *matHeaderCellDef>{{ 'common.type' | translate }}</th>
               <td mat-cell *matCellDef="let source">
-                <mat-chip>
-                  <mat-icon class="chip-icon">{{ getTypeIcon(source.type) }}</mat-icon>
-                  {{ getTypeLabel(source.type) }}
-                </mat-chip>
+                <mat-chip-set>
+                  <mat-chip>
+                    <mat-icon class="chip-icon">{{ getTypeIcon(source.type) }}</mat-icon>
+                    {{ getTypeLabel(source.type) }}
+                  </mat-chip>
+                </mat-chip-set>
               </td>
             </ng-container>
             <ng-container matColumnDef="totalProjects">

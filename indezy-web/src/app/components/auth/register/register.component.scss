@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   flex: 1 0 auto;
+  background: var(--app-backdrop);
 }
 
 .register-container {
@@ -9,8 +10,42 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--app-backdrop);
   padding: 20px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
+  }
+}
+
+.awaiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  margin: 16px 0 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--app-chip-positive-bg);
+  color: var(--app-chip-positive-text);
+
+  mat-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
 }
 
 .register-card-container {

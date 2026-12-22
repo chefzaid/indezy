@@ -15,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../../services/auth/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
+import { PublicPageHeaderComponent } from '../../../shared/components/public-page-header/public-page-header.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { environment } from '../../../../environments/environment';
 import { trimmedEmail } from '../../../shared/utils/trimmed-email';
@@ -33,6 +34,7 @@ import { trimmedEmail } from '../../../shared/utils/trimmed-email';
     MatProgressSpinnerModule,
     TranslateModule,
     LogoComponent,
+    PublicPageHeaderComponent,
     DatePipe
 ],
     templateUrl: './login.component.html',

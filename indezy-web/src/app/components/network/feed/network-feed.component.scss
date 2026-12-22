@@ -208,6 +208,7 @@
 
 .tab {
   flex: 1;
+  min-height: 44px;
   padding: 12px 8px;
   border: none;
   border-bottom: 3px solid transparent;
@@ -508,6 +509,7 @@
 
   input {
     width: 130px;
+    min-height: 36px;
     padding: 5px 12px;
     border: 1px solid var(--app-border);
     border-radius: 999px;
@@ -515,6 +517,12 @@
     color: var(--app-text);
     font: inherit;
     font-size: 0.8125rem;
+    box-sizing: border-box;
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 1px;
+    }
   }
 
   .before {
@@ -530,7 +538,8 @@
   }
 
   .chip {
-    padding: 4px 12px;
+    min-height: 36px;
+    padding: 6px 14px;
     border: 1px solid var(--app-border);
     border-radius: 999px;
     background: var(--app-surface);
@@ -538,6 +547,15 @@
     font: inherit;
     font-size: 0.8125rem;
     cursor: pointer;
+
+    &:hover {
+      background: var(--app-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
 
     &.on {
       border-color: transparent;
@@ -548,13 +566,21 @@
   }
 
   .clear {
+    min-height: 36px;
+    padding: 0 8px;
     border: 0;
+    border-radius: 8px;
     background: none;
     color: var(--app-link);
     font: inherit;
     font-size: 0.8125rem;
     text-decoration: underline;
     cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
   }
 }
 

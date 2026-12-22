@@ -241,6 +241,7 @@
 
 .tab {
   flex: 1 0 auto;
+  min-height: 44px;
   padding: 12px 14px;
   border: none;
   border-bottom: 3px solid transparent;
@@ -302,9 +303,15 @@
       color: var(--app-text);
       font-weight: 600;
       text-decoration: none;
+      border-radius: 4px;
 
       &:hover {
         text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--app-link);
+        outline-offset: 2px;
       }
     }
 
@@ -487,6 +494,12 @@
   &:hover {
     color: var(--app-link);
     text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
+    border-radius: 6px;
   }
 }
 

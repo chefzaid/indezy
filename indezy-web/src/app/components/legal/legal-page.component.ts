@@ -34,10 +34,12 @@ export type LegalDocument = typeof LEGAL_DOCUMENTS[number];
     </div>
   `,
   styles: [`
-    .legal-page { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 860px; margin: 0 auto; padding-bottom: 24px; }
+    .legal-page { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 860px; margin: 0 auto; padding: 0 16px 24px; box-sizing: border-box; }
     .others { display: flex; flex-wrap: wrap; gap: 8px; }
-    .others a { padding: 6px 14px; border: 1px solid var(--app-border); border-radius: 999px; background: var(--app-surface);
-      color: var(--app-text); font-size: 0.875rem; text-decoration: none; }
+    .others a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--app-border); border-radius: 999px; background: var(--app-surface);
+      color: var(--app-text); font-size: 0.875rem; text-decoration: none; box-sizing: border-box; }
+    .others a:hover { background: var(--app-hover); }
+    .others a:focus-visible { outline: 2px solid var(--app-link); outline-offset: 2px; }
     .others a.active { border-color: transparent; background: var(--app-selected-bg); color: var(--app-link); font-weight: 600; }
     .card { padding: 24px 28px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
     h1 { margin: 0 0 16px; font-size: 1.625rem; }

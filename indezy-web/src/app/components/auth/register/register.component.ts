@@ -12,6 +12,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../../services/auth/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
+import { PublicPageHeaderComponent } from '../../../shared/components/public-page-header/public-page-header.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { passwordMaxBytes } from '../../../shared/utils/password-max-bytes';
 import { trimmed, trimmedEmail } from '../../../shared/utils/trimmed-email';
@@ -29,7 +30,8 @@ import { trimmed, trimmedEmail } from '../../../shared/utils/trimmed-email';
     MatSnackBarModule,
     MatProgressSpinnerModule,
     TranslateModule,
-    LogoComponent
+    LogoComponent,
+    PublicPageHeaderComponent
 ],
     templateUrl: './register.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

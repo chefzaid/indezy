@@ -55,11 +55,13 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 7px 10px;
+    min-height: 40px;
+    padding: 8px 10px;
     border-radius: 10px;
     color: var(--app-text);
     font-size: 0.875rem;
     text-decoration: none;
+    box-sizing: border-box;
 
     &:hover {
       background: var(--app-hover);
@@ -174,6 +176,11 @@
       border-color: var(--app-link);
     }
 
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
+
     span {
       color: var(--app-text-muted);
       font-size: 0.75rem;
@@ -194,6 +201,12 @@
   padding: 40px 16px;
   text-align: center;
 
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
   mat-icon {
     width: 40px;
     height: 40px;
@@ -204,6 +217,7 @@
 
 .helpful { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 24px 0 8px; padding: 12px 16px; border-radius: 8px;
   background: var(--app-subtle); }
-.helpful button { padding: 4px 14px; border: 1px solid var(--app-border, rgba(0, 0, 0, .2)); border-radius: 16px; background: transparent;
+.helpful button { min-height: 40px; padding: 6px 16px; border: 1px solid var(--app-border, rgba(0, 0, 0, .2)); border-radius: 999px; background: transparent;
   color: inherit; font: inherit; cursor: pointer; }
-.helpful button:hover, .helpful button:focus-visible { border-color: var(--mat-sys-primary, #4f46e5); }
+.helpful button:hover { border-color: var(--app-link); background: var(--app-hover); }
+.helpful button:focus-visible { border-color: var(--app-link); outline: 2px solid var(--app-link); outline-offset: 2px; }

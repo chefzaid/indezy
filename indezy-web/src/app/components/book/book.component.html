@@ -75,10 +75,16 @@
             <mat-form-field appearance="outline">
               <mat-label>{{ 'booking.public.name' | translate }}</mat-label>
               <input matInput formControlName="name" maxlength="100" required autocomplete="name">
+              @if (form.controls.name.invalid && form.controls.name.touched) {
+                <mat-error>{{ 'common.required' | translate }}</mat-error>
+              }
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'booking.public.email' | translate }}</mat-label>
               <input matInput type="email" formControlName="email" maxlength="200" required autocomplete="email">
+              @if (form.controls.email.invalid && form.controls.email.touched) {
+                <mat-error>{{ 'common.invalidEmail' | translate }}</mat-error>
+              }
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'booking.public.company' | translate }}</mat-label>

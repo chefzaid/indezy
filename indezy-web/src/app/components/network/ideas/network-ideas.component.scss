@@ -113,7 +113,8 @@
 }
 
 .chip {
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 6px 14px;
   border: 1px solid var(--app-border);
   border-radius: 999px;
   background: var(--app-surface);
@@ -121,6 +122,10 @@
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
+
+  &:hover {
+    background: var(--app-hover);
+  }
 
   &.on {
     border-color: var(--app-link);
@@ -228,9 +233,15 @@
         color: var(--app-text);
         text-decoration: none;
         overflow-wrap: anywhere;
+        border-radius: 4px;
 
         &:hover {
           text-decoration: underline;
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--app-link);
+          outline-offset: 2px;
         }
       }
     }
@@ -293,9 +304,15 @@
       gap: 6px;
       color: var(--app-text-muted);
       text-decoration: none;
+      border-radius: 6px;
 
       &:hover {
         text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--app-link);
+        outline-offset: 2px;
       }
     }
   }

@@ -1,9 +1,10 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { AuthService } from '../../../services/auth/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
 
 @Component({
@@ -26,10 +27,10 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
                 <p class="error-message">{{ 'errors.notFoundMessage' | translate }}</p>
               </div>
               <div class="error-actions">
-                <button mat-button routerLink="/dashboard">
+                <a mat-flat-button color="primary" [routerLink]="auth.isAuthenticated() ? '/dashboard' : '/'">
                   <mat-icon>home</mat-icon>
                   {{ 'common.backToHome' | translate }}
-                </button>
+                </a>
               </div>
             </div>
           </mat-card-content>
@@ -40,4 +41,6 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./not-found.component.scss']
 })
-export class NotFoundComponent {}
+export class NotFoundComponent {
+  readonly auth = inject(AuthService);
+}

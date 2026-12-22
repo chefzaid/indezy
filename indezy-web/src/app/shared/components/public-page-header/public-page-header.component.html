@@ -1,5 +1,9 @@
-<header class="page-header">
-  <app-logo [height]="36"></app-logo>
+<header class="public-header" [class.compact]="!showLogo()">
+  @if (showLogo()) {
+    <a routerLink="/" class="brand-link" [attr.aria-label]="'home.brand' | translate">
+      <app-logo [height]="36"></app-logo>
+    </a>
+  }
   <div class="languages" role="group" [attr.aria-label]="'language.switch' | translate">
     <button mat-button type="button" [class.active]="language === 'fr'" [attr.aria-pressed]="language === 'fr'"
       lang="fr" (click)="switchLanguage('fr')">{{ 'language.fr' | translate }}</button>

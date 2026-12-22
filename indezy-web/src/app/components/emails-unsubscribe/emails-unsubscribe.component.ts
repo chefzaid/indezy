@@ -9,7 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { PublicSavedSearchEmails } from '../../models/offer.models';
 import { OfferService } from '../../services/offer/offer.service';
-import { LogoComponent } from '../../shared/components/logo/logo.component';
+import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 /**
@@ -19,7 +19,7 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
  */
 @Component({
   selector: 'app-emails-unsubscribe',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, LogoComponent, LoadFailedComponent],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent, LoadFailedComponent],
   templateUrl: './emails-unsubscribe.component.html',
   styleUrls: ['./emails-unsubscribe.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

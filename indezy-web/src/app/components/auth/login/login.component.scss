@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   flex: 1 0 auto;
+  background: var(--app-backdrop);
 }
 
 .login-container {
@@ -9,8 +10,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--app-backdrop);
   padding: 20px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
+  }
 }
 
 .login-card-container {

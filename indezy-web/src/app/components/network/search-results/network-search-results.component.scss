@@ -41,7 +41,8 @@
 
 .tab {
   flex: none;
-  padding: 6px 14px;
+  min-height: 40px;
+  padding: 8px 14px;
   border: 1px solid var(--app-border);
   border-radius: 999px;
   background: var(--app-surface);
@@ -50,6 +51,10 @@
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
+
+  &:hover {
+    background: var(--app-hover);
+  }
 
   &.active {
     border-color: transparent;
@@ -188,6 +193,11 @@ h2 {
   &:hover {
     text-decoration: underline;
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: -2px;
+  }
 }
 
 .posts {
@@ -219,6 +229,9 @@ h2 {
   gap: 8px;
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
     padding: 4px 12px;
     border-radius: 999px;
     background: var(--app-chip-indigo-bg);
@@ -226,9 +239,15 @@ h2 {
     font-size: 0.875rem;
     font-weight: 500;
     text-decoration: none;
+    box-sizing: border-box;
 
     &:hover {
       text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
     }
   }
 }
@@ -277,7 +296,8 @@ h2 {
   margin-top: 12px;
 
   .chip {
-    padding: 4px 12px;
+    min-height: 36px;
+    padding: 6px 14px;
     border: 1px solid var(--app-border);
     border-radius: 999px;
     background: var(--app-surface);
@@ -285,6 +305,10 @@ h2 {
     font: inherit;
     font-size: 0.8125rem;
     cursor: pointer;
+
+    &:hover {
+      background: var(--app-hover);
+    }
 
     &.on {
       border-color: transparent;
@@ -301,6 +325,7 @@ h2 {
 
   .city {
     width: 140px;
+    min-height: 36px;
     padding: 5px 12px;
     border: 1px solid var(--app-border);
     border-radius: 999px;
@@ -308,16 +333,29 @@ h2 {
     color: var(--app-text);
     font: inherit;
     font-size: 0.8125rem;
+    box-sizing: border-box;
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 1px;
+    }
   }
 
   .clear {
+    min-height: 36px;
     padding: 4px 8px;
     border: 0;
+    border-radius: 8px;
     background: none;
     color: var(--app-link);
     font: inherit;
     font-size: 0.8125rem;
     cursor: pointer;
     text-decoration: underline;
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
   }
 }

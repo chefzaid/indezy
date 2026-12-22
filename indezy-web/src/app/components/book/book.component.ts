@@ -111,6 +111,12 @@ export class BookComponent implements OnInit, OnDestroy {
   choose(start: string): void {
     this.chosen = start;
     this.error = null;
+    setTimeout(() => {
+      const form = document.querySelector<HTMLElement>('[data-book-form]');
+      const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      form?.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+      form?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    });
   }
 
   book(): void {

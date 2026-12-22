@@ -172,11 +172,11 @@
               </div>
               <div class="info-value">
                 @if (getTechTags().length > 0) {
-                  <div class="skill-tags">
+                  <mat-chip-set class="skill-tags" [attr.aria-label]="'projects.form.techStack' | translate">
                     @for (tag of getTechTags(); track tag) {
                       <mat-chip>{{ tag }}</mat-chip>
                     }
-                  </div>
+                  </mat-chip-set>
                   <div class="skill-match">
                     <span class="skill-match-label">{{ 'projects.skills.matchScore' | translate }}</span>
                     <span class="skill-match-value">{{ getMatchScore() }}%</span>

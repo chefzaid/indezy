@@ -10,7 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { PublicNetworkInvitation } from '../../models';
 import { NetworkInvitationsService } from '../../services/network/network-invitations.service';
-import { LogoComponent } from '../../shared/components/logo/logo.component';
+import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 /**
@@ -20,7 +20,7 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
  */
 @Component({
   selector: 'app-network-invitation',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, LogoComponent, LoadFailedComponent],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PublicPageHeaderComponent, LoadFailedComponent],
   templateUrl: './network-invitation.component.html',
   styleUrls: ['../emails-unsubscribe/emails-unsubscribe.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -181,7 +181,8 @@ describe('ProjectDetailComponent steps', () => {
       stepService.delete.and.returnValue(of(undefined));
       stepService.getByProjectIdOrderByDate.and.returnValue(of([call]));
 
-      const deleteButton = fixture.nativeElement.querySelectorAll('.step-actions button')[3] as HTMLButtonElement;
+      const deleteButton = fixture.nativeElement.querySelectorAll('.step-item')[1]
+        .querySelector('button[aria-label="common.delete"]') as HTMLButtonElement;
       deleteButton.click();
 
       expect(confirmDialog.confirm).toHaveBeenCalledWith({

@@ -46,10 +46,10 @@
   }
 
   .more {
-    --mat-icon-button-state-layer-size: 28px;
-    width: 28px;
-    height: 28px;
-    padding: 2px;
+    --mat-icon-button-state-layer-size: 36px;
+    width: 36px;
+    height: 36px;
+    padding: 6px;
     margin-left: auto;
   }
 
@@ -65,9 +65,15 @@
     font-size: 0.8125rem;
     font-weight: 600;
     text-decoration: none;
+    border-radius: 4px;
 
     &:hover {
       text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
     }
   }
 
@@ -106,8 +112,8 @@
     margin: 2px 0 0 4px;
 
     button {
-      --mat-button-text-container-height: 28px;
-      --mat-button-text-horizontal-padding: 8px;
+      --mat-button-text-container-height: 36px;
+      --mat-button-text-horizontal-padding: 10px;
       font-size: 0.75rem;
       font-weight: 600;
     }

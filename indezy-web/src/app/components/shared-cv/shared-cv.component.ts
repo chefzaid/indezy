@@ -62,7 +62,7 @@ import { dashedWords } from '../../shared/utils/dashed-words';
     .shared-page { flex: 1 0 auto; background: var(--app-bg); }
     .shared-card { max-width: 640px; margin: 24px auto; }
     .shared-card h1 { margin: 0 0 4px; font-size: 1.4rem; }
-    @media (max-width: 759px) { .shared-card { margin: 16px; } }
+    @media (max-width: 768px) { .shared-card { margin: 16px; } }
     .headline { margin: 0 0 8px; font-size: 1.05rem; }
     .until { margin: 0 0 16px; color: var(--mat-sys-on-surface-variant); }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
