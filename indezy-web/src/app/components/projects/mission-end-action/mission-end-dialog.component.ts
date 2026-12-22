@@ -65,7 +65,7 @@ export interface MissionEnd {
   styles: [`
     .role { margin: 0 0 12px; font-weight: 600; color: var(--app-text); }
     .full-width { width: 100%; }
-    form { display: flex; flex-direction: column; gap: 4px; min-width: min(420px, 70vw); }
+    form { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

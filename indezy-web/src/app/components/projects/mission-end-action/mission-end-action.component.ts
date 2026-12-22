@@ -66,7 +66,9 @@ export class MissionEndActionComponent {
     }
     const projectId = this.project.id;
     this.dialog.open<MissionEndDialogComponent, unknown, MissionEnd>(MissionEndDialogComponent, {
-      data: { role: this.project.role, startDate: this.project.startDate, written }
+      data: { role: this.project.role, startDate: this.project.startDate, written },
+      width: '480px',
+      maxWidth: '95vw'
     }).afterClosed().subscribe(missionEnd => {
       if (!missionEnd) {
         return;

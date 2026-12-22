@@ -326,7 +326,7 @@ describe('ClientDetailComponent', () => {
 
       component.onImportContacts();
 
-      expect(open).toHaveBeenCalledWith(ContactImportDialogComponent, { width: '560px', autoFocus: false });
+      expect(open).toHaveBeenCalledWith(ContactImportDialogComponent, { width: '560px', maxWidth: '95vw', autoFocus: false });
       expect(contacts.importForClient).not.toHaveBeenCalled();
     });
 

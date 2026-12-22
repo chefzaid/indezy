@@ -26,7 +26,7 @@ export interface InvoiceDateDialogData {
     <h2 mat-dialog-title>{{ data.titleKey | translate }}</h2>
     <mat-dialog-content>
       <p>{{ data.messageKey | translate: data.messageParams }}</p>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ data.labelKey | translate }}</mat-label>
         <input matInput type="date" [(ngModel)]="date" [max]="data.max ?? ''" required data-invoice-date>
       </mat-form-field>
@@ -37,6 +37,7 @@ export interface InvoiceDateDialogData {
         [mat-dialog-close]="date" data-invoice-date-confirm>{{ data.confirmKey | translate }}</button>
     </mat-dialog-actions>
   `,
+  styles: ['.full-width { width: 100%; }'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class InvoiceDateDialogComponent {

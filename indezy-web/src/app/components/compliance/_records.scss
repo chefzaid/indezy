@@ -2,6 +2,7 @@
 
 @mixin record-card {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
@@ -38,17 +39,21 @@
   border-radius: 12px;
   font-size: 0.8rem;
   font-weight: 500;
-  background: var(--app-subtle);
+  background: var(--app-chip-neutral-bg);
+  color: var(--app-chip-neutral-text);
 
   &.validity-VALID {
-    color: var(--app-positive);
+    background: var(--app-chip-positive-bg);
+    color: var(--app-chip-positive-text);
   }
 
   &.validity-EXPIRING {
-    color: var(--app-warning);
+    background: var(--app-chip-warning-bg);
+    color: var(--app-chip-warning-text);
   }
 
   &.validity-EXPIRED {
-    color: var(--app-danger);
+    background: var(--app-chip-danger-bg);
+    color: var(--app-chip-danger-text);
   }
 }

@@ -86,7 +86,7 @@ export class ProjectAttachmentsComponent implements OnInit {
       next: blob => {
         if (attachment.inline) {
           this.dialog.open(AttachmentPreviewDialogComponent, {
-            data: { fileName: attachment.fileName, contentType: attachment.contentType, blob }, maxWidth: '95vw'
+            data: { fileName: attachment.fileName, contentType: attachment.contentType, blob }, width: '920px', maxWidth: '95vw'
           });
         } else {
           saveBlob(blob, attachment.fileName);

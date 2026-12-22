@@ -16,7 +16,7 @@ import { saveBlob } from '../../../shared/utils/download-file';
   selector: 'app-compliance-preview-dialog',
   imports: [MatButtonModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule, TranslateModule],
   template: `
-    <h2 mat-dialog-title>{{ document.fileName }}</h2>
+    <h2 mat-dialog-title class="preview-title">{{ document.fileName }}</h2>
     <mat-dialog-content class="preview-body">
       @if (loading) {
         <div class="state"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
@@ -43,8 +43,12 @@ import { saveBlob } from '../../../shared/utils/download-file';
     </mat-dialog-actions>
   `,
   styles: [`
+    .preview-title {
+      overflow-wrap: anywhere;
+    }
     .preview-body {
-      min-width: min(720px, 85vw);
+      width: 100%;
+      min-width: 0;
       min-height: 360px;
       display: flex;
       justify-content: center;

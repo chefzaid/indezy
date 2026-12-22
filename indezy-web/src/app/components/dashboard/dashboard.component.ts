@@ -272,7 +272,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   /** Lets the account arrange the overview's blocks, then saves the layout alone (the other preferences as the server has them). */
   customize(): void {
-    this.dialog.open(DashboardCustomizeDialogComponent, { data: this.widgets, width: '480px', autoFocus: false })
+    this.dialog.open(DashboardCustomizeDialogComponent, { data: this.widgets, width: '480px', maxWidth: '95vw', autoFocus: false })
       .afterClosed().subscribe((arranged: DashboardWidget[] | undefined) => {
         if (!arranged) {
           return;

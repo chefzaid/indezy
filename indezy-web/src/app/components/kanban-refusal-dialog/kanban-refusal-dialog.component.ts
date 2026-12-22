@@ -39,7 +39,7 @@ export class KanbanRefusalDialogComponent {
    * the reason select, which an Enter opens (and did on a busy machine, the dialog's first control holding the focus).
    */
   static open(dialog: MatDialog, data: KanbanRefusalDialogData): MatDialogRef<KanbanRefusalDialogComponent, Refusal> {
-    return dialog.open(KanbanRefusalDialogComponent, { data, autoFocus: 'dialog' });
+    return dialog.open(KanbanRefusalDialogComponent, { data, width: '460px', maxWidth: '95vw', autoFocus: 'dialog' });
   }
 
   readonly icons = PROJECT_STATUS_ICONS;

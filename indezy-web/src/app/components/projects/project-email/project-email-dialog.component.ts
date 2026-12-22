@@ -55,7 +55,7 @@ interface TemplateChoice {
     MatMenuModule, MatSelectModule, TranslateModule],
   templateUrl: './project-email-dialog.component.html',
   styles: [`
-    .email-form { display: flex; flex-direction: column; min-width: min(560px, 85vw); padding-top: 4px; }
+    .email-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; }
     .missing { margin: 0 0 8px; color: var(--app-warning, #b26a00); font-size: .875rem; }
     .polish { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -4px 0 12px; }
     .polish-note { color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }

@@ -103,6 +103,9 @@
                 maxlength="8" cdkFocusInitial [attr.aria-label]="'auth.totpCode' | translate">
               <mat-icon matSuffix>pin</mat-icon>
               <mat-hint>{{ 'auth.totpHint' | translate }}</mat-hint>
+              @if (loginForm.get('totpCode')?.invalid && loginForm.get('totpCode')?.touched) {
+                <mat-error>{{ 'auth.totpHint' | translate }}</mat-error>
+              }
             </mat-form-field>
           }
 

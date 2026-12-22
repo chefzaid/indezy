@@ -76,7 +76,7 @@ describe('ReportDialogComponent', () => {
     dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
     let sent: boolean | undefined;
     ReportDialogComponent.open(dialog, { target: 'comments', id: 7 }).subscribe(result => sent = result);
-    expect(dialog.open).toHaveBeenCalledWith(ReportDialogComponent, { data: { target: 'comments', id: 7 } });
+    expect(dialog.open).toHaveBeenCalledWith(ReportDialogComponent, { data: { target: 'comments', id: 7 }, width: '480px', maxWidth: '95vw' });
     expect(sent).toBeTrue();
   });
 });

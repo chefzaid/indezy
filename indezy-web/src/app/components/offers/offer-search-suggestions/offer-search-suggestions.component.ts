@@ -88,7 +88,7 @@ export class OfferSearchSuggestionsComponent implements OnInit {
 
   save(item: ShownSuggestion): void {
     const data: SaveSearchDialogData = { name: item.name };
-    this.dialog.open<SaveSearchDialogComponent, SaveSearchDialogData, string>(SaveSearchDialogComponent, { data, width: '440px' })
+    this.dialog.open<SaveSearchDialogComponent, SaveSearchDialogData, string>(SaveSearchDialogComponent, { data, width: '440px', maxWidth: '95vw' })
       .afterClosed()
       .pipe(
         filter((name): name is string => !!name),

@@ -92,7 +92,7 @@ export interface ClientEmailDialogData {
     </mat-dialog-actions>
   `,
   styles: [`
-    .client-email-form { display: flex; flex-direction: column; min-width: min(560px, 85vw); padding-top: 4px; }
+    .client-email-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; }
     .hint { margin: -8px 0 12px; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
     .attachment-hint { display: flex; align-items: center; gap: 6px; margin-top: -4px; }
     .attachment-hint mat-icon { font-size: 18px; width: 18px; height: 18px; }

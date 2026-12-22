@@ -264,7 +264,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
       return;
     }
     const clientId = this.clientId;
-    this.dialog.open(ContactImportDialogComponent, { width: '560px', autoFocus: false })
+    this.dialog.open(ContactImportDialogComponent, { width: '560px', maxWidth: '95vw', autoFocus: false })
       .afterClosed()
       .pipe(takeUntil(this.destroy$))
       .subscribe((content: string | undefined) => {

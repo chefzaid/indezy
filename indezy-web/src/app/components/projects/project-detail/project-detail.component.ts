@@ -191,7 +191,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (tags.length === 0 || !freelanceId) {
       return;
     }
-    this.dialog.open(RenameTagDialogComponent, { data: { tags }, autoFocus: false })
+    this.dialog.open(RenameTagDialogComponent, { data: { tags }, width: '440px', maxWidth: '95vw', autoFocus: false })
       .afterClosed()
       .pipe(takeUntil(this.destroy$))
       .subscribe((result: RenameTagResult | undefined) => {
@@ -296,7 +296,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
             // A reminder's link (the rate review before a renewal) opens the email on its template once, then clears the URL param.
             const emailTemplate = this.route.snapshot.queryParamMap.get('email');
             if (emailTemplate) {
-              this.dialog.open(ProjectEmailDialogComponent, { data: { ...project, emailTemplate }, autoFocus: 'first-tabbable', maxWidth: '95vw' });
+              this.dialog.open(ProjectEmailDialogComponent, { data: { ...project, emailTemplate }, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
               void this.router.navigate([], { relativeTo: this.route, queryParams: { email: null }, queryParamsHandling: 'merge', replaceUrl: true });
             }
           } else {
@@ -372,7 +372,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   openStepDialog(step?: InterviewStepDto): void {
     if (!this.projectId) { return; }
     const data: InterviewStepDialogData = { projectId: this.projectId, step };
-    this.dialog.open(InterviewStepDialogComponent, { data, autoFocus: 'first-tabbable' })
+    this.dialog.open(InterviewStepDialogComponent, { data, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
       .afterClosed()
       .pipe(takeUntil(this.destroy$))
       .subscribe(saved => {

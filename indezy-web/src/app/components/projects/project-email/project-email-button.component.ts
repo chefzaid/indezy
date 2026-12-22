@@ -25,6 +25,6 @@ export class ProjectEmailButtonComponent {
   constructor(private readonly dialog: MatDialog) {}
 
   open(): void {
-    this.dialog.open(ProjectEmailDialogComponent, { data: this.project, autoFocus: 'first-tabbable', maxWidth: '95vw' });
+    this.dialog.open(ProjectEmailDialogComponent, { data: this.project, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 }

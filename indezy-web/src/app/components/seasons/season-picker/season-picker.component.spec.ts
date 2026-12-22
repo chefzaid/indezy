@@ -167,7 +167,7 @@ describe('SeasonPickerComponent', () => {
       element().querySelector<HTMLButtonElement>('.new-season-button')!.click();
 
       expect(dialog.open).toHaveBeenCalledWith(SeasonDialogComponent, {
-        data: { freelanceId: 7, defaultTargetDailyRate: 650 }, autoFocus: 'first-tabbable'
+        data: { freelanceId: 7, defaultTargetDailyRate: 650 }, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable'
       });
       expect(seasons.getByFreelanceId).toHaveBeenCalledTimes(2);
       expect(emitted).toEqual([autumn, created]);
@@ -219,7 +219,7 @@ describe('SeasonPickerComponent', () => {
       (await openMenu())[0].click();
 
       expect(dialog.open).toHaveBeenCalledWith(SeasonDialogComponent, {
-        data: { freelanceId: 7, season: autumn }, autoFocus: 'first-tabbable'
+        data: { freelanceId: 7, season: autumn }, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable'
       });
       expect(emitted.at(-1)!.name).toBe('Autumn 2026');
     });

@@ -70,7 +70,7 @@ export class StepTemplatesComponent {
   }
 
   save(): void {
-    this.dialog.open(TemplateSaveDialogComponent, { data: this.project, autoFocus: 'first-tabbable' });
+    this.dialog.open(TemplateSaveDialogComponent, { data: this.project, width: '460px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
   remove(template: PipelineTemplate, event: Event): void {

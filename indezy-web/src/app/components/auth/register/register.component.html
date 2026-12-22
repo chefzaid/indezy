@@ -85,6 +85,7 @@
               [attr.aria-pressed]="hidePassword">
               <mat-icon>{{hidePassword ? 'visibility_off' : 'visibility'}}</mat-icon>
             </button>
+            <mat-hint>{{ 'auth.reset.passwordHint' | translate }}</mat-hint>
             @if (registerForm.get('password')?.invalid && registerForm.get('password')?.touched) {
               <mat-error>
                 {{ getErrorMessage('password') }}

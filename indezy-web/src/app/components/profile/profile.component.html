@@ -39,7 +39,11 @@
                 <form #passwordFormDirective="ngForm" [formGroup]="passwordForm" (ngSubmit)="onChangePassword()">
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.currentPassword' | translate }}</mat-label>
-                    <input aria-label="{{ 'profile.currentPassword' | translate }}" matInput formControlName="currentPassword" type="password" required autocomplete="current-password">
+                    <input aria-label="{{ 'profile.currentPassword' | translate }}" matInput formControlName="currentPassword" [type]="hideCurrentPassword ? 'password' : 'text'" required autocomplete="current-password">
+                    <button mat-icon-button matSuffix type="button" (click)="hideCurrentPassword = !hideCurrentPassword"
+                      [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hideCurrentPassword">
+                      <mat-icon>{{ hideCurrentPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
                     @if (passwordForm.get('currentPassword')?.hasError('required')) {
                       <mat-error>
                         {{ 'profile.errors.currentPasswordRequired' | translate }}
@@ -53,7 +57,12 @@
                   </mat-form-field>
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.newPassword' | translate }}</mat-label>
-                    <input aria-label="{{ 'profile.newPassword' | translate }}" matInput formControlName="newPassword" type="password" required autocomplete="new-password">
+                    <input aria-label="{{ 'profile.newPassword' | translate }}" matInput formControlName="newPassword" [type]="hideNewPassword ? 'password' : 'text'" required autocomplete="new-password">
+                    <button mat-icon-button matSuffix type="button" (click)="hideNewPassword = !hideNewPassword"
+                      [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hideNewPassword">
+                      <mat-icon>{{ hideNewPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
+                    <mat-hint>{{ 'auth.reset.passwordHint' | translate }}</mat-hint>
                     @if (passwordForm.get('newPassword')?.hasError('required')) {
                       <mat-error>
                         {{ 'profile.errors.newPasswordRequired' | translate }}
@@ -72,7 +81,11 @@
                   </mat-form-field>
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.confirmPassword' | translate }}</mat-label>
-                    <input aria-label="{{ 'profile.confirmPassword' | translate }}" matInput formControlName="confirmPassword" type="password" required autocomplete="new-password">
+                    <input aria-label="{{ 'profile.confirmPassword' | translate }}" matInput formControlName="confirmPassword" [type]="hideConfirmPassword ? 'password' : 'text'" required autocomplete="new-password">
+                    <button mat-icon-button matSuffix type="button" (click)="hideConfirmPassword = !hideConfirmPassword"
+                      [attr.aria-label]="'auth.hideConfirmPassword' | translate" [attr.aria-pressed]="hideConfirmPassword">
+                      <mat-icon>{{ hideConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
                     @if (passwordForm.get('confirmPassword')?.hasError('required')) {
                       <mat-error>
                         {{ 'profile.errors.confirmRequired' | translate }}

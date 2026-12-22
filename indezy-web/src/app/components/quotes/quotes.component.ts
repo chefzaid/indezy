@@ -294,7 +294,7 @@ export class QuotesComponent implements OnInit {
     const today = new Date().toLocaleDateString('sv');
     const data: InvoiceDateDialogData = { titleKey: 'quotes.sendTitle', messageKey: 'quotes.sendMessage', labelKey: 'quotes.sendDate',
       confirmKey: 'quotes.send', date: today, max: today };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px' }).afterClosed().subscribe((date?: string) => {
+    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed().subscribe((date?: string) => {
       if (date) {
         this.apply(this.quoteService.send(quote.id, date), 'quotes.sent');
       }

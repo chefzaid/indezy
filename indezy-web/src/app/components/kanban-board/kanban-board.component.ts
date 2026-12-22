@@ -193,7 +193,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
       seasonId: this.seasonId
     };
 
-    this.dialog.open(KanbanQuickAddDialogComponent, { data: dialogData, width: '480px' })
+    this.dialog.open(KanbanQuickAddDialogComponent, { data: dialogData, width: '480px', maxWidth: '95vw' })
       .afterClosed()
       .pipe(takeUntil(this.destroy$))
       .subscribe(created => {

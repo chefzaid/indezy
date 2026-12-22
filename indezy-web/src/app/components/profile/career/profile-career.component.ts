@@ -101,7 +101,7 @@ import { ExperienceDialogComponent } from './experience-dialog.component';
     .heading h2 { margin: 0; font-size: 1.15rem; }
     .hint, .muted { color: var(--app-text-muted); font-size: 0.9rem; }
     .hint { margin: 0 0 12px; }
-    .entry { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 12px 8px 12px 16px; }
+    .entry { display: flex; flex-direction: row; align-items: center; gap: 12px; margin-bottom: 8px; padding: 12px 8px 12px 16px; }
     .kind { flex: none; color: var(--app-link); }
     .text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
     .text h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }

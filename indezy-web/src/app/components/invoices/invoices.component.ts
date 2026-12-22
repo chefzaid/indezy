@@ -279,7 +279,7 @@ export class InvoicesComponent implements OnInit {
     const today = new Date().toLocaleDateString('sv');
     const data: InvoiceDateDialogData = { titleKey: 'invoices.issueTitle', messageKey: 'invoices.issueMessage', labelKey: 'invoices.issueDate',
       confirmKey: 'invoices.issue', date: today, max: today };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px' }).afterClosed().subscribe((date?: string) => {
+    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed().subscribe((date?: string) => {
       if (date) {
         this.apply(this.invoiceService.issue(invoice.id, date), 'invoices.issued');
       }
@@ -362,7 +362,7 @@ export class InvoicesComponent implements OnInit {
     const today = new Date().toLocaleDateString('sv');
     const data: InvoiceDateDialogData = { titleKey: 'invoices.paidTitle', messageKey: 'invoices.paidMessage',
       messageParams: { number: invoice.number }, labelKey: 'invoices.paidOn', confirmKey: 'invoices.markPaid', date: today, max: today };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px' }).afterClosed().subscribe((date?: string) => {
+    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed().subscribe((date?: string) => {
       if (date) {
         this.apply(this.invoiceService.setPaid(invoice.id, date), 'invoices.paidDone');
       }

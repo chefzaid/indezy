@@ -12,7 +12,9 @@
 .season-form {
   display: flex;
   flex-direction: column;
-  min-width: min(460px, 80vw);
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
   padding-top: 4px;
 }
 

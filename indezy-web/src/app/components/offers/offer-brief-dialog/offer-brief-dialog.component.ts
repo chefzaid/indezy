@@ -47,7 +47,7 @@ const TEXT_MAX = 2_000;
   `,
   styles: [`
     .hint { margin: 0 0 12px; color: var(--app-text-muted); }
-    .full { width: 100%; min-width: min(520px, 80vw); }
+    .full { width: 100%; min-width: 0; }
     .error { color: var(--mat-sys-error); }
     mat-spinner { display: inline-block; margin-right: 8px; vertical-align: middle; }
   `],

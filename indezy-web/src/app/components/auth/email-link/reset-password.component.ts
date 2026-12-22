@@ -63,8 +63,10 @@ import { emailLinkToken } from './email-link-token';
                   [attr.aria-label]="'auth.hideConfirmPassword' | translate" [attr.aria-pressed]="hideConfirm">
                   <mat-icon>{{ hideConfirm ? 'visibility_off' : 'visibility' }}</mat-icon>
                 </button>
-                @if (form.hasError('mismatch') && (form.controls.confirm.touched || form.controls.confirm.dirty)) {
-                  <mat-hint class="mismatch">{{ 'auth.reset.mismatch' | translate }}</mat-hint>
+                @if (form.controls.confirm.hasError('required')) {
+                  <mat-error>{{ 'auth.confirmPasswordRequired' | translate }}</mat-error>
+                } @else if (form.controls.confirm.hasError('mismatch')) {
+                  <mat-error>{{ 'auth.reset.mismatch' | translate }}</mat-error>
                 }
               </mat-form-field>
               <button mat-flat-button color="primary" type="submit" class="submit-button full-width" [disabled]="form.invalid || saving" data-reset-save>
@@ -93,8 +95,22 @@ export class ResetPasswordComponent {
   readonly form = inject(FormBuilder).nonNullable.group({
     password: ['', [Validators.required, Validators.minLength(8), passwordMaxBytes]],
     confirm: ['', Validators.required]
-  }, { validators: (group: AbstractControl): ValidationErrors | null =>
-    group.get('password')?.value === group.get('confirm')?.value ? null : { mismatch: true } });
+  }, { validators: (group: AbstractControl): ValidationErrors | null => {
+    const password = group.get('password');
+    const confirm = group.get('confirm');
+    const mismatch = password?.value !== confirm?.value;
+    if (confirm) {
+      if (mismatch && confirm.value) {
+        if (!confirm.hasError('mismatch')) {
+          confirm.setErrors({ ...confirm.errors, mismatch: true });
+        }
+      } else if (confirm.hasError('mismatch')) {
+        const remaining = Object.entries(confirm.errors ?? {}).filter(([key]) => key !== 'mismatch');
+        confirm.setErrors(remaining.length ? Object.fromEntries(remaining) : null);
+      }
+    }
+    return mismatch ? { mismatch: true } : null;
+  } });
   hidePassword = true;
   hideConfirm = true;
   saving = false;

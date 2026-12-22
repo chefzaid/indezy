@@ -16,6 +16,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ProjectService } from '../../../services/project/project.service';
 import { DictationService } from '../../services/dictation.service';
 import { CopyService } from '../../services/copy.service';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 
 /** The longest debrief read, as the server reads it. */
 export const DEBRIEF_MAX = 4000;
@@ -184,6 +185,10 @@ export class AiDebriefDialogComponent implements OnDestroy {
   /** What the dictation is still hearing, shown under the debrief until it is final. */
   hearing = '';
 
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => this.notes.dirty && !this.debrief && !this.reading);
+  }
+
   get dictating(): boolean {
     return this.dictation.listening();
   }
@@ -305,7 +310,7 @@ export class AiDebriefDialogComponent implements OnDestroy {
     const debrief = this.debrief;
     if (debrief && this.data.project) {
       this.dialog.open(ProjectEmailDialogComponent, { data: { ...this.data.project, draft: { subject: debrief.thankYouSubject, body: debrief.thankYouBody } },
-        autoFocus: 'first-tabbable', maxWidth: '95vw' });
+        width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
     }
   }
 

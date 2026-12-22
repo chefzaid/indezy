@@ -40,7 +40,7 @@ export interface AttachmentPreviewData {
     .preview-title { overflow-wrap: anywhere; }
     .preview-content { display: flex; justify-content: center; max-height: 80vh; }
     img { max-width: 100%; max-height: 75vh; object-fit: contain; border-radius: 8px; border: 1px solid var(--app-border); }
-    iframe { width: min(900px, 85vw); height: 75vh; border: 1px solid var(--app-border); border-radius: 8px; }
+    iframe { width: min(900px, 100%); height: 75vh; border: 1px solid var(--app-border); border-radius: 8px; }
   `,
   changeDetection: ChangeDetectionStrategy.Eager
 })

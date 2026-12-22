@@ -27,13 +27,15 @@
                   <dt>{{ 'ai.settings.tasks.' + task | translate }}</dt>
                   @if (status.ownKey) {
                     <dd>
-                      <mat-select [value]="status.chosen?.[task] ?? null" (selectionChange)="chooseModel(task, $event.value)" [disabled]="saving"
-                        [attr.data-ai-task-model]="task" [aria-label]="'ai.settings.tasks.' + task | translate">
-                        <mat-option [value]="null">{{ 'ai.settings.keepModel' | translate:{ model: ('ai.models.' + (status.model ?? model) | translate) } }}</mat-option>
-                        @for (option of models; track option) {
-                          <mat-option [value]="option">{{ 'ai.models.' + option | translate }}</mat-option>
-                        }
-                      </mat-select>
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="task-select-field">
+                        <mat-select [value]="status.chosen?.[task] ?? null" (selectionChange)="chooseModel(task, $event.value)" [disabled]="saving"
+                          [attr.data-ai-task-model]="task" [aria-label]="'ai.settings.tasks.' + task | translate">
+                          <mat-option [value]="null">{{ 'ai.settings.keepModel' | translate:{ model: ('ai.models.' + (status.model ?? model) | translate) } }}</mat-option>
+                          @for (option of models; track option) {
+                            <mat-option [value]="option">{{ 'ai.models.' + option | translate }}</mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
                     </dd>
                   } @else {
                     <dd>{{ 'ai.models.' + model | translate }}</dd>

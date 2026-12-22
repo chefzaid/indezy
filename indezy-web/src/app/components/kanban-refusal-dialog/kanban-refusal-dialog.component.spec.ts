@@ -86,6 +86,6 @@ describe('KanbanRefusalDialogComponent', () => {
 
     KanbanRefusalDialogComponent.open(dialog, data);
 
-    expect(dialog.open).toHaveBeenCalledWith(KanbanRefusalDialogComponent, { data, autoFocus: 'dialog' });
+    expect(dialog.open).toHaveBeenCalledWith(KanbanRefusalDialogComponent, { data, width: '460px', maxWidth: '95vw', autoFocus: 'dialog' });
   });
 });

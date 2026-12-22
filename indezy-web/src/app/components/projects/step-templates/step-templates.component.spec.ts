@@ -73,7 +73,7 @@ describe('StepTemplatesComponent', () => {
 
     component.save();
 
-    expect(dialog.open).toHaveBeenCalledWith(TemplateSaveDialogComponent, { data: project, autoFocus: 'first-tabbable' });
+    expect(dialog.open).toHaveBeenCalledWith(TemplateSaveDialogComponent, { data: project, width: '460px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   });
 
   it('deletes a template once confirmed, without applying it', () => {

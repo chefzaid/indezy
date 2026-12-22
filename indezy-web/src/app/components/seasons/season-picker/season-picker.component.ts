@@ -143,7 +143,7 @@ export class SeasonPickerComponent implements OnInit {
   }
 
   private openDialog(data: SeasonDialogData): void {
-    this.dialog.open(SeasonDialogComponent, { data, autoFocus: 'first-tabbable' })
+    this.dialog.open(SeasonDialogComponent, { data, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
       .afterClosed()
       .subscribe((saved?: Season) => {
         if (saved?.id) {

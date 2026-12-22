@@ -27,7 +27,7 @@ interface ClientChoice {
   selector: 'app-template-save-dialog',
   imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslateModule],
   templateUrl: './template-save-dialog.component.html',
-  styles: ['.template-form { display: flex; flex-direction: column; min-width: min(400px, 80vw); padding-top: 4px; }'],
+  styles: ['.template-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; }'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class TemplateSaveDialogComponent {

@@ -78,7 +78,7 @@ export class OfferSavedSearchesComponent implements OnInit {
   save(): void {
     const name = this.query.q?.trim() || this.query.skills[0] || this.translate.instant('offers.savedSearches.defaultName');
     const data: SaveSearchDialogData = { name };
-    this.dialog.open<SaveSearchDialogComponent, SaveSearchDialogData, string>(SaveSearchDialogComponent, { data, width: '440px' })
+    this.dialog.open<SaveSearchDialogComponent, SaveSearchDialogData, string>(SaveSearchDialogComponent, { data, width: '440px', maxWidth: '95vw' })
       .afterClosed()
       .pipe(
         filter((name): name is string => !!name),
@@ -105,7 +105,7 @@ export class OfferSavedSearchesComponent implements OnInit {
   editEmails(search: SavedOfferSearch): void {
     const data: SavedSearchEmailsDialogData = { search };
     this.dialog.open<SavedSearchEmailsDialogComponent, SavedSearchEmailsDialogData, SavedSearchEmailsUpdate>(SavedSearchEmailsDialogComponent,
-      { data, width: '480px' })
+      { data, width: '480px', maxWidth: '95vw' })
       .afterClosed()
       .pipe(
         filter((emails): emails is SavedSearchEmailsUpdate => !!emails),

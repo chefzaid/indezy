@@ -95,7 +95,7 @@ describe('ProjectDetailComponent steps', () => {
       (fixture.nativeElement.querySelector('.add-step-btn') as HTMLButtonElement).click();
 
       expect(dialog.open).toHaveBeenCalledWith(InterviewStepDialogComponent, {
-        data: { projectId: 12, step: undefined }, autoFocus: 'first-tabbable'
+        data: { projectId: 12, step: undefined }, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable'
       });
       expect(stepService.getByProjectIdOrderByDate).toHaveBeenCalledTimes(2);
       expect(projectService.getById).toHaveBeenCalledTimes(2);

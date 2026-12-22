@@ -115,6 +115,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   isLoading = false;
   isUpdating = false;
   selectedTabIndex = 0;
+  hideCurrentPassword = true;
+  hideNewPassword = true;
+  hideConfirmPassword = true;
 
   twoFactorEnabled = false;
   twoFactorSetup: TwoFactorSetup | null = null;

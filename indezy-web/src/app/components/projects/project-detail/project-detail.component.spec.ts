@@ -324,7 +324,7 @@ describe('ProjectDetailComponent', () => {
 
       (fixture.nativeElement.querySelector('.skill-rename-btn') as HTMLButtonElement).click();
 
-      expect(dialog.open).toHaveBeenCalledWith(RenameTagDialogComponent, { data: { tags: ['Java', 'Spring', 'Kafka'] }, autoFocus: false });
+      expect(dialog.open).toHaveBeenCalledWith(RenameTagDialogComponent, { data: { tags: ['Java', 'Spring', 'Kafka'] }, width: '440px', maxWidth: '95vw', autoFocus: false });
       expect(projectService.renameTag).toHaveBeenCalledWith(7, 'Kafka', 'Apache Kafka');
       expect(notifications.success).toHaveBeenCalledWith('projects.skills.renameSuccess', 3000, { count: 4 });
       expect(projectService.getById).toHaveBeenCalledTimes(2);

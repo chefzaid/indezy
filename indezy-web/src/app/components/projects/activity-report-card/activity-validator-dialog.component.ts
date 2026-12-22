@@ -70,7 +70,10 @@ const NEW_CONTACT = -1;
           <div class="new-contact" formGroupName="added">
             <mat-form-field appearance="outline">
               <mat-label>{{ 'activityReports.validator.firstName' | translate }}</mat-label>
-              <input matInput formControlName="firstName" autocomplete="off" maxlength="100" data-validator-first-name>
+              <input matInput formControlName="firstName" autocomplete="off" maxlength="100" required data-validator-first-name>
+              @if (form.controls.added.controls.firstName.invalid) {
+                <mat-error>{{ 'common.required' | translate }}</mat-error>
+              }
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'activityReports.validator.lastName' | translate }}</mat-label>
@@ -78,7 +81,12 @@ const NEW_CONTACT = -1;
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'activityReports.validator.email' | translate }}</mat-label>
-              <input matInput type="email" formControlName="email" autocomplete="off" maxlength="255" data-validator-email>
+              <input matInput type="email" formControlName="email" autocomplete="off" maxlength="255" required data-validator-email>
+              @if (form.controls.added.controls.email.hasError('required')) {
+                <mat-error>{{ 'common.required' | translate }}</mat-error>
+              } @else if (form.controls.added.controls.email.invalid) {
+                <mat-error>{{ 'common.invalidEmail' | translate }}</mat-error>
+              }
             </mat-form-field>
             @if (data.companies.length > 1) {
               <mat-form-field appearance="outline">
@@ -109,7 +117,7 @@ const NEW_CONTACT = -1;
   styles: [`
     .intro { margin: 0 0 12px; }
     .hint { margin: 0 0 12px; color: var(--app-text-muted); font-size: .875rem; }
-    .validator-form { display: flex; flex-direction: column; min-width: min(520px, 80vw); }
+    .validator-form { display: flex; flex-direction: column; width: 100%; min-width: 0; }
     .contacts { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 8px; }
     .detail { color: var(--app-text-muted); font-size: .875rem; }
     .new-contact { display: flex; flex-direction: column; padding-left: 8px; }

@@ -253,7 +253,7 @@ const MEMBER_MISSIONS = 5;
     .full { width: 100%; }
     .own { margin: 4px 0 8px 32px; }
     .target-cv { width: 200px; max-width: 100%; margin: 4px 0 4px 8px; vertical-align: middle; }
-    .row { display: flex; justify-content: flex-end; margin-top: 8px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
     .when { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 12px; }
     .when mat-form-field { flex: 1 1 200px; }
     .waiting-title { margin: 16px 0 4px; font-weight: 500; }

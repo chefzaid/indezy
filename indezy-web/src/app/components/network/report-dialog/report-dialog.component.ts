@@ -25,7 +25,7 @@ export interface ReportSubject {
   selector: 'app-report-dialog',
   imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, TranslateModule],
   templateUrl: './report-dialog.component.html',
-  styles: ['.report-form { display: flex; flex-direction: column; min-width: min(420px, 80vw); padding-top: 4px; } .hint { margin-top: 0; }'],
+  styles: ['.report-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; } .hint { margin-top: 0; }'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ReportDialogComponent {
@@ -48,7 +48,8 @@ export class ReportDialogComponent {
 
   /** Opens the dialog; it emits whether the report was sent. */
   static open(dialog: MatDialog, subject: ReportSubject): Observable<boolean | undefined> {
-    return dialog.open<ReportDialogComponent, ReportSubject, boolean>(ReportDialogComponent, { data: subject }).afterClosed();
+    return dialog.open<ReportDialogComponent, ReportSubject, boolean>(ReportDialogComponent,
+      { data: subject, width: '480px', maxWidth: '95vw' }).afterClosed();
   }
 
   send(): void {
