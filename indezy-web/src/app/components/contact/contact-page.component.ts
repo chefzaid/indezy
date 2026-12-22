@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -38,6 +38,7 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly seo = inject(PublicSeoService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   ngOnInit(): void {
     if (!this.auth.isAuthenticated()) {
@@ -86,15 +87,17 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
     const email = value.email.trim();
     this.sending = true;
     this.error = null;
+    const lang = this.translate.getCurrentLang?.() || this.translate.currentLang || '';
     this.support.contact({
       email, kind: value.kind, subject: value.subject.trim(), description: value.description.trim(),
-      language: (this.translate.currentLang ?? '').startsWith('en') ? 'EN' : 'FR', website: value.website || null
+      language: lang.startsWith('en') ? 'EN' : 'FR', website: value.website || null
     }).subscribe({
       next: () => {
         this.sending = false;
         this.sentTo = email;
         this.form.reset({ email, kind: value.kind, subject: '', description: '', website: '' });
         this.changes.markForCheck();
+        setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[data-contact-sent]')?.focus());
       },
       error: (failure: HttpErrorResponse) => {
         this.sending = false;
@@ -107,5 +110,7 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
   /** Back to an empty message, the address kept. */
   writeAgain(): void {
     this.sentTo = null;
+    this.changes.markForCheck();
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[data-contact-email]')?.focus());
   }
 }

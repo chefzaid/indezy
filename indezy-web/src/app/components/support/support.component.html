@@ -24,7 +24,7 @@
         <div class="files">
           <input #filesInput type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf"
             (change)="choose($event)" data-support-files [attr.aria-label]="'support.addFiles' | translate">
-          <button mat-stroked-button type="button" (click)="filesInput.click()" [disabled]="files.length >= 3" data-support-add-files>
+          <button mat-stroked-button type="button" (click)="filesInput.click()" [disabled]="files.length >= maxFiles" data-support-add-files>
             <mat-icon>attach_file</mat-icon>{{ 'support.addFiles' | translate }}
           </button>
           <span class="hint">{{ 'support.filesHint' | translate }}</span>
@@ -68,7 +68,7 @@
     <mat-card class="request" [attr.data-support-request]="request.id">
       <mat-card-content>
         <div class="request-head">
-          <strong>{{ request.subject }}</strong>
+          <h3 class="request-subject">{{ request.subject }}</h3>
           <span class="status" [class]="request.status.toLowerCase()">{{ 'support.statuses.' + request.status | translate }}</span>
         </div>
         <p class="meta">{{ 'support.kinds.' + request.kind | translate }} · {{ request.createdAt | date:'medium' }}</p>

@@ -4,9 +4,10 @@ import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { useAddressLanguage } from './help-language';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 
+import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AuthService } from '../../services/auth/auth.service';
 import { MarkdownHeading } from '../../shared/components/markdown/markdown';
 import { MarkdownViewComponent } from '../../shared/components/markdown/markdown-view.component';
@@ -49,11 +50,18 @@ export class HelpArticleComponent implements OnInit {
   previous: HelpArticle | undefined;
   next: HelpArticle | undefined;
   headings: MarkdownHeading[] = [];
+  private pendingFragment: string | null = null;
 
   ngOnInit(): void {
     useAddressLanguage(this.route, this.auth, this.translate);
     const language = this.route.snapshot?.data?.['language'];
     this.basePath = language === 'fr' ? '/aide' : language === 'en' ? '/en/help' : '/help';
+    this.route.fragment?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => {
+      this.pendingFragment = fragment;
+      if (fragment && this.headings.length) {
+        this.scrollToHeading(fragment, false);
+      }
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.article = helpArticle(params.get('slug'));
       if (this.article) {
@@ -72,21 +80,31 @@ export class HelpArticleComponent implements OnInit {
             ogType: 'article'
           });
         }
+      } else {
+        this.pageTitle.nameCurrentPageAfter('help.notFound');
       }
       const at = this.article ? HELP_ARTICLES.indexOf(this.article) : -1;
       this.previous = at > 0 ? HELP_ARTICLES[at - 1] : undefined;
       this.next = at >= 0 && at < HELP_ARTICLES.length - 1 ? HELP_ARTICLES[at + 1] : undefined;
       this.headings = [];
-      this.answered = this.article && answeredOnThisDevice().includes(this.article.slug) ? true : null;
+      const saved = this.article ? answeredOnThisDevice()[this.article.slug] : undefined;
+      this.answered = saved !== undefined ? saved : null;
       this.changes.markForCheck();
-      window.scrollTo?.({ top: 0 });
-      document.querySelector('.app-main-content')?.scrollTo?.({ top: 0 });
+      if (!this.pendingFragment) {
+        window.scrollTo?.({ top: 0 });
+        document.querySelector('.app-main-content')?.scrollTo?.({ top: 0 });
+      }
     });
   }
 
   showHeadings(headings: MarkdownHeading[]): void {
     this.headings = headings;
     this.changes.markForCheck();
+    const fragment = this.pendingFragment ?? this.route.snapshot?.fragment ?? null;
+    if (fragment) {
+      this.pendingFragment = null;
+      setTimeout(() => this.scrollToHeading(fragment, false));
+    }
   }
 
   /** Counts whether the article helped (nothing about who said it), once on this device. */
@@ -97,26 +115,58 @@ export class HelpArticleComponent implements OnInit {
     }
     this.answered = helpful;
     try {
-      localStorage.setItem(HelpArticleComponent.ANSWERED_KEY, JSON.stringify([...answeredOnThisDevice(), slug].slice(-100)));
+      const updated = { ...answeredOnThisDevice(), [slug]: helpful };
+      const entries = Object.entries(updated).slice(-100);
+      localStorage.setItem(HelpArticleComponent.ANSWERED_KEY, JSON.stringify(Object.fromEntries(entries)));
     } catch {
       // Storage refused (private browsing): the question may come back.
     }
-    this.http.post(`${environment.apiUrl}/public/help/${slug}/feedback`, { helpful }).subscribe({ error: () => undefined });
+    this.http.post(`${environment.apiUrl}/public/help/${slug}/feedback`, { helpful },
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).subscribe({ error: () => undefined });
   }
 
-  /** Scrolls to a section of the article. */
+  /** Scrolls to a section of the article, updates URL fragment, and moves focus for keyboard readers. */
   jump(event: Event, id: string): void {
     event.preventDefault();
+    try {
+      history.replaceState(null, '', `#${id}`);
+    } catch {
+      // History update optional in sandboxed frames.
+    }
+    this.scrollToHeading(id, true);
+  }
+
+  private scrollToHeading(id: string, focusHeading: boolean): void {
+    const target = document.getElementById(id);
+    if (!target) {
+      return;
+    }
     const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    if (focusHeading) {
+      target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    }
   }
 }
 
-function answeredOnThisDevice(): string[] {
+function answeredOnThisDevice(): Record<string, boolean> {
   try {
-    const stored = JSON.parse(localStorage.getItem('indezy.help.answered') ?? '[]');
-    return Array.isArray(stored) ? stored.filter((slug): slug is string => typeof slug === 'string') : [];
+    const stored = JSON.parse(localStorage.getItem('indezy.help.answered') ?? '{}');
+    if (Array.isArray(stored)) {
+      return Object.fromEntries(stored.filter((slug): slug is string => typeof slug === 'string').map(slug => [slug, true]));
+    }
+    if (stored && typeof stored === 'object') {
+      const result: Record<string, boolean> = {};
+      for (const [slug, val] of Object.entries(stored)) {
+        if (typeof val === 'boolean') {
+          result[slug] = val;
+        }
+      }
+      return result;
+    }
+    return {};
   } catch {
-    return [];
+    return {};
   }
 }

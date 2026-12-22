@@ -7,32 +7,35 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
 import { MarkdownViewComponent, articleLanguage } from '../../shared/components/markdown/markdown-view.component';
 import { HELP_ARTICLES, HelpArticle } from './help-articles';
-import { HelpHit, HelpSearchService } from './help-search.service';
+import { HelpHit, HelpSearchService, highlightTerms } from './help-search.service';
 import type { HelpPanelData } from './help-panel.service';
 import { countKey } from '../../shared/utils/count-key';
 
 /** The help article of each page of the app, by the first segments of its address; the getting started one elsewhere. */
 const ARTICLE_BY_PATH: readonly [RegExp, string][] = [
-  [/^\/dashboard/, 'dashboard'],
+  [/^\/(dashboard|review)/, 'dashboard'],
   [/^\/(projects|kanban|archive|timeline)/, 'pipeline'],
-  [/^\/offers/, 'offers'],
-  [/^\/(clients|contacts)/, 'clients-contacts'],
+  [/^\/(offers|market-report)/, 'offers'],
+  [/^\/(clients|contacts|sources)/, 'clients-contacts'],
   [/^\/calendar/, 'calendar'],
   [/^\/activity-reports/, 'activity-reports'],
   [/^\/(invoices|quotes|expenses)/, 'invoices-quotes'],
   [/^\/documents/, 'documents'],
-  [/^\/network/, 'network'],
-  [/^\/(profile|welcome)/, 'account']
+  [/^\/(network|m\/)/, 'network'],
+  [/^\/(profile|welcome)/, 'account'],
+  [/^\/support/, 'faq']
 ];
 
 /** The help article that explains the page at {@code url}. */
 export function helpArticleFor(url: string): HelpArticle {
   const path = url.split(/[?#]/)[0];
-  const slug = ARTICLE_BY_PATH.find(([pattern]) => pattern.test(path))?.[1] ?? 'getting-started';
+  const helpSlug = /^\/(?:aide|en\/help|help)\/([a-z0-9-]+)$/.exec(path)?.[1];
+  const slug = helpSlug ?? ARTICLE_BY_PATH.find(([pattern]) => pattern.test(path))?.[1] ?? 'getting-started';
   return HELP_ARTICLES.find(article => article.slug === slug) ?? HELP_ARTICLES[0];
 }
 
@@ -43,18 +46,25 @@ export function helpArticleFor(url: string): HelpArticle {
  */
 @Component({
   selector: 'app-help-panel',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule,
     TranslateModule, MarkdownViewComponent],
   template: `
     <div class="head">
-      <h2 mat-dialog-title><mat-icon aria-hidden="true">{{ article.icon }}</mat-icon>{{ 'help.articles.' + article.slug + '.title' | translate }}</h2>
+      <h2 mat-dialog-title tabindex="-1" data-help-panel-title><mat-icon aria-hidden="true">{{ article.icon }}</mat-icon>{{ 'help.articles.' + article.slug + '.title' | translate }}</h2>
       <button mat-icon-button type="button" mat-dialog-close [aria-label]="'common.close' | translate"><mat-icon>close</mat-icon></button>
     </div>
     <mat-dialog-content class="content" data-help-panel>
       <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
         <mat-icon matPrefix aria-hidden="true">search</mat-icon>
         <mat-label>{{ 'help.panel.search' | translate }}</mat-label>
-        <input matInput type="search" [formControl]="query" maxlength="80" data-help-panel-search>
+        <input matInput type="search" [formControl]="query" maxlength="80" (keydown.escape)="clearSearch($event)" data-help-panel-search>
+        @if (searching) {
+          <mat-spinner matSuffix diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+        } @else if (query.value) {
+          <button mat-icon-button matSuffix type="button" (click)="clearSearch()" [attr.aria-label]="'common.clear' | translate">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
       </mat-form-field>
       <p class="cdk-visually-hidden" role="status" data-help-panel-status>
         @if (hits !== null) {
@@ -68,7 +78,7 @@ export function helpArticleFor(url: string): HelpArticle {
               <button type="button" class="hit" (click)="show(hit.article)" [attr.data-help-panel-hit]="hit.article.slug">
                 <strong>{{ 'help.articles.' + hit.article.slug + '.title' | translate }}</strong>
                 @if (hit.excerpt) {
-                  <span>{{ hit.excerpt }}</span>
+                  <span>@for (part of highlightTerms(hit.excerpt, query.value); track $index) {@if (part.hit) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                 }
               </button>
             </li>
@@ -109,12 +119,18 @@ export function helpArticleFor(url: string): HelpArticle {
     .hit:hover { background: var(--app-hover); }
     .hit:focus-visible { background: var(--app-hover); outline: 2px solid var(--app-link); outline-offset: -2px; }
     .hit span { color: var(--app-text-muted); font-size: 0.9em; }
+    .hit mark { padding: 0 2px; border-radius: 3px; background: var(--app-mark-bg); color: var(--app-text); }
+    @media (max-width: 599.98px) {
+      .actions { gap: 4px; padding: 8px 12px; }
+      .actions a { font-size: 0.8125rem; padding: 0 8px; min-height: 36px; }
+    }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class HelpPanelComponent implements OnInit {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
+  readonly highlightTerms = highlightTerms;
 
   private readonly data = inject<HelpPanelData>(MAT_DIALOG_DATA);
   /** The article shown: the one opened on at first, then one found by the search. */
@@ -126,6 +142,7 @@ export class HelpPanelComponent implements OnInit {
   readonly query = new FormControl('', { nonNullable: true });
   /** The articles found while a search is typed (two characters or more); null otherwise, showing the article. */
   hits: HelpHit[] | null = null;
+  searching = false;
   private readonly dialogRef = inject(MatDialogRef<HelpPanelComponent>);
   private readonly searcher = inject(HelpSearchService);
   private readonly changes = inject(ChangeDetectorRef);
@@ -153,12 +170,32 @@ export class HelpPanelComponent implements OnInit {
   };
 
   ngOnInit(): void {
-    this.query.valueChanges.pipe(debounceTime(200), map(typed => typed.trim()), distinctUntilChanged(),
-      switchMap(typed => typed.length < 2 ? of(null) : this.searcher.search(typed)), takeUntilDestroyed(this.destroyRef))
-      .subscribe(hits => {
-        this.hits = hits;
+    this.query.valueChanges.pipe(
+      debounceTime(200),
+      map(typed => typed.trim()),
+      distinctUntilChanged(),
+      tap(typed => {
+        this.searching = typed.length >= 2;
         this.changes.markForCheck();
-      });
+      }),
+      switchMap(typed => typed.length < 2 ? of(null) : this.searcher.search(typed)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(hits => {
+      this.hits = hits;
+      this.searching = false;
+      this.changes.markForCheck();
+    });
+  }
+
+  clearSearch(event?: Event): void {
+    if (!this.query.value) {
+      return;
+    }
+    event?.stopPropagation();
+    this.query.setValue('');
+    this.hits = null;
+    this.searching = false;
+    this.changes.markForCheck();
   }
 
   /** Once the article shows, scrolls to the section it was opened on, in the reading language. */
@@ -171,13 +208,15 @@ export class HelpPanelComponent implements OnInit {
     }
   }
 
-  /** Opens a found article in the panel, the search cleared. */
+  /** Opens a found article in the panel, the search cleared, and moves focus to the article title. */
   show(article: HelpArticle): void {
     this.article = article;
     this.section = undefined;
     this.query.setValue('');
     this.hits = null;
+    this.searching = false;
     this.changes.markForCheck();
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[data-help-panel-title]')?.focus());
   }
 
   close(): void {

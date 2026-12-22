@@ -19,6 +19,9 @@ test('every email, phone or link field brings up its keyboard', () => {
     const html = readFileSync(new URL(path, root), 'utf8');
     for (const match of html.matchAll(/<input\b[\s\S]*?>/g)) {
       const tag = match[0];
+      if (/tabindex="-1"/.test(tag)) {
+        continue;
+      }
       const control = /formControlName="([^"]+)"|\[formControl\]="([^"]+)"|\[\(ngModel\)\]="([^"]+)"/.exec(tag);
       const name = control && (control[1] ?? control[2] ?? control[3]);
       const kind = name && KINDS.find(candidate => candidate.name.test(name));

@@ -22,6 +22,7 @@ import { ComplianceShareDialogComponent, ComplianceShareDialogData } from './sha
 import { CompliancePreviewDialogComponent } from './preview-dialog/compliance-preview-dialog.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
+import { HelpLinkComponent } from '../help/help-link.component';
 import { TrainingsSectionComponent } from './trainings/trainings-section.component';
 import { mailtoLink } from '../../shared/utils/email-template';
 import { countKey } from '../../shared/utils/count-key';
@@ -38,7 +39,7 @@ export interface SharedLink {
  */
 @Component({
   selector: 'app-compliance',
-  imports: [PageHeaderComponent, LoadFailedComponent, TrainingsSectionComponent, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule,
+  imports: [PageHeaderComponent, LoadFailedComponent, HelpLinkComponent, TrainingsSectionComponent, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule,
     TranslateModule],
   templateUrl: './compliance.component.html',
   styleUrls: ['./compliance.component.scss'],

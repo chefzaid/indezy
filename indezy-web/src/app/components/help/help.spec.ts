@@ -122,7 +122,7 @@ describe('HelpArticleComponent', () => {
     http.match(() => true).forEach(request => request.flush('Text'));
     params.next(convertToParamMap({ slug: 'offers' }));
     fixture.detectChanges();
-    expect(fixture.componentInstance.answered).toBeTrue();
+    expect(fixture.componentInstance.answered).toBeFalse();
     localStorage.removeItem('indezy.help.answered');
   });
 });

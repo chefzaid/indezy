@@ -7,13 +7,24 @@
       <a mat-flat-button color="primary" routerLink="/support" data-help-support>
         <mat-icon aria-hidden="true">support_agent</mat-icon>{{ 'support.title' | translate }}
       </a>
+    } @else {
+      <a mat-flat-button color="primary" routerLink="/contact" data-help-contact>
+        <mat-icon aria-hidden="true">mail</mat-icon>{{ 'home.contact' | translate }}
+      </a>
     }
   </app-page-header>
 
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
-    <mat-icon matPrefix>search</mat-icon>
+    <mat-icon matPrefix aria-hidden="true">search</mat-icon>
     <mat-label>{{ 'help.search' | translate }}</mat-label>
-    <input matInput type="search" [formControl]="query" maxlength="80" data-help-search>
+    <input matInput type="search" [formControl]="query" maxlength="80" (keydown.escape)="clearSearch()" data-help-search>
+    @if (searching) {
+      <mat-spinner matSuffix diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+    } @else if (query.value) {
+      <button mat-icon-button matSuffix type="button" (click)="clearSearch()" [attr.aria-label]="'common.clear' | translate" data-help-search-clear>
+        <mat-icon>close</mat-icon>
+      </button>
+    }
   </mat-form-field>
 
   <!-- Said as it changes, without reading the whole list. -->
@@ -32,7 +43,7 @@
           <mat-icon aria-hidden="true">{{ hit.article.icon }}</mat-icon>
           <span class="text">
             <strong>{{ 'help.articles.' + hit.article.slug + '.title' | translate }}</strong>
-            <span class="excerpt">{{ hit.excerpt ?? ('help.articles.' + hit.article.slug + '.summary' | translate) }}</span>
+            <span class="excerpt">@for (part of highlightTerms(hit.excerpt ?? ('help.articles.' + hit.article.slug + '.summary' | translate), query.value); track $index) {@if (part.hit) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
           </span>
         </a>
       }
@@ -74,6 +85,21 @@
         </a>
         <a mat-stroked-button routerLink="/support" fragment="mine" data-help-support-requests>
           <mat-icon aria-hidden="true">forum</mat-icon>{{ 'help.panel.requests' | translate }}
+        </a>
+      </div>
+    </section>
+  } @else {
+    <section class="support-card" aria-labelledby="help-contact-heading" data-help-contact-card>
+      <div class="support-copy">
+        <mat-icon aria-hidden="true">mail</mat-icon>
+        <div>
+          <h2 id="help-contact-heading">{{ 'help.contactTitle' | translate }}</h2>
+          <p>{{ 'help.contactSubtitle' | translate }}</p>
+        </div>
+      </div>
+      <div class="support-actions">
+        <a mat-stroked-button routerLink="/contact" data-help-contact-action>
+          <mat-icon aria-hidden="true">send</mat-icon>{{ 'home.contact' | translate }}
         </a>
       </div>
     </section>

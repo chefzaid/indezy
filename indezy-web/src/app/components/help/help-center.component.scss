@@ -7,7 +7,9 @@
   box-sizing: border-box;
 
   &.public {
-    padding: 24px;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px 16px;
 
     @media (max-width: 599.98px) {
       padding: 12px;
@@ -96,6 +98,13 @@
     color: var(--app-text-muted);
     font-size: 0.875rem;
     line-height: 1.45;
+
+    mark {
+      padding: 0 2px;
+      border-radius: 3px;
+      background: var(--app-mark-bg);
+      color: var(--app-text);
+    }
   }
 }
 

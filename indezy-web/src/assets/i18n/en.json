@@ -3637,6 +3637,8 @@
       "replyAndClose": "Answer and close",
       "none": "No request.",
       "answered": "Answered: the member is told by email",
+      "answeredVisitor": "Answered: the reply was emailed to the visitor",
+      "filterAll": "All",
       "loadError": "The requests could not be loaded.",
       "answerError": "The answer could not be sent.",
       "visitor": "visitor"
@@ -5481,6 +5483,8 @@
   "help": {
     "title": "Help",
     "subtitle": "How Indezy works and everything you can do with it, screen by screen.",
+    "contactTitle": "Need help or have a question?",
+    "contactSubtitle": "Write to the Indezy team without an account; we reply by email.",
     "search": "Search the help",
     "noResult": "No article matches.",
     "found": "{{count}} articles found.",
@@ -5578,7 +5582,7 @@
       "yes": "Yes",
       "no": "No",
       "thanks": "Thanks for telling us.",
-      "thanksNo": "Thanks: we will make it clearer. Write to us from Support if something is missing."
+      "thanksNo": "Thanks: we will make it clearer. Write to us if something is missing:"
     }
   },
   "legal": {
@@ -6136,7 +6140,7 @@
     },
     "send": "Send",
     "sent": "Sent: the answer will show here and come by email.",
-    "dailyLimit": "Up to 10 requests a day: add to an open one, or wait for an answer.",
+    "dailyLimit": "Up to 10 requests a day: please wait until tomorrow before sending another.",
     "sendError": "The request could not be sent: try again in a moment.",
     "loadError": "Your requests could not be loaded.",
     "mine": "My requests",
@@ -6149,11 +6153,11 @@
     },
     "report": "Report",
     "addFiles": "Add screenshots or a PDF",
-    "filesHint": "Up to 3 files of 5 MB: PNG, JPEG or PDF.",
+    "filesHint": "Up to 3 non-empty files of 5 MB: PNG, JPEG, GIF, WebP or PDF.",
     "removeFile": "Remove {{name}}",
     "fileError": "{{name}} could not be added: the request was sent without it.",
     "filesMax": "Up to {{max}} files go with a request.",
-    "fileRefused": "{{name}} is left out: send a PNG, a JPEG or a PDF of 5 MB at most.",
+    "fileRefused": "{{name}} is left out: send a non-empty PNG, JPEG, GIF, WebP or PDF of 5 MB at most.",
     "downloadError": "The file could not be downloaded."
   },
   "contact": {
@@ -6166,7 +6170,7 @@
     "privacy": "Your address is used only to answer you.",
     "sent": "Message sent: the answer will come to {{email}}.",
     "again": "Write another message",
-    "tooMany": "Up to 3 messages an hour: try again later, or write to us directly.",
+    "tooMany": "Too many messages right now: try again later, or write to us directly.",
     "sendError": "The message could not be sent: try again in a moment, or write to us directly.",
     "direct": "You can also write to"
   },

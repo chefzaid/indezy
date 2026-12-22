@@ -1,7 +1,7 @@
 @if (!auth.isAuthenticated()) {
   <app-public-page-header></app-public-page-header>
 }
-<div class="contact-page">
+<div class="contact-page" [class.public]="!auth.isAuthenticated()">
   <article class="card" data-contact-page>
     <h1>{{ 'contact.title' | translate }}</h1>
     <p class="intro">{{ 'contact.intro' | translate }}</p>
@@ -12,7 +12,7 @@
       </p>
     }
     @if (sentTo) {
-      <output class="sent" data-contact-sent>
+      <output class="sent" tabindex="-1" data-contact-sent>
         <mat-icon aria-hidden="true">mark_email_read</mat-icon>
         <span>{{ 'contact.sent' | translate:{ email: sentTo } }}</span>
       </output>
@@ -45,8 +45,7 @@
           <mat-error>{{ 'support.required' | translate }}</mat-error>
         </mat-form-field>
         <div class="trap" aria-hidden="true">
-          <label for="contact-website">Website</label>
-          <input id="contact-website" type="text" inputmode="url" formControlName="website" tabindex="-1" autocomplete="off" data-contact-website>
+          <input id="contact-ext" name="company_ext" type="text" formControlName="website" tabindex="-1" autocomplete="new-password" data-contact-website>
         </div>
         <p class="privacy">
           {{ 'contact.privacy' | translate }} <a routerLink="/legal/privacy">{{ 'legal.privacy' | translate }}</a>

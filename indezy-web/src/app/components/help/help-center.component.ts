@@ -6,16 +6,17 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { useAddressLanguage } from './help-language';
-import { debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
 
 import { AuthService } from '../../services/auth/auth.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { PublicSeoService } from '../../shared/services/public-seo.service';
 import { HELP_ARTICLES, HELP_SECTIONS, HelpArticle, HelpSection } from './help-articles';
-import { HelpHit, HelpSearchService } from './help-search.service';
+import { HelpHit, HelpSearchService, highlightTerms } from './help-search.service';
 import { countKey } from '../../shared/utils/count-key';
 
 /**
@@ -24,7 +25,7 @@ import { countKey } from '../../shared/utils/count-key';
  */
 @Component({
   selector: 'app-help-center',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule,
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, TranslateModule,
     PageHeaderComponent, PublicPageHeaderComponent],
   templateUrl: './help-center.component.html',
   styleUrls: ['./help-center.component.scss'],
@@ -33,6 +34,7 @@ import { countKey } from '../../shared/utils/count-key';
 export class HelpCenterComponent implements OnInit {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
+  readonly highlightTerms = highlightTerms;
 
   private readonly searcher = inject(HelpSearchService);
   private readonly changes = inject(ChangeDetectorRef);
@@ -48,6 +50,14 @@ export class HelpCenterComponent implements OnInit {
   readonly query = new FormControl('', { nonNullable: true });
   /** The articles found while a search is typed (two characters or more); none otherwise. */
   hits: HelpHit[] | null = null;
+  searching = false;
+
+  clearSearch(): void {
+    this.query.setValue('');
+    this.hits = null;
+    this.searching = false;
+    this.changes.markForCheck();
+  }
 
   articles(section: HelpSection): HelpArticle[] {
     return HELP_ARTICLES.filter(article => article.section === section);
@@ -68,11 +78,20 @@ export class HelpCenterComponent implements OnInit {
         language: lang
       });
     }
-    this.query.valueChanges.pipe(debounceTime(200), map(typed => typed.trim()), distinctUntilChanged(),
-      switchMap(typed => typed.length < 2 ? of(null) : this.searcher.search(typed)), takeUntilDestroyed(this.destroyRef))
-      .subscribe(hits => {
-        this.hits = hits;
+    this.query.valueChanges.pipe(
+      debounceTime(200),
+      map(typed => typed.trim()),
+      distinctUntilChanged(),
+      tap(typed => {
+        this.searching = typed.length >= 2;
         this.changes.markForCheck();
-      });
+      }),
+      switchMap(typed => typed.length < 2 ? of(null) : this.searcher.search(typed)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(hits => {
+      this.hits = hits;
+      this.searching = false;
+      this.changes.markForCheck();
+    });
   }
 }

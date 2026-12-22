@@ -3637,6 +3637,8 @@
       "replyAndClose": "Répondre et fermer",
       "none": "Aucune demande.",
       "answered": "Répondu : le membre est prévenu par e-mail",
+      "answeredVisitor": "Répondu : la réponse a été envoyée par e-mail au visiteur",
+      "filterAll": "Toutes",
       "loadError": "Les demandes n'ont pas pu être chargées.",
       "answerError": "La réponse n'a pas pu partir.",
       "visitor": "visiteur"
@@ -5481,6 +5483,8 @@
   "help": {
     "title": "Aide",
     "subtitle": "Comment fonctionne Indezy et tout ce que vous pouvez y faire, écran par écran.",
+    "contactTitle": "Besoin d'aide ou une question ?",
+    "contactSubtitle": "Écrivez à l'équipe d'Indezy sans compte ; nous répondons par e-mail.",
     "search": "Chercher dans l’aide",
     "noResult": "Aucun article ne correspond.",
     "found": "{{count}} articles trouvés.",
@@ -5578,7 +5582,7 @@
       "yes": "Oui",
       "no": "Non",
       "thanks": "Merci de nous le dire.",
-      "thanksNo": "Merci : nous allons le rendre plus clair. Écrivez-nous depuis le Support s'il manque quelque chose."
+      "thanksNo": "Merci : nous allons le rendre plus clair. Écrivez-nous s'il manque quelque chose :"
     }
   },
   "legal": {
@@ -6136,7 +6140,7 @@
     },
     "send": "Envoyer",
     "sent": "Envoyé : la réponse s'affichera ici et arrivera par e-mail.",
-    "dailyLimit": "Jusqu'à 10 demandes par jour : complétez une demande ouverte, ou attendez une réponse.",
+    "dailyLimit": "Jusqu'à 10 demandes par jour : merci d'attendre demain avant d'en envoyer une autre.",
     "sendError": "La demande n'a pas pu partir : réessayez dans un instant.",
     "loadError": "Vos demandes n'ont pas pu être chargées.",
     "mine": "Mes demandes",
@@ -6149,11 +6153,11 @@
     },
     "report": "Signaler",
     "addFiles": "Ajouter des captures ou un PDF",
-    "filesHint": "Jusqu'à 3 fichiers de 5 Mo : PNG, JPEG ou PDF.",
+    "filesHint": "Jusqu'à 3 fichiers non vides de 5 Mo : PNG, JPEG, GIF, WebP ou PDF.",
     "removeFile": "Retirer {{name}}",
     "fileError": "{{name}} n'a pas pu être ajouté : la demande est partie sans lui.",
     "filesMax": "Jusqu'à {{max}} fichiers accompagnent une demande.",
-    "fileRefused": "{{name}} est laissé de côté : envoyez un PNG, un JPEG ou un PDF de 5 Mo au plus.",
+    "fileRefused": "{{name}} est laissé de côté : envoyez un fichier non vide PNG, JPEG, GIF, WebP ou PDF de 5 Mo au plus.",
     "downloadError": "Le fichier n'a pas pu être téléchargé."
   },
   "contact": {
@@ -6166,7 +6170,7 @@
     "privacy": "Votre adresse ne sert qu’à vous répondre.",
     "sent": "Message envoyé : la réponse arrivera à {{email}}.",
     "again": "Écrire un autre message",
-    "tooMany": "Trois messages par heure au plus : réessayez plus tard, ou écrivez-nous directement.",
+    "tooMany": "Trop de messages pour le moment : réessayez plus tard, ou écrivez-nous directement.",
     "sendError": "Le message n’a pas pu être envoyé : réessayez dans un instant, ou écrivez-nous directement.",
     "direct": "Vous pouvez aussi écrire à"
   },

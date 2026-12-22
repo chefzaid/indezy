@@ -38,7 +38,14 @@ form {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 4px 12px;
+}
+
+.request-subject {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .status {

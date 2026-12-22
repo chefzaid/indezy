@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject }
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,15 +21,25 @@ import { saveBlob } from '../../shared/utils/download-file';
  */
 @Component({
   selector: 'app-admin-support',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
   template: `
     @if (loadFailed) {
       <app-load-failed messageKey="admin.support.loadError" (retry)="load()"></app-load-failed>
     } @else if (loading) {
       <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     } @else {
+      @if (requests.length) {
+        <div class="filter-bar">
+          <mat-button-toggle-group [(ngModel)]="statusFilter" hideSingleSelectionIndicator [attr.aria-label]="'common.filter' | translate">
+            <mat-button-toggle value="ALL">{{ 'admin.support.filterAll' | translate }} ({{ requests.length }})</mat-button-toggle>
+            <mat-button-toggle value="OPEN">{{ 'support.statuses.OPEN' | translate }}</mat-button-toggle>
+            <mat-button-toggle value="ANSWERED">{{ 'support.statuses.ANSWERED' | translate }}</mat-button-toggle>
+            <mat-button-toggle value="CLOSED">{{ 'support.statuses.CLOSED' | translate }}</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+      }
       <div class="support-list">
-        @for (entry of requests; track entry.request.id) {
+        @for (entry of filteredRequests; track entry.request.id) {
           <mat-card class="request" [attr.data-admin-support]="entry.request.id">
             <mat-card-content>
               <header>
@@ -81,6 +92,7 @@ import { saveBlob } from '../../shared/utils/download-file';
     }
   `,
   styles: [`
+    .filter-bar { display: flex; flex-wrap: wrap; padding-top: 16px; }
     .support-list { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
     .status { padding: 2px 10px; border-radius: 999px; background: var(--app-chip-neutral-bg); color: var(--app-chip-neutral-text); font-size: .75rem; font-weight: 600; }
@@ -103,10 +115,15 @@ export class AdminSupportComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
 
   requests: ReceivedSupportRequest[] = [];
+  statusFilter: 'ALL' | ReceivedSupportRequest['request']['status'] = 'ALL';
   loading = true;
   loadFailed = false;
   readonly sending = new Set<number>();
   readonly drafts: Record<number, string> = {};
+
+  get filteredRequests(): ReceivedSupportRequest[] {
+    return this.statusFilter === 'ALL' ? this.requests : this.requests.filter(entry => entry.request.status === this.statusFilter);
+  }
 
   ngOnInit(): void {
     this.load();
@@ -150,7 +167,7 @@ export class AdminSupportComponent implements OnInit {
         this.sending.delete(id);
         entry.request = request;
         delete this.drafts[request.id];
-        this.notifications.success('admin.support.answered');
+        this.notifications.success(entry.userId === null ? 'admin.support.answeredVisitor' : 'admin.support.answered');
         this.changes.markForCheck();
       },
       error: () => {

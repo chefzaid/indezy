@@ -9,38 +9,41 @@ import { ReceivedSupportRequest, SupportAttachment, SupportKind, SupportRequest,
 @Injectable({ providedIn: 'root' })
 export class SupportService {
   private readonly http = inject(HttpClient);
+  private silent(): { context: HttpContext } {
+    return { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
+  }
 
   send(request: { kind: SupportKind; subject: string; description: string; context: string | null }): Observable<SupportRequest> {
-    return this.http.post<SupportRequest>(`${environment.apiUrl}/support/requests`, request);
+    return this.http.post<SupportRequest>(`${environment.apiUrl}/support/requests`, request, this.silent());
   }
 
   /** A visitor's message from the Contact page, without an account; answered by email. Its page says what went wrong. */
   contact(request: VisitorSupportRequest): Observable<void> {
-    return this.http.post<void>(`${environment.apiUrl}/public/support/requests`, request,
-      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+    return this.http.post<void>(`${environment.apiUrl}/public/support/requests`, request, this.silent());
   }
 
   /** Adds a screenshot or a PDF to a request just sent. */
   attach(requestId: number, file: File): Observable<SupportAttachment> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<SupportAttachment>(`${environment.apiUrl}/support/requests/${requestId}/attachments`, form);
+    return this.http.post<SupportAttachment>(`${environment.apiUrl}/support/requests/${requestId}/attachments`, form, this.silent());
   }
 
   /** A request's file, for its author or an administrator. */
   file(attachment: SupportAttachment): Observable<Blob> {
-    return this.http.get(`${environment.apiUrl}/support/requests/${attachment.requestId}/attachments/${attachment.id}`, { responseType: 'blob' });
+    return this.http.get(`${environment.apiUrl}/support/requests/${attachment.requestId}/attachments/${attachment.id}`,
+      { responseType: 'blob', ...this.silent() });
   }
 
   mine(): Observable<SupportRequest[]> {
-    return this.http.get<SupportRequest[]>(`${environment.apiUrl}/support/requests`);
+    return this.http.get<SupportRequest[]>(`${environment.apiUrl}/support/requests`, this.silent());
   }
 
   received(): Observable<ReceivedSupportRequest[]> {
-    return this.http.get<ReceivedSupportRequest[]>(`${environment.apiUrl}/admin/support/requests`);
+    return this.http.get<ReceivedSupportRequest[]>(`${environment.apiUrl}/admin/support/requests`, this.silent());
   }
 
   answer(id: number, answer: string, close: boolean): Observable<SupportRequest> {
-    return this.http.put<SupportRequest>(`${environment.apiUrl}/admin/support/requests/${id}`, { answer, close });
+    return this.http.put<SupportRequest>(`${environment.apiUrl}/admin/support/requests/${id}`, { answer, close }, this.silent());
   }
 }

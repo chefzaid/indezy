@@ -647,11 +647,24 @@ html.dark-theme {
   .offline-banner,
   .skip-link,
   .page-actions,
+  app-public-page-header,
   app-messenger-dock,
   app-site-footer,
   app-offer-selection-bar,
-  app-list-selection-bar {
+  app-list-selection-bar,
+  .legal-page .others,
+  .legal-toc,
+  .article-page .index,
+  .article-page .toc,
+  .article-page .mobile-toc,
+  .article-page .mobile-back,
+  .article-page .helpful,
+  .article-page .pager {
     display: none !important;
+  }
+
+  .article-page {
+    display: block !important;
   }
 
   .app-container.app-shell,

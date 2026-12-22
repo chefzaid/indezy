@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, ParamMap } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -55,8 +56,10 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kinds = SUPPORT_KINDS;
+  readonly maxFiles = SUPPORT_FILES_MAX;
   readonly form = inject(FormBuilder).nonNullable.group({
     kind: ['PROBLEM' as SupportKind, Validators.required],
     subject: ['', [trimmed(Validators.required), Validators.maxLength(150)]],
@@ -69,27 +72,64 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   /** The screenshots or PDFs chosen to go with the request. */
   files: File[] = [];
   sending = false;
+  /** Technical context shown before sending (rebuilt on param/language changes, not every CD cycle). */
+  context = '';
+  private pageParam: string | null = null;
   private error: string | null = null;
 
   ngOnInit(): void {
-    const params = this.route.snapshot.queryParamMap;
+    this.applyQueryParams(this.route.snapshot?.queryParamMap);
+    this.route.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.applyQueryParams(params);
+      this.changes.markForCheck();
+    });
+    this.route.fragment?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => {
+      if (fragment) {
+        this.scrollToFragment(fragment);
+      }
+    });
+    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.refreshContext();
+      this.changes.markForCheck();
+    });
+    this.load();
+  }
+
+  private applyQueryParams(params: ParamMap | undefined): void {
+    if (!params) {
+      this.refreshContext();
+      return;
+    }
     const kind = params.get('kind') as SupportKind | null;
     if (kind && SUPPORT_KINDS.includes(kind)) {
       this.form.patchValue({ kind });
     }
+    this.pageParam = params.get('page');
     this.error = params.get('error')?.slice(0, 300) ?? null;
-    this.load();
+    this.refreshContext();
   }
 
-  /** What is sent besides the request, shown before sending: the page, the browser, the screen, the language and the error. */
-  get context(): string {
-    const page = this.route.snapshot.queryParamMap.get('page') ?? document.referrer.replace(location.origin, '') ?? '';
-    return [`${this.translate.instant('support.context.page')}: ${page || '/support'}`,
+  private refreshContext(): void {
+    const page = this.pageParam ?? document.referrer.replace(location.origin, '') ?? '';
+    const lang = this.translate.getCurrentLang?.() || this.translate.currentLang || '';
+    this.context = [
+      `${this.translate.instant('support.context.page')}: ${page || '/support'}`,
       `${this.translate.instant('support.context.version')}: ${APP_VERSION}`,
       `${this.translate.instant('support.context.browser')}: ${navigator.userAgent}`,
       `${this.translate.instant('support.context.screen')}: ${window.innerWidth}×${window.innerHeight}`,
-      `${this.translate.instant('support.context.language')}: ${this.translate.currentLang ?? ''}`,
-      ...(this.error ? [`${this.translate.instant('support.context.error')}: ${this.error}`] : [])].join('\n');
+      `${this.translate.instant('support.context.language')}: ${lang}`,
+      ...(this.error ? [`${this.translate.instant('support.context.error')}: ${this.error}`] : [])
+    ].join('\n');
+  }
+
+  private scrollToFragment(id: string): void {
+    setTimeout(() => {
+      const target = document.getElementById(id);
+      if (target) {
+        const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      }
+    });
   }
 
   send(): void {
@@ -127,7 +167,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
     });
   }
 
-  /** Adds the chosen files, up to three of 5 MB each, screenshots or PDFs; the others are said and left out. */
+  /** Adds the chosen files, up to three non-empty files of 5 MB each, screenshots or PDFs; the others are said and left out. */
   choose(event: Event): void {
     const input = event.target as HTMLInputElement;
     for (const file of Array.from(input.files ?? [])) {
@@ -135,7 +175,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
         this.notifications.error('support.filesMax', 6000, { max: SUPPORT_FILES_MAX });
         break;
       }
-      if (file.size > SUPPORT_FILE_MAX_BYTES || !/^(image\/(png|jpeg|gif|webp)|application\/pdf)$/.test(file.type)) {
+      if (file.size === 0 || file.size > SUPPORT_FILE_MAX_BYTES || !/^(image\/(png|jpeg|gif|webp)|application\/pdf)$/.test(file.type)) {
         this.notifications.error('support.fileRefused', 6000, { name: file.name });
       } else {
         this.files = [...this.files, file];
@@ -165,6 +205,10 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
         this.loading = false;
         this.loadFailed = false;
         this.changes.markForCheck();
+        const fragment = this.route.snapshot?.fragment;
+        if (fragment) {
+          this.scrollToFragment(fragment);
+        }
       },
       error: () => {
         this.loading = false;

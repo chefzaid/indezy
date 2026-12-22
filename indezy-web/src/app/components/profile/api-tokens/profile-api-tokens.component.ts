@@ -17,6 +17,7 @@ import { environment } from '../../../../environments/environment';
 import { AccountSecurityService } from '../../../services/account-security/account-security.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { HelpLinkComponent } from '../../help/help-link.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
 
@@ -24,7 +25,7 @@ import { CopyService } from '../../../shared/services/copy.service';
 @Component({
   selector: 'app-profile-api-tokens',
   imports: [CommonModule, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressSpinnerModule, MatSelectModule, LoadFailedComponent, TranslateModule],
+    MatProgressSpinnerModule, MatSelectModule, LoadFailedComponent, HelpLinkComponent, TranslateModule],
   templateUrl: './profile-api-tokens.component.html',
   styleUrls: ['./profile-api-tokens.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager

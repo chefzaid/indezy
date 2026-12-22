@@ -13,12 +13,23 @@
   </nav>
 
   <div class="content">
+    <a [routerLink]="basePath" class="mobile-back"><mat-icon aria-hidden="true">arrow_back</mat-icon>{{ 'help.title' | translate }}</a>
     @if (article; as current) {
       <article class="card" [attr.data-help-read]="current.slug">
         <header>
           <mat-icon aria-hidden="true">{{ current.icon }}</mat-icon>
           <h1>{{ 'help.articles.' + current.slug + '.title' | translate }}</h1>
         </header>
+        @if (headings.length > 1) {
+          <details class="mobile-toc" data-help-mobile-toc>
+            <summary>{{ 'help.onThisPage' | translate }}</summary>
+            <nav [attr.aria-label]="'help.onThisPage' | translate">
+              @for (heading of headings; track heading.id) {
+                <a [href]="'#' + heading.id" (click)="jump($event, heading.id)">{{ heading.text }}</a>
+              }
+            </nav>
+          </details>
+        }
         <app-markdown-view folder="help" [name]="current.slug" [helpBasePath]="basePath" (headings)="showHeadings($event)"></app-markdown-view>
         <aside class="helpful" data-help-helpful>
           @if (answered === null) {
@@ -26,7 +37,14 @@
             <button type="button" (click)="answer(true)" data-help-helpful-yes>{{ 'help.helpful.yes' | translate }}</button>
             <button type="button" (click)="answer(false)" data-help-helpful-no>{{ 'help.helpful.no' | translate }}</button>
           } @else {
-            <span role="status">{{ (answered ? 'help.helpful.thanks' : 'help.helpful.thanksNo') | translate }}</span>
+            <span role="status">
+              {{ (answered ? 'help.helpful.thanks' : 'help.helpful.thanksNo') | translate }}
+              @if (!answered) {
+                <a [routerLink]="auth.isAuthenticated() ? '/support' : '/contact'" class="helpful-link">
+                  {{ (auth.isAuthenticated() ? 'support.title' : 'home.contact') | translate }}
+                </a>
+              }
+            </span>
           }
         </aside>
         <footer class="pager">
