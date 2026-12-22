@@ -10,7 +10,9 @@ import dev.swirlit.indezy.repository.DocumentLogoRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.imageio.ImageIO;
@@ -32,8 +34,15 @@ public class DocumentLogoService {
 
     private final FreelanceRepository freelances;
     private final DocumentLogoRepository logos;
+    private Transactions transactions;
 
-    @Transactional
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions;
+    }
+
+    /** Decodes and resizes the logo outside any DB transaction, then persists in a short write transaction. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public BillingIdentityDto upload(Long freelanceId, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > DocumentLogo.UPLOAD_MAX_BYTES) {
             throw new IllegalArgumentException("A logo holds 2 MB at most");
@@ -48,6 +57,11 @@ public class DocumentLogoService {
         } catch (IOException e) {
             throw new IllegalArgumentException("This image cannot be read: send a PNG or a JPEG", e);
         }
+        Transactions tx = this.transactions;
+        return tx != null ? tx.write(() -> persistLogo(freelanceId, made)) : persistLogo(freelanceId, made);
+    }
+
+    private BillingIdentityDto persistLogo(Long freelanceId, NetworkImages.Image made) {
         Freelance freelance = freelance(freelanceId);
         DocumentLogo logo = new DocumentLogo();
         logo.setFreelanceId(freelanceId);

@@ -18,6 +18,7 @@ import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.RefusedBy;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
@@ -43,6 +44,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -86,11 +88,25 @@ public class ProjectService {
     private AutopilotDraftRepository autopilotDraftRepository;
     private InboxEmailRepository inboxEmailRepository;
     private NetworkMissionTakeRepository networkMissionTakeRepository;
+    private BookingRepository bookingRepository;
+    private Clock clock = Clock.systemUTC();
 
     /** Tells the workspace's webhooks of the changes; none until Spring sets it (unit tests build the service by hand). */
     @Autowired
     void setWebhooks(WebhookPublisher webhooks) {
         this.webhooks = webhooks;
+    }
+
+    @Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
+
+    @Autowired(required = false)
+    void setBookingRepository(BookingRepository bookings) {
+        this.bookingRepository = bookings;
     }
 
     @Autowired(required = false)
@@ -349,6 +365,9 @@ public class ProjectService {
         if (networkMissionTakeRepository != null) {
             networkMissionTakeRepository.deleteByProjectId(id);
         }
+        if (bookingRepository != null) {
+            bookingRepository.clearProject(id);
+        }
         projectNoteRepository.deleteByProjectId(id);
         projectChatMessageRepository.deleteByProjectId(id);
         projectAttachmentRepository.deleteByProjectId(id);
@@ -471,7 +490,7 @@ public class ProjectService {
         Project project = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
         if (archived != (project.getArchivedAt() != null)) {
-            project.setArchivedAt(archived ? LocalDateTime.now() : null);
+            project.setArchivedAt(archived ? LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)) : null);
             project = projectRepository.save(project);
             log.info("{} project with id: {}", archived ? "Archived" : "Restored", id);
         }

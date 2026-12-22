@@ -33,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -53,6 +54,14 @@ public class ProjectController {
     private final AccessGuard accessGuard;
     private final NonSolicitationService nonSolicitationService;
     private final ContractCheckService contractCheckService;
+    private Clock clock = Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     @Operation(summary = "List the projects of a workspace")
     @GetMapping("/by-freelance/{freelanceId}")
@@ -208,7 +217,7 @@ public class ProjectController {
     @GetMapping("/non-solicitation/{freelanceId}")
     public List<NonSolicitationDto> getNonSolicitations(@PathVariable Long freelanceId) {
         accessGuard.requireFreelance(freelanceId);
-        return nonSolicitationService.forFreelance(freelanceId, LocalDate.now(PARIS));
+        return nonSolicitationService.forFreelance(freelanceId, LocalDate.now(clock.withZone(PARIS)));
     }
 
     @Operation(summary = "Accountant CSV summary", description = "All projects, or those of one year; in French with semicolons, in English with commas")

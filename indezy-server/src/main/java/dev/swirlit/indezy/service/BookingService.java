@@ -43,7 +43,6 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -186,6 +185,9 @@ public class BookingService {
     @Transactional
     public BookingDtos.Confirmation cancelByToken(String token) {
         Booking booking = byCancelToken(token);
+        if (booking.getEndsAt().isBefore(clock.instant())) {
+            throw new InvalidStateException("A past call cannot be cancelled");
+        }
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
             String ownerEmail = ownerEmail(booking.getFreelanceId());
@@ -215,16 +217,18 @@ public class BookingService {
 
         String companyName = booking.getCompany() != null && !booking.getCompany().isBlank() ?
             booking.getCompany().strip() : booking.getName().strip();
-        Client client = clientRepo.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelanceId, companyName).orElseGet(() -> {
-            Client created = new Client();
-            created.setCompanyName(companyName);
-            created.setCity("France");
-            created.setIsFinal(false);
-            created.setFreelance(freelance);
-            return clientRepo.save(created);
-        });
+        Optional<Contact> existingContact = findContactByEmail(contactRepo, freelanceId, booking.getEmail());
+        Client client = existingContact.map(Contact::getClient).orElseGet(() ->
+            clientRepo.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelanceId, companyName).orElseGet(() -> {
+                Client created = new Client();
+                created.setCompanyName(companyName);
+                created.setCity("France");
+                created.setIsFinal(false);
+                created.setFreelance(freelance);
+                return clientRepo.save(created);
+            }));
 
-        Contact contact = findContactByEmail(contactRepo, freelanceId, booking.getEmail()).orElseGet(() -> {
+        Contact contact = existingContact.orElseGet(() -> {
             String[] parts = splitName(booking.getName());
             Contact created = new Contact();
             created.setFirstName(parts[0]);
@@ -240,11 +244,12 @@ public class BookingService {
         Long projectId = booking.getProjectId();
         if (request != null && request.createProject() && projectId == null) {
             ProjectDto dto = new ProjectDto();
+            String prefix = ownerLanguage(freelanceId) == DocumentLanguage.EN ? "Call — " : "Appel — ";
             String role = request.projectRole() != null && !request.projectRole().isBlank() ?
-                request.projectRole().strip() : "Appel — " + companyName;
+                request.projectRole().strip() : prefix + companyName;
             dto.setRole(role);
             dto.setStatus(ProjectStatus.CONTACT);
-            dto.setDailyRate(freelances.findTargetDailyRate(freelanceId).orElse(0));
+            dto.setDailyRate(freelances.findTargetDailyRate(freelanceId).filter(rate -> rate > 0).orElse(0));
             dto.setDescription(booking.getMessage());
             dto.setClientId(client.getId());
             dto.setFreelanceId(freelanceId);
@@ -319,8 +324,7 @@ public class BookingService {
     /** Five bookings an hour from one address, twenty a day for the workspace. */
     private void limit(Long freelanceId, String address) {
         Instant now = clock.instant();
-        // Creation times are written in the server's zone.
-        LocalDateTime dayAgo = LocalDateTime.ofInstant(now.minus(Duration.ofDays(1)), ZoneId.systemDefault());
+        LocalDateTime dayAgo = LocalDateTime.ofInstant(now.minus(Duration.ofDays(1)), BookingSlots.PARIS);
         if (bookings.countByFreelanceIdAndCreatedAtAfter(freelanceId, dayAgo) >= PER_DAY) {
             throw new TooManyRequestsException("This link takes no more bookings today", Duration.ofHours(1));
         }

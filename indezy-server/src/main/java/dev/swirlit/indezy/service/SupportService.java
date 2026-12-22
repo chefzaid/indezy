@@ -22,7 +22,10 @@ import dev.swirlit.indezy.util.AttachmentTypes;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -123,7 +126,18 @@ public class SupportService {
     @Transactional(readOnly = true)
     public List<SupportDtos.Received> received(Long adminId) {
         admin.requireAdmin(adminId);
-        List<SupportRequest> found = requests.findForAdministrators(PageRequest.of(0, ADMIN_PAGE));
+        return toReceived(requests.findForAdministrators(PageRequest.of(0, ADMIN_PAGE)));
+    }
+
+    /** DB-level paged support requests for administrators. */
+    @Transactional(readOnly = true)
+    public Page<SupportDtos.Received> received(Long adminId, Pageable page) {
+        admin.requireAdmin(adminId);
+        Page<SupportRequest> found = requests.findPageForAdministrators(page);
+        return new PageImpl<>(toReceived(found.getContent()), page, found.getTotalElements());
+    }
+
+    private List<SupportDtos.Received> toReceived(List<SupportRequest> found) {
         Map<Long, List<SupportDtos.Attachment>> files = filesOf(found);
         // The authors' emails read together, not one request at a time.
         Map<Long, String> emails = new java.util.HashMap<>();

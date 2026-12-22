@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
@@ -8,6 +9,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.util.OptionalLong;
 
 /**
@@ -25,6 +27,16 @@ public class TotpService {
     private static final int WINDOW = 1;
 
     private final SecureRandom secureRandom = new SecureRandom();
+    private final Clock clock;
+
+    public TotpService() {
+        this(Clock.systemUTC());
+    }
+
+    @Autowired
+    public TotpService(Clock clock) {
+        this.clock = clock == null ? Clock.systemUTC() : clock;
+    }
 
     /** Generates a new random Base32-encoded shared secret. */
     public String generateSecret() {
@@ -44,7 +56,7 @@ public class TotpService {
 
     /** Returns the TOTP valid right now for the given Base32 secret. */
     public String generateCurrentCode(String secret) {
-        long counter = (System.currentTimeMillis() / 1000L) / PERIOD_SECONDS;
+        long counter = (clock.millis() / 1000L) / PERIOD_SECONDS;
         return generateCode(base32Decode(secret), counter);
     }
 
@@ -63,7 +75,7 @@ public class TotpService {
         }
         byte[] key = base32Decode(secret);
         byte[] supplied = code.getBytes(StandardCharsets.UTF_8);
-        long counter = (System.currentTimeMillis() / 1000L) / PERIOD_SECONDS;
+        long counter = (clock.millis() / 1000L) / PERIOD_SECONDS;
         OptionalLong matched = OptionalLong.empty();
         for (int offset = -WINDOW; offset <= WINDOW; offset++) {
             long step = counter + offset;

@@ -22,7 +22,9 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -39,11 +41,17 @@ public class ClientService {
     private final ContactRepository contactRepository;
     private InvoiceRepository invoiceRepository;
     private QuoteRepository quoteRepository;
+    private ContactService contactService;
 
     @Autowired(required = false)
     void setDocumentRepositories(InvoiceRepository invoices, QuoteRepository quotes) {
         this.invoiceRepository = invoices;
         this.quoteRepository = quotes;
+    }
+
+    @Autowired(required = false)
+    void setContactService(ContactService contacts) {
+        this.contactService = contacts;
     }
 
     @Transactional(readOnly = true)
@@ -121,17 +129,18 @@ public class ClientService {
 
     /** Deletes the clients of {@code ids} that no mission or billing document depends on, and keeps the others. */
     public BulkDeleteResult deleteAll(List<Long> ids) {
+        Set<Long> uniqueIds = new LinkedHashSet<>(ids);
         int deleted = 0;
         // One at a time: detaching a client from the pipeline templates clears the persistence context.
-        for (Long id : ids) {
+        for (Long id : uniqueIds) {
             Client client = clientRepository.findById(id).orElse(null);
             if (client != null && !hasProjects(client) && !hasFinancialDocuments(client)) {
                 remove(client);
                 deleted++;
             }
         }
-        log.info("Bulk deleted {} of {} clients", deleted, ids.size());
-        return new BulkDeleteResult(deleted, ids.size() - deleted);
+        log.info("Bulk deleted {} of {} clients", deleted, uniqueIds.size());
+        return new BulkDeleteResult(deleted, uniqueIds.size() - deleted);
     }
 
     private static boolean hasProjects(Client client) {
@@ -145,9 +154,13 @@ public class ClientService {
     }
 
     private void remove(Client client) {
-        // Its contacts go with it: those reporting to them, at other companies, report to nobody.
+        // Its contacts go with it: clean their auxiliary references and detach anyone reporting to them.
         List<Long> contactIds = client.getContacts().stream().map(Contact::getId).toList();
         if (!contactIds.isEmpty()) {
+            ContactService contacts = this.contactService;
+            if (contacts != null) {
+                contacts.cleanupContactReferences(contactIds);
+            }
             contactRepository.clearManager(contactIds);
         }
         pipelineTemplateRepository.detachClient(client.getId());

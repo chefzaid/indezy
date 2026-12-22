@@ -10,6 +10,7 @@ import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.ProjectNote;
 import dev.swirlit.indezy.model.Quote;
 import dev.swirlit.indezy.model.Source;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
@@ -164,12 +165,15 @@ public class GlobalSearchService {
     }
 
     private static Hit expenseHit(List<String> words, Expense expense) {
-        String category = expense.getCategory() == null ? null : expense.getCategory().name();
-        String title = expense.getLabel() != null && !expense.getLabel().isBlank() ? expense.getLabel() : category;
-        String subtitle = expense.getProjectRole() != null ? expense.getProjectRole() :
-            expense.getSpentOn() != null ? expense.getSpentOn().toString() : null;
+        String categoryName = expense.getCategory() == null ? null : expense.getCategory().name();
+        String categoryFr = expense.getCategory() == null ? null : expense.getCategory().label(DocumentLanguage.FR);
+        String categoryEn = expense.getCategory() == null ? null : expense.getCategory().label(DocumentLanguage.EN);
+        String title = expense.getLabel() != null && !expense.getLabel().isBlank() ? expense.getLabel() : categoryFr;
+        String date = expense.getSpentOn() != null ? expense.getSpentOn().toString() : null;
+        String subtitle = expense.getProjectRole() != null && date != null ? expense.getProjectRole() + " · " + date :
+            expense.getProjectRole() != null ? expense.getProjectRole() : date;
         return hit(words, expense.getId(), title != null ? title : "#" + expense.getId(), subtitle,
-            expense.getLabel(), expense.getProjectRole(), category, expense.getNotes());
+            expense.getLabel(), expense.getProjectRole(), categoryFr, categoryEn, categoryName, expense.getNotes());
     }
 
     private List<Hit> searchSources(Long freelanceId, List<String> words) {

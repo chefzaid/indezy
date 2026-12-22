@@ -21,6 +21,9 @@ class CsvTextTest {
         assertThat(CsvText.text("@SUM(A1)")).isEqualTo("'@SUM(A1)");
         assertThat(CsvText.text("\tcmd")).isEqualTo("'\tcmd");
         assertThat(CsvText.text("\rcmd")).isEqualTo("'\rcmd");
+        assertThat(CsvText.text("\ncmd")).isEqualTo("'\ncmd");
+        assertThat(CsvText.text("  =HYPERLINK(\"http://evil\")")).isEqualTo("'  =HYPERLINK(\"http://evil\")");
+        assertThat(CsvText.text(" +1")).isEqualTo("' +1");
         assertThat(CsvText.text("Acme")).isEqualTo("Acme");
         assertThat(CsvText.text("")).isEmpty();
         assertThat(CsvText.text(null)).isEmpty();

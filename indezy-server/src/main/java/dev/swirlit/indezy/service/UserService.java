@@ -15,6 +15,7 @@ import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.time.ZoneId;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.Locale;
@@ -41,8 +42,16 @@ public class UserService {
     private final FreelanceRepository freelances;
     private final ResendMailer mailer;
     private final Transactions transactions;
+    private Clock clock = Clock.systemUTC();
 
     private static final String TWO_FACTOR_ISSUER = "Indezy";
+
+    @Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
 
     /**
@@ -103,12 +112,13 @@ public class UserService {
     /**
      * Stores the user's avatar as a data URL in the database and returns it. Keeping the image
      * in the database works on read-only, ephemeral container filesystems and needs no file route.
+     * Image transcoding runs outside any DB transaction so connections are not held during CPU work.
      */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public String uploadAvatar(Long userId, MultipartFile file) throws IOException {
         log.debug("Uploading avatar for user ID: {}", userId);
-        User user = userRepository.findById(userId)
+        userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
-
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Avatar file is empty");
         }
@@ -123,8 +133,12 @@ public class UserService {
 
         NetworkImages.Image image = NetworkImages.process(file.getBytes());
         String avatarUrl = "data:" + image.contentType() + ";base64," + Base64.getEncoder().encodeToString(image.content());
-        user.setAvatarImage(avatarUrl);
-        userRepository.save(user);
+        transactions.run(() -> {
+            User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
+            user.setAvatarImage(avatarUrl);
+            userRepository.save(user);
+        });
         return avatarUrl;
     }
 
@@ -153,7 +167,7 @@ public class UserService {
             User current = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
             current.setPasswordHash(passwordHash);
-            current.setLastPasswordChange(LocalDateTime.now(ZoneId.systemDefault()));
+            current.setLastPasswordChange(LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
             userRepository.save(current);
         });
         return true;

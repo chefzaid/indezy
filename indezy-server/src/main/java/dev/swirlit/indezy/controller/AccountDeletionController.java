@@ -4,6 +4,8 @@ import dev.swirlit.indezy.service.account.AccountDeletionService;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +25,7 @@ public class AccountDeletionController {
     private final AccountDeletionService deletion;
 
     /** The account's email, typed to confirm. */
-    public record Request(String confirmation) {
+    public record Request(@NotBlank String confirmation) {
 
         @Override
         public String toString() {
@@ -39,7 +41,7 @@ public class AccountDeletionController {
         description = "Ends every session; signing in within 30 days offers to restore it. 400 when the email typed is not the account's")
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public Hold request(@RequestBody Request request) {
+    public Hold request(@Valid @RequestBody Request request) {
         return new Hold(deletion.request(SecurityUtils.getCurrentUserId(), request.confirmation()));
     }
 }

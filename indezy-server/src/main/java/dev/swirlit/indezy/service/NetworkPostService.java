@@ -40,7 +40,6 @@ import dev.swirlit.indezy.repository.NetworkTagFollowRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -48,7 +47,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.ZoneId;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -451,22 +449,18 @@ public class NetworkPostService {
     @Transactional(readOnly = true)
     public NetworkDtos.SavedPosts saved(Long userId, String tag, int page) {
         network.requireMember(userId);
-        Set<Long> blocked = new HashSet<>(restrictions.blockedEitherWay(userId));
-        blocked.addAll(follows.locked(userId));
-        // The saved posts and their authors read together, then the page shown as the feed shows its posts.
-        List<Long> savedIds = bookmarks.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream().map(NetworkBookmark::getPostId).toList();
-        Map<Long, NetworkPost> found = posts.findAllById(savedIds).stream().collect(Collectors.toMap(NetworkPost::getId, post -> post));
-        Map<Long, Optional<NetworkDtos.MemberCard>> cards = authorCards(found.values().stream().map(NetworkPost::getAuthorId).toList());
+        Set<Long> hidden = new HashSet<>(restrictions.blockedEitherWay(userId));
+        hidden.addAll(follows.locked(userId));
+        Collection<Long> hiddenFilter = hidden.isEmpty() ? Set.of(-1L) : hidden;
         Set<Long> closed = closedCommunities(userId);
-        List<NetworkPost> readable = savedIds.stream().map(found::get).filter(Objects::nonNull)
-            .filter(post -> !blocked.contains(post.getAuthorId()) && cards.get(post.getAuthorId()).isPresent())
-            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId())).toList();
-        List<String> tags = readable.stream().flatMap(post -> post.getTags().stream()).distinct().sorted().toList();
+        Collection<Long> closedFilter = closed.isEmpty() ? Set.of(-1L) : closed;
+        List<String> tags = bookmarks.findReadableSavedTags(userId, hiddenFilter, closedFilter);
         String wanted = tag == null || tag.isBlank() ? null : tag.strip().toLowerCase(Locale.ROOT).replaceFirst("^#", "");
-        List<NetworkPost> chosen = readable.stream().filter(post -> wanted == null || post.getTags().contains(wanted)).toList();
         PageRequest asked = PageRequest.of(Math.max(0, page), PAGE_SIZE);
-        List<NetworkPost> slice = chosen.stream().skip(asked.getOffset()).limit(PAGE_SIZE).toList();
-        return new NetworkDtos.SavedPosts(page(new PageImpl<>(slice, asked, chosen.size()), userId), tags);
+        Page<NetworkPost> found = wanted == null ?
+            bookmarks.findReadableSavedPosts(userId, hiddenFilter, closedFilter, asked) :
+            bookmarks.findReadableSavedPostsByTag(userId, wanted, hiddenFilter, closedFilter, asked);
+        return new NetworkDtos.SavedPosts(page(found, userId), tags);
     }
 
     /**
@@ -477,7 +471,7 @@ public class NetworkPostService {
     public NetworkDtos.Post edit(Long userId, Long postId, NetworkDtos.NewPost request) {
         network.requireMember(userId);
         NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-        if (post.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().plus(EDIT_WINDOW).isBefore(clock.instant())) {
+        if (post.getCreatedAt().atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toInstant().plus(EDIT_WINDOW).isBefore(clock.instant())) {
             throw new InvalidStateException("A post can only be edited in the 15 minutes after it is posted");
         }
         String text = request.text().strip();

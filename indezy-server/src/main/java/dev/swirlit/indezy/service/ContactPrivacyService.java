@@ -6,6 +6,7 @@ import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRelationRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
@@ -46,6 +47,7 @@ public class ContactPrivacyService {
     private InboxEmailRepository inboxEmails;
     private TestimonialRepository testimonials;
     private NetworkInvitationRepository invitations;
+    private BookingRepository bookings;
 
     @Autowired(required = false)
     void setSupplementaryRepositories(ScheduledContactEmailRepository scheduledRepo, AutopilotDraftRepository draftRepo,
@@ -56,6 +58,11 @@ public class ContactPrivacyService {
         this.inboxEmails = inboxRepo;
         this.testimonials = testimonialRepo;
         this.invitations = invitationRepo;
+    }
+
+    @Autowired(required = false)
+    void setBookingRepository(BookingRepository bookingRepo) {
+        this.bookings = bookingRepo;
     }
 
     @Transactional(readOnly = true)
@@ -90,12 +97,17 @@ public class ContactPrivacyService {
                     t.getAuthorName(), t.getAuthorTitle(), t.getText()))
                 .toList();
         boolean invited = invitations != null && invitations.existsByContactId(contactId);
+        BookingRepository bookingRepo = this.bookings;
+        List<ContactPersonalDataDto.BookedCall> bookedCalls = bookingRepo == null ? List.of() :
+            bookingRepo.findByContactIdOrderByStartsAtAsc(contactId).stream()
+                .map(b -> new ContactPersonalDataDto.BookedCall(b.getStartsAt(), b.getEndsAt(), b.getCompany(), b.getMessage(), b.getCancelledAt()))
+                .toList();
         accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
         return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
             contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(),
             contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(),
-            contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited);
+            contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls);
     }
 
     /** Erases the contact on their request: the contact, its exchanges and links go, and the request is recorded. */

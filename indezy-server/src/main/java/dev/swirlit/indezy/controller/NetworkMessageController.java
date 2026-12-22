@@ -131,7 +131,7 @@ public class NetworkMessageController {
 
     @Operation(summary = "Mute or archive a conversation, for the reader alone")
     @PutMapping("/conversations/{id}/settings")
-    public NetworkMessageDtos.Conversation settings(@PathVariable Long id, @RequestBody NetworkMessageDtos.Settings settings) {
+    public NetworkMessageDtos.Conversation settings(@PathVariable Long id, @Valid @RequestBody NetworkMessageDtos.Settings settings) {
         return conversations.settings(SecurityUtils.getCurrentUserId(), id, settings);
     }
 

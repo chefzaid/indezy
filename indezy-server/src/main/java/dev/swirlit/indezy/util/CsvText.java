@@ -14,15 +14,25 @@ public final class CsvText {
         return Arrays.stream(fields).map(field -> quoted(field, separator)).collect(Collectors.joining(separator));
     }
 
+    private static final String FORMULA_PREFIXES = "=+-@\t\r\n";
+
     /**
-     * Typed text, prefixed with an apostrophe when a spreadsheet would read it as a formula (it starts with {@code =},
-     * {@code +}, {@code -}, {@code @}, a tab or a carriage return), so a client named {@code =HYPERLINK(...)} stays text.
+     * Typed text, prefixed with an apostrophe when a spreadsheet would read it as a formula (starts with {@code =},
+     * {@code +}, {@code -}, {@code @}, a tab, a carriage return, a line feed, or leading whitespace followed by one of
+     * those characters), so a client named {@code =HYPERLINK(...)} or {@code " =CMD"} stays plain text.
      */
     public static String text(String value) {
         if (value == null || value.isEmpty()) {
             return "";
         }
-        return "=+-@\t\r".indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
+        if (FORMULA_PREFIXES.indexOf(value.charAt(0)) >= 0) {
+            return "'" + value;
+        }
+        String stripped = value.stripLeading();
+        if (!stripped.isEmpty() && FORMULA_PREFIXES.indexOf(stripped.charAt(0)) >= 0) {
+            return "'" + value;
+        }
+        return value;
     }
 
     private static String quoted(String field, String separator) {

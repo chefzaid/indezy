@@ -19,7 +19,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 /**
  * Emails the freelancer each call a recruiter books through the booking link (see docs/features.md#booking-link),
@@ -49,8 +48,7 @@ public class BookingNoticeService {
         }
         Instant now = clock.instant();
         int sent = 0;
-        // Creation times are written in the server's zone.
-        for (Long id : bookings.findIdsAwaitingNotice(LocalDateTime.ofInstant(now.minus(TRIED_FOR), ZoneId.systemDefault()))) {
+        for (Long id : bookings.findIdsAwaitingNotice(LocalDateTime.ofInstant(now.minus(TRIED_FOR), BookingSlots.PARIS))) {
             Email email = transactions.execute(status -> claim(id, now));
             if (email == null) {
                 continue;

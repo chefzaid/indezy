@@ -157,7 +157,7 @@ public class ContactEmailController {
         description = "Monday to Friday but public holidays, 9:00 to 17:00 in Paris, at most dailyMax a day; each recorded when it goes")
     @PostMapping("/contacts/emails/scheduled")
     public List<ContactEmailScheduleService.Waiting> schedule(@Valid @RequestBody ScheduleRequest request) {
-        request.emails().forEach(email -> accessGuard.requireContact(email.contactId()));
+        accessGuard.requireContacts(request.emails().stream().map(ScheduledDraft::contactId).toList());
         Long workspace = accessGuard.requireWorkspace(null);
         Long campaign = request.campaignId() == null ? null : campaigns.require(workspace, request.campaignId());
         return schedule.schedule(SecurityUtils.getCurrentUserId(), workspace, new ContactEmailScheduleService.Plan(
@@ -179,7 +179,7 @@ public class ContactEmailController {
         description = "Each goes only if the first email went and the contact was not in touch otherwise since; cancelled like any waiting email")
     @PostMapping("/contacts/emails/reminders")
     public List<ContactEmailScheduleService.Waiting> remind(@Valid @RequestBody ReminderRequest request) {
-        request.emails().forEach(email -> accessGuard.requireContact(email.contactId()));
+        accessGuard.requireContacts(request.emails().stream().map(ScheduledDraft::contactId).toList());
         Long workspace = accessGuard.requireWorkspace(null);
         Long campaign = campaigns.require(workspace, request.campaignId());
         return schedule.remind(SecurityUtils.getCurrentUserId(), workspace, campaign,

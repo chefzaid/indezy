@@ -75,7 +75,11 @@ public class SupportController {
     @GetMapping("/admin/support/requests")
     public ResponseEntity<List<SupportDtos.Received>> received(@RequestParam(required = false) Integer page,
                                                                @RequestParam(required = false) Integer size) {
-        return OptionalPagination.slice(support.received(SecurityUtils.getCurrentUserId()), page, size);
+        var pageRequest = OptionalPagination.pageRequest(page, size);
+        if (pageRequest != null) {
+            return OptionalPagination.page(support.received(SecurityUtils.getCurrentUserId(), pageRequest));
+        }
+        return OptionalPagination.slice(support.received(SecurityUtils.getCurrentUserId()), null, null);
     }
 
     @Operation(summary = "Answer a request to support, closing it on request", description = "Administrators only; emails the member")

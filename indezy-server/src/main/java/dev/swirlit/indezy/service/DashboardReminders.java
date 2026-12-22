@@ -10,7 +10,6 @@ import dev.swirlit.indezy.model.enums.StepStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -46,8 +45,8 @@ final class DashboardReminders {
                 project.getUpdatedAt() == null || project.getArchivedAt() != null) {
                 continue;
             }
-            long daysSinceActivity = ChronoUnit.DAYS.between(project.getUpdatedAt().atZone(ZoneId.systemDefault()),
-                now.atZone(ZoneId.systemDefault()));
+            long daysSinceActivity = ChronoUnit.DAYS.between(project.getUpdatedAt().atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS),
+                now.atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
             if (daysSinceActivity >= inactivityDays) {
                 stale.add(DashboardStatsDto.StaleOpportunity.builder()
                     .projectId(project.getId())

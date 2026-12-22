@@ -36,7 +36,10 @@ public class PushController {
 
     @Operation(summary = "Turn web push events on or off", description = "Those not named stay as they are")
     @org.springframework.web.bind.annotation.PutMapping("/events")
-    public java.util.Map<PushEvent, Boolean> setEvents(@RequestBody java.util.Map<PushEvent, Boolean> changes) {
+    public java.util.Map<PushEvent, Boolean> setEvents(@RequestBody(required = false) java.util.Map<PushEvent, Boolean> changes) {
+        if (changes == null) {
+            throw new IllegalArgumentException("Changes are required");
+        }
         return push.setEvents(SecurityUtils.getCurrentUserId(), changes);
     }
 

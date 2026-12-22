@@ -9,6 +9,7 @@ import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
@@ -46,6 +47,7 @@ public class ContactService {
     private TestimonialRepository testimonialRepository;
     private NetworkInvitationRepository networkInvitationRepository;
     private ScheduledContactEmailRepository scheduledContactEmailRepository;
+    private BookingRepository bookingRepository;
 
     @Autowired(required = false)
     void setCleanupRepositories(AutopilotDraftRepository drafts, InboxEmailRepository inbox,
@@ -56,6 +58,11 @@ public class ContactService {
         this.testimonialRepository = testimonials;
         this.networkInvitationRepository = invitations;
         this.scheduledContactEmailRepository = scheduled;
+    }
+
+    @Autowired(required = false)
+    void setBookingRepository(BookingRepository bookings) {
+        this.bookingRepository = bookings;
     }
 
     @Transactional(readOnly = true)
@@ -136,9 +143,14 @@ public class ContactService {
         }
 
         String previousFirstName = existingContact.getFirstName();
+        var previousLegalBasis = existingContact.getLegalBasis();
         contactMapper.updateEntity(contactDto, existingContact);
+        existingContact.setJobTitle(contactDto.getJobTitle());
         if (existingContact.getFirstName() == null || existingContact.getFirstName().isBlank()) {
             existingContact.setFirstName(previousFirstName);
+        }
+        if (contactDto.getLegalBasis() == null) {
+            existingContact.setLegalBasis(previousLegalBasis);
         }
         // The form always sends whom the contact reports to: none clears it.
         existingContact.setManager(manager(existingContact, contactDto.getManagerId()));
@@ -175,7 +187,10 @@ public class ContactService {
         return new BulkDeleteResult(contacts.size(), 0);
     }
 
-    private void cleanupContactReferences(List<Long> ids) {
+    void cleanupContactReferences(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
         if (autopilotDraftRepository != null) {
             autopilotDraftRepository.deleteByContactIdIn(ids);
         }
@@ -190,6 +205,9 @@ public class ContactService {
         }
         if (scheduledContactEmailRepository != null) {
             scheduledContactEmailRepository.deleteByContactIdIn(ids);
+        }
+        if (bookingRepository != null) {
+            bookingRepository.clearContact(ids);
         }
     }
 

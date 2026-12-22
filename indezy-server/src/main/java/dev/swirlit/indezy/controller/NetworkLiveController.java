@@ -6,6 +6,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -53,7 +54,7 @@ public class NetworkLiveController {
 
     @Operation(summary = "Show or hide read receipts and who is typing, both ways")
     @PutMapping("/messages/settings")
-    public NetworkMessageDtos.Messaging saveMessaging(@RequestBody NetworkMessageDtos.Messaging settings) {
+    public NetworkMessageDtos.Messaging saveMessaging(@Valid @RequestBody NetworkMessageDtos.Messaging settings) {
         return live.saveMessaging(SecurityUtils.getCurrentUserId(), settings);
     }
 }

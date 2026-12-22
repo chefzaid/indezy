@@ -36,6 +36,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -141,19 +142,56 @@ public class NetworkModerationService {
     /** The open reports, the oldest first, and the latest decisions, for an administrator. */
     @Transactional(readOnly = true)
     public NetworkModerationDtos.Queue queue() {
-        Map<Long, NetworkModerationDtos.Party> parties = new HashMap<>();
         List<NetworkReport> open = reports.findByOutcomeIsNullOrderByCreatedAtAscIdAsc(PageRequest.of(0, SHOWN));
+        List<NetworkReport> resolved = reports.findByOutcomeIsNotNullOrderByResolvedAtDescIdDesc(PageRequest.of(0, SHOWN));
+        List<NetworkHeld> keptItems = held.findAllByOrderByCreatedAtAscIdAsc(PageRequest.of(0, SHOWN));
+        Set<Long> accountIds = new HashSet<>();
+        open.forEach(report -> collectAccounts(report, accountIds));
+        resolved.forEach(report -> collectAccounts(report, accountIds));
+        keptItems.forEach(kept -> accountIds.add(kept.getAuthorId()));
+        Map<Long, NetworkModerationDtos.Party> parties = loadParties(accountIds);
         Map<String, Long> openOnTarget = new HashMap<>();
         open.forEach(report -> openOnTarget.merge(key(report), 1L, Long::sum));
         return new NetworkModerationDtos.Queue(
             open.stream().map(report -> toDto(report, openOnTarget.get(key(report)), parties)).toList(),
-            reports.findByOutcomeIsNotNullOrderByResolvedAtDescIdDesc(PageRequest.of(0, SHOWN)).stream()
-                .map(report -> toDto(report, 0, parties)).toList(),
+            resolved.stream().map(report -> toDto(report, 0, parties)).toList(),
             reports.countByOutcomeIsNull(),
-            held.findAllByOrderByCreatedAtAscIdAsc(PageRequest.of(0, SHOWN)).stream().map(kept -> new NetworkModerationDtos.Held(kept.getId(),
+            keptItems.stream().map(kept -> new NetworkModerationDtos.Held(kept.getId(),
                 parties.computeIfAbsent(kept.getAuthorId(), this::party), kept.getPostId(), kept.getText(),
                 List.of(kept.getReasons().split(",")), kept.getCreatedAt())).toList(),
             reviewService.held(author -> parties.computeIfAbsent(author, this::party)));
+    }
+
+    private static void collectAccounts(NetworkReport report, Set<Long> ids) {
+        if (report.getTargetUserId() != null) {
+            ids.add(report.getTargetUserId());
+        }
+        if (report.getReporterId() != null) {
+            ids.add(report.getReporterId());
+        }
+        if (report.getResolvedBy() != null) {
+            ids.add(report.getResolvedBy());
+        }
+    }
+
+    private Map<Long, NetworkModerationDtos.Party> loadParties(Set<Long> accountIds) {
+        Map<Long, NetworkModerationDtos.Party> loaded = new HashMap<>();
+        if (accountIds.isEmpty()) {
+            return loaded;
+        }
+        Map<Long, User> foundUsers = new HashMap<>();
+        users.findAllById(accountIds).stream()
+            .filter(user -> user.getDeletedAt() == null)
+            .forEach(user -> foundUsers.put(user.getId(), user));
+        Map<Long, String> handles = new HashMap<>();
+        members.findByUserIdIn(accountIds).forEach(member -> handles.put(member.getUserId(), member.getHandle()));
+        for (Long accountId : accountIds) {
+            User user = foundUsers.get(accountId);
+            String name = user == null ? null :
+                (Objects.toString(user.getFirstName(), "") + " " + Objects.toString(user.getLastName(), "")).strip();
+            loaded.put(accountId, new NetworkModerationDtos.Party(accountId, handles.get(accountId), name));
+        }
+        return loaded;
     }
 
     /** The reports of the last {@code days} days at a glance, for an administrator. */

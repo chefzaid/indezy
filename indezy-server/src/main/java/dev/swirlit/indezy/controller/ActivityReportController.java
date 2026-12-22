@@ -67,7 +67,7 @@ public class ActivityReportController {
     @PostMapping("/{year}/{month}/submit")
     public ActivityReportLinkDto submit(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
                                         @PathVariable @Min(1) @Max(12) int month,
-                                        @RequestBody(required = false) ActivityReportSubmitRequest request) {
+                                        @Valid @RequestBody(required = false) ActivityReportSubmitRequest request) {
         log.debug("POST /projects/{}/activity-reports/{}/{}/submit", projectId, year, month);
         accessGuard.requireProject(projectId);
         YearMonth period = YearMonth.of(year, month);
@@ -90,10 +90,11 @@ public class ActivityReportController {
         description = "One of the workspace's contacts with an email address, emailed the links of the mission's reports; none forgets it")
     @PutMapping("/{year}/{month}/validator")
     public ActivityReportDto setValidator(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
-                                          @PathVariable @Min(1) @Max(12) int month, @RequestBody ActivityReportValidatorRequest request) {
+                                          @PathVariable @Min(1) @Max(12) int month,
+                                          @Valid @RequestBody(required = false) ActivityReportValidatorRequest request) {
         log.debug("PUT /projects/{}/activity-reports/{}/{}/validator", projectId, year, month);
         accessGuard.requireProject(projectId);
-        return activityReportService.setValidator(projectId, YearMonth.of(year, month), request.getContactId());
+        return activityReportService.setValidator(projectId, YearMonth.of(year, month), request == null ? null : request.getContactId());
     }
 
     @Operation(summary = "Reopen a report", description = "Back to draft: revokes the link and clears any approval or rejection")

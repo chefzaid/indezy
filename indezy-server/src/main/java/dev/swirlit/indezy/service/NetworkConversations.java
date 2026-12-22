@@ -20,7 +20,6 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -322,13 +321,13 @@ class NetworkConversations {
 
     /** Whether a message is still in its edit window. */
     boolean editable(NetworkMessage message) {
-        return !message.isDeleted() && message.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().plus(EDIT_WINDOW)
+        return !message.isDeleted() && message.getCreatedAt().atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toInstant().plus(EDIT_WINDOW)
             .isAfter(clock.instant());
     }
 
-    /** Now, in the zone the rows' times are written in. */
+    /** Now, in the Paris zone. */
     LocalDateTime now() {
-        return LocalDateTime.now(clock.withZone(ZoneId.systemDefault()));
+        return LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
     }
 
     static String excerpt(String text) {

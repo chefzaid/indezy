@@ -115,7 +115,7 @@ public class CvProfileController {
     @Operation(summary = "Archive a CV profile, or bring it back",
         description = "Archived: kept, out of the default and of the limit of 20 active profiles")
     @PutMapping("/users/cv-profiles/{id}/archived")
-    public CvProfileDtos.Profile archive(@PathVariable Long id, @RequestBody Archiving archiving) {
+    public CvProfileDtos.Profile archive(@PathVariable Long id, @Valid @RequestBody Archiving archiving) {
         return profiles.archive(accessGuard.requireWorkspace(null), id, archiving.archived());
     }
 

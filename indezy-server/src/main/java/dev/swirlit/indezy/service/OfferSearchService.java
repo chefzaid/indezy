@@ -93,7 +93,16 @@ public class OfferSearchService {
     private OfferMentionIndexer mentions;
     private OfferRelationService relations;
     private final ExpiringValue<Map<OfferSite, Long>> openBySite = new ExpiringValue<>(FACETS_KEEP_FOR, this::countOpenBySite);
+    private final Map<OfferPricingKind, ExpiringValue<Map<OfferSite, Long>>> openBySiteAndKind = initOpenBySiteAndKind();
     private final ExpiringValue<List<SkillCount>> openSkills = new ExpiringValue<>(FACETS_KEEP_FOR, this::countOpenSkills);
+
+    private Map<OfferPricingKind, ExpiringValue<Map<OfferSite, Long>>> initOpenBySiteAndKind() {
+        Map<OfferPricingKind, ExpiringValue<Map<OfferSite, Long>>> map = new EnumMap<>(OfferPricingKind.class);
+        for (OfferPricingKind kind : OfferPricingKind.values()) {
+            map.put(kind, new ExpiringValue<>(FACETS_KEEP_FOR, () -> countOpenBySite(kind)));
+        }
+        return map;
+    }
 
     /** A skill of the open offers (spellings that differ only by case count as one), in lower case to match a prefix. */
     private record SkillCount(String skill, String lowerCase, long offers) {
@@ -160,7 +169,8 @@ public class OfferSearchService {
         Set<OfferSite> excluded = excludedSites(freelanceId);
         Map<OfferSite, OfferSiteStatus> byStatus = statuses.findAll().stream()
             .collect(Collectors.toMap(OfferSiteStatus::getSite, Function.identity()));
-        Map<OfferSite, Long> open = pricingKind == null ? openBySite.get(clock.instant()) : countOpenBySite(pricingKind);
+        Map<OfferSite, Long> open = pricingKind == null ? openBySite.get(clock.instant()) :
+            openBySiteAndKind.get(pricingKind).get(clock.instant());
         return Arrays.stream(OfferSite.values())
             .map(site -> {
                 OfferSiteStatus status = byStatus.get(site);

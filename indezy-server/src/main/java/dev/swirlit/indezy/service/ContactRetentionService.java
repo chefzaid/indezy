@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
@@ -40,6 +41,7 @@ public class ContactRetentionService {
     private InboxEmailRepository inboxEmails;
     private TestimonialRepository testimonials;
     private NetworkInvitationRepository invitations;
+    private BookingRepository bookings;
 
     @Autowired(required = false)
     void setCleanupRepositories(AutopilotDraftRepository draftRepo, ScheduledContactEmailRepository scheduledRepo,
@@ -50,6 +52,11 @@ public class ContactRetentionService {
         this.inboxEmails = inboxRepo;
         this.testimonials = testimonialRepo;
         this.invitations = invitationRepo;
+    }
+
+    @Autowired(required = false)
+    void setBookingRepository(BookingRepository bookingRepo) {
+        this.bookings = bookingRepo;
     }
 
     /** Anonymizes every opted-in workspace's dormant contacts as of {@code now}; how many it anonymized. */
@@ -79,6 +86,9 @@ public class ContactRetentionService {
             }
             if (invitations != null) {
                 invitations.clearContact(dormant);
+            }
+            if (bookings != null) {
+                bookings.anonymizeContacts(dormant, PLACEHOLDER);
             }
             contacts.anonymize(dormant, PLACEHOLDER, now);
             accountEvents.record((Long) workspace[1], AccountEventType.CONTACTS_ANONYMIZED, String.valueOf(dormant.size()));

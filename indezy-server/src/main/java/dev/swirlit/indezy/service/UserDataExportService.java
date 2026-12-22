@@ -3,6 +3,8 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.ai.ChatAiService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -10,6 +12,7 @@ import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -77,14 +80,32 @@ public class UserDataExportService {
     private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
     private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
     private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
+    private dev.swirlit.indezy.repository.DocumentLogoRepository documentLogos;
+    private dev.swirlit.indezy.repository.DocumentFontFileRepository documentFonts;
+    private dev.swirlit.indezy.repository.DocumentLetterheadRepository documentLetterheads;
+    private dev.swirlit.indezy.repository.DocumentTermsFileRepository documentTermsFiles;
+    private dev.swirlit.indezy.repository.NetworkNotificationRepository networkNotifications;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setExtraExportRepositories(dev.swirlit.indezy.repository.PushSubscriptionRepository pushRepo,
                                     dev.swirlit.indezy.repository.AiUsageRepository aiUsageRepo,
                                     dev.swirlit.indezy.repository.DocumentTemplateRepository templateRepo) {
         this.pushSubscriptions = pushRepo;
         this.aiUsage = aiUsageRepo;
         this.documentTemplates = templateRepo;
+    }
+
+    @Autowired(required = false)
+    void setBrandingAndNotificationRepositories(dev.swirlit.indezy.repository.DocumentLogoRepository logoRepo,
+                                                dev.swirlit.indezy.repository.DocumentFontFileRepository fontRepo,
+                                                dev.swirlit.indezy.repository.DocumentLetterheadRepository letterheadRepo,
+                                                dev.swirlit.indezy.repository.DocumentTermsFileRepository termsRepo,
+                                                dev.swirlit.indezy.repository.NetworkNotificationRepository notificationRepo) {
+        this.documentLogos = logoRepo;
+        this.documentFonts = fontRepo;
+        this.documentLetterheads = letterheadRepo;
+        this.documentTermsFiles = termsRepo;
+        this.networkNotifications = notificationRepo;
     }
 
     /** The profile of account {@code userId} and the records of its workspace {@code freelanceId}. */
@@ -94,6 +115,8 @@ public class UserDataExportService {
 
         Map<String, Object> export = new LinkedHashMap<>();
         export.put("profile", userService.getUserProfile(userId));
+        export.put("preferences", userService.getUserPreferences(userId));
+        export.put("notificationSettings", userService.getNotificationSettings(userId));
         export.put("publicProfile", publicProfileService.settings(userId));
         export.put("networkMembership", networkService.membership(userId));
         export.put("networkPosts", networkPostService.export(userId));
@@ -102,78 +125,11 @@ public class UserDataExportService {
         export.put("networkReviews", networkReviewService.export(userId));
         export.put("networkDrafts", networkDraftService.export(userId));
         export.put("networkOtherActivity", networkDataExport.export(userId));
-        // Employment status, notice period, reversion and tax rates: the workspace's own record.
+        exportNetworkNotifications(userId, export);
         if (freelanceId != null) {
-            export.put("freelance", freelanceService.findById(freelanceId));
-            export.put("billing", billingIdentityService.get(freelanceId));
-            export.put("invoices", invoiceService.list(freelanceId));
-            export.put("quotes", quoteService.list(freelanceId));
-            export.put("expenses", expenseService.list(freelanceId, null));
-            export.put("projects", projectService.findByFreelanceId(freelanceId));
-            export.put("projectNotes", projectNoteService.export(freelanceId));
-            export.put("projectReferrals", projectReferralService.summary(freelanceId).referrals());
-            export.put("aiConversations", chatAiService.export(freelanceId));
-            export.put("seasons", seasonService.findByFreelanceId(freelanceId));
-            export.put("clients", clientService.findByFreelanceId(freelanceId));
-            export.put("contacts", contactService.findByFreelanceId(freelanceId));
-            export.put("contactInteractions", contactInteractionService.export(freelanceId));
-            export.put("contactRelations", contactRelationService.export(freelanceId));
-            export.put("prospectionCampaigns", prospectionCampaignService.export(freelanceId));
-            export.put("scheduledEmails", contactEmailScheduleService.waiting(freelanceId));
-            export.put("sources", sourceService.findByFreelanceId(freelanceId));
-            export.put("activityReports", activityReportService.findByFreelanceId(freelanceId));
-            export.put("purchaseOrders", purchaseOrderService.export(freelanceId));
-            export.put("complianceDocuments", complianceDocumentService.list(freelanceId));
-            export.put("trainings", trainingService.list(freelanceId));
-            export.put("experiences", careerService.experiences(freelanceId));
-            export.put("educations", careerService.educations(freelanceId));
-            profileCvService.info(freelanceId).ifPresent(cv -> export.put("cv", cv));
-            export.put("cvProfiles", cvProfileService.list(freelanceId));
-            export.put("cvProfileRevisions", cvProfileService.exportHistory(freelanceId));
-            export.put("cvVersions", cvVersionService.export(freelanceId));
-            export.put("testimonials", testimonialService.list(freelanceId));
-            export.put("compliancePacks", compliancePackService.list(freelanceId));
-            export.put("bookingPage", bookingService.page(freelanceId));
-            export.put("bookings", bookingService.export(freelanceId));
-            export.put("jobOffers", offerStateService.export(freelanceId));
-            export.put("offerSearches", savedOfferSearchService.export(freelanceId));
-            export.put("dismissedOfferSearchSuggestions", offerSearchSuggestionService.export(freelanceId));
-            export.put("excludedOfferSites", offerSiteHealthService.excludedSites(freelanceId));
-            export.put("offerSiteVisits", offerSiteHealthService.visits(freelanceId));
-            export.put("blockedOfferPublishers", offerPublisherBlockService.list(freelanceId));
-            export.put("pipelineTemplates", pipelineTemplateService.list(freelanceId));
-            // The files themselves are downloaded from their opportunity's page.
-            export.put("projectAttachments", projectAttachmentService.export(freelanceId));
-            export.put("emailTemplates", emailTemplateService.list(freelanceId));
-            export.put("webhooks", webhookService.list(freelanceId));
-            export.put("cvShares", cvShareService.list(freelanceId));
-            export.put("ai", aiDataExport.export(freelanceId));
-            var templatesRepo = this.documentTemplates;
-            if (templatesRepo != null) {
-                export.put("documentTemplates", templatesRepo.findByFreelanceId(freelanceId).stream()
-                    .map(t -> Map.of("id", t.getId(), "kind", t.getKind(), "fileName", t.getFileName(),
-                        "sizeBytes", t.getContent() == null ? 0 : t.getContent().length))
-                    .toList());
-            }
+            exportWorkspaceData(freelanceId, export);
         }
-        export.put("sessions", accountSessionService.list(userId, null));
-        // Their secrets are not: shown once, when each was made.
-        export.put("apiTokens", apiTokenService.list(userId));
-        export.put("accountActivity", accountEventService.export(userId));
-        export.put("supportRequests", supportService.mine(userId));
-        var pushRepo = this.pushSubscriptions;
-        if (pushRepo != null) {
-            export.put("pushSubscriptions", pushRepo.findByUserId(userId).stream()
-                .map(s -> Map.of("id", s.getId(), "endpoint", s.getEndpoint(), "createdAt", String.valueOf(s.getCreatedAt())))
-                .toList());
-        }
-        var usageRepo = this.aiUsage;
-        if (usageRepo != null) {
-            export.put("aiUsage", usageRepo.findByUserIdOrderByMonthDescFeatureAsc(userId).stream()
-                .map(u -> Map.of("month", u.getMonth(), "feature", u.getFeature(), "ownKey", u.isOwnKey(),
-                    "requests", u.getRequests(), "inputTokens", u.getInputTokens(), "outputTokens", u.getOutputTokens()))
-                .toList());
-        }
+        exportAccountMetadata(userId, export);
 
         try {
             // Dates are ISO-8601 text, Jackson 3's default; each record's properties keep their declaration order, as
@@ -184,5 +140,132 @@ public class UserDataExportService {
         } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize user data export", e);
         }
+    }
+
+    private void exportWorkspaceData(Long freelanceId, Map<String, Object> export) {
+        // Employment status, notice period, reversion and tax rates: the workspace's own record.
+        export.put("freelance", freelanceService.findById(freelanceId));
+        export.put("billing", billingIdentityService.get(freelanceId));
+        export.put("invoices", invoiceService.list(freelanceId));
+        export.put("quotes", quoteService.list(freelanceId));
+        export.put("expenses", expenseService.list(freelanceId, null));
+        export.put("projects", projectService.findByFreelanceId(freelanceId));
+        export.put("projectNotes", projectNoteService.export(freelanceId));
+        export.put("projectReferrals", projectReferralService.summary(freelanceId).referrals());
+        export.put("aiConversations", chatAiService.export(freelanceId));
+        export.put("seasons", seasonService.findByFreelanceId(freelanceId));
+        export.put("clients", clientService.findByFreelanceId(freelanceId));
+        export.put("contacts", contactService.findByFreelanceId(freelanceId));
+        export.put("contactInteractions", contactInteractionService.export(freelanceId));
+        export.put("contactRelations", contactRelationService.export(freelanceId));
+        export.put("prospectionCampaigns", prospectionCampaignService.export(freelanceId));
+        export.put("scheduledEmails", contactEmailScheduleService.waiting(freelanceId));
+        export.put("sources", sourceService.findByFreelanceId(freelanceId));
+        export.put("activityReports", activityReportService.findByFreelanceId(freelanceId));
+        export.put("purchaseOrders", purchaseOrderService.export(freelanceId));
+        export.put("complianceDocuments", complianceDocumentService.list(freelanceId));
+        export.put("trainings", trainingService.list(freelanceId));
+        export.put("experiences", careerService.experiences(freelanceId));
+        export.put("educations", careerService.educations(freelanceId));
+        profileCvService.info(freelanceId).ifPresent(cv -> export.put("cv", cv));
+        export.put("cvProfiles", cvProfileService.list(freelanceId));
+        export.put("cvProfileRevisions", cvProfileService.exportHistory(freelanceId));
+        export.put("cvVersions", cvVersionService.export(freelanceId));
+        export.put("testimonials", testimonialService.list(freelanceId));
+        export.put("compliancePacks", compliancePackService.list(freelanceId));
+        export.put("bookingPage", bookingService.page(freelanceId));
+        export.put("bookings", bookingService.export(freelanceId));
+        export.put("jobOffers", offerStateService.export(freelanceId));
+        export.put("offerSearches", savedOfferSearchService.export(freelanceId));
+        export.put("dismissedOfferSearchSuggestions", offerSearchSuggestionService.export(freelanceId));
+        export.put("excludedOfferSites", offerSiteHealthService.excludedSites(freelanceId));
+        export.put("offerSiteVisits", offerSiteHealthService.visits(freelanceId));
+        export.put("blockedOfferPublishers", offerPublisherBlockService.list(freelanceId));
+        export.put("pipelineTemplates", pipelineTemplateService.list(freelanceId));
+        // The files themselves are downloaded from their opportunity's page.
+        export.put("projectAttachments", projectAttachmentService.export(freelanceId));
+        export.put("emailTemplates", emailTemplateService.list(freelanceId));
+        export.put("webhooks", webhookService.list(freelanceId));
+        export.put("cvShares", cvShareService.list(freelanceId));
+        export.put("ai", aiDataExport.export(freelanceId));
+        exportDocumentSummaries(freelanceId, export);
+    }
+
+    private void exportDocumentSummaries(Long freelanceId, Map<String, Object> export) {
+        var templatesRepo = this.documentTemplates;
+        if (templatesRepo != null) {
+            export.put("documentTemplates", templatesRepo.findSummariesByFreelanceId(freelanceId).stream()
+                .map(row -> orderedMap("id", row[0], "kind", row[1], "fileName", row[2], "createdAt", row[3]))
+                .toList());
+        }
+        Map<String, Object> branding = new LinkedHashMap<>();
+        var logoRepo = this.documentLogos;
+        if (logoRepo != null) {
+            branding.put("logos", logoRepo.findSummariesByFreelanceId(freelanceId).stream()
+                .map(row -> orderedMap("id", row[0], "contentType", row[1], "width", row[2], "height", row[3], "createdAt", row[4]))
+                .toList());
+        }
+        var fontRepo = this.documentFonts;
+        if (fontRepo != null) {
+            branding.put("fonts", fontRepo.findSummariesByFreelanceId(freelanceId).stream()
+                .map(row -> orderedMap("id", row[0], "family", row[1], "createdAt", row[2]))
+                .toList());
+        }
+        var letterheadRepo = this.documentLetterheads;
+        if (letterheadRepo != null) {
+            branding.put("letterheads", letterheadRepo.findSummariesByFreelanceId(freelanceId).stream()
+                .map(row -> orderedMap("id", row[0], "fileName", row[1], "pages", row[2], "createdAt", row[3]))
+                .toList());
+        }
+        var termsRepo = this.documentTermsFiles;
+        if (termsRepo != null) {
+            branding.put("termsFiles", termsRepo.findSummariesByFreelanceId(freelanceId).stream()
+                .map(row -> orderedMap("id", row[0], "fileName", row[1], "pages", row[2], "createdAt", row[3]))
+                .toList());
+        }
+        if (!branding.isEmpty()) {
+            export.put("brandingFiles", branding);
+        }
+    }
+
+    private void exportNetworkNotifications(Long userId, Map<String, Object> export) {
+        var notifRepo = this.networkNotifications;
+        if (notifRepo != null) {
+            List<Map<String, Object>> items = notifRepo
+                .findByRecipientIdOrderByCreatedAtDescIdDesc(userId, PageRequest.of(0, 200)).stream()
+                .map(n -> orderedMap("id", n.getId(), "type", n.getType(), "postId", n.getPostId(),
+                    "read", n.isRead(), "createdAt", n.getCreatedAt()))
+                .toList();
+            export.put("networkNotifications", items);
+        }
+    }
+
+    private void exportAccountMetadata(Long userId, Map<String, Object> export) {
+        export.put("sessions", accountSessionService.list(userId, null));
+        // Their secrets are not: shown once, when each was made.
+        export.put("apiTokens", apiTokenService.list(userId));
+        export.put("accountActivity", accountEventService.export(userId));
+        export.put("supportRequests", supportService.mine(userId));
+        var pushRepo = this.pushSubscriptions;
+        if (pushRepo != null) {
+            export.put("pushSubscriptions", pushRepo.findByUserId(userId).stream()
+                .map(s -> orderedMap("id", s.getId(), "endpoint", s.getEndpoint(), "createdAt", s.getCreatedAt()))
+                .toList());
+        }
+        var usageRepo = this.aiUsage;
+        if (usageRepo != null) {
+            export.put("aiUsage", usageRepo.findByUserIdOrderByMonthDescFeatureAsc(userId).stream()
+                .map(u -> orderedMap("month", u.getMonth(), "feature", u.getFeature(), "ownKey", u.isOwnKey(),
+                    "requests", u.getRequests(), "inputTokens", u.getInputTokens(), "outputTokens", u.getOutputTokens()))
+                .toList());
+        }
+    }
+
+    private static Map<String, Object> orderedMap(Object... keyValues) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < keyValues.length; i += 2) {
+            map.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return map;
     }
 }

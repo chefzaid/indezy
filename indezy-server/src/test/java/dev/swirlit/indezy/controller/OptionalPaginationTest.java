@@ -32,8 +32,18 @@ class OptionalPaginationTest {
         assertThat(emptyTail.getBody()).isEmpty();
         assertThat(emptyTail.getHeaders().getFirst("X-Total-Count")).isEqualTo("5");
 
+        ResponseEntity<List<String>> hugePage = OptionalPagination.slice(items, Integer.MAX_VALUE, 200);
+        assertThat(hugePage.getBody()).isEmpty();
+        assertThat(hugePage.getHeaders().getFirst("X-Total-Count")).isEqualTo("5");
+
         assertThatThrownBy(() -> OptionalPagination.slice(items, -1, 10)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> OptionalPagination.slice(items, 0, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> OptionalPagination.slice(items, 0, 201)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void encodesFrenchAccentedFilenamesWithoutThrowingInPdfResponses() {
+        ResponseEntity<byte[]> response = PdfResponses.attachment("note-de-frais-été-2026.pdf", "application/pdf", new byte[]{1, 2});
+        assertThat(response.getHeaders().getFirst("Content-Disposition")).contains("filename*=UTF-8''");
     }
 }

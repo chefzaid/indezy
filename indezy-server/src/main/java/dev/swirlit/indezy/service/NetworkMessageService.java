@@ -245,8 +245,16 @@ public class NetworkMessageService {
             return List.of();
         }
         List<NetworkMessageDtos.Found> found = search(userId, words.getFirst());
-        return found.stream().filter(hit -> messages.findById(hit.messageId())
-            .filter(message -> GlobalSearchService.containsAll(message.getText(), words)).isPresent()).limit(max).toList();
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        List<Long> messageIds = found.stream().map(NetworkMessageDtos.Found::messageId).toList();
+        Map<Long, NetworkMessage> byId = messages.findAllById(messageIds).stream()
+            .collect(Collectors.toMap(NetworkMessage::getId, Function.identity()));
+        return found.stream().filter(hit -> {
+            NetworkMessage message = byId.get(hit.messageId());
+            return message != null && GlobalSearchService.containsAll(message.getText(), words);
+        }).limit(max).toList();
     }
 
     /** A message of a conversation the reader is in, with its other member still in reach. */

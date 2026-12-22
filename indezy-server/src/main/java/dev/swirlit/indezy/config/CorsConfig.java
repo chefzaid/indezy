@@ -22,6 +22,10 @@ public class CorsConfig {
         configuration.addExposedHeader("Retry-After");
         // How many pages a style's preview has (its pages are drawn one request each).
         configuration.addExposedHeader("X-Preview-Pages");
+        // Optional pagination metadata headers returned by list endpoints.
+        configuration.addExposedHeader("X-Total-Count");
+        configuration.addExposedHeader("X-Page");
+        configuration.addExposedHeader("X-Page-Size");
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

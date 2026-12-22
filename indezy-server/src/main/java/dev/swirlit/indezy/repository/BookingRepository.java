@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,11 +20,29 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Every call of the workspace, for the account data export. */
     List<Booking> findByFreelanceIdOrderByStartsAtAsc(Long freelanceId);
 
+    /** Every call linked to a contact, for GDPR data export. */
+    List<Booking> findByContactIdOrderByStartsAtAsc(Long contactId);
+
     Optional<Booking> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     Optional<Booking> findByCancelToken(String cancelToken);
 
     long countByFreelanceIdAndCreatedAtAfter(Long freelanceId, LocalDateTime after);
+
+    /** Detaches deleted contacts from bookings so no dangling contact_id remains. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Booking b SET b.contactId = NULL WHERE b.contactId IN :contactIds")
+    int clearContact(@Param("contactIds") Collection<Long> contactIds);
+
+    /** Detaches a deleted project from bookings so no dangling project_id remains. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Booking b SET b.projectId = NULL WHERE b.projectId = :projectId")
+    int clearProject(@Param("projectId") Long projectId);
+
+    /** Anonymizes personal fields on bookings linked to dormant anonymized contacts. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.company = NULL, b.message = NULL WHERE b.contactId IN :contactIds")
+    int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds, @Param("placeholder") String placeholder);
 
     /** The calls booked since the given time whose email is still to send, the oldest first. */
     @Query("SELECT b.id FROM Booking b WHERE b.noticeSentAt IS NULL AND b.cancelledAt IS NULL AND b.createdAt > :since ORDER BY b.id")

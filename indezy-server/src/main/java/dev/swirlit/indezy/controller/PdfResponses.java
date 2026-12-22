@@ -6,6 +6,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
+import java.nio.charset.StandardCharsets;
+
 /** Download responses for generated documents: PDFs, and other files such as accounting exports. */
 public final class PdfResponses {
 
@@ -34,7 +36,7 @@ public final class PdfResponses {
 
     public static ResponseEntity<byte[]> attachment(String fileName, String contentType, byte[] content) {
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName).build().toString())
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
             .header(HttpHeaders.CACHE_CONTROL, "no-store")
             .contentType(MediaType.parseMediaType(contentType))
             .body(content);

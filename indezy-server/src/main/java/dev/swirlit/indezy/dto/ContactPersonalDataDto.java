@@ -18,7 +18,8 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
                                      String phone, String company, String notes, ContactLegalBasis legalBasis, boolean doNotContact,
                                      LocalDateTime keptSince, LocalDateTime lastChanged, List<Exchange> exchanges, List<Link> worksWith,
                                      List<ScheduledEmail> scheduledEmails, List<Draft> autopilotDrafts,
-                                     List<ForwardedEmail> inboxEmails, List<Recommendation> testimonials, boolean invitedToNetwork) {
+                                     List<ForwardedEmail> inboxEmails, List<Recommendation> testimonials, boolean invitedToNetwork,
+                                     List<BookedCall> bookings) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
@@ -27,6 +28,11 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
         autopilotDrafts = autopilotDrafts == null ? List.of() : List.copyOf(autopilotDrafts);
         inboxEmails = inboxEmails == null ? List.of() : List.copyOf(inboxEmails);
         testimonials = testimonials == null ? List.of() : List.copyOf(testimonials);
+        bookings = bookings == null ? List.of() : List.copyOf(bookings);
+    }
+
+    /** A call booked by or linked to the contact. */
+    public record BookedCall(Instant startsAt, Instant endsAt, String company, String message, Instant cancelledAt) {
     }
 
     /** One exchange with the contact. */
