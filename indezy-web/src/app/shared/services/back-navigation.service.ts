@@ -68,6 +68,13 @@ export class BackNavigationService {
     this.cursor = this.stack.length - 1;
   }
 
+  /** Clears the session history stack, on sign-out so a previous account's trail is never reused. */
+  reset(): void {
+    this.stack.length = 0;
+    this.cursor = -1;
+    this.resetPending();
+  }
+
   /** Whether router navigation tracking has been started. */
   get hasStarted(): boolean {
     return this.started;

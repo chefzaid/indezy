@@ -28,8 +28,14 @@ export class KeyboardShortcutsService {
   acknowledgeSearchFocus(): void { this.searchRequests.next(false); }
 
   handle(event: KeyboardEvent): void {
-    if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.repeat
-        || event.isComposing || event.defaultPrevented || !this.auth.isAuthenticated()) { return; }
+    if (event.repeat || event.isComposing || event.defaultPrevented || !this.auth.isAuthenticated()) { return; }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === 'KeyK') {
+      if (this.document.querySelector(OPEN_PANELS)) { return; }
+      event.preventDefault();
+      void this.openSearch();
+      return;
+    }
+    if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) { return; }
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]')
         || this.document.querySelector(OPEN_PANELS)) { return; }

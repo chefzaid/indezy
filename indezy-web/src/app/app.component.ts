@@ -23,6 +23,10 @@ import { KeyboardShortcutsService } from './shared/shortcuts/keyboard-shortcuts.
 import { OfferAlertsService } from './services/offer/offer-alerts.service';
 import { NetworkNoticesService } from './services/network/network-notices.service';
 import { CapabilitiesService } from './services/admin/capabilities.service';
+import { MessageDraftsService } from './services/network/message-drafts.service';
+import { PostImpressionsService } from './services/network/post-impressions.service';
+import { BackNavigationService } from './shared/services/back-navigation.service';
+import { SharedReads } from './services/shared-reads/shared-reads.service';
 import { FeatureFlag } from './models';
 import { HelpPanelService } from './components/help/help-panel.service';
 import { MessengerDockComponent } from './components/network/messenger-dock/messenger-dock.component';
@@ -88,6 +92,10 @@ export class AppComponent implements OnInit {
   private readonly offerAlerts = inject(OfferAlertsService);
   private readonly networkNotices = inject(NetworkNoticesService);
   private readonly capabilities = inject(CapabilitiesService);
+  private readonly messageDrafts = inject(MessageDraftsService);
+  private readonly postImpressions = inject(PostImpressionsService);
+  private readonly backNavigation = inject(BackNavigationService);
+  private readonly sharedReads = inject(SharedReads);
   readonly themeService = inject(ThemeService);
   @ViewChild('sidenav') sidenav?: MatSidenav;
   readonly connectivity = inject(ConnectivityService);
@@ -199,6 +207,10 @@ export class AppComponent implements OnInit {
           this.capabilities.clear();
           this.offerAlerts.stop();
           this.networkNotices.stop();
+          this.messageDrafts.clear();
+          this.postImpressions.clear();
+          this.backNavigation.reset();
+          this.sharedReads.forget();
           return EMPTY;
         }
         const theme$ = this.syncThemeFromAccount$(user.id);

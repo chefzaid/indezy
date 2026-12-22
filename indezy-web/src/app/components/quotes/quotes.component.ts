@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +16,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, Subject, debounceTime, forkJoin } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, ClientDto, Invoice, Quote, QuoteDraft } from '../../models';
@@ -27,6 +27,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { ProjectService } from '../../services/project/project.service';
 import { QuoteService } from '../../services/quote/quote.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { copyExtension, saveBlob } from '../../shared/utils/download-file';
 import { InvoiceDateDialogComponent, InvoiceDateDialogData } from '../invoices/date-dialog/invoice-date-dialog.component';
@@ -43,11 +44,11 @@ export type QuoteFilter = 'ALL' | 'DRAFT' | 'SENT' | 'EXPIRED' | 'ACCEPTED' | 'R
 @Component({
   providers: [TRANSLATED_PAGINATOR],
   selector: 'app-quotes',
-  imports: [PageHeaderComponent, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule,
+  imports: [PageHeaderComponent, LoadFailedComponent, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatMenuModule, MatPaginatorModule, MatProgressSpinnerModule, MatSelectModule, TranslateModule],
   templateUrl: './quotes.component.html',
   styleUrls: ['./quotes.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class QuotesComponent implements OnInit {
   /** The translation key for a count: its singular for one ({@link countKey}). */
@@ -65,32 +66,68 @@ export class QuotesComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly searchInput$ = new Subject<string>();
+  private openingDialog = false;
 
   readonly filters: QuoteFilter[] = ['ALL', 'DRAFT', 'SENT', 'EXPIRED', 'ACCEPTED', 'REFUSED'];
-  filter: QuoteFilter = 'ALL';
-  searchQuery = '';
-  selectedYear: number | '' = '';
-  selectedClient = '';
-  pageIndex = 0;
-  pageSize = 20;
+  private _filter: QuoteFilter = 'ALL';
+  get filter(): QuoteFilter { return this._filter; }
+  set filter(value: QuoteFilter) { this._filter = value; this.recomputeView(); }
+  private _searchQuery = '';
+  get searchQuery(): string { return this._searchQuery; }
+  set searchQuery(value: string) { this._searchQuery = value; this.recomputeView(); }
+  private _selectedYear: number | '' = '';
+  get selectedYear(): number | '' { return this._selectedYear; }
+  set selectedYear(value: number | '') { this._selectedYear = value; this.recomputeView(); }
+  private _selectedClient = '';
+  get selectedClient(): string { return this._selectedClient; }
+  set selectedClient(value: string) { this._selectedClient = value; this.recomputeView(); }
+  private _pageIndex = 0;
+  get pageIndex(): number { return this._pageIndex; }
+  set pageIndex(value: number) { this._pageIndex = value; this.recomputeView(); }
+  private _pageSize = 20;
+  get pageSize(): number { return this._pageSize; }
+  set pageSize(value: number) { this._pageSize = value; this.recomputeView(); }
   readonly pageSizeOptions = [10, 20, 50];
-  quotes: Quote[] = [];
+  private _quotes: Quote[] = [];
+  get quotes(): Quote[] { return this._quotes; }
+  set quotes(value: Quote[]) {
+    this._quotes = value;
+    this.recompute();
+  }
   billing: BillingIdentity | null = null;
   loading = true;
+  loadFailed = false;
 
-  get years(): number[] {
-    const years = this.quotes.map(quote => Number((quote.issueDate ?? quote.createdAt ?? '').slice(0, 4))).filter(y => Number.isFinite(y) && y > 0);
-    return [...new Set(years)].sort((a, b) => b - a);
-  }
+  years: number[] = [];
+  clientNames: string[] = [];
+  shown: Quote[] = [];
+  pagedShown: Quote[] = [];
+  safePageIndex = 0;
+  pending = 0;
+  acceptanceRate: number | null = null;
+  hasActiveFilters = false;
 
-  get clientNames(): string[] {
-    return [...new Set(this.quotes.map(quote => quote.clientName).filter((name): name is string => !!name))]
+  private recompute(): void {
+    const all = this._quotes;
+    this.years = [...new Set(all
+      .map(quote => Number((quote.issueDate ?? quote.createdAt ?? '').slice(0, 4)))
+      .filter(y => Number.isFinite(y) && y > 0))].sort((a, b) => b - a);
+    this.clientNames = [...new Set(all.map(quote => quote.clientName).filter((name): name is string => !!name))]
       .sort((a, b) => a.localeCompare(b));
+    this.pending = all.filter(quote => quote.status === 'SENT' && !quote.expired)
+      .reduce((sum, quote) => sum + quote.totalExcludingVat, 0);
+    const answered = all.filter(quote => quote.status === 'ACCEPTED' || quote.status === 'REFUSED');
+    this.acceptanceRate = answered.length === 0 ? null :
+      Math.round(100 * answered.filter(quote => quote.status === 'ACCEPTED').length / answered.length);
+    this.recomputeView();
   }
 
-  get shown(): Quote[] {
+  recomputeView(): void {
     const q = this.searchQuery.trim().toLowerCase();
-    return this.quotes.filter(quote => {
+    this.hasActiveFilters = this.filter !== 'ALL' || !!q || this.selectedYear !== '' || !!this.selectedClient;
+    this.shown = this._quotes.filter(quote => {
       const statusOk = this.filter === 'ALL' || (this.filter === 'EXPIRED' ? quote.expired : quote.status === this.filter);
       if (!statusOk) {
         return false;
@@ -107,27 +144,35 @@ export class QuotesComponent implements OnInit {
       return [quote.number, quote.clientName, quote.projectRole, quote.notes]
         .filter(Boolean).join(' ').toLowerCase().includes(q);
     });
-  }
-
-  get pagedShown(): Quote[] {
-    const all = this.shown;
-    const maxPage = Math.max(0, Math.ceil(all.length / this.pageSize) - 1);
-    const index = Math.min(this.pageIndex, maxPage);
-    return all.slice(index * this.pageSize, (index + 1) * this.pageSize);
-  }
-
-  get safePageIndex(): number {
     const maxPage = Math.max(0, Math.ceil(this.shown.length / this.pageSize) - 1);
-    return Math.min(this.pageIndex, maxPage);
+    this.safePageIndex = Math.min(this.pageIndex, maxPage);
+    this.pagedShown = this.shown.slice(this.safePageIndex * this.pageSize, (this.safePageIndex + 1) * this.pageSize);
+    this.cdr.markForCheck();
+  }
+
+  onSearchInput(value: string): void {
+    this.searchQuery = value;
+    this.searchInput$.next(value);
   }
 
   onPageChange(event: PageEvent): void {
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
+    this.recomputeView();
   }
 
   resetPage(): void {
     this.pageIndex = 0;
+    this.recomputeView();
+  }
+
+  clearFilters(): void {
+    this.filter = 'ALL';
+    this.searchQuery = '';
+    this.selectedYear = '';
+    this.selectedClient = '';
+    this.pageIndex = 0;
+    this.recomputeView();
   }
 
   /** Opens a new quote draft prefilled from an existing quote so recurring proposals take one click. */
@@ -149,18 +194,8 @@ export class QuotesComponent implements OnInit {
     this.write(undefined, draft);
   }
 
-  /** Sent quotes still waiting for the client's answer, before VAT: the work in the balance. */
-  get pending(): number {
-    return this.quotes.filter(quote => quote.status === 'SENT' && !quote.expired).reduce((sum, quote) => sum + quote.totalExcludingVat, 0);
-  }
-
-  /** The share of answered quotes the clients accepted, in percent; null before any answer. */
-  get acceptanceRate(): number | null {
-    const answered = this.quotes.filter(quote => quote.status === 'ACCEPTED' || quote.status === 'REFUSED');
-    return answered.length === 0 ? null : Math.round(100 * answered.filter(quote => quote.status === 'ACCEPTED').length / answered.length);
-  }
-
   ngOnInit(): void {
+    this.searchInput$.pipe(debounceTime(200), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.resetPage());
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const q = params.get('q');
       if (q !== null) {
@@ -168,11 +203,19 @@ export class QuotesComponent implements OnInit {
         this.resetPage();
       }
     });
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
+    this.cdr.markForCheck();
     forkJoin({ quotes: this.quoteService.list(), billing: this.billingService.identity() }).subscribe({
       next: ({ quotes, billing }) => {
-        this.quotes = quotes;
         this.billing = billing;
         this.loading = false;
+        this.loadFailed = false;
+        this.quotes = quotes;
         const forProject = Number(this.route.snapshot.queryParamMap.get('newForProject'));
         if (Number.isInteger(forProject) && forProject > 0) {
           this.writeForProject(forProject);
@@ -180,7 +223,9 @@ export class QuotesComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
+        this.loadFailed = true;
         this.notifications.error('quotes.loadError');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -220,11 +265,13 @@ export class QuotesComponent implements OnInit {
   /** Writes a new draft, or changes one, among the workspace's clients and missions. */
   write(quote?: Quote, written?: QuoteDraft): void {
     const freelanceId = this.auth.getUser()?.id;
-    if (!freelanceId) {
+    if (!freelanceId || this.openingDialog) {
       return;
     }
+    this.openingDialog = true;
     forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projectService.getByFreelanceId(freelanceId) }).subscribe({
       next: ({ clients, projects }) => {
+        this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, quote, quoteDraft: written, forQuote: true,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '96vw', autoFocus: false })
@@ -236,7 +283,10 @@ export class QuotesComponent implements OnInit {
             }
           });
       },
-      error: () => this.notifications.error('quotes.loadError')
+      error: () => {
+        this.openingDialog = false;
+        this.notifications.error('quotes.loadError');
+      }
     });
   }
 

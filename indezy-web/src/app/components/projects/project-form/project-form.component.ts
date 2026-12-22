@@ -209,11 +209,11 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     const dailyRate = this.projectForm.get('dailyRate');
     const fixedBudget = this.projectForm.get('fixedBudget');
     if (kind === 'FORFAIT') {
-      dailyRate?.setValidators([Validators.min(0), Validators.max(RATE_MAX)]);
-      fixedBudget?.setValidators([Validators.required, Validators.min(1), Validators.max(10_000_000)]);
+      dailyRate?.setValidators([Validators.min(0), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]);
+      fixedBudget?.setValidators([Validators.required, Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]);
     } else {
-      dailyRate?.setValidators([Validators.required, Validators.min(1), Validators.max(RATE_MAX)]);
-      fixedBudget?.setValidators([Validators.min(1), Validators.max(10_000_000)]);
+      dailyRate?.setValidators([Validators.required, Validators.min(1), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]);
+      fixedBudget?.setValidators([Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]);
       fixedBudget?.setValue(null, { emitEvent: false });
     }
     dailyRate?.updateValueAndValidity({ emitEvent: false });
@@ -237,8 +237,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       description: [''],
       techStack: [''],
       pricingKind: ['REGIE'],
-      fixedBudget: ['', [Validators.min(1), Validators.max(10_000_000)]],
-      dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(RATE_MAX)]],
+      fixedBudget: ['', [Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]],
+      dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]],
       clientDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
       askedDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
       offeredDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],

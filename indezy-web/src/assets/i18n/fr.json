@@ -2221,6 +2221,7 @@
     "maxLength": "Maximum {{length}} caractères",
     "minValue": "La valeur minimale est {{value}}",
     "maxValue": "La valeur maximale est {{value}}",
+    "wholeNumber": "Saisissez un nombre entier",
     "forbidden": "Accès refusé à cette ressource",
     "serverError": "Le serveur a rencontré une erreur. Veuillez réessayer dans un instant.",
     "networkError": "Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.",

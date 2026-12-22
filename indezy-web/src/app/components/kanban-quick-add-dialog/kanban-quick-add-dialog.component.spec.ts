@@ -71,7 +71,7 @@ describe('KanbanQuickAddDialogComponent', () => {
   });
 
   it('takes a role as long as the server does', () => {
-    component.quickAddForm.setValue({ role: 'R'.repeat(256), clientId: 1, dailyRate: 550 });
+    component.quickAddForm.patchValue({ role: 'R'.repeat(256), clientId: 1, dailyRate: 550 });
     expect(component.quickAddForm.valid).toBeFalse();
     component.quickAddForm.patchValue({ role: 'R'.repeat(255) });
     expect(component.quickAddForm.valid).toBeTrue();
@@ -100,13 +100,15 @@ describe('KanbanQuickAddDialogComponent', () => {
 
   it('should create a project with the column status and close on success', () => {
     mockProjectService.create.and.returnValue(of({ id: 99 } as ProjectDto));
-    component.quickAddForm.setValue({ role: 'Backend Dev', clientId: 1, dailyRate: 550 });
+    component.quickAddForm.patchValue({ role: 'Backend Dev', clientId: 1, dailyRate: 550 });
 
     component.onSubmit();
 
     expect(mockProjectService.create).toHaveBeenCalledWith({
       role: 'Backend Dev',
+      pricingKind: 'REGIE',
       dailyRate: 550,
+      fixedBudget: undefined,
       clientId: 1,
       status: ProjectStatus.CONTACT,
       freelanceId: 7
@@ -115,9 +117,26 @@ describe('KanbanQuickAddDialogComponent', () => {
     expect(mockDialogRef.close).toHaveBeenCalledWith(true);
   });
 
+  it('supports creating a fixed-price FORFAIT project', () => {
+    mockProjectService.create.and.returnValue(of({ id: 100 } as ProjectDto));
+    component.quickAddForm.patchValue({ role: 'Audit Architecture', clientId: 1, pricingKind: 'FORFAIT', fixedBudget: 12000 });
+
+    component.onSubmit();
+
+    expect(mockProjectService.create).toHaveBeenCalledWith({
+      role: 'Audit Architecture',
+      pricingKind: 'FORFAIT',
+      dailyRate: 0,
+      fixedBudget: 12000,
+      clientId: 1,
+      status: ProjectStatus.CONTACT,
+      freelanceId: 7
+    });
+  });
+
   it('should notify and stay open on create error', () => {
     mockProjectService.create.and.returnValue(throwError(() => new Error('boom')));
-    component.quickAddForm.setValue({ role: 'Backend Dev', clientId: 1, dailyRate: 550 });
+    component.quickAddForm.patchValue({ role: 'Backend Dev', clientId: 1, dailyRate: 550 });
 
     component.onSubmit();
 

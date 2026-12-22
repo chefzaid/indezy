@@ -31,7 +31,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Fix CGNAT IP rate-limit bypass under native forwarded headers** (`ClientAddress`).
 - [x] **Fix HTTP 500 on French accented filenames in `PdfResponses.attachment()`** (`PdfResponses`).
 - [ ] **Wire optimistic locking (`@Version` + 409 handling) on frontend for 9 newly versioned entities + add backend locking to `PipelineTemplateService`, `SavedOfferSearchService`, `TestimonialService`, and `ComplianceDocumentService.replaceFile()`**.
-- [ ] **Clear cross-account state & cancel post-logout in-flight requests in root singletons & `localStorage`** (`MessageDraftsService`, `PostImpressionsService`, `OfferAlertsService`, `NetworkNoticesService`, `CapabilitiesService`, `BackNavigationService`, `SharedReads`, `AppComponent`, `AuthService`).
+- [x] **Clear cross-account state & cancel post-logout in-flight requests in root singletons & `localStorage`** (`MessageDraftsService`, `PostImpressionsService`, `OfferAlertsService`, `NetworkNoticesService`, `CapabilitiesService`, `BackNavigationService`, `SharedReads`, `AppComponent`, `AuthService`).
 - [x] **Fix remaining Forfait rendering gaps, `reset-password` `passwordMaxBytes`, unsubscribed `OpportunityMapComponent` HTTP call, & missing CRA `canDeactivate` guards** (`client-detail`, `dashboard`, `archive`, `project-email-dialog`, `reset-password`, `opportunity-map`, `/activity-reports`, `/projects/:id`).
 - [x] **Fail closed in `EncryptedStringConverter.convertToDatabaseColumn()` when delegate is uninitialized** (`EncryptedStringConverter`).
 
@@ -72,7 +72,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Connect Browser Extension captured text (`#posting=...`) into `AiPostingDialogComponent`** with 1-click "Extract with AI" on login-walled postings.
 - [x] **Add missing DB indexes on 10 `@CollectionTable` join columns** (`invoice_lines`, `quote_lines`, `network_post_tags`, `compliance_pack_documents`, `user_skill_details`, `pipeline_template_steps`, `interview_step_checklist`, `project_contract_checks`, `webhook_events`, `api_token_scopes`).
 - [x] **Hash remaining plaintext public tokens at rest (`Booking.cancelToken`, `Freelance.calendarFeedToken`) & rate-limit public `.ics` feeds**.
-- [ ] **Migrate `Invoices`, `Quotes`, and `Expenses` to precomputed state + `ChangeDetectionStrategy.OnPush`** and add "Clear filters" CTA to Invoices & Quotes.
+- [x] **Migrate `Invoices`, `Quotes`, and `Expenses` to precomputed state + `ChangeDetectionStrategy.OnPush`** and add "Clear filters" CTA to Invoices & Quotes.
 
 ### Pass 2 Enhancements — Medium
 
@@ -82,11 +82,11 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Autopilot "Edit & send" recording drafts as `SENT` with overridden subject/body + Compliance replacement busy guard & 413/503 error mapping**.
 - [x] **Public Profile (`/p/:slug`) optional CV/dossier download CTA + Buyer `CountryID` inference/field in `FacturXml`**.
 - [x] **Extend optimistic locking to remaining mutable entities** (`ProjectReferral`, `Training`, `Career`, `Webhook`, `ContactInteraction`, `BillingIdentity`, `NetworkMeetup`), cap Resend webhook payload size, and revoke API tokens on password change.
-- [ ] **Frontend UX/perf polish**: hoist remaining `Intl.*` formatters (`offer-format`, `relative-time`, `time-ago`, `offer-card`, `offer-publisher`), support Forfait in Kanban Quick Add, and debounce search inputs across remaining CRM/billing list pages.
+- [x] **Frontend UX/perf polish**: hoist remaining `Intl.*` formatters (`offer-format`, `relative-time`, `time-ago`, `offer-card`, `offer-publisher`), support Forfait in Kanban Quick Add, and debounce search inputs across remaining CRM/billing list pages.
 
 ### Pass 2 Enhancements — Low
 
-- [ ] **Add `Ctrl/Cmd+K` alias for Global Search & consistent keyboard row link on `ContactList`**.
+- [x] **Add `Ctrl/Cmd+K` alias for Global Search & consistent keyboard row link on `ContactList`**.
 - [x] **Mobile-friendly "Open in new tab" fallback in `CompliancePreviewDialogComponent`**.
 - [x] **Deferred/reference-counted close on `AiClient` LRU eviction** (paired with safe LRU lifecycle).
 

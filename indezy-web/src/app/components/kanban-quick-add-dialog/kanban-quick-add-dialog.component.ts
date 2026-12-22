@@ -15,6 +15,9 @@ import { NotificationService } from '../../services/notification/notification.se
 import { ClientDto } from '../../models/client.models';
 import { CreateProjectDto, DAILY_RATE_MAX, ProjectStatus } from '../../models/project.models';
 import { askBeforeClosing } from '../../shared/guards/ask-before-closing';
+import { trimmed } from '../../shared/utils/trimmed-email';
+
+const INTEGER_PATTERN = /^[0-9]+$/;
 
 export interface KanbanQuickAddDialogData {
   status: ProjectStatus;
@@ -56,12 +59,34 @@ export class KanbanQuickAddDialogComponent implements OnInit {
   ) {
     this.quickAddForm = this.fb.group({
       // As long as the server takes an opportunity's role.
-      role: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
+      role: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
       clientId: ['', Validators.required],
-      dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(DAILY_RATE_MAX)]]
+      pricingKind: ['REGIE'],
+      dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(DAILY_RATE_MAX), Validators.pattern(INTEGER_PATTERN)]],
+      fixedBudget: ['', [Validators.min(1), Validators.max(10_000_000), Validators.pattern(INTEGER_PATTERN)]]
     });
+    this.quickAddForm.get('pricingKind')?.valueChanges.subscribe((kind: 'REGIE' | 'FORFAIT') => this.followPricingKind(kind));
     // A click beside the window or Escape asks before losing what was typed.
     askBeforeClosing(this.dialogRef, () => this.quickAddForm.dirty);
+  }
+
+  get isForfait(): boolean {
+    return this.quickAddForm.get('pricingKind')?.value === 'FORFAIT';
+  }
+
+  private followPricingKind(kind: 'REGIE' | 'FORFAIT'): void {
+    const dailyRate = this.quickAddForm.get('dailyRate');
+    const fixedBudget = this.quickAddForm.get('fixedBudget');
+    if (kind === 'FORFAIT') {
+      dailyRate?.setValidators([Validators.min(0), Validators.max(DAILY_RATE_MAX), Validators.pattern(INTEGER_PATTERN)]);
+      fixedBudget?.setValidators([Validators.required, Validators.min(1), Validators.max(10_000_000), Validators.pattern(INTEGER_PATTERN)]);
+    } else {
+      dailyRate?.setValidators([Validators.required, Validators.min(1), Validators.max(DAILY_RATE_MAX), Validators.pattern(INTEGER_PATTERN)]);
+      fixedBudget?.setValidators([Validators.min(1), Validators.max(10_000_000), Validators.pattern(INTEGER_PATTERN)]);
+      fixedBudget?.setValue('', { emitEvent: false });
+    }
+    dailyRate?.updateValueAndValidity({ emitEvent: false });
+    fixedBudget?.updateValueAndValidity({ emitEvent: false });
   }
 
   ngOnInit(): void {
@@ -79,9 +104,12 @@ export class KanbanQuickAddDialogComponent implements OnInit {
     if (this.quickAddForm.valid && !this.isSubmitting) {
       this.isSubmitting = true;
       const formValue = this.quickAddForm.value;
+      const isForfait = formValue.pricingKind === 'FORFAIT';
       const projectData: CreateProjectDto = {
-        role: formValue.role,
-        dailyRate: formValue.dailyRate,
+        role: String(formValue.role ?? '').trim(),
+        pricingKind: isForfait ? 'FORFAIT' : 'REGIE',
+        dailyRate: isForfait ? 0 : Number(formValue.dailyRate),
+        fixedBudget: isForfait ? Number(formValue.fixedBudget) : undefined,
         clientId: formValue.clientId,
         status: this.data.status,
         freelanceId: this.data.freelanceId,

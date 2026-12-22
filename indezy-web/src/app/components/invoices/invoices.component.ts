@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, Subject, debounceTime, forkJoin } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
@@ -40,6 +40,7 @@ import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/
 import { paymentReminder } from './payment-reminder/payment-reminder';
 import { InvoiceReportDialogComponent } from './report-dialog/invoice-report-dialog.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { countKey } from '../../shared/utils/count-key';
 
 export type InvoiceFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'OVERDUE' | 'PAID' | 'CREDITED';
@@ -48,11 +49,11 @@ export type InvoiceFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'OVERDUE' | 'PAID' | 'C
 @Component({
   providers: [TRANSLATED_PAGINATOR],
   selector: 'app-invoices',
-  imports: [PageHeaderComponent, ClientSharesComponent, RevenueCeilingsComponent, ContributionsComponent, TaxCalendarComponent, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule,
+  imports: [PageHeaderComponent, LoadFailedComponent, ClientSharesComponent, RevenueCeilingsComponent, ContributionsComponent, TaxCalendarComponent, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule,
     MatPaginatorModule, MatProgressSpinnerModule, MatSelectModule, TranslateModule],
   templateUrl: './invoices.component.html',
   styleUrls: ['./invoices.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class InvoicesComponent implements OnInit {
   /** The translation key for a count: its singular for one ({@link countKey}). */
@@ -69,29 +70,70 @@ export class InvoicesComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly searchInput$ = new Subject<string>();
+  private openingDialog = false;
 
   readonly filters: InvoiceFilter[] = ['ALL', 'DRAFT', 'ISSUED', 'OVERDUE', 'PAID', 'CREDITED'];
-  filter: InvoiceFilter = 'ALL';
-  searchQuery = '';
-  selectedYear: number | '' = '';
-  selectedClient = '';
-  pageIndex = 0;
-  pageSize = 20;
+  private _filter: InvoiceFilter = 'ALL';
+  get filter(): InvoiceFilter { return this._filter; }
+  set filter(value: InvoiceFilter) { this._filter = value; this.recomputeView(); }
+  private _searchQuery = '';
+  get searchQuery(): string { return this._searchQuery; }
+  set searchQuery(value: string) { this._searchQuery = value; this.recomputeView(); }
+  private _selectedYear: number | '' = '';
+  get selectedYear(): number | '' { return this._selectedYear; }
+  set selectedYear(value: number | '') { this._selectedYear = value; this.recomputeView(); }
+  private _selectedClient = '';
+  get selectedClient(): string { return this._selectedClient; }
+  set selectedClient(value: string) { this._selectedClient = value; this.recomputeView(); }
+  private _pageIndex = 0;
+  get pageIndex(): number { return this._pageIndex; }
+  set pageIndex(value: number) { this._pageIndex = value; this.recomputeView(); }
+  private _pageSize = 20;
+  get pageSize(): number { return this._pageSize; }
+  set pageSize(value: number) { this._pageSize = value; this.recomputeView(); }
   readonly pageSizeOptions = [10, 20, 50];
-  invoices: Invoice[] = [];
+  private _invoices: Invoice[] = [];
+  get invoices(): Invoice[] { return this._invoices; }
+  set invoices(value: Invoice[]) {
+    this._invoices = value;
+    this.recompute();
+  }
   billing: BillingIdentity | null = null;
   /** The months of activity reports not invoiced yet, counted on the button that invoices them. */
   toInvoice: InvoiceableReport[] = [];
   loading = true;
+  loadFailed = false;
 
-  get clientNames(): string[] {
-    return [...new Set(this.invoices.map(invoice => invoice.clientName).filter((name): name is string => !!name))]
+  clientNames: string[] = [];
+  shown: Invoice[] = [];
+  pagedShown: Invoice[] = [];
+  safePageIndex = 0;
+  filterYears: number[] = [];
+  exportYears: number[] = [];
+  outstanding = 0;
+  overdue = 0;
+  hasActiveFilters = false;
+
+  private recompute(): void {
+    const all = this._invoices;
+    this.clientNames = [...new Set(all.map(invoice => invoice.clientName).filter((name): name is string => !!name))]
       .sort((a, b) => a.localeCompare(b));
+    this.filterYears = [...new Set(all
+      .map(invoice => Number((invoice.issueDate ?? invoice.periodStart ?? invoice.createdAt ?? '').slice(0, 4)))
+      .filter(year => year > 0))].sort((a, b) => b - a);
+    this.exportYears = [...new Set(all.filter(invoice => invoice.number && invoice.issueDate)
+      .map(invoice => Number(invoice.issueDate!.slice(0, 4))))].sort((a, b) => b - a);
+    this.outstanding = this.due(all.filter(invoice => invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED'));
+    this.overdue = this.due(all.filter(invoice => invoice.overdue));
+    this.recomputeView();
   }
 
-  get shown(): Invoice[] {
+  recomputeView(): void {
     const q = this.searchQuery.trim().toLowerCase();
-    return this.invoices.filter(invoice => {
+    this.hasActiveFilters = this.filter !== 'ALL' || !!q || this.selectedYear !== '' || !!this.selectedClient;
+    this.shown = this._invoices.filter(invoice => {
       const statusOk = this.filter === 'ALL' || (this.filter === 'OVERDUE' ? invoice.overdue :
         this.filter === 'ISSUED' ? invoice.status === 'ISSUED' && invoice.kind !== 'CREDIT_NOTE' && !invoice.overdue : invoice.status === this.filter);
       if (!statusOk) {
@@ -109,54 +151,39 @@ export class InvoicesComponent implements OnInit {
       return [invoice.number, invoice.clientName, invoice.projectRole, invoice.notes]
         .filter(Boolean).join(' ').toLowerCase().includes(q);
     });
-  }
-
-  get pagedShown(): Invoice[] {
-    const all = this.shown;
-    const maxPage = Math.max(0, Math.ceil(all.length / this.pageSize) - 1);
-    const index = Math.min(this.pageIndex, maxPage);
-    return all.slice(index * this.pageSize, (index + 1) * this.pageSize);
-  }
-
-  get safePageIndex(): number {
     const maxPage = Math.max(0, Math.ceil(this.shown.length / this.pageSize) - 1);
-    return Math.min(this.pageIndex, maxPage);
+    this.safePageIndex = Math.min(this.pageIndex, maxPage);
+    this.pagedShown = this.shown.slice(this.safePageIndex * this.pageSize, (this.safePageIndex + 1) * this.pageSize);
+    this.cdr.markForCheck();
   }
 
-  /** Every year represented among invoices (including drafts), latest first, for the list year filter. */
-  get filterYears(): number[] {
-    const years = this.invoices
-      .map(invoice => Number((invoice.issueDate ?? invoice.periodStart ?? invoice.createdAt ?? '').slice(0, 4)))
-      .filter(year => year > 0);
-    return [...new Set(years)].sort((a, b) => b - a);
+  onSearchInput(value: string): void {
+    this.searchQuery = value;
+    this.searchInput$.next(value);
   }
 
   onPageChange(event: PageEvent): void {
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
+    this.recomputeView();
   }
 
   resetPage(): void {
     this.pageIndex = 0;
+    this.recomputeView();
   }
 
-  /** The years with an issued invoice or credit note, the latest first: what the accountant's export can hold. */
-  get exportYears(): number[] {
-    const years = this.invoices.filter(invoice => invoice.number && invoice.issueDate)
-      .map(invoice => Number(invoice.issueDate!.slice(0, 4)));
-    return [...new Set(years)].sort((a, b) => b - a);
-  }
-
-  /** Issued invoices not paid yet, less what credit notes took back from them. */
-  get outstanding(): number {
-    return this.due(this.invoices.filter(invoice => invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED'));
-  }
-
-  get overdue(): number {
-    return this.due(this.invoices.filter(invoice => invoice.overdue));
+  clearFilters(): void {
+    this.filter = 'ALL';
+    this.searchQuery = '';
+    this.selectedYear = '';
+    this.selectedClient = '';
+    this.pageIndex = 0;
+    this.recomputeView();
   }
 
   ngOnInit(): void {
+    this.searchInput$.pipe(debounceTime(200), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.resetPage());
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const q = params.get('q');
       if (q !== null) {
@@ -164,29 +191,45 @@ export class InvoicesComponent implements OnInit {
         this.resetPage();
       }
     });
+    this.load();
+  }
+
+  load(): void {
     const freelanceId = this.auth.getUser()?.id;
     if (!freelanceId) {
       this.loading = false;
+      this.cdr.markForCheck();
       return;
     }
+    this.loading = true;
+    this.loadFailed = false;
+    this.cdr.markForCheck();
     forkJoin({ invoices: this.invoiceService.list(freelanceId), billing: this.billingService.identity() }).subscribe({
       next: ({ invoices, billing }) => {
-        this.invoices = invoices;
         this.billing = billing;
         this.loading = false;
+        this.loadFailed = false;
+        this.invoices = invoices;
         this.loadInvoiceable();
       },
       error: () => {
         this.loading = false;
+        this.loadFailed = true;
         this.notifications.error('invoices.loadError');
+        this.cdr.markForCheck();
       }
     });
   }
 
   /** Writes a new draft, or changes one, among the workspace's clients and missions. */
   write(invoice?: Invoice, draft?: InvoiceDraft): void {
+    if (this.openingDialog) {
+      return;
+    }
+    this.openingDialog = true;
     forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projects() }).subscribe({
       next: ({ clients, projects }) => {
+        this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '96vw', autoFocus: false })
@@ -196,24 +239,39 @@ export class InvoicesComponent implements OnInit {
             }
           });
       },
-      error: () => this.notifications.error('invoices.loadError')
+      error: () => {
+        this.openingDialog = false;
+        this.notifications.error('invoices.loadError');
+      }
     });
   }
 
   /** Lists the months of activity reports to invoice and drafts the one picked: its days worked at the mission's daily rate. */
   fromReport(): void {
+    if (this.openingDialog) {
+      return;
+    }
+    this.openingDialog = true;
     this.invoiceService.invoiceableReports().subscribe({
       next: reports => {
+        this.openingDialog = false;
         this.toInvoice = reports;
+        this.cdr.markForCheck();
         this.dialog.open(InvoiceReportDialogComponent, { data: reports, width: '640px', maxWidth: '96vw', autoFocus: false })
           .afterClosed().subscribe((report?: InvoiceableReport) => {
             if (report) {
               this.apply(this.invoiceService.fromReport(report.projectId, report.year, report.month), 'invoices.fromReportCreated',
-                () => this.toInvoice = this.toInvoice.filter(item => item.reportId !== report.reportId));
+                () => {
+                  this.toInvoice = this.toInvoice.filter(item => item.reportId !== report.reportId);
+                  this.cdr.markForCheck();
+                });
             }
           });
       },
-      error: () => this.notifications.error('invoices.loadError')
+      error: () => {
+        this.openingDialog = false;
+        this.notifications.error('invoices.loadError');
+      }
     });
   }
 
@@ -383,7 +441,13 @@ export class InvoicesComponent implements OnInit {
 
   /** A deleted draft of a report frees the month, so the count is read again; it stays as it was when it cannot be. */
   private loadInvoiceable(): void {
-    this.invoiceService.invoiceableReports(true).subscribe({ next: reports => this.toInvoice = reports, error: () => undefined });
+    this.invoiceService.invoiceableReports(true).subscribe({
+      next: reports => {
+        this.toInvoice = reports;
+        this.cdr.markForCheck();
+      },
+      error: () => undefined
+    });
   }
 
   /** Shows the invoice as the server answered, first in the list when new; a refusal says why when the server does. */

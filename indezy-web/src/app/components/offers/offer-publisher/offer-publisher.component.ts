@@ -46,6 +46,7 @@ export class OfferPublisherComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly locale = inject(LOCALE_ID);
+  private readonly euroFormat = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   private name = '';
 
   ngOnInit(): void {
@@ -59,6 +60,7 @@ export class OfferPublisherComponent implements OnInit {
     this.loading = true;
     this.missing = false;
     this.failed = false;
+    this.changes.markForCheck();
     this.reading?.unsubscribe();
     this.reading = this.offerService.publisher(this.name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: publisher => {
@@ -81,7 +83,7 @@ export class OfferPublisherComponent implements OnInit {
   }
 
   euros(value: number): string {
-    return new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
+    return this.euroFormat.format(value);
   }
 
   /** Keeps its offers out of the feed, or brings them back. */
@@ -91,6 +93,7 @@ export class OfferPublisherComponent implements OnInit {
       return;
     }
     this.busy = true;
+    this.changes.markForCheck();
     const done = (blockId: number | undefined, message: string): void => {
       this.publisher = { ...publisher, blockId };
       this.busy = false;

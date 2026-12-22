@@ -1,5 +1,17 @@
 import { Offer } from '../../models/offer.models';
 
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
+
+function formatCurrency(value: number, currency: string, locale: string): string {
+  const key = `${locale}|${currency}`;
+  let formatter = currencyFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 });
+    currencyFormatters.set(key, formatter);
+  }
+  return formatter.format(value);
+}
+
 /** "550 € – 650 €", "≤ 600 €", "≥ 500 €" a day, or empty when the offer states no rate (the API leaves out missing values). */
 export function offerRate(offer: Pick<Offer, 'rateMin' | 'rateMax'>, locale: string): string {
   return formatRange(offer.rateMin, offer.rateMax, 'EUR', locale);
@@ -11,8 +23,7 @@ export function offerBudget(offer: Pick<Offer, 'budgetMin' | 'budgetMax' | 'budg
 }
 
 function formatRange(min: number | undefined, max: number | undefined, currency: string, locale: string): string {
-  const amount = (value: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 })
-    .format(value);
+  const amount = (value: number): string => formatCurrency(value, currency, locale);
   if (min !== undefined && max !== undefined) {
     return min === max ? amount(min) : `${amount(min)} – ${amount(max)}`;
   }

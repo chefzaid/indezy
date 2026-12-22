@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Observable, catchError, combineLatest, map, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subscription, catchError, combineLatest, map, of } from 'rxjs';
 import { NetworkService } from './network.service';
 import { NetworkMessagesService } from './network-messages.service';
 import { NetworkStreamService } from './network-stream.service';
@@ -24,6 +24,8 @@ export class NetworkNoticesService {
   private readonly count$ = new BehaviorSubject(0);
   private readonly messageCount$ = new BehaviorSubject(0);
   private timer: ReturnType<typeof setInterval> | null = null;
+  private noticesSub?: Subscription;
+  private messagesSub?: Subscription;
   /** A count skipped while the tab was hidden, made once it shows again. */
   private missed = false;
   private readonly onShown = (): void => {
@@ -79,6 +81,10 @@ export class NetworkNoticesService {
       this.timer = null;
       document.removeEventListener('visibilitychange', this.onShown);
     }
+    this.noticesSub?.unsubscribe();
+    this.noticesSub = undefined;
+    this.messagesSub?.unsubscribe();
+    this.messagesSub = undefined;
     this.missed = false;
     this.stream.stop();
     this.count$.next(0);
@@ -93,13 +99,15 @@ export class NetworkNoticesService {
 
   /** Counts the unread notifications again. */
   refreshNotices(): void {
-    this.network.unreadNotifications().pipe(catchError(() => of({ unread: 0 })), takeUntilDestroyed(this.destroyRef))
+    this.noticesSub?.unsubscribe();
+    this.noticesSub = this.network.unreadNotifications().pipe(catchError(() => of({ unread: 0 })), takeUntilDestroyed(this.destroyRef))
       .subscribe(answer => this.count$.next(answer?.unread ?? 0));
   }
 
   /** Counts the conversations with unread messages again. */
   refreshMessages(): void {
-    this.messagesApi.unread().pipe(catchError(() => of(0)), takeUntilDestroyed(this.destroyRef))
+    this.messagesSub?.unsubscribe();
+    this.messagesSub = this.messagesApi.unread().pipe(catchError(() => of(0)), takeUntilDestroyed(this.destroyRef))
       .subscribe(count => this.messageCount$.next(count ?? 0));
   }
 }

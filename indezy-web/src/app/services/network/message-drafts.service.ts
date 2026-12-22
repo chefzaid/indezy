@@ -21,4 +21,9 @@ export class MessageDraftsService {
   of(conversationId: number): string {
     return this.drafts.get(conversationId) ?? '';
   }
+
+  /** Forgets every unsent draft, on sign-out so nothing leaks to another account. */
+  clear(): void {
+    this.drafts.clear();
+  }
 }

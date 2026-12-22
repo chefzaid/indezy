@@ -15,7 +15,7 @@
       <mat-card-content>
         <mat-icon aria-hidden="true">info</mat-icon>
         <span>{{ 'quotes.billingIncomplete' | translate }}</span>
-        <a mat-button routerLink="/profile">{{ 'invoices.completeBilling' | translate }}</a>
+        <a mat-button routerLink="/profile" [queryParams]="{ tab: 'billing' }">{{ 'invoices.completeBilling' | translate }}</a>
       </mat-card-content>
     </mat-card>
   }
@@ -41,7 +41,7 @@
       <div class="search-controls">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'common.search' | translate }}</mat-label>
-          <input matInput [(ngModel)]="searchQuery" (ngModelChange)="resetPage()" [attr.aria-label]="'common.search' | translate" data-quote-search>
+          <input matInput [ngModel]="searchQuery" (ngModelChange)="onSearchInput($event)" [attr.aria-label]="'common.search' | translate" data-quote-search>
           <mat-icon matSuffix>search</mat-icon>
         </mat-form-field>
         @if (years.length > 1) {
@@ -66,6 +66,11 @@
             </mat-select>
           </mat-form-field>
         }
+        @if (hasActiveFilters) {
+          <button mat-button type="button" (click)="clearFilters()" data-quote-clear-filters>
+            <mat-icon>clear</mat-icon>{{ 'common.clearFilters' | translate }}
+          </button>
+        }
       </div>
     }
   </div>
@@ -73,8 +78,15 @@
 
   @if (loading) {
     <div class="loading"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (loadFailed) {
+    <app-load-failed messageKey="quotes.loadError" (retry)="load()"></app-load-failed>
   } @else if (shown.length === 0) {
     <p class="empty">{{ (quotes.length === 0 ? 'quotes.none' : 'quotes.noneForFilter') | translate }}</p>
+    @if (hasActiveFilters && quotes.length > 0) {
+      <div class="empty-actions">
+        <button mat-stroked-button type="button" (click)="clearFilters()">{{ 'common.clearFilters' | translate }}</button>
+      </div>
+    }
   } @else {
     <ul class="list">
       @for (quote of pagedShown; track quote.id) {

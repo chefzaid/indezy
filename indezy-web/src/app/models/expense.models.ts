@@ -91,6 +91,7 @@ export interface Expense {
   vehicleElectric: boolean;
   /** The vehicle a mileage allowance was driven with; a car when absent. */
   vehicleType?: VehicleType;
+  version?: number;
 }
 
 export interface ExpenseDraft {
@@ -111,6 +112,7 @@ export interface ExpenseDraft {
   rebillable: boolean;
   /** A mileage allowance's distance in kilometres, priced from the kilometre scale for the profile's car. */
   distanceKm?: number | null;
+  version?: number;
 }
 
 /** The vehicle driven to missions, each with its kilometre scale. */

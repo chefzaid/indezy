@@ -61,6 +61,16 @@ export class PostImpressionsService implements OnDestroy {
     }
   }
 
+  /** Drops pending impressions without sending them, on sign-out. */
+  clear(): void {
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.seenOnPage.clear();
+    this.waiting.clear();
+  }
+
   ngOnDestroy(): void {
     this.navigation.unsubscribe();
     this.flush();

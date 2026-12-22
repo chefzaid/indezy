@@ -34,19 +34,44 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="full-width">
-        <mat-label>{{ 'projects.form.dailyRate' | translate }}</mat-label>
-        <input aria-label="{{ 'projects.form.dailyRate' | translate }}" matInput type="number" formControlName="dailyRate" placeholder="600">
-        <span matTextSuffix>€{{ 'common.perDay' | translate }}</span>
-        @if (quickAddForm.get('dailyRate')?.hasError('required')) {
-          <mat-error>
-            {{ 'errors.fieldRequired' | translate }}
-          </mat-error>
-        } @else if (quickAddForm.get('dailyRate')?.hasError('min')) {
-          <mat-error data-quick-add-rate-min>{{ 'errors.minValue' | translate:{ value: 1 } }}</mat-error>
-        } @else if (quickAddForm.get('dailyRate')?.hasError('max')) {
-          <mat-error data-quick-add-rate-max>{{ 'errors.maxValue' | translate:{ value: rateMax } }}</mat-error>
-        }
+        <mat-label>{{ 'projects.form.pricingKind' | translate }}</mat-label>
+        <mat-select formControlName="pricingKind" data-quick-add-pricing-kind>
+          <mat-option value="REGIE">{{ 'projects.form.regie' | translate }}</mat-option>
+          <mat-option value="FORFAIT">{{ 'projects.form.forfait' | translate }}</mat-option>
+        </mat-select>
       </mat-form-field>
+
+      @if (!isForfait) {
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ 'projects.form.dailyRate' | translate }}</mat-label>
+          <input aria-label="{{ 'projects.form.dailyRate' | translate }}" matInput type="number" step="1" formControlName="dailyRate" placeholder="600">
+          <span matTextSuffix>€{{ 'common.perDay' | translate }}</span>
+          @if (quickAddForm.get('dailyRate')?.hasError('required')) {
+            <mat-error>
+              {{ 'errors.fieldRequired' | translate }}
+            </mat-error>
+          } @else if (quickAddForm.get('dailyRate')?.hasError('min')) {
+            <mat-error data-quick-add-rate-min>{{ 'errors.minValue' | translate:{ value: 1 } }}</mat-error>
+          } @else if (quickAddForm.get('dailyRate')?.hasError('max')) {
+            <mat-error data-quick-add-rate-max>{{ 'errors.maxValue' | translate:{ value: rateMax } }}</mat-error>
+          } @else if (quickAddForm.get('dailyRate')?.hasError('pattern')) {
+            <mat-error>{{ 'errors.wholeNumber' | translate }}</mat-error>
+          }
+        </mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ 'projects.form.fixedBudget' | translate }}</mat-label>
+          <input aria-label="{{ 'projects.form.fixedBudget' | translate }}" matInput type="number" step="1" formControlName="fixedBudget" placeholder="15000" data-quick-add-fixed-budget>
+          <span matTextSuffix>€</span>
+          @if (quickAddForm.get('fixedBudget')?.hasError('required')) {
+            <mat-error>{{ 'errors.fieldRequired' | translate }}</mat-error>
+          } @else if (quickAddForm.get('fixedBudget')?.hasError('min')) {
+            <mat-error>{{ 'errors.minValue' | translate:{ value: 1 } }}</mat-error>
+          } @else if (quickAddForm.get('fixedBudget')?.hasError('pattern')) {
+            <mat-error>{{ 'errors.wholeNumber' | translate }}</mat-error>
+          }
+        </mat-form-field>
+      }
     </form>
   </mat-dialog-content>
 

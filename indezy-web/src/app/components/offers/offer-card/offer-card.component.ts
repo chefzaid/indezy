@@ -73,6 +73,7 @@ export class OfferCardComponent {
   @ViewChild('moreButton', { read: ElementRef }) private moreButton?: ElementRef<HTMLElement>;
 
   private readonly locale = inject(LOCALE_ID);
+  private readonly euroFormat = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly share = inject(OfferShareService);
@@ -236,7 +237,7 @@ export class OfferCardComponent {
     }
     return this.translate.instant('offers.card.market.hint', {
       offers: market.offers, skill: market.skill, where: this.marketWhere,
-      median: new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(market.median)
+      median: this.euroFormat.format(market.median)
     });
   }
 

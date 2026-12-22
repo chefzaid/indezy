@@ -2221,6 +2221,7 @@
     "maxLength": "Maximum {{length}} characters",
     "minValue": "Minimum value is {{value}}",
     "maxValue": "Maximum value is {{value}}",
+    "wholeNumber": "Enter a whole number",
     "forbidden": "Access to this resource was denied",
     "serverError": "The server ran into an error. Please try again in a moment.",
     "networkError": "The server could not be reached. Check your connection and try again.",

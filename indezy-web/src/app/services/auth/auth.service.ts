@@ -18,6 +18,15 @@ export const PUBLIC_PAGE_PATHS = ['/activity-report', '/aide', '/book', '/contac
 /** The presentation page's addresses: the session is exchanged there to know who is signed in, never asked for. */
 export const HOME_PAGE_PATHS = ['/', '/en'];
 
+/** User-scoped localStorage keys cleared on sign-out so switching accounts never leaks state. */
+const USER_STORAGE_KEYS = [
+  'indezy.network.recentSearches',
+  'indezy.reminders.dismissed',
+  'indezy.offers.declinedBlocks',
+  'indezy.offers.declinedWords',
+  'indezy-season'
+];
+
 @Injectable({
   providedIn: 'root'
 })
@@ -90,12 +99,9 @@ export class AuthService {
   /** Signs out; a session opened through Keycloak ends there too where Keycloak signs in (production). */
   logout(keycloak = environment.production): void {
     this.endSession(this.getToken());
-    clearOfflineData().catch(() => undefined);
-    localStorage.removeItem(this.TOKEN_KEY);
-    localStorage.removeItem(this.USER_KEY);
-    this.currentUserSubject.next(null);
     const throughSso = localStorage.getItem(this.SIGN_IN_KEY) === 'sso';
-    localStorage.removeItem(this.SIGN_IN_KEY);
+    this.clearSessionStorage();
+    this.currentUserSubject.next(null);
     // Signed in through Keycloak, the platform's session ends too; with a password, the login screen is enough.
     if (keycloak && throughSso) {
       sessionStorage.setItem(this.SSO_ATTEMPT_KEY, 'pending');
@@ -172,11 +178,18 @@ export class AuthService {
 
   /** Forgets the session here, which the server already ended (the account went on hold). */
   forgetSession(): void {
+    this.clearSessionStorage();
+    this.currentUserSubject.next(null);
+  }
+
+  private clearSessionStorage(): void {
     clearOfflineData().catch(() => undefined);
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     localStorage.removeItem(this.SIGN_IN_KEY);
-    this.currentUserSubject.next(null);
+    for (const key of USER_STORAGE_KEYS) {
+      localStorage.removeItem(key);
+    }
   }
 
   startSsoLogin(returnUrl = window.location.href): void {

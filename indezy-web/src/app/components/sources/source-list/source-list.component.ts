@@ -14,7 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { Subject, forkJoin, takeUntil } from 'rxjs';
+import { Subject, debounceTime, forkJoin, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { SourceService } from '../../../services/source/source.service';
@@ -78,6 +78,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
   readonly pageSizeOptions = [10, 20, 50];
 
   private readonly destroy$ = new Subject<void>();
+  private readonly searchInput$ = new Subject<string>();
   private readonly route = inject(ActivatedRoute);
 
   constructor(
@@ -90,6 +91,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.searchInput$.pipe(debounceTime(200), takeUntil(this.destroy$)).subscribe(() => this.onFilterChange());
     this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
       const q = params.get('q');
       if (q !== null) {
@@ -98,6 +100,11 @@ export class SourceListComponent implements OnInit, OnDestroy {
       }
     });
     this.loadSources();
+  }
+
+  onSearchInput(value: string): void {
+    this.searchQuery = value;
+    this.searchInput$.next(value);
   }
 
   onFilterChange(): void {

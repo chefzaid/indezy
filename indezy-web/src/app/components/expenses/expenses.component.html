@@ -18,6 +18,8 @@
 
   @if (loading) {
     <div class="loading"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (loadFailed) {
+    <app-load-failed messageKey="expenses.loadError" (retry)="load()"></app-load-failed>
   } @else {
     @if (summary; as summary) {
       <div class="figures" data-expense-figures>
