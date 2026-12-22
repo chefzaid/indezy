@@ -1,5 +1,50 @@
 # TODO
 
+## High priority — Graphical & UI/UX standardization audit (2026-12-22)
+
+Graphical, visual, responsive, accessibility, and component-standardization audit findings grouped into 6 implementation batches (Batches A–F).
+
+### Batch A — Design System, Tokens & Dark-Mode Repair
+
+- [ ] **Add global `<a>` default link styling & `--app-font-mono` / `--app-mark-bg` tokens + global `prefers-reduced-motion` baseline** (`styles.scss`, `loading.component.scss`, `app.component.scss`, `help-article.component.ts`).
+- [ ] **Fix undefined CSS variables & dark-mode contrast failures**: `inbox-watcher.component.ts` (`--surface-variant`/`--divider` → `--app-subtle`/`--app-border`), `profile-account-deletion.component.scss` (`.danger-filled` dark contrast), `global-search-dialog.component.scss` (`<mark>` dark contrast), `login.component.scss` (`#ddd` → `var(--app-border)`), `ai-chat.component.scss` (`code` background), `file-picker.component.scss` (remove button scrim over photos).
+- [ ] **Add Leaflet dark-mode styles** (`opportunity-map.component.scss` / `styles.scss`) so map popups, tips, controls, and links adapt in dark mode.
+- [ ] **Fix hardcoded semantic/ring colors & muted-opacity contrast regressions** (`card-strength`, `member-avatar` open-to-work ring, `purchase-orders-card`, `message-thread` outgoing quote bubble, `offer-sites` excluded opacity, `post-comments` hidden opacity, `contact-detail` danger hover, `activity-heatmap` cell border, `company-health` background).
+- [ ] **Bind landing page screenshots to `ThemeService.isDark$`** (`home.component.ts`/`.html`) and standardize card radius/shadow tokens across Network/Help/Public custom cards (`--app-radius`, `--app-card-shadow`).
+- [ ] **Retire legacy `--text-secondary` / `--primary-color` / `--text-primary` aliases across components** in favor of canonical `--app-text-muted` / `--app-link` / `--app-text`.
+
+### Batch B — Broken CSS, Error & Loading Standardization
+
+- [ ] **Fix `<app-load-failed>` component & error/empty state bugs**: add optional `messageKey` input and change `<h1>` to `<h2>` in `LoadFailedComponent`; fix `project-list` dual error+empty render; fix `saved-posts` Documents double-empty render; add `<app-load-failed>` to `client-detail`, `kanban-board`, `market-report`, `network-feed` (stop showing empty state on error), and `offer-feed`/`offer-page`/`offer-publisher`/`offer-sites`.
+- [ ] **Fix orphaned & dead component stylesheets**: wire `./profile-personal-info.component.scss` in `ProfilePersonalInfoComponent`, fix `.form-section`/`.form-actions` encapsulation across Profile tabs, fix `profile-billing` `.actions` gap/wrap, fix `rate-benchmark-card` `.median` CSS specificity bug, fix `archive` `.selected` card outline, fix `admin` `.section` card spacing, and fix `offer-card` left border / `offer-pack` & `network-drafts` surface background / `.insight-card` & `client-detail` `.table-container` borders.
+- [ ] **Standardize page loading indicators & eliminate blank loading views**: fix the 9 default-100px `<mat-spinner>` pages (`diameter="48"` or `<app-loading>`), add loading indicators to `calendar`, `opportunity-map`, `tag-page`, `post-page`, `messages-page`, `message-thread`, `saved-posts`, `network-drafts`, `network-notifications`, `network-viewers`, and `admin-*` tabs, and unify button spinner alignment (`18px`).
+- [ ] **Standardize empty states & clean up duplicate shared components**: hide orphaned table header in `contact-list` when empty, move `list-selection-bar` styles into `shared/`, adopt `<app-member-avatar>` in `member-card` and unify group conversation avatars, wrap `cv-versions` in card surface, and unify KPI card `tabular-nums`/border rhythm.
+
+### Batch C — Responsive, Overflow & Layout Fixes
+
+- [ ] **Fix `messenger-dock` vs `offer-selection-bar` overlap & 1024px crowding** (`messenger-dock`, `offer-selection-bar`).
+- [ ] **Fix Network & Help responsive grids**: scrollable tabs on `member-page`, `messages-page` split-pane width & mobile full-bleed margin, `_network-columns.scss` 1100px overflow, `network-feed` mobile order (feed before sidebar cards), `member-directory` mobile card stacking/action wrap, `post-card` header wrap & `.insights` mobile grid, avatar `.open` pill vs `.online-dot`/notification `.kind` overlap, and `help-article` authenticated 3-column breakpoints + scrollable Markdown tables/`<pre>` blocks.
+- [ ] **Wrap overflowing tables & fix CRM/Billing/Profile mobile overflows**: `overflow-x: auto` on `admin-accounts`, `admin` adoption, `contributions`, and `offer-market-trends`; mobile column handling on `source-list`/`client-list`/`contact-list`; `kanban-board` mobile column width & viewport height; `kanban-quick-add-dialog` `min-width: 360px`; `dashboard-reminders` `.meta` squeeze; `project-advanced-filters` `.tech-select-field`; `profile-api-tokens`/`profile-sessions`/`profile-privacy` mobile flex-wrap; `overflow-wrap: anywhere` / `min-width: 0` across long user-generated text.
+- [ ] **Consolidate fragmented `@media` breakpoints** toward canonical breakpoints (`599.98px`, `959.98px`, `1279.98px` / `768px` alignment).
+
+### Batch D — Dialog Standardization & Form Widgets
+
+- [ ] **Fix missing/reversed/mis-styled dialog action buttons**: add explicit Close/Cancel buttons to `project-email-dialog`, `client-email-dialog`, and `ai-cv-rewrite-dialog`; fix Close button order in `ai-debrief-dialog`; use `mat-button` (not primary `mat-flat-button`) for Close in `ai-interview-dialog`, `ai-negotiation-dialog`, and `compliance-preview-dialog`.
+- [ ] **Standardize dialog configs, defaults & shared utility styles**: add `MAT_FORM_FIELD_DEFAULT_OPTIONS` (`outline`) in `app.config.ts`, standardize dialog widths + remove `96vw` overrides & body `min-width` hacks, align `mat-dialog-content` top padding, add `color="primary"` consistency on network dialogs, and align `attachment-preview-dialog` with `compliance-preview-dialog` (Download + Open in new tab).
+- [ ] **Standardize filter bars & form widgets**: consistent `subscriptSizing="dynamic"` in filter cards (`project-advanced-filters`, etc.), search icon placement (`matPrefix`), Clear Filters icon (`clear`), destructive button `color="warn"` consistency, and unify date/time picker styling (`interview-step-dialog` mobile row, `booking-settings-dialog` time fields).
+
+### Batch E — Navigation, Profile, Admin & Global Search Polish
+
+- [ ] **Improve App Shell & Navigation UX**: style `.active-lang` + checkmark in language menu, wrap sidenav in `<nav>` with `ariaCurrentWhenActive="page"`, organize the 17 sidenav links into clear visual groups with dividers, fix `help-article` scroll-to-top inside `<mat-sidenav-content>`, add tooltips to toolbar buttons, clip long `.user-name`, and prevent mobile toolbar overflow at `320px`.
+- [ ] **Upgrade Global Search & Keyboard Shortcuts UX**: use `var(--app-selected-bg)` for `.search-option.active`, call `scrollIntoView({ block: 'nearest' })` on arrow navigation, add input clear/close buttons, add `:hover`/`:focus-visible` & keyboard nav for AI hits, and document `Ctrl/⌘ + K` with styled `<kbd>` keycaps in `shortcut-help`.
+- [ ] **Standardize Profile, Detail Headers, Admin & Onboarding**: move `contact-list` CTAs and `network-notifications` "Mark all read" into `<app-page-header>`, align Back button placement on `project-detail`/`client-detail`/`contact-detail`, improve Profile 11-tab discoverability (icons + cleaner grouping/card headers/save buttons/busy spinners + `.tab-loading`), wrap `admin-support` in `<mat-card>` with loading/busy guard & filter, and align `onboarding` button spinners/tokens.
+
+### Batch F — Public Pages, Auth & Accessibility Polish
+
+- [ ] **Standardize `<app-public-page-header>` & public page wrappers**: constrain header alignment & horizontal padding on `book`, `shared-cv`, `compliance-pack`, `contact`, `legal`, and `market-report`; adopt `<app-public-page-header>` on `network-invitation` & `emails-unsubscribe`; make `<app-logo>` link to `/`; avoid `.page-header` global class collision; balance `home` 4-item trust grid (`2×2`) and remove duplicate `.powered-by` on `activity-report-validation`.
+- [ ] **Unify Auth pages & fix `/book` + `/404` UX**: align `email-link` pages (`forgot-password`, `reset-password`, `verify-email`) with `login`/`register` (`--app-backdrop`, `<app-logo>`, password toggles, `<mat-error>`, spinners), style `.awaiting` (`register`) and `.mismatch` + `touched` guard (`reset-password`), add language switcher on auth pages, scroll/focus `/book` form on slot pick + add `<mat-error>` + `.confirmation-actions` flex layout, and fix `/404` to `<a [routerLink]="auth.isAuthenticated() ? '/dashboard' : '/'">`.
+- [ ] **Accessibility & micro-UX sweep**: render `.skip-link` on public/home pages with visible focus border, wrap bare `<mat-chip>`s in `<mat-chip-set>` (`project-detail`, `source-list`, `archive`), fix heading skips (`global-search`, `help-article` missing view), raise undersized touch targets (`>= 40–44px` on `help-link`, `.helpful`, `post-comments`, `message-thread`, Network chips/tabs), and add missing `:focus-visible` / `:hover` states.
+
 ## High priority — Full-app audit pass 2 (2026-12-21)
 
 Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and implemented batch by batch.
