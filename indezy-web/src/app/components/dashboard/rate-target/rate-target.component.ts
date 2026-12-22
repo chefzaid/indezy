@@ -29,12 +29,13 @@ import { MatIconModule } from '@angular/material/icon';
     </section>
   `,
   styles: `
-    .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 16px; }
-    h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+    .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+    h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9375rem; font-weight: 600; }
+    h3 mat-icon { width: 20px; height: 20px; font-size: 20px; color: var(--app-link); }
     dl { margin: 0; }
     dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 8px 0; }
     dt { color: var(--app-text-muted); }
-    dd { margin: 0; white-space: nowrap; font-weight: 600; }
+    dd { margin: 0; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
   `
 })
 export class RateTargetComponent {

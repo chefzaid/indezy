@@ -32,11 +32,12 @@ import { countKey } from '../../../shared/utils/count-key';
     </section>
   `,
   styles: `
-    h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 1rem; }
+    h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 0.9375rem; font-weight: 600; }
+    h3 mat-icon { width: 20px; height: 20px; font-size: 20px; color: var(--app-link); }
     dl { margin: 0; }
     dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 8px 0; }
     dt { color: var(--app-text-muted); }
-    dd { margin: 0; white-space: nowrap; font-weight: 600; }
+    dd { margin: 0; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
     p { margin: 8px 0 0; color: var(--app-positive); }
     p.short { color: var(--app-danger); }
   `

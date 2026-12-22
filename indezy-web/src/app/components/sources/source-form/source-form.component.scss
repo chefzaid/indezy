@@ -22,11 +22,13 @@
         gap: 32px;
 
         .form-section {
-          h3 {
+          h2 {
             margin: 0 0 20px 0;
             color: var(--app-text);
-            border-bottom: 1px solid var(--app-border);
+            border-bottom: 2px solid var(--app-link);
             padding-bottom: 8px;
+            font-size: 1.0625rem;
+            font-weight: 600;
           }
 
           .form-row {

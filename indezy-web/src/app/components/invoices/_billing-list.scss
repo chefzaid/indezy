@@ -41,8 +41,13 @@
   }
 
   mat-button-toggle-group {
+    --mat-button-toggle-shape: 8px;
     flex-wrap: wrap;
     margin-bottom: 16px;
+  }
+
+  .filter-bar mat-button-toggle-group {
+    margin-bottom: 0;
   }
 
   .loading {
@@ -102,6 +107,7 @@
       min-width: 110px;
       font-weight: 600;
       text-align: right;
+      font-variant-numeric: tabular-nums;
 
       .in-euros {
         display: block;

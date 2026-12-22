@@ -58,6 +58,17 @@
     font-size: 14px;
     letter-spacing: 1px;
   }
+
+  .numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .action-buttons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
 }
 
 .loading-container {

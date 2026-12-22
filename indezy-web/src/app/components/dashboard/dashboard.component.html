@@ -199,7 +199,7 @@
                     </mat-card-header>
                     <mat-card-content>
                       <div class="chart-container">
-                        <canvas #statusChart></canvas>
+                        <canvas #statusChart role="img" [attr.aria-label]="'dashboard.charts.projectsByStatus' | translate"></canvas>
                       </div>
                     </mat-card-content>
                   </mat-card>
@@ -212,7 +212,7 @@
                     </mat-card-header>
                     <mat-card-content>
                       <div class="chart-container">
-                        <canvas #workModeChart></canvas>
+                        <canvas #workModeChart role="img" [attr.aria-label]="'dashboard.charts.projectsByWorkMode' | translate"></canvas>
                       </div>
                     </mat-card-content>
                   </mat-card>
@@ -246,7 +246,7 @@
             @case ('RECENT') {
               <div class="recent-projects-section">
                 <div class="section-header">
-                  <h2>{{ 'dashboard.recentProjects' | translate }}</h2>
+                  <h2 class="section-title"><mat-icon aria-hidden="true">work</mat-icon>{{ 'dashboard.recentProjects' | translate }}</h2>
                   <button mat-flat-button color="primary" routerLink="/projects">
                     {{ 'dashboard.viewAllProjects' | translate }}
                   </button>

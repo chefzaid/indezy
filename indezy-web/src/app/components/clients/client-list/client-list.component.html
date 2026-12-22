@@ -191,6 +191,7 @@
           <mat-paginator
             [length]="filteredClients.length"
             [pageIndex]="pageIndex"
+            [attr.aria-label]="'clients.title' | translate"
             [pageSize]="pageSize"
             [pageSizeOptions]="pageSizeOptions"
             (page)="onPageChange($event)">

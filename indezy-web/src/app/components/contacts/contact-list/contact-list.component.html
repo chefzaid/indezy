@@ -194,11 +194,12 @@
               }
             </div>
           }
-          @if (filteredContacts.length > pageSizeOptions[0]) {
-            <mat-paginator [length]="filteredContacts.length" [pageIndex]="pageIndex" [pageSize]="pageSize"
-              [pageSizeOptions]="pageSizeOptions" (page)="onPageChange($event)"></mat-paginator>
-          }
         </div>
+        @if (filteredContacts.length > pageSizeOptions[0]) {
+          <mat-paginator [length]="filteredContacts.length" [pageIndex]="pageIndex" [pageSize]="pageSize"
+            [pageSizeOptions]="pageSizeOptions" [attr.aria-label]="'contacts.title' | translate"
+            (page)="onPageChange($event)"></mat-paginator>
+        }
       }
     </mat-card-content>
   </mat-card>

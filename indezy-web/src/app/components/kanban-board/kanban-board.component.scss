@@ -152,6 +152,11 @@
       box-shadow: var(--app-card-shadow-hover);
     }
 
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
+
     mat-card-header {
       padding: 10px 12px 4px;
       position: relative;
@@ -200,6 +205,26 @@
 
         &.is-favorite {
           color: var(--app-highlight);
+        }
+      }
+    }
+
+    @media (pointer: coarse) {
+      mat-card-header {
+        .favorite-btn {
+          --mat-icon-button-state-layer-size: 40px;
+          width: 40px;
+          height: 40px;
+          padding: 10px;
+        }
+
+        .select-card {
+          --mat-checkbox-state-layer-size: 40px;
+          right: 44px;
+        }
+
+        .card-role {
+          padding-right: 84px;
         }
       }
     }

@@ -15,7 +15,7 @@
       } @else {
         <form [formGroup]="clientForm" (ngSubmit)="onSubmit()" class="client-form">
           <section class="form-section">
-            <h3>{{ 'clients.form.generalInfo' | translate }}</h3>
+            <h2>{{ 'clients.form.generalInfo' | translate }}</h2>
             <div class="form-row">
               <mat-form-field appearance="outline" class="grow-2">
                 <mat-label>{{ 'clients.form.companyName' | translate }}</mat-label>
@@ -73,7 +73,7 @@
           </section>
 
           <section class="form-section">
-            <h3>{{ 'projects.form.additionalInfo' | translate }}</h3>
+            <h2>{{ 'projects.form.additionalInfo' | translate }}</h2>
             <div class="form-row">
               <mat-form-field appearance="outline" class="grow-1">
                 <mat-label>{{ 'clients.form.rating' | translate }}</mat-label>
@@ -112,7 +112,7 @@
           </section>
 
           <section class="form-section" data-client-billing>
-            <h3>{{ 'clients.form.billing.section' | translate }}</h3>
+            <h2>{{ 'clients.form.billing.section' | translate }}</h2>
             <p class="section-hint">{{ 'clients.form.billing.hint' | translate }}</p>
             <div class="form-row">
               <mat-form-field appearance="outline" class="grow-1">
@@ -129,7 +129,7 @@
           </section>
 
           <section class="form-section" data-activity-report-template>
-            <h3>{{ 'clients.form.activityReport.section' | translate }}</h3>
+            <h2>{{ 'clients.form.activityReport.section' | translate }}</h2>
             <p class="section-hint">{{ 'clients.form.activityReport.hint' | translate }}</p>
             <div class="form-row">
               <mat-form-field appearance="outline" class="grow-2">

@@ -230,7 +230,7 @@
                   {{ 'projects.detail.fixedBudget' | translate }}
                 </div>
                 <div class="info-value">
-                  {{ project.fixedBudget | number:'1.0-0' }}€ ({{ 'offers.card.forfaitBudget' | translate }})
+                  {{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.card.forfaitBudget' | translate }})
                 </div>
               </div>
               @if (project.dailyRate) {
@@ -244,7 +244,7 @@
                   {{ 'projects.form.dailyRate' | translate }}
                 </div>
                 <div class="info-value">
-                  {{ project.dailyRate }}€{{ 'common.perDay' | translate }}
+                  {{ project.dailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}
                 </div>
               </div>
             }
@@ -256,7 +256,7 @@
                   {{ 'projects.form.clientDailyRate' | translate }}
                 </div>
                 <div class="info-value">
-                  {{ project.clientDailyRate }}€{{ 'common.perDay' | translate }}
+                  {{ project.clientDailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}
                 </div>
               </div>
               <mat-divider></mat-divider>
@@ -266,7 +266,7 @@
                   {{ 'projects.detail.margin' | translate }}
                 </div>
                 <div class="info-value">
-                  {{ project.margin }}€{{ 'common.perDay' | translate }}
+                  {{ project.margin | number:'1.0-0' }} €{{ 'common.perDay' | translate }}
                   @if (project.marginPercentage != null) {
                     <span> ({{ project.marginPercentage }}%)</span>
                   }
@@ -281,7 +281,7 @@
                   {{ 'projects.form.askedDailyRate' | translate }}
                 </div>
                 <div class="info-value">
-                  {{ project.askedDailyRate }}€{{ 'common.perDay' | translate }}
+                  {{ project.askedDailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}
                 </div>
               </div>
             }
@@ -293,7 +293,7 @@
                   {{ 'projects.form.offeredDailyRate' | translate }}
                 </div>
                 <div class="info-value">
-                  {{ project.offeredDailyRate }}€{{ 'common.perDay' | translate }}
+                  {{ project.offeredDailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}
                 </div>
               </div>
             }
@@ -304,7 +304,7 @@
                 {{ 'projects.detail.estimatedRevenue' | translate }}
               </div>
               <div class="info-value">
-                {{ calculateTotalRevenue() | number:'1.0-0' }}€
+                {{ calculateTotalRevenue() | number:'1.0-0' }} €
               </div>
             </div>
             @if (project.daysPerYear) {

@@ -3,20 +3,6 @@
   margin-bottom: 32px;
 }
 
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--app-text);
-
-  mat-icon {
-    color: var(--app-link);
-  }
-}
-
 .reminders-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
@@ -98,6 +84,11 @@
     background: var(--app-hover);
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: -2px;
+  }
+
   .primary {
     grid-area: primary;
     overflow: hidden;
@@ -144,8 +135,10 @@
 
 .toggle-btn {
   margin-top: 4px;
-  padding: 4px 8px;
+  min-height: 36px;
+  padding: 6px 10px;
   border: none;
+  border-radius: 8px;
   background: none;
   font: inherit;
   font-size: 13px;
@@ -155,6 +148,11 @@
 
   &:hover {
     text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
   }
 }
 

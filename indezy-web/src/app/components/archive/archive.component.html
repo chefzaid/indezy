@@ -90,13 +90,11 @@
                 </mat-checkbox>
                 <span class="archive-role">{{ project.role }}</span>
               </div>
-              <mat-chip-set>
-                <mat-chip [class.status-won]="project.status === 'WON'"
-                          [class.status-lost]="project.status === 'LOST'"
-                          [class.status-withdrawn]="project.status === 'WITHDRAWN'">
-                  {{ 'projects.statuses.' + project.status | translate }}
-                </mat-chip>
-              </mat-chip-set>
+              @if (project.status; as status) {
+                <span class="status-pill" [style.--status-color]="statusColors[status]">
+                  {{ 'projects.statuses.' + status | translate }}
+                </span>
+              }
             </div>
             <div class="archive-client">{{ project.clientName }}</div>
             @if (project.techStack) {
@@ -109,7 +107,7 @@
               @if (project.pricingKind === 'FORFAIT' && project.fixedBudget) {
                 <span>{{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.card.forfaitBudget' | translate }})</span>
               } @else if (project.dailyRate) {
-                <span>{{ project.dailyRate }} €{{ 'common.perDay' | translate }}</span>
+                <span>{{ project.dailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}</span>
               }
             </div>
             @if (project.archivedAt) {

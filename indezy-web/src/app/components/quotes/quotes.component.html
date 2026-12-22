@@ -148,7 +148,7 @@
     </ul>
     @if (shown.length > pageSizeOptions[0]) {
       <mat-paginator [length]="shown.length" [pageIndex]="safePageIndex" [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions"
-        (page)="onPageChange($event)"></mat-paginator>
+        [attr.aria-label]="'quotes.title' | translate" (page)="onPageChange($event)"></mat-paginator>
     }
   }
 </div>

@@ -73,6 +73,8 @@ li {
     padding: 4px 6px;
     text-align: right;
     font-weight: normal;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
     border-top: 1px solid var(--app-border);
   }
 

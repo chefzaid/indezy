@@ -36,10 +36,11 @@
         
         @media (max-width: 599.98px) {
           flex-wrap: wrap;
-          
-          button {
-            flex: 1;
-            min-width: 120px;
+
+          > button,
+          > a,
+          > * {
+            flex: 1 1 auto;
           }
         }
       }

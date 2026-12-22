@@ -64,13 +64,13 @@
     color: var(--app-text-muted);
 
     &.running {
-      background: #15803d;
-      color: #fff;
+      background: var(--app-chip-positive-bg);
+      color: var(--app-chip-positive-text);
     }
 
     &.closed {
-      background: #64748b;
-      color: #fff;
+      background: var(--app-chip-neutral-bg);
+      color: var(--app-chip-neutral-text);
     }
   }
 
@@ -116,6 +116,7 @@
     font-size: 20px;
     font-weight: 600;
     color: var(--app-text);
+    font-variant-numeric: tabular-nums;
   }
 
   .metric-label {
@@ -191,6 +192,8 @@
   color: var(--app-text);
   line-height: 1.1;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 

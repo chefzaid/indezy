@@ -104,17 +104,26 @@ export const PREPARED_SHOWN = 5;
   styles: [`
     .autopilot {
       margin: 0 0 16px;
-      padding: 12px 16px;
+      padding: 16px 20px;
       border: 1px solid var(--app-border);
-      border-radius: var(--app-radius, 12px);
+      border-radius: var(--app-radius);
       background: var(--app-surface);
+      box-shadow: var(--app-card-shadow);
 
       h3 {
         display: flex;
         gap: 8px;
         align-items: center;
-        margin: 0 0 4px;
-        font-size: 1rem;
+        margin: 0 0 8px;
+        font-size: 0.9375rem;
+        font-weight: 600;
+
+        mat-icon {
+          width: 20px;
+          height: 20px;
+          font-size: 20px;
+          color: var(--app-link);
+        }
       }
 
       p {

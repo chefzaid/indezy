@@ -67,7 +67,8 @@ import { countKey } from '../../../shared/utils/count-key';
   styles: [`
     :host { display: contents; }
     .insight-card { min-width: 0; padding: 16px 20px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
-    .insight-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1rem; }
+    .insight-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 0.9375rem; font-weight: 600; }
+    .insight-title mat-icon { width: 20px; height: 20px; font-size: 20px; color: var(--app-link); }
     .hint { margin: 0 0 8px; color: var(--app-text-muted); font-size: .875rem; }
     .results { margin: 12px 0 0; padding-left: 20px; }
     .results li { display: flex; flex-direction: column; padding: 4px 0; overflow-wrap: anywhere; }

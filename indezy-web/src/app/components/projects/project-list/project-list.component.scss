@@ -122,6 +122,11 @@
 }
 
 .project-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
   margin-left: auto;
   align-self: flex-start;
   padding-left: 8px;
@@ -138,7 +143,8 @@
 
 .projects-paginator {
   margin-top: 16px;
-  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
 }
 
 .mission-phase {
@@ -306,12 +312,18 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0;
+  padding: 4px 6px;
   border: none;
+  border-radius: 6px;
   background: none;
   font: inherit;
   color: inherit;
   cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
+  }
 
   mat-icon {
     color: var(--app-link);

@@ -8,14 +8,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatButtonModule } from '@angular/material/button';
 import { forkJoin } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { ProjectService } from '../../services/project/project.service';
 import { AuthService } from '../../services/auth/auth.service';
-import { LOST_REASONS, LostReason, ProjectDto, ProjectStatus, isClosedStatus } from '../../models';
+import { LOST_REASONS, LostReason, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus, isClosedStatus } from '../../models';
 import { LoadingComponent } from '../../shared/components/loading/loading.component';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
@@ -34,7 +33,7 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
   selector: 'app-archive',
   imports: [PageHeaderComponent, LoadFailedComponent,
     CommonModule, FormsModule, RouterModule, MatCardModule, MatCheckboxModule, MatIconModule, EnterOpensDirective,
-    MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule, MatButtonModule, TranslateModule, LoadingComponent
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, TranslateModule, LoadingComponent
   ],
   templateUrl: './archive.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -43,6 +42,7 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
 export class ArchiveComponent implements OnInit {
   readonly countKey = countKey;
   readonly lostReasons = LOST_REASONS;
+  readonly statusColors = PROJECT_STATUS_COLORS;
   readonly statusOptions: (ProjectStatus | 'ARCHIVED')[] = [
     ProjectStatus.WON, ProjectStatus.LOST, ProjectStatus.WITHDRAWN, 'ARCHIVED'
   ];

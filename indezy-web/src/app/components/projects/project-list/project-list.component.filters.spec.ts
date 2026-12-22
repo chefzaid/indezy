@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
@@ -9,6 +9,7 @@ import { CommuteInfoDto, ProjectCommuteDto, TravelMode } from '../../../models/c
 import { AuthService } from '../../../services/auth/auth.service';
 import { CommuteService } from '../../../services/commute/commute.service';
 import { FreelanceService } from '../../../services/freelance/freelance.service';
+import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProjectService } from '../../../services/project/project.service';
 import { SeasonService } from '../../../services/season/season.service';
@@ -48,6 +49,7 @@ describe('ProjectListComponent filters, commute and reversion rate', () => {
         provideNativeDateAdapter(),
         { provide: ProjectService, useValue: projectService },
         { provide: FreelanceService, useValue: freelanceService },
+        { provide: InvoiceService, useValue: { contributions: () => of(null) } },
         { provide: SeasonService, useValue: { getByFreelanceId: () => of([]) } },
         { provide: CommuteService, useValue: commuteService },
         { provide: AuthService, useValue: { getUser: () => ({ id: 7 }) } },
@@ -85,22 +87,24 @@ describe('ProjectListComponent filters, commute and reversion rate', () => {
   }
 
   describe('filters', () => {
-    it('narrows the list to what is searched and counts the active filters', () => {
+    it('narrows the list to what is searched and counts the active filters', fakeAsync(() => {
       const fixture = create();
       const component = fixture.componentInstance;
       const search: HTMLInputElement = fixture.nativeElement.querySelector('input[formControlName="searchQuery"]');
 
       search.value = 'java';
       search.dispatchEvent(new Event('input'));
+      tick(200);
 
       expect(titles(fixture)).toEqual(['Architecte Java']);
       expect(component.getFilterCount()).toBe(1);
       expect(fixture.nativeElement.querySelector('.filter-count').textContent).toContain('(1)');
 
       component.filterForm.patchValue({ searchQuery: '', minRate: 550, workMode: 'REMOTE' });
+      tick(200);
       expect(titles(fixture)).toEqual(['Développeur Angular']);
       expect(component.getFilterCount()).toBe(2);
-    });
+    }));
 
     it('sorts by the chosen field and order', () => {
       const fixture = create();
@@ -116,14 +120,16 @@ describe('ProjectListComponent filters, commute and reversion rate', () => {
       expect(titles(fixture).length).toBe(3);
     });
 
-    it('clears every filter, back to the latest start first', () => {
+    it('clears every filter, back to the latest start first', fakeAsync(() => {
       const fixture = create();
       const component = fixture.componentInstance;
       component.filterForm.patchValue({ searchQuery: 'python', sortBy: 'role', sortOrder: 'asc', selectedTechStack: ['Python'] });
+      tick(200);
       expect(titles(fixture)).toEqual(['Lead Python']);
 
       const clear: HTMLButtonElement = fixture.nativeElement.querySelector('.clear-filters-btn');
       clear.click();
+      tick(200);
 
       expect(component.filterForm.value).toEqual(jasmine.objectContaining({
         searchQuery: null, sortBy: 'startDate', sortOrder: 'desc', selectedTechStack: []
@@ -131,7 +137,7 @@ describe('ProjectListComponent filters, commute and reversion rate', () => {
       expect(component.getFilterCount()).toBe(0);
       expect(titles(fixture)).toEqual(['Architecte Java', 'Développeur Angular', 'Lead Python']);
       expect(fixture.nativeElement.querySelector('.clear-filters-btn')).toBeNull();
-    });
+    }));
 
     it('folds and unfolds the filters', () => {
       const fixture = create();

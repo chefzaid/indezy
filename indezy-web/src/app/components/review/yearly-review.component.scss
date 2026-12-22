@@ -108,6 +108,7 @@
   .numeric {
     text-align: right;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .client {
@@ -150,6 +151,7 @@
     margin: 0;
     font-size: 1.375rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -162,6 +164,7 @@
     display: flex;
     justify-content: space-between;
     padding: 4px 0;
+    font-variant-numeric: tabular-nums;
   }
 }
 

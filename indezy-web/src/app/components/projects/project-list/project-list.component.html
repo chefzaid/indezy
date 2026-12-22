@@ -209,7 +209,7 @@
               (change)="onIncomeTaxRateChange($any($event.target).valueAsNumber)">
             <span matTextSuffix>%</span>
           </mat-form-field>
-          <button mat-stroked-button color="primary" (click)="saveReversionRate()"
+          <button mat-icon-button color="primary" (click)="saveReversionRate()"
             [matTooltip]="'projects.reversion.saveTooltip' | translate" [attr.aria-label]="'projects.reversion.saveTooltip' | translate">
             <mat-icon>save</mat-icon>
           </button>

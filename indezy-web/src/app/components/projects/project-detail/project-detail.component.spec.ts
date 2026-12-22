@@ -125,8 +125,8 @@ describe('ProjectDetailComponent', () => {
     expect(projectService.getById).toHaveBeenCalledWith(12);
     expect(projectService.getProjectNotes).toHaveBeenCalledWith(12);
     for (const shown of ['Développeur Java', 'projects.statuses.INTERVIEW', 'projects.workModes.hybrid', 'Société Générale',
-      'Free-Work', 'Automne', '650 €', 'Plateforme de paiement', 'Tickets restaurant', '800€', '150€', '(18.75%)', '700€',
-      '620€', '216 common.days', 'Nov 2, 2026', '6 common.months', '3 common.months', '8 projects.detail.daysPerMonth',
+      'Free-Work', 'Automne', '650 €', 'Plateforme de paiement', 'Tickets restaurant', '800 €', '150 €', '(18.75%)', '700 €',
+      '620 €', '216 common.days', 'Nov 2, 2026', '6 common.months', '3 common.months', '8 projects.detail.daysPerMonth',
       '12 projects.detail.daysPerMonth', '4/5', 'contrat.pdf', 'Rappeler jeudi', 'steps.summary', 'steps.empty',
       'projects.notes.empty']) {
       expect(page).withContext(shown).toContain(shown);
@@ -136,7 +136,7 @@ describe('ProjectDetailComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.rating-display mat-icon.filled').length).toBe(4);
     expect(fixture.nativeElement.querySelector('app-activity-report-card')).toBeNull();
     // 650 €/day over 216 days a year for 6 months.
-    expect(page).toContain('70,200€');
+    expect(page).toContain('70,200 €');
   });
 
   it('shows the opportunity\'s skills and how well they match the freelance\'s', () => {

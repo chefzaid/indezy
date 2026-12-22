@@ -77,6 +77,11 @@
     box-shadow: var(--app-card-shadow-hover);
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
+  }
+
   &.selected {
     outline: 2px solid var(--app-link);
     outline-offset: -1px;
@@ -94,22 +99,6 @@
     font-weight: 500;
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-
-  // The pipeline's stage colours (PROJECT_STATUS_COLORS).
-  .status-won {
-    background-color: #15803d;
-    color: #fff;
-  }
-
-  .status-lost {
-    background-color: #8f5a68;
-    color: #fff;
-  }
-
-  .status-withdrawn {
-    background-color: #5b6475;
-    color: #fff;
   }
 }
 
