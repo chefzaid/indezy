@@ -14,8 +14,8 @@ interview steps; run won missions (activity reports, purchase orders, invoices);
 attention.
 
 The menu lists **Dashboard**, **Calendar**, **Offers**, **Opportunities**, **Network**, **Clients**, **Contacts**,
-**Sources**, **Year in review**, **Timesheets** (CRA), **Invoices**, **Quotes**, **Documents** and **Archive**, then
-**Admin** for administrators. The toolbar's menu button folds it to its icons, each name shown on hover, and unfolds it
+**Sources**, **Year in review**, **Timesheets** (CRA), **Expenses**, **Invoices**, **Quotes**, **Documents**,
+**Archive** and **Help**, then **Admin** for administrators. The toolbar's menu button folds it to its icons, each name shown on hover, and unfolds it
 again; the browser remembers the choice. Below 1,024 pixels wide the menu is a drawer the button opens and closes.
 
 ## Presentation Page
@@ -133,8 +133,8 @@ neither the web server's access logs nor another site (a link emailed before, wi
 and **Continue with SSO** for the platform's Keycloak accounts; a browser holding a Keycloak session is signed in quietly
 on load, a visitor without one stays on the login screen, and signing out of a session opened through Keycloak ends the
 platform's session too. The
-profile page has the tabs **Personal information**, **Preferences**, **Notifications**, **Security**, **Billing**,
-**Emails**, **Public profile**, **Offer feed** and **Account**, where **Export my data** downloads every piece of the
+profile page has the 11 tabs **Personal information**, **Security**, **Preferences**, **Notifications**,
+**Offer feed**, **Emails**, **Billing**, **Public profile**, **Network**, **Privacy** and **Account**, where **Export my data** downloads every piece of the
 account's data as JSON, the prospection campaigns with their results and contacts (`prospectionCampaigns`) and the emails waiting to go (`scheduledEmails`) included, the opportunities with their interview steps and checklists (`projects`), the co-optations (`projectReferrals`), the reviews of companies written (`networkReviews`) and the network's drafts (`networkDrafts`) too. What else the member did in the network goes under `networkOtherActivity` (events organized and answered, invitations sent, blocks and mutes by handle, reports made, follow requests, communities, votes, missions taken, reactions to messages, posts set aside, held for moderation or edited, files), what the AI wrote and read under `ai` (offer verdicts, the autopilot's drafts and packs, the emails forwarded to the inbox address), and the webhooks, API tokens (their name, never their secret) and CV share links each under their own key. `UserDataExportTablesTest` names, for every table holding an account's data, the export key that carries it or why it is left out (derived, technical, a file downloaded where it lives, a secret), and the few not carried yet: a table added to the account's purge and to none of them fails it.
 
 ### Account Deletion
@@ -476,8 +476,9 @@ account export names it (not its content), and deleting the account removes it.
 ### Public Profile
 
 **Profile → Public profile** publishes, once turned on, a page at `/p/<address>` that anyone with the link can read:
-name, title, city, presentation, skills with levels, languages, links, photo and availability, and the past positions and
-schools chosen for it. The email, phone,
+name, title, city, presentation, skills with levels, languages, links, photo and availability, valid certifications,
+past positions and schools chosen for it, an optional **Download CV (PDF)** (`GET /api/public/profiles/{slug}/cv.pdf`)
+when a public CV/dossier is selected, and a **Book a call** link when the booking page is active. The email, phone,
 address and workspace records stay private. The address has 3 to 40 lower-case letters, digits and single dashes, one
 per account. A hidden profile and an unknown address both answer "No profile here"; a page that could not be read
 (offline, a server error) says so instead, with **Retry** ([Support Requests](#support-requests)).
@@ -677,9 +678,7 @@ the documents of the saved posts alone with **Documents**.
 **Comments** open under a post: comments and, under each, replies (one level), the oldest first. Each writer deletes
 their own comment, its replies going with it. The post's author **pins** one comment on top, **hides** one (then only
 the author sees it, marked hidden) or **closes** the comments, after which none is added. A member likes a comment, once,
-its count shown under it. Comments between members who
-block each other, and those of members away from the network, are not shown. Images, documents and link previews wait
-on the choice of their store.
+its count shown under it. Comments between members who block each other, and those of members away from the network, are not shown.
 
 **Messages** (`/network/messages`, from the network's navigation, counted with the notifications on **Network** in the
 menu) holds one-to-one conversations and groups. Messages are open between two members once either follows the other
@@ -1143,7 +1142,7 @@ deal-breakers and opening its page; it stays away while the autopilot is off or 
 contacts still waiting for an answer about an opportunity (the follow-ups due), the longest waiting first, it drafts a
 follow-up (**Draft a message (AI)**'s, `MessageAiService`), 5 at most, none for a contact drafted for in the week, kept a
 week (`autopilot_drafts`, removed with the account): **Prepared for you** lists them, each with **Send from Indezy** (once confirmed, sent to the contact as from
-**Email a contact from Indezy**, recorded in their exchanges, the draft then gone; told when it cannot leave), **Copy** (subject and
+**Email a contact from Indezy**, recorded in their exchanges, the draft marked `SENT` and hidden from the pending queue with resending rejected (`409`); told when it cannot leave), **Copy** (subject and
 text), **Open the opportunity** and **Dismiss** (`DELETE /api/ai/autopilot/drafts/{id}`). A draft leaves the list once an exchange recorded after it
 makes it pointless: any for a follow-up (the contact answered, or was written to another way), one the freelancer sent
 for an answer. For the first 3 offers of the
@@ -1347,7 +1346,11 @@ set by hand.
 ## Calendar
 
 **Calendar** shows **Upcoming** (planned interview steps and booked calls from now on, soonest first) or **Month** (the
-month's dated steps by status, with booked calls, and the picked day's list below), the view kept in the address.
+month's dated steps by status, with booked calls, and the picked day's list below), the view kept in the address. The
+**Calendar (.ics)** menu downloads all upcoming items as an `.ics` file (`GET /api/calendar/export.ics`, and per-step or
+per-booking `.ics` exports) or copies a private subscribable `.ics` feed URL (`GET /api/calendar/feed-token`, rotated on
+demand via `POST /api/calendar/feed-token/renew`, served at `GET /api/public/calendar/{token}.ics`) for Google Calendar,
+Outlook, or Apple Calendar.
 
 ## Booking Link
 
@@ -1360,8 +1363,10 @@ digits>`, without an account.
 - Free times leave out French public holidays and anything that would overlap with the gap, a booked call or a planned
   interview step (taken as one hour). The page shows them in the visitor's time zone and asks a name, an email, and
   optionally a company and a message. The link takes 5 bookings an hour from one address and 20 a day at most.
-- Each call is emailed to the freelancer (unless turned off), sent to webhooks, listed on the card to cancel (Indezy
-  does not email the recruiter) and shown on the calendar.
+- Each call is emailed to the freelancer (unless turned off), emailed to the recruiter with an `.ics` invite
+  (`GET /api/public/booking/ics/{token}`) and a self-service cancellation link (`/book/cancel/<token>`, hashed in
+  `bookings.cancel_token`), sent to webhooks, listed on the card to cancel (which notifies the recruiter) or convert into
+  a CRM Client/Contact/Opportunity (**Add to CRM**), and shown on the calendar.
 
 ## Job-Hunting Seasons
 
@@ -1384,8 +1389,8 @@ one deletes its contacts. **Import contacts** on a client's page adds the contac
 a sheet Excel saved, separated by commas, semicolons or tabs, its headers in English or French, a label column skipped for
 its value) or vCard content (Apple's grouped, folded and escaped lines read), skipping emails the workspace or the file already has, case aside; a cell that is no email (`N/A`) is left out, the contact kept. One import adds 1,000 contacts at most: a file holding more is refused whole, saying so.
 
-A **contact** belongs to one client and holds a name, email, phone, notes and the legal basis for keeping their
-details. The list shows each contact's last exchange; emptying a field in the form clears it.
+A **contact** belongs to one client and holds a name, optional job title (`jobTitle`), email, phone, notes and the legal basis for keeping their
+details. The list shows each contact's last exchange and supports multi-company CSV/vCard import directly from the Contacts page; emptying a field in the form clears it.
 
 ### Company Lookup
 
@@ -1503,6 +1508,12 @@ kept only when its site marks it as freelance and its title names no CDI or CDD 
 | KatchMe | open freelance offers of its WordPress API | every 6 hours |
 | OuiDesk | sitemap missions, dated when first seen (applying takes a referral) | every 12 hours |
 | Kicklox | sitemap missions whose contract is "Prestation", without partners' salaried jobs or standing ads | every 3 hours |
+| Codeur.com | fixed-price (`Forfait`) IT & freelance projects | every 3 hours |
+| ProgOnline | fixed-price (`Forfait`) IT projects | every 6 hours |
+| Graphiste.com | fixed-price (`Forfait`) design & web projects | every 6 hours |
+| Freelancer.com | fixed-price (`Forfait`) projects | every 6 hours |
+| Freelancermap | freelance & fixed-price IT projects | every 6 hours |
+| BOAMP (Marchés publics IT) | public-sector IT tenders (`Forfait`) | every 12 hours |
 
 Sites describing each offer on its own page are read a batch per run, so their backlog fills in over the first runs;
 an offer set aside (salaried, older than 90 days, gone, or listed at an address no request can be made of) is not read
@@ -1718,7 +1729,9 @@ opportunity form with the current page, or a right-clicked link (**Add this link
 field. It uses the browser's Indezy session, holds no password and reads nothing on the pages visited unless asked; its
 options set the Indezy address, and optionally a personal API token (kept in the browser's local storage, never synced).
 
-**Fill this form with my Indezy profile** (right-click on a page) is the form co-pilot: with that token (one with no
+**Fill this form with my Indezy profile** (from the extension toolbar popup or right-click menu) is the form co-pilot.
+The toolbar popup also offers **Add to pipeline** (which captures up to 20,000 characters of visible page text, forwarded
+via the `#posting=` URL fragment to prefill login-walled postings) and an inline **CV profile** switcher. With that token (one with no
 part ticked) it reads `GET /api/application-profile` (name, email, phone, city, LinkedIn, GitHub, website, title, target
 daily rate, availability; nothing else of the profile), then fills the page's empty fields by what each says it is
 (`autocomplete`, name, id, placeholder, label, in French or English: `extension/fill.js`), and puts the CV
@@ -1811,7 +1824,8 @@ the indemnity, signed with the profile's name, to the client's accounts contact 
 address, name or notes (`compta@`, invoicing, finance…); once the client was reminded, a **second reminder** recalling that day) to one of the client's contacts with an email, to open in the mail app,
 copy, or send from Indezy with a copy to the freelancer, recorded in the contact's exchanges, the invoice then reading
 **reminded on …** while overdue (`POST /api/invoices/{id}/reminded`, `invoices.reminded_on`; see
-[Emails Sent From Indezy](#emails-sent-from-indezy)).
+[Emails Sent From Indezy](#emails-sent-from-indezy)). Issued invoices and credit notes can also be emailed directly to a
+client contact with their Factur-X PDF attached (`POST /api/invoices/{id}/email`), recording a `ContactInteraction`.
 
 **Currency**: an invoice is in euros, or in US dollars, pounds sterling or Swiss francs for an international client.
 In another currency its draft takes the value of one unit in euros at the issue date, typed by the freelancer (the
@@ -1898,7 +1912,8 @@ platform's ClamAV, refused with a password), whose pages are appended after the 
 (`GET /api/users/billing/quote-terms-files/{id}`), so a sent quote keeps appending the one it was sent with. A sent quote is then **Accepted by the client** or **Refused by the client**, and reads
 **Expired** past its validity until then. While sent, **Follow up** writes to one of the client's contacts in the quote's
 language (its number, date, amount before VAT and the day it holds until, or, expired, an updated quote offered), through the
-same email as the payment reminder (mail app, copy, or sent from Indezy). An accepted quote that asks a deposit gets **Invoice the deposit**: a draft
+same email as the payment reminder (mail app, copy, or sent from Indezy). Finalized quotes can also be emailed directly
+to a client contact with their PDF and attached terms (`POST /api/quotes/{id}/email`), recording a `ContactInteraction`. An accepted quote that asks a deposit gets **Invoice the deposit**: a draft
 **deposit invoice** (facture d'acompte, Factur-X type 386) of that share of the amount before VAT, one line per VAT rate
 of the quote, numbered with the other invoices once issued. **Invoice the balance** then drafts, once, the final invoice
 with the quote's lines, client, mission and language, stating "Selon devis N° …", less each issued deposit invoice line
@@ -2282,9 +2297,9 @@ type, usefulness) and the archive. The global search is under [Keyboard Shortcut
 ## Keyboard Shortcuts
 
 `Alt+Shift+H` (or the account menu) shows the shortcuts: `Alt+Shift+N` new opportunity, `Alt+Shift+F` opportunities
-search, `Alt+Shift+M` stage menu of the current opportunity or focused card, and `Alt+Shift+S` (or the top bar's
-button) the **global search**: words of two characters or more found in one field of an opportunity, client, contact or
-journal note, accents and case aside, up to 8 hits of each kind, highlighted; while the member network is on, a member
+search, `Alt+Shift+M` stage menu of the current opportunity or focused card, and `Ctrl+K` / `⌘+K` or `Alt+Shift+S` (or the top bar's
+button) the **global search**: words of two characters or more found in one field of an opportunity, client, contact,
+journal note, invoice, quote, expense or source, accents and case aside, up to 8 hits of each kind, highlighted; while the member network is on, a member
 also finds members (by what their card shows), posts (among the latest 1,000) and their own messages, but those of
 members blocked either way, each opening the member's page, the post's or the conversation. In the offer feed, `J` / `K` move between
 offers, `O` opens, `S` saves, `H` hides, `A` adds to the pipeline, `D` shows details, `N` opens the note and `X` selects.
@@ -2347,9 +2362,8 @@ The interface is in French and English, chosen in **Profile → Preferences** an
 
 Not implemented, even where a field or a dependency hints at it:
 
-- password reset and email verification for local accounts, two-factor recovery codes and social login;
-- push notifications and a mobile app (TODO.md, Needs Input);
-- mailbox (Gmail, Outlook), LinkedIn and calendar sync;
-- AI parsing, ranking or recommendations;
-- sending invoices through an e-invoicing platform, and pushing entries into an accounting tool;
+- two-factor recovery codes and non-Keycloak social login;
+- a native mobile app (PWA + Web Push are implemented; see TODO.md);
+- direct OAuth sync with Gmail, Outlook, LinkedIn, or two-way calendar sync (`.ics` export/subscription feeds and forwarded Inbox Watcher are implemented);
+- sending invoices through a registered PDP e-invoicing platform, and pushing entries into accounting tool APIs (Factur-X PDF/A-3B and FEC exports are implemented);
 - qualified electronic signature of activity reports.

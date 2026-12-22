@@ -135,7 +135,7 @@ Check startup logs and database connectivity. The health endpoint will remain un
 ### Frontend loads but API calls fail
 
 ```bash
-kubectl get ingress indezy-api-ingress indezy-sso-api-ingress indezy-public-api-ingress -n apps -o yaml
+kubectl get ingress indezy-api-ingress indezy-stream-api-ingress indezy-sso-api-ingress indezy-public-api-ingress -n apps -o yaml
 kubectl get endpoints indezy-server -n apps
 kubectl logs deployment/indezy-server -n apps --tail=100
 ```

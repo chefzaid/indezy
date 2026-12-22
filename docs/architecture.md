@@ -43,10 +43,11 @@ The backend is a Spring Boot modular monolith organized by technical layer:
 - `mapper`: MapStruct conversions
 - `mail`: outbound email delivery and inbox watcher handling
 - `media`: the documents members send (type detection, text extraction, the ClamAV scan); the text of an old Word `.doc` CV is read with Apache POI's HWPF (`poi-scratchpad`)
-- `pdf`: PDF documents (activity reports) drawn with Apache PDFBox, see [ADR 0008](./adr/0008-pdf-documents-with-pdfbox.md)
+- `pdf`: PDF and Word documents (activity reports, Factur-X invoices and credit notes, quotes, dossiers de compétences, expense reports, yearly reviews, and network conversation PDFs) drawn with Apache PDFBox, see [ADR 0008](./adr/0008-pdf-documents-with-pdfbox.md)
 - `push`: Web Push subscriptions and notifications
 - `realtime`: Server-Sent Events and PostgreSQL `NOTIFY` bridge for the member network
 - `scraping`: the freelance offer collection (readers of the job boards in `scraping.reader`, the polite HTTP client, normalization, scheduler and retention), see [ADR 0009](./adr/0009-collecting-job-offers.md)
+- `security`: application-level AES-256-GCM JPA attribute encryption (`EncryptedStringConverter`)
 - `tax`: French freelance tax and social contribution calculators
 - `config`: CORS, security, OpenAPI, data initialization
 - `exception`: error responses and exception mapping

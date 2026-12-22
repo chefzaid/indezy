@@ -41,3 +41,7 @@ The API authenticates each request with a bearer token, which the browser's `Eve
 - An event lost while a page reconnects is caught up by the page's next read, since it reads the state rather than
   replaying events.
 - The PostgreSQL driver is a compile dependency, for its notification API.
+
+## Amendments
+
+- 2026-12-21: `/api` now authenticates directly via Indezy bearer tokens (only `/api/auth/sso` uses SSO ForwardAuth), and `infra/k8s/ingress.yaml` adds a dedicated `indezy-stream-api-ingress` for `/api/network/stream` without the `indezy-upload-limit` buffering middleware so SSE events flush immediately through Traefik.

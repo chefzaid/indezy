@@ -22,8 +22,8 @@ spending cap by default, plus an optional bring-your-own key that lifts the limi
   together within a monthly cap (`INDEZY_AI_MONTHLY_CAP_USD`, 100 by default). Each request's tokens and cost are counted
   in `ai_usage` by account, month (Paris time), feature and key, from the response's usage and the model's list price.
 - A member may set their own Anthropic key (Profile → Preferences → AI) and choose Opus, Sonnet or Haiku 5.5: their
-  requests then go through it, billed to them, without Indezy's limits. The key is stored encrypted (AES-256-GCM, a key
-  derived from the server's secret) and never shown again.
+  requests then go through it, billed to them, without Indezy's limits. The key is stored encrypted (AES-256-GCM, keyed
+  from `INDEZY_ENCRYPTION_KEY` / `indezy.encryption.key` with fallback to `jwt.secret`) and never shown again.
 - What is sent is the member's own text and the opportunity it is about; nothing of other members. A feature shows what
   the AI wrote for the member to check and change; nothing is saved or sent on its own.
 

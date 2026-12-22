@@ -58,9 +58,9 @@ Never change the pair afterwards unless it leaked: every browser would have to t
 
 **Unblocks:** a legal notice that meets the LCEN, and final terms and privacy policy (parked until ~2027-03).
 
-Edit `indezy-web/src/assets/legal/fr/notice.md` (and `en/`), or give the agent these facts, which are marked
+Edit `indezy-web/src/assets/legal/fr/notice.md`, `privacy.md`, and `terms.md` (and their `en/` counterparts), or give the agent these facts, which are marked
 `[à compléter]`: the publisher's legal form, share capital, registered address, SIREN/RCS, VAT number and telephone
-number, and the courts' city. Then check each `[à vérifier]` mark (data retention periods, whether a data protection
+number, and the courts' city. Then check each `[à vérifier]` mark (data retention periods, cookie lifetimes, whether a data protection
 officer is named).
 
 ## 4. GitLab pipeline schedules

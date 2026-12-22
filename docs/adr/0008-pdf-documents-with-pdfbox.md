@@ -36,3 +36,7 @@ one-page layouts ESNs expect, at the cost of writing the layout code ourselves.
 - The backend gains `pdfbox`, `pdfbox-io`, `fontbox` and `commons-logging` (about 3.8 MB) and two fonts (about 0.8 MB).
 - New documents reuse `PdfPageWriter`; a layout change is code, reviewed and tested like any other.
 - Invoice and Factur-X work starts from this renderer instead of choosing a library again.
+
+## Amendments
+
+- 2026-11-23: Liberation Serif Regular and Bold were added alongside Liberation Sans (4 bundled TTF fonts total), plus optional workspace-uploaded TrueType fonts (`DocumentFontService`) for the Classic invoice/quote layout and per-block font styling.

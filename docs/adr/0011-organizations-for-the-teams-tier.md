@@ -14,7 +14,7 @@ link the freelancer creates.
 An organization reading a consultant's data changes that rule, so what crosses the boundary must be decided before any
 of the tier is built.
 
-## Proposed Decision
+## Decision
 
 - An **organization** has members, each with a role: **owner** (billing, members, settings), **manager** (dispatches
   opportunities, reads the shared data) and **consultant** (a freelancer whose own workspace stays theirs). A person
@@ -49,9 +49,11 @@ of the tier is built.
 - The data export, erasure and retention rules extend to the organization's own records, and a data processing
   agreement is needed for organizations (TODO.md, Commercial and Enterprise Foundation).
 
-## Questions For The Owner
+## Notes On Parked Implementation
 
-1. Is the boundary above right: availability, skills and dispatched work shared on joining, everything else per item?
-2. Who are the first organizations: collectives of freelancers (peers), portage companies or ESNs? It decides whether
-   margins (an ESN's view) belong in the dashboards.
-3. Can a consultant belong to several organizations at once?
+Accepted in principle on 2026-11-20; the following scoping questions remain parked until Plans, pricing & payment
+provider are decided:
+
+1. Confirm whether availability, skills and dispatched work are shared on joining with everything else opt-in per item.
+2. Confirm the first target organizations (freelance collectives, portage companies, or ESNs) to decide margin visibility.
+3. Confirm whether a consultant can belong to several organizations at once.

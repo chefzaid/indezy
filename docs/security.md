@@ -12,9 +12,11 @@ Current implemented pieces:
 - Angular route guard for authenticated pages
 - Angular auth interceptor for bearer tokens
 - CORS configuration from application properties
-- public Swagger/OpenAPI endpoints
-- configurable JWT secret and expiration
-- optional TOTP two-factor authentication, enforced at local password login
+- OpenAPI/Swagger endpoints gated by `springdoc.api-docs.enabled` (disabled in production `kubernetes` profile)
+- configurable JWT secret and expiration (with `indezy.security.require-strong-secret: true` in production failing startup on weak/default secrets)
+- backend HTTP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`)
+- optional TOTP two-factor authentication, enforced at local password login (constant-time verification + per-step replay protection)
+- AES-256-GCM at-rest encryption for stored secrets (`users.ai_api_key`, `users.two_factor_secret`, `webhooks.secret`, `freelances.calendar_feed_token_enc`) via `INDEZY_ENCRYPTION_KEY` (with `jwt.secret` fallback)
 - JWT bearer-token authentication enforced server-side: `JwtAuthenticationFilter` validates the `Authorization: Bearer` header and `SecurityConfig` requires authentication for all non-public endpoints (`anyRequest().authenticated()`)
 
 Test escape hatch:
@@ -23,9 +25,9 @@ Test escape hatch:
 
 ## Authentication
 
-Production supports both local email/password accounts (with email verification) and centralized SSO through the shared Keycloak `swirl` realm. The Traefik Ingress sends `/api/auth/sso`, `/api/actuator`, `/api/v3`, and `/api/swagger-ui` through the cluster OAuth2 Proxy Middleware (`indezy-sso`), while regular `/api` routes authenticate directly via Indezy's own JWT bearer token. On startup, Angular calls `GET /api/auth/sso`; Spring validates the forwarded Keycloak access token's signature, issuer, expiry, and `oauth2-proxy` audience through the realm JWKS before linking its verified email to an existing account or creating an Indezy profile. Only then does the API issue Indezy's existing local bearer token.
+Production supports both local email/password accounts (with email verification) and centralized SSO through the shared Keycloak `swirl` realm. The Traefik Ingress sends `/api/auth/sso` through the cluster OAuth2 Proxy Middleware (`indezy-sso`), while regular `/api` routes authenticate directly via Indezy's own JWT bearer token (and `/api/network/stream` uses a dedicated non-buffering Ingress). Actuator health/metrics run internally on management port `8081` (never routed through Traefik), and OpenAPI/Swagger are disabled in the `kubernetes` profile. On startup, Angular calls `GET /api/auth/sso`; Spring validates the forwarded Keycloak access token's signature, issuer, expiry, and `oauth2-proxy` audience through the realm JWKS before linking its verified email to an existing account or creating an Indezy profile. Only then does the API issue Indezy's existing local bearer token.
 
-The Keycloak password never reaches Indezy. In production the UI is public, `/api/auth/sso` and cluster-admin endpoints pass through the `indezy-sso` Middleware, and workspace API endpoints verify the Indezy bearer token directly.
+The Keycloak password never reaches Indezy. In production the UI is public, `/api/auth/sso` passes through the `indezy-sso` Middleware, and workspace API endpoints verify the Indezy bearer token directly.
 
 This integration uses the platform's `oauth2-proxy` client. It requires no
 Indezy-specific Keycloak client or platform-side application registration.
@@ -67,14 +69,9 @@ The default value must not be used for any internet-exposed deployment.
 Current backend rules:
 
 - `/auth/**` is public
-- `/public/**` is public: the endpoints of the `Public*Controller` classes (activity report validation, booking pages,
-  shared compliance documents, public profiles, testimonial links, and the saved search and weekly digest unsubscribe links). Each is
-  authorized by the unguessable token or address its link carries, and a public profile answers only when its owner
-  turned it on (see the sections below)
-- `/actuator/health`, `/actuator/health/**` and `/actuator/prometheus` are public. The only other exposed actuator
-  endpoint, `/actuator/info`, requires a JWT (`management.endpoints.web.exposure.include`), and health details are shown
-  only to an authenticated caller (`show-details: when-authorized`)
-- `/v3/api-docs/**`, `/swagger-ui/**` and `/swagger-ui.html` are public
+- `/public/**` is public: the endpoints of the `Public*Controller` classes (activity report validation, booking pages and booking `.ics`/cancellation links, shared compliance packs, public profiles and their public CV PDFs, shared CV links, private `.ics` calendar subscription feeds, testimonial links, saved-search/weekly-digest/network-notice/network-message unsubscribe links, signed network file links, network invitation links, quarterly market report, help feedback, public contact/support requests, and Resend inbound email webhooks). Each user-scoped surface is authorized by an unguessable token, HMAC signature, or webhook signature, and a public profile answers only when its owner turned it on (see the sections below)
+- `/actuator/health`, `/actuator/health/**` and `/actuator/prometheus` are exposed on the internal management port `8081` in production (never routed through Traefik). The only other exposed actuator endpoint, `/actuator/info`, requires a JWT (`management.endpoints.web.exposure.include`), and health details are shown only to an authenticated caller (`show-details: when-authorized`)
+- `/v3/api-docs/**`, `/swagger-ui/**` and `/swagger-ui.html` are permitted only when `springdoc.api-docs.enabled` is true (`SecurityConfig`); the `kubernetes` profile sets `INDEZY_API_DOCS_ENABLED=false` and `INDEZY_SWAGGER_UI_ENABLED=false`
 - all other requests require a valid JWT (`anyRequest().authenticated()`); unauthenticated requests receive `401`
 - `/admin/**` also requires an administrator, an account whose email `INDEZY_ADMIN_EMAILS` names (`AdminService`);
   anyone else receives `403`
@@ -83,12 +80,11 @@ Current backend rules:
   (`/network`) answer only to members
 
 These are the backend's rules. In production, `/api` authenticates each request with Indezy's own token
-(`indezy-api-ingress` in `infra/k8s/ingress.yaml`), and the `indezy-sso` ForwardAuth Middleware guards the Keycloak
-exchange (`/api/auth/sso`, whose access token the server checks against Keycloak's keys too) and, from the internet, the
-actuator, OpenAPI and Swagger paths (`indezy-sso-api-ingress`), which need an OAuth2 Proxy session. Registering, asking
+(`indezy-api-ingress` and non-buffering `indezy-stream-api-ingress` in `infra/k8s/ingress.yaml`), and the `indezy-sso` ForwardAuth Middleware guards the Keycloak
+exchange (`/api/auth/sso` via `indezy-sso-api-ingress`, whose access token the server checks against Keycloak's keys too). Registering, asking
 for a reset link and asking for the confirmation link again count together, 10 an hour per client address
-(`AccountRequestLimiter`, `indezy.auth.requests-per-hour`), and failed sign-ins lock an email for 15 minutes after 5. Inside the cluster, Prometheus scrapes `/api/actuator/prometheus` on the pod
-and the deploy job reads the health endpoint on the service, which the network policy admits.
+(`AccountRequestLimiter`, `indezy.auth.requests-per-hour`), and failed sign-ins lock an email for 15 minutes after 5. Inside the cluster, Prometheus scrapes `/actuator/prometheus` on internal management port `8081`
+and the deploy job reads `/actuator/health` on port `8081` of the service, which the network policy admits.
 
 A JWT authenticates only while its session is open and its account active. Each sign-in opens a session
 (`account_sessions`) named by the token's `sid` claim, and `JwtAuthenticationFilter` checks on every request that the
@@ -107,7 +103,7 @@ without a session. Only their SHA-256 hash is stored (`api_tokens.token_hash`) w
 display, so a copy of the database cannot call the API; the token is returned once, at creation. `JwtAuthenticationFilter`
 accepts a token while it is neither revoked nor expired and its account is active, and grants it the `API_TOKEN`
 authority; `ApiTokenScopeInterceptor` then refuses (`403`) any method but `GET` and `HEAD`, and every path under
-`/users`, `/admin`, `/auth` and `/network` (decoded as Spring MVC matches it), so a token can neither write nor manage
+`/users`, `/admin`, `/auth`, `/network`, `/ai`, `/support`, `/push` and `/actuator` (decoded as Spring MVC matches it), so a token can neither write nor manage
 the account, its sessions or other tokens, nor read the member network, whose members and posts are not the workspace's
 (the global search answers a token without them). `GET /application-profile` and `/application-profile/cv`, the few profile values and the CV the
 browser extension fills application forms with, belong to no part: an unscoped token reads them, a scoped one does not. A token created with scopes also gets one `API_SCOPE_<NAME>` authority each, and the
@@ -244,7 +240,7 @@ The member network (`/api/network`) is on unless an administrator turns it off (
   replaced at will; what is forwarded to it is read once through the signed webhook, its text sent to the AI only when
   the member's AI is available and never stored (the sender, subject, kind and outcome are);
 - AI requests send only the member's own text and the opportunity it is about; a member's own Anthropic key is stored
-  encrypted (AES-256-GCM, a key derived from the server's secret), never returned or logged, and the request bodies'
+  encrypted (AES-256-GCM, derived from `INDEZY_ENCRYPTION_KEY` with fallback to `jwt.secret`), never returned or logged, and the request bodies'
   `toString` leaves their text out of the logs;
 - a member reports only what they can read (a post or a comment of a member blocking them, like an unknown one, is not
   found), never themselves, and once while the report is open; the report keeps the text as it read, so the audit
@@ -327,7 +323,8 @@ updates accept the configured origin and reject an untrusted origin.
 Production manifests contain no secret values: External Secrets projects them from Vault, as listed in
 [Deployment](./deployment.md#secrets). Base64 in a Secret is encoding, not encryption.
 
-- rotating `JWT_SECRET` invalidates active tokens
+- rotating `JWT_SECRET` invalidates active tokens; set a dedicated `INDEZY_ENCRYPTION_KEY` (`indezy.encryption.key`) to decouple at-rest AES-256-GCM encryption (`EncryptedStringConverter`, `AiKeyCipher`, `NetworkFileLinks`) from JWT signing secret rotation (decryption falls back to `jwt.secret` when rotating)
+- production sets `indezy.security.require-strong-secret: true` (`JwtUtil`), refusing startup if `JWT_SECRET` is missing, weak, or left at the dev default
 - restrict a Google Maps API key by API and server IP
 - keep GitLab job-token permissions and the read-only registry deploy token scoped to the minimum
 
@@ -342,7 +339,10 @@ validation error, and any other wrong code, malformed or not, answers `false` on
 
 When it is enabled, `POST /api/auth/login` needs the password and a `totpCode`. A correct
 password without a code answers `401` with `twoFactorRequired: true` (not counted as a failed
-attempt) so the login page asks for the code; a wrong code is a failed login. Keycloak SSO
+attempt) so the login page asks for the code; a wrong code is a failed login. `TotpService`
+compares candidate codes in constant time (`MessageDigest.isEqual`) and records the last
+accepted 30-second step (`User.lastTotpStep`, claimed atomically) so a used code cannot be
+replayed within the same window; the secret itself is encrypted at rest (`EncryptedStringConverter`). Keycloak SSO
 sign-ins rely on the realm's own authentication policy instead. There is no recovery code yet.
 
 The current `TotpService` keeps HMAC-SHA1 compatibility with its existing
@@ -572,11 +572,15 @@ At most 20 links are open at once per workspace.
 
 ## Browser Extension
 
-The extension asks for no host permission: `activeTab` gives it the address of the tab whose button was clicked, the
-context menu the address of the link right-clicked, and `storage` its Indezy address (HTTPS only, or a local server). It
-opens Indezy's form in the browser's session, so it holds no credential and Indezy accepts nothing from it but an
-address. A page opened with `?from=link&url=` looks that address up at once, which reads at most the page asked (same
-SSRF guard and hourly limit as a pasted link) and creates nothing.
+The extension (`indezy-web/extension`, Manifest V3) declares `activeTab`, `contextMenus`, `storage` and `scripting`,
+with `host_permissions` for `https://indezy.swirlit.dev/*` and `localhost`/`127.0.0.1` plus `optional_host_permissions`
+(`https://*/*`) requested only when configured against another HTTPS instance. Its popup and context menu let the user
+send the current page or a link to Indezy's new-opportunity form (using `?from=link&url=`, plus up to 20,000 characters
+of visible page text truncated to 2,000 chars / 6,000 encoded chars in the URL fragment `#posting=`, keeping it out of
+server and proxy logs; `?from=link&url=` applies the same SSRF guard and hourly limit as a pasted link and creates
+nothing). For form filling, the user may optionally store a read-only personal API token in `chrome.storage.local`
+(never synced) so the extension can call `/api/application-profile`, `/api/application-profile/cv`, and
+`/api/application-profile/cv-profiles` and inject `fill.js` into the active tab on demand.
 
 ## Contacts' Data
 
@@ -602,8 +606,10 @@ The public booking page (`/api/public/booking/{link}`) needs no account, so:
   proxy: loopback, RFC 1918, carrier-grade NAT `100.64.0.0/10` or IPv6 unique local `fc00::/7`), so a visitor cannot
   choose it (`ClientAddress`); the per-address counts are kept in memory and the addresses
   idle for an hour are forgotten past 1,000 (`RecentAttempts`);
-- names, emails, companies and messages are stored as typed and only ever rendered as text; no email is sent to the
-  address given.
+- names, emails, companies and messages are stored as typed and only ever rendered as text; on booking confirmation
+  Indezy emails the recruiter a confirmation with an `.ics` calendar invite (`GET /api/public/booking/ics/{token}`) and
+  a private self-cancellation link (`/book/cancel/<token>`, only its SHA-256 hash stored in `bookings.cancel_token`;
+  `POST /api/public/booking/cancel/{token}` is rate-limited), and emails them if the freelancer cancels.
 
 The help center's **Was this helpful?** (`POST /api/public/help/{slug}/feedback`) needs no account either: it counts at
 most 60 answers an hour from one address (`HelpFeedbackService`, the address as above), the others answered alike but
@@ -646,8 +652,10 @@ API mocked, `/api/auth/sso` included, and service workers blocked so the mocks a
 The service worker keeps the latest answers of the main read endpoints in the browser's cache storage for seven days
 (`ngsw-config.json`, data group `workspace-reads`), so the app reads them offline. It keeps no download (PDF, export,
 file, compliance document), no session, API token or account export, nothing of the admin console or of the public
-pages, and no write. Signing out deletes that data group's caches (`clearOfflineData`), so another person on the same
-browser cannot read the workspace offline; a browser left signed in keeps them, like the pages it shows.
+pages, and no write. Signing out deletes that data group's caches (`clearOfflineData`) and clears user-scoped
+`localStorage` keys (`USER_STORAGE_KEYS`: recent network searches, dismissed reminders, declined offer suggestions,
+selected season), so another person on the same browser cannot read workspace traces; a browser left signed in keeps
+them, like the pages it shows.
 
 ## Webhooks
 
@@ -661,7 +669,8 @@ A webhook makes the server post to an address the user typed, so it is guarded a
   in production.
 
 Each request is signed with HMAC-SHA256 over the timestamp and the body, so a receiver can check it comes from Indezy
-and refuse replays by the timestamp. The secret (32 random bytes, hex) is stored as is, since signing needs it, shown
+and refuse replays by the timestamp. The secret (32 random bytes, hex) is stored encrypted at rest with AES-256-GCM
+(`EncryptedStringConverter`, keyed by `INDEZY_ENCRYPTION_KEY` with `jwt.secret` fallback), shown
 once when the webhook is added, and never listed nor exported. Webhooks are managed under `/users`, which API tokens
 cannot reach. Payloads carry ids and business fields, not contacts' details.
 
@@ -675,9 +684,9 @@ Exports are downloaded with `Cache-Control: no-store` and hold only the signed-i
 
 ## Software Supply Chain And Containers
 
-The pipeline, its non-blocking Sonar and Trivy reports and the release publication are described in
-[Deployment](./deployment.md#delivery-pipeline). CI credentials stay in Vault, masked project variables or short-lived
-GitLab job credentials.
+The pipeline, its required `02-test` and Trivy `03-security` release gates, non-blocking Sonar reporting and release
+publication are described in [Deployment](./deployment.md#delivery-pipeline). CI credentials stay in Vault, masked
+project variables or short-lived GitLab job credentials.
 
 ### Runtime dependency maintenance
 

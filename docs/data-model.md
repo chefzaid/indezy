@@ -69,7 +69,7 @@ optimistic-locking `version`. Use it for new entities. The offer collection's bo
 | --- | --- | --- | --- |
 | `User` | `users`, `user_skills`, `user_skill_details`, `user_languages` | the account itself | never: `deleted_at` marks a soft-deleted account, `disabled_at` one an administrator disabled |
 | `Freelance` | `freelances` | the account with the same email | never by the app; its mapping cascades to its projects, clients, contacts and sources |
-| `Project` | `projects`, `project_documents` | freelance | by hand or in bulk (see [Ownership Rules](#ownership-rules)) |
+| `Project` | `projects`, `project_documents`, `project_contract_checks` | freelance | by hand or in bulk (see [Ownership Rules](#ownership-rules)) |
 | `InterviewStep` | `interview_steps`, `interview_step_checklist` | project | by hand, or with its project (cascade) |
 | `ProjectNote` | `project_notes` | project | by hand, or with its project |
 | `ProjectAttachment` | `project_attachments` | project | by hand, or with its project |
@@ -87,6 +87,30 @@ optimistic-locking `version`. Use it for new entities. The offer collection's bo
 | `Invoice` | `invoices`, `invoice_lines` | freelance (by id) | drafts by hand; issued invoices and credit notes never |
 | `InvoiceCounter` | `invoice_counters` | freelance (by id), one per year | never |
 | `Expense` | `expenses` | freelance (by id), optionally a mission (by id, its role copied) | by hand |
+| `ExpenseReceipt` | `expense_receipts` | expense (by id) | by hand, or with its expense |
+| `Quote` | `quotes`, `quote_lines` | freelance (by id) | drafts by hand; sent quotes never |
+| `QuoteCounter` | `quote_counters` | freelance (by id), one per year | never |
+| `DocumentTemplate` | `document_templates` | freelance (by id) | by hand |
+| `DocumentLogo` | `document_logos` | freelance (by id) | never once referenced by an issued document; with its account |
+| `DocumentLetterhead` | `document_letterheads` | freelance (by id) | never once referenced by an issued document; with its account |
+| `DocumentFontFile` | `document_font_files` | freelance (by id) | never once referenced by an issued document; with its account |
+| `DocumentTermsFile` | `document_terms_files` | freelance (by id) | never once referenced by a sent quote; with its account |
+| `Training` | `trainings` | freelance (by id) | by hand |
+| `ProfileCv` | `profile_cvs` | user (by id), one each | by hand, on replacement, or with its account |
+| `ProfileExperience` | `profile_experiences` | user (by id) | by hand, or with its account |
+| `ProfileEducation` | `profile_educations` | user (by id) | by hand, or with its account |
+| `CvProfile` | `cv_profiles` | freelance (by id) | by hand, or with its account |
+| `CvProfileRevision` | `cv_profile_revisions` | CV profile (by id) | with its CV profile |
+| `CvVersion` | `cv_versions` | project (by id) | by hand, or with its project |
+| `CvShare` | `cv_shares` | freelance (by id) | never: revoked or expired links stay listed; with its account |
+| `ProspectionCampaign` | `prospection_campaigns` | freelance (by id) | with its account |
+| `ScheduledContactEmail` | `scheduled_contact_emails` | freelance (by id) | by hand while queued, or with its account |
+| `AutopilotDraft` | `autopilot_drafts` | freelance (by id) | dismissed by hand, after a week, or with its account |
+| `AutopilotPack` | `autopilot_packs` | freelance (by id) | dismissed by hand, after a week, or with its account |
+| `InboxEmail` | `inbox_emails` | user (by id) | with its account |
+| `LoginFailure` | `login_failures` | email SHA-256 hash | nightly once window expires |
+| `HelpFeedbackDay` | `help_feedback_days` | shared daily aggregate per article slug | never |
+| `SupportAttachment` | `support_attachments` | support request (by id) | with its support request |
 | `ComplianceDocument` | `compliance_documents` | freelance (by id) | by hand |
 | `CompliancePack` | `compliance_packs`, `compliance_pack_documents` | freelance (by id) | never: revoked or expired links stay listed |
 | `BookingPage` | `booking_pages`, `booking_windows` | freelance (by id), one each | never |
@@ -331,11 +355,16 @@ running season that started last.
 
 ## Sensitive Data
 
-Personal Anthropic API keys (`users.ai_api_key`) are encrypted at rest by the application with AES-256-GCM; no other column is application-encrypted. Secrets it only checks are stored hashed: passwords (BCrypt, in `users` and
-`freelances`), API tokens, activity report validation tokens and compliance pack tokens (SHA-256). Secrets it must
-replay are stored as they are: the TOTP secret, webhook secrets, and the unsubscribe tokens of the weekly digest and
-saved search emails. Uploaded files (`project_attachments`, `compliance_documents`) and the avatar (`users.avatar_image`,
-a data URL) are stored in the database. See [Security](./security.md).
+Stored secrets that Indezy must decrypt are encrypted at rest by the application with AES-256-GCM (96-bit random nonce,
+keyed from `INDEZY_ENCRYPTION_KEY` / `indezy.encryption.key` with fallback to `jwt.secret`): personal Anthropic API keys
+(`users.ai_api_key`), TOTP secrets (`users.two_factor_secret`), webhook signing secrets (`webhooks.secret`), and private
+`.ics` calendar feed tokens (`freelances.calendar_feed_token_enc`). Secrets it only checks are stored hashed: passwords
+(BCrypt, in `users` and `freelances`), API tokens, password reset / email verification tokens, activity report
+validation tokens, booking cancellation tokens, compliance pack tokens, and CV share tokens (SHA-256). Unsubscribe
+tokens of weekly digests and saved search emails are random opaque tokens stored in their rows. Uploaded files
+(`project_attachments`, `compliance_documents`, `expense_receipts`, `support_attachments`, `profile_cvs`,
+`document_*`) and the avatar (`users.avatar_image`, a data URL) are stored in the database. See
+[Security](./security.md).
 
 ## Database Initialization
 

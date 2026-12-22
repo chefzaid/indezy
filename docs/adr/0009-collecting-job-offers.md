@@ -66,3 +66,9 @@ company, which needs no token; its public search index is hosted by Algolia. A r
 its site's company (`OfferReader.apiDomain`), which `SiteHttpClient` allows besides the site's domain, with the same
 `robots.txt`, delay and size rules. Third-party hosts, even ones a site's pages call, stay out.
 
+## Amendment: expanded board coverage & memory limit (2026-12-22)
+
+`OfferSite` has grown to 28 active boards (adding fixed-price `Forfait` boards — Codeur.com, ProgOnline, Graphiste.com,
+Freelancer.com, Freelancermap — and BOAMP public IT tenders; see [Features](../features.md#freelance-offer-feed) for the
+live list). The server Deployment memory limit is now 2 GiB (`infra/k8s/server.yaml`).
+

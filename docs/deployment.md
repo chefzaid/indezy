@@ -22,12 +22,13 @@ Production images are built from `indezy-server/Dockerfile.runtime` and `indezy-
 
 The public endpoint is `https://indezy.swirlit.dev`. Application resources run in `apps`; Argo CD and shared services run in `infra`; CI pods run in `gitlab-runners`.
 
-`infra/k8s/ingress.yaml` declares four Ingresses on that host:
+`infra/k8s/ingress.yaml` declares five Ingresses on that host:
 
 | Ingress | Path | Backend | Middlewares |
 |---|---|---|---|
 | `indezy-ingress` | `/` | `indezy-web` | upload limit |
 | `indezy-api-ingress` | `/api` | `indezy-server` | upload limit |
+| `indezy-stream-api-ingress` | `/api/network/stream` | `indezy-server` | none (avoids request/response buffering for SSE) |
 | `indezy-sso-api-ingress` | `/api/auth/sso` | `indezy-server` | `indezy-sso` ForwardAuth, upload limit |
 | `indezy-public-api-ingress` | `/api/public` | `indezy-server` | upload limit |
 
@@ -42,7 +43,7 @@ The Keycloak issuer, internal JWKS URI and required audience live in `infra/k8s/
 
 The backend connects to `postgres.swirl.internal:5432/indezy` as `indezy_user`. The `indezy-db-setup` Argo CD sync hook creates or updates that role and database, sets the role's planner settings and enables `pg_trgm` before the Deployments roll out. The hook and the server's `wait-for-db` init container use the public PostgreSQL 18.7 Alpine image pinned by digest in `kustomization.yaml`, without registry credentials.
 
-Network policy admits Traefik, CI job pods and Indezy's own pods in `apps` on port `8080`, and Prometheus on internal management port `8081`. The backend reads the job boards, `geo.api.gouv.fr` and Resend over HTTP(S), so its egress policy admits DNS (`kube-system/kube-dns`), PostgreSQL (`app: postgres`, or `cnpg.io/cluster: postgres-ha` under the platform's HA profile), Keycloak (`app: keycloak`), and ClamAV (`app: clamav`, TCP `3310`) in `infra`, plus public addresses on TCP `80`/`443`; private, link-local and carrier-grade NAT ranges are refused, and `indezy-web` denies all egress, so a new in-cluster dependency needs its own rule.
+Network policy admits Traefik, CI job pods and Indezy's own pods in `apps` on port `8080`, and Prometheus plus CI job pods (for the `02-deploy` health smoke check) on internal management port `8081`. `allow-indezy-jobs-egress` restricts the `indezy-db-setup` and `indezy-schema-migration` hook jobs to DNS and PostgreSQL only. The backend reads the job boards, `geo.api.gouv.fr` and Resend over HTTP(S), so its egress policy admits DNS (`kube-system/kube-dns`), PostgreSQL (`app: postgres`, or `cnpg.io/cluster: postgres-ha` under the platform's HA profile), Keycloak (`app: keycloak`), and ClamAV (`app: clamav`, TCP `3310`) in `infra`, plus public addresses on TCP `80`/`443`; private, link-local and carrier-grade NAT ranges are refused, and `indezy-web` denies all egress, so a new in-cluster dependency needs its own rule.
 
 Background work runs inside the server and is turned off by environment variable, without a new image:
 
@@ -60,7 +61,7 @@ External Secrets projects these Vault KV paths into `apps` (`infra/k8s/external-
 
 | Vault KV path | Kubernetes Secret | Keys | Purpose |
 |---|---|---|---|
-| `apps/indezy/runtime` | `indezy-server-secret` | `DB_PASSWORD`, `JWT_SECRET` (from `database_password`, `jwt_secret`) | database password and JWT signing secret |
+| `apps/indezy/runtime` | `indezy-server-secret` | `DB_PASSWORD`, `JWT_SECRET` (from `database_password`, `jwt_secret`), plus optional `ENCRYPTION_KEY` → `INDEZY_ENCRYPTION_KEY` | database password, JWT signing secret, and optional dedicated at-rest encryption key (falls back to `JWT_SECRET` when absent) |
 | `apps/indezy/registry` | `indezy-registry-auth` | `registry`, `username`, `password` (rendered as a docker config) | read-only registry pull credential |
 | `infra/smtp` | `indezy-mail` | `RESEND_API_KEY` (from `password`) | the platform mail relay's Resend key, restricted to swirlit.dev, for Indezy's emails |
 | `apps/indezy/postgres-admin` | `indezy-db-admin-credentials` | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` (`username`, `password`) | Indezy's PostgreSQL provisioning login (`indezy_provisioner`), used only by the database setup hook: it may create Indezy's database and roles and manage `indezy_user`, nothing of other applications. The platform creates it when onboarding reads `postgres` in `infra/onboarding.json`. Elsewhere, any account that may create a database and a role fits. |
@@ -109,8 +110,9 @@ Answers to the emails members send from Indezy come back through a reply subdoma
 3. If the relay's key is restricted to sending, create a second Resend key allowed to read received emails.
 4. Store in Vault (KV v2) at `secret/apps/indezy/inbound`: `signing_secret`, and `api_key` for the key of step 3 (empty to
    use the sending key); add an `indezy-inbound` ExternalSecret mapping them to `INDEZY_MAIL_INBOUND_SECRET` and
-   `INDEZY_MAIL_INBOUND_API_KEY` (as the `indezy-ai` one below, created only once the Vault entry exists), set
-   `INDEZY_MAIL_REPLY_DOMAIN=replies.swirlit.dev`, and restart the server.
+   `INDEZY_MAIL_INBOUND_API_KEY` (as the `indezy-ai` one below, created only once the Vault entry exists), wire those
+   two secret keys plus `INDEZY_MAIL_REPLY_DOMAIN=replies.swirlit.dev` in `infra/k8s/server.yaml` (not declared in
+   `env:` yet), and restart the server.
 
 Until the domain and the secret are both set, answers go straight to the member, as before. The same domain and webhook
 receive what members forward to their inbox watcher address (`inbox+<token>@replies.swirlit.dev`); nothing else to set.
@@ -213,8 +215,8 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 | `03-package` | build | `01-build` | every pipeline except Sonar scan-only | required: builds both runtime images with Kaniko, without pushing |
 | `01-e2e` | verify | | manual | allowed to fail: the Playwright suite, on the Angular development server |
 | `02-quality` | verify | both `02-test` jobs | automatic on the default branch and in full mode, manual otherwise | allowed to fail: Sonar analysis from the test artifacts |
-| `03-security` | verify | `03-package` | automatic on merge requests, default branch and in full mode, manual otherwise | required on merge requests and default branch: Trivy scan of dependencies, IaC, secrets, and built runtime container images, failing on critical findings or detected secrets |
-| `04-reader-canary` | verify | | scheduled (`READER_CANARY=true`) or manual | allowed to fail: runs live job-board reader canaries against real sites |
+| `03-security` | verify | `03-package` | automatic on merge requests, default branch and in full mode, manual otherwise | required on merge requests, default branch and in `PIPELINE_MODE=full`: Trivy scan of dependencies, IaC, secrets, and built runtime container images, failing on critical findings or detected secrets |
+| `04-reader-canary` | verify | | scheduled or web-triggered with `READER_CANARY=true` | required in canary pipelines (absent from normal pipelines): runs live job-board reader canaries against real sites |
 | `01-release` | release | `01-build`, `02-test`, `03-package`, `03-security` | default branch, manual with confirmation | publishes the release (below) |
 | `02-deploy` | release | `01-release` | default branch, after `01-release` | deploys it (below) |
 | `set-major-version` | version | | default branch, manual | prepares `<NEW_MAJOR_VERSION>.0.0` and synchronizes the Maven and npm manifests |
@@ -246,7 +248,7 @@ tests) fails with the threads of the JVMs still running.
 
 `VERSION` holds the base version; each first-parent commit after the one that last changed it adds one to the patch, so releasing `1.17.3` prepares `1.18.0`. Release, deploy and `set-major-version` share the `indezy-production` resource group. Argo CD, not CI, creates the namespace, reconciles, prunes and self-heals.
 
-GitLab keeps test, coverage, browser, quality, security and release artifacts for seven days; Maven, npm, Sonar and Trivy caches and a cached Kaniko executor avoid repeated downloads. `01-build` writes the Maven (`indezy-server-dependencies-v1`) and npm (`indezy-web-dependencies-v1`) caches, which `02-test: [server]` and `02-test: [web]` only read, each its own. The SonarQube project keeps the long-lived quality history.
+GitLab keeps test, coverage, browser, quality, security and release artifacts for seven days (`03-package` image tarballs for one day, `04-reader-canary` reports for 30 days); Maven, npm, Sonar and Trivy caches and a cached Kaniko executor avoid repeated downloads. `01-build` writes the Maven (`indezy-server-dependencies-v1`) and npm (`indezy-web-dependencies-v1`) caches, which `02-test: [server]` and `02-test: [web]` only read, each its own. The SonarQube project keeps the long-lived quality history.
 
 Kaniko, in `03-package` and `01-release` (`infra/scripts/ci-container-build.sh`), pulls the Docker Hub base images through the `swirl` group's GitLab Dependency Proxy (`--registry-mirror "$CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX"`, with the job's proxy credentials), as Docker Hub limits anonymous pulls, and falls back to Docker Hub when the proxy cannot serve an image.
 
