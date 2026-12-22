@@ -37,7 +37,7 @@
   color: var(--app-text-muted);
 }
 
-.search-group h3 {
+.search-group h2 {
   margin: 12px 8px 4px;
   font-size: 12px;
   font-weight: 600;
@@ -55,7 +55,12 @@
   cursor: pointer;
 
   &.active {
-    background: var(--app-hover);
+    background: var(--app-selected-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: -2px;
   }
 
   mat-icon {
@@ -88,10 +93,14 @@ mark {
   background: var(--app-mark-bg);
 }
 
-.ai-search { padding: 8px 0 4px; border-top: 1px solid var(--app-border, rgba(0, 0, 0, .12)); margin-top: 8px; }
-.ai-search h3 { margin: 8px 0 4px; font-size: .85rem; }
+.ai-search { padding: 8px 0 4px; border-top: 1px solid var(--app-border); margin-top: 8px; }
+.ai-search h2 { margin: 8px 8px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--app-text-muted); }
 .ai-search-button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 6px; cursor: pointer;
-  background: transparent; color: var(--mat-sys-primary, #4f46e5); font: inherit; }
+  background: transparent; color: var(--app-link); font: inherit; }
+.ai-search-button:hover:not(:disabled) { background: var(--app-hover); }
+.ai-search-button:focus-visible { outline: 2px solid var(--app-link); outline-offset: 2px; }
 .ai-search-button:disabled { opacity: .6; cursor: default; }
 .ai-hits { list-style: none; margin: 0; padding: 0; }
 .ai-hits .search-option { width: 100%; text-align: left; background: transparent; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.ai-hits .search-option:hover { background: var(--app-hover); }
+.ai-hits .search-option:focus-visible { background: var(--app-selected-bg); outline: 2px solid var(--app-link); outline-offset: -2px; }

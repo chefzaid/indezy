@@ -1,12 +1,13 @@
 <div class="app-container" [class.app-shell]="authService.isAuthenticated() && !onHomePage()">
+  <!-- The first stop of the keyboard: straight to the page, past the toolbar and the menu (WCAG 2.4.1). -->
+  <a class="skip-link" href="#main-content" (click)="skipToContent($event)" data-skip-link>{{ 'nav.skipToContent' | translate }}</a>
   @if (authService.isAuthenticated() && !onHomePage()) {
-    <!-- The first stop of the keyboard: straight to the page, past the toolbar and the menu (WCAG 2.4.1). -->
-    <a class="skip-link" href="#main-content" (click)="skipToContent($event)" data-skip-link>{{ 'nav.skipToContent' | translate }}</a>
     <!-- Top Navigation -->
     <!-- The banner landmark: the logo, search and account menu, apart from the page. -->
     <mat-toolbar class="app-toolbar" role="banner">
       <button mat-icon-button (click)="toggleMenu()" class="menu-button" data-menu-toggle
-        [attr.aria-label]="'nav.toggleMenu' | translate" [attr.aria-expanded]="isCompactLayout ? sidenav.opened : !menuCollapsed">
+        [attr.aria-label]="'nav.toggleMenu' | translate" [matTooltip]="'nav.toggleMenu' | translate"
+        [attr.aria-expanded]="isCompactLayout ? sidenav.opened : !menuCollapsed">
         <mat-icon>menu</mat-icon>
       </button>
       <a routerLink="/dashboard" class="app-logo-link">
@@ -28,16 +29,18 @@
       </button>
       <!-- Language Switcher -->
       <button mat-icon-button [matMenuTriggerFor]="langMenu" class="lang-button"
-        [attr.aria-label]="'language.switch' | translate">
+        [attr.aria-label]="'language.switch' | translate" [matTooltip]="'language.switch' | translate">
         <mat-icon>language</mat-icon>
       </button>
       <mat-menu #langMenu="matMenu">
         <button mat-menu-item role="menuitemradio" [attr.aria-checked]="currentLang === 'fr'" (click)="switchLanguage('fr')"
           [class.active-lang]="currentLang === 'fr'">
+          <mat-icon aria-hidden="true">{{ currentLang === 'fr' ? 'check' : '' }}</mat-icon>
           <span lang="fr">{{ 'language.fr' | translate }}</span>
         </button>
         <button mat-menu-item role="menuitemradio" [attr.aria-checked]="currentLang === 'en'" (click)="switchLanguage('en')"
           [class.active-lang]="currentLang === 'en'">
+          <mat-icon aria-hidden="true">{{ currentLang === 'en' ? 'check' : '' }}</mat-icon>
           <span lang="en">{{ 'language.en' | translate }}</span>
         </button>
       </mat-menu>
@@ -75,11 +78,16 @@
         [class.collapsed]="railed"
         [mode]="isCompactLayout ? 'over' : 'side'"
         [opened]="!isCompactLayout">
+        <nav [attr.aria-label]="'nav.toggleMenu' | translate">
         <mat-nav-list>
           @for (item of visibleMenuItems; track item.route) {
+            @if (item.dividerBefore) {
+              <hr class="nav-divider" aria-hidden="true">
+            }
             <a mat-list-item
               [routerLink]="item.route"
               routerLinkActive="active-nav-item"
+              ariaCurrentWhenActive="page"
               [matTooltip]="item.labelKey | translate" matTooltipPosition="right" [matTooltipDisabled]="!railed"
               (click)="isCompactLayout && sidenav.close()">
               <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
@@ -93,6 +101,7 @@
             </a>
           }
         </mat-nav-list>
+        </nav>
       </mat-sidenav>
       <!-- Main Content -->
       <mat-sidenav-content class="app-main-content">

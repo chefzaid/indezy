@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -52,7 +53,7 @@ const KINDS: { kind: Kind; icon: string; link: (hit: SearchHit) => (string | num
  */
 @Component({
   selector: 'app-global-search-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatIconModule, MatProgressBarModule, TranslateModule],
+  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatIconModule, MatProgressBarModule, TranslateModule],
   templateUrl: './global-search-dialog.component.html',
   styleUrls: ['./global-search-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -135,6 +136,7 @@ export class GlobalSearchDialogComponent implements OnInit {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       this.active = (this.active + step + this.options.length) % this.options.length;
+      document.getElementById(`global-search-option-${this.active}`)?.scrollIntoView({ block: 'nearest' });
     } else if (event.key === 'Enter') {
       event.preventDefault();
       this.open(this.options[this.active]);

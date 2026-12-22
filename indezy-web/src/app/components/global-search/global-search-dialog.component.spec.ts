@@ -72,7 +72,7 @@ describe('GlobalSearchDialogComponent', () => {
 
     type(' kafka ');
     expect(search.search).toHaveBeenCalledOnceWith('kafka');
-    expect(Array.from(element().querySelectorAll('.search-group h3')).map(h => h.textContent!.trim()))
+    expect(Array.from(element().querySelectorAll('.search-group h2')).map(h => h.textContent!.trim()))
       .toEqual(['globalSearch.kinds.projects', 'globalSearch.kinds.contacts', 'globalSearch.kinds.notes']);
     expect(Array.from(element().querySelectorAll('mark')).map(mark => mark.textContent)).toEqual(['Kafka', 'Kafka', 'Kafka']);
     expect(element().querySelector('[role="option"].active')!.id).toBe('global-search-option-0');
@@ -115,7 +115,7 @@ describe('GlobalSearchDialogComponent', () => {
       posts: [{ id: 3, title: 'Inès B', subtitle: '@ines_b', excerpt: 'Retour sur Kafka', handle: 'ines_b' }],
       messages: [{ id: 8, title: 'Inès B', subtitle: '@ines_b', excerpt: 'Une mission Kafka ?', handle: 'ines_b' }] }));
     type('kafka');
-    expect(Array.from(element().querySelectorAll('.search-group h3')).map(h => h.textContent!.trim()))
+    expect(Array.from(element().querySelectorAll('.search-group h2')).map(h => h.textContent!.trim()))
       .toEqual(['globalSearch.kinds.members', 'globalSearch.kinds.posts', 'globalSearch.kinds.messages']);
     element().querySelectorAll<HTMLElement>('[role="option"]')[0].click();
     expect(navigate).toHaveBeenCalledWith(['/m', 'leo_m']);

@@ -5,6 +5,14 @@
     [attr.aria-activedescendant]="options.length ? 'global-search-option-' + active : null"
     [attr.aria-label]="'globalSearch.label' | translate" [placeholder]="'globalSearch.placeholder' | translate"
     (keydown)="onKeydown($event)" autocomplete="off">
+  @if (query.value) {
+    <button mat-icon-button type="button" (click)="query.setValue('')" [attr.aria-label]="'common.clearFilters' | translate">
+      <mat-icon>close</mat-icon>
+    </button>
+  }
+  <button mat-icon-button type="button" mat-dialog-close [attr.aria-label]="'common.close' | translate">
+    <mat-icon>cancel</mat-icon>
+  </button>
 </div>
 @if (loading) {
   <mat-progress-bar [attr.aria-label]="'common.loading' | translate" mode="indeterminate"></mat-progress-bar>
@@ -31,7 +39,7 @@
     @for (group of kinds; track group.kind) {
       @if (optionsOf(group.kind).length) {
         <div role="group" class="search-group" [attr.aria-labelledby]="'global-search-' + group.kind">
-          <h3 [id]="'global-search-' + group.kind">{{ 'globalSearch.kinds.' + group.kind | translate }}</h3>
+          <h2 [id]="'global-search-' + group.kind">{{ 'globalSearch.kinds.' + group.kind | translate }}</h2>
           @for (option of optionsOf(group.kind); track option.link.join('/') + ':' + option.hit.id) {
             <div role="option" class="search-option" [id]="'global-search-option-' + indexOf(option)"
               [class.active]="indexOf(option) === active" [attr.aria-selected]="indexOf(option) === active"
@@ -75,7 +83,7 @@
       @if (aiFailed) {
         <p class="search-message" role="alert">{{ 'globalSearch.aiError' | translate }}</p>
       } @else if (aiHits) {
-        <h3>{{ 'globalSearch.aiTitle' | translate }} · {{ aiQuery }}</h3>
+        <h2>{{ 'globalSearch.aiTitle' | translate }} · {{ aiQuery }}</h2>
         @if (!aiHits.length) {
           <p class="search-message" data-ai-search-empty>{{ 'globalSearch.aiEmpty' | translate }}</p>
         }

@@ -44,6 +44,8 @@ interface MenuItem {
   feature?: FeatureFlag;
   /** Shown to administrators only. */
   admin?: boolean;
+  /** Visual section divider shown before this item. */
+  dividerBefore?: boolean;
 }
 
 @Component({
@@ -120,17 +122,17 @@ export class AppComponent implements OnInit {
     { labelKey: 'nav.offers', route: '/offers', icon: 'travel_explore', badge$: this.offerAlerts.newOffers$, badgeLabelKey: 'nav.newOffers', feature: 'OFFER_FEED' },
     { labelKey: 'nav.projects', route: '/projects', icon: 'work' },
     { labelKey: 'nav.network', route: '/network', icon: 'diversity_3', badge$: this.networkNotices.total$, badgeLabelKey: 'nav.networkNotices', feature: 'SOCIAL_NETWORK' },
-    { labelKey: 'nav.clients', route: '/clients', icon: 'business' },
+    { labelKey: 'nav.clients', route: '/clients', icon: 'business', dividerBefore: true },
     { labelKey: 'nav.contacts', route: '/contacts', icon: 'contacts' },
     { labelKey: 'nav.sources', route: '/sources', icon: 'source' },
-    { labelKey: 'nav.review', route: '/review', icon: 'auto_graph', feature: 'YEARLY_REVIEW' },
+    { labelKey: 'nav.review', route: '/review', icon: 'auto_graph', feature: 'YEARLY_REVIEW', dividerBefore: true },
     { labelKey: 'nav.activityReports', route: '/activity-reports', icon: 'edit_calendar' },
     { labelKey: 'nav.expenses', route: '/expenses', icon: 'payments' },
     { labelKey: 'nav.invoices', route: '/invoices', icon: 'receipt_long' },
     { labelKey: 'nav.quotes', route: '/quotes', icon: 'request_quote' },
     { labelKey: 'nav.documents', route: '/documents', icon: 'folder_shared' },
     { labelKey: 'nav.archive', route: '/archive', icon: 'inventory_2' },
-    { labelKey: 'nav.help', route: '/help', icon: 'help' },
+    { labelKey: 'nav.help', route: '/help', icon: 'help', dividerBefore: true },
     { labelKey: 'nav.admin', route: '/admin', icon: 'admin_panel_settings', admin: true }
   ];
 

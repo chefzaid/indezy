@@ -44,6 +44,12 @@
     display: flex;
     align-items: center;
     margin-left: 4px;
+    border-radius: 6px;
+
+    &:focus-visible {
+      outline: 2px solid var(--app-link);
+      outline-offset: 2px;
+    }
   }
 
   .spacer {
@@ -54,9 +60,20 @@
     --mat-button-text-label-text-color: var(--app-text);
 
     .user-name {
+      display: inline-block;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
       font-weight: 500;
     }
   }
+}
+
+.active-lang {
+  color: var(--app-link);
+  font-weight: 600;
 }
 
 .app-sidenav-container {
@@ -96,9 +113,19 @@
     }
   }
 
+  .nav-divider {
+    margin: 8px 16px;
+    border: 0;
+    border-top: 1px solid var(--app-border);
+  }
+
   // Folded to its icons: the names leave the rail (read by screen readers still, shown on hover as tooltips).
   &.collapsed {
     width: 72px;
+
+    .nav-divider {
+      margin: 8px 12px;
+    }
 
     .mat-mdc-list-item {
       margin: 2px 8px;
@@ -109,7 +136,7 @@
       width: 1px;
       height: 1px;
       overflow: hidden;
-      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
       white-space: nowrap;
     }
 
@@ -207,14 +234,20 @@
   left: 8px;
   z-index: 1100;
   padding: 8px 16px;
-  border-radius: 4px;
-  background: var(--app-surface, #fff);
-  color: var(--app-text, #1a1a1a);
+  border: 2px solid var(--app-link);
+  border-radius: 6px;
+  background: var(--app-surface);
+  color: var(--app-text);
   font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--app-card-shadow-hover);
   transform: translateY(-200%);
 
-  &:focus {
+  &:focus,
+  &:focus-visible {
     transform: none;
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
   }
 }
 

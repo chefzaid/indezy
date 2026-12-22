@@ -11,7 +11,15 @@ import { TranslateModule } from '@ngx-translate/core';
     <mat-dialog-content>
       <dl>
         @for (entry of entries; track entry.key) {
-          <div><dt><kbd>Alt + Shift + {{ entry.key }}</kbd></dt><dd>{{ entry.label | translate }}</dd></div>
+          <div>
+            <dt>
+              <kbd>Alt + Shift + {{ entry.key }}</kbd>
+              @if (entry.alias) {
+                <span class="or">/</span> <kbd>{{ entry.alias }}</kbd>
+              }
+            </dt>
+            <dd>{{ entry.label | translate }}</dd>
+          </div>
         }
       </dl>
       <p>{{ 'shortcuts.typingHint' | translate }}</p>
@@ -29,19 +37,22 @@ import { TranslateModule } from '@ngx-translate/core';
   `,
   styles: `
     dl { margin: 0; }
-    dl div { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 0; }
-    dt { min-width: 140px; }
+    dl div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 0; border-bottom: 1px solid var(--app-border); }
+    dl div:last-child { border-bottom: none; }
+    dt { min-width: 170px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
     dd { flex: 1; min-width: 180px; margin: 0; }
-    kbd { font-size: .9rem; }
+    kbd { display: inline-block; padding: 2px 7px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-subtle);
+      font-family: var(--app-font-mono); font-size: .8125rem; line-height: 1.4; }
+    .or { color: var(--app-text-muted); font-size: .8125rem; }
     p { color: var(--app-text-muted); margin-top: 20px; }
-    h3 { margin: 24px 0 0; font-size: 1rem; }
+    h3 { margin: 24px 0 4px; font-size: 1rem; }
   `
 })
 export class ShortcutHelpComponent {
-  readonly entries = [
+  readonly entries: { key: string; label: string; alias?: string }[] = [
     { key: 'N', label: 'shortcuts.newProject' },
     { key: 'F', label: 'shortcuts.search' },
-    { key: 'S', label: 'shortcuts.globalSearch' },
+    { key: 'S', label: 'shortcuts.globalSearch', alias: 'Ctrl / ⌘ + K' },
     { key: 'M', label: 'shortcuts.move' },
     { key: 'H', label: 'shortcuts.help' }
   ];

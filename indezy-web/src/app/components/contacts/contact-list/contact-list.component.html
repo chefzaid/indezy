@@ -1,5 +1,13 @@
 <div class="contact-list-container">
   <app-page-header icon="contacts" [title]="'contacts.title' | translate" [subtitle]="'contacts.subtitle' | translate">
+    <button mat-stroked-button type="button" (click)="onImport()" data-import-contacts>
+      <mat-icon>upload_file</mat-icon>
+      {{ 'contacts.import.action' | translate }}
+    </button>
+    <button mat-flat-button color="primary" (click)="onCreate()">
+      <mat-icon>add</mat-icon>
+      {{ 'contacts.newContact' | translate }}
+    </button>
   </app-page-header>
 
   <mat-card class="filters-card">
@@ -38,17 +46,6 @@
           <button mat-button (click)="clearFilters()" class="clear-filters-btn" [disabled]="!hasActiveFilters()">
             <mat-icon>clear</mat-icon>
             {{ 'common.clearFilters' | translate }}
-          </button>
-        </div>
-
-        <div class="action-buttons">
-          <button mat-stroked-button type="button" (click)="onImport()" data-import-contacts>
-            <mat-icon>upload_file</mat-icon>
-            {{ 'contacts.import.action' | translate }}
-          </button>
-          <button mat-flat-button color="primary" (click)="onCreate()">
-            <mat-icon>add</mat-icon>
-            {{ 'contacts.newContact' | translate }}
           </button>
         </div>
       </div>

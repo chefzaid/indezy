@@ -107,11 +107,11 @@
           </div>
         </mat-card-content>
         <mat-card-actions>
-          <app-project-link [projectId]="project.id!"></app-project-link>
           <button mat-button (click)="onBack()">
             <mat-icon>arrow_back</mat-icon>
             {{ 'common.back' | translate }}
           </button>
+          <app-project-link [projectId]="project.id!"></app-project-link>
           <button mat-flat-button color="primary" (click)="onEdit()">
             <mat-icon>edit</mat-icon>
             {{ 'common.edit' | translate }}

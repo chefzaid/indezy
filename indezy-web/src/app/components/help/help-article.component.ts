@@ -64,6 +64,7 @@ export class HelpArticleComponent implements OnInit {
       this.answered = this.article && answeredOnThisDevice().includes(this.article.slug) ? true : null;
       this.changes.markForCheck();
       window.scrollTo?.({ top: 0 });
+      document.querySelector('.app-main-content')?.scrollTo?.({ top: 0 });
     });
   }
 

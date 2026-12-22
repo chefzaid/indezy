@@ -57,6 +57,7 @@
     }
 
     .avatar-info {
+      h2,
       h3 {
         margin: 0 0 8px 0;
       }
@@ -68,6 +69,13 @@
       }
     }
   }
+}
+
+.tab-loading {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
+  color: var(--app-text-muted);
 }
 
 .form-section {

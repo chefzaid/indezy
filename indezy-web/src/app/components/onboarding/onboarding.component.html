@@ -69,7 +69,7 @@
             </mat-form-field>
           </div>
           <div class="actions">
-            <button mat-flat-button type="button" data-about-next matStepperNext (click)="aboutForm.markAllAsTouched()">{{ 'onboarding.next' | translate }}</button>
+            <button mat-flat-button color="primary" type="button" data-about-next matStepperNext (click)="aboutForm.markAllAsTouched()">{{ 'onboarding.next' | translate }}</button>
           </div>
         </form>
       </mat-step>
@@ -94,7 +94,7 @@
           </div>
           <div class="actions">
             <button mat-button type="button" matStepperPrevious>{{ 'onboarding.back' | translate }}</button>
-            <button mat-flat-button type="button" data-save-profile (click)="saveProfile(stepper)" [disabled]="isSaving">
+            <button mat-flat-button color="primary" type="button" data-save-profile (click)="saveProfile(stepper)" [disabled]="isSaving">
               {{ 'onboarding.next' | translate }}
             </button>
           </div>
@@ -118,7 +118,7 @@
           </mat-radio-group>
           <div class="actions">
             <button mat-button type="button" matStepperPrevious>{{ 'onboarding.back' | translate }}</button>
-            <button mat-flat-button type="button" data-save-process (click)="saveProcess(stepper)" [disabled]="isSaving">
+            <button mat-flat-button color="primary" type="button" data-save-process (click)="saveProcess(stepper)" [disabled]="isSaving">
               {{ 'onboarding.next' | translate }}
             </button>
           </div>
@@ -138,7 +138,7 @@
               <mat-icon>travel_explore</mat-icon>
               {{ 'onboarding.done.offers' | translate }}
             </button>
-            <button mat-flat-button type="button" data-finish (click)="finish('/dashboard')" [disabled]="isSaving">
+            <button mat-flat-button color="primary" type="button" data-finish (click)="finish('/dashboard')" [disabled]="isSaving">
               <mat-icon>dashboard</mat-icon>
               {{ 'onboarding.done.dashboard' | translate }}
             </button>
