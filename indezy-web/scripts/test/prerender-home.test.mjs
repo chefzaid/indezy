@@ -15,16 +15,20 @@ test('writes the French page with its text, title, description, card and languag
   assert.match(html, /<\/main><footer class="prerendered-footer">/);
   assert.match(html, /<h1>Trouvez la mission, décrochez-la au bon TJM, puis menez-la.<\/h1>/);
   assert.match(html, /assets\/screens\/kanban-fr-light\.jpg/);
-  assert.match(html, /<h3><a href="\/aide\/faq">À qui s'adresse Indezy \?<\/a><\/h3>/);
+  assert.match(html, /<summary>À qui s'adresse Indezy \?<\/summary>/);
+  assert.match(html, /<a href="\/aide\/faq">Lire toute la FAQ<\/a>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/indezy.example\/" data-prerendered>/);
   assert.match(html, /hreflang="en" href="https:\/\/indezy.example\/en"/);
   assert.match(html, /property="og:image" content="https:\/\/indezy.example\/assets\/brand\/og-image.png"/);
   assert.match(html, /property="og:site_name" content="Indezy"/);
-  const data = JSON.parse(html.match(/<script type="application\/ld\+json" data-prerendered>(.*)<\/script>/)[1]);
-  assert.equal(data['@type'], 'SoftwareApplication');
-  assert.equal(data.url, 'https://indezy.example/');
-  assert.equal(data.offers.price, '0');
-  assert.equal(data.publisher.name, 'Swirlit');
+  const scripts = [...html.matchAll(/<script type="application\/ld\+json" data-prerendered>(.*?)<\/script>/g)]
+    .map(match => JSON.parse(match[1]));
+  const appData = scripts.find(entry => entry['@type'] === 'SoftwareApplication');
+  const faqData = scripts.find(entry => entry['@type'] === 'FAQPage');
+  assert.equal(appData.url, 'https://indezy.example/');
+  assert.equal(appData.offers.price, '0');
+  assert.equal(appData.publisher.name, 'Swirlit');
+  assert.equal(faqData.mainEntity.length, 6);
 });
 
 test('writes the English page at /en, escaping what it writes', () => {

@@ -1,10 +1,12 @@
 {
+  "id": "/",
   "name": "Indezy",
   "short_name": "Indezy",
-  "description": "Suivi de missions pour freelances",
+  "description": "Espace de travail complet pour freelances IT en France",
   "lang": "fr",
-  "start_url": "./",
+  "start_url": "./dashboard",
   "display": "standalone",
+  "categories": ["business", "productivity"],
   "theme_color": "#f5f2ff",
   "background_color": "#f5f2ff",
   "icons": [

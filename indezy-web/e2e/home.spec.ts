@@ -28,8 +28,8 @@ for (const theme of ['light', 'dark'] as const) {
       await screen.scrollIntoViewIfNeeded();
       await expect.poll(() => screen.evaluate(image => (image as HTMLImageElement).currentSrc)).toContain(`kanban-fr-${theme}.jpg`);
       await expect(page.getByRole('button', { name: 'Se connecter' }).first()).toBeVisible();
-      // The questions lead to the help center's FAQ, which answers them.
-      await expect(page.locator('[data-question]')).toHaveCount(4);
+      // Inline FAQ answers plus the link to the help center's full FAQ.
+      await expect(page.locator('[data-question]')).toHaveCount(6);
       await expect(page.locator('[data-home-faq]')).toHaveAttribute('href', '/aide/faq');
       const audit = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(audit.violations.map(violation => violation.id)).toEqual([]);
@@ -39,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
 
       await page.getByRole('button', { name: 'EN', exact: true }).click();
       await expect(page).toHaveURL(/\/en$/);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Find the mission, win it at the right rate, then run it.');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Find the right mission, negotiate your rate, and run it smoothly.');
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/en$/);
     });
   }
@@ -48,14 +48,18 @@ for (const theme of ['light', 'dark'] as const) {
 test.describe('in an English browser', () => {
   test.use({ locale: 'en-GB' });
 
-  test('takes a first visit to the English page, and keeps a language chosen', async ({ page }) => {
+  test('keeps / stably French and offers a banner to switch to English', async ({ page }) => {
     await page.goto('/');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('[data-lang-banner]')).toBeVisible();
+    await page.locator('[data-lang-banner-switch]').click();
     await expect(page).toHaveURL(/\/en$/);
-    await expect(page).toHaveTitle(/Find the mission/);
+    await expect(page).toHaveTitle(/Find the right mission/);
     await page.getByRole('button', { name: 'FR', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trouvez la mission, décrochez-la au bon TJM, puis menez-la.');
+    await expect(page.locator('[data-lang-banner]')).toHaveCount(0);
   });
 });
 

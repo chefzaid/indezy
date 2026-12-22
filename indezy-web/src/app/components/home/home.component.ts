@@ -15,11 +15,33 @@ import { ThemeService } from '../../shared/theme/theme.service';
 
 const ENGLISH_BANNER_DISMISSED_KEY = 'indezy.home.englishBannerDismissed';
 
-/** A feature block: its icon and the key of its title, text and points. */
-interface Feature {
+/** A feature or trust block: its icon and i18n key. */
+interface HomeCard {
   key: string;
   icon: string;
 }
+
+interface BoardLane {
+  column: string;
+  cards: { role: string; client: string; rate: number }[];
+}
+
+const HERO_BOARDS: Record<AppLanguage, BoardLane[]> = {
+  fr: [
+    { column: 'CONTACT', cards: [{ role: 'Lead Java', client: 'ESN · Lyon', rate: 650 }, { role: 'DevOps AWS', client: 'Télétravail', rate: 600 }] },
+    { column: 'INTERVIEW', cards: [{ role: 'Architecte cloud', client: 'Banque · Paris', rate: 750 }] },
+    { column: 'OFFER', cards: [{ role: 'Tech lead Angular', client: 'Retail · Lille', rate: 700 }] },
+    { column: 'LOST', cards: [{ role: 'Dev Python', client: 'Startup', rate: 500 }] },
+    { column: 'WON', cards: [{ role: 'Data engineer', client: 'Énergie · Nantes', rate: 680 }] }
+  ],
+  en: [
+    { column: 'CONTACT', cards: [{ role: 'Java Tech Lead', client: 'Agency · Lyon', rate: 650 }, { role: 'AWS DevOps', client: 'Remote', rate: 600 }] },
+    { column: 'INTERVIEW', cards: [{ role: 'Cloud Architect', client: 'Banking · Paris', rate: 750 }] },
+    { column: 'OFFER', cards: [{ role: 'Angular Lead', client: 'Retail · Lille', rate: 700 }] },
+    { column: 'LOST', cards: [{ role: 'Python Dev', client: 'Startup', rate: 500 }] },
+    { column: 'WON', cards: [{ role: 'Data Engineer', client: 'Energy · Nantes', rate: 680 }] }
+  ]
+};
 
 /** The address of the page in each language: French at the root, English under /en. */
 export const HOME_PATHS: Record<AppLanguage, string> = { fr: '/', en: '/en' };
@@ -50,33 +72,40 @@ export class HomeComponent implements OnInit, OnDestroy {
   language: AppLanguage = 'fr';
   isDark = false;
   showEnglishBanner = false;
-  readonly features: Feature[] = [
+  readonly features: HomeCard[] = [
     { key: 'feed', icon: 'travel_explore' },
+    { key: 'ai', icon: 'auto_awesome' },
     { key: 'pipeline', icon: 'view_kanban' },
-    { key: 'network', icon: 'groups' },
-    { key: 'reports', icon: 'event_note' },
-    { key: 'invoices', icon: 'receipt_long' },
-    { key: 'dashboard', icon: 'insights' }
+    { key: 'billing', icon: 'receipt_long' },
+    { key: 'documents', icon: 'verified' },
+    { key: 'community', icon: 'diversity_3' }
   ];
   /** The screenshots, taken from a demo workspace (scripts/screenshots), in the page's language and the visitor's theme. */
   readonly screens = ['kanban', 'offers', 'report', 'dashboard'];
   readonly steps = ['profile', 'network', 'opportunities', 'pipeline', 'reports'];
-  readonly trust = ['yours', 'hosted', 'export', 'links'];
-  /** The questions freelancers ask most, answered in the help center's FAQ. */
-  readonly questions = ['who', 'sites', 'data', 'languages'];
+  readonly trust: HomeCard[] = [
+    { key: 'yours', icon: 'lock' },
+    { key: 'hosted', icon: 'dns' },
+    { key: 'export', icon: 'download' },
+    { key: 'links', icon: 'link' }
+  ];
+  /** The questions freelancers ask most, answered inline and in the help center's FAQ. */
+  readonly questions = ['price', 'who', 'sites', 'ai', 'data', 'languages'];
+
+  /** The help center in the page's language, as search engines find it. */
+  get helpPath(): string {
+    return this.language === 'en' ? '/en/help' : '/aide';
+  }
 
   /** The FAQ in the page's language, as search engines find it. */
   get faqPath(): string {
-    return this.language === 'en' ? '/en/help/faq' : '/aide/faq';
+    return `${this.helpPath}/faq`;
   }
-  /** The Kanban scene of the hero: five of its columns, a card or two each. */
-  readonly board = [
-    { column: 'CONTACT', cards: [{ role: 'Lead Java', client: 'ESN · Lyon', rate: 650 }, { role: 'DevOps AWS', client: 'Remote', rate: 600 }] },
-    { column: 'INTERVIEW', cards: [{ role: 'Architecte cloud', client: 'Banque · Paris', rate: 750 }] },
-    { column: 'OFFER', cards: [{ role: 'Tech lead Angular', client: 'Retail · Lille', rate: 700 }] },
-    { column: 'LOST', cards: [{ role: 'Dev Python', client: 'Startup', rate: 500 }] },
-    { column: 'WON', cards: [{ role: 'Data engineer', client: 'Énergie · Nantes', rate: 680 }] }
-  ];
+
+  /** The Kanban scene of the hero, localized to the active language. */
+  get board(): BoardLane[] {
+    return HERO_BOARDS[this.language];
+  }
   readonly signUpOpen = SIGN_UP_OPEN;
 
   private readonly added: Element[] = [];
@@ -185,6 +214,23 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
     this.document.head.appendChild(data);
     this.added.push(data);
+
+    const faqData = this.document.createElement('script');
+    faqData.type = 'application/ld+json';
+    faqData.text = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: this.questions.map(key => ({
+        '@type': 'Question',
+        name: this.translate.instant(`home.faq.${key}.q`),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: this.translate.instant(`home.faq.${key}.a`)
+        }
+      }))
+    });
+    this.document.head.appendChild(faqData);
+    this.added.push(faqData);
   }
 
   private link(rel: string, href: string, hreflang?: string): void {

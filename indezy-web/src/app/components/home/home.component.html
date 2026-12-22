@@ -30,6 +30,9 @@
         <a mat-flat-button color="primary" routerLink="/dashboard" data-open-dashboard>{{ 'home.openDashboard' | translate }}</a>
       } @else {
         <button mat-stroked-button type="button" (click)="signIn()" data-sign-in>{{ 'home.signIn' | translate }}</button>
+        @if (signUpOpen) {
+          <a mat-flat-button color="primary" routerLink="/register" class="top-sign-up" data-header-sign-up>{{ 'home.signUp' | translate }}</a>
+        }
       }
     </nav>
   </header>
@@ -50,10 +53,15 @@
             <button mat-stroked-button type="button" (click)="signIn()">{{ 'home.signIn' | translate }}</button>
           }
         </div>
+        <p class="hero-note">
+          <span>{{ 'home.hero.note' | translate }}</span>
+          <span class="dot" aria-hidden="true">·</span>
+          <a routerLink="/market-report" data-market-report-link>{{ 'home.hero.marketReport' | translate }}</a>
+        </p>
       </div>
       <div class="scene" role="img" [attr.aria-label]="'home.hero.sceneLabel' | translate">
         @for (lane of board; track lane.column) {
-          <div class="lane" aria-hidden="true">
+          <div class="lane" [attr.data-column]="lane.column" aria-hidden="true">
             <span class="lane-title">{{ 'projects.statuses.' + lane.column | translate }}</span>
             @for (card of lane.cards; track card.role) {
               <span class="card" [class.won]="lane.column === 'WON'" [class.lost]="lane.column === 'LOST'">
@@ -109,12 +117,12 @@
     <section class="trust" aria-labelledby="trust-title">
       <h2 id="trust-title">{{ 'home.trust.title' | translate }}</h2>
       <ul>
-        @for (point of trust; track point) {
+        @for (point of trust; track point.key) {
           <li>
-            <mat-icon aria-hidden="true">verified_user</mat-icon>
+            <mat-icon aria-hidden="true">{{ point.icon }}</mat-icon>
             <div>
-              <h3>{{ 'home.trust.' + point + '.title' | translate }}</h3>
-              <p>{{ 'home.trust.' + point + '.text' | translate }}</p>
+              <h3>{{ 'home.trust.' + point.key + '.title' | translate }}</h3>
+              <p>{{ 'home.trust.' + point.key + '.text' | translate }}</p>
             </div>
           </li>
         }
@@ -123,14 +131,32 @@
 
     <section class="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">{{ 'home.faq.title' | translate }}</h2>
-      <ul class="questions">
+      <div class="questions">
         @for (question of questions; track question) {
-          <li [attr.data-question]="question">
-            <a [routerLink]="faqPath">{{ 'home.faq.' + question + '.q' | translate }}</a>
-          </li>
+          <details class="faq-item" [attr.data-question]="question">
+            <summary>{{ 'home.faq.' + question + '.q' | translate }}</summary>
+            <p>{{ 'home.faq.' + question + '.a' | translate }}</p>
+          </details>
         }
-      </ul>
+      </div>
       <a mat-stroked-button [routerLink]="faqPath" data-home-faq>{{ 'home.faq.more' | translate }}</a>
+    </section>
+
+    <section class="closing-cta" aria-labelledby="closing-title" data-closing-cta>
+      <h2 id="closing-title">{{ 'home.closing.title' | translate }}</h2>
+      <p>{{ 'home.closing.text' | translate }}</p>
+      <div class="cta">
+        @if (auth.isAuthenticated()) {
+          <a mat-flat-button color="primary" routerLink="/dashboard">{{ 'home.openDashboard' | translate }}</a>
+        } @else {
+          @if (signUpOpen) {
+            <a mat-flat-button color="primary" routerLink="/register">{{ 'home.signUp' | translate }}</a>
+          }
+          <button mat-stroked-button type="button" (click)="signIn()">{{ 'home.signIn' | translate }}</button>
+        }
+        <a mat-button [routerLink]="helpPath">{{ 'home.closing.help' | translate }}</a>
+        <a mat-button routerLink="/market-report">{{ 'home.closing.marketReport' | translate }}</a>
+      </div>
     </section>
   </main>
 </div>

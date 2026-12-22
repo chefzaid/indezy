@@ -73,18 +73,23 @@ describe('HomeComponent', () => {
     expect(document.head.querySelector('[data-prerendered]')).toBeNull();
     expect(document.head.querySelector('link[rel="canonical"]')!.getAttribute('href')).toBe(`${location.origin}/`);
     expect(document.head.querySelector('link[hreflang="en"]')!.getAttribute('href')).toBe(`${location.origin}/en`);
-    const data = JSON.parse(document.head.querySelector('script[type="application/ld+json"]')!.textContent!);
-    expect(data['@type']).toBe('SoftwareApplication');
-    expect(data.offers.price).toBe('0');
-    expect(data.publisher.name).toBe('Swirlit');
+    const scripts = Array.from(document.head.querySelectorAll('script[type="application/ld+json"]'))
+      .map(script => JSON.parse(script.textContent!));
+    const appData = scripts.find(entry => entry['@type'] === 'SoftwareApplication');
+    const faqData = scripts.find(entry => entry['@type'] === 'FAQPage');
+    expect(appData.offers.price).toBe('0');
+    expect(appData.publisher.name).toBe('Swirlit');
+    expect(faqData.mainEntity.length).toBe(6);
   });
 
   it('presents it in English at /en, and opens the dashboard for a signed-in visitor', () => {
     const { component, element } = create('en', true);
 
-    expect(element.querySelector('h1')!.textContent).toBe('Find the mission, win it at the right rate, then run it.');
+    expect(element.querySelector('h1')!.textContent).toBe('Find the right mission, negotiate your rate, and run it smoothly.');
     expect(element.querySelector('[data-open-dashboard]')!.getAttribute('href')).toBe('/dashboard');
     expect(element.querySelector('[data-sign-in]')).toBeNull();
+    expect(element.querySelector('[data-question] p')!.textContent).toContain('free');
+    expect(element.querySelector('[data-market-report-link]')!.getAttribute('href')).toBe('/market-report');
     expect(TestBed.inject(Meta).getTag('property="og:url"')!.content).toBe(`${location.origin}/en`);
     expect(TestBed.inject(Meta).getTag('property="og:image"')!.content).toBe(`${location.origin}/assets/brand/og-image-en.png`);
     expect(TestBed.inject(Meta).getTag('property="og:locale"')!.content).toBe('en_US');

@@ -26,12 +26,12 @@ for (const language of ['fr', 'en'] as const) {
 
       await page.addInitScript(() => localStorage.setItem('indezy-dashboard-view', 'overview'));
       await page.goto('/dashboard');
-      await page.getByText(/Banque Méridienne/).first().waitFor();
+      await page.getByText(/Banque Méridienne|Meridian Bank/).first().waitFor();
       await settle(page);
       await shot('dashboard');
 
       await page.goto('/offers');
-      await page.getByText('Développeur Java Spring Boot senior').first().waitFor();
+      await page.getByText(/Développeur Java Spring Boot senior|Senior Java Spring Boot Developer/).first().waitFor();
       await settle(page);
       await shot('offers');
 

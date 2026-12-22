@@ -4165,119 +4165,139 @@
     },
     "meta": {
       "title": "Indezy · Trouvez la mission, décrochez-la au bon TJM, puis menez-la",
-      "description": "L'espace de travail des freelances IT en France : les missions des principaux sites freelance, votre pipeline du premier contact à la signature, puis CRA et factures Factur-X."
+      "description": "Espace de travail gratuit et open source pour freelances IT en France : 28 sites d'offres et marchés publics, pipeline CRM, copilote IA Claude, CRA, devis et factures Factur-X."
     },
     "hero": {
-      "eyebrow": "Pour les freelances IT en France",
+      "eyebrow": "Pour les freelances IT en France · Gratuit et open source (MIT)",
       "title": "Trouvez la mission, décrochez-la au bon TJM, puis menez-la.",
-      "lead": "Indezy rassemble les missions freelance des sites français, suit chaque opportunité du premier contact à la signature et, une fois la mission signée, rédige ses CRA et ses factures.",
-      "sceneLabel": "Un pipeline Indezy : des opportunités du premier contact à acceptée, abandonnée ou désistée, chacune avec son poste, son client et son TJM."
+      "lead": "Indezy agrège 28 sites de missions freelance et marchés publics, suit chaque opportunité du premier contact à la signature, puis génère vos CRA, devis, factures Factur-X et exports comptables — avec un copilote IA Claude optionnel.",
+      "note": "Gratuit · Sans carte bancaire · Open source (MIT)",
+      "marketReport": "Consulter le baromètre TJM trimestriel",
+      "sceneLabel": "Un pipeline Indezy présentant des opportunités de mission par étape, du premier contact à la mission signée, avec poste, client et TJM."
     },
     "features": {
-      "title": "Ce que fait Indezy aujourd'hui",
+      "title": "Tout votre quotidien de freelance, au même endroit",
       "feed": {
-        "title": "Toutes les missions freelance dans un seul flux",
-        "text": "Free-Work, Cherry Pick, LeHibou, Collective.work et une douzaine d'autres sites, lus pour vous. Recherches enregistrées et suggérées, l'adéquation de chaque offre à votre profil et au TJM du marché, les offres suspectes signalées, et toute annonce ajoutée depuis son lien."
+        "title": "28 sites d'offres et marchés publics en un flux",
+        "text": "Free-Work, Collective.work, Cherry Pick, LeHibou, appels d'offres Forfait/BOAMP et 23 autres sources, notés selon votre profil et le TJM du marché. Recherches enregistrées et suggérées, alertes d'offres suspectes et capture en un clic via l'extension navigateur."
+      },
+      "ai": {
+        "title": "Copilote IA Claude optionnel",
+        "text": "Analysez une annonce, adaptez votre CV à un besoin, préparez vos entretiens, structurez vos débriefs, négociez votre TJM et extrayez vos factures ou frais par OCR. Activable à la demande avec le quota intégré ou votre propre clé — jamais utilisé pour entraîner l'IA."
       },
       "pipeline": {
-        "title": "Un pipeline fiable",
-        "text": "Un tableau Kanban du premier contact à la signature, les étapes d'entretien et leur checklist, un calendrier et un lien de réservation pour les recruteurs, et des saisons de recherche avec leurs propres chiffres."
+        "title": "Pipeline, CRM et réservation recruteurs",
+        "text": "Tableau Kanban du premier contact à la signature, étapes d'entretien et checklists, clients, ESN et contacts avec organigrammes et relances, synchronisation calendrier .ics, lien de prise de rendez-vous et saisons de recherche."
       },
-      "network": {
-        "title": "Clients, ESN et contacts",
-        "text": "Qui travaille où et avec qui, les organigrammes, les échanges avec chaque contact et les relances à faire, et les sources qui vous apportent des missions."
+      "billing": {
+        "title": "CRA, factures Factur-X, devis et frais",
+        "text": "CRA mensuels validés par votre client via un simple lien sans compte, factures Factur-X, devis, avoirs, notes de frais, export comptable FEC, suivi des bons de commande et simulateur de revenu net URSSAF."
       },
-      "reports": {
-        "title": "Des CRA validés par lien",
-        "text": "Le CRA de chaque mois rempli en quelques clics, envoyé au client ou à l'ESN, qui le valide par un lien sans compte, et imprimé en PDF à son modèle."
+      "documents": {
+        "title": "Profils CV, coffre conformité et page publique",
+        "text": "Préparez des profils CV ciblés exportables en PDF, partagez vos pièces légales demandées par les ESN (KBIS, URSSAF, RC Pro) via un lien unique à durée limitée, et publiez votre profil freelance avec recommandations clients."
       },
-      "invoices": {
-        "title": "Factures et documents",
-        "text": "Factures Factur-X et avoirs, l'export pour l'expert-comptable, les bons de commande suivis au jour près, et les documents de conformité demandés par les ESN, partagés par un seul lien."
-      },
-      "dashboard": {
-        "title": "Un tableau de bord pour décider",
-        "text": "Les sources qui rapportent, les compétences demandées, votre activité de l'année, les missions triées par leur trajet du mois, et ce qu'un TJM vous laisse une fois les cotisations payées."
+      "community": {
+        "title": "Réseau de freelances et baromètre TJM",
+        "text": "Échangez entre freelances IT en France : transmettez les missions que vous ne pouvez pas prendre, consultez les avis sur les ESN et clients, rejoignez communautés et meetups, discutez en direct et situez votre TJM grâce au baromètre trimestriel."
       }
     },
     "steps": {
       "title": "Comment ça marche",
       "profile": {
-        "title": "Votre profil",
-        "text": "Vos compétences, votre TJM cible, votre ville et votre disponibilité : les offres sont notées selon eux."
+        "title": "Configurez votre profil",
+        "text": "Renseignez vos compétences, votre TJM cible, votre ville et votre disponibilité pour noter chaque offre selon vos critères."
       },
       "network": {
-        "title": "Clients et sources",
-        "text": "Les ESN et clients avec qui vous travaillez, leurs contacts, et d'où viennent vos missions."
+        "title": "Centralisez clients et sources",
+        "text": "Retrouvez les ESN, clients finaux et contacts avec qui vous échangez, ainsi que les canaux qui vous apportent vos missions."
       },
       "opportunities": {
-        "title": "Opportunités",
-        "text": "Ajoutées à la main, depuis un lien, ou depuis le flux en un clic."
+        "title": "Capturez vos opportunités",
+        "text": "Ajoutez une annonce en un clic depuis le flux de 28 sites, depuis son lien ou directement via l'extension navigateur."
       },
       "pipeline": {
-        "title": "Pipeline et entretiens",
-        "text": "Chaque étape, chaque entretien et chaque relance, jusqu'à la signature."
+        "title": "Pilotez votre pipeline",
+        "text": "Suivez chaque étape, entretien, relance et rendez-vous recruteur, avec préparation IA en option, jusqu'à la signature."
       },
       "reports": {
-        "title": "Après la signature",
-        "text": "Les CRA chaque mois, puis les factures et leur paiement."
+        "title": "Facturez sans friction",
+        "text": "Faites valider vos CRA par lien, éditez devis et factures Factur-X, suivez vos frais et exportez votre FEC comptable."
       }
     },
     "trust": {
       "title": "Vos données restent les vôtres",
       "yours": {
-        "title": "Vous seul voyez votre espace",
-        "text": "Personne d'autre ne lit vos opportunités, vos clients ou vos tarifs, et rien n'est montré à des annonceurs."
+        "title": "Espace privé, zéro publicité",
+        "text": "Vous seul voyez vos opportunités, clients, tarifs et documents. Rien n'est revendu à des recruteurs ou annonceurs, et l'IA optionnelle n'entraîne aucun modèle sur vos données."
       },
       "hosted": {
         "title": "Hébergé en France",
-        "text": "Sur des serveurs dédiés d'OVHcloud en France, dans l'Union européenne, sur une plateforme que l'éditeur d'Indezy exploite lui-même."
+        "text": "Exploité sur des serveurs dédiés OVHcloud en France, dans l'Union européenne, sur une plateforme gérée directement par l'éditeur d'Indezy."
       },
       "export": {
-        "title": "Tout s'exporte",
-        "text": "Téléchargez toutes vos données à tout moment, et reprenez vos opportunités et contacts depuis un fichier."
+        "title": "Export intégral et open source",
+        "text": "Téléchargez toutes vos données et exports FEC à tout moment, importez depuis CSV/JSON et auditez le code source sous licence MIT."
       },
       "links": {
-        "title": "Vous choisissez ce que vous partagez",
-        "text": "Un profil public, un lien de réservation ou un lien de documents ne montrent que ce que vous choisissez, et chacun se ferme aussitôt."
+        "title": "Vous maîtrisez chaque partage",
+        "text": "Profil public, lien de réservation, CV partagé ou dossier conformité n'exposent que ce que vous choisissez et se révoquent en un clic."
       }
     },
     "faq": {
-      "title": "Questions",
+      "title": "Questions fréquentes",
+      "price": {
+        "q": "Indezy est-il gratuit ?",
+        "a": "Oui. Indezy est utilisable gratuitement, sans carte bancaire, et son code source est publié en open source sous licence MIT."
+      },
       "who": {
-        "q": "À qui s'adresse Indezy ?"
+        "q": "À qui s'adresse Indezy ?",
+        "a": "Aux consultants IT indépendants, développeurs, architectes et freelances data/DevOps en France — en SASU, EURL, micro-entreprise ou portage salarial."
       },
       "sites": {
-        "q": "Quels sites le flux lit-il ?"
+        "q": "Quels sites le flux d'offres agrège-t-il ?",
+        "a": "Indezy lit 28 plateformes freelance françaises et sources de marchés publics, dont Free-Work, Collective.work, Cherry Pick, LeHibou, Comet et BOAMP, actualisées automatiquement."
+      },
+      "ai": {
+        "q": "Le copilote IA Claude est-il obligatoire et comment sont traitées mes données ?",
+        "a": "Les fonctions IA sont entièrement optionnelles. Vous pouvez utiliser le quota intégré ou votre propre clé API Anthropic ; les appels API Anthropic ne servent pas à entraîner les modèles."
       },
       "data": {
-        "q": "À qui appartiennent mes données ?"
+        "q": "À qui appartiennent mes données ?",
+        "a": "À vous. Votre espace est hébergé en France chez OVHcloud, vous pouvez exporter l'intégralité de vos données en JSON/ZIP à tout moment et supprimer votre compte quand vous le souhaitez."
       },
       "languages": {
-        "q": "Quelles langues ?"
+        "q": "Dans quelles langues l'application est-elle disponible ?",
+        "a": "Toute l'interface, le centre d'aide, les pages publiques et les exports PDF sont disponibles en français et en anglais."
       },
       "more": "Lire toute la FAQ"
+    },
+    "closing": {
+      "title": "Prêt à structurer votre activité freelance ?",
+      "text": "Gratuit · Sans carte bancaire · Open source (MIT). Créez votre espace en moins d'une minute.",
+      "help": "Parcourir le centre d'aide",
+      "marketReport": "Voir le baromètre TJM"
     },
     "contact": "Contact",
     "footer": "L'espace de travail des freelances IT en France.",
     "screens": {
       "title": "Un aperçu",
-      "note": "Écrans d'un espace de démonstration : la freelance, les clients et les offres sont inventés.",
+      "note": "Captures d'un espace de démonstration : le profil, les clients et les offres sont fictifs.",
       "kanban": {
         "caption": "Le pipeline, du premier contact à la signature.",
-        "alt": "Le tableau Kanban d'Indezy : des opportunités en cinq colonnes, chaque carte avec son poste, son client, son TJM et son mode de travail."
+        "alt": "Le tableau Kanban d'Indezy présentant des opportunités en cinq colonnes avec poste, client, TJM et mode de travail."
       },
       "offers": {
-        "caption": "Le flux d'offres, avec l'adéquation de chacune à votre profil.",
-        "alt": "Le flux d'offres d'Indezy : des missions freelance de plusieurs sites avec leur TJM, leur lieu, leur mode de travail et leurs compétences."
+        "caption": "Le flux de 28 sites d'offres, avec score d'adéquation et TJM du marché.",
+        "alt": "Le flux d'offres d'Indezy rassemblant des missions freelance de plusieurs sites avec TJM, lieu, mode de travail et compétences."
       },
       "report": {
-        "caption": "Un CRA, validé par le client depuis un lien.",
-        "alt": "Un compte rendu d'activité en attente de validation : les jours du mois sur site, en télétravail et d'absence, avec les totaux."
+        "caption": "Un CRA mensuel validé par le client via un simple lien.",
+        "alt": "Un compte rendu d'activité en attente de validation client avec les jours sur site, en télétravail, d'absence et les totaux."
       },
       "dashboard": {
-        "caption": "Le tableau de bord : chiffres, rappels et graphiques.",
-        "alt": "Le tableau de bord d'Indezy : opportunités, TJM moyen, revenus estimés et prévus, et graphiques par étape et mode de travail."
+        "caption": "Le tableau de bord : indicateurs, relances et graphiques de revenus.",
+        "alt": "Le tableau de bord d'Indezy affichant opportunités, TJM moyen, revenus estimés et prévus, et graphiques par étape et mode de travail."
       }
     }
   },

@@ -4164,120 +4164,140 @@
       "dismiss": "Dismiss"
     },
     "meta": {
-      "title": "Indezy · Find the mission, win it at the right rate, then run it",
-      "description": "The workspace of French IT freelancers: the missions of the main freelance job boards, your pipeline from first contact to signature, then activity reports and Factur-X invoices."
+      "title": "Indezy · Find the right mission, negotiate your rate, and run it smoothly",
+      "description": "Free open-source workspace for IT freelancers in France: 28 job boards & public tenders, pipeline & CRM, Claude AI copilot, monthly timesheets, quotes and Factur-X invoices."
     },
     "hero": {
-      "eyebrow": "For IT freelancers in France",
-      "title": "Find the mission, win it at the right rate, then run it.",
-      "lead": "Indezy gathers the freelance missions of the French job boards, follows each opportunity from first contact to signature, and once the mission is signed, writes its activity reports and its invoices.",
-      "sceneLabel": "An Indezy pipeline: opportunities from first contact to accepted, abandoned or withdrawn, each with its role, client and daily rate."
+      "eyebrow": "For IT freelancers in France · Free & open source (MIT)",
+      "title": "Find the right mission, negotiate your rate, and run it smoothly.",
+      "lead": "Indezy aggregates 28 French freelance job boards and public tenders, tracks every opportunity from first contact to signature, and handles your timesheets, quotes, Factur-X invoices, and accounting exports — with an optional Claude AI copilot.",
+      "note": "Free · No credit card · Open source (MIT)",
+      "marketReport": "Explore the quarterly IT rate barometer",
+      "sceneLabel": "An Indezy pipeline showing freelance opportunities across stages from first contact to won, each with its role, client, and daily rate."
     },
     "features": {
-      "title": "What Indezy does today",
+      "title": "Everything you need to find, win, and run your missions",
       "feed": {
-        "title": "Every freelance mission in one feed",
-        "text": "Free-Work, Cherry Pick, LeHibou, Collective.work and a dozen more boards, read for you. Saved and suggested searches, how well each offer matches your profile and the market's rate, suspicious offers flagged, and any posting added from its link."
+        "title": "28 job boards & public tenders in one feed",
+        "text": "Free-Work, Collective.work, Cherry Pick, LeHibou, BOAMP Forfait tenders and 23 more sources, scored against your profile and market rates. Saved and suggested searches, red-flag alerts, and one-click capture with the browser extension."
+      },
+      "ai": {
+        "title": "Optional Claude AI copilot",
+        "text": "Analyze job postings, tailor your CV to a brief, prepare interviews, structure debriefs, negotiate your rate, and extract invoice or expense fields with OCR. Opt-in with platform quota or your own key — never used for AI training."
       },
       "pipeline": {
-        "title": "A pipeline you can trust",
-        "text": "A Kanban board from first contact to signature, interview steps with their checklist, a calendar and a booking link for recruiters, and job-hunting seasons with their own figures."
+        "title": "Pipeline, CRM & recruiter booking",
+        "text": "A Kanban board from first contact to signature, interview steps with checklists, clients, agencies and contacts with org charts and follow-up reminders, calendar .ics sync, recruiter booking links, and job-hunting seasons."
       },
-      "network": {
-        "title": "Clients, ESNs and contacts",
-        "text": "Who works where and with whom, org charts, the exchanges with each contact and the follow-ups due, and the sources that bring you missions."
+      "billing": {
+        "title": "Timesheets (CRA), Factur-X invoices & expenses",
+        "text": "Monthly timesheets validated by your client through a link with no account needed, Factur-X invoices, quotes, credit notes, expense tracking, FEC accounting exports, purchase order tracking, and URSSAF net income estimates."
       },
-      "reports": {
-        "title": "Activity reports, validated by link",
-        "text": "Each month's CRA filled in a few clicks, sent to the client or ESN, who approves it through a link without an account, and printed as PDF in their template."
+      "documents": {
+        "title": "CV profiles, compliance vault & public page",
+        "text": "Build targeted CV profiles with clean PDF export, store the compliance documents agencies ask for (KBIS, URSSAF, insurance) behind a single expiring link, and publish your freelance profile with client testimonials."
       },
-      "invoices": {
-        "title": "Invoices and documents",
-        "text": "Factur-X invoices and credit notes, the accountant's export, purchase orders followed day by day, and the compliance documents ESNs ask for, shared through one link."
-      },
-      "dashboard": {
-        "title": "A dashboard to decide",
-        "text": "Which sources pay off, the skills in demand, your activity over the year, missions sorted by their monthly commute, and what a daily rate leaves you once contributions are paid."
+      "community": {
+        "title": "Freelance network & rate benchmarks",
+        "text": "Exchange with IT freelancers in France: pass along missions you cannot take, read agency and client reviews, join tech communities and meetups, chat directly, and benchmark rates with the quarterly market report."
       }
     },
     "steps": {
       "title": "How it works",
       "profile": {
-        "title": "Your profile",
-        "text": "Your skills, target daily rate, city and availability: offers are scored against them."
+        "title": "Set your profile",
+        "text": "Add your skills, target daily rate, city, and availability so every mission is scored against your criteria."
       },
       "network": {
-        "title": "Clients and sources",
-        "text": "The ESNs and clients you work with, their contacts, and where your missions come from."
+        "title": "Import clients & sources",
+        "text": "Keep track of the agencies, end clients, and contacts you work with, plus which channels bring your best missions."
       },
       "opportunities": {
-        "title": "Opportunities",
-        "text": "Added by hand, from a link, or from the feed in one click."
+        "title": "Capture opportunities",
+        "text": "Save offers in one click from the 28-board feed, from any URL, or straight from the browser extension."
       },
       "pipeline": {
-        "title": "Pipeline and interviews",
-        "text": "Each stage, each interview and each follow-up, until the offer is signed."
+        "title": "Run your pipeline",
+        "text": "Manage every stage, interview, follow-up, and booking link with optional AI prep until the contract is signed."
       },
       "reports": {
-        "title": "After signature",
-        "text": "Activity reports every month, then invoices and their payment."
+        "title": "Bill with zero friction",
+        "text": "Get monthly timesheets approved by link, issue Factur-X invoices and quotes, track expenses, and export your FEC."
       }
     },
     "trust": {
       "title": "Your data stays yours",
       "yours": {
-        "title": "Only you see your workspace",
-        "text": "No one else reads your opportunities, clients or rates, and nothing is shown to advertisers."
+        "title": "Private workspace, zero ads",
+        "text": "Only you see your opportunities, clients, rates, and documents. Nothing is sold to recruiters or advertisers, and optional AI never trains on your data."
       },
       "hosted": {
         "title": "Hosted in France",
-        "text": "On dedicated servers of OVHcloud in France, in the European Union, on a platform Indezy's publisher runs itself."
+        "text": "Operated on dedicated OVHcloud servers in France within the European Union, on infrastructure run directly by Indezy's publisher."
       },
       "export": {
-        "title": "Everything can be exported",
-        "text": "Download all your data at any time, and take your opportunities and contacts back from a file."
+        "title": "Full export & open source",
+        "text": "Export all your workspace data and FEC files at any time, import from CSV/JSON, and inspect the MIT-licensed codebase."
       },
       "links": {
-        "title": "You choose what you share",
-        "text": "A public profile, a booking link or a document link show only what you pick, and each can be closed at once."
+        "title": "You control every share link",
+        "text": "Public profiles, booking pages, shared CVs, and compliance packs show only what you pick and can be revoked in one click."
       }
     },
     "faq": {
-      "title": "Questions",
+      "title": "Frequently asked questions",
+      "price": {
+        "q": "Is Indezy free?",
+        "a": "Yes. Indezy is free to use with no credit card required, and its source code is open source under the MIT license."
+      },
       "who": {
-        "q": "Who is Indezy for?"
+        "q": "Who is Indezy built for?",
+        "a": "Independent IT consultants, developers, architects, and data/DevOps freelancers working in France — whether solo (SASU, EURL, micro-entreprise) or in portage salarial."
       },
       "sites": {
-        "q": "Which sites does the feed read?"
+        "q": "Which job boards does the offer feed aggregate?",
+        "a": "Indezy reads 28 French freelance boards and public-sector sources, including Free-Work, Collective.work, Cherry Pick, LeHibou, Comet, BOAMP tenders, and more, refreshed automatically."
+      },
+      "ai": {
+        "q": "Is the Claude AI copilot mandatory, and how is my data handled?",
+        "a": "AI features are completely optional and off until you use them. You can use the built-in quota or your own Anthropic API key; Anthropic API requests are not used to train models."
       },
       "data": {
-        "q": "Who owns my data?"
+        "q": "Who owns my workspace data?",
+        "a": "You do. Your workspace is hosted in France on OVHcloud, you can download a full JSON/ZIP export at any time, and you can delete your account whenever you choose."
       },
       "languages": {
-        "q": "Which languages?"
+        "q": "Which languages are supported?",
+        "a": "The entire interface, help center, public pages, and PDF exports are available in French and English."
       },
-      "more": "Read the whole FAQ"
+      "more": "Read the full FAQ"
+    },
+    "closing": {
+      "title": "Ready to organize your freelance business?",
+      "text": "Free · No credit card · Open source (MIT). Create your workspace in under a minute.",
+      "help": "Browse the help center",
+      "marketReport": "View the rate barometer"
     },
     "contact": "Contact",
-    "footer": "The workspace of IT freelancers in France.",
+    "footer": "The workspace for IT freelancers in France.",
     "screens": {
       "title": "A look inside",
-      "note": "Screens of a demo workspace: the freelancer, clients and offers are invented.",
+      "note": "Screenshots from a demo workspace using fictional freelancer, client, and offer data.",
       "kanban": {
-        "caption": "The pipeline, from first contact to signature.",
-        "alt": "Indezy's Kanban board: opportunities in five columns, each card with its role, client, daily rate and work mode."
+        "caption": "Your pipeline, from first contact to signed contract.",
+        "alt": "Indezy's Kanban board showing freelance opportunities across five columns with role, client, daily rate, and work mode."
       },
       "offers": {
-        "caption": "The offer feed, with each offer's match to your profile.",
-        "alt": "Indezy's offer feed: freelance missions from several job boards with their daily rate, place, work mode and skills."
+        "caption": "The 28-board offer feed with profile match scores and market rates.",
+        "alt": "Indezy's offer feed listing freelance missions from multiple French job boards with daily rate, location, work mode, and skills."
       },
       "report": {
-        "caption": "An activity report, approved by the client through a link.",
-        "alt": "An activity report awaiting approval: the month's days on site, remote and off, with the totals."
+        "caption": "A monthly timesheet (CRA) approved by your client via a simple link.",
+        "alt": "A monthly activity report awaiting client approval showing on-site, remote, and off days alongside totals."
       },
       "dashboard": {
-        "caption": "The dashboard: figures, reminders and charts.",
-        "alt": "Indezy's dashboard: opportunities, average daily rate, estimated and forecast revenue, and charts by stage and work mode."
+        "caption": "Your dashboard: pipeline KPIs, reminders, and revenue charts.",
+        "alt": "Indezy's dashboard displaying active opportunities, average daily rate, estimated and forecast revenue, and charts by stage and work mode."
       }
     }
   },

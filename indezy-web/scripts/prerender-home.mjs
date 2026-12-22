@@ -13,7 +13,9 @@ export function escape(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+const FEATURES = ['feed', 'ai', 'pipeline', 'billing', 'documents', 'community'];
 const SCREENS = ['kanban', 'offers', 'report', 'dashboard'];
+const QUESTIONS = ['price', 'who', 'sites', 'ai', 'data', 'languages'];
 
 /** The head tags of the page in {@code language}, each marked so the app can replace them. */
 export function head(home, language, site = SITE) {
@@ -34,6 +36,14 @@ export function head(home, language, site = SITE) {
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
     publisher: { '@type': 'Organization', name: 'Swirlit', url: 'https://swirlit.dev' }
   };
+  const faqEntries = QUESTIONS
+    .filter(key => home.faq?.[key]?.q && home.faq?.[key]?.a)
+    .map(key => ({
+      '@type': 'Question',
+      name: home.faq[key].q,
+      acceptedAnswer: { '@type': 'Answer', text: home.faq[key].a }
+    }));
+  const faqData = faqEntries.length ? { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqEntries } : null;
   const meta = (attribute, name, content) => `<meta ${attribute}="${name}" content="${escape(content)}" data-prerendered>`;
   return [
     meta('name', 'description', home.meta.description),
@@ -56,7 +66,8 @@ export function head(home, language, site = SITE) {
     `<link rel="alternate" hreflang="fr" href="${site}/" data-prerendered>`,
     `<link rel="alternate" hreflang="en" href="${site}/en" data-prerendered>`,
     `<link rel="alternate" hreflang="x-default" href="${site}/" data-prerendered>`,
-    `<script type="application/ld+json" data-prerendered>${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
+    `<script type="application/ld+json" data-prerendered>${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`,
+    ...(faqData ? [`<script type="application/ld+json" data-prerendered>${JSON.stringify(faqData).replace(/</g, '\\u003c')}</script>`] : [])
   ].join('\n  ');
 }
 
@@ -67,7 +78,7 @@ export function body(home, language = 'fr') {
   const helpPath = isEn ? '/en/help' : '/aide';
   const faqPath = `${helpPath}/faq`;
   const section = (title, items) => `<section><h2>${escape(title)}</h2>${items}</section>`;
-  const features = ['feed', 'pipeline', 'network', 'reports', 'invoices', 'dashboard']
+  const features = FEATURES
     .filter(key => home.features[key])
     .map(key => `<article><h3>${escape(home.features[key].title)}</h3><p>${escape(home.features[key].text)}</p></article>`).join('');
   const screens = SCREENS
@@ -78,8 +89,13 @@ export function body(home, language = 'fr') {
     .map(key => `<li><h3>${escape(home.steps[key].title)}</h3><p>${escape(home.steps[key].text)}</p></li>`).join('');
   const trust = ['yours', 'hosted', 'export', 'links']
     .map(key => `<li><h3>${escape(home.trust[key].title)}</h3><p>${escape(home.trust[key].text)}</p></li>`).join('');
-  const faq = `<ul>${['who', 'sites', 'data', 'languages'].map(key => `<li><h3><a href="${faqPath}">${escape(home.faq[key].q)}</a></h3></li>`)
-    .join('')}</ul><p><a href="${faqPath}">${escape(home.faq.more)}</a></p>`;
+  const faq = QUESTIONS
+    .filter(key => home.faq?.[key])
+    .map(key => `<details open><summary>${escape(home.faq[key].q)}</summary>${home.faq[key].a ? `<p>${escape(home.faq[key].a)}</p>` : ''}</details>`)
+    .join('') + `<p><a href="${faqPath}">${escape(home.faq.more)}</a></p>`;
+  const closing = home.closing
+    ? section(home.closing.title, `<p>${escape(home.closing.text)}</p><p><a href="/register">${escape(home.signUp)}</a> <a href="/login">${escape(home.signIn)}</a> <a href="/market-report">${escape(home.closing.marketReport)}</a></p>`)
+    : '';
   const header = `<header class="prerendered-header"><a href="${homePath}"><strong>Indezy</strong></a>` +
     `<nav><a href="/">FR</a> <a href="/en">EN</a> <a href="/register">${escape(home.signUp)}</a> <a href="/login">${escape(home.signIn)}</a></nav></header>`;
   const main = `<main class="prerendered-home"><p>${escape(home.hero.eyebrow)}</p><h1>${escape(home.hero.title)}</h1>` +
@@ -88,7 +104,7 @@ export function body(home, language = 'fr') {
     (screens ? section(home.screens.title, screens) : '') +
     section(home.steps.title, `<ol>${steps}</ol>`) +
     section(home.trust.title, `<ul>${trust}</ul>`) +
-    section(home.faq.title, faq) + `</main>`;
+    section(home.faq.title, faq) + closing + `</main>`;
   const footer = `<footer class="prerendered-footer"><p>${escape(home.footer)}</p>` +
     `<nav><a href="${helpPath}">${isEn ? 'Help' : 'Aide'}</a> <a href="/contact">${escape(home.contact)}</a> ` +
     `<a href="/legal/notice">${isEn ? 'Legal notice' : 'Mentions légales'}</a> ` +
