@@ -231,7 +231,8 @@
 
 .table-container {
   overflow-x: auto;
-  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
   background: var(--app-surface);
   box-shadow: var(--app-card-shadow);
 }

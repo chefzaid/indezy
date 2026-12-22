@@ -183,7 +183,7 @@
   <!-- Loading -->
   @if (isLoading) {
     <div class="loading-container">
-      <mat-spinner [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+      <mat-spinner diameter="48" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
       <p>{{ 'projects.loading' | translate }}</p>
     </div>
   }
@@ -398,7 +398,7 @@
   }
 
   <!-- Empty State -->
-  @if (!isLoading && filteredProjects.length === 0) {
+  @if (!isLoading && !loadFailed && filteredProjects.length === 0) {
     <div class="empty-state">
       <mat-card>
         <mat-card-content>

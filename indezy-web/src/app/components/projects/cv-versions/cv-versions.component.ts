@@ -109,11 +109,11 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
     }
   `,
   styles: [`
-    .versions { margin: 16px 0; }
-    h2 { margin: 0 0 4px; font-size: 1.05rem; }
-    .entry { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
-    .text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-    .muted { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .versions { margin: 16px 0; padding: 16px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
+    h2 { margin: 0 0 8px; font-size: 1.05rem; }
+    .entry { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-top: 1px solid var(--app-border); }
+    .text { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+    .muted { color: var(--app-text-muted); font-size: .875rem; }
     mat-icon { color: var(--mat-sys-primary); }
     .entry > mat-icon, .entry > button { margin-top: 4px; }
     .shared { display: flex; align-items: center; gap: 4px; }

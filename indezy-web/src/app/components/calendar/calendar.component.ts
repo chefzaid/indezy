@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../environments/environment';
@@ -34,7 +35,7 @@ export type CalendarView = 'month' | 'upcoming';
  */
 @Component({
   selector: 'app-calendar',
-  imports: [PageHeaderComponent, LoadFailedComponent, DatePipe, RouterModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatTooltipModule, TranslateModule,
+  imports: [PageHeaderComponent, LoadFailedComponent, DatePipe, RouterModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule, MatTooltipModule, TranslateModule,
     BookingLinkComponent],
   templateUrl: './calendar.component.html',
   styleUrls: ['./calendar.component.scss'],
@@ -53,6 +54,7 @@ export class CalendarComponent implements OnInit {
   upcomingItems: UpcomingItem[] = [];
   selected: CalendarDay | null = null;
   loadFailed = false;
+  loading = false;
   readonly todayKey = toIsoDate(new Date())!;
   private steps: InterviewStepDto[] = [];
   private bookings: Booking[] = [];
@@ -82,14 +84,17 @@ export class CalendarComponent implements OnInit {
       return;
     }
     this.loadFailed = false;
+    this.loading = true;
     this.stepService.getByFreelanceIdAndStatus(freelanceId).subscribe({
       next: steps => {
         this.steps = steps;
         this.loadFailed = false;
+        this.loading = false;
         this.layout();
       },
       error: () => {
         this.loadFailed = true;
+        this.loading = false;
         this.notificationService.error('calendar.loadError');
         this.changes.markForCheck();
       }

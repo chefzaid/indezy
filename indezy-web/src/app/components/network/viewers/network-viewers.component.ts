@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject }
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -18,7 +19,7 @@ import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
  */
 @Component({
   selector: 'app-network-viewers',
-  imports: [DatePipe, RouterLink, MatIconModule, MatSlideToggleModule, TranslateModule, MemberAvatarComponent, TimeAgoPipe],
+  imports: [DatePipe, RouterLink, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule, MemberAvatarComponent, TimeAgoPipe],
   templateUrl: './network-viewers.component.html',
   styleUrls: ['./network-viewers.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -29,15 +30,21 @@ export class NetworkViewersComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
 
   views: PageViews | null = null;
+  loading = true;
   saving = false;
 
   ngOnInit(): void {
     this.network.pageViews().subscribe({
       next: views => {
         this.views = views;
+        this.loading = false;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.viewers.loadError')
+      error: () => {
+        this.loading = false;
+        this.notifications.error('network.viewers.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

@@ -12,7 +12,11 @@ describe('LoadFailedComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h1')?.textContent).toBe('common.loadFailedTitle');
+    expect(element.querySelector('h2')?.textContent).toBe('common.loadFailedTitle');
+    expect(element.querySelector('p')?.textContent).toBe('common.loadFailedMessage');
+    fixture.componentRef.setInput('messageKey', 'errors.loadingClient');
+    fixture.detectChanges();
+    expect(element.querySelector('p')?.textContent).toBe('errors.loadingClient');
     expect(element.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     element.querySelector('button')?.click();
     expect(retried).toBe(1);

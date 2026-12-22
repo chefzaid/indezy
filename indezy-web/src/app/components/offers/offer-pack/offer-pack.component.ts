@@ -99,7 +99,8 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
     </section>
   `,
   styles: [`
-    .pack { margin: 16px 0; padding: 16px; border: 1px solid var(--app-border); border-radius: var(--app-radius, 12px); }
+    .pack { margin: 16px 0; padding: 16px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
+    mat-spinner { display: inline-block; margin-right: 8px; vertical-align: middle; }
     h2 { margin: 0 0 12px; font-size: 1.1rem; }
     h3 { margin: 16px 0 4px; font-size: 1rem; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }

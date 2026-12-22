@@ -67,7 +67,7 @@
     } @else if (notMember) {
       <p class="empty" data-messages-not-member>{{ 'network.directory.notMember' | translate }}</p>
     } @else if (loading) {
-      <span class="cdk-visually-hidden" role="status">{{ 'common.loading' | translate }}</span>
+      <div class="loading-container" role="status"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     } @else if (conversations.length === 0) {
       <div class="empty" data-messages-empty>
         <mat-icon aria-hidden="true">chat</mat-icon>

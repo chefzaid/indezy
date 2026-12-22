@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, Input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { NetworkFile, NetworkPost } from '../../../models';
@@ -14,7 +15,7 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
 /** The reader's saved posts (`/network/saved`), only theirs, filtered by tag, or the documents they carry. */
 @Component({
   selector: 'app-saved-posts',
-  imports: [NetworkNavComponent, PageHeaderComponent, MatButtonModule, MatChipsModule, TranslateModule, PostCardComponent, NetworkFilesComponent],
+  imports: [NetworkNavComponent, PageHeaderComponent, MatButtonModule, MatChipsModule, MatProgressSpinnerModule, TranslateModule, PostCardComponent, NetworkFilesComponent],
   templateUrl: './saved-posts.component.html',
   styleUrls: ['./saved-posts.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

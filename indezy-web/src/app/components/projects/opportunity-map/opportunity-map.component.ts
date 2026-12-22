@@ -6,6 +6,7 @@ import { DOCUMENT } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import * as L from 'leaflet';
 
@@ -35,7 +36,7 @@ const FRANCE: L.LatLngTuple = [46.6, 2.4];
  */
 @Component({
   selector: 'app-opportunity-map',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslateModule, PageHeaderComponent, LoadFailedComponent],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, TranslateModule, PageHeaderComponent, LoadFailedComponent],
   templateUrl: './opportunity-map.component.html',
   styleUrls: ['./opportunity-map.component.scss'],
   // Leaflet builds the map's elements itself, outside Angular's style scoping.
@@ -60,6 +61,7 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
   readonly stages = Object.values(ProjectStatus);
   readonly colors = PROJECT_STATUS_COLORS;
   data: OpportunityMap | null = null;
+  loading = false;
   loadFailed = false;
   private map?: L.Map;
 
@@ -76,12 +78,15 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
       return;
     }
     this.loadFailed = false;
+    this.loading = true;
     this.commute.getMap(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => {
+        this.loading = false;
         this.loadFailed = false;
         this.show(data);
       },
       error: () => {
+        this.loading = false;
         this.loadFailed = true;
         this.notifications.error('projects.map.loadError');
         this.changes.markForCheck();

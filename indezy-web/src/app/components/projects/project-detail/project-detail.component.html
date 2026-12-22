@@ -1,7 +1,7 @@
 <div class="project-detail-container">
   @if (isLoading) {
     <div class="loading-container">
-      <mat-spinner [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+      <mat-spinner diameter="48" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
       <p>{{ 'projects.detail.loading' | translate }}</p>
     </div>
   }

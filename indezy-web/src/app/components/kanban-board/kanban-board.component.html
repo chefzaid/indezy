@@ -198,18 +198,6 @@
   }
 
   @if (!kanbanBoard && !isLoading) {
-    <div class="no-data-state">
-      <mat-card>
-        <mat-card-content>
-          <div class="empty-content">
-            <mat-icon class="empty-icon">error_outline</mat-icon>
-            <h3>{{ 'kanban.loadError' | translate }}</h3>
-            <button mat-flat-button color="primary" (click)="loadKanbanBoard()">
-              {{ 'common.retry' | translate }}
-            </button>
-          </div>
-        </mat-card-content>
-      </mat-card>
-    </div>
+    <app-load-failed messageKey="kanban.loadError" (retry)="loadKanbanBoard()"></app-load-failed>
   }
 </div>

@@ -34,10 +34,11 @@
   margin-top: 8px;
 }
 
-.median {
+.side-card p.median {
   color: var(--app-text);
   font-size: 1.25rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .share {

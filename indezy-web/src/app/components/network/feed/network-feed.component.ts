@@ -31,6 +31,7 @@ import { FilePickerComponent } from '../files/file-picker.component';
 import { PostCardComponent } from '../post-card/post-card.component';
 import { keepScrollRoom } from '../../../shared/utils/scroll-room';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
 import { suggestionReason } from '../side/suggestion-reason';
 import { RateBenchmarkCardComponent } from '../rate-benchmark/rate-benchmark-card.component';
@@ -51,7 +52,7 @@ const BOARD_OFFERS = 5;
 /** The home feed (`/network`): writing a post, then the reader's posts and those of the members they follow, newest first. */
 @Component({
   selector: 'app-network-feed',
-  imports: [NetworkNavComponent, NetworkMeCardComponent, RateBenchmarkCardComponent, EsnScorecardsCardComponent, PageHeaderComponent, A11yModule, MentionsDirective, InViewDirective, MatTooltipModule, MemberAvatarComponent, PostKindFieldsComponent, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
+  imports: [NetworkNavComponent, NetworkMeCardComponent, RateBenchmarkCardComponent, EsnScorecardsCardComponent, PageHeaderComponent, LoadFailedComponent, A11yModule, MentionsDirective, InViewDirective, MatTooltipModule, MemberAvatarComponent, PostKindFieldsComponent, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatProgressSpinnerModule, TranslateModule, PostCardComponent, FilePickerComponent],
   templateUrl: './network-feed.component.html',
   styleUrls: ['./network-feed.component.scss', './network-feed-side.scss'],
@@ -88,6 +89,7 @@ export class NetworkFeedComponent implements OnInit {
   page = 0;
   more = false;
   loading = true;
+  loadFailed = false;
   /** The next page is on its way. */
   loadingMore = false;
   /** How many newer posts reached the feed since it was read. */
@@ -333,6 +335,9 @@ export class NetworkFeedComponent implements OnInit {
 
   load(page: number): void {
     this.loadingMore = page > 0;
+    if (page === 0) {
+      this.loadFailed = false;
+    }
     if (this.tab === 'missions' && page === 0) {
       this.loadBoardOffers();
     }
@@ -346,6 +351,7 @@ export class NetworkFeedComponent implements OnInit {
         this.more = found.more;
         this.loading = false;
         this.loadingMore = false;
+        this.loadFailed = false;
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
@@ -353,6 +359,9 @@ export class NetworkFeedComponent implements OnInit {
         this.loadingMore = false;
         this.notMember = error.status === 409;
         if (!this.notMember) {
+          if (page === 0 && this.posts.length === 0) {
+            this.loadFailed = true;
+          }
           this.notifications.error('network.feed.loadError');
         }
         this.changes.markForCheck();

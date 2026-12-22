@@ -76,6 +76,11 @@
   &:hover {
     box-shadow: var(--app-card-shadow-hover);
   }
+
+  &.selected {
+    outline: 2px solid var(--app-link);
+    outline-offset: -1px;
+  }
 }
 
 .archive-card-header {

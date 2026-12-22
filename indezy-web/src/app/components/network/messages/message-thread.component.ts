@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, catchError, filter, interval, of, throttleTime } from 'rxjs';
@@ -51,7 +52,7 @@ const GROUP_MAX = 20;
 @Component({
   selector: 'app-message-thread',
   imports: [SharedPostComponent, MemberAvatarComponent, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule,
-    MatTooltipModule, TranslateModule, SwipeReplyDirective, FilePickerComponent, NetworkFilesComponent],
+    MatProgressSpinnerModule, MatTooltipModule, TranslateModule, SwipeReplyDirective, FilePickerComponent, NetworkFilesComponent],
   templateUrl: './message-thread.component.html',
   styleUrls: ['./message-thread.component.scss', './message-cards.scss'],
   changeDetection: ChangeDetectionStrategy.Eager

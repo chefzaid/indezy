@@ -159,6 +159,15 @@ html .mat-mdc-card {
   min-width: 0;
 }
 
+/* Shared section card rhythm across Profile and Settings tabs. */
+html .mat-mdc-card.form-section {
+  margin-bottom: 24px;
+
+  .mat-mdc-card-header {
+    margin-bottom: 16px;
+  }
+}
+
 .mat-mdc-card-content {
   min-width: 0;
 }

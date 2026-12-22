@@ -5,7 +5,9 @@
     </app-page-header>
   }
 
-  @if (loaded && drafts.length === 0) {
+  @if (!loaded) {
+    <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (drafts.length === 0) {
     <p class="empty" data-drafts-empty>{{ 'network.drafts.empty' | translate }}</p>
   }
   <ul class="drafts">

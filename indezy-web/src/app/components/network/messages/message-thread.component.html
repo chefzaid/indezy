@@ -296,5 +296,5 @@
     </form>
   }
 } @else if (loading) {
-  <div class="state" role="status"><span class="cdk-visually-hidden">{{ 'common.loading' | translate }}</span></div>
+  <div class="state" role="status"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
 }

@@ -120,6 +120,8 @@
           }
         </ul>
         <span class="cdk-visually-hidden" role="status">{{ 'common.loading' | translate }}</span>
+      } @else if (loadFailed) {
+        <app-load-failed messageKey="network.feed.loadError" (retry)="load(0)"></app-load-failed>
       } @else {
         @if (posts.length === 0) {
           <section class="empty card" data-feed-empty>

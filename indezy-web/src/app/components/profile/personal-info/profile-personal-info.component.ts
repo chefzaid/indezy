@@ -42,7 +42,7 @@ import { BIO_MAX } from '../../../shared/utils/text-limits';
 ],
     templateUrl: './profile-personal-info.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
-    styleUrls: ['../profile.component.scss']
+    styleUrls: ['../profile.component.scss', './profile-personal-info.component.scss']
 })
 export class ProfilePersonalInfoComponent {
   readonly bioMax = BIO_MAX;

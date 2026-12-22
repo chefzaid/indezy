@@ -7,11 +7,10 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  border-left: 4px solid transparent;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
   &.unseen {
-    border-left-color: var(--app-link);
+    border-left: 4px solid var(--app-link);
   }
 
   // Told by its badge and a dashed outline, its text kept at full contrast (a faded card failed WCAG AA).

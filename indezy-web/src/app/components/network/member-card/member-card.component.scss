@@ -5,14 +5,19 @@
   max-width: 420px;
   padding: 16px;
   border: 1px solid var(--app-border);
-  border-radius: 12px;
-  background: var(--mat-sys-surface-container-low);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+  box-shadow: var(--app-card-shadow);
 }
 
 .identity {
   display: flex;
   align-items: center;
   gap: 12px;
+
+  > div {
+    min-width: 0;
+  }
 }
 
 .ring {
@@ -45,8 +50,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary);
+  color: #fff;
   font-weight: 600;
 }
 
@@ -56,6 +61,7 @@
   gap: 4px;
   margin: 0;
   font-size: 1rem;
+  overflow-wrap: anywhere;
 
   .verified {
     width: 18px;
@@ -69,6 +75,7 @@
 .languages {
   color: var(--app-text-muted);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .headline,

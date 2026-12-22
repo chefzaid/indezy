@@ -26,6 +26,7 @@ import {
   KanbanRefusalDialogData
 } from '../kanban-refusal-dialog/kanban-refusal-dialog.component';
 import { ProjectSelectionBarComponent } from '../project-selection-bar/project-selection-bar.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import {
   KanbanBoardDto,
   KanbanProjectCardDto,
@@ -43,6 +44,7 @@ import { countKey } from '../../shared/utils/count-key';
 @Component({
   selector: 'app-kanban-board',
   imports: [
+    LoadFailedComponent,
         ProjectLinkComponent,
     EnterOpensDirective,
     RouterModule,

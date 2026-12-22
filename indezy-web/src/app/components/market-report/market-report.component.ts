@@ -11,6 +11,7 @@ import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AuthService } from '../../services/auth/auth.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 /** A figure: how many missions back it, their median daily rate and middle half. */
 export interface MarketFigure {
@@ -43,7 +44,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
 @Component({
   selector: 'app-market-report',
   imports: [DatePipe, DecimalPipe, FormsModule, MatFormFieldModule, MatProgressSpinnerModule, MatSelectModule, TranslateModule, MatButtonModule,
-    PublicPageHeaderComponent],
+    PublicPageHeaderComponent, LoadFailedComponent],
   template: `
     @if (!auth.isAuthenticated()) {
       <app-public-page-header></app-public-page-header>
@@ -64,7 +65,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
         }
       </header>
       @if (loading) {
-        <mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+        <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (report) {
         <p class="period">{{ 'marketReport.period' | translate:{ from: (report.from | date:'longDate'), to: (report.to | date:'longDate'),
           count: (report.offers | number) } }}</p>
@@ -126,9 +127,8 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
         }
         <p class="method">{{ 'marketReport.method' | translate }}</p>
       } @else {
-        <div class="failed" data-market-report-failed>
-          <p class="empty">{{ 'marketReport.loadError' | translate }}</p>
-          <button mat-stroked-button type="button" (click)="retry()">{{ 'common.retry' | translate }}</button>
+        <div data-market-report-failed>
+          <app-load-failed messageKey="marketReport.loadError" (retry)="retry()"></app-load-failed>
         </div>
       }
     </div>

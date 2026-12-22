@@ -9,7 +9,7 @@ import { countKey } from '../../utils/count-key';
   selector: 'app-list-selection-bar',
   imports: [MatButtonModule, MatIconModule, TranslateModule],
   templateUrl: './list-selection-bar.component.html',
-  styleUrls: ['../../../components/project-selection-bar/project-selection-bar.component.scss'],
+  styleUrls: ['./list-selection-bar.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ListSelectionBarComponent {

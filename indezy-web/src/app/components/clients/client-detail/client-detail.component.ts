@@ -31,11 +31,12 @@ import { MembersScorecardComponent } from '../../../shared/components/members-sc
 import { ClientReviewsComponent } from '../client-reviews/client-reviews.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
     selector: 'app-client-detail',
-    imports: [ClientReviewsComponent, CompanyHealthComponent, CompanyScorecardComponent, MembersScorecardComponent, PaymentDelayComponent,
+    imports: [ClientReviewsComponent, CompanyHealthComponent, CompanyScorecardComponent, MembersScorecardComponent, PaymentDelayComponent, LoadFailedComponent,
     CommonModule,
     RouterModule,
     MatCardModule,
@@ -62,6 +63,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   /** Missions delivered for this client or intermediated by it. */
   projects: ProjectDto[] = [];
   isLoading = false;
+  loadFailed = false;
   isLoadingContacts = false;
   clientId?: number;
   selectedTabIndex = 0;
@@ -109,13 +111,14 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  private loadClient(): void {
+  loadClient(): void {
     if (!this.clientId) {
       return;
     }
     const clientId = this.clientId;
 
     this.isLoading = true;
+    this.loadFailed = false;
     this.reading?.unsubscribe();
     this.reading = forkJoin({
       client: this.clientService.getById(clientId),
@@ -140,6 +143,8 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
           this.isLoading = false;
           if (error?.status === 404) {
             void this.router.navigate(['/clients']);
+          } else {
+            this.loadFailed = true;
           }
         }
       });

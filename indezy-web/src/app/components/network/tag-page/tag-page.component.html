@@ -1,4 +1,14 @@
-@if (page) {
+@if (loading && !page) {
+  <div class="tag-page">
+    <app-network-nav [back]="true"></app-network-nav>
+    <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  </div>
+} @else if (loadFailed && !page) {
+  <div class="tag-page">
+    <app-network-nav [back]="true"></app-network-nav>
+    <app-load-failed messageKey="network.tags.loadError" (retry)="reload()"></app-load-failed>
+  </div>
+} @else if (page) {
   <div class="tag-page" [attr.data-tag-page]="page.tag">
     <app-network-nav [back]="true"></app-network-nav>
     <app-page-header icon="tag" [title]="'#' + page.tag" [subtitle]="'network.tags.subtitle' | translate">

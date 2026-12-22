@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { MemberCard } from '../../../models';
+import { memberGradient } from '../avatar/member-avatar.component';
 
 /**
  * A member as members see them: photo, name and handle, headline, city or remote, availability (also a coloured ring
@@ -25,5 +26,9 @@ export class MemberCardComponent {
 
   get initials(): string {
     return `${this.card.firstName.charAt(0)}${this.card.lastName.charAt(0)}`.toUpperCase();
+  }
+
+  get avatarBackground(): string {
+    return memberGradient(this.card.handle);
   }
 }

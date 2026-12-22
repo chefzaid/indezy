@@ -17,15 +17,17 @@
     </mat-chip-listbox>
   }
 
-  @if (loaded && posts.length === 0) {
-    <p class="empty" data-saved-empty>{{ 'network.savedPosts.empty' | translate }}</p>
-  }
-  @if (documentsOnly) {
+  @if (!loaded) {
+    <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (documentsOnly) {
     @if (documents.length === 0) {
       <p class="empty" data-saved-no-documents>{{ 'network.savedPosts.noDocuments' | translate }}</p>
     }
     <app-network-files [files]="documents" data-saved-document-list></app-network-files>
   } @else {
+    @if (posts.length === 0) {
+      <p class="empty" data-saved-empty>{{ 'network.savedPosts.empty' | translate }}</p>
+    }
     <ul class="posts">
       @for (post of posts; track post.id) {
         <li><app-post-card [post]="post" (unsaved)="changed($event)"></app-post-card></li>

@@ -25,11 +25,13 @@
   .value {
     font-size: 1.75rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 }
 
 .section {
   padding: 16px;
+  margin-bottom: 16px;
 
   h2 {
     margin: 0 0 4px;

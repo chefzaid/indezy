@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY, Subscription, catchError, map, switchMap } from 'rxjs';
 
@@ -16,6 +17,7 @@ import { NetworkMeetupsService } from '../../../services/network/network-meetups
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { PostCardComponent } from '../post-card/post-card.component';
 import { EventCardComponent } from '../events/event-card.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
@@ -29,7 +31,7 @@ const MISSIONS_SHOWN = 5;
  */
 @Component({
   selector: 'app-tag-page',
-  imports: [EventCardComponent, NetworkNavComponent, MemberAvatarComponent, MatButtonToggleModule, PageHeaderComponent, RouterLink, MatButtonModule, MatIconModule, TranslateModule, PostCardComponent],
+  imports: [EventCardComponent, NetworkNavComponent, MemberAvatarComponent, LoadFailedComponent, MatButtonToggleModule, PageHeaderComponent, RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PostCardComponent],
   templateUrl: './tag-page.component.html',
   styleUrls: ['./tag-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -56,24 +58,58 @@ export class TagPageComponent implements OnInit {
   allMissions: Record<string, unknown> = {};
   private orderSub?: Subscription;
   private moreSub?: Subscription;
+  loading = true;
+  loadFailed = false;
   loadingMore = false;
+  private currentTag = '';
 
   ngOnInit(): void {
     this.route.paramMap.pipe(
       map(params => params.get('tag') ?? ''),
       switchMap(tag => {
+        this.currentTag = tag;
         this.orderSub?.unsubscribe();
         this.moreSub?.unsubscribe();
+        this.loading = true;
+        this.loadFailed = false;
         this.loadingMore = false;
         return this.network.tagPage(tag).pipe(
           catchError(() => {
+            this.loading = false;
+            this.loadFailed = true;
             this.notifications.error('network.tags.loadError');
+            this.changes.markForCheck();
             return EMPTY;
           })
         );
       }),
       takeUntilDestroyed(this.destroyRef)
-    ).subscribe(page => this.show(page));
+    ).subscribe(page => {
+      this.loading = false;
+      this.loadFailed = false;
+      this.show(page);
+    });
+  }
+
+  reload(): void {
+    if (!this.currentTag) {
+      return;
+    }
+    this.loading = true;
+    this.loadFailed = false;
+    this.network.tagPage(this.currentTag).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: page => {
+        this.loading = false;
+        this.loadFailed = false;
+        this.show(page);
+      },
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        this.notifications.error('network.tags.loadError');
+        this.changes.markForCheck();
+      }
+    });
   }
 
   more(): void {

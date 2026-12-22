@@ -3,9 +3,9 @@
   <div class="identity">
     <span class="ring" [class]="'ring ' + (card.availability ?? 'NONE')">
       @if (card.avatar) {
-        <img class="photo" [src]="card.avatar" alt="" width="56" height="56">
+        <img class="photo" [src]="card.avatar" alt="" width="56" height="56" loading="lazy">
       } @else {
-        <span class="photo initials" aria-hidden="true">{{ initials }}</span>
+        <span class="photo initials" aria-hidden="true" [style.background]="avatarBackground">{{ initials }}</span>
       }
     </span>
     <div>

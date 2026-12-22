@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { switchMap } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { COMMUNITY_NOTICES, MODERATION_NOTICES, NetworkNotificationType, NotificationGroup } from '../../../models';
@@ -46,7 +47,7 @@ export const NOTICE_FILTER_ICONS: Record<NoticeFilter, string> = {
  */
 @Component({
   selector: 'app-network-notifications',
-  imports: [NetworkNavComponent, NetworkMeCardComponent, NetworkSideComponent, MatButtonModule, MatMenuModule, DatePipe, NgTemplateOutlet, MemberAvatarComponent, TimeAgoPipe, RouterLink, MatIconModule, TranslateModule, PageHeaderComponent],
+  imports: [NetworkNavComponent, NetworkMeCardComponent, NetworkSideComponent, MatButtonModule, MatMenuModule, MatProgressSpinnerModule, DatePipe, NgTemplateOutlet, MemberAvatarComponent, TimeAgoPipe, RouterLink, MatIconModule, TranslateModule, PageHeaderComponent],
   templateUrl: './network-notifications.component.html',
   styleUrls: ['./network-notifications.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager

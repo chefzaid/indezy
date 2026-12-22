@@ -12,6 +12,10 @@
     }
   </ul>
 
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate" [attr.aria-label]="'common.loading' | translate"></mat-progress-bar>
+  }
+
   <div #mapElement class="opportunity-map" role="region" [attr.aria-label]="'projects.map.title' | translate" data-map></div>
 
   @if (loadFailed) {

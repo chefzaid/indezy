@@ -61,7 +61,7 @@
       <span class="cdk-visually-hidden" role="status">@if (!isLoading) {{{ countKey('contacts.resultsCount', filteredContacts.length) | translate:{ count: filteredContacts.length } }}}</span>
       @if (isLoading) {
         <div class="loading-container">
-          <mat-spinner [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+          <mat-spinner diameter="48" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
           <p>{{ 'contacts.loading' | translate }}</p>
         </div>
       }
@@ -76,7 +76,8 @@
             (clear)="selection.clear()"></app-list-selection-bar>
         }
         <div class="table-container">
-          <table mat-table [dataSource]="pagedContacts" class="contacts-table">
+          @if (filteredContacts.length > 0) {
+            <table mat-table [dataSource]="pagedContacts" class="contacts-table">
             <ng-container matColumnDef="select">
               <th mat-header-cell *matHeaderCellDef class="select-cell">
                 <mat-checkbox [checked]="selection.hasAll(pageIds)" [indeterminate]="selection.hasSome(pageIds)"
@@ -178,7 +179,7 @@
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
             <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="contact-row" (click)="onView(row)"></tr>
           </table>
-          @if (filteredContacts.length === 0) {
+          } @else {
             <div class="no-data">
               <mat-icon>contacts</mat-icon>
               <h3>{{ 'contacts.noContactsFound' | translate }}</h3>

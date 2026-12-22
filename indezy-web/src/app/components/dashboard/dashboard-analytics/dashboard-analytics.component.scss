@@ -27,6 +27,7 @@
 .insight-card {
   min-width: 0;
   padding: 16px 20px;
+  border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
   background: var(--app-surface);
   box-shadow: var(--app-card-shadow);

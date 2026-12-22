@@ -38,12 +38,14 @@
     <ng-container *ngTemplateOutlet="filterList; context: { chips: true }"></ng-container>
   </div>
 
-  @if (loaded && groups.length === 0) {
+  @if (!loaded) {
+    <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (groups.length === 0) {
     <section class="empty" data-notices-empty>
       <mat-icon aria-hidden="true">notifications_none</mat-icon>
       <p>{{ 'network.notices.empty' | translate }}</p>
     </section>
-  } @else if (loaded && sections.length === 0) {
+  } @else if (sections.length === 0) {
     <section class="empty" data-notices-none-filtered>
       <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
       <p>{{ 'network.notices.noneFiltered' | translate }}</p>

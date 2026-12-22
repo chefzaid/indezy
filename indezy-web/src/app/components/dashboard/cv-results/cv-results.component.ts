@@ -66,12 +66,12 @@ import { countKey } from '../../../shared/utils/count-key';
   `,
   styles: [`
     :host { display: contents; }
-    .insight-card { padding: 16px 20px; border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
+    .insight-card { min-width: 0; padding: 16px 20px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
     .insight-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1rem; }
-    .hint { margin: 0 0 8px; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .hint { margin: 0 0 8px; color: var(--app-text-muted); font-size: .875rem; }
     .results { margin: 12px 0 0; padding-left: 20px; }
-    .results li { display: flex; flex-direction: column; padding: 4px 0; }
-    .results li span { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .results li { display: flex; flex-direction: column; padding: 4px 0; overflow-wrap: anywhere; }
+    .results li span { color: var(--app-text-muted); font-size: .875rem; }
     .results li.few { list-style: none; }
     .results .version { margin-left: 6px; font-size: .8125rem; font-weight: 400; }
   `],

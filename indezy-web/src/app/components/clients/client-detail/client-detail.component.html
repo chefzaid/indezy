@@ -6,6 +6,10 @@
     </div>
   }
 
+  @if (!isLoading && loadFailed) {
+    <app-load-failed messageKey="errors.loadingClient" (retry)="loadClient()"></app-load-failed>
+  }
+
   @if (!isLoading && client) {
     <!-- Header Card -->
     <mat-card class="header-card">

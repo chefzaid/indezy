@@ -1,5 +1,7 @@
 <section class="viewers" data-viewers [attr.aria-label]="'network.viewers.title' | translate">
-  @if (views; as seen) {
+  @if (loading) {
+    <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (views; as seen) {
     <div class="summary card">
       <div class="figure" data-viewers-total>
         <strong>{{ seen.viewers }}</strong>&ngsp;
