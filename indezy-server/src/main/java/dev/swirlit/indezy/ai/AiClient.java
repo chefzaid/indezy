@@ -29,6 +29,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Calls Claude through the official SDK with a structured answer: the system prompt, the member's text, the class the
@@ -44,7 +46,42 @@ public class AiClient {
     private static final int FORBIDDEN = 403;
     private static final int MAX_CACHED_CLIENTS = 200;
     private final AiProperties properties;
-    private final Map<String, AnthropicClient> clients = new LinkedHashMap<>(16, 0.75f, true);
+    private final Map<String, ManagedClient> clients = new LinkedHashMap<>(16, 0.75f, true);
+
+    /** Reference-counted client handle so LRU eviction or key removal never aborts an in-flight 90 s request. */
+    private static final class ManagedClient {
+        private final AnthropicClient client;
+        private final AtomicInteger inFlight = new AtomicInteger();
+        private final AtomicBoolean retired = new AtomicBoolean();
+        private final AtomicBoolean closed = new AtomicBoolean();
+
+        private ManagedClient(AnthropicClient client) {
+            this.client = client;
+        }
+
+        private void acquire() {
+            inFlight.incrementAndGet();
+        }
+
+        private void release() {
+            if (inFlight.decrementAndGet() == 0 && retired.get()) {
+                closeOnce();
+            }
+        }
+
+        private void retire() {
+            retired.set(true);
+            if (inFlight.get() == 0) {
+                closeOnce();
+            }
+        }
+
+        private void closeOnce() {
+            if (closed.compareAndSet(false, true)) {
+                client.close();
+            }
+        }
+    }
 
     public AiClient(AiProperties properties) {
         this.properties = properties;
@@ -71,8 +108,9 @@ public class AiClient {
                 params.addAssistantMessage(turn.text());
             }
         });
+        ManagedClient handle = acquire(apiKey);
         try {
-            Message message = client(apiKey).messages().create(params.build());
+            Message message = handle.client.messages().create(params.build());
             stopped(message.stopReason());
             String text = message.content().stream().flatMap(block -> block.text().stream()).map(TextBlock::text)
                 .reduce("", (left, right) -> left.isEmpty() ? right : left + "\n\n" + right).strip();
@@ -88,6 +126,8 @@ public class AiClient {
         } catch (AnthropicException e) {
             log.warn("AI request failed: {}", e.getClass().getSimpleName());
             throw new ServiceUnavailableException("The AI service is unavailable for now", e);
+        } finally {
+            handle.release();
         }
     }
 
@@ -141,9 +181,9 @@ public class AiClient {
 
     private <T> Answer<T> structured(String apiKey, String model, String system, List<ContentBlockParam> content, Class<T> type,
                                      long maxTokens, OutputConfig.Effort effort) {
-        AnthropicClient client = client(apiKey);
+        ManagedClient handle = acquire(apiKey);
         try {
-            StructuredMessage<T> message = client.messages().create(MessageCreateParams.builder()
+            StructuredMessage<T> message = handle.client.messages().create(MessageCreateParams.builder()
                 .model(model)
                 .maxTokens(maxTokens)
                 .system(system)
@@ -165,12 +205,14 @@ public class AiClient {
         } catch (AnthropicException e) {
             log.warn("AI request failed: {}", e.getClass().getSimpleName());
             throw new ServiceUnavailableException("The AI service is unavailable for now", e);
+        } finally {
+            handle.release();
         }
     }
 
-    private AnthropicClient client(String apiKey) {
-        AnthropicClient evicted = null;
-        AnthropicClient selected;
+    private ManagedClient acquire(String apiKey) {
+        ManagedClient evicted = null;
+        ManagedClient selected;
         synchronized (clients) {
             selected = clients.get(apiKey);
             if (selected == null) {
@@ -181,13 +223,14 @@ public class AiClient {
                         iterator.remove();
                     }
                 }
-                selected = AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(properties.baseUrl())
-                    .timeout(TIMEOUT).build();
+                selected = new ManagedClient(AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(properties.baseUrl())
+                    .timeout(TIMEOUT).build());
                 clients.put(apiKey, selected);
             }
+            selected.acquire();
         }
         if (evicted != null) {
-            evicted.close();
+            evicted.retire();
         }
         return selected;
     }
@@ -208,24 +251,24 @@ public class AiClient {
         return e.statusCode() == UNAUTHORIZED || e.statusCode() == FORBIDDEN;
     }
 
-    /** Forgets the client of a key the member removed. */
+    /** Forgets the client of a key the member removed; waits for any in-flight call before closing. */
     public void forget(String apiKey) {
-        AnthropicClient client;
+        ManagedClient handle;
         synchronized (clients) {
-            client = clients.remove(apiKey);
+            handle = clients.remove(apiKey);
         }
-        if (client != null) {
-            client.close();
+        if (handle != null) {
+            handle.retire();
         }
     }
 
     @jakarta.annotation.PreDestroy
     void closeAll() {
-        List<AnthropicClient> toClose;
+        List<ManagedClient> toClose;
         synchronized (clients) {
             toClose = List.copyOf(clients.values());
             clients.clear();
         }
-        toClose.forEach(AnthropicClient::close);
+        toClose.forEach(ManagedClient::retire);
     }
 }

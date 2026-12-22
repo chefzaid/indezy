@@ -77,10 +77,16 @@ public class ActivityReportService {
     private final Clock clock;
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private InvoiceRepository invoiceRepository;
+    private dev.swirlit.indezy.repository.UserRepository users;
 
     @Autowired(required = false)
     void setInvoiceRepository(InvoiceRepository invoiceRepository) {
         this.invoiceRepository = invoiceRepository;
+    }
+
+    @Autowired(required = false)
+    void setUsers(dev.swirlit.indezy.repository.UserRepository userRepository) {
+        this.users = userRepository;
     }
 
     /** A rendered report: the file name to offer and the PDF bytes. */
@@ -327,7 +333,21 @@ public class ActivityReportService {
         }
         return activityReportRepository.findByValidationTokenHash(Tokens.sha256Hex(token.trim()))
             .filter(report -> report.getValidationExpiresAt() != null && report.getValidationExpiresAt().isAfter(clock.instant()))
+            .filter(this::ownerActive)
             .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.ACTIVITY_REPORT_LINK_INVALID));
+    }
+
+    private boolean ownerActive(ActivityReport report) {
+        dev.swirlit.indezy.repository.UserRepository userRepo = this.users;
+        if (userRepo == null) {
+            return true;
+        }
+        if (report.getProject() == null || report.getProject().getFreelance() == null) {
+            return false;
+        }
+        return userRepo.findByEmail(report.getProject().getFreelance().getEmail())
+            .map(dev.swirlit.indezy.model.User::isActive)
+            .orElse(false);
     }
 
     private ActivityReport newReport(Project project, YearMonth month) {

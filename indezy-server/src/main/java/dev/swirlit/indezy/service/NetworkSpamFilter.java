@@ -78,6 +78,11 @@ public class NetworkSpamFilter {
 
     /** Holds the text when it scores {@value #HOLD_AT} or more; answers what holds it, none when it goes out. */
     Optional<Long> hold(Long authorId, Long postId, Long parentId, String text) {
+        return hold(authorId, postId, parentId, null, text);
+    }
+
+    /** Holds a post or comment (preserving its target community when any) when it scores {@value #HOLD_AT} or more. */
+    Optional<Long> hold(Long authorId, Long postId, Long parentId, Long communityId, String text) {
         Set<Reason> reasons = reasons(authorId, text);
         if (reasons.stream().mapToInt(Reason::points).sum() < HOLD_AT) {
             return Optional.empty();
@@ -86,6 +91,7 @@ public class NetworkSpamFilter {
         kept.setAuthorId(authorId);
         kept.setPostId(postId);
         kept.setParentId(parentId);
+        kept.setCommunityId(communityId);
         kept.setText(text);
         kept.setReasons(reasons.stream().map(Enum::name).collect(Collectors.joining(",")));
         held.save(kept);

@@ -106,7 +106,7 @@ public class NetworkCommentService {
         if (parent.map(answered -> !answered.getAuthorId().equals(post.getAuthorId())).orElse(true)) {
             notices.notify(post.getAuthorId(), readerId, NetworkNotificationType.COMMENT, postId);
         }
-        notices.mentions(comment.getText(), readerId, postId);
+        notices.mentions(comment.getText(), readerId, postId, post.getCommunityId());
         return toDto(post, comment, readerId, new HashMap<>(), Likes.NONE, List.of());
     }
 

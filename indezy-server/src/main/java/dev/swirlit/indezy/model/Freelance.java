@@ -75,9 +75,18 @@ public class Freelance extends BaseEntity {
     @Column(name = "job_board_sources_seeded")
     private Boolean jobBoardSourcesSeeded;
 
-    /** Private secret token for subscribing to the workspace's .ics calendar feed. */
+    /** Legacy plaintext token kept nullable for backwards-compatible lookup before migration to hash + encrypted columns. */
     @Column(name = "calendar_feed_token", unique = true, length = 64)
     private String calendarFeedToken;
+
+    /** SHA-256 hex digest of the private .ics calendar feed token for indexed public lookup. */
+    @Column(name = "calendar_feed_token_hash", unique = true, length = 64)
+    private String calendarFeedTokenHash;
+
+    /** AES-256-GCM encrypted private .ics calendar feed token so the workspace owner can copy it again. */
+    @jakarta.persistence.Convert(converter = dev.swirlit.indezy.security.EncryptedStringConverter.class)
+    @Column(name = "calendar_feed_token_enc", length = 255)
+    private String calendarFeedTokenEnc;
 
     @OneToMany(mappedBy = "freelance", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Project> projects = new ArrayList<>();

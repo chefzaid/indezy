@@ -11,21 +11,21 @@ import java.util.concurrent.ConcurrentHashMap;
  * Counts attempts per key (a client address) over a sliding window, in memory. Keys idle for a whole window are
  * forgotten once more than {@code kept} are held, so many addresses cannot make it grow without end.
  */
-final class RecentAttempts {
+public final class RecentAttempts {
 
     private final int allowed;
     private final Duration window;
     private final int kept;
     private final Map<String, Deque<Instant>> byKey = new ConcurrentHashMap<>();
 
-    RecentAttempts(int allowed, Duration window, int kept) {
+    public RecentAttempts(int allowed, Duration window, int kept) {
         this.allowed = allowed;
         this.window = window;
         this.kept = kept;
     }
 
     /** Records an attempt at {@code now}, unless {@code allowed} were already made within the window: then false. */
-    boolean tryAcquire(String key, Instant now) {
+    public boolean tryAcquire(String key, Instant now) {
         Instant since = now.minus(window);
         if (byKey.size() > kept) {
             byKey.values().removeIf(times -> {

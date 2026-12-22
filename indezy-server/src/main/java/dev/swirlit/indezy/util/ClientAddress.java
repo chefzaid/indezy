@@ -52,10 +52,10 @@ public final class ClientAddress {
         try {
             InetAddress parsed = InetAddress.getByName(address);
             byte[] bytes = parsed.getAddress();
-            boolean cgnat = bytes.length == 4 && (bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64;
-            // An IPv6 cluster's private addresses are unique local (fc00::/7): Java's site-local is only the old fec0::/10.
+            // Only true local/cluster proxy ranges (loopback, RFC 1918 site-local, IPv6 ULA fc00::/7);
+            // never CGNAT (100.64.0.0/10) which mobile/ISP clients use directly.
             boolean uniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
-            return parsed.isLoopbackAddress() || parsed.isSiteLocalAddress() || cgnat || uniqueLocal;
+            return parsed.isLoopbackAddress() || parsed.isSiteLocalAddress() || uniqueLocal;
         } catch (UnknownHostException e) {
             return false;
         }

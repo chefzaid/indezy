@@ -2,10 +2,13 @@ package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.admin.AdminService;
 import dev.swirlit.indezy.dto.*;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.AccountEventService;
+import dev.swirlit.indezy.service.AccountRequestLimiter;
 import dev.swirlit.indezy.service.AccountSessionService;
+import dev.swirlit.indezy.service.ApiTokenService;
 import dev.swirlit.indezy.service.UserDataExportService;
 import dev.swirlit.indezy.service.FeatureFlagService;
 import dev.swirlit.indezy.service.PublicProfileService;
@@ -17,6 +20,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.MediaType;
@@ -26,6 +30,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.Duration;
 
 /** The signed-in account: profile, preferences, notifications, security and data export. */
 @RestController
@@ -44,6 +49,14 @@ public class UserController {
     private final AccountSessionService accountSessions;
     private final FeatureFlagService featureFlagService;
     private final AccessGuard accessGuard;
+    private AccountRequestLimiter requestLimiter;
+    private ApiTokenService apiTokens;
+
+    @Autowired(required = false)
+    void setSecurityDependencies(AccountRequestLimiter limiter, ApiTokenService tokenService) {
+        this.requestLimiter = limiter;
+        this.apiTokens = tokenService;
+    }
 
     @Operation(summary = "Get the profile")
     @GetMapping("/profile")
@@ -75,9 +88,13 @@ public class UserController {
         Long userId = SecurityUtils.getCurrentUserId();
         boolean changed = userService.changePassword(userId, request);
         if (changed) {
-            // Whoever knew the old password is signed out everywhere else.
+            // Whoever knew the old password is signed out everywhere else and API tokens are revoked.
             accountEvents.record(userId, AccountEventType.PASSWORD_CHANGED, null);
             accountSessions.endOthers(userId, SecurityUtils.getCurrentSessionId());
+            ApiTokenService tokenService = this.apiTokens;
+            if (tokenService != null) {
+                tokenService.revokeAll(userId);
+            }
         }
         return changed;
     }
@@ -151,6 +168,7 @@ public class UserController {
     @PostMapping("/security/2fa/verify")
     public boolean verifyTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request) {
         Long userId = SecurityUtils.getCurrentUserId();
+        limitTwoFactorAttempts(userId);
         boolean enabled = userService.verifyTwoFactor(userId, request.getCode());
         if (enabled) {
             accountEvents.record(userId, AccountEventType.TWO_FACTOR_ENABLED, null);
@@ -162,11 +180,19 @@ public class UserController {
     @PostMapping("/security/2fa/disable")
     public boolean disableTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request) {
         Long userId = SecurityUtils.getCurrentUserId();
+        limitTwoFactorAttempts(userId);
         boolean disabled = userService.disableTwoFactor(userId, request.getCode());
         if (disabled) {
             accountEvents.record(userId, AccountEventType.TWO_FACTOR_DISABLED, null);
         }
         return disabled;
+    }
+
+    private void limitTwoFactorAttempts(Long userId) {
+        AccountRequestLimiter limiter = this.requestLimiter;
+        if (limiter != null && !limiter.allow("2fa:" + userId)) {
+            throw new TooManyRequestsException("Too many verification attempts: try again later", Duration.ofMinutes(15));
+        }
     }
 
     @Operation(summary = "Preview the import of an account export into the workspace",

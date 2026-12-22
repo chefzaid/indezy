@@ -195,9 +195,14 @@ public class AuthController {
     }
 
     @PostMapping("/sso/restore")
-    @Operation(summary = "Restore on-hold account via Keycloak SSO", description = "State-changing restore requires POST")
+    @Operation(summary = "Restore on-hold account via Keycloak SSO", description = "State-changing restore requires POST and a custom X-Requested-With header")
     public ResponseEntity<LoginResponse> restoreSso(
-            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) String accessToken) {
+            @RequestHeader(value = "X-Auth-Request-Access-Token", required = false) String accessToken,
+            @RequestHeader(value = "X-Requested-With", required = false) String requestedWith) {
+        if (requestedWith == null || requestedWith.isBlank()) {
+            log.warn("Keycloak SSO restore rejected: missing X-Requested-With header");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return exchangeSso(accessToken, true);
     }
 
@@ -206,6 +211,10 @@ public class AuthController {
             return ResponseEntity.ok(authService.loginWithKeycloak(accessToken, restore));
         } catch (AccountOnHoldException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(onHold(e));
+        } catch (TwoFactorRequiredException e) {
+            LoginResponse challenge = new LoginResponse();
+            challenge.setTwoFactorRequired(true);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(challenge);
         } catch (AuthenticationException | BadJwtException exception) {
             // Fixed text or a token validation error (expired, wrong issuer or audience), never a claim value.
             log.warn("Keycloak SSO exchange rejected: {}", exception.getMessage());

@@ -19,6 +19,12 @@ public interface NetworkPostRepository extends JpaRepository<NetworkPost, Long> 
     /** The posts of these authors, the newest first. */
     Page<NetworkPost> findByAuthorIdInOrderByCreatedAtDescIdDesc(Collection<Long> authorIds, Pageable page);
 
+    /** A member's posts excluding private communities the viewer cannot read, the newest first. */
+    @Query(value = "select p from NetworkPost p where p.authorId = :authorId and (p.communityId is null or p.communityId not in :closed) " +
+        "order by p.createdAt desc, p.id desc",
+        countQuery = "select count(p) from NetworkPost p where p.authorId = :authorId and (p.communityId is null or p.communityId not in :closed)")
+    Page<NetworkPost> byAuthorExcludingCommunities(@Param("authorId") Long authorId, @Param("closed") Collection<Long> closed, Pageable page);
+
     Optional<NetworkPost> findByIdAndAuthorId(Long id, Long authorId);
 
     long countByAuthorIdAndCreatedAtAfter(Long authorId, LocalDateTime since);
@@ -78,6 +84,12 @@ public interface NetworkPostRepository extends JpaRepository<NetworkPost, Long> 
     /** The tags in use matching a LIKE pattern (an underscore escaped by a backslash), the most used first. */
     @Query("select t from NetworkPost p join p.tags t where t like :pattern escape '\\' group by t order by count(p) desc, t asc")
     List<String> tagsStartingWith(@Param("pattern") String pattern, Pageable page);
+
+    /** The tags in use among posts the reader can read matching a LIKE pattern, the most used first. */
+    @Query("select t from NetworkPost p join p.tags t where t like :pattern escape '\\' and p.authorId not in :excluded " +
+        "and (p.communityId is null or p.communityId not in :closed) group by t order by count(p) desc, t asc")
+    List<String> tagsStartingWithReadable(@Param("pattern") String pattern, @Param("excluded") Collection<Long> excluded,
+                                          @Param("closed") Collection<Long> closed, Pageable page);
 
     /** The posts naming one of these tags since then, with their tags. */
     @Query("select distinct p from NetworkPost p join fetch p.tags t where p.id in " +

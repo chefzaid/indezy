@@ -90,11 +90,14 @@ public final class PublicHosts {
             int b1 = bytes[1] & 0xff;
             int b2 = bytes[2] & 0xff;
             int b3 = bytes[3] & 0xff;
-            // fc00::/7 (ULA), 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64), 100::/64 (discard), 2001:db8::/32 (doc).
+            // fc00::/7 (ULA), 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64), 100::/64 (discard), 2001:db8::/32 (doc),
+            // 2002::/16 (6to4 tunneling), 2001:0000::/32 (Teredo tunneling).
             if ((b0 & UNIQUE_LOCAL_MASK) == UNIQUE_LOCAL_PREFIX ||
                 (b0 == 0x00 && b1 == 0x64 && b2 == 0xff && b3 == 0x9b) ||
                 (b0 == 0x01 && b1 == 0x00 && b2 == 0x00 && b3 == 0x00) ||
-                (b0 == 0x20 && b1 == 0x01 && b2 == 0x0d && b3 == 0xb8)) {
+                (b0 == 0x20 && b1 == 0x01 && b2 == 0x0d && b3 == 0xb8) ||
+                (b0 == 0x20 && b1 == 0x02) ||
+                (b0 == 0x20 && b1 == 0x01 && b2 == 0x00 && b3 == 0x00)) {
                 return false;
             }
         }

@@ -9,8 +9,8 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Production `02-deploy` smoke check & port `8081` wiring** (`infra/scripts/ci-release.sh`, `infra/k8s/server.yaml`, `infra/k8s/network-policy.yaml`, `indezy-server/Dockerfile.runtime`): expose port `8081` (`management`) on `Service/indezy-server`, allow `gitlab-runners` to reach `8081`, update `ci-release.sh` smoke check to `:8081/actuator/health`, and update `Dockerfile.runtime` `HEALTHCHECK`.
 - [x] **Traefik `buffering` middleware breaks production SSE stream (`/api/network/stream`)** (`infra/k8s/ingress.yaml`): add a dedicated Ingress for `/api/network/stream` without `apps-indezy-upload-limit@kubernetescrd`.
 - [x] **Gate CI `01-release` on `03-security`** (`.gitlab-ci.yml`): add `03-security` (`artifacts: false`) to `01-release.needs` so critical CVE/secret failures block release.
-- [ ] **Private community & private account privacy leaks** (`NetworkCommunityService`, `NetworkPostService`, `NetworkSearchService`, `NetworkDigestService`, `NetworkMissionAlerts`, `NetworkNotificationService`, `NetworkFeedService`, `NetworkForYouService`): enforce `requireReadable` on community `members()`/`posts()`, pass `communityId` before spam-hold & mentions (store `communityId` on `NetworkHeld`), and apply `closedCommunities` + `follows.locked` consistently across search, digest, mission alerts, notifications, feed, and For You.
-- [ ] **2FA / TOTP security hardening** (`AuthService`, `AuthController`, `UserService`, `UserController`): enforce custom CSRF header & 2FA/MFA check on Keycloak SSO / `/auth/sso/restore`, use atomic conditional `lastTotpStep` claim in `AuthService.login()`, and use `matchingStep()` + per-user rate limiting on `verifyTwoFactor`/`disableTwoFactor`.
+- [x] **Private community & private account privacy leaks** (`NetworkCommunityService`, `NetworkPostService`, `NetworkSearchService`, `NetworkDigestService`, `NetworkMissionAlerts`, `NetworkNotificationService`, `NetworkFeedService`, `NetworkForYouService`): enforce `requireReadable` on community `members()`/`posts()`, pass `communityId` before spam-hold & mentions (store `communityId` on `NetworkHeld`), and apply `closedCommunities` + `follows.locked` consistently across search, digest, mission alerts, notifications, feed, and For You.
+- [x] **2FA / TOTP security hardening** (`AuthService`, `AuthController`, `UserService`, `UserController`): enforce custom CSRF header & 2FA/MFA check on Keycloak SSO / `/auth/sso/restore`, use atomic conditional `lastTotpStep` claim in `AuthService.login()`, and use `matchingStep()` + per-user rate limiting on `verifyTwoFactor`/`disableTwoFactor`.
 - [x] **Fix broken i18n keys rendered verbatim in UI & client emails** (`invoices.component.ts`, `kanban-board.component.html`, `project-detail.component.html`, `project-list.component.html`, `archive.component.html`, `contact-list.component.ts`, `en.json`, `fr.json`).
 - [x] **Fix dead RxJS `switchMap` streams after a single HTTP error** (`admin-accounts`, `member-page`, `network-community`, `post-page`, `tag-page`): wrap inner HTTP calls in `catchError` returning `EMPTY`.
 - [ ] **Fix division by zero (`ArithmeticException`) in `PurchaseOrderService` on Forfait / `dailyRate == 0` missions** (`PurchaseOrderService`).
@@ -23,17 +23,17 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Crediting a quote's final invoice still hides the "Invoice" button** (`QuoteService.toDto()`): exclude `InvoiceStatus.CREDITED` on `invoiceId`.
 - [ ] **French VAT, FEC, Factur-X & invoice-numbering concurrency bugs** (`AccountingExportService`, `InvoiceService`, `FacturXml`): skip `445660` for VAT-exempt expenses & flip negative amounts to positive on opposite side; forbid VAT > 0 on VAT-exempt invoice issue; lock `InvoiceCounter` before `findLatestIssueDate` and lock credited invoice in `creditable()`; use `line.getQuantity().negate()` in `fromQuote()`.
 - [ ] **Block editing invoiced `DRAFT` Activity Reports (CRAs)** (`ActivityReportService.saveReport()`).
-- [ ] **Enforce `User::isActive` across remaining public & background paths** (`CompliancePackService`, `CvShareService`, `ActivityReportService.findByToken`, `BookingService`, `CalendarIcsService`, `NetworkFileService.serve`, `WebhookDeliveryJob`, `AccountEmailService.reset`) and fail closed in `ownerActive()`.
+- [x] **Enforce `User::isActive` across remaining public & background paths** (`CompliancePackService`, `CvShareService`, `ActivityReportService.findByToken`, `BookingService`, `CalendarIcsService`, `NetworkFileService.serve`, `WebhookDeliveryJob`, `AccountEmailService.reset`) and fail closed in `ownerActive()`.
 - [ ] **Complete Client/Contact/Project deletion & Booking cleanup** (`ClientService.remove()`, `ContactService`, `ProjectService`, `BookingService.convertToCrm()`, `ContactPrivacyService`): run contact-reference cleanup on client delete, clear `Booking.contactId`/`projectId`, include bookings in GDPR privacy/retention, and avoid creating an orphan Client before checking existing contact.
 - [ ] **Fix integer overflow in `OptionalPagination.slice()` & expose pagination headers in `CorsConfig`** (`OptionalPagination`, `CorsConfig`).
 - [x] **Fix Prometheus alert expressions (`IndezyServerDown` & `IndezyJvmHeapHigh`)** (`infra/alerts.yaml`).
 - [ ] **Browser Extension Unicode `\b` fix on French accented fields & move captured text to `#posting=` fragment** (`extension/fill.js`, `extension/links.js`, `project-form.component.ts`).
-- [ ] **Fix CGNAT IP rate-limit bypass under native forwarded headers** (`ClientAddress`).
+- [x] **Fix CGNAT IP rate-limit bypass under native forwarded headers** (`ClientAddress`).
 - [ ] **Fix HTTP 500 on French accented filenames in `PdfResponses.attachment()`** (`PdfResponses`).
 - [ ] **Wire optimistic locking (`@Version` + 409 handling) on frontend for 9 newly versioned entities + add backend locking to `PipelineTemplateService`, `SavedOfferSearchService`, `TestimonialService`, and `ComplianceDocumentService.replaceFile()`**.
 - [ ] **Clear cross-account state & cancel post-logout in-flight requests in root singletons & `localStorage`** (`MessageDraftsService`, `PostImpressionsService`, `OfferAlertsService`, `NetworkNoticesService`, `CapabilitiesService`, `BackNavigationService`, `SharedReads`, `AppComponent`, `AuthService`).
 - [x] **Fix remaining Forfait rendering gaps, `reset-password` `passwordMaxBytes`, unsubscribed `OpportunityMapComponent` HTTP call, & missing CRA `canDeactivate` guards** (`client-detail`, `dashboard`, `archive`, `project-email-dialog`, `reset-password`, `opportunity-map`, `/activity-reports`, `/projects/:id`).
-- [ ] **Fail closed in `EncryptedStringConverter.convertToDatabaseColumn()` when delegate is uninitialized** (`EncryptedStringConverter`).
+- [x] **Fail closed in `EncryptedStringConverter.convertToDatabaseColumn()` when delegate is uninitialized** (`EncryptedStringConverter`).
 
 ### Pass 2 Bug fixes — Medium
 
@@ -61,9 +61,9 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Forfait sort, extension fallback & booking conversion polish**: treat `FORFAIT` / `dailyRate: 0` as null on ascending rate sort; preserve extension-captured description in `fillFromOffer()` when scrape description is empty; localize `BookingService.convertToCrm()` role prefix, auto-assign active season, and avoid `dailyRate = 0`.
 - [ ] **Add `@Valid` / null-body guards on remaining 9 `@RequestBody` endpoints** (`ActivityReportController`, `InvoiceController`, `QuoteController`, `AccountDeletionController`, `CvProfileController`, `NetworkMessageController`, `NetworkLiveController`, `PushController`).
 - [ ] **Complete GDPR export & deletion-hold API token revocation** (`UserDataExportService` branding metadata/notifications/preferences, lightweight template summary, null-safe maps; `AccountDeletionService.request()` revoke API tokens).
-- [ ] **Minor K8s, observability & SSRF polish**: add RFC special CIDRs to `allow-indezy-server-egress`, add `preStop` sleep to `web.yaml`, exclude actuator from Grafana Panel 3 denominator, block IPv6 `2002::/16` & `2001:0000::/32` in `PublicHosts`.
+- [x] **Minor K8s, observability & SSRF polish**: add RFC special CIDRs to `allow-indezy-server-egress`, add `preStop` sleep to `web.yaml`, exclude actuator from Grafana Panel 3 denominator, block IPv6 `2002::/16` & `2001:0000::/32` in `PublicHosts`.
 - [ ] **Minor frontend i18n, a11y & dialog-guard polish**: `quotes.component.html` `aria-label`, `/profile?tab=billing` links, `compliance.openedOne` param parity, `ProfileCvCardComponent.translateInto()` busy guard, and `askBeforeClosing()` on 3 dialogs.
-- [ ] **Safe `AiClient` LRU eviction lifecycle** (avoid closing an `AnthropicClient` while an in-flight request uses it).
+- [x] **Safe `AiClient` LRU eviction lifecycle** (avoid closing an `AnthropicClient` while an in-flight request uses it).
 
 ### Pass 2 Enhancements — High
 
@@ -71,7 +71,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [ ] **Global Search deep-linking for new categories (`invoices`, `quotes`, `expenses`, `sources`)** so clicking a hit opens or filters the exact record (including month for expenses).
 - [ ] **Connect Browser Extension captured text (`#posting=...`) into `AiPostingDialogComponent`** with 1-click "Extract with AI" on login-walled postings.
 - [ ] **Add missing DB indexes on 10 `@CollectionTable` join columns** (`invoice_lines`, `quote_lines`, `network_post_tags`, `compliance_pack_documents`, `user_skill_details`, `pipeline_template_steps`, `interview_step_checklist`, `project_contract_checks`, `webhook_events`, `api_token_scopes`).
-- [ ] **Hash remaining plaintext public tokens at rest (`Booking.cancelToken`, `Freelance.calendarFeedToken`) & rate-limit public `.ics` feeds**.
+- [x] **Hash remaining plaintext public tokens at rest (`Booking.cancelToken`, `Freelance.calendarFeedToken`) & rate-limit public `.ics` feeds**.
 - [ ] **Migrate `Invoices`, `Quotes`, and `Expenses` to precomputed state + `ChangeDetectionStrategy.OnPush`** and add "Clear filters" CTA to Invoices & Quotes.
 
 ### Pass 2 Enhancements — Medium
@@ -88,7 +88,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 
 - [ ] **Add `Ctrl/Cmd+K` alias for Global Search & consistent keyboard row link on `ContactList`**.
 - [x] **Mobile-friendly "Open in new tab" fallback in `CompliancePreviewDialogComponent`**.
-- [ ] **Deferred/reference-counted close on `AiClient` LRU eviction** (paired with safe LRU lifecycle).
+- [x] **Deferred/reference-counted close on `AiClient` LRU eviction** (paired with safe LRU lifecycle).
 
 ## High priority — Full-app audit (2026-12-21)
 

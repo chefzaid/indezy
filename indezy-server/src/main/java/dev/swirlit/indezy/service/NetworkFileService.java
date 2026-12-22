@@ -61,6 +61,12 @@ public class NetworkFileService {
     private final MalwareScanner scanner;
     private final Clock clock;
     private final Transactions transactions;
+    private dev.swirlit.indezy.repository.UserRepository users;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setUsers(dev.swirlit.indezy.repository.UserRepository userRepo) {
+        this.users = userRepo;
+    }
 
     /** A file as served: its name, type, bytes, whether the browser shows it, and how long it may keep it. */
     public record Served(String name, String contentType, byte[] content, boolean inline, long maxAgeSeconds) {
@@ -200,6 +206,10 @@ public class NetworkFileService {
             throw new ResourceNotFoundException("No such file");
         }
         NetworkFile file = files.findById(fileId).orElseThrow(() -> new ResourceNotFoundException("No such file"));
+        dev.swirlit.indezy.repository.UserRepository userRepo = this.users;
+        if (userRepo != null && !userRepo.findById(file.getOwnerId()).map(dev.swirlit.indezy.model.User::isActive).orElse(false)) {
+            throw new ResourceNotFoundException("No such file");
+        }
         NetworkFileContent content = contents.findById(fileId).orElseThrow(() -> new ResourceNotFoundException("No such file"));
         long maxAge = Math.max(0, expires - now.getEpochSecond());
         if (preview) {

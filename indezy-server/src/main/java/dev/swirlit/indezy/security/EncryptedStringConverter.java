@@ -69,7 +69,7 @@ public final class EncryptedStringConverter implements AttributeConverter<String
         }
         EncryptedStringConverter converter = delegate();
         if (converter == null) {
-            return attribute;
+            throw new IllegalStateException("Encryption converter is not initialized");
         }
         return converter.encrypt(attribute);
     }

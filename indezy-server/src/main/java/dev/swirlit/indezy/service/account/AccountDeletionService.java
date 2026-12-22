@@ -45,6 +45,12 @@ public class AccountDeletionService {
     private final AccountDeletionEmailComposer composer;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private dev.swirlit.indezy.service.ApiTokenService apiTokens;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setApiTokens(dev.swirlit.indezy.service.ApiTokenService tokenService) {
+        this.apiTokens = tokenService;
+    }
 
     /** When an account on hold is deleted for good. */
     public static LocalDate purgeOn(User user) {
@@ -72,6 +78,10 @@ public class AccountDeletionService {
             user.setDeletedAt(LocalDateTime.now(clock));
             users.save(user);
             int ended = sessions.endAll(userId);
+            dev.swirlit.indezy.service.ApiTokenService tokenService = this.apiTokens;
+            if (tokenService != null) {
+                tokenService.revokeAll(userId);
+            }
             LocalDate purgeOn = purgeOn(user);
             events.record(userId, AccountEventType.ACCOUNT_DELETION_REQUESTED, purgeOn.toString());
             log.info("Account {} asked for its deletion: on hold until {}, {} sessions ended", userId, purgeOn, ended);

@@ -28,6 +28,10 @@ public class NetworkHeld extends BaseEntity {
     @Column(name = "parent_id")
     private Long parentId;
 
+    /** The community a held post was written in; null for a regular post or a comment. */
+    @Column(name = "community_id")
+    private Long communityId;
+
     @Column(name = "text", nullable = false, length = NetworkPost.TEXT_MAX)
     private String text;
 

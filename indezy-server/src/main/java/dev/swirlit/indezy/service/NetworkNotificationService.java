@@ -1,10 +1,15 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.admin.AdminService;
 import dev.swirlit.indezy.dto.NetworkDtos;
+import dev.swirlit.indezy.model.NetworkCommunity;
+import dev.swirlit.indezy.model.NetworkCommunityMember;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkNotification;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
+import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
 import dev.swirlit.indezy.repository.NetworkCommunityRepository;
+import dev.swirlit.indezy.repository.NetworkFollowRepository;
 import dev.swirlit.indezy.repository.NetworkIdeaRepository;
 import dev.swirlit.indezy.repository.NetworkMeetupRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
@@ -13,6 +18,7 @@ import dev.swirlit.indezy.repository.NetworkPostRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import dev.swirlit.indezy.realtime.NetworkEvents;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +72,17 @@ public class NetworkNotificationService {
     private final NetworkRestrictionRepository restrictions;
     private final NetworkPostRepository posts;
     private final NetworkEvents events;
+    private NetworkCommunityMemberRepository communityMembers;
+    private NetworkFollowRepository followRepository;
+    private AdminService admin;
+
+    @Autowired(required = false)
+    void setPrivacyDependencies(NetworkCommunityMemberRepository cmRepo, NetworkFollowRepository fRepo,
+                                AdminService adminService) {
+        this.communityMembers = cmRepo;
+        this.followRepository = fRepo;
+        this.admin = adminService;
+    }
 
     /** Tells the recipient, unless it is the actor, they are away or turned the kind off, or a block stands between them. */
     void notify(Long recipientId, Long actorId, NetworkNotificationType type, Long postId) {
@@ -135,13 +152,39 @@ public class NetworkNotificationService {
 
     /** Tells each member the text mentions by their @handle, up to {@value #MAX_MENTIONS}. */
     void mentions(String text, Long actorId, Long postId) {
+        mentions(text, actorId, postId, null);
+    }
+
+    /**
+     * Tells each member the text mentions by their @handle, scoped to members who can read the post
+     * (active members of a private community, and approved followers of a private author).
+     */
+    void mentions(String text, Long actorId, Long postId, Long communityId) {
         Set<String> handles = new LinkedHashSet<>();
         Matcher matcher = MENTION.matcher(text);
         while (matcher.find() && handles.size() < MAX_MENTIONS) {
             handles.add(matcher.group(1));
         }
-        handles.forEach(handle -> members.findByHandle(handle).filter(NetworkMember::isActive)
-            .ifPresent(member -> notify(member.getUserId(), actorId, NetworkNotificationType.MENTION, postId)));
+        boolean privateCommunity = communityId != null && communities.findById(communityId).map(NetworkCommunity::isPrivate).orElse(false);
+        boolean privateAuthor = members.findByUserId(actorId).map(member -> Boolean.TRUE.equals(member.getPrivateCard())).orElse(false);
+        NetworkCommunityMemberRepository cmRepo = this.communityMembers;
+        NetworkFollowRepository fRepo = this.followRepository;
+        AdminService adminService = this.admin;
+        handles.forEach(handle -> members.findByHandle(handle).filter(NetworkMember::isActive).ifPresent(member -> {
+            Long recipientId = member.getUserId();
+            if (privateCommunity && cmRepo != null && (adminService == null || !adminService.isAdmin(recipientId))) {
+                boolean inCommunity = cmRepo.findByCommunityIdAndUserId(communityId, recipientId)
+                    .filter(m -> !m.isRemoved() && !m.isPending()).isPresent();
+                if (!inCommunity) {
+                    return;
+                }
+            }
+            if (privateAuthor && fRepo != null && !recipientId.equals(actorId) &&
+                    fRepo.findByFollowerIdAndFollowedId(recipientId, actorId).isEmpty()) {
+                return;
+            }
+            notify(recipientId, actorId, NetworkNotificationType.MENTION, postId);
+        }));
     }
 
     /** The member's notifications, grouped, the newest group first; those of members away or blocked either way left out. */
@@ -160,8 +203,17 @@ public class NetworkNotificationService {
         Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(groups.values().stream().flatMap(List::stream)
             .map(NetworkNotification::getActorId).toList());
         Map<Long, String> excerpts = new LinkedHashMap<>();
-        posts.findAllById(groups.values().stream().map(List::getFirst).map(NetworkNotification::getPostId).filter(Objects::nonNull)
-            .distinct().toList()).forEach(post -> excerpts.put(post.getId(), excerpt(post.getText())));
+        Set<Long> closed = closedCommunities(userId);
+        List<dev.swirlit.indezy.model.NetworkPost> referencedPosts = posts.findAllById(groups.values().stream()
+            .map(List::getFirst).map(NetworkNotification::getPostId).filter(Objects::nonNull).distinct().toList());
+        Set<Long> lockedAuthors = lockedAuthorsFor(userId, referencedPosts);
+        referencedPosts.forEach(post -> {
+            boolean hidden = blocked.contains(post.getAuthorId()) || lockedAuthors.contains(post.getAuthorId()) ||
+                (post.getCommunityId() != null && closed.contains(post.getCommunityId()));
+            if (!hidden) {
+                excerpts.put(post.getId(), excerpt(post.getText()));
+            }
+        });
         Map<Long, Optional<NetworkDtos.CommunityRef>> places = new LinkedHashMap<>();
         return groups.values().stream().map(group -> {
             NetworkNotification latest = group.getFirst();
@@ -252,6 +304,42 @@ public class NetworkNotificationService {
                 .forEach(name -> types.add(NetworkNotificationType.valueOf(name)));
         }
         return types;
+    }
+
+    private Set<Long> lockedAuthorsFor(Long viewerId, List<dev.swirlit.indezy.model.NetworkPost> referencedPosts) {
+        NetworkFollowRepository fRepo = this.followRepository;
+        if (fRepo == null || referencedPosts.isEmpty()) {
+            return Set.of();
+        }
+        List<Long> authorIds = referencedPosts.stream().map(dev.swirlit.indezy.model.NetworkPost::getAuthorId)
+            .filter(id -> id != null && !id.equals(viewerId)).distinct().toList();
+        if (authorIds.isEmpty()) {
+            return Set.of();
+        }
+        List<Long> privateAuthors = members.findByUserIdInAndActiveTrue(authorIds).stream()
+            .filter(member -> Boolean.TRUE.equals(member.getPrivateCard()))
+            .map(NetworkMember::getUserId).toList();
+        if (privateAuthors.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> followed = fRepo.findByFollowerIdAndFollowedIdIn(viewerId, privateAuthors).stream()
+            .map(dev.swirlit.indezy.model.NetworkFollow::getFollowedId).collect(Collectors.toSet());
+        return privateAuthors.stream().filter(id -> !followed.contains(id)).collect(Collectors.toSet());
+    }
+
+    private Set<Long> closedCommunities(Long userId) {
+        NetworkCommunityMemberRepository cmRepo = this.communityMembers;
+        AdminService adminService = this.admin;
+        if (cmRepo == null || (adminService != null && adminService.isAdmin(userId))) {
+            return Set.of();
+        }
+        List<NetworkCommunity> priv = communities.findByPrivateCommunityTrue();
+        if (priv.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> in = cmRepo.findByUserIdAndRemovedFalse(userId).stream()
+            .filter(m -> !m.isPending()).map(NetworkCommunityMember::getCommunityId).collect(Collectors.toSet());
+        return priv.stream().map(NetworkCommunity::getId).filter(id -> !in.contains(id)).collect(Collectors.toSet());
     }
 
     private static String excerpt(String text) {

@@ -5,11 +5,14 @@ import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.CompliancePack;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.repository.ComplianceDocumentRepository;
 import dev.swirlit.indezy.repository.CompliancePackRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +40,12 @@ public class CompliancePackService {
     private final ComplianceDocumentRepository documents;
     private final FreelanceRepository freelances;
     private final Clock clock;
+    private UserRepository users;
+
+    @Autowired(required = false)
+    void setUsers(UserRepository userRepo) {
+        this.users = userRepo;
+    }
 
     @Transactional(readOnly = true)
     public List<ComplianceDtos.Pack> list(Long freelanceId) {
@@ -77,10 +86,11 @@ public class CompliancePackService {
     public ComplianceDtos.PublicPack open(String token) {
         CompliancePack pack = valid(token);
         packs.opened(pack.getId(), clock.instant());
-        List<ComplianceDtos.PublicDocument> shared = documents.findSummaries(pack.getFreelanceId(), pack.getDocumentIds()).stream()
-            .map(summary -> new ComplianceDtos.PublicDocument(summary.getId(), summary.getType(), summary.getLabel(), summary.getFileName(),
-                summary.getIssuedOn(), summary.getExpiresOn()))
-            .toList();
+        List<ComplianceDtos.PublicDocument> shared = pack.getDocumentIds().isEmpty() ? List.of() :
+            documents.findSummaries(pack.getFreelanceId(), pack.getDocumentIds()).stream()
+                .map(summary -> new ComplianceDtos.PublicDocument(summary.getId(), summary.getType(), summary.getLabel(), summary.getFileName(),
+                    summary.getIssuedOn(), summary.getExpiresOn()))
+                .toList();
         String sharedBy = freelances.findById(pack.getFreelanceId()).map(CompliancePackService::name).orElse("");
         return new ComplianceDtos.PublicPack(sharedBy, pack.getRecipient(), pack.getExpiresAt(), shared);
     }
@@ -96,14 +106,26 @@ public class CompliancePackService {
             .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
     }
 
-    /** A pack whose link still opens; any other token reads as not found, whatever the reason. */
+    /** A pack whose link still opens and whose owner is active; any other token reads as not found. */
     private CompliancePack valid(String token) {
         if (token == null || token.isBlank()) {
             throw new ResourceNotFoundException("Link invalid or expired");
         }
         return packs.findByTokenHash(Tokens.sha256Hex(token.strip()))
             .filter(pack -> pack.getRevokedAt() == null && pack.getExpiresAt().isAfter(clock.instant()))
+            .filter(pack -> ownerActive(pack.getFreelanceId()))
             .orElseThrow(() -> new ResourceNotFoundException("Link invalid or expired"));
+    }
+
+    private boolean ownerActive(Long freelanceId) {
+        UserRepository userRepo = this.users;
+        if (userRepo == null) {
+            return true;
+        }
+        return freelances.findById(freelanceId)
+            .flatMap(freelance -> userRepo.findByEmail(freelance.getEmail()))
+            .map(User::isActive)
+            .orElse(false);
     }
 
     private ComplianceDtos.Pack toDto(CompliancePack pack) {

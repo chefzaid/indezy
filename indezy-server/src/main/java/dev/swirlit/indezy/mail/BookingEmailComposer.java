@@ -81,6 +81,12 @@ public class BookingEmailComposer {
     /** Confirmation email sent to the recruiter after booking, with a cancel link and attached .ics calendar invite. */
     public Email composeRecruiterConfirmation(Booking booking, String freelancerName, String freelancerEmail,
                                               String icsContent, DocumentLanguage language) {
+        return composeRecruiterConfirmation(booking, freelancerName, freelancerEmail, booking.getCancelToken(), icsContent, language);
+    }
+
+    /** Confirmation email sent to the recruiter with an explicit unhashed cancel token and attached .ics calendar invite. */
+    public Email composeRecruiterConfirmation(Booking booking, String freelancerName, String freelancerEmail,
+                                              String rawCancelToken, String icsContent, DocumentLanguage language) {
         boolean english = language == DocumentLanguage.EN;
         Locale locale = language.locale();
         ZonedDateTime start = booking.getStartsAt().atZone(PARIS);
@@ -90,7 +96,7 @@ public class BookingEmailComposer {
             "Appel confirmé avec " + freelancerName + " — " + when;
         String heading = english ? "Your call with " + freelancerName + " is confirmed" :
             "Votre appel avec " + freelancerName + " est confirmé";
-        String cancelUrl = properties.appUrl() + "/book/cancel/" + booking.getCancelToken();
+        String cancelUrl = properties.appUrl() + "/book/cancel/" + rawCancelToken;
         String cancelLabel = english ? "Cancel this call" : "Annuler cet appel";
 
         StringBuilder html = new StringBuilder("<h1 style=\"font-size:20px;margin:0 0 16px\">").append(escape(heading)).append("</h1>")

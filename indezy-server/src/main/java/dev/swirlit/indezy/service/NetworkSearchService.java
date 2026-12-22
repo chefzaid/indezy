@@ -61,8 +61,11 @@ public class NetworkSearchService {
             .map(seen -> memberHit(words, seen)).filter(Objects::nonNull).limit(max).toList();
         Set<Long> unread = new HashSet<>(blocked);
         unread.addAll(follows.locked(userId));
+        Set<Long> closed = posts.closedCommunities(userId);
         List<NetworkPost> matching = postRepository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, POSTS_SEARCHED)).stream()
-            .filter(post -> !unread.contains(post.getAuthorId()) && GlobalSearchService.containsAll(post.getText(), words)).toList();
+            .filter(post -> !unread.contains(post.getAuthorId()) &&
+                (post.getCommunityId() == null || !closed.contains(post.getCommunityId())) &&
+                GlobalSearchService.containsAll(post.getText(), words)).toList();
         Map<Long, Optional<NetworkDtos.MemberCard>> authors = posts.authorCards(matching.stream().map(NetworkPost::getAuthorId).toList());
         List<Hit> postHits = matching.stream()
             .map(post -> authors.getOrDefault(post.getAuthorId(), Optional.empty()).map(author -> postHit(words, post, author)))

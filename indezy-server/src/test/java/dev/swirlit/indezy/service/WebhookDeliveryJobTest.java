@@ -100,6 +100,7 @@ class WebhookDeliveryJobTest {
 
     @Test
     void refusesAHostThatTurnedPrivate() {
+        webhook.setUrl("https://127.0.0.1/hook");
         WebhookDeliveryJob guarded = new WebhookDeliveryJob(deliveries, webhooks, new WebhookAddresses(false), Clock.fixed(NOW, ZoneOffset.UTC),
             new Immediate());
         guarded.deliverDue();

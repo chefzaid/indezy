@@ -196,7 +196,7 @@ public class BookingService {
             }
         }
         return new BookingDtos.Confirmation(booking.getStartsAt(), booking.getEndsAt(),
-            freelancer(booking.getFreelanceId()), booking.getCancelToken());
+            freelancer(booking.getFreelanceId()), token.strip());
     }
 
     /** Converts a booked call into a CRM client + contact (reusing matches) and optionally creates a pipeline opportunity. */
@@ -284,7 +284,8 @@ public class BookingService {
         booking.setEmail(request.email().strip());
         booking.setCompany(blankToNull(request.company()));
         booking.setMessage(blankToNull(request.message()));
-        booking.setCancelToken(Tokens.random());
+        String rawCancelToken = Tokens.random();
+        booking.setCancelToken(Tokens.sha256Hex(rawCancelToken));
         Booking saved = bookings.save(booking);
         String freelancerName = freelancer(page.getFreelanceId());
         log.info("Booking {} made through the link of workspace {}", saved.getId(), page.getFreelanceId());
@@ -292,8 +293,9 @@ public class BookingService {
         String ics = CalendarIcsService.bookingIcs(saved, freelancerName, clock.instant());
         DocumentLanguage lang = ownerLanguage(page.getFreelanceId());
         sendAfterCommit(emailComposer == null ? null :
-            emailComposer.composeRecruiterConfirmation(saved, freelancerName, ownerEmail(page.getFreelanceId()), ics, lang));
-        return new BookingDtos.Confirmation(saved.getStartsAt(), saved.getEndsAt(), freelancerName, saved.getCancelToken());
+            emailComposer.composeRecruiterConfirmation(saved, freelancerName, ownerEmail(page.getFreelanceId()),
+                rawCancelToken, ics, lang));
+        return new BookingDtos.Confirmation(saved.getStartsAt(), saved.getEndsAt(), freelancerName, rawCancelToken);
     }
 
     private List<BookingDtos.Day> free(BookingPage page) {
@@ -333,14 +335,18 @@ public class BookingService {
     }
 
     private boolean ownerActive(BookingPage page) {
+        return ownerActive(page.getFreelanceId());
+    }
+
+    private boolean ownerActive(Long freelanceId) {
         UserRepository userRepo = this.users;
         if (userRepo == null) {
             return true;
         }
-        return freelances.findById(page.getFreelanceId())
+        return freelances.findById(freelanceId)
             .flatMap(freelance -> userRepo.findByEmail(freelance.getEmail()))
             .map(User::isActive)
-            .orElse(true);
+            .orElse(false);
     }
 
     private String freelancer(Long freelanceId) {
@@ -374,7 +380,10 @@ public class BookingService {
         if (token == null || token.isBlank()) {
             throw new ResourceNotFoundException("Booking not found");
         }
-        return bookings.findByCancelToken(token.strip())
+        String cleaned = token.strip();
+        return bookings.findByCancelToken(Tokens.sha256Hex(cleaned))
+            .or(() -> bookings.findByCancelToken(cleaned))
+            .filter(booking -> ownerActive(booking.getFreelanceId()))
             .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
     }
 

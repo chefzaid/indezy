@@ -162,8 +162,10 @@ public class NetworkFeedService {
             return Map.of();
         }
         Set<Long> left = excluded(userId);
+        Set<Long> closed = postService.closedCommunities(userId);
         List<NetworkPost> readable = posts.findAllById(ids.stream().limit(NetworkPostService.PAGE_SIZE * 5L).toList()).stream()
-            .filter(post -> post.getKind() == NetworkPostKind.MISSION && !left.contains(post.getAuthorId())).toList();
+            .filter(post -> post.getKind() == NetworkPostKind.MISSION && !left.contains(post.getAuthorId()) &&
+                (post.getCommunityId() == null || !closed.contains(post.getCommunityId()))).toList();
         return missionMatches.scores(freelanceId, readable);
     }
 
@@ -228,8 +230,10 @@ public class NetworkFeedService {
         network.requireMember(userId);
         Set<Long> unseen = new HashSet<>(restrictions.blockedEitherWay(userId));
         unseen.addAll(follows.locked(userId));
+        Set<Long> closed = postService.closedCommunities(userId);
         Map<String, Long> counts = new HashMap<>();
-        List<NetworkPost> recent = posts.recentWithTags(LocalDateTime.now(clock).minus(TRENDING_WINDOW));
+        List<NetworkPost> recent = posts.recentWithTags(LocalDateTime.now(clock).minus(TRENDING_WINDOW)).stream()
+            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId())).toList();
         // The authors still in the network, read together.
         Set<Long> present = postService.authorCards(recent.stream().map(NetworkPost::getAuthorId).filter(author -> !unseen.contains(author))
             .distinct().toList()).entrySet().stream().filter(entry -> entry.getValue().isPresent()).map(Map.Entry::getKey)
@@ -253,7 +257,8 @@ public class NetworkFeedService {
         if (!TAG_START.matcher(start).matches()) {
             return List.of();
         }
-        return posts.tagsStartingWith(start.replace("_", "\\_") + "%", PageRequest.of(0, SUGGESTED));
+        return posts.tagsStartingWithReadable(start.replace("_", "\\_") + "%", placeholder(excluded(userId), -1L),
+            placeholder(postService.closedCommunities(userId), -1L), PageRequest.of(0, SUGGESTED));
     }
 
     private Sources sources(Long userId) {

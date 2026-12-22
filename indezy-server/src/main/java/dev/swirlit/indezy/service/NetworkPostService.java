@@ -115,6 +115,12 @@ public class NetworkPostService {
     /** Posts the text, unless the spam score holds it for review: then nothing is published yet. */
     @Transactional
     public Optional<NetworkDtos.Post> post(Long userId, NetworkDtos.NewPost request) {
+        return post(userId, request, null);
+    }
+
+    /** Posts the text (optionally inside a community), holding its community when spam-held and scoping mentions. */
+    @Transactional
+    public Optional<NetworkDtos.Post> post(Long userId, NetworkDtos.NewPost request, Long communityId) {
         network.requireMember(userId);
         limits.post(userId);
         String text = request.text().strip();
@@ -124,21 +130,34 @@ public class NetworkPostService {
         if (kind == NetworkPostKind.POLL && poll == null) {
             throw new IllegalArgumentException("A poll has two to four choices");
         }
-        Optional<Long> held = spam.hold(userId, null, null, text);
+        Optional<Long> held = spam.hold(userId, null, null, communityId, text);
         held.ifPresent(heldId -> files.attachToHeld(userId, request.files(), heldId));
-        return held.isPresent() ? Optional.empty() : Optional.of(publish(userId, text, kind, details, poll, request.files()));
+        return held.isPresent() ? Optional.empty() :
+            Optional.of(publish(userId, text, kind, details, poll, request.files(), communityId));
     }
 
     /** Publishes the member's post: posted, or let go by an administrator once held (then as a plain post). */
     NetworkDtos.Post publish(Long userId, String text) {
-        return publish(userId, text, NetworkPostKind.POST, null, null, null);
+        return publish(userId, text, null);
+    }
+
+    /** Publishes a post, restoring its community (when still open to the author) for moderator-released held posts. */
+    NetworkDtos.Post publish(Long userId, String text, Long communityId) {
+        return publish(userId, text, NetworkPostKind.POST, null, null, null, communityId);
     }
 
     private NetworkDtos.Post publish(Long userId, String text, NetworkPostKind kind, NetworkPostDetails details, NetworkDtos.NewPoll poll,
-                                     List<NetworkFileDtos.Ref> attached) {
+                                     List<NetworkFileDtos.Ref> attached, Long communityId) {
         NetworkMember author = network.requireMember(userId);
+        if (communityId != null) {
+            communities.findById(communityId).orElseThrow(() -> new ResourceNotFoundException(NetworkCommunityService.NOT_FOUND));
+            communityMembers.findByCommunityIdAndUserId(communityId, userId)
+                .filter(membership -> !membership.isRemoved() && !membership.isPending())
+                .orElseThrow(() -> new InvalidStateException("Only its members post in a community"));
+        }
         NetworkPost post = new NetworkPost();
         post.setAuthorId(userId);
+        post.setCommunityId(communityId);
         post.setText(text);
         post.setKind(kind);
         post.setDetails(details);
@@ -149,7 +168,7 @@ public class NetworkPostService {
         posts.save(post);
         files.attachToPost(userId, attached, post.getId());
         previews.refresh(post);
-        notices.mentions(post.getText(), userId, post.getId());
+        notices.mentions(post.getText(), userId, post.getId(), communityId);
         if (kind == NetworkPostKind.MISSION) {
             missionAlerts.published(post);
         }
@@ -206,7 +225,12 @@ public class NetworkPostService {
         if (follows.locked(viewerId).contains(member.getUserId())) {
             return new NetworkDtos.Posts(List.of(), Math.max(0, page), false);
         }
-        return page(List.of(member.getUserId()), viewerId, page);
+        Set<Long> closed = closedCommunities(viewerId);
+        PageRequest asked = PageRequest.of(Math.max(0, page), PAGE_SIZE);
+        if (closed.isEmpty()) {
+            return page(posts.findByAuthorIdInOrderByCreatedAtDescIdDesc(List.of(member.getUserId()), asked), viewerId);
+        }
+        return page(posts.byAuthorExcludingCommunities(member.getUserId(), closed, asked), viewerId);
     }
 
     /** Every post of the account, the newest first, for its data export (without the author card: it is the account's). */
@@ -228,10 +252,6 @@ public class NetworkPostService {
             bookmarks.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream().map(NetworkBookmark::getPostId).toList(),
             followRepository.following(userId).stream().map(NetworkMember::getHandle).toList(),
             tagFollows.findByUserIdOrderByTagAsc(userId).stream().map(NetworkTagFollow::getTag).toList());
-    }
-
-    private NetworkDtos.Posts page(Collection<Long> authors, Long readerId, int page) {
-        return page(posts.findByAuthorIdInOrderByCreatedAtDescIdDesc(authors, PageRequest.of(Math.max(0, page), PAGE_SIZE)), readerId);
     }
 
     NetworkDtos.Posts page(Page<NetworkPost> found, Long readerId) {

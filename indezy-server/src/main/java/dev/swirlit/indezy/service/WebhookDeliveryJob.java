@@ -57,6 +57,15 @@ public class WebhookDeliveryJob {
     private final TransactionTemplate transaction;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER)
         .build();
+    private dev.swirlit.indezy.repository.FreelanceRepository freelances;
+    private dev.swirlit.indezy.repository.UserRepository users;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAccountRepositories(dev.swirlit.indezy.repository.FreelanceRepository freelanceRepo,
+                                dev.swirlit.indezy.repository.UserRepository userRepo) {
+        this.freelances = freelanceRepo;
+        this.users = userRepo;
+    }
 
     @Value("${indezy.webhooks.delivery-enabled:true}")
     private boolean enabled = true;
@@ -104,10 +113,23 @@ public class WebhookDeliveryJob {
     private void deliver(Long id) {
         Optional<Attempt> attempt = transaction.execute(status -> deliveries.findById(id).flatMap(delivery ->
             webhooks.findById(delivery.getWebhookId()).filter(Webhook::isActive)
+                .filter(webhook -> ownerActive(webhook.getFreelanceId()))
                 .map(webhook -> new Attempt(delivery.getId(), delivery.getEvent().name(), delivery.getPayload(), webhook.getUrl(),
                     webhook.getSecret()))));
         Outcome outcome = attempt.map(this::send).orElse(new Outcome(null, "The webhook is off or deleted"));
         transaction.executeWithoutResult(status -> record(id, outcome, attempt.isEmpty()));
+    }
+
+    private boolean ownerActive(Long freelanceId) {
+        dev.swirlit.indezy.repository.FreelanceRepository freelanceRepo = this.freelances;
+        dev.swirlit.indezy.repository.UserRepository userRepo = this.users;
+        if (freelanceRepo == null || userRepo == null) {
+            return true;
+        }
+        return freelanceRepo.findById(freelanceId)
+            .flatMap(freelance -> userRepo.findByEmail(freelance.getEmail()))
+            .map(dev.swirlit.indezy.model.User::isActive)
+            .orElse(false);
     }
 
     private Outcome send(Attempt attempt) {

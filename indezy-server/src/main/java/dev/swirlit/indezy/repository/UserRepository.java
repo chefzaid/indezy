@@ -16,6 +16,11 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
+    /** Claims a TOTP time step atomically so concurrent logins cannot replay the same code: 1 when claimed. */
+    @Modifying
+    @Query("update User u set u.lastTotpStep = :step where u.id = :id and (u.lastTotpStep is null or u.lastTotpStep < :step)")
+    int claimTotpStep(@Param("id") Long id, @Param("step") long step);
+
     /** Claims today's follow-ups push for an account, for one replica only: 1 when this one claimed it. */
     @Modifying
     @Query("update User u set u.followUpsPushedOn = :today where u.id = :id and (u.followUpsPushedOn is null or u.followUpsPushedOn < :today)")

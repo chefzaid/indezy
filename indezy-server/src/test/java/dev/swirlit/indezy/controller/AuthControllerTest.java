@@ -316,12 +316,14 @@ class AuthControllerTest {
     }
 
     @Test
-    void restoreSso_ShouldRequirePostAndRestoreAccount() {
+    void restoreSso_ShouldRequirePostAndCustomHeaderAndRestoreAccount() {
+        assertThat(authController.restoreSso("keycloak-token", null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
         LoginResponse loginResponse = new LoginResponse();
         loginResponse.setToken("jwt-restored");
         when(authService.loginWithKeycloak("keycloak-token", true)).thenReturn(loginResponse);
 
-        ResponseEntity<LoginResponse> response = authController.restoreSso("keycloak-token");
+        ResponseEntity<LoginResponse> response = authController.restoreSso("keycloak-token", "XMLHttpRequest");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isSameAs(loginResponse);

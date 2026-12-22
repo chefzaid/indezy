@@ -6,11 +6,14 @@ import dev.swirlit.indezy.dto.DossierDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.CvShare;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DossierFormat;
 import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.repository.CvShareRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +43,12 @@ public class CvShareService {
     private final CvVersionService versions;
     private final Clock clock;
     private final Transactions transactions;
+    private UserRepository users;
+
+    @Autowired(required = false)
+    void setUsers(UserRepository userRepo) {
+        this.users = userRepo;
+    }
 
     /** The profiles' names and the versions shared, to name each link by. */
     private record Names(Map<Long, String> profiles, Map<Long, CvVersionService.Named> versions) {
@@ -151,14 +160,23 @@ public class CvShareService {
             .orElseThrow(() -> new ResourceNotFoundException("Link invalid or expired"));
     }
 
-    /** A link that still opens; any other token reads as not found, whatever the reason. */
+    /** A link that still opens and whose owner is active; any other token reads as not found. */
     private CvShare valid(String token) {
         if (token == null || token.isBlank()) {
             throw new ResourceNotFoundException("Link invalid or expired");
         }
         return shares.findByTokenHash(Tokens.sha256Hex(token.strip()))
             .filter(share -> share.getRevokedAt() == null && share.getExpiresAt().isAfter(clock.instant()))
+            .filter(share -> ownerActive(share.getUserId()))
             .orElseThrow(() -> new ResourceNotFoundException("Link invalid or expired"));
+    }
+
+    private boolean ownerActive(Long userId) {
+        UserRepository userRepo = this.users;
+        if (userRepo == null) {
+            return true;
+        }
+        return userId != null && userRepo.findById(userId).map(User::isActive).orElse(false);
     }
 
     private CvShareDtos.Share dto(CvShare share, Names names) {

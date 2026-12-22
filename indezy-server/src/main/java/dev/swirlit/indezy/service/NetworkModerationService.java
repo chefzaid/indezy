@@ -211,7 +211,7 @@ public class NetworkModerationService {
         if (publish) {
             try {
                 if (kept.getPostId() == null) {
-                    files.release(kept.getId(), postService.publish(kept.getAuthorId(), kept.getText()).id());
+                    files.release(kept.getId(), postService.publish(kept.getAuthorId(), kept.getText(), kept.getCommunityId()).id());
                 } else {
                     commentService.publish(kept.getAuthorId(), kept.getPostId(), kept.getParentId(), kept.getText());
                 }

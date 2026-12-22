@@ -1,11 +1,17 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.NetworkDtos;
+import dev.swirlit.indezy.model.NetworkCommunity;
+import dev.swirlit.indezy.model.NetworkCommunityMember;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
+import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
+import dev.swirlit.indezy.repository.NetworkCommunityRepository;
+import dev.swirlit.indezy.repository.NetworkFollowRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -29,6 +35,17 @@ public class NetworkMissionAlerts {
     private final NetworkService network;
     private final NetworkMemberRepository members;
     private final NetworkNotificationService notices;
+    private NetworkFollowRepository followRepository;
+    private NetworkCommunityRepository communities;
+    private NetworkCommunityMemberRepository communityMembers;
+
+    @Autowired(required = false)
+    void setPrivacyDependencies(NetworkFollowRepository follows, NetworkCommunityRepository communityRepo,
+                                NetworkCommunityMemberRepository memberRepo) {
+        this.followRepository = follows;
+        this.communities = communityRepo;
+        this.communityMembers = memberRepo;
+    }
 
     /** A mission was just passed on. */
     void published(NetworkPost post) {
@@ -38,13 +55,46 @@ public class NetworkMissionAlerts {
         }
         Set<String> asked = details.stack().stream().map(NetworkPost::fold).collect(Collectors.toSet());
         String city = details.remoteDays() != null && details.remoteDays() >= FULLY_REMOTE ? null : NetworkPost.fold(details.city());
-        // The members' cards read together, not one by one: the whole network is gone through for each mission passed on.
-        List<NetworkMember> others = members.findByActiveTrue().stream().filter(member -> !member.getUserId().equals(post.getAuthorId())).toList();
+        List<NetworkMember> others = candidates(post);
+        if (others.isEmpty()) {
+            return;
+        }
         java.util.Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(others);
         List<NetworkMember> told = others.stream()
             .filter(member -> cards.containsKey(member.getUserId()) && matches(cards.get(member.getUserId()), asked, city))
             .limit(TOLD_MAX).toList();
         told.forEach(member -> notices.notify(member.getUserId(), post.getAuthorId(), NetworkNotificationType.MISSION_MATCH, post.getId()));
+    }
+
+    /** Active members who may read this mission post: scoped to followers for a private author and members for a private community. */
+    private List<NetworkMember> candidates(NetworkPost post) {
+        boolean privateAuthor = members.findByUserId(post.getAuthorId()).map(member -> Boolean.TRUE.equals(member.getPrivateCard())).orElse(false);
+        NetworkCommunityRepository cRepo = this.communities;
+        NetworkCommunityMemberRepository cmRepo = this.communityMembers;
+        NetworkFollowRepository fRepo = this.followRepository;
+        boolean privateCommunity = post.getCommunityId() != null && cRepo != null &&
+            cRepo.findById(post.getCommunityId()).map(NetworkCommunity::isPrivate).orElse(false);
+        Set<Long> allowedCommunityUsers = null;
+        if (privateCommunity && cmRepo != null) {
+            allowedCommunityUsers = cmRepo.findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(post.getCommunityId()).stream()
+                .filter(m -> !m.isPending()).map(NetworkCommunityMember::getUserId).collect(Collectors.toSet());
+            if (allowedCommunityUsers.isEmpty()) {
+                return List.of();
+            }
+        }
+        List<NetworkMember> pool;
+        if (privateAuthor && fRepo != null) {
+            pool = fRepo.followers(post.getAuthorId());
+        } else if (allowedCommunityUsers != null) {
+            pool = members.findByUserIdInAndActiveTrue(allowedCommunityUsers);
+        } else {
+            pool = members.findByActiveTrue();
+        }
+        Set<Long> communityFilter = allowedCommunityUsers;
+        return pool.stream()
+            .filter(member -> !member.getUserId().equals(post.getAuthorId()))
+            .filter(member -> communityFilter == null || communityFilter.contains(member.getUserId()))
+            .toList();
     }
 
     /** Whether a mission's details match a member's card: a skill it asks that the card shows, and its city unless remote. */

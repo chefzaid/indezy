@@ -55,16 +55,18 @@ public class CalendarIcsService {
         }
     }
 
-    /** Returns the workspace's private calendar feed token, generating one on first request. */
+    /** Returns the workspace's private calendar feed token, generating (or migrating) one to hash + encrypted storage. */
     @Transactional
     public String feedToken(Long freelanceId) {
         Freelance freelance = freelances.findById(freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
-        if (freelance.getCalendarFeedToken() == null || freelance.getCalendarFeedToken().isBlank()) {
-            freelance.setCalendarFeedToken(Tokens.random());
-            freelances.save(freelance);
+        if (freelance.getCalendarFeedTokenEnc() != null && !freelance.getCalendarFeedTokenEnc().isBlank()) {
+            return freelance.getCalendarFeedTokenEnc();
         }
-        return freelance.getCalendarFeedToken();
+        String raw = freelance.getCalendarFeedToken() != null && !freelance.getCalendarFeedToken().isBlank() ?
+            freelance.getCalendarFeedToken() : Tokens.random();
+        storeFeedToken(freelance, raw);
+        return raw;
     }
 
     /** Replaces the workspace's private calendar feed token so the previous subscription URL stops working. */
@@ -72,9 +74,16 @@ public class CalendarIcsService {
     public String renewFeedToken(Long freelanceId) {
         Freelance freelance = freelances.findById(freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
-        freelance.setCalendarFeedToken(Tokens.random());
+        String raw = Tokens.random();
+        storeFeedToken(freelance, raw);
+        return raw;
+    }
+
+    private void storeFeedToken(Freelance freelance, String raw) {
+        freelance.setCalendarFeedToken(null);
+        freelance.setCalendarFeedTokenHash(Tokens.sha256Hex(raw));
+        freelance.setCalendarFeedTokenEnc(raw);
         freelances.save(freelance);
-        return freelance.getCalendarFeedToken();
     }
 
     /** Exports the workspace's calendar via its private feed token (404 when unknown or account inactive). */
@@ -83,7 +92,9 @@ public class CalendarIcsService {
         if (token == null || token.isBlank()) {
             throw new ResourceNotFoundException("Calendar feed not found");
         }
-        Freelance freelance = freelances.findByCalendarFeedToken(token.strip())
+        String cleaned = token.strip();
+        Freelance freelance = freelances.findByCalendarFeedTokenHash(Tokens.sha256Hex(cleaned))
+            .or(() -> freelances.findByCalendarFeedToken(cleaned))
             .filter(this::ownerActive)
             .orElseThrow(() -> new ResourceNotFoundException("Calendar feed not found"));
         return exportWorkspace(freelance.getId());
@@ -133,7 +144,7 @@ public class CalendarIcsService {
     }
 
     private boolean ownerActive(Freelance freelance) {
-        return users.findByEmail(freelance.getEmail()).map(User::isActive).orElse(true);
+        return users.findByEmail(freelance.getEmail()).map(User::isActive).orElse(false);
     }
 
     private static StringBuilder beginCalendar(String name) {

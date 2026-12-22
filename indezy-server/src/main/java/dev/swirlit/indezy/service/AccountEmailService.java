@@ -127,6 +127,7 @@ public class AccountEmailService {
     @Transactional
     public User reset(String token, String password) {
         User user = users.findByPasswordResetHash(hash(token))
+            .filter(User::isActive)
             .filter(found -> found.getPasswordResetExpiresAt() != null && found.getPasswordResetExpiresAt().isAfter(clock.instant()))
             .orElseThrow(() -> new FieldRejectedException("token", "This link has expired or was already used: ask for a new one"));
         user.setPasswordHash(passwords.encode(password));

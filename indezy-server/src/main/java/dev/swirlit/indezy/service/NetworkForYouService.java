@@ -70,8 +70,10 @@ public class NetworkForYouService {
         LocalDateTime now = LocalDateTime.now(clock.withZone(ZoneId.systemDefault()));
         LocalDateTime since = now.minus(RECENT);
         Dismissed dismissed = dismissed(userId);
+        Set<Long> closed = postService.closedCommunities(userId);
         List<NetworkPost> candidates = posts.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, SEARCHED)).stream()
             .filter(post -> !dismissed.posts().contains(post.getId()))
+            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId()))
             .filter(post -> !excluded.contains(post.getAuthorId()) && post.getCreatedAt() != null && post.getCreatedAt().isAfter(since)).toList();
         // The authors' cards read together, once each: a post whose author is no longer an active member is left out.
         Map<Long, NetworkDtos.MemberCard> authors = candidates.isEmpty() ? Map.of() : network.liveCards(members.findByUserIdInAndActiveTrue(

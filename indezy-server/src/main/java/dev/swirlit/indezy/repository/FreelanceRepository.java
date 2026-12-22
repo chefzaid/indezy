@@ -17,6 +17,8 @@ public interface FreelanceRepository extends JpaRepository<Freelance, Long> {
 
     Optional<Freelance> findByCalendarFeedToken(String calendarFeedToken);
 
+    Optional<Freelance> findByCalendarFeedTokenHash(String calendarFeedTokenHash);
+
     List<Freelance> findByEmailIn(java.util.Collection<String> emails);
 
     /** Account and workspace ownership use the same email link as CurrentWorkspaceResolver. */

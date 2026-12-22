@@ -147,7 +147,9 @@ export class AuthService {
 
   /** Takes the account signed in through Keycloak off hold, and opens its session. */
   restoreSso(): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(`${this.API_URL}/sso/restore`, {}).pipe(
+    return this.http.post<LoginResponse>(`${this.API_URL}/sso/restore`, {}, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).pipe(
       tap((response: LoginResponse) => this.openSession(response, 'sso'))
     );
   }

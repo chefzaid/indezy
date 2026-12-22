@@ -75,11 +75,11 @@ class NetworkFeedServiceTest {
 
     @Test
     void suggestsTheTagsStartingWithWhatWasTypedWithoutPatterns() {
-        when(posts.tagsStartingWith(any(), any(Pageable.class))).thenReturn(List.of("kafka"));
+        when(posts.tagsStartingWithReadable(any(), any(), any(), any(Pageable.class))).thenReturn(List.of("kafka"));
         assertThat(service.suggestTags(READER, " #Ka ")).containsExactly("kafka");
-        verify(posts).tagsStartingWith("ka%", Pageable.ofSize(NetworkFeedService.SUGGESTED));
+        verify(posts).tagsStartingWithReadable("ka%", List.of(-1L), List.of(-1L), Pageable.ofSize(NetworkFeedService.SUGGESTED));
         service.suggestTags(READER, "spring_b");
-        verify(posts).tagsStartingWith("spring\\_b%", Pageable.ofSize(NetworkFeedService.SUGGESTED));
+        verify(posts).tagsStartingWithReadable("spring\\_b%", List.of(-1L), List.of(-1L), Pageable.ofSize(NetworkFeedService.SUGGESTED));
         assertThat(service.suggestTags(READER, "50%")).isEmpty();
         assertThat(service.suggestTags(READER, null)).containsExactly("kafka");
     }

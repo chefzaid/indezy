@@ -182,6 +182,9 @@ public class NetworkCommunityService {
     public NetworkDtos.Posts posts(Long userId, String slug, int page) {
         network.requireMember(userId);
         NetworkCommunity community = community(slug);
+        if (!canRead(userId, community)) {
+            return new NetworkDtos.Posts(List.of(), Math.max(0, page), false);
+        }
         List<Long> excluded = new ArrayList<>(feed.excluded(userId));
         if (excluded.isEmpty()) {
             excluded.add(-1L);
@@ -190,29 +193,29 @@ public class NetworkCommunityService {
             userId);
     }
 
-    /** Posts in a community, for its members; none when the spam score holds it (then published, if let go, as a plain post). */
+    /** Posts in a community, for its members; none when the spam score holds it (community kept if later released). */
     @Transactional
     public Optional<NetworkDtos.Post> post(Long userId, String slug, NetworkCommunityDtos.NewCommunityPost request) {
         network.requireMember(userId);
         NetworkCommunity community = community(slug);
         memberships.findByCommunityIdAndUserId(community.getId(), userId).filter(membership -> !membership.isRemoved() && !membership.isPending())
             .orElseThrow(() -> new AccessDeniedException("Only its members post in a community"));
-        Optional<NetworkDtos.Post> posted = postService.post(userId, new NetworkDtos.NewPost(request.text()));
-        posted.flatMap(post -> posts.findById(post.id())).ifPresent(post -> {
-            post.setCommunityId(community.getId());
-            posts.save(post);
+        Optional<NetworkDtos.Post> posted = postService.post(userId, new NetworkDtos.NewPost(request.text()), community.getId());
+        posted.ifPresent(post ->
             // Its members are told, as they choose in Profile → Network.
             in(community.getId()).forEach(member ->
-                notices.notify(member.getUserId(), userId, NetworkNotificationType.COMMUNITY_POST, post.getId(), community.getId()));
-        });
-        return posted.map(post -> postService.one(userId, post.id()));
+                notices.notify(member.getUserId(), userId, NetworkNotificationType.COMMUNITY_POST, post.id(), community.getId())));
+        return posted;
     }
 
-    /** The members of a community, its moderators first. */
+    /** The members of a community, its moderators first; empty for non-members of a private community. */
     @Transactional(readOnly = true)
     public List<NetworkCommunityDtos.CommunityMember> members(Long userId, String slug) {
         network.requireMember(userId);
         NetworkCommunity community = community(slug);
+        if (!canRead(userId, community)) {
+            return List.of();
+        }
         Set<Long> blocked = Set.copyOf(feed.excluded(userId));
         List<NetworkCommunityMember> listed = in(community.getId()).stream()
             .filter(membership -> !blocked.contains(membership.getUserId()))
@@ -220,6 +223,16 @@ public class NetworkCommunityService {
         Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(listed.stream().map(NetworkCommunityMember::getUserId).toList());
         return listed.stream().filter(membership -> cards.containsKey(membership.getUserId()))
             .map(membership -> new NetworkCommunityDtos.CommunityMember(cards.get(membership.getUserId()), membership.isModerator())).toList();
+    }
+
+    /** Whether the member may read a community's posts and member roster. */
+    private boolean canRead(Long userId, NetworkCommunity community) {
+        if (!community.isPrivate() || admin.isAdmin(userId)) {
+            return true;
+        }
+        return memberships.findByCommunityIdAndUserId(community.getId(), userId)
+            .filter(membership -> !membership.isRemoved() && !membership.isPending())
+            .isPresent();
     }
 
     /** Removes a post from a community, deleting it: its moderators or the administrators. */

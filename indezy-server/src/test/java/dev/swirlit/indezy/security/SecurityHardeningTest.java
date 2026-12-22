@@ -69,6 +69,8 @@ class SecurityHardeningTest {
         assertThat(PublicHosts.isPublicAddress(InetAddress.getByName("198.18.0.1"))).isFalse();
         assertThat(PublicHosts.isPublicAddress(InetAddress.getByName("240.0.0.1"))).isFalse();
         assertThat(PublicHosts.isPublicAddress(InetAddress.getByName("64:ff9b::1.2.3.4"))).isFalse();
+        assertThat(PublicHosts.isPublicAddress(InetAddress.getByName("2002:c0a8:0101::1"))).isFalse();
+        assertThat(PublicHosts.isPublicAddress(InetAddress.getByName("2001:0000:4136:e378::1"))).isFalse();
         assertThat(PublicHosts.isPublicAddress(InetAddress.getByName("1.1.1.1"))).isTrue();
 
         WebhookAddresses strict = new WebhookAddresses(false);

@@ -76,8 +76,9 @@ public class AuthService {
             throw new EmailUnverifiedException();
         }
         return transactions.write(() -> {
-            if (acceptedStep != null) {
-                userRepository.findById(user.getId()).ifPresent(managed -> managed.setLastTotpStep(acceptedStep));
+            if (acceptedStep != null && userRepository.claimTotpStep(user.getId(), acceptedStep) == 0) {
+                events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
+                throw new ResourceNotFoundException("Invalid email or password");
             }
             offHold(user, request.getRestore());
             Freelance freelance = ensureFreelanceProfile(user);
@@ -205,12 +206,31 @@ public class AuthService {
         if (!user.isActive() && !deletion.restorable(user)) {
             throw new BadCredentialsException("Invalid account");
         }
+        if (Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null && !hasMfaAssertion(identity)) {
+            throw new TwoFactorRequiredException();
+        }
         offHold(user, restore);
 
         Freelance freelance = ensureFreelanceProfile(user);
         // The app exchanges the Keycloak identity on every load: the session its token belongs to goes on.
         String token = sessions.resumeOrOpen(user, SignInMethod.KEYCLOAK, SecurityUtils.getCurrentSessionId());
         return toLoginResponse(user, freelance.getId(), token);
+    }
+
+    /** Whether the Keycloak token asserts multi-factor authentication via its standard {@code amr} or {@code acr} claims. */
+    private static boolean hasMfaAssertion(Jwt identity) {
+        var amr = identity.getClaimAsStringList("amr");
+        if (amr != null && amr.stream().anyMatch(method ->
+                "mfa".equalsIgnoreCase(method) || "otp".equalsIgnoreCase(method) ||
+                "hwk".equalsIgnoreCase(method) || "swk".equalsIgnoreCase(method))) {
+            return true;
+        }
+        String acr = identity.getClaimAsString("acr");
+        if (acr != null) {
+            String lower = acr.toLowerCase(Locale.ROOT);
+            return lower.contains("mfa") || lower.contains("2fa") || lower.contains("aal2") || lower.contains("loa-2");
+        }
+        return false;
     }
 
     private static String valueOrFallback(String value, String fallback) {

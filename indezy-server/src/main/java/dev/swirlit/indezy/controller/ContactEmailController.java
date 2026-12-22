@@ -42,6 +42,8 @@ public class ContactEmailController {
 
     /** A transparent one-pixel GIF. */
     private static final byte[] PIXEL = Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+    /** Cap inbound Resend webhook payloads at 256 KB before HMAC verification and JSON parsing. */
+    static final int MAX_INBOUND_WEBHOOK_BYTES = 256 * 1024;
 
     private final ContactEmailService emails;
     private final ContactEmailScheduleService schedule;
@@ -205,6 +207,9 @@ public class ContactEmailController {
             @RequestHeader(value = "svix-timestamp", required = false) String timestamp,
             @RequestHeader(value = "svix-signature", required = false) String signature,
             @RequestBody String body) throws InterruptedException {
+        if (body != null && body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_INBOUND_WEBHOOK_BYTES) {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+        }
         InboundEmailService.Outcome outcome = inbound.receive(new InboundEmailService.Delivery(id, timestamp, signature, body));
         return outcome == InboundEmailService.Outcome.REFUSED ? ResponseEntity.status(HttpStatus.UNAUTHORIZED).build() :
             ResponseEntity.noContent().build();

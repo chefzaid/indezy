@@ -258,23 +258,26 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
 
-        if (user.getTwoFactorSecret() == null || !totpService.validateCode(user.getTwoFactorSecret(), code)) {
+        var matched = totpService.matchingStep(user.getTwoFactorSecret(), code == null ? null : code.trim(), user.getLastTotpStep());
+        if (matched.isEmpty()) {
             return false;
         }
         user.setTwoFactorEnabled(true);
+        user.setLastTotpStep(matched.getAsLong());
         userRepository.save(user);
         return true;
     }
 
     /**
-     * Disable two-factor authentication after validating a current code.
+     * Disable two-factor authentication after validating a current, non-replayed code.
      */
     public boolean disableTwoFactor(Long userId, String code) {
         log.debug("Disabling 2FA for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
 
-        if (!totpService.validateCode(user.getTwoFactorSecret(), code)) {
+        var matched = totpService.matchingStep(user.getTwoFactorSecret(), code == null ? null : code.trim(), user.getLastTotpStep());
+        if (matched.isEmpty()) {
             throw new IllegalArgumentException("Invalid verification code");
         }
 

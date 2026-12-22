@@ -1,7 +1,9 @@
 package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.BookingDtos;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.service.BookingService;
+import dev.swirlit.indezy.service.RecentAttempts;
 import dev.swirlit.indezy.util.ClientAddress;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +23,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
+import java.time.Instant;
+
 /** What a booking link shows a recruiter, without an account; an unknown or closed link answers 404. */
 @RestController
 @RequestMapping("/public/booking")
@@ -28,7 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Booking", description = "Book a call with a freelancer through their link")
 public class PublicBookingController {
 
+    private static final int ICS_PER_MINUTE = 60;
+    private static final int CANCEL_PER_HOUR = 20;
+
     private final BookingService bookings;
+    private final RecentAttempts icsLimiter = new RecentAttempts(ICS_PER_MINUTE, Duration.ofMinutes(1), 2_000);
+    private final RecentAttempts cancelLimiter = new RecentAttempts(CANCEL_PER_HOUR, Duration.ofHours(1), 2_000);
 
     @Operation(summary = "The free starts of the link, day by day")
     @GetMapping("/{slug}")
@@ -45,7 +55,10 @@ public class PublicBookingController {
 
     @Operation(summary = "Download the .ics calendar invite of a booked call")
     @GetMapping("/ics/{token}")
-    public ResponseEntity<String> downloadIcs(@PathVariable String token) {
+    public ResponseEntity<String> downloadIcs(@PathVariable String token, HttpServletRequest http) {
+        if (!icsLimiter.tryAcquire(ClientAddress.of(http), Instant.now())) {
+            throw new TooManyRequestsException("Too many calendar requests: try again shortly", Duration.ofMinutes(1));
+        }
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType("text/calendar; charset=UTF-8"))
             .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("call.ics").build().toString())
@@ -55,7 +68,10 @@ public class PublicBookingController {
 
     @Operation(summary = "Cancel a booked call using the link sent to the recruiter")
     @PostMapping("/cancel/{token}")
-    public BookingDtos.Confirmation cancelByToken(@PathVariable String token) {
+    public BookingDtos.Confirmation cancelByToken(@PathVariable String token, HttpServletRequest http) {
+        if (!cancelLimiter.tryAcquire(ClientAddress.of(http), Instant.now())) {
+            throw new TooManyRequestsException("Too many cancellation requests: try again later", Duration.ofHours(1));
+        }
         return bookings.cancelByToken(token);
     }
 }

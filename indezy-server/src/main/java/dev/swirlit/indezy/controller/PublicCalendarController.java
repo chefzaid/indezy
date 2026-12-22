@@ -1,8 +1,12 @@
 package dev.swirlit.indezy.controller;
 
+import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.service.CalendarIcsService;
+import dev.swirlit.indezy.service.RecentAttempts;
+import dev.swirlit.indezy.util.ClientAddress;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -13,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
+import java.time.Instant;
 
 /** Private token-authenticated .ics calendar subscription endpoint for external calendar apps. */
 @RestController
@@ -22,12 +27,17 @@ import java.time.Duration;
 public class PublicCalendarController {
 
     private static final MediaType TEXT_CALENDAR = MediaType.parseMediaType("text/calendar; charset=UTF-8");
+    private static final int FEED_REQUESTS_PER_MINUTE = 60;
 
     private final CalendarIcsService calendar;
+    private final RecentAttempts byAddress = new RecentAttempts(FEED_REQUESTS_PER_MINUTE, Duration.ofMinutes(1), 2_000);
 
     @Operation(summary = "Subscribe to the workspace's .ics calendar feed")
     @GetMapping("/{token}.ics")
-    public ResponseEntity<String> feed(@PathVariable String token) {
+    public ResponseEntity<String> feed(@PathVariable String token, HttpServletRequest http) {
+        if (!byAddress.tryAcquire(ClientAddress.of(http), Instant.now())) {
+            throw new TooManyRequestsException("Too many calendar feed requests: try again shortly", Duration.ofMinutes(1));
+        }
         return ResponseEntity.ok()
             .contentType(TEXT_CALENDAR)
             .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate())

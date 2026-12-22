@@ -51,6 +51,12 @@ public class NetworkDigestService {
     private final NetworkPageViewRepository views;
     private final NetworkRestrictionRepository restrictions;
     private final NetworkPostService postService;
+    private NetworkFollowService followService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFollowService(NetworkFollowService service) {
+        this.followService = service;
+    }
 
     @Transactional(readOnly = true)
     public NetworkDtos.NetworkWeek week(Long userId, LocalDateTime since, Set<DigestSection> kept, int max) {
@@ -103,6 +109,10 @@ public class NetworkDigestService {
             return List.of();
         }
         List<Long> excluded = new ArrayList<>(blocked);
+        NetworkFollowService fService = this.followService;
+        if (fService != null) {
+            excluded.addAll(fService.locked(userId));
+        }
         excluded.add(userId);
         Set<Long> closed = postService.closedCommunities(userId);
         return posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(NetworkPostKind.MISSION, excluded).stream()
