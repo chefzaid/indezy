@@ -171,7 +171,7 @@
           </mat-form-field>
           <div class="actions">
             <button mat-button type="button" (click)="editing = null">{{ 'common.cancel' | translate }}</button>
-            <button mat-flat-button type="submit" [disabled]="editTitle.invalid" data-idea-edit-save>{{ 'common.save' | translate }}</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="editTitle.invalid" data-idea-edit-save>{{ 'common.save' | translate }}</button>
           </div>
         </form>
       } @else if (idea.description) {
@@ -196,7 +196,7 @@
           </mat-form-field>
           <div class="actions">
             <button mat-button type="button" (click)="answering = null">{{ 'common.cancel' | translate }}</button>
-            <button mat-flat-button type="submit" data-idea-answer-save>{{ 'common.save' | translate }}</button>
+            <button mat-flat-button color="primary" type="submit" data-idea-answer-save>{{ 'common.save' | translate }}</button>
           </div>
         </form>
       }
@@ -209,7 +209,7 @@
           </mat-form-field>
           <div class="actions">
             <button mat-button type="button" (click)="merging = null">{{ 'common.cancel' | translate }}</button>
-            <button mat-flat-button type="submit" [disabled]="mergeInto.invalid" data-idea-merge-save>{{ 'network.ideas.mergeSubmit' | translate }}</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="mergeInto.invalid" data-idea-merge-save>{{ 'network.ideas.mergeSubmit' | translate }}</button>
           </div>
         </form>
       }

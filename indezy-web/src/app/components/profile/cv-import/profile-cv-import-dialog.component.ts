@@ -245,7 +245,7 @@ const FIELDS: { field: TextField; label: string }[] = [
     </mat-dialog-actions>
   `,
   styles: [`
-    .hint { color: var(--mat-sys-on-surface-variant); }
+    .hint { color: var(--app-text-muted); }
     .picks { display: flex; flex-wrap: wrap; gap: 8px; }
     .loading { display: flex; align-items: center; gap: 8px; }
     .rows { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
@@ -253,7 +253,7 @@ const FIELDS: { field: TextField; label: string }[] = [
     .section { margin: 16px 0 0; font-size: 1em; }
     .keep { display: block; margin-top: 12px; }
     .choices { display: flex; flex-wrap: wrap; gap: 0 8px; }
-    .current { margin-left: 40px; font-size: 0.85em; color: var(--mat-sys-on-surface-variant); }
+    .current { margin-left: 40px; font-size: 0.85em; color: var(--app-text-muted); }
     mat-spinner { display: inline-block; margin-right: 8px; }
   `]
 })

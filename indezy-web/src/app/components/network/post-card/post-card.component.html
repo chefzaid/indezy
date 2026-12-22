@@ -90,7 +90,7 @@
       </mat-form-field>
       <div class="actions">
         <button mat-button type="button" (click)="editing = null">{{ 'network.post.cancel' | translate }}</button>
-        <button mat-flat-button type="submit" [disabled]="!editing.value.trim()" data-post-edit-save>{{ 'common.save' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="!editing.value.trim()" data-post-edit-save>{{ 'common.save' | translate }}</button>
       </div>
     </form>
   } @else if (post.text) {
@@ -286,7 +286,7 @@
       </mat-form-field>
       <div class="actions">
         <button mat-button type="button" (click)="reposting = null">{{ 'network.post.cancel' | translate }}</button>
-        <button mat-flat-button type="submit" [disabled]="sendingRepost" data-repost-send>{{ 'network.post.repostSend' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="sendingRepost" data-repost-send>{{ 'network.post.repostSend' | translate }}</button>
       </div>
     </form>
   }

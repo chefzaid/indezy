@@ -17,6 +17,9 @@
             <p class="form-error" role="alert">{{ 'booking.public.cancelError' | translate }}</p>
           }
           <button mat-flat-button color="warn" type="button" (click)="cancelCall(cancelToken)" [disabled]="cancelling" data-book-confirm-cancel>
+            @if (cancelling) {
+              <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+            }
             {{ 'booking.public.cancelAction' | translate }}
           </button>
         </div>
@@ -94,7 +97,12 @@
               <mat-label>{{ 'booking.public.message' | translate }}</mat-label>
               <textarea matInput formControlName="message" rows="3" maxlength="500"></textarea>
             </mat-form-field>
-            <button mat-flat-button color="primary" type="submit" [disabled]="sending" data-book-submit>{{ 'booking.public.book' | translate }}</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="sending" data-book-submit>
+              @if (sending) {
+                <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+              }
+              {{ 'booking.public.book' | translate }}
+            </button>
           </form>
         }
       }

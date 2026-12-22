@@ -86,11 +86,11 @@ const PARAGRAPH_MAX = 2000;
     </mat-dialog-actions>
   `,
   styles: [`
-    .hint, .before, .empty { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .hint, .before, .empty { color: var(--app-text-muted); font-size: .875rem; }
     .paragraph { padding: 8px 0; border-bottom: 1px solid var(--app-border); }
     .before { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
     .diff { margin: 4px 0 8px; font-size: .875rem; white-space: pre-line; overflow-wrap: anywhere; }
-    .diff del { color: var(--mat-sys-error); text-decoration: line-through; }
+    .diff del { color: var(--app-danger); text-decoration: line-through; }
     .diff ins { text-decoration: none; background: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent); border-radius: 2px; }
     .full { width: 100%; }
   `],

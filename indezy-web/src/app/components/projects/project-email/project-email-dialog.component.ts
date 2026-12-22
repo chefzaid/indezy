@@ -58,10 +58,10 @@ interface TemplateChoice {
     .email-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; }
     .missing { margin: 0 0 8px; color: var(--app-warning, #b26a00); font-size: .875rem; }
     .polish { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -4px 0 12px; }
-    .polish-note { color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
+    .polish-note { color: var(--app-text-muted); font-size: .8125rem; }
     .send-options { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
     .cv-choice { margin: 4px 0 4px 40px; max-width: calc(100% - 40px); }
-    .send-hint { margin: 0 0 0 40px; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
+    .send-hint { margin: 0 0 0 40px; color: var(--app-text-muted); font-size: .8125rem; }
     .refused { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; color: var(--app-warning, #b26a00); font-size: .875rem; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager

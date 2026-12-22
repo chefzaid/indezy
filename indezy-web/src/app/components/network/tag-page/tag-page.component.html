@@ -12,7 +12,7 @@
   <div class="tag-page" [attr.data-tag-page]="page.tag">
     <app-network-nav [back]="true"></app-network-nav>
     <app-page-header icon="tag" [title]="'#' + page.tag" [subtitle]="'network.tags.subtitle' | translate">
-      <button mat-flat-button type="button" class="follow" [class.following]="page.followed" (click)="toggleFollow()"
+      <button mat-flat-button color="primary" type="button" class="follow" [class.following]="page.followed" (click)="toggleFollow()"
         [attr.aria-pressed]="page.followed" data-follow-tag>
         <mat-icon>{{ page.followed ? 'check' : 'add' }}</mat-icon>
         {{ (page.followed ? 'network.tags.unfollow' : 'network.tags.follow') | translate }}

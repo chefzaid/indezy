@@ -247,9 +247,9 @@ const MEMBER_MISSIONS = 5;
   styles: [`
     .emails { margin-top: 16px; }
     summary { cursor: pointer; font-weight: 500; padding: 8px 0; }
-    .hint { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .hint { color: var(--app-text-muted); font-size: .875rem; }
     .recipients { list-style: none; margin: 0 0 12px; padding: 0; }
-    .company { color: var(--mat-sys-on-surface-variant); }
+    .company { color: var(--app-text-muted); }
     .full { width: 100%; }
     .own { margin: 4px 0 8px 32px; }
     .target-cv { width: 200px; max-width: 100%; margin: 4px 0 4px 8px; vertical-align: middle; }
@@ -260,7 +260,7 @@ const MEMBER_MISSIONS = 5;
     .waiting { list-style: none; margin: 0; padding: 0; }
     .campaigns { list-style: none; margin: 0 0 8px; padding: 0; }
     .campaigns li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 4px 0; }
-    .campaigns .results { color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .campaigns .results { color: var(--app-text-muted); font-size: .875rem; }
     .waiting li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
     mat-spinner { display: inline-block; margin-right: 8px; }
   `],

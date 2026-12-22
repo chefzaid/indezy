@@ -72,10 +72,10 @@ export interface AiInterviewDialogData {
     h3:first-child { margin-top: 0; }
     ul { margin: 0 0 8px; padding-left: 20px; }
     li { margin-bottom: 6px; }
-    .hint { display: block; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .hint { display: block; color: var(--app-text-muted); font-size: .875rem; }
     .pitch { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 8px; }
-    .disclaimer { margin: 12px 0 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
-    .error { color: var(--mat-sys-error); }
+    .disclaimer { margin: 12px 0 0; color: var(--app-text-muted); font-size: .8125rem; }
+    .error { color: var(--app-danger); }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

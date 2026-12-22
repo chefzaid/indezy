@@ -73,7 +73,7 @@ import { CopyService } from '../../services/copy.service';
     </mat-dialog-actions>
   `,
   styles: [`
-    .hint, .from, .disclaimer { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .hint, .from, .disclaimer { margin: 0 0 12px; color: var(--app-text-muted); font-size: .875rem; }
     .from { color: inherit; font-weight: 500; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
     .full { width: 100%; }

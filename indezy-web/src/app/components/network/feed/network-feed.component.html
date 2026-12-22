@@ -10,7 +10,7 @@
     <section class="problem card compose-area" data-feed-not-member>
       <mat-icon aria-hidden="true">diversity_3</mat-icon>
       <p>{{ 'network.directory.notMember' | translate }}</p>
-      <a mat-flat-button routerLink="/profile">{{ 'network.directory.join' | translate }}</a>
+      <a mat-flat-button color="primary" routerLink="/profile">{{ 'network.directory.join' | translate }}</a>
     </section>
   } @else {
     <button type="button" class="composer-teaser card compose-area" (click)="openComposer()" data-composer-open>
@@ -62,7 +62,7 @@
           <mat-icon>{{ scheduleAt.value ? 'schedule_send' : 'save_as' }}</mat-icon>
           <span class="label">{{ (scheduleAt.value ? 'network.drafts.schedule' : 'network.drafts.keep') | translate }}</span>
         </button>
-        <button mat-flat-button type="submit" class="publish"
+        <button mat-flat-button color="primary" type="submit" class="publish"
           [disabled]="isPosting || !draft.value.trim() || !!scheduleAt.value || !kindFields.valid || !filePicker.valid"
           data-publish>
           {{ 'network.feed.publish' | translate }}

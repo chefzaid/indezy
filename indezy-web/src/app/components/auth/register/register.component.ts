@@ -80,15 +80,23 @@ export class RegisterComponent implements OnInit {
 
   /** The address a confirmation link went to, after registering in production; null before. */
   awaitingEmail: string | null = null;
+  resending = false;
 
   /** Sends the confirmation link again. */
   resend(): void {
-    if (!this.awaitingEmail) {
+    if (!this.awaitingEmail || this.resending) {
       return;
     }
+    this.resending = true;
     this.authService.resendVerification(this.awaitingEmail).subscribe({
-      next: () => this.notificationService.success('auth.verification.resent'),
-      error: () => this.notificationService.error('auth.verification.resendError')
+      next: () => {
+        this.resending = false;
+        this.notificationService.success('auth.verification.resent');
+      },
+      error: () => {
+        this.resending = false;
+        this.notificationService.error('auth.verification.resendError');
+      }
     });
   }
 

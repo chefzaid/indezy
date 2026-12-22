@@ -48,7 +48,7 @@ const TEXT_MAX = 2_000;
   styles: [`
     .hint { margin: 0 0 12px; color: var(--app-text-muted); }
     .full { width: 100%; min-width: 0; }
-    .error { color: var(--mat-sys-error); }
+    .error { color: var(--app-danger); }
     mat-spinner { display: inline-block; margin-right: 8px; vertical-align: middle; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager

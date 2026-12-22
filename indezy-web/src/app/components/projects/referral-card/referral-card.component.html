@@ -65,7 +65,7 @@
         </mat-form-field>
         <div class="actions">
           <button mat-button type="button" (click)="editing = false">{{ 'common.cancel' | translate }}</button>
-          <button mat-flat-button type="submit" [disabled]="saving" data-referral-save>{{ 'common.save' | translate }}</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="saving" data-referral-save>{{ 'common.save' | translate }}</button>
         </div>
       </form>
     } @else if (view; as current) {

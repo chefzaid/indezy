@@ -56,15 +56,23 @@ export class LoginComponent implements OnInit {
   readonly ssoEnabled = environment.production;
   /** The address whose account must confirm its email before signing in; null otherwise. */
   unverifiedEmail: string | null = null;
+  resending = false;
 
   /** Sends the confirmation link again to the account that tried to sign in. */
   resendVerification(): void {
-    if (!this.unverifiedEmail) {
+    if (!this.unverifiedEmail || this.resending) {
       return;
     }
+    this.resending = true;
     this.authService.resendVerification(this.unverifiedEmail).subscribe({
-      next: () => this.notificationService.success('auth.verification.resent'),
-      error: () => this.notificationService.error('auth.verification.resendError')
+      next: () => {
+        this.resending = false;
+        this.notificationService.success('auth.verification.resent');
+      },
+      error: () => {
+        this.resending = false;
+        this.notificationService.error('auth.verification.resendError');
+      }
     });
   }
 

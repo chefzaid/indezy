@@ -1,5 +1,5 @@
+<app-public-page-header></app-public-page-header>
 <div class="testimonial-page">
-  <app-public-page-header></app-public-page-header>
 
   <mat-card class="testimonial-card">
     <mat-card-content>
@@ -54,7 +54,12 @@
             <p class="form-error" role="alert">{{ 'testimonialWriting.consentRequired' | translate }}</p>
           }
           <div class="actions">
-            <button mat-flat-button type="submit" [disabled]="isSending" data-send-testimonial>{{ 'testimonialWriting.send' | translate }}</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="isSending" data-send-testimonial>
+              @if (isSending) {
+                <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+              }
+              {{ 'testimonialWriting.send' | translate }}
+            </button>
           </div>
         </form>
       }

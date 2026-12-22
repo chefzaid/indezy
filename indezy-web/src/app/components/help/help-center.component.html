@@ -1,7 +1,7 @@
+@if (!auth.isAuthenticated()) {
+  <app-public-page-header></app-public-page-header>
+}
 <div class="help-page" [class.public]="!auth.isAuthenticated()">
-  @if (!auth.isAuthenticated()) {
-    <app-public-page-header></app-public-page-header>
-  }
   <app-page-header icon="help" [title]="'help.title' | translate" [subtitle]="'help.subtitle' | translate">
     @if (auth.isAuthenticated()) {
       <a mat-flat-button color="primary" routerLink="/support" data-help-support>

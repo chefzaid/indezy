@@ -26,7 +26,7 @@
       <section class="problem card" data-directory-not-member>
         <mat-icon aria-hidden="true">diversity_3</mat-icon>
         <p>{{ 'network.directory.notMember' | translate }}</p>
-        <a mat-flat-button routerLink="/profile">{{ 'network.directory.join' | translate }}</a>
+        <a mat-flat-button color="primary" routerLink="/profile">{{ 'network.directory.join' | translate }}</a>
       </section>
     } @else if (tab !== 'all') {
       @if (list === null) {
@@ -60,7 +60,7 @@
           <input autocomplete="address-level2" formControlName="city" data-directory-city maxlength="60" [placeholder]="'network.directory.cityPlaceholder' | translate"
             [attr.aria-label]="'network.directory.city' | translate">
         </label>
-        <button mat-flat-button type="submit" class="go" data-directory-search>{{ 'network.directory.search' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" class="go" data-directory-search>{{ 'network.directory.search' | translate }}</button>
       </form>
 
       <div class="chips">
@@ -159,13 +159,13 @@
     <div class="tile-actions">
       @switch (tab) {
         @case ('received') {
-          <button mat-flat-button type="button" class="follow" [disabled]="pending.has(member.handle)" (click)="answer(member.handle, true)"
+          <button mat-flat-button color="primary" type="button" class="follow" [disabled]="pending.has(member.handle)" (click)="answer(member.handle, true)"
             [attr.data-approve]="member.handle">{{ 'network.members.approve' | translate }}</button>
           <button mat-stroked-button type="button" class="decline" [disabled]="pending.has(member.handle)" (click)="answer(member.handle, false)"
             [attr.data-decline]="member.handle">{{ 'network.members.decline' | translate }}</button>
         }
         @default {
-          <button mat-flat-button type="button" class="follow" [class.following]="isFollowed(member.handle) || isRequested(member.handle)"
+          <button mat-flat-button color="primary" type="button" class="follow" [class.following]="isFollowed(member.handle) || isRequested(member.handle)"
             [disabled]="pending.has(member.handle)" (click)="toggleFollow(member.handle)"
             [attr.aria-pressed]="isFollowed(member.handle) || isRequested(member.handle)" [attr.data-directory-follow]="member.handle">
             {{ followLabel(member.handle) | translate }}

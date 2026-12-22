@@ -99,15 +99,16 @@ export function helpArticleFor(url: string): HelpArticle {
   styles: [`
     :host { display: flex; flex-direction: column; height: 100%; }
     .head { display: flex; align-items: center; justify-content: space-between; padding-right: 12px; }
-    h2 { display: flex; align-items: center; gap: 8px; }
+    h2 { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
     .content { flex: 1; max-height: none; }
-    .actions { flex-wrap: wrap; gap: 8px; }
+    .actions { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
     .search { width: 100%; margin-top: 4px; }
     .hits { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
     .hit { width: 100%; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px; border: 0; border-radius: 8px;
       background: none; color: inherit; font: inherit; cursor: pointer; }
-    .hit:hover, .hit:focus-visible { background: var(--mat-sys-surface-container-high); }
-    .hit span { color: var(--mat-sys-on-surface-variant); font-size: 0.9em; }
+    .hit:hover { background: var(--app-hover); }
+    .hit:focus-visible { background: var(--app-hover); outline: 2px solid var(--app-link); outline-offset: -2px; }
+    .hit span { color: var(--app-text-muted); font-size: 0.9em; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

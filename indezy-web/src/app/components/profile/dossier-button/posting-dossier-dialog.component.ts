@@ -92,11 +92,11 @@ export interface PostingKeptReview {
     </mat-dialog-actions>
   `,
   styles: [`
-    .hint, .muted { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); }
+    .hint, .muted { margin: 0 0 12px; color: var(--app-text-muted); }
     .muted { font-size: .8125rem; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
     .full { width: 100%; }
-    .error { color: var(--mat-sys-error); }
+    .error { color: var(--app-danger); }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

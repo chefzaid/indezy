@@ -153,7 +153,7 @@
                         <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'network.pipeline.inPipeline' | translate }}
                       </a>
                     } @else {
-                      <button mat-flat-button type="button" class="opp-action" (click)="take(message)" data-card-take>
+                      <button mat-flat-button color="primary" type="button" class="opp-action" (click)="take(message)" data-card-take>
                         {{ 'network.pipeline.add' | translate }}
                       </button>
                     }
@@ -237,7 +237,7 @@
         <button mat-stroked-button type="button" (click)="answerRequest(false)" [disabled]="answering" data-request-decline>
           {{ 'network.messages.request.decline' | translate }}
         </button>
-        <button mat-flat-button type="button" (click)="answerRequest(true)" [disabled]="answering" data-request-accept>
+        <button mat-flat-button color="primary" type="button" (click)="answerRequest(true)" [disabled]="answering" data-request-accept>
           {{ 'network.messages.request.accept' | translate }}
         </button>
       </div>

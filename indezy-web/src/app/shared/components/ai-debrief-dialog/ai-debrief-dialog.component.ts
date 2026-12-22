@@ -141,10 +141,10 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
   styles: [`
     .busy { display: flex; justify-content: center; padding: 24px; }
     .notes { width: 100%; }
-    .hearing { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--mat-sys-on-surface-variant); font-style: italic; }
-    .intro { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); }
+    .hearing { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--app-text-muted); font-style: italic; }
+    .intro { margin: 0 0 12px; color: var(--app-text-muted); }
     .outcome { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 500; }
-    .reason { font-weight: 400; color: var(--mat-sys-on-surface-variant); }
+    .reason { font-weight: 400; color: var(--app-text-muted); }
     .round { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
     h3 { margin: 16px 0 4px; font-size: 1rem; }
     ul { margin: 0 0 8px; padding-left: 20px; }
@@ -152,8 +152,8 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
     .subject { margin: 0 0 4px; }
     .body { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 8px; }
     .thanks-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .disclaimer { margin: 12px 0 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
-    .error { color: var(--mat-sys-error); }
+    .disclaimer { margin: 12px 0 0; color: var(--app-text-muted); font-size: .8125rem; }
+    .error { color: var(--app-danger); }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

@@ -21,7 +21,7 @@ export class HelpPanelService {
   /** The panel on an article, scrolled to one of its sections when given. */
   open(data: HelpPanelData): Promise<void> {
     return import('./help-panel.component').then(({ HelpPanelComponent }) => {
-      this.dialog.open(HelpPanelComponent, { data, position: { right: '0', top: '0' }, height: '100vh', width: '480px',
+      this.dialog.open(HelpPanelComponent, { data, position: { right: '0', top: '0' }, height: '100dvh', width: '480px',
         maxWidth: '100vw', panelClass: 'help-panel-dialog', autoFocus: 'dialog' });
     });
   }

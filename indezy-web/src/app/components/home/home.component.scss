@@ -21,6 +21,12 @@
 
 .brand {
   display: inline-flex;
+  border-radius: 6px;
+
+  &:focus-visible {
+    outline: 2px solid var(--app-link);
+    outline-offset: 2px;
+  }
 }
 
 .top-actions {
@@ -30,6 +36,7 @@
 }
 
 .languages button[aria-pressed='true'] {
+  color: var(--app-link);
   font-weight: 700;
   text-decoration: underline;
 }
@@ -268,7 +275,7 @@ h2 {
   font-size: 0.8rem;
 }
 
-@media (max-width: 899px) {
+@media (max-width: 959.98px) {
   .screen-grid {
     grid-template-columns: 1fr;
   }
@@ -291,7 +298,7 @@ h2 {
   }
 }
 
-@media (max-width: 479px) {
+@media (max-width: 599.98px) {
   .scene {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 

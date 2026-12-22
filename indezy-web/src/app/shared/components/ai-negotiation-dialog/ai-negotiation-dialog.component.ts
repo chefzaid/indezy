@@ -62,13 +62,13 @@ export interface AiNegotiationDialogData {
     .busy { display: flex; justify-content: center; padding: 24px; }
     .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 0 0 12px; }
     .figures div { padding: 8px 12px; border: 1px solid var(--app-border); border-radius: var(--app-radius-md); background: var(--app-subtle); }
-    dt { color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
+    dt { color: var(--app-text-muted); font-size: .8125rem; }
     dd { margin: 2px 0 0; font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; }
     h3 { margin: 12px 0 4px; font-size: 1rem; }
     ul { margin: 0 0 12px; padding-left: 20px; }
     .strategy { margin: 0 0 8px; }
-    .disclaimer { margin: 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
-    .error { color: var(--mat-sys-error); }
+    .disclaimer { margin: 0; color: var(--app-text-muted); font-size: .8125rem; }
+    .error { color: var(--app-danger); }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

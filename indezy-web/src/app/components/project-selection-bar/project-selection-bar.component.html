@@ -29,7 +29,7 @@
       <input matInput [formControl]="tag" [maxlength]="tagMax" (keydown.enter)="$event.preventDefault(); addTag()"
         (keydown.escape)="tagging = false" #tagInput>
     </mat-form-field>
-    <button mat-flat-button type="button" (click)="addTag()" [disabled]="busy || !tag.value.trim()">
+    <button mat-flat-button color="primary" type="button" (click)="addTag()" [disabled]="busy || !tag.value.trim()">
       {{ 'kanban.selection.tagApply' | translate }}
     </button>
   } @else {

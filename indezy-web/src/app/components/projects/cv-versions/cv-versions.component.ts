@@ -48,7 +48,7 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
                   </mat-form-field>
                   <div class="rename-actions">
                     <button mat-button type="button" (click)="cancelRename()">{{ 'common.cancel' | translate }}</button>
-                    <button mat-flat-button type="submit" [disabled]="isRenaming" data-cv-version-label-save>{{ 'common.save' | translate }}</button>
+                    <button mat-flat-button color="primary" type="submit" [disabled]="isRenaming" data-cv-version-label-save>{{ 'common.save' | translate }}</button>
                   </div>
                 </form>
               } @else {

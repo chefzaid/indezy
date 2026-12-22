@@ -103,7 +103,7 @@ export interface CvShareData {
     </mat-dialog-actions>
   `,
   styles: [`
-    .hint, .muted { color: var(--mat-sys-on-surface-variant); }
+    .hint, .muted { color: var(--app-text-muted); }
     .hint { margin: 0 0 12px; }
     .muted { font-size: .875rem; }
     .wide { width: 100%; }
@@ -112,8 +112,8 @@ export interface CvShareData {
     .link p { margin: 0; }
     h3 { margin: 16px 0 4px; font-size: 1rem; }
     .shares { list-style: none; margin: 0; padding: 0; }
-    .leak { color: var(--mat-sys-error); }
-    .shares li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+    .leak { color: var(--app-danger); }
+    .shares li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--app-border); }
     .shares .text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager

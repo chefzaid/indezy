@@ -58,9 +58,9 @@ import { NotificationService } from '../../../../services/notification/notificat
     .ai-rate > button { align-self: flex-start; }
     .suggestion { padding: 12px; border: 1px solid var(--app-border); border-radius: var(--app-radius-md); background: var(--app-subtle); }
     .figure { margin: 0 0 4px; font-weight: 500; }
-    .market { display: block; font-weight: 400; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .market { display: block; font-weight: 400; color: var(--app-text-muted); font-size: .875rem; }
     ul { margin: 4px 0 8px; padding-left: 20px; }
-    .disclaimer { margin: 0 0 8px; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
+    .disclaimer { margin: 0 0 8px; color: var(--app-text-muted); font-size: .8125rem; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

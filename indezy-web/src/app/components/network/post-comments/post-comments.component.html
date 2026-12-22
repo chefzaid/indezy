@@ -92,7 +92,7 @@
         @if (replyTo) {
           <button mat-button type="button" (click)="replyTo = null" data-reply-cancel>{{ 'network.post.cancel' | translate }}</button>
         }
-        <button mat-flat-button type="submit" [disabled]="isSending || !draft.value.trim()" data-comment-send>{{ 'network.post.send' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="isSending || !draft.value.trim()" data-comment-send>{{ 'network.post.send' | translate }}</button>
       </div>
     </form>
   }

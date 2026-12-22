@@ -36,6 +36,7 @@ export class CompliancePackComponent implements OnInit {
   loading = true;
   /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
   failed = false;
+  readonly downloading = new Set<number>();
   private token = '';
 
   ngOnInit(): void {
@@ -63,9 +64,19 @@ export class CompliancePackComponent implements OnInit {
   }
 
   download(document: PublicComplianceDocument): void {
+    if (this.downloading.has(document.id)) {
+      return;
+    }
+    this.downloading.add(document.id);
     this.compliance.publicDocument(this.token, document.id).subscribe({
-      next: blob => saveBlob(blob, document.fileName),
-      error: () => this.notifications.error('compliance.pack.downloadError')
+      next: blob => {
+        this.downloading.delete(document.id);
+        saveBlob(blob, document.fileName);
+      },
+      error: () => {
+        this.downloading.delete(document.id);
+        this.notifications.error('compliance.pack.downloadError');
+      }
     });
   }
 }

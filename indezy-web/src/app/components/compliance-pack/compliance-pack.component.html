@@ -30,9 +30,14 @@
                   }
                 </span>
               </div>
-              <button mat-stroked-button type="button" (click)="download(document)"
+              <button mat-stroked-button type="button" [disabled]="downloading.has(document.id)" (click)="download(document)"
                 [attr.aria-label]="'compliance.pack.downloadNamed' | translate:{ name: document.fileName }">
-                <mat-icon>download</mat-icon>{{ 'compliance.download' | translate }}
+                @if (downloading.has(document.id)) {
+                  <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+                } @else {
+                  <mat-icon>download</mat-icon>
+                }
+                {{ 'compliance.download' | translate }}
               </button>
             </li>
           } @empty {

@@ -50,14 +50,14 @@ import { countKey } from '../../../shared/utils/count-key';
   `,
   styles: [`
     .busy { display: flex; justify-content: center; padding: 24px; }
-    .pages { margin: 12px 0 4px; color: var(--mat-sys-on-surface-variant); }
+    .pages { margin: 12px 0 4px; color: var(--app-text-muted); }
     .clean { display: flex; align-items: center; gap: 6px; color: var(--mat-sys-primary); }
     .findings { list-style: none; margin: 8px 0 0; padding: 0; }
-    .findings li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+    .findings li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--app-border); }
     .findings mat-icon { flex: none; width: 20px; height: 20px; font-size: 20px; }
-    .error mat-icon { color: var(--mat-sys-error); }
+    .error mat-icon { color: var(--app-danger); }
     .warning mat-icon { color: var(--mat-sys-tertiary); }
-    .info mat-icon { color: var(--mat-sys-on-surface-variant); }
+    .info mat-icon { color: var(--app-text-muted); }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

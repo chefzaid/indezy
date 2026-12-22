@@ -10,20 +10,20 @@
         <app-load-failed data-unsubscribe-failed (retry)="load()"></app-load-failed>
       } @else if (invalidLink || !view) {
         <div class="state" data-invalid-link>
-          <mat-icon class="state-icon">link_off</mat-icon>
+          <mat-icon class="state-icon" aria-hidden="true">link_off</mat-icon>
           <h1>{{ 'emailsUnsubscribe.invalidTitle' | translate }}</h1>
           <p>{{ 'emailsUnsubscribe.invalidMessage' | translate }}</p>
         </div>
       } @else if (view.frequency === 'OFF') {
         <div class="state" data-unsubscribed>
-          <mat-icon class="state-icon">notifications_off</mat-icon>
+          <mat-icon class="state-icon" aria-hidden="true">notifications_off</mat-icon>
           <h1>{{ 'emailsUnsubscribe.doneTitle' | translate }}</h1>
           <p>{{ 'emailsUnsubscribe.doneMessage' | translate: { name: view.searchName } }}</p>
           <a mat-button routerLink="/offers">{{ 'emailsUnsubscribe.openSearches' | translate }}</a>
         </div>
       } @else {
         <div class="state">
-          <mat-icon class="state-icon">mail</mat-icon>
+          <mat-icon class="state-icon" aria-hidden="true">mail</mat-icon>
           <h1>{{ 'emailsUnsubscribe.title' | translate }}</h1>
           <p>{{ 'emailsUnsubscribe.message' | translate: { name: view.searchName } }}</p>
           @if (failed) {

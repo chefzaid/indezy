@@ -45,11 +45,21 @@ import { dashedWords } from '../../shared/utils/dashed-words';
             }
             <p class="until">{{ 'cvShares.page.until' | translate:{ date: (shared.expiresAt | date:'medium') } }}</p>
             <div class="actions">
-              <button mat-flat-button color="primary" type="button" (click)="download('PDF')" data-shared-cv-pdf>
-                <mat-icon>picture_as_pdf</mat-icon>{{ 'cvShares.page.pdf' | translate }}
+              <button mat-flat-button color="primary" type="button" (click)="download('PDF')" [disabled]="downloading !== null" data-shared-cv-pdf>
+                @if (downloading === 'PDF') {
+                  <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+                } @else {
+                  <mat-icon>picture_as_pdf</mat-icon>
+                }
+                {{ 'cvShares.page.pdf' | translate }}
               </button>
-              <button mat-stroked-button type="button" (click)="download('DOCX')" data-shared-cv-docx>
-                <mat-icon>description</mat-icon>{{ 'cvShares.page.word' | translate }}
+              <button mat-stroked-button type="button" (click)="download('DOCX')" [disabled]="downloading !== null" data-shared-cv-docx>
+                @if (downloading === 'DOCX') {
+                  <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+                } @else {
+                  <mat-icon>description</mat-icon>
+                }
+                {{ 'cvShares.page.word' | translate }}
               </button>
             </div>
           }
@@ -64,10 +74,10 @@ import { dashedWords } from '../../shared/utils/dashed-words';
     .shared-card h1 { margin: 0 0 4px; font-size: 1.4rem; }
     @media (max-width: 768px) { .shared-card { margin: 16px; } }
     .headline { margin: 0 0 8px; font-size: 1.05rem; }
-    .until { margin: 0 0 16px; color: var(--mat-sys-on-surface-variant); }
+    .until { margin: 0 0 16px; color: var(--app-text-muted); }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px 0; }
-    .state-icon { width: 40px; height: 40px; font-size: 40px; color: var(--mat-sys-on-surface-variant); }
+    .state { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 24px 0; }
+    .state-icon { width: 48px; height: 48px; font-size: 48px; color: var(--app-text-muted); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -81,6 +91,7 @@ export class SharedCvComponent implements OnInit {
   loading = true;
   /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
   failed = false;
+  downloading: 'PDF' | 'DOCX' | null = null;
   private token = '';
 
   ngOnInit(): void {
@@ -111,13 +122,23 @@ export class SharedCvComponent implements OnInit {
 
   download(format: 'PDF' | 'DOCX'): void {
     const shared = this.shared;
-    if (!shared) {
+    if (!shared || this.downloading !== null) {
       return;
     }
+    this.downloading = format;
+    this.changes.markForCheck();
     const word = dashedWords(shared.name) || 'cv';
     this.service.dossier(this.token, format).subscribe({
-      next: file => saveBlob(file, `cv-${word}.${format === 'DOCX' ? 'docx' : 'pdf'}`),
-      error: () => this.notifications.error('cvShares.page.downloadError')
+      next: file => {
+        this.downloading = null;
+        saveBlob(file, `cv-${word}.${format === 'DOCX' ? 'docx' : 'pdf'}`);
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.downloading = null;
+        this.notifications.error('cvShares.page.downloadError');
+        this.changes.markForCheck();
+      }
     });
   }
 }

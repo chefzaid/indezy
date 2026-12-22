@@ -1,5 +1,5 @@
+<app-public-page-header></app-public-page-header>
 <div class="validation-page">
-  <app-public-page-header></app-public-page-header>
 
   <mat-card class="validation-card">
     <mat-card-content>
@@ -12,7 +12,7 @@
         <app-load-failed data-report-failed (retry)="load()"></app-load-failed>
       } @else if (invalidLink || !view) {
         <div class="state">
-          <mat-icon class="state-icon">link_off</mat-icon>
+          <mat-icon class="state-icon" aria-hidden="true">link_off</mat-icon>
           <h1>{{ 'activityReports.validation.invalidTitle' | translate }}</h1>
           <p>{{ 'activityReports.validation.invalidMessage' | translate }}</p>
         </div>
@@ -65,8 +65,12 @@
           </section>
         }
 
-        <button mat-stroked-button type="button" class="pdf-button" (click)="downloadPdf()">
-          <mat-icon>picture_as_pdf</mat-icon>
+        <button mat-stroked-button type="button" class="pdf-button" (click)="downloadPdf()" [disabled]="downloadingPdf">
+          @if (downloadingPdf) {
+            <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+          } @else {
+            <mat-icon>picture_as_pdf</mat-icon>
+          }
           {{ 'activityReports.downloadPdf' | translate }}
         </button>
 
@@ -98,7 +102,11 @@
                   {{ 'activityReports.validation.reject' | translate }}
                 </button>
                 <button mat-flat-button color="primary" type="submit" [disabled]="isSending">
-                  <mat-icon>check</mat-icon>
+                  @if (isSending) {
+                    <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+                  } @else {
+                    <mat-icon>check</mat-icon>
+                  }
                   {{ 'activityReports.validation.approve' | translate }}
                 </button>
               </div>
@@ -106,7 +114,7 @@
           }
           @case ('VALIDATED') {
             <div class="outcome validated" role="status">
-              <mat-icon>verified</mat-icon>
+              <mat-icon aria-hidden="true">verified</mat-icon>
               <div>
                 <h2>{{ 'activityReports.validation.approvedTitle' | translate }}</h2>
                 <p>{{ 'activityReports.validation.approvedMessage' | translate:{ name: view.report.validatorName, date: decidedAt } }}</p>
@@ -115,7 +123,7 @@
           }
           @case ('REJECTED') {
             <div class="outcome rejected" role="status">
-              <mat-icon>report</mat-icon>
+              <mat-icon aria-hidden="true">report</mat-icon>
               <div>
                 <h2>{{ 'activityReports.validation.rejectedTitle' | translate }}</h2>
                 <p>{{ 'activityReports.validation.rejectedMessage' | translate:{ name: view.report.validatorName, date: decidedAt } }}</p>

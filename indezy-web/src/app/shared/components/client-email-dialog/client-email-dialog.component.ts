@@ -93,7 +93,7 @@ export interface ClientEmailDialogData {
   `,
   styles: [`
     .client-email-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; }
-    .hint { margin: -8px 0 12px; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .hint { margin: -8px 0 12px; color: var(--app-text-muted); font-size: .875rem; }
     .attachment-hint { display: flex; align-items: center; gap: 6px; margin-top: -4px; }
     .attachment-hint mat-icon { font-size: 18px; width: 18px; height: 18px; }
   `],

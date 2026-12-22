@@ -141,14 +141,14 @@ export function compareRows(left: AiCvRewrite, right: AiCvRewrite): { rows: Comp
   `,
   styles: [`
     .pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 4px 0 12px; }
-    .row { border-top: 1px solid var(--mat-sys-outline-variant); padding: 8px 0; }
+    .row { border-top: 1px solid var(--app-border); padding: 8px 0; }
     h3 { margin: 0 0 4px; font-size: .95rem; }
     .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .diff { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .diff del { color: var(--mat-sys-error); text-decoration: line-through; }
+    .diff del { color: var(--app-danger); text-decoration: line-through; }
     .diff ins { text-decoration: none; background: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent); border-radius: 2px; }
-    .muted { color: var(--mat-sys-on-surface-variant); }
-    .error { color: var(--mat-sys-error); }
+    .muted { color: var(--app-text-muted); }
+    .error { color: var(--app-danger); }
     @media (max-width: 599.98px) { .pickers, .sides { grid-template-columns: minmax(0, 1fr); } }
   `],
   changeDetection: ChangeDetectionStrategy.Eager

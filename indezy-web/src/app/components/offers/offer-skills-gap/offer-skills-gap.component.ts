@@ -72,20 +72,20 @@ import { TrainingDialogComponent } from '../../compliance/training-dialog/traini
   styles: [`
     .skills-gap { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--app-border); }
     h3 { margin: 0 0 4px; font-size: 1rem; }
-    .intro { margin: 0 0 8px; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .intro { margin: 0 0 8px; color: var(--app-text-muted); font-size: .875rem; }
     ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
     li { display: grid; grid-template-columns: minmax(80px, 1fr) 2fr auto auto; align-items: center; gap: 8px; font-size: .875rem; }
     .trainings { grid-column: 1 / -1; display: grid; gap: 8px; padding: 4px 0 8px; }
     .training { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
     .training .title { font-weight: 500; overflow-wrap: anywhere; }
-    .training .meta { grid-column: 1; color: var(--mat-sys-on-surface-variant); overflow-wrap: anywhere; }
+    .training .meta { grid-column: 1; color: var(--app-text-muted); overflow-wrap: anywhere; }
     .training button { grid-column: 2; grid-row: 1 / span 2; }
-    .source { margin: 0; color: var(--mat-sys-on-surface-variant); font-size: .75rem; }
+    .source { margin: 0; color: var(--app-text-muted); font-size: .75rem; }
     .skill { font-weight: 500; overflow-wrap: anywhere; }
-    .bar { height: 8px; border-radius: 4px; background: var(--mat-sys-surface-container-high); overflow: hidden; }
-    .bar span { display: block; height: 100%; background: var(--mat-sys-primary); }
-    .share { color: var(--mat-sys-on-surface-variant); white-space: nowrap; }
-    @media (max-width: 480px) {
+    .bar { height: 8px; border-radius: 4px; background: var(--app-subtle); overflow: hidden; }
+    .bar span { display: block; height: 100%; background: var(--app-link); }
+    .share { color: var(--app-text-muted); white-space: nowrap; }
+    @media (max-width: 599.98px) {
       li { grid-template-columns: 1fr auto; }
       .bar { grid-column: 1 / -1; grid-row: 2; }
       .cpf { grid-column: 1 / -1; justify-self: start; }

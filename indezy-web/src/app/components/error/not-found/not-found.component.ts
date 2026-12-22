@@ -6,21 +6,25 @@ import { RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { AuthService } from '../../../services/auth/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
+import { PublicPageHeaderComponent } from '../../../shared/components/public-page-header/public-page-header.component';
 
 @Component({
     selector: 'app-not-found',
-    imports: [MatButtonModule, MatCardModule, MatIconModule, RouterModule, TranslateModule, LogoComponent],
+    imports: [MatButtonModule, MatCardModule, MatIconModule, RouterModule, TranslateModule, LogoComponent, PublicPageHeaderComponent],
     template: `
+    <app-public-page-header [showLogo]="false"></app-public-page-header>
     <div class="not-found-container">
       <div class="error-container">
         <mat-card class="error-card">
           <mat-card-content>
             <div class="error-content">
               <div class="error-logo">
-                <app-logo class="logo-image" [height]="40"></app-logo>
+                <a [routerLink]="auth.isAuthenticated() ? '/dashboard' : '/'" class="brand-link" [attr.aria-label]="'home.brand' | translate">
+                  <app-logo class="logo-image" [height]="40"></app-logo>
+                </a>
               </div>
               <div class="error-icon">
-                <mat-icon>search_off</mat-icon>
+                <mat-icon aria-hidden="true">search_off</mat-icon>
               </div>
               <div class="error-text">
                 <h1 class="error-title">{{ 'errors.notFoundTitle' | translate }}</h1>

@@ -73,6 +73,7 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
   loadFailed = false;
   isSending = false;
+  downloadingPdf = false;
   /** Set once the validator answered on this page. */
   answered = false;
   private token = '';
@@ -141,10 +142,20 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   }
 
   downloadPdf(): void {
+    if (this.downloadingPdf) {
+      return;
+    }
+    this.downloadingPdf = true;
     const month = String(this.view?.report.month ?? '').padStart(2, '0');
     this.reports.downloadPublicPdf(this.token).pipe(takeUntil(this.destroy$)).subscribe({
-      next: blob => saveBlob(blob, `CRA-${this.view?.report.year}-${month}.pdf`),
-      error: () => this.notifications.error('activityReports.pdfError')
+      next: blob => {
+        this.downloadingPdf = false;
+        saveBlob(blob, `CRA-${this.view?.report.year}-${month}.pdf`);
+      },
+      error: () => {
+        this.downloadingPdf = false;
+        this.notifications.error('activityReports.pdfError');
+      }
     });
   }
 

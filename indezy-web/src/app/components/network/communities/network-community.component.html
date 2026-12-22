@@ -28,7 +28,7 @@
             <mat-slide-toggle [formControl]="privateCommunity" data-community-edit-private>{{ 'network.communities.private' | translate }}</mat-slide-toggle>
             <div class="actions">
               <button mat-button type="button" (click)="editing = false">{{ 'common.cancel' | translate }}</button>
-              <button mat-flat-button type="submit" [disabled]="name.invalid" data-community-save>{{ 'common.save' | translate }}</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="name.invalid" data-community-save>{{ 'common.save' | translate }}</button>
             </div>
           </form>
         } @else {
@@ -64,7 +64,7 @@
                 }
               </span>
             }
-            <button mat-flat-button type="button" class="membership" [class.joined]="current.community.joined || current.community.requested"
+            <button mat-flat-button color="primary" type="button" class="membership" [class.joined]="current.community.joined || current.community.requested"
               (click)="toggleMembership()" [attr.aria-pressed]="current.community.joined || current.community.requested" data-community-membership>
               {{ (current.community.joined ? 'network.communities.leave' : current.community.requested ? 'network.communities.withdraw' :
                 current.community.privateCommunity ? 'network.communities.ask' : 'network.communities.join') | translate }}
@@ -92,7 +92,7 @@
               <textarea matInput [formControl]="text" rows="2" maxlength="3000" data-community-text></textarea>
             </mat-form-field>
             <div class="actions">
-              <button mat-flat-button type="submit" [disabled]="text.invalid || posting" data-community-publish>{{ 'network.feed.publish' | translate }}</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="text.invalid || posting" data-community-publish>{{ 'network.feed.publish' | translate }}</button>
             </div>
           </form>
         } @else if (current.community.privateCommunity) {
@@ -137,7 +137,7 @@
                 <li [attr.data-community-request]="member.handle">
                   <app-member-avatar [subject]="member" [size]="40"></app-member-avatar>
                   <a class="who" [routerLink]="['/m', member.handle]">{{ member.firstName }} {{ member.lastName }}</a>
-                  <button mat-flat-button type="button" (click)="answer(member, true)" [attr.data-community-accept]="member.handle">
+                  <button mat-flat-button color="primary" type="button" (click)="answer(member, true)" [attr.data-community-accept]="member.handle">
                     {{ 'network.members.approve' | translate }}</button>
                   <button mat-button type="button" (click)="answer(member, false)" [attr.data-community-decline]="member.handle">
                     {{ 'network.members.decline' | translate }}</button>

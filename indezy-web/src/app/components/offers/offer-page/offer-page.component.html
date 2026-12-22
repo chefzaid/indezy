@@ -7,14 +7,14 @@
       <span class="cdk-visually-hidden">{{ 'offers.page.loading' | translate }}</span>
     </div>
   } @else if (missing) {
-    <mat-card appearance="outlined" class="state-card" data-offer-gone>
+    <mat-card class="state-card" data-offer-gone>
       <mat-icon aria-hidden="true">search_off</mat-icon>
       <h1>{{ 'offers.page.goneTitle' | translate }}</h1>
       <p>{{ 'offers.page.gone' | translate }}</p>
       <a mat-flat-button color="primary" routerLink="/offers">{{ 'offers.page.backToFeed' | translate }}</a>
     </mat-card>
   } @else if (failed) {
-    <mat-card appearance="outlined" class="state-card">
+    <mat-card class="state-card">
       <mat-icon aria-hidden="true">error_outline</mat-icon>
       <p>{{ 'offers.page.failed' | translate }}</p>
       <button mat-stroked-button type="button" (click)="load()">{{ 'common.retry' | translate }}</button>

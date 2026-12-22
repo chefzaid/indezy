@@ -12,7 +12,7 @@
       <mat-icon aria-hidden="true">{{ problem === 'notMember' ? 'group_add' : 'person_off' }}</mat-icon>
       <p>{{ 'network.page.' + problem | translate }}</p>
       @if (problem === 'notMember') {
-        <a mat-flat-button routerLink="/profile">{{ 'network.page.join' | translate }}</a>
+        <a mat-flat-button color="primary" routerLink="/profile">{{ 'network.page.join' | translate }}</a>
       }
     </section>
   } @else if (page) {
@@ -25,7 +25,7 @@
             @if (page.blocked) {
               <span class="blocked-note" data-blocked>{{ 'network.page.blockedNote' | translate }}</span>
             } @else {
-              <button mat-flat-button type="button" class="follow" [class.following]="page.followed || page.requested" (click)="toggleFollow()"
+              <button mat-flat-button color="primary" type="button" class="follow" [class.following]="page.followed || page.requested" (click)="toggleFollow()"
                 [disabled]="isFollowing" data-follow [attr.aria-pressed]="page.followed || page.requested">
                 <mat-icon>{{ page.followed ? 'how_to_reg' : page.requested ? 'schedule' : 'person_add' }}</mat-icon>
                 {{ followLabel(page) | translate }}

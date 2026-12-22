@@ -174,14 +174,14 @@
   }
 
   .bench-meta {
-    color: var(--app-text-muted, var(--mat-sys-on-surface-variant));
+    color: var(--app-text-muted);
   }
 
   .bench-bar {
     display: block;
     height: 8px;
     border-radius: 4px;
-    background: var(--mat-sys-surface-container-high);
+    background: var(--app-subtle);
     overflow: hidden;
 
     span {

@@ -134,18 +134,17 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
     </div>
   `,
   styles: [`
-    .failed { display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .report { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 16px 24px;
       box-sizing: border-box; }
     header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
     header h1 { flex-basis: 100%; margin: 8px 0 0; font-size: 1.75rem; }
-    .intro { flex: 1 1 320px; margin: 0; color: var(--mat-sys-on-surface-variant); }
+    .intro { flex: 1 1 320px; margin: 0; color: var(--app-text-muted); }
     .quarter { width: 160px; }
-    .period, .method, .empty { margin: 0; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
+    .period, .method, .empty { margin: 0; color: var(--app-text-muted); font-size: .875rem; }
     .card { padding: 16px 20px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
     .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
     .big { margin: 0; font-size: 2rem; font-weight: 700; }
-    .range { margin: 4px 0 0; color: var(--mat-sys-on-surface-variant); }
+    .range { margin: 4px 0 0; color: var(--app-text-muted); }
     .scroll { overflow-x: auto; border-radius: 8px; }
     .scroll:focus-visible { outline: 2px solid var(--app-link); outline-offset: 2px; }
     table { width: 100%; border-collapse: collapse; font-size: .875rem; }
@@ -154,7 +153,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
     .regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
     .regions li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
     .regions span { flex: 1; }
-    .regions small { flex-basis: 100%; color: var(--mat-sys-on-surface-variant); }
+    .regions small { flex-basis: 100%; color: var(--app-text-muted); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

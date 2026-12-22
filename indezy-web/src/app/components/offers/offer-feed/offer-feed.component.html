@@ -96,13 +96,13 @@
           <p>{{ 'offers.loading' | translate }}</p>
         </div>
       } @else if (failed) {
-        <mat-card class="state" appearance="outlined" role="alert">
+        <mat-card class="state" role="alert">
           <mat-icon>cloud_off</mat-icon>
           <p>{{ 'offers.errors.search' | translate }}</p>
           <button mat-flat-button color="primary" type="button" (click)="retry()">{{ 'offers.retry' | translate }}</button>
         </mat-card>
       } @else if (page && page.content.length === 0) {
-        <mat-card class="state" appearance="outlined" data-empty>
+        <mat-card class="state" data-empty>
           <mat-icon>{{ query.view === 'FEED' ? 'search_off' : query.view === 'SAVED' ? 'bookmark_border' : 'visibility' }}</mat-icon>
           <p>{{ 'offers.empty.' + query.view | translate }}</p>
           @if (activeFilters) {

@@ -40,3 +40,8 @@ p {
 .error {
   color: var(--app-danger);
 }
+
+.decline {
+  margin-top: 12px;
+  --mat-button-text-label-text-color: var(--app-text-muted);
+}

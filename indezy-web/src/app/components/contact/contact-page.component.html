@@ -56,7 +56,12 @@
         }
         <div class="actions">
           <button mat-flat-button color="primary" type="submit" [disabled]="sending" data-contact-send>
-            <mat-icon>send</mat-icon>{{ 'support.send' | translate }}
+            @if (sending) {
+              <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+            } @else {
+              <mat-icon>send</mat-icon>
+            }
+            {{ 'support.send' | translate }}
           </button>
         </div>
       </form>
