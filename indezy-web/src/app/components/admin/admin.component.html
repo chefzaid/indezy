@@ -4,7 +4,9 @@
 
   <mat-tab-group animationDuration="0ms">
     <mat-tab [label]="'admin.tabs.overview' | translate">
-      @if (!overview) {
+      @if (loadFailed) {
+        <app-load-failed messageKey="admin.loadError" (retry)="loadOverview()"></app-load-failed>
+      } @else if (!overview) {
         <div class="loading"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else {
         <div class="figures" data-admin-figures>

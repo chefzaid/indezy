@@ -42,7 +42,11 @@
       }
     </mat-card>
   }
-  @if (queue) {
+  @if (loadFailed) {
+    <app-load-failed messageKey="admin.loadError" (retry)="load()"></app-load-failed>
+  } @else if (loading && !queue) {
+    <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (queue) {
     <h2>{{ 'admin.moderation.open' | translate: { count: queue.openCount } }}</h2>
     @for (report of queue.open; track report.id) {
       <mat-card class="report" [attr.data-report]="report.id">

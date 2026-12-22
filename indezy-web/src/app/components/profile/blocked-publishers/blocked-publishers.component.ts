@@ -11,12 +11,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { OfferPublisherBlock, publisherKey } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 
 /** The profile's blocklist: publishers whose offers stay out of the offer feed, added by name or from an offer's menu. */
 @Component({
   selector: 'app-blocked-publishers',
   imports: [FormsModule, RouterLink, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressSpinnerModule, TranslateModule],
+    MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
   templateUrl: './blocked-publishers.component.html',
   styleUrls: ['./blocked-publishers.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -33,10 +34,18 @@ export class BlockedPublishersComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.failed = false;
+    this.changes.markForCheck();
     this.offerService.blockedPublishers().subscribe({
       next: blocks => {
         this.blocks = blocks;
         this.loading = false;
+        this.failed = false;
         this.changes.markForCheck();
       },
       error: () => {

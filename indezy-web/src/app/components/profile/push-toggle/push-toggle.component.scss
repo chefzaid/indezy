@@ -2,19 +2,27 @@
   display: block;
 }
 
+.notification-item {
+  padding: 16px 0;
+}
+
 h2 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 8px;
-  font-size: 1rem;
+
+  mat-icon {
+    color: var(--app-text-muted);
+  }
 }
 
 .notification-description {
   margin: 6px 0 0;
   color: var(--app-text-muted);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 
 .push-events { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 0; padding: 0; border: 0; }
-.push-events legend { padding: 0; margin-bottom: 4px; font-size: .875rem; color: var(--mat-sys-on-surface-variant); }
+.push-events legend { padding: 0; margin-bottom: 4px; font-size: .875rem; color: var(--app-text-muted); }

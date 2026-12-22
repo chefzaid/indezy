@@ -18,7 +18,7 @@
     @if (loading) {
       <mat-spinner [attr.aria-label]="'common.loading' | translate" diameter="28"></mat-spinner>
     } @else if (failed) {
-      <p class="muted" role="alert">{{ 'profile.blockedPublishers.loadError' | translate }}</p>
+      <app-load-failed messageKey="profile.blockedPublishers.loadError" (retry)="load()"></app-load-failed>
     } @else {
       <ul class="blocks" [attr.aria-label]="'profile.blockedPublishers.title' | translate">
         @for (block of blocks; track block.id) {

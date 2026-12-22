@@ -3,12 +3,14 @@ import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, finalize, takeUntil } from 'rxjs';
 
 import { AccountEvent, AccountEventType, AccountSession } from '../../../models';
 import { AccountSecurityService } from '../../../services/account-security/account-security.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 /** The Material icon of a key and asterisks. */
@@ -26,7 +28,7 @@ export const EVENT_ICONS: Record<AccountEventType, string> = {
 /** Where the account is signed in, each session ended on request, and what happened to the account. */
 @Component({
   selector: 'app-profile-sessions',
-  imports: [CommonModule, MatButtonModule, MatCardModule, MatIconModule, TranslateModule],
+  imports: [CommonModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
   templateUrl: './profile-sessions.component.html',
   styleUrls: ['./profile-sessions.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -43,6 +45,12 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   total = 0;
   private page = 0;
   loadingMore = false;
+  sessionsLoading = true;
+  sessionsFailed = false;
+  activityLoading = true;
+  activityFailed = false;
+  readonly ending = new Set<number>();
+  endingOthers = false;
 
   get others(): number {
     return this.sessions.filter(session => !session.current).length;
@@ -50,12 +58,24 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadSessions();
+    this.loadActivity();
+  }
+
+  loadActivity(): void {
+    this.activityLoading = true;
+    this.activityFailed = false;
     this.security.activity(0).pipe(takeUntil(this.destroy$)).subscribe({
       next: page => {
         this.events = page.events ?? [];
         this.total = page.total ?? 0;
+        this.activityLoading = false;
+        this.activityFailed = false;
       },
-      error: () => this.notifications.error('profile.sessions.loadError')
+      error: () => {
+        this.activityLoading = false;
+        this.activityFailed = true;
+        this.notifications.error('profile.sessions.loadError');
+      }
     });
   }
 
@@ -70,7 +90,14 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   }
 
   end(session: AccountSession): void {
-    this.security.end(session.id).pipe(takeUntil(this.destroy$)).subscribe({
+    if (this.ending.has(session.id)) {
+      return;
+    }
+    this.ending.add(session.id);
+    this.security.end(session.id).pipe(
+      finalize(() => this.ending.delete(session.id)),
+      takeUntil(this.destroy$)
+    ).subscribe({
       next: () => {
         this.sessions = this.sessions.filter(item => item.id !== session.id);
         this.notifications.success('profile.sessions.ended');
@@ -81,6 +108,9 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
 
   /** Signs out every other browser once confirmed. */
   endOthers(): void {
+    if (this.endingOthers) {
+      return;
+    }
     this.confirm.confirm({
       titleKey: 'profile.sessions.endOthersTitle',
       messageKey: 'profile.sessions.endOthersMessage',
@@ -90,7 +120,11 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
       if (!confirmed) {
         return;
       }
-      this.security.endOthers().pipe(takeUntil(this.destroy$)).subscribe({
+      this.endingOthers = true;
+      this.security.endOthers().pipe(
+        finalize(() => this.endingOthers = false),
+        takeUntil(this.destroy$)
+      ).subscribe({
         next: ended => {
           this.sessions = this.sessions.filter(session => session.current);
           this.notifications.success('profile.sessions.endedOthers', undefined, { count: ended.count });
@@ -138,10 +172,20 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
     return this.translate.instant(`profile.activity.types.${event.type}`, params);
   }
 
-  private loadSessions(): void {
+  loadSessions(): void {
+    this.sessionsLoading = true;
+    this.sessionsFailed = false;
     this.security.sessions().pipe(takeUntil(this.destroy$)).subscribe({
-      next: sessions => this.sessions = sessions,
-      error: () => this.notifications.error('profile.sessions.loadError')
+      next: sessions => {
+        this.sessions = sessions;
+        this.sessionsLoading = false;
+        this.sessionsFailed = false;
+      },
+      error: () => {
+        this.sessionsLoading = false;
+        this.sessionsFailed = true;
+        this.notifications.error('profile.sessions.loadError');
+      }
     });
   }
 }

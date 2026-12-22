@@ -6,12 +6,14 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, Subject, of, switchMap, takeUntil } from 'rxjs';
 
 import { HeldItem, HeldReview, ModerationQueue, NetworkReport, ReportOutcome, ReportParty, ReportsDashboard } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
 import { NotificationService } from '../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { countKey } from '../../shared/utils/count-key';
 
@@ -25,7 +27,7 @@ export const DEFAULT_SUSPENSION_DAYS = 7;
  */
 @Component({
   selector: 'app-admin-moderation',
-  imports: [DatePipe, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule],
+  imports: [DatePipe, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
   templateUrl: './admin-moderation.component.html',
   styleUrls: ['./admin-moderation.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -40,6 +42,8 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
 
   queue: ModerationQueue | null = null;
+  loading = true;
+  loadFailed = false;
   /** The note and the days of suspension typed for each open report. */
   readonly notes: Record<number, string> = {};
   readonly days: Record<number, number> = {};
@@ -49,9 +53,23 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
   dashboard: ReportsDashboard | null = null;
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
     this.admin.reports().pipe(takeUntil(this.destroy$)).subscribe({
-      next: queue => this.queue = queue,
-      error: () => this.notifications.error('admin.loadError')
+      next: queue => {
+        this.queue = queue;
+        this.loading = false;
+        this.loadFailed = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        this.notifications.error('admin.loadError');
+      }
     });
     // The dashboard is a glance: the queue works without it.
     this.admin.reportsDashboard().pipe(takeUntil(this.destroy$)).subscribe({ next: dashboard => this.dashboard = dashboard, error: () => undefined });

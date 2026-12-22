@@ -1,6 +1,6 @@
 <div class="import-row">
   <div class="import-info">
-    <h4>{{ 'profile.import.title' | translate }}</h4>
+    <h3>{{ 'profile.import.title' | translate }}</h3>
     <p>{{ 'profile.import.description' | translate }}</p>
   </div>
   <input #fileInput type="file" accept=".json,application/json" class="file-input" data-import-file (change)="choose($event)"
@@ -17,7 +17,7 @@
 
 @if (report) {
   <section class="import-report" data-import-report aria-live="polite">
-    <h5>{{ (report.applied ? 'profile.import.resultTitle' : 'profile.import.previewTitle') | translate:{ file: file?.name ?? '' } }}</h5>
+    <h4>{{ (report.applied ? 'profile.import.resultTitle' : 'profile.import.previewTitle') | translate:{ file: file?.name ?? '' } }}</h4>
     <ul class="sections">
       @for (section of report.sections; track section.kind) {
         @if (section.total > 0) {
@@ -49,7 +49,7 @@
     <div class="import-actions">
       @if (!report.applied) {
         <button mat-button type="button" (click)="cancel()" [disabled]="isBusy">{{ 'common.cancel' | translate }}</button>
-        <button mat-flat-button type="button" data-import-confirm (click)="confirm()" [disabled]="isBusy || !canImport">
+        <button mat-flat-button color="primary" type="button" data-import-confirm (click)="confirm()" [disabled]="isBusy || !canImport">
           {{ 'profile.import.confirm' | translate }}
         </button>
       } @else {

@@ -1,43 +1,49 @@
 <section class="testimonials" aria-labelledby="testimonials-title" data-testimonials>
-  <h2 id="testimonials-title">{{ 'profile.testimonials.title' | translate }}</h2>
-  <p class="intro">{{ 'profile.testimonials.intro' | translate }}</p>
+  <mat-card class="form-section">
+    <mat-card-header>
+      <mat-card-title id="testimonials-title">{{ 'profile.testimonials.title' | translate }}</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p class="intro">{{ 'profile.testimonials.intro' | translate }}</p>
 
-  <form #askForm="ngForm" [formGroup]="form" (ngSubmit)="ask()" class="ask">
-    <mat-form-field appearance="outline" class="recipient" subscriptSizing="dynamic">
-      <mat-label>{{ 'profile.testimonials.contact' | translate }}</mat-label>
-      <mat-select formControlName="contactId" [panelWidth]="null" data-testimonial-contact>
-        <mat-option [value]="EXTERNAL" data-testimonial-external-option>{{ 'profile.testimonials.someoneElse' | translate }}</mat-option>
-        @for (contact of contacts; track contact.id) {
-          <mat-option [value]="contact.id">{{ contact.firstName }} {{ contact.lastName }}{{ contact.clientName ? ' · ' + contact.clientName : '' }}</mat-option>
+      <form #askForm="ngForm" [formGroup]="form" (ngSubmit)="ask()" class="ask">
+        <mat-form-field appearance="outline" class="recipient" subscriptSizing="dynamic">
+          <mat-label>{{ 'profile.testimonials.contact' | translate }}</mat-label>
+          <mat-select formControlName="contactId" [panelWidth]="null" data-testimonial-contact>
+            <mat-option [value]="EXTERNAL" data-testimonial-external-option>{{ 'profile.testimonials.someoneElse' | translate }}</mat-option>
+            @for (contact of contacts; track contact.id) {
+              <mat-option [value]="contact.id">{{ contact.firstName }} {{ contact.lastName }}{{ contact.clientName ? ' · ' + contact.clientName : '' }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.contactId.value === EXTERNAL) {
+            <mat-hint>{{ 'profile.testimonials.externalHint' | translate }}</mat-hint>
+          }
+        </mat-form-field>
+        @if (form.controls.contactId.value === EXTERNAL) {
+          <div class="external" data-testimonial-external>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'profile.testimonials.firstName' | translate }}</mat-label>
+              <input matInput formControlName="firstName" maxlength="60" autocomplete="off" data-testimonial-first-name>
+              <mat-error>{{ 'profile.testimonials.firstNameRequired' | translate }}</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'profile.testimonials.lastName' | translate }}</mat-label>
+              <input matInput formControlName="lastName" maxlength="60" autocomplete="off" data-testimonial-last-name>
+              <mat-error>{{ 'profile.testimonials.lastNameRequired' | translate }}</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="email">
+              <mat-label>{{ 'profile.testimonials.recipientEmail' | translate }}</mat-label>
+              <input matInput type="email" formControlName="email" maxlength="254" autocomplete="off" data-testimonial-email>
+              <mat-error>{{ 'profile.testimonials.emailInvalid' | translate }}</mat-error>
+            </mat-form-field>
+          </div>
         }
-      </mat-select>
-      @if (form.controls.contactId.value === EXTERNAL) {
-        <mat-hint>{{ 'profile.testimonials.externalHint' | translate }}</mat-hint>
-      }
-    </mat-form-field>
-    @if (form.controls.contactId.value === EXTERNAL) {
-      <div class="external" data-testimonial-external>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'profile.testimonials.firstName' | translate }}</mat-label>
-          <input matInput formControlName="firstName" maxlength="60" autocomplete="off" data-testimonial-first-name>
-          <mat-error>{{ 'profile.testimonials.firstNameRequired' | translate }}</mat-error>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'profile.testimonials.lastName' | translate }}</mat-label>
-          <input matInput formControlName="lastName" maxlength="60" autocomplete="off" data-testimonial-last-name>
-          <mat-error>{{ 'profile.testimonials.lastNameRequired' | translate }}</mat-error>
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="email">
-          <mat-label>{{ 'profile.testimonials.recipientEmail' | translate }}</mat-label>
-          <input matInput type="email" formControlName="email" maxlength="254" autocomplete="off" data-testimonial-email>
-          <mat-error>{{ 'profile.testimonials.emailInvalid' | translate }}</mat-error>
-        </mat-form-field>
-      </div>
-    }
-    <button mat-flat-button type="submit" [disabled]="asking" data-ask-testimonial>
-      <mat-icon>rate_review</mat-icon>{{ 'profile.testimonials.ask' | translate }}
-    </button>
-  </form>
+        <button mat-flat-button color="primary" type="submit" [disabled]="asking" data-ask-testimonial>
+          <mat-icon>rate_review</mat-icon>{{ 'profile.testimonials.ask' | translate }}
+        </button>
+      </form>
+    </mat-card-content>
+  </mat-card>
 
   @if (asked) {
     <mat-card class="asked-link" data-testimonial-link>
@@ -82,7 +88,7 @@
         }
         <div class="actions">
           @if (testimonial.status === 'RECEIVED' || testimonial.status === 'HIDDEN') {
-            <button mat-flat-button type="button" (click)="setStatus(testimonial, 'APPROVED')" data-approve-testimonial>
+            <button mat-flat-button color="primary" type="button" (click)="setStatus(testimonial, 'APPROVED')" data-approve-testimonial>
               <mat-icon>visibility</mat-icon>{{ 'profile.testimonials.approve' | translate }}
             </button>
           }

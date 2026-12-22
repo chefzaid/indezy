@@ -1,5 +1,4 @@
-<div class="tab-content">
-  <form [formGroup]="form" (ngSubmit)="save.emit()">
+<form [formGroup]="form" (ngSubmit)="save.emit()" class="personal-info-form">
 
     <!-- Avatar Section -->
     <mat-card class="avatar-section">
@@ -18,6 +17,7 @@
             <button type="button"
               mat-icon-button
               (click)="avatarInput.click()"
+              [disabled]="isUpdating"
               class="avatar-edit-btn"
               [attr.aria-label]="'profile.changeAvatar' | translate">
               <mat-icon>camera_alt</mat-icon>
@@ -272,5 +272,4 @@
         }
       </button>
     </div>
-  </form>
-</div>
+</form>

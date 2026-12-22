@@ -1,5 +1,5 @@
 .testimonials {
-  margin-top: 32px;
+  margin-top: 0;
 
   h2 {
     margin: 0 0 4px;
@@ -63,7 +63,7 @@
     font-size: 0.875rem;
   }
 
-  @media (max-width: 719.98px) {
+  @media (max-width: 767.98px) {
     .ask .external {
       grid-template-columns: minmax(0, 1fr);
     }

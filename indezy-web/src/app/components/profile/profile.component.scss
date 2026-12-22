@@ -95,6 +95,10 @@
   mat-form-field {
     flex: 1;
   }
+
+  &.vehicle-row {
+    align-items: center;
+  }
 }
 
 .full-width {
@@ -174,6 +178,7 @@
     .action-info {
       flex: 1;
 
+      h3,
       h4 {
         margin: 0 0 8px 0;
         font-size: 1.1rem;
@@ -214,6 +219,11 @@
   .form-row {
     flex-direction: column;
     gap: 0;
+
+    &.vehicle-row {
+      align-items: stretch;
+      gap: 8px;
+    }
   }
 
   .action-item {
@@ -296,5 +306,5 @@
 
 .preferences-unread {
   margin: 0 0 16px;
-  color: var(--mat-sys-error);
+  color: var(--app-danger);
 }

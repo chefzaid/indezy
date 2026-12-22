@@ -22,7 +22,11 @@
       </div>
     }
 
-    @if (tokens.length > 0) {
+    @if (loadFailed) {
+      <app-load-failed messageKey="profile.apiTokens.loadError" (retry)="load()"></app-load-failed>
+    } @else if (loading) {
+      <div class="loading-container"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+    } @else if (tokens.length > 0) {
       <ul class="tokens">
         @for (token of tokens; track token.id) {
           <li class="token" [attr.data-token]="token.id">
@@ -53,7 +57,7 @@
                 }
               </span>
             </div>
-            <button mat-stroked-button color="warn" type="button" (click)="revoke(token)"
+            <button mat-stroked-button color="warn" type="button" [disabled]="revoking.has(token.id)" (click)="revoke(token)"
               [attr.aria-label]="'profile.apiTokens.revokeNamed' | translate: { name: token.name }">
               {{ 'profile.apiTokens.revoke' | translate }}
             </button>

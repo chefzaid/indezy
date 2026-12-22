@@ -2,14 +2,17 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { EmailTemplate } from '../../../models';
 import { EmailTemplateService } from '../../../services/email-template/email-template.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { EMAIL_VARIABLES } from '../../../shared/utils/email-template';
 import { HelpLinkComponent } from '../../help/help-link.component';
@@ -17,7 +20,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 /** Profile → Emails: the workspace's own email templates, written with variables, added, changed and deleted. */
 @Component({
   selector: 'app-email-templates-settings',
-  imports: [HelpLinkComponent, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule],
+  imports: [HelpLinkComponent, LoadFailedComponent, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, TranslateModule],
   templateUrl: './email-templates-settings.component.html',
   styleUrls: ['./email-templates-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -26,6 +29,8 @@ export class EmailTemplatesSettingsComponent implements OnInit {
   readonly variables = EMAIL_VARIABLES;
   readonly form: FormGroup;
   templates: EmailTemplate[] = [];
+  loading = true;
+  loadFailed = false;
   /** The template being written: a saved one's id, 'new', or none while the form is closed. */
   editing: number | 'new' | null = null;
   private editingVersion: number | undefined;
@@ -49,10 +54,21 @@ export class EmailTemplatesSettingsComponent implements OnInit {
     this.loadTemplates();
   }
 
-  private loadTemplates(): void {
+  loadTemplates(): void {
+    this.loading = true;
+    this.loadFailed = false;
     this.templateService.list().subscribe({
-      next: templates => this.show(templates),
-      error: () => this.notificationService.error('emails.settings.loadError')
+      next: templates => {
+        this.loading = false;
+        this.loadFailed = false;
+        this.show(templates);
+      },
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        this.notificationService.error('emails.settings.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

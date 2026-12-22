@@ -84,12 +84,14 @@
 .restrictions {
   margin-top: 24px;
 
+  h2,
   h3,
   h4 {
     margin: 0 0 8px;
     font-size: 1rem;
   }
 
+  h3,
   h4 {
     margin-top: 12px;
     font-size: 0.875rem;
@@ -125,6 +127,7 @@
 .preview {
   margin-top: 24px;
 
+  h2,
   h3 {
     margin: 0 0 12px;
     font-size: 1rem;
@@ -149,8 +152,20 @@
   }
 
   mat-button-toggle-group {
-    --mat-standard-button-toggle-height: 32px;
+    --mat-button-toggle-height: 36px;
+    max-width: 100%;
     font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .channels mat-button-toggle-group {
+    width: 100%;
+    flex-wrap: wrap;
+
+    mat-button-toggle {
+      flex: 1 1 auto;
+    }
   }
 }
 

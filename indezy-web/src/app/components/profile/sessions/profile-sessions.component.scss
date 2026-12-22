@@ -66,3 +66,10 @@
 .event.warning > mat-icon {
   color: var(--app-danger);
 }
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}

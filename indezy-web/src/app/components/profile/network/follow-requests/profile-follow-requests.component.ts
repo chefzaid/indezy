@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
+import { finalize } from 'rxjs';
 
 import { MemberCard, NetworkMembership } from '../../../../models';
 import { NetworkService } from '../../../../services/network/network.service';
@@ -29,6 +30,7 @@ export class ProfileFollowRequestsComponent implements OnInit {
 
   requests: MemberCard[] = [];
   saving = false;
+  readonly answering = new Set<string>();
 
   ngOnInit(): void {
     this.network.followRequests().subscribe({
@@ -89,7 +91,13 @@ export class ProfileFollowRequestsComponent implements OnInit {
   }
 
   answer(member: MemberCard, approve: boolean): void {
-    this.network.answerFollowRequest(member.handle, approve).subscribe({
+    if (this.answering.has(member.handle)) {
+      return;
+    }
+    this.answering.add(member.handle);
+    this.network.answerFollowRequest(member.handle, approve).pipe(
+      finalize(() => this.answering.delete(member.handle))
+    ).subscribe({
       next: requests => {
         this.requests = requests;
         this.notifications.success(approve ? 'profile.network.requestApproved' : 'profile.network.requestDeclined');

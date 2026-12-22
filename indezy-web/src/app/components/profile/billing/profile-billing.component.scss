@@ -65,13 +65,13 @@
 
   .hint {
     flex-basis: 100%;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--app-text-muted);
     font-size: .8125rem;
   }
 
   .accent-error {
     flex-basis: 100%;
-    color: var(--mat-sys-error);
+    color: var(--app-danger);
     font-size: .8125rem;
   }
 }
@@ -106,7 +106,7 @@
 
   .hint {
     flex-basis: 100%;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--app-text-muted);
     font-size: .8125rem;
   }
 }
@@ -120,7 +120,7 @@
 
   .hint {
     flex-basis: 100%;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--app-text-muted);
     font-size: .8125rem;
   }
 }
@@ -160,7 +160,7 @@
 .body-blocks,
 .page-zones,
 .contributions {
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--app-border);
   border-radius: 8px;
   margin: 8px 0 16px;
   padding: 8px 16px;
@@ -216,8 +216,8 @@
     font-family: var(--app-font-mono, monospace);
     font-size: 0.75rem;
     min-width: 0;
-    padding: 0 8px;
-    height: 28px;
+    padding: 0 10px;
+    height: 36px;
   }
 }
 
@@ -244,5 +244,5 @@ li.cdk-drag-preview {
 
 .unread {
   margin: 0 0 16px;
-  color: var(--mat-sys-error);
+  color: var(--app-danger);
 }

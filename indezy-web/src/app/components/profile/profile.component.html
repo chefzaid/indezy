@@ -9,6 +9,8 @@
       <mat-spinner diameter="48" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
       <p>{{ 'profile.loading' | translate }}</p>
     </div>
+  } @else if (loadFailed) {
+    <app-load-failed messageKey="profile.errors.loadingProfile" (retry)="loadUserProfile()"></app-load-failed>
   }
 
   @if (!isLoading && userProfile) {
@@ -16,16 +18,18 @@
       <mat-tab-group [(selectedIndex)]="selectedTabIndex" class="profile-tabs">
         <!-- Profile Information Tab -->
         <mat-tab [label]="'profile.tabs.personalInfo' | translate">
-          <app-profile-personal-info
-            [form]="profileForm"
-            [userProfile]="userProfile"
-            [isUpdating]="isUpdating"
-            (save)="onUpdateProfile()"
-            (avatarUpload)="onAvatarUpload($event)">
-          </app-profile-personal-info>
-          <app-profile-cv-card></app-profile-cv-card>
-          <app-profile-cv-profiles></app-profile-cv-profiles>
-          <app-profile-career #career></app-profile-career>
+          <div class="tab-content">
+            <app-profile-personal-info
+              [form]="profileForm"
+              [userProfile]="userProfile"
+              [isUpdating]="isUpdating"
+              (save)="onUpdateProfile()"
+              (avatarUpload)="onAvatarUpload($event)">
+            </app-profile-personal-info>
+            <app-profile-cv-card></app-profile-cv-card>
+            <app-profile-cv-profiles></app-profile-cv-profiles>
+            <app-profile-career #career></app-profile-career>
+          </div>
         </mat-tab>
         <!-- Security Tab -->
         <mat-tab [label]="'profile.tabs.security' | translate">
@@ -216,7 +220,7 @@
                       <mat-error>{{ 'profile.followUpDaysError' | translate }}</mat-error>
                     </mat-form-field>
                   </div>
-                  <div class="form-row" data-profile-vehicle>
+                  <div class="form-row vehicle-row" data-profile-vehicle>
                     <mat-form-field appearance="outline">
                       <mat-label>{{ 'profile.vehicleType' | translate }}</mat-label>
                       <mat-select formControlName="vehicleType" (selectionChange)="applyVehicleType()" data-profile-vehicle-type>
@@ -254,24 +258,24 @@
                       <mat-hint>{{ 'profile.contactRetentionHint' | translate }}</mat-hint>
                     </mat-form-field>
                   </div>
+                  <div class="form-actions">
+                    <button mat-flat-button
+                      color="primary"
+                      type="submit"
+                      [disabled]="preferencesForm.invalid || isUpdating">
+                      @if (isUpdating) {
+                        <mat-spinner [attr.aria-label]="'common.loading' | translate" diameter="20"></mat-spinner>
+                      }
+                      @if (!isUpdating) {
+                        <span>{{ 'common.save' | translate }}</span>
+                      }
+                      @if (isUpdating) {
+                        <span>{{ 'common.saving' | translate }}</span>
+                      }
+                    </button>
+                  </div>
                 </mat-card-content>
               </mat-card>
-              <div class="form-actions">
-                <button mat-flat-button
-                  color="primary"
-                  type="submit"
-                  [disabled]="preferencesForm.invalid || isUpdating">
-                  @if (isUpdating) {
-                    <mat-spinner [attr.aria-label]="'common.loading' | translate" diameter="20"></mat-spinner>
-                  }
-                  @if (!isUpdating) {
-                    <span>{{ 'common.save' | translate }}</span>
-                  }
-                  @if (isUpdating) {
-                    <span>{{ 'common.saving' | translate }}</span>
-                  }
-                </button>
-              </div>
             </form>
             <app-ai-settings></app-ai-settings>
             <app-inbox-watcher></app-inbox-watcher>
@@ -317,11 +321,7 @@
           <ng-template matTabContent>
           @defer (on immediate) {
           <div class="tab-content">
-            <mat-card class="form-section">
-              <mat-card-content>
-                <app-profile-public-page [name]="userProfile.firstName + ' ' + userProfile.lastName"></app-profile-public-page>
-              </mat-card-content>
-            </mat-card>
+            <app-profile-public-page [name]="userProfile.firstName + ' ' + userProfile.lastName"></app-profile-public-page>
           </div>
           } @placeholder {
             <div class="tab-content tab-loading" role="status">{{ 'common.loading' | translate }}</div>
@@ -335,6 +335,9 @@
           @defer (on immediate) {
           <div class="tab-content">
             <mat-card class="form-section">
+              <mat-card-header>
+                <mat-card-title>{{ 'profile.tabs.network' | translate }}</mat-card-title>
+              </mat-card-header>
               <mat-card-content>
                 <app-profile-network></app-profile-network>
               </mat-card-content>
@@ -351,6 +354,9 @@
           @defer (on immediate) {
           <div class="tab-content">
             <mat-card class="form-section">
+              <mat-card-header>
+                <mat-card-title>{{ 'profile.tabs.privacy' | translate }}</mat-card-title>
+              </mat-card-header>
               <mat-card-content>
                 <app-profile-privacy (open)="openTab($event)"></app-profile-privacy>
               </mat-card-content>
@@ -373,11 +379,15 @@
                 <div class="account-actions">
                   <div class="action-item">
                     <div class="action-info">
-                      <h4>{{ 'profile.exportData' | translate }}</h4>
+                      <h3>{{ 'profile.exportData' | translate }}</h3>
                       <p>{{ 'profile.exportDataDesc' | translate }}</p>
                     </div>
-                    <button mat-stroked-button (click)="onExportData()">
-                      <mat-icon>download</mat-icon>
+                    <button mat-stroked-button type="button" (click)="onExportData()" [disabled]="isExporting">
+                      @if (isExporting) {
+                        <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+                      } @else {
+                        <mat-icon>download</mat-icon>
+                      }
                       {{ 'common.export' | translate }}
                     </button>
                   </div>

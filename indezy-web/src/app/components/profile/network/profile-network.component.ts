@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -19,6 +20,7 @@ import { HANDLE_PATTERN, MemberCard, MessagingSettings, NetworkAvailability, Net
 import { NetworkService } from '../../../services/network/network.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ProfileFollowRequestsComponent } from './follow-requests/profile-follow-requests.component';
 import { MemberCardComponent } from '../../network/member-card/member-card.component';
@@ -53,8 +55,8 @@ export type NoticeChannel = 'OFF' | 'APP' | 'EMAIL';
 @Component({
   selector: 'app-profile-network',
   providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfileNetworkComponent) }],
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatSlideToggleModule, MatButtonToggleModule, TranslateModule,
-    MemberCardComponent, ProfileFollowRequestsComponent],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule, MatSlideToggleModule, MatButtonToggleModule, TranslateModule,
+    LoadFailedComponent, MemberCardComponent, ProfileFollowRequestsComponent],
   templateUrl: './profile-network.component.html',
   styleUrls: ['./profile-network.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -114,10 +116,13 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     return mode === 'AVAILABLE' || mode === 'ON_MISSION';
   }
   membership: NetworkMembership | null = null;
+  loading = true;
+  loadFailed = false;
   /** The members muted and blocked, to undo either; read once joined. */
   restrictions: NetworkRestrictions | null = null;
   isSaving = false;
   isVerifying = false;
+  readonly savingChannels = new Set<NetworkNotificationType>();
   readonly noticeTypes: NetworkNotificationType[] = ['FOLLOW', 'FOLLOW_REQUEST', 'FOLLOW_ACCEPTED', 'LIKE', 'COMMENT_LIKE',
     'COMMENT', 'REPLY', 'MENTION', 'REPOST', 'COMMUNITY_POST', 'COMMUNITY_REQUEST', 'COMMUNITY_ACCEPTED', 'COMMUNITY_MODERATOR', 'MISSION_MATCH',
     'IDEA_STATUS', 'MEETUP_REMINDER', 'MEETUP_CANCELLED', 'INVITE_JOINED'];
@@ -133,9 +138,17 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
 
   /** Sends a kind of notification nowhere, to the app, or by email too. */
   setChannel(type: NetworkNotificationType, channel: NoticeChannel): void {
+    if (this.savingChannels.has(type)) {
+      return;
+    }
     const off = this.noticesOff!.filter(item => item !== type);
     const emailed = this.noticesEmailed.filter(item => item !== type);
+    this.savingChannels.add(type);
     this.network.saveNotificationSettings(channel === 'OFF' ? [...off, type] : off, channel === 'EMAIL' ? [...emailed, type] : emailed)
+      .pipe(finalize(() => {
+        this.savingChannels.delete(type);
+        this.changes.markForCheck();
+      }))
       .subscribe({
         next: settings => {
           this.noticesOff = settings.off;
@@ -146,10 +159,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.network.membership().pipe(takeUntil(this.destroy$)).subscribe({
-      next: membership => this.show(membership),
-      error: () => this.notifications.error('profile.network.loadError')
-    });
+    this.load();
     // A handle another member holds is said so while typing.
     this.form.controls.handle.valueChanges.pipe(
       debounceTime(300), distinctUntilChanged(),
@@ -161,6 +171,24 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       if (!answer.available && answer.handle === this.form.controls.handle.value) {
         this.form.controls.handle.setErrors({ taken: true });
         this.form.controls.handle.markAsTouched();
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
+    this.network.membership().pipe(takeUntil(this.destroy$)).subscribe({
+      next: membership => {
+        this.loading = false;
+        this.loadFailed = false;
+        this.show(membership);
+      },
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        this.notifications.error('profile.network.loadError');
         this.changes.markForCheck();
       }
     });

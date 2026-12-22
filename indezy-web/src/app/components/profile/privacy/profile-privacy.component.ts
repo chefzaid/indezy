@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, On
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, tap } from 'rxjs';
@@ -28,7 +29,7 @@ type Switch = 'contactSuggestions' | 'esnSuggestions' | 'privateCard' | 'private
  */
 @Component({
   selector: 'app-profile-privacy',
-  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatSlideToggleModule, TranslateModule, LoadFailedComponent],
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule, LoadFailedComponent],
   templateUrl: './profile-privacy.component.html',
   styleUrls: ['./profile-privacy.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager

@@ -11,6 +11,8 @@
 
   @if (isLoading) {
     <div class="loading"><mat-spinner diameter="40" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (loadFailed) {
+    <app-load-failed messageKey="onboarding.loadError" (retry)="loadProfile()"></app-load-failed>
   } @else {
     <mat-stepper #stepper linear [orientation]="(vertical$ | async) ? 'vertical' : 'horizontal'" class="onboarding-stepper">
       <mat-step [stepControl]="aboutForm" [label]="'onboarding.about.label' | translate">

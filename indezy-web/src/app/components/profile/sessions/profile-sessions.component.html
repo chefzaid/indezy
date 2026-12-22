@@ -4,6 +4,11 @@
   </mat-card-header>
   <mat-card-content>
     <p class="hint">{{ 'profile.sessions.hint' | translate }}</p>
+    @if (sessionsFailed) {
+      <app-load-failed messageKey="profile.sessions.loadError" (retry)="loadSessions()"></app-load-failed>
+    } @else if (sessionsLoading) {
+      <div class="loading-container"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+    } @else {
     <ul class="sessions">
       @for (session of sessions; track session.id) {
         <li class="session" [attr.data-session]="session.id">
@@ -24,7 +29,7 @@
             </span>
           </div>
           @if (!session.current) {
-            <button mat-stroked-button type="button" (click)="end(session)"
+            <button mat-stroked-button type="button" [disabled]="ending.has(session.id)" (click)="end(session)"
               [attr.aria-label]="'profile.sessions.endNamed' | translate: { device: session.device ?? ('profile.sessions.unknownDevice' | translate) }">
               {{ 'profile.sessions.end' | translate }}
             </button>
@@ -34,11 +39,12 @@
     </ul>
     @if (others > 0) {
       <div class="form-actions">
-        <button mat-stroked-button color="warn" type="button" (click)="endOthers()" data-end-others>
+        <button mat-stroked-button color="warn" type="button" [disabled]="endingOthers" (click)="endOthers()" data-end-others>
           <mat-icon>logout</mat-icon>
           {{ 'profile.sessions.endOthers' | translate }}
         </button>
       </div>
+    }
     }
   </mat-card-content>
 </mat-card>
@@ -49,6 +55,11 @@
   </mat-card-header>
   <mat-card-content>
     <p class="hint">{{ 'profile.activity.hint' | translate }}</p>
+    @if (activityFailed) {
+      <app-load-failed messageKey="profile.sessions.loadError" (retry)="loadActivity()"></app-load-failed>
+    } @else if (activityLoading) {
+      <div class="loading-container"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+    } @else {
     @if (events.length === 0) {
       <p class="hint">{{ 'profile.activity.empty' | translate }}</p>
     }
@@ -72,6 +83,7 @@
       <button mat-button type="button" (click)="more()" [disabled]="loadingMore" data-more-activity>
         {{ 'profile.activity.more' | translate }}
       </button>
+    }
     }
   </mat-card-content>
 </mat-card>

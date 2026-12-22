@@ -4,6 +4,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
@@ -13,6 +14,7 @@ import { CapabilitiesService } from '../../../services/admin/capabilities.servic
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferAlertsService } from '../../../services/offer/offer-alerts.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { PushToggleComponent } from '../push-toggle/push-toggle.component';
 
 type Switch = 'weeklyReports' | 'newOffersBadge' | 'bookingEmails' | 'messageEmails';
@@ -20,7 +22,7 @@ type Switch = 'weeklyReports' | 'newOffersBadge' | 'bookingEmails' | 'messageEma
 /** Which notifications the account gets, each saved as soon as it is switched. */
 @Component({
   selector: 'app-profile-notifications',
-  imports: [PushToggleComponent, RouterLink, MatCardModule, MatCheckboxModule, MatDividerModule, MatIconModule, MatSlideToggleModule, TranslateModule],
+  imports: [PushToggleComponent, LoadFailedComponent, RouterLink, MatCardModule, MatCheckboxModule, MatDividerModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule],
   templateUrl: './profile-notifications.component.html',
   styleUrls: ['./profile-notifications.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -33,6 +35,8 @@ export class ProfileNotificationsComponent implements OnInit {
   private readonly capabilities = inject(CapabilitiesService);
 
   settings?: UserNotificationSettings;
+  loading = true;
+  loadFailed = false;
   /**
    * The settings being saved: their switch, or every section of the digest, waits for the answer, so a second click is
    * not sent with what the first had not saved yet.
@@ -51,9 +55,23 @@ export class ProfileNotificationsComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
     this.users.getNotificationSettings().subscribe({
-      next: settings => this.settings = settings,
-      error: () => this.notifications.error('profile.errors.loadingNotifications')
+      next: settings => {
+        this.settings = settings;
+        this.loading = false;
+        this.loadFailed = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        this.notifications.error('profile.errors.loadingNotifications');
+      }
     });
   }
 

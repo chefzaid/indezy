@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
@@ -20,11 +21,14 @@ import { countKey } from '../../../shared/utils/count-key';
  */
 @Component({
   selector: 'app-billing-templates',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, RouterLink, TranslateModule],
+  imports: [MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, RouterLink, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="templates" aria-labelledby="billing-templates-title" data-billing-templates>
-      <h2 id="billing-templates-title">{{ 'billingTemplates.title' | translate }}</h2>
+    <mat-card class="form-section templates" aria-labelledby="billing-templates-title" data-billing-templates>
+      <mat-card-header>
+        <mat-card-title id="billing-templates-title">{{ 'billingTemplates.title' | translate }}</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
       <p class="hint">{{ 'billingTemplates.hint' | translate:{ example: example } }}
         <a routerLink="/help/document-templates" data-billing-templates-guide>{{ 'billingTemplates.guide' | translate }}</a></p>
       @for (kind of kinds; track kind) {
@@ -89,11 +93,10 @@ import { countKey } from '../../../shared/utils/count-key';
           }
         </ul>
       </details>
-    </section>
+      </mat-card-content>
+    </mat-card>
   `,
   styles: [`
-    .templates { margin-top: 24px; }
-    .templates h2 { margin: 0 0 8px; font-size: 1.15rem; }
     .kind { margin: 12px 0; }
     .kind h3 { margin: 0 0 4px; font-size: 1rem; }
     .hint, .found { color: var(--app-text-muted); font-size: 0.9rem; margin: 0 0 6px; }

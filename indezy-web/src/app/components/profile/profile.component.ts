@@ -45,6 +45,7 @@ import { ProfileBillingComponent } from './billing/profile-billing.component';
 import { InboxWatcherComponent } from './inbox-watcher/inbox-watcher.component';
 import { AiSettingsComponent } from './ai-settings/ai-settings.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { DossierButtonComponent } from './dossier-button/dossier-button.component';
 import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.component';
 import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
@@ -56,7 +57,7 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
 
 @Component({
     selector: 'app-profile',
-    imports: [AiSettingsComponent, InboxWatcherComponent, DossierButtonComponent, CvRewriteButtonComponent, PageHeaderComponent,
+    imports: [AiSettingsComponent, InboxWatcherComponent, DossierButtonComponent, CvRewriteButtonComponent, LoadFailedComponent, PageHeaderComponent,
     ProfileDataImportComponent, ProfilePublicPageComponent, ProfileNetworkComponent, ProfilePrivacyComponent, ProfileSessionsComponent, ProfileApiTokensComponent,
     ProfileWebhooksComponent, ProfileAccountDeletionComponent,
     ProfileNotificationsComponent, ProfileBillingComponent, ProfilePersonalInfoComponent, ProfileCareerComponent, ProfileCvCardComponent, ProfileCvProfilesComponent, BillingTemplatesComponent,
@@ -113,7 +114,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   preferencesUnread = false;
 
   isLoading = false;
+  loadFailed = false;
   isUpdating = false;
+  isExporting = false;
   selectedTabIndex = 0;
   hideCurrentPassword = true;
   hideNewPassword = true;
@@ -333,20 +336,23 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     this.career?.reload();
   }
 
-  private loadUserProfile(): void {
+  loadUserProfile(): void {
     this.isLoading = true;
+    this.loadFailed = false;
 
     this.userManagementService.getUserProfile().subscribe({
       next: (profile: UserProfile) => {
         this.userProfile = profile;
         this.populateForms(profile);
         this.isLoading = false;
+        this.loadFailed = false;
       },
       error: (error: unknown) => {
         console.error('Error loading profile:', error);
         this.notificationService.error('profile.errors.loadingProfile');
         // The preferences are read after the profile: not read either, their form stays locked.
         this.preferencesUnread = true;
+        this.loadFailed = true;
         this.isLoading = false;
       }
     });
@@ -606,12 +612,18 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   onExportData(): void {
+    if (this.isExporting) {
+      return;
+    }
+    this.isExporting = true;
     this.userManagementService.exportUserData().subscribe({
       next: (blob: Blob) => {
+        this.isExporting = false;
         saveBlob(blob, 'indezy-user-data.json');
         this.notificationService.success('profile.dataExported');
       },
       error: (error: unknown) => {
+        this.isExporting = false;
         console.error('Error exporting data:', error);
         this.notificationService.error('profile.errors.exportingData');
       }

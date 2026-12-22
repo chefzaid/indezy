@@ -11,13 +11,18 @@
   color: var(--app-text-muted);
 }
 
+.table-card {
+  overflow: hidden;
+  padding: 8px 0 0;
+}
+
 .accounts-table {
   width: 100%;
   border-collapse: collapse;
 
   th,
   td {
-    padding: 8px;
+    padding: 10px 12px;
     text-align: left;
     border-bottom: 1px solid var(--app-border);
     vertical-align: middle;
@@ -40,13 +45,13 @@
 
 .badge {
   display: inline-block;
-  margin-left: 4px;
   padding: 2px 8px;
   border-radius: 12px;
   font-size: 0.75rem;
   font-weight: 600;
 
   &.admin {
+    margin-left: 4px;
     background: var(--app-chip-indigo-bg);
     color: var(--app-chip-indigo-text);
   }

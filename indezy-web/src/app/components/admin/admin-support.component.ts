@@ -11,6 +11,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ReceivedSupportRequest, SupportAttachment } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { saveBlob } from '../../shared/utils/download-file';
 
 /**
@@ -19,9 +20,11 @@ import { saveBlob } from '../../shared/utils/download-file';
  */
 @Component({
   selector: 'app-admin-support',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, TranslateModule],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
   template: `
-    @if (loading) {
+    @if (loadFailed) {
+      <app-load-failed messageKey="admin.support.loadError" (retry)="load()"></app-load-failed>
+    } @else if (loading) {
       <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     } @else {
       <div class="support-list">
@@ -81,7 +84,7 @@ import { saveBlob } from '../../shared/utils/download-file';
     .support-list { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
     .status { padding: 2px 10px; border-radius: 999px; background: var(--app-chip-neutral-bg); color: var(--app-chip-neutral-text); font-size: .75rem; font-weight: 600; }
-    .status.ANSWERED { background: var(--app-chip-positive-bg); color: var(--app-chip-positive-text); }
+    .status.ANSWERED, .status.CLOSED { background: var(--app-chip-positive-bg); color: var(--app-chip-positive-text); }
     .meta { margin: 4px 0; color: var(--app-text-muted); font-size: .8125rem; overflow-wrap: anywhere; }
     .visitor { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--app-chip-indigo-bg); color: var(--app-chip-indigo-text); }
     .text, .answer { white-space: pre-line; overflow-wrap: anywhere; }
@@ -101,18 +104,27 @@ export class AdminSupportComponent implements OnInit {
 
   requests: ReceivedSupportRequest[] = [];
   loading = true;
+  loadFailed = false;
   readonly sending = new Set<number>();
   readonly drafts: Record<number, string> = {};
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
     this.support.received().subscribe({
       next: requests => {
         this.requests = requests;
         this.loading = false;
+        this.loadFailed = false;
         this.changes.markForCheck();
       },
       error: () => {
         this.loading = false;
+        this.loadFailed = true;
         this.notifications.error('admin.support.loadError');
         this.changes.markForCheck();
       }

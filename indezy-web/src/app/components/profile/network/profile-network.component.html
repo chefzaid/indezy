@@ -1,3 +1,8 @@
+@if (loadFailed) {
+  <app-load-failed messageKey="profile.network.loadError" (retry)="load()"></app-load-failed>
+} @else if (loading && !membership) {
+  <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+} @else {
 <form [formGroup]="form" (ngSubmit)="save()" class="network-form" data-profile-network>
   <p class="intro">{{ 'profile.network.intro' | translate }}</p>
   @if (membership?.joined) {
@@ -62,7 +67,7 @@
     @if (membership?.joined) {
       <button mat-stroked-button type="button" (click)="leave()" data-network-leave>{{ 'profile.network.leave' | translate }}</button>
     }
-    <button mat-flat-button type="submit" [disabled]="isSaving" data-network-save>
+    <button mat-flat-button color="primary" type="submit" [disabled]="isSaving" data-network-save>
       {{ (membership?.joined ? 'common.save' : 'profile.network.join') | translate }}
     </button>
   </div>
@@ -74,13 +79,13 @@
 
 @if (membership?.joined && noticesOff) {
   <section class="restrictions" data-network-notices>
-    <h3>{{ 'profile.network.noticesTitle' | translate }}</h3>
+    <h2>{{ 'profile.network.noticesTitle' | translate }}</h2>
     <p class="empty">{{ 'profile.network.noticesHint' | translate }}</p>
     <ul class="channels">
       @for (type of noticeTypes; track type) {
         <li>
           <span class="channel-label" [id]="'notice-' + type">{{ 'profile.network.notices.' + type | translate }}</span>
-          <mat-button-toggle-group [value]="channel(type)" (change)="setChannel(type, $event.value)" hideSingleSelectionIndicator
+          <mat-button-toggle-group [value]="channel(type)" [disabled]="savingChannels.has(type)" (change)="setChannel(type, $event.value)" hideSingleSelectionIndicator
             [attr.aria-labelledby]="'notice-' + type" [attr.data-notice-channel]="type">
             <mat-button-toggle value="OFF">{{ 'profile.network.channels.OFF' | translate }}</mat-button-toggle>
             <mat-button-toggle value="APP">{{ 'profile.network.channels.APP' | translate }}</mat-button-toggle>
@@ -94,7 +99,7 @@
 
 @if (membership?.joined) {
   <form class="restrictions about" [formGroup]="aboutForm" (ngSubmit)="saveAbout()" data-network-about>
-    <h3>{{ 'profile.network.aboutTitle' | translate }}</h3>
+    <h2>{{ 'profile.network.aboutTitle' | translate }}</h2>
     <p class="empty">{{ 'profile.network.aboutHint' | translate }}</p>
     <mat-form-field appearance="outline" class="about-field">
       <mat-label>{{ 'profile.network.about' | translate }}</mat-label>
@@ -103,7 +108,7 @@
     </mat-form-field>
     <mat-slide-toggle formControlName="showMissions" data-network-show-missions>{{ 'profile.network.showMissions' | translate }}</mat-slide-toggle>
     <div class="about-actions">
-      <button mat-flat-button type="submit" [disabled]="aboutForm.pristine || aboutForm.invalid || isSavingAbout" data-network-about-save>
+      <button mat-flat-button color="primary" type="submit" [disabled]="aboutForm.pristine || aboutForm.invalid || isSavingAbout" data-network-about-save>
         {{ 'common.save' | translate }}
       </button>
     </div>
@@ -112,7 +117,7 @@
 
 @if (membership?.joined && messaging) {
   <section class="restrictions" data-network-messaging>
-    <h3>{{ 'profile.network.messagingTitle' | translate }}</h3>
+    <h2>{{ 'profile.network.messagingTitle' | translate }}</h2>
     <p class="empty">{{ 'profile.network.messagingHint' | translate }}</p>
     <mat-slide-toggle [checked]="messaging.readReceipts" [disabled]="savingMessaging.has('readReceipts')" (change)="setMessaging('readReceipts', $event.checked)" data-messaging="readReceipts">
       {{ 'profile.network.readReceipts' | translate }}
@@ -131,13 +136,13 @@
 
 @if (membership?.joined && restrictions) {
   <section class="restrictions" data-network-restrictions>
-    <h3>{{ 'profile.network.restrictionsTitle' | translate }}</h3>
+    <h2>{{ 'profile.network.restrictionsTitle' | translate }}</h2>
     @if (restrictions.muted.length === 0 && restrictions.blocked.length === 0) {
       <p class="empty">{{ 'profile.network.noRestrictions' | translate }}</p>
     }
     @for (kind of restrictionKinds; track kind) {
       @if (restrictions[kind].length) {
-        <h4>{{ 'profile.network.' + kind + 'List' | translate }}</h4>
+        <h3>{{ 'profile.network.' + kind + 'List' | translate }}</h3>
         <ul>
           @for (member of restrictions[kind]; track member.handle) {
             <li>
@@ -155,7 +160,8 @@
 
 @if (membership?.card; as card) {
   <section class="preview" data-network-preview>
-    <h3>{{ 'profile.network.preview' | translate }}</h3>
+    <h2>{{ 'profile.network.preview' | translate }}</h2>
     <app-member-card [card]="card"></app-member-card>
   </section>
+}
 }

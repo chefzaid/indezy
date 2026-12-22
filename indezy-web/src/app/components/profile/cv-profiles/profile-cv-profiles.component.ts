@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnIn
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
@@ -26,16 +27,17 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
  */
 @Component({
   selector: 'app-profile-cv-profiles',
-  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatMenuModule, TranslateModule],
+  imports: [MatButtonModule, MatCardModule, MatDialogModule, MatDividerModule, MatIconModule, MatMenuModule, TranslateModule],
   template: `
-    <section class="cv-profiles" aria-labelledby="cv-profiles-title" data-cv-profiles>
-      <div class="heading">
-        <h2 id="cv-profiles-title">{{ 'cvProfiles.title' | translate }}</h2>
+    <mat-card class="form-section cv-profiles" aria-labelledby="cv-profiles-title" data-cv-profiles>
+      <mat-card-header class="heading">
+        <mat-card-title id="cv-profiles-title">{{ 'cvProfiles.title' | translate }}</mat-card-title>
         <button mat-stroked-button type="button" (click)="open()" [disabled]="active.length >= max" data-cv-profile-add>
           <mat-icon>add</mat-icon>{{ 'cvProfiles.add' | translate }}
         </button>
-      </div>
-      <p class="muted">{{ 'cvProfiles.intro' | translate }}</p>
+      </mat-card-header>
+      <mat-card-content>
+        <p class="muted">{{ 'cvProfiles.intro' | translate }}</p>
       @for (profile of active; track profile.id) {
         <div class="entry" [class.twin]="isTwinOfPrevious(profile)" [attr.data-cv-profile]="profile.id">
           <mat-icon class="kind" aria-hidden="true">{{ profile.isDefault ? 'star' : 'badge' }}</mat-icon>
@@ -123,19 +125,18 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
           }
         }
       }
-    </section>
+      </mat-card-content>
+    </mat-card>
   `,
   styles: [`
-    .cv-profiles { margin-top: 24px; }
     .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-    .heading h2 { margin: 0; font-size: 1.15rem; }
-    .muted { color: var(--mat-sys-on-surface-variant); }
-    .entry { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+    .muted { color: var(--app-text-muted); }
+    .entry { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--app-border); }
     .entry .text { flex: 1; min-width: 0; }
     .entry h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
     .kind { color: var(--mat-sys-primary); }
     .entry.twin { border-top-style: dashed; padding-left: 24px; }
-    .entry.archived .kind { color: var(--mat-sys-on-surface-variant); }
+    .entry.archived .kind { color: var(--app-text-muted); }
     .review { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent); }
     .review p { display: flex; align-items: center; gap: 6px; margin: 0; }
     .review mat-icon { width: 18px; height: 18px; font-size: 18px; color: var(--mat-sys-tertiary); }

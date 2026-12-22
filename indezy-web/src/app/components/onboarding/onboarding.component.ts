@@ -20,6 +20,7 @@ import { AuthService } from '../../services/auth/auth.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PipelineTemplateService } from '../../services/pipeline-template/pipeline-template.service';
 import { UserManagementService } from '../../services/user-management/user-management.service';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { skillKey } from '../../shared/utils/skill-names';
 import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { STARTER_PROCESSES, StarterProcess, starterSteps } from './onboarding-processes';
@@ -39,7 +40,7 @@ export const ONBOARDING_SKILLS_MAX = 30;
   selector: 'app-onboarding',
   imports: [
     CommonModule, ReactiveFormsModule, MatStepperModule, MatButtonModule, MatChipsModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatProgressSpinnerModule, MatRadioModule, TranslateModule
+    MatInputModule, MatProgressSpinnerModule, MatRadioModule, LoadFailedComponent, TranslateModule
   ],
   templateUrl: './onboarding.component.html',
   styleUrls: ['./onboarding.component.scss'],
@@ -87,6 +88,7 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
   skills: string[] = [];
   firstName = '';
   isLoading = true;
+  loadFailed = false;
   isSaving = false;
   private profile?: UserProfile;
 
@@ -98,6 +100,12 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   ngOnInit(): void {
     this.firstName = this.auth.getUser()?.firstName ?? '';
+    this.loadProfile();
+  }
+
+  loadProfile(): void {
+    this.isLoading = true;
+    this.loadFailed = false;
     this.users.getUserProfile().pipe(takeUntil(this.destroy$)).subscribe({
       next: profile => {
         this.profile = profile;
@@ -109,9 +117,11 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
         this.rateForm.patchValue({ targetDailyRate: profile.targetDailyRate ?? null, availabilityDate: profile.availabilityDate ?? null });
         this.skills = [...(profile.skills ?? [])];
         this.isLoading = false;
+        this.loadFailed = false;
       },
       error: () => {
         this.isLoading = false;
+        this.loadFailed = true;
         this.notifications.error('onboarding.loadError');
       }
     });

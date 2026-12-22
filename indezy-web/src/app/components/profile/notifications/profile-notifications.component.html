@@ -3,7 +3,11 @@
     <mat-card-title>{{ 'profile.notificationSettings' | translate }}</mat-card-title>
   </mat-card-header>
   <mat-card-content>
-    @if (settings) {
+    @if (loadFailed) {
+      <app-load-failed messageKey="profile.errors.loadingNotifications" (retry)="load()"></app-load-failed>
+    } @else if (loading && !settings) {
+      <div class="loading-container"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+    } @else if (settings) {
       <div class="notification-item">
         <h2><mat-icon aria-hidden="true">mail</mat-icon>{{ 'profile.notifications.digestTitle' | translate }}</h2>
         <mat-slide-toggle [checked]="settings.weeklyReports" [disabled]="saving.has('weeklyReports')" (change)="changed('weeklyReports', $event)" data-switch="weeklyReports">

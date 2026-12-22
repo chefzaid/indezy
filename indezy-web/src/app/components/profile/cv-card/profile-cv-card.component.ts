@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -22,52 +23,54 @@ import { KeptCvReviewData, KeptCvReviewDialogComponent } from '../../../shared/c
  */
 @Component({
   selector: 'app-profile-cv-card',
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatMenuModule, TranslateModule],
+  imports: [DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="cv" aria-labelledby="profile-cv-title" data-profile-cv>
-      <h2 id="profile-cv-title">{{ 'profileCv.title' | translate }}</h2>
-      <input #file type="file" accept=".pdf,.docx,.doc,.odt" hidden (change)="keep($event)" data-profile-cv-file
-        [attr.aria-label]="'profileCv.keep' | translate">
-      @if (cv) {
-        <p class="kept" data-profile-cv-kept>
-          <mat-icon aria-hidden="true">description</mat-icon>
-          <span>{{ cv.fileName }} · {{ 'profileCv.keptOn' | translate:{ date: (cv.keptAt | date:'mediumDate') } }}</span>
-        </p>
-        <div class="actions">
-          <button mat-stroked-button type="button" (click)="download()" data-profile-cv-download>
-            <mat-icon>download</mat-icon>{{ 'profileCv.download' | translate }}
-          </button>
-          @if (word) {
-            <button mat-stroked-button type="button" [matMenuTriggerFor]="translateMenu" [disabled]="busy" data-profile-cv-translate>
-              <mat-icon>translate</mat-icon>{{ 'ai.keptCv.translate' | translate }}
+    <mat-card class="form-section cv" aria-labelledby="profile-cv-title" data-profile-cv>
+      <mat-card-header>
+        <mat-card-title id="profile-cv-title">{{ 'profileCv.title' | translate }}</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <input #file type="file" accept=".pdf,.docx,.doc,.odt" hidden (change)="keep($event)" data-profile-cv-file
+          [attr.aria-label]="'profileCv.keep' | translate">
+        @if (cv) {
+          <p class="kept" data-profile-cv-kept>
+            <mat-icon aria-hidden="true">description</mat-icon>
+            <span>{{ cv.fileName }} · {{ 'profileCv.keptOn' | translate:{ date: (cv.keptAt | date:'mediumDate') } }}</span>
+          </p>
+          <div class="actions">
+            <button mat-stroked-button type="button" (click)="download()" data-profile-cv-download>
+              <mat-icon>download</mat-icon>{{ 'profileCv.download' | translate }}
             </button>
-            <mat-menu #translateMenu="matMenu">
-              @for (language of languages; track language) {
-                <button mat-menu-item type="button" (click)="translateInto(language)" [attr.data-profile-cv-translate-into]="language">
-                  {{ 'ai.keptCv.into.' + language | translate }}
-                </button>
-              }
-            </mat-menu>
-          }
-          <button mat-button type="button" (click)="file.click()" [disabled]="busy" data-profile-cv-replace>
-            <mat-icon>upload_file</mat-icon>{{ 'profileCv.replace' | translate }}
+            @if (word) {
+              <button mat-stroked-button type="button" [matMenuTriggerFor]="translateMenu" [disabled]="busy" data-profile-cv-translate>
+                <mat-icon>translate</mat-icon>{{ 'ai.keptCv.translate' | translate }}
+              </button>
+              <mat-menu #translateMenu="matMenu">
+                @for (language of languages; track language) {
+                  <button mat-menu-item type="button" (click)="translateInto(language)" [attr.data-profile-cv-translate-into]="language">
+                    {{ 'ai.keptCv.into.' + language | translate }}
+                  </button>
+                }
+              </mat-menu>
+            }
+            <button mat-button type="button" (click)="file.click()" [disabled]="busy" data-profile-cv-replace>
+              <mat-icon>upload_file</mat-icon>{{ 'profileCv.replace' | translate }}
+            </button>
+            <button mat-button type="button" (click)="remove()" data-profile-cv-remove>
+              <mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}
+            </button>
+          </div>
+        } @else {
+          <p class="hint">{{ 'profileCv.none' | translate }}</p>
+          <button mat-stroked-button type="button" (click)="file.click()" [disabled]="busy" data-profile-cv-add>
+            <mat-icon>upload_file</mat-icon>{{ 'profileCv.keep' | translate }}
           </button>
-          <button mat-button type="button" (click)="remove()" data-profile-cv-remove>
-            <mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}
-          </button>
-        </div>
-      } @else {
-        <p class="hint">{{ 'profileCv.none' | translate }}</p>
-        <button mat-stroked-button type="button" (click)="file.click()" [disabled]="busy" data-profile-cv-add>
-          <mat-icon>upload_file</mat-icon>{{ 'profileCv.keep' | translate }}
-        </button>
-      }
-    </section>
+        }
+      </mat-card-content>
+    </mat-card>
   `,
   styles: [`
-    .cv { margin-top: 24px; }
-    .cv h2 { margin: 0 0 8px; font-size: 1.15rem; }
     .hint { color: var(--app-text-muted); font-size: 0.9rem; margin: 0 0 8px; }
     .kept { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; overflow-wrap: anywhere; }
     .kept mat-icon { flex: none; color: var(--app-link); }

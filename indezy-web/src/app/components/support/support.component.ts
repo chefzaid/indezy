@@ -9,12 +9,14 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { SUPPORT_FILES_MAX, SUPPORT_FILE_MAX_BYTES, SUPPORT_KINDS, SupportAttachment, SupportKind, SupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { saveBlob } from '../../shared/utils/download-file';
@@ -29,7 +31,7 @@ import { version as APP_VERSION } from '../../../../package.json';
 @Component({
   selector: 'app-support',
   imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatSelectModule, TranslateModule, PageHeaderComponent],
+    MatProgressSpinnerModule, MatSelectModule, TranslateModule, LoadFailedComponent, PageHeaderComponent],
   templateUrl: './support.component.html',
   styleUrls: ['./support.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -62,6 +64,8 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
     sendContext: [true]
   });
   requests: SupportRequest[] = [];
+  loading = true;
+  loadFailed = false;
   /** The screenshots or PDFs chosen to go with the request. */
   files: File[] = [];
   sending = false;
@@ -151,13 +155,23 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
     });
   }
 
-  private load(): void {
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
+    this.changes.markForCheck();
     this.support.mine().subscribe({
       next: requests => {
         this.requests = requests;
+        this.loading = false;
+        this.loadFailed = false;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('support.loadError')
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        this.notifications.error('support.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

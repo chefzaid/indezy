@@ -8,6 +8,7 @@ import { Subject, takeUntil } from 'rxjs';
 import { AdminOverview, HelpFeedbackTotals } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
 import { NotificationService } from '../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { AdminAccountsComponent } from './admin-accounts.component';
 import { AdminFeaturesComponent } from './admin-features.component';
 import { AdminSupportComponent } from './admin-support.component';
@@ -17,7 +18,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 /** The admin console: how Indezy is used, its accounts, the features turned on or off for everyone, and the network's moderation. */
 @Component({
   selector: 'app-admin',
-  imports: [AdminSupportComponent, PageHeaderComponent, MatCardModule, MatProgressSpinnerModule, MatTabsModule, TranslateModule,
+  imports: [AdminSupportComponent, LoadFailedComponent, PageHeaderComponent, MatCardModule, MatProgressSpinnerModule, MatTabsModule, TranslateModule,
     AdminAccountsComponent, AdminFeaturesComponent, AdminModerationComponent],
   templateUrl: './admin.component.html',
   styleUrls: ['./admin.component.scss'],
@@ -29,18 +30,28 @@ export class AdminComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
 
   overview?: AdminOverview;
+  loadFailed = false;
   features: { name: string; count: number }[] = [];
   /** How each help article helped its readers lately; empty until read. */
   helpFeedback: HelpFeedbackTotals[] = [];
 
   ngOnInit(): void {
+    this.loadOverview();
+  }
+
+  loadOverview(): void {
+    this.loadFailed = false;
     this.admin.overview().pipe(takeUntil(this.destroy$)).subscribe({
       next: overview => {
         this.overview = overview;
+        this.loadFailed = false;
         this.features = Object.entries(overview.featureWorkspaces).map(([name, count]) => ({ name, count }))
           .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
       },
-      error: () => this.notifications.error('admin.loadError')
+      error: () => {
+        this.loadFailed = true;
+        this.notifications.error('admin.loadError');
+      }
     });
     this.admin.helpFeedback().pipe(takeUntil(this.destroy$)).subscribe({
       next: totals => this.helpFeedback = Array.isArray(totals) ? totals : [],

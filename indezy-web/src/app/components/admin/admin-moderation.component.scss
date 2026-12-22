@@ -40,14 +40,14 @@ h2 {
   }
 
   .count {
-    color: var(--mat-sys-error);
+    color: var(--app-danger);
   }
 }
 
 .excerpt {
   margin: 0;
   padding: 8px 12px;
-  border-left: 3px solid var(--mat-sys-outline-variant);
+  border-left: 3px solid var(--app-border);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -78,7 +78,8 @@ h2 {
   gap: 8px;
 
   .danger {
-    color: var(--mat-sys-error);
+    --mat-button-outlined-label-text-color: var(--app-danger);
+    --mat-button-outlined-outline-color: var(--app-danger);
   }
 }
 

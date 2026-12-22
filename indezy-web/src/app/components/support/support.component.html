@@ -1,6 +1,6 @@
 <div class="support-page">
   <app-page-header [title]="'support.title' | translate" [subtitle]="'support.subtitle' | translate" icon="support_agent"></app-page-header>
-  <mat-card appearance="outlined" class="new-request">
+  <mat-card class="new-request">
     <mat-card-content>
       <form #supportForm="ngForm" [formGroup]="form" (ngSubmit)="send()" data-support-form>
         <mat-form-field appearance="outline">
@@ -46,7 +46,12 @@
         }
         <div class="actions">
           <button mat-flat-button color="primary" type="submit" [disabled]="sending" data-support-send>
-            <mat-icon>send</mat-icon>{{ 'support.send' | translate }}
+            @if (sending) {
+              <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+            } @else {
+              <mat-icon>send</mat-icon>
+            }
+            {{ 'support.send' | translate }}
           </button>
         </div>
       </form>
@@ -54,8 +59,13 @@
   </mat-card>
 
   <h2 class="mine-title" id="mine">{{ 'support.mine' | translate }}</h2>
+  @if (loadFailed) {
+    <app-load-failed messageKey="support.loadError" (retry)="load()"></app-load-failed>
+  } @else if (loading) {
+    <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else {
   @for (request of requests; track request.id) {
-    <mat-card appearance="outlined" class="request" [attr.data-support-request]="request.id">
+    <mat-card class="request" [attr.data-support-request]="request.id">
       <mat-card-content>
         <div class="request-head">
           <strong>{{ request.subject }}</strong>
@@ -82,5 +92,6 @@
     </mat-card>
   } @empty {
     <p class="empty">{{ 'support.none' | translate }}</p>
+  }
   }
 </div>

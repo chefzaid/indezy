@@ -7,14 +7,16 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, finalize, takeUntil } from 'rxjs';
 
 import { API_TOKEN_SCOPES, ApiToken, ApiTokenScope, CreatedApiToken } from '../../../models';
 import { environment } from '../../../../environments/environment';
 import { AccountSecurityService } from '../../../services/account-security/account-security.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
 
@@ -22,7 +24,7 @@ import { CopyService } from '../../../shared/services/copy.service';
 @Component({
   selector: 'app-profile-api-tokens',
   imports: [CommonModule, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatSelectModule, TranslateModule],
+    MatProgressSpinnerModule, MatSelectModule, LoadFailedComponent, TranslateModule],
   templateUrl: './profile-api-tokens.component.html',
   styleUrls: ['./profile-api-tokens.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -53,6 +55,9 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
   readonly chosen = new Set<ApiTokenScope>();
   noScope = false;
   tokens: ApiToken[] = [];
+  loading = true;
+  loadFailed = false;
+  readonly revoking = new Set<number>();
   created?: CreatedApiToken;
   creating = false;
 
@@ -61,9 +66,23 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
     this.security.apiTokens().pipe(takeUntil(this.destroy$)).subscribe({
-      next: tokens => this.tokens = tokens,
-      error: () => this.notifications.error('profile.apiTokens.loadError')
+      next: tokens => {
+        this.tokens = tokens;
+        this.loading = false;
+        this.loadFailed = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        this.notifications.error('profile.apiTokens.loadError');
+      }
     });
   }
 
@@ -123,6 +142,9 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
   }
 
   revoke(token: ApiToken): void {
+    if (this.revoking.has(token.id)) {
+      return;
+    }
     this.confirm.confirm({
       titleKey: 'profile.apiTokens.revokeTitle',
       messageKey: 'profile.apiTokens.revokeMessage',
@@ -133,7 +155,11 @@ export class ProfileApiTokensComponent implements OnInit, OnDestroy {
       if (!confirmed) {
         return;
       }
-      this.security.revokeApiToken(token.id).pipe(takeUntil(this.destroy$)).subscribe({
+      this.revoking.add(token.id);
+      this.security.revokeApiToken(token.id).pipe(
+        finalize(() => this.revoking.delete(token.id)),
+        takeUntil(this.destroy$)
+      ).subscribe({
         next: () => {
           this.tokens = this.tokens.filter(item => item.id !== token.id);
           if (this.created?.token.id === token.id) {
