@@ -48,14 +48,20 @@ export class NetworkSideComponent implements OnInit {
         this.suggestions = suggestions.filter(item => item.card.handle !== this.exclude).slice(0, SUGGESTED);
         this.changes.markForCheck();
       },
-      error: () => this.suggestions = []
+      error: () => {
+        this.suggestions = [];
+        this.changes.markForCheck();
+      }
     });
     this.network.trendingTags(true).subscribe({
       next: trending => {
         this.trending = trending.slice(0, TRENDING);
         this.changes.markForCheck();
       },
-      error: () => this.trending = []
+      error: () => {
+        this.trending = [];
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -71,8 +77,10 @@ export class NetworkSideComponent implements OnInit {
         this.followed.emit(suggestion.card.handle);
         this.changes.markForCheck();
       },
-      error: (error: HttpErrorResponse) =>
-        this.notifications.error(error.status === 429 ? 'network.page.tooManyFollows' : 'network.page.followError')
+      error: (error: HttpErrorResponse) => {
+        this.notifications.error(error.status === 429 ? 'network.page.tooManyFollows' : 'network.page.followError');
+        this.changes.markForCheck();
+      }
     });
   }
 }

@@ -49,6 +49,7 @@ export interface UserProfile {
   availabilityDate?: string | null;
   notifications?: UserNotificationSettings;
   preferences?: UserPreferences;
+  version?: number;
 }
 
 /** A section of the weekly digest, which the account can leave out. */

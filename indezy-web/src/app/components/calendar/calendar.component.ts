@@ -21,6 +21,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { toIsoDate } from '../../shared/locale/app-locale';
 import { CalendarDay, UpcomingItem, monthGrid, monthKey, monthOf, upcoming } from './calendar-month';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { countKey } from '../../shared/utils/count-key';
 
 /** The calendar's two views: the month grid, or the list of what is still to come. */
@@ -33,7 +34,7 @@ export type CalendarView = 'month' | 'upcoming';
  */
 @Component({
   selector: 'app-calendar',
-  imports: [PageHeaderComponent, DatePipe, RouterModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatTooltipModule, TranslateModule,
+  imports: [PageHeaderComponent, LoadFailedComponent, DatePipe, RouterModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatTooltipModule, TranslateModule,
     BookingLinkComponent],
   templateUrl: './calendar.component.html',
   styleUrls: ['./calendar.component.scss'],
@@ -51,6 +52,7 @@ export class CalendarComponent implements OnInit {
   weeks: CalendarDay[][] = [];
   upcomingItems: UpcomingItem[] = [];
   selected: CalendarDay | null = null;
+  loadFailed = false;
   readonly todayKey = toIsoDate(new Date())!;
   private steps: InterviewStepDto[] = [];
   private bookings: Booking[] = [];
@@ -71,16 +73,26 @@ export class CalendarComponent implements OnInit {
       this.view = params.get('view') === 'upcoming' ? 'upcoming' : 'month';
       this.layout();
     });
+    this.load();
+  }
+
+  load(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (!freelanceId) {
       return;
     }
+    this.loadFailed = false;
     this.stepService.getByFreelanceIdAndStatus(freelanceId).subscribe({
       next: steps => {
         this.steps = steps;
+        this.loadFailed = false;
         this.layout();
       },
-      error: () => this.notificationService.error('calendar.loadError')
+      error: () => {
+        this.loadFailed = true;
+        this.notificationService.error('calendar.loadError');
+        this.changes.markForCheck();
+      }
     });
     this.loadBookings();
   }
@@ -92,14 +104,18 @@ export class CalendarComponent implements OnInit {
         this.bookings = bookings;
         this.layout();
       },
-      error: () => this.notificationService.error('calendar.loadError')
+      error: () => {
+        this.loadFailed = true;
+        this.notificationService.error('calendar.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 
   /** Shows the month {@code offset} months away from the shown one, or the current month without offset. */
   go(offset?: number): void {
     const month = offset === undefined ? monthOf(null) : new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { month: monthKey(month) } });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { month: monthKey(month) }, queryParamsHandling: 'merge' });
   }
 
   /** Switches between the month grid and the upcoming list, kept in the address with the month. */

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounce, forkJoin, of, timer } from 'rxjs';
@@ -523,7 +524,14 @@ export class ProjectListComponent implements OnInit {
         this.freelanceProfile = saved;
         this.notificationService.success('projects.reversion.saved', 2000);
       },
-      error: () => this.notificationService.error('projects.reversion.saveError')
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .subscribe(() => this.loadFreelanceProfile());
+          return;
+        }
+        this.notificationService.error('projects.reversion.saveError');
+      }
     });
   }
 

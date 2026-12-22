@@ -28,6 +28,7 @@ export class EmailTemplatesSettingsComponent implements OnInit {
   templates: EmailTemplate[] = [];
   /** The template being written: a saved one's id, 'new', or none while the form is closed. */
   editing: number | 'new' | null = null;
+  private editingVersion: number | undefined;
   saving = false;
 
   constructor(
@@ -45,6 +46,10 @@ export class EmailTemplatesSettingsComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.loadTemplates();
+  }
+
+  private loadTemplates(): void {
     this.templateService.list().subscribe({
       next: templates => this.show(templates),
       error: () => this.notificationService.error('emails.settings.loadError')
@@ -53,16 +58,19 @@ export class EmailTemplatesSettingsComponent implements OnInit {
 
   add(): void {
     this.editing = 'new';
+    this.editingVersion = undefined;
     this.form.reset({ name: '', subject: '', body: '' });
   }
 
   edit(template: EmailTemplate): void {
     this.editing = template.id!;
+    this.editingVersion = template.version;
     this.form.reset({ name: template.name, subject: template.subject, body: template.body });
   }
 
   cancel(): void {
     this.editing = null;
+    this.editingVersion = undefined;
   }
 
   /** A variable as a template writes it: {{name}}. */
@@ -87,12 +95,17 @@ export class EmailTemplatesSettingsComponent implements OnInit {
       return;
     }
     this.saving = true;
-    const template: EmailTemplate = this.form.value;
-    const request = this.editing === 'new' ? this.templateService.create(template) : this.templateService.update(this.editing, template);
+    const template: EmailTemplate = {
+      ...this.form.value,
+      ...(this.editing !== 'new' && this.editingVersion !== undefined ? { version: this.editingVersion } : {})
+    };
+    const isUpdate = this.editing !== 'new';
+    const request = isUpdate ? this.templateService.update(this.editing as number, template) : this.templateService.create(template);
     request.subscribe({
       next: saved => {
         this.saving = false;
         this.editing = null;
+        this.editingVersion = undefined;
         this.show([...this.templates.filter(item => item.id !== saved.id), saved]);
         this.notificationService.success('emails.settings.saved');
       },
@@ -100,6 +113,13 @@ export class EmailTemplatesSettingsComponent implements OnInit {
         this.saving = false;
         if (error.status === 409 && String(error.error?.message).includes('already named')) {
           this.form.get('name')!.setErrors({ taken: true });
+        } else if (error.status === 409 && (isUpdate || String(error.error?.message).startsWith('This record changed meanwhile'))) {
+          this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .subscribe(() => {
+              this.editing = null;
+              this.editingVersion = undefined;
+              this.loadTemplates();
+            });
         } else {
           this.notificationService.error(error.status === 409 ? 'emails.settings.limit' : 'emails.settings.saveError');
         }

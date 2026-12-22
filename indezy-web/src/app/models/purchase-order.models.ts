@@ -4,6 +4,7 @@ export type PurchaseOrderLevel = 'OK' | 'NEAR' | 'EXCEEDED';
 /** An amendment as listed under its order: days or euros added, or a later end. */
 export interface PurchaseOrderAmendment {
   id: number;
+  version?: number;
   number: string;
   periodEnd: string | null;
   dayCeiling: number | null;
@@ -27,6 +28,7 @@ export interface PurchaseOrderUsage {
 
 export interface PurchaseOrder {
   id: number;
+  version?: number;
   projectId: number;
   number: string;
   periodStart: string;
@@ -40,6 +42,7 @@ export interface PurchaseOrder {
 
 /** An order, or an amendment to one (amendsId, without a start of its own). */
 export interface PurchaseOrderWrite {
+  version?: number;
   amendsId: number | null;
   number: string;
   periodStart: string | null;

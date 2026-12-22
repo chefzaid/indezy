@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -55,6 +56,7 @@ export class MemberDirectoryComponent implements OnInit {
   private readonly messages = inject(NetworkMessagesService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly availabilities: Availability[] = ['AVAILABLE', 'ON_MISSION', 'LISTENING'];
   readonly remotes: (boolean | null)[] = [null, true, false];
@@ -84,18 +86,26 @@ export class MemberDirectoryComponent implements OnInit {
   private readonly privateCards = new Set<string>();
 
   ngOnInit(): void {
-    const asked = this.route.snapshot.queryParamMap.get('tab') as MembersTab | null;
-    // A skill searched from the network's tabs.
-    const skill = this.route.snapshot.queryParamMap.get('skill');
-    if (skill) {
-      this.form.controls.skill.setValue(skill.slice(0, 60));
-    }
-    this.tab = asked && MEMBERS_TABS.includes(asked) ? asked : 'all';
-    if (this.tab === 'all') {
-      this.search();
-    } else {
-      this.load();
-    }
+    let initialized = false;
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const asked = params.get('tab') as MembersTab | null;
+      const skill = params.get('skill');
+      const nextTab: MembersTab = asked && MEMBERS_TABS.includes(asked) ? asked : 'all';
+      const nextSkill = skill ? skill.slice(0, 60) : null;
+      const skillChanged = nextSkill !== null && nextSkill !== this.form.controls.skill.value;
+      if (skillChanged) {
+        this.form.controls.skill.setValue(nextSkill);
+      }
+      if (!initialized || nextTab !== this.tab || skillChanged) {
+        initialized = true;
+        this.tab = nextTab;
+        if (this.tab === 'all') {
+          this.search();
+        } else {
+          this.load();
+        }
+      }
+    });
     this.countReceived();
   }
 

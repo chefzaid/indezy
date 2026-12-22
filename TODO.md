@@ -30,7 +30,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Browser Extension Unicode `\b` fix on French accented fields & move captured text to `#posting=` fragment** (`extension/fill.js`, `extension/links.js`, `project-form.component.ts`).
 - [x] **Fix CGNAT IP rate-limit bypass under native forwarded headers** (`ClientAddress`).
 - [x] **Fix HTTP 500 on French accented filenames in `PdfResponses.attachment()`** (`PdfResponses`).
-- [ ] **Wire optimistic locking (`@Version` + 409 handling) on frontend for 9 newly versioned entities + add backend locking to `PipelineTemplateService`, `SavedOfferSearchService`, `TestimonialService`, and `ComplianceDocumentService.replaceFile()`**.
+- [x] **Wire optimistic locking (`@Version` + 409 handling) on frontend for 9 newly versioned entities + add backend locking to `PipelineTemplateService`, `SavedOfferSearchService`, `TestimonialService`, and `ComplianceDocumentService.replaceFile()`**.
 - [x] **Clear cross-account state & cancel post-logout in-flight requests in root singletons & `localStorage`** (`MessageDraftsService`, `PostImpressionsService`, `OfferAlertsService`, `NetworkNoticesService`, `CapabilitiesService`, `BackNavigationService`, `SharedReads`, `AppComponent`, `AuthService`).
 - [x] **Fix remaining Forfait rendering gaps, `reset-password` `passwordMaxBytes`, unsubscribed `OpportunityMapComponent` HTTP call, & missing CRA `canDeactivate` guards** (`client-detail`, `dashboard`, `archive`, `project-email-dialog`, `reset-password`, `opportunity-map`, `/activity-reports`, `/projects/:id`).
 - [x] **Fail closed in `EncryptedStringConverter.convertToDatabaseColumn()` when delegate is uninitialized** (`EncryptedStringConverter`).
@@ -43,10 +43,10 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Fix pagination & filter traps across list pages** (`ContactList` `clearFilters()` `distinctUntilChanged` & `pageIndex`, disappearing `<mat-paginator>` on `ContactList`/`SourceList`/`Invoices`/`Quotes`, `Invoices` draft-only years).
 - [x] **Invalidate `DashboardComponent` `loadedProjectsForUserId` after Kanban switch or retry** (`dashboard.component.ts`).
 - [x] **Fix frontend reactivity races & edge bugs** (`OfferFeedComponent` `sites(kind)` `switchMap` + retry, `ArchiveComponent` hidden-selection & partial-restore reload, `BookComponent` confirmation `cancelError`).
-- [ ] **Fix uncancelled async races, stacked dialogs & `OnPush` `markForCheck()` gaps** (`NetworkEvent`, `MemberPage`, `Expenses`, `Invoices`, `Quotes`, `TagPage`, `OfferPage`, `OfferPublisher`, `NetworkSide`).
-- [ ] **Fix remaining form validation mismatches (`trimmed()`, `trimmedEmail`, integer pattern on `dailyRate`/`fixedBudget`) + `externalUrl(meetup.link)` + `CSS.escape` in `HelpPanelComponent`**.
-- [ ] **Fix back-navigation & query-param preservation** (Offer sub-pages `BackNavigationService`, `CalendarComponent.go()` `queryParamsHandling: 'merge'`, reactive `queryParamMap` on `Profile`/`ClientDetail`/`MemberDirectory`).
-- [ ] **Add `<app-load-failed (retry)>` error recovery on 8 remaining pages & `ProfilePrivacyComponent`** (`Invoices`, `Quotes`, `Expenses`, `ActivityReports`, `Compliance`, `Calendar`, `YearlyReview`, `OpportunityMap`, `ProfilePrivacy`).
+- [x] **Fix uncancelled async races, stacked dialogs & `OnPush` `markForCheck()` gaps** (`NetworkEvent`, `MemberPage`, `Expenses`, `Invoices`, `Quotes`, `TagPage`, `OfferPage`, `OfferPublisher`, `NetworkSide`).
+- [x] **Fix remaining form validation mismatches (`trimmed()`, `trimmedEmail`, integer pattern on `dailyRate`/`fixedBudget`) + `externalUrl(meetup.link)` + `CSS.escape` in `HelpPanelComponent`**.
+- [x] **Fix back-navigation & query-param preservation** (Offer sub-pages `BackNavigationService`, `CalendarComponent.go()` `queryParamsHandling: 'merge'`, reactive `queryParamMap` on `Profile`/`ClientDetail`/`MemberDirectory`).
+- [x] **Add `<app-load-failed (retry)>` error recovery on 8 remaining pages & `ProfilePrivacyComponent`** (`Invoices`, `Quotes`, `Expenses`, `ActivityReports`, `Compliance`, `Calendar`, `YearlyReview`, `OpportunityMap`, `ProfilePrivacy`).
 - [x] **Fix dark-mode contrast & undefined CSS variables** (`network-feed`, `member-page`, `archive`, `help-article`, `profile-api-tokens`).
 - [x] **Fix CSV formula injection edge cases** (`CsvText`, `AccountingExportService.register()`, `BillingIdentityDto.invoicePrefix`).
 - [x] **Move CPU-heavy image transcoding outside `@Transactional`** (`DocumentLogoService`, `UserService.uploadAvatar`).
@@ -62,7 +62,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Add `@Valid` / null-body guards on remaining 9 `@RequestBody` endpoints** (`ActivityReportController`, `InvoiceController`, `QuoteController`, `AccountDeletionController`, `CvProfileController`, `NetworkMessageController`, `NetworkLiveController`, `PushController`).
 - [x] **Complete GDPR export & deletion-hold API token revocation** (`UserDataExportService` branding metadata/notifications/preferences, lightweight template summary, null-safe maps; `AccountDeletionService.request()` revoke API tokens).
 - [x] **Minor K8s, observability & SSRF polish**: add RFC special CIDRs to `allow-indezy-server-egress`, add `preStop` sleep to `web.yaml`, exclude actuator from Grafana Panel 3 denominator, block IPv6 `2002::/16` & `2001:0000::/32` in `PublicHosts`.
-- [ ] **Minor frontend i18n, a11y & dialog-guard polish**: `quotes.component.html` `aria-label`, `/profile?tab=billing` links, `compliance.openedOne` param parity, `ProfileCvCardComponent.translateInto()` busy guard, and `askBeforeClosing()` on 3 dialogs.
+- [x] **Minor frontend i18n, a11y & dialog-guard polish**: `quotes.component.html` `aria-label`, `/profile?tab=billing` links, `compliance.openedOne` param parity, `ProfileCvCardComponent.translateInto()` busy guard, and `askBeforeClosing()` on 3 dialogs.
 - [x] **Safe `AiClient` LRU eviction lifecycle** (avoid closing an `AnthropicClient` while an in-flight request uses it).
 
 ### Pass 2 Enhancements — High

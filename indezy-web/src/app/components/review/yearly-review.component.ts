@@ -15,6 +15,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { NetworkShare, ShareToNetworkComponent } from '../network/share/share-to-network.component';
 import { YearlyReviewService } from '../../services/review/yearly-review.service';
 import { LoadingComponent } from '../../shared/components/loading/loading.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { saveBlob } from '../../shared/utils/download-file';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 
@@ -30,7 +31,7 @@ export const FIRST_REVIEW_YEAR = 2000;
   selector: 'app-yearly-review',
   imports: [ShareToNetworkComponent, PageHeaderComponent, 
     CommonModule, RouterModule, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule,
-    TranslateModule, LoadingComponent
+    TranslateModule, LoadingComponent, LoadFailedComponent
   ],
   templateUrl: './yearly-review.component.html',
   styleUrls: ['./yearly-review.component.scss'],
@@ -42,6 +43,7 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
   year = this.currentYear;
   review?: YearlyReview;
   isLoading = false;
+  loadFailed = false;
   isDownloading = false;
 
   private freelanceId?: number;
@@ -127,21 +129,24 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
     });
   }
 
-  private load(): void {
+  load(): void {
     if (!this.freelanceId) {
       return;
     }
     // A year asked for before the previous one answered must not be overwritten by it.
     this.cancel$.next();
     this.isLoading = true;
+    this.loadFailed = false;
     this.reviews.get(this.freelanceId, this.year).pipe(takeUntil(this.cancel$), takeUntil(this.destroy$)).subscribe({
       next: review => {
         this.review = review;
         this.isLoading = false;
+        this.loadFailed = false;
       },
       error: () => {
         this.review = undefined;
         this.isLoading = false;
+        this.loadFailed = true;
         this.notifications.error('review.loadError');
       }
     });

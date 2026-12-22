@@ -4,4 +4,5 @@ export interface EmailTemplate {
   name: string;
   subject: string;
   body: string;
+  version?: number;
 }

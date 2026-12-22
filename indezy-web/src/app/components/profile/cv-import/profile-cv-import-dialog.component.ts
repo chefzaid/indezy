@@ -21,6 +21,7 @@ import { TrainingService } from '../../../services/training/training.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { BIO_MAX } from '../../../shared/utils/text-limits';
 import { countKey } from '../../../shared/utils/count-key';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** At most this many skills on a profile, as the skills editor keeps. */
 export const CV_IMPORT_SKILLS_MAX = 50;
@@ -333,6 +334,7 @@ export class ProfileCvImportDialogComponent {
   keptName: string | null = null;
 
   constructor() {
+    askBeforeClosing(this.dialogRef, () => !!this.reading && !this.saving && this.anyChosen);
     this.cvs.info().subscribe({
       next: cv => {
         this.keptName = cv?.fileName ?? null;

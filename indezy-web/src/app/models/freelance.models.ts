@@ -4,6 +4,7 @@ export type FreelanceStatus = 'AVAILABLE' | 'EMPLOYED' | 'UNAVAILABLE';
 
 export interface FreelanceDto {
   id?: number;
+  version?: number;
   firstName: string;
   lastName: string;
   email: string;

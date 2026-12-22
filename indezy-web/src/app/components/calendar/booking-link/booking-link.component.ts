@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -46,26 +47,39 @@ export class BookingLinkComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.loadPage();
+    this.loadCalls();
+  }
+
+  private loadPage(): void {
     this.bookingService.page().subscribe({
       next: page => this.page = page,
       error: () => this.notifications.error('booking.loadError')
     });
-    this.loadCalls();
   }
 
   edit(): void {
+    const version = this.page?.settings.version;
     this.dialog.open<BookingSettingsDialogComponent, BookingSettings, BookingSettings>(BookingSettingsDialogComponent, {
       data: this.page!.settings, width: '620px', maxWidth: '95vw'
     }).afterClosed().subscribe(settings => {
       if (!settings) {
         return;
       }
-      this.bookingService.save(settings).subscribe({
+      const payload: BookingSettings = version !== undefined ? { ...settings, version } : settings;
+      this.bookingService.save(payload).subscribe({
         next: page => {
           this.page = page;
           this.notifications.success('booking.saved');
         },
-        error: () => this.notifications.error('booking.saveError')
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409) {
+            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .subscribe(() => this.loadPage());
+            return;
+          }
+          this.notifications.error('booking.saveError');
+        }
       });
     });
   }

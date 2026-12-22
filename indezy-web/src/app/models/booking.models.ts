@@ -17,6 +17,7 @@ export interface BookingSettings {
   minNoticeHours: number;
   maxDaysAhead: number;
   windows: BookingWindow[];
+  version?: number;
 }
 
 /** The booking link's settings and the secret part of its address (none until saved once). */

@@ -40,9 +40,12 @@ export class ComplianceService {
   }
 
   /** Replaces the stored file in place so active share packs serve the new file automatically. */
-  replaceFile(id: number, file: File): Observable<ComplianceDocument> {
+  replaceFile(id: number, file: File, version?: number): Observable<ComplianceDocument> {
     const form = new FormData();
     form.append('file', file);
+    if (version !== undefined) {
+      form.append('version', String(version));
+    }
     return this.http.put<ComplianceDocument>(`${this.API_URL}/compliance-documents/${id}/file`, form);
   }
 

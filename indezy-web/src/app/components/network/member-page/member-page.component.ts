@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, Observable, catchError, distinctUntilChanged, map, skip, switchMap } from 'rxjs';
+import { EMPTY, Observable, Subject, catchError, distinctUntilChanged, map, skip, switchMap, takeUntil } from 'rxjs';
 
 import { AuthorActivity, MemberAbout, MemberCard, MemberPage, MutualFollows, NetworkPost } from '../../../models';
 import { ShownTestimonial } from '../../../models/testimonial.models';
@@ -98,9 +98,11 @@ export class MemberPageComponent implements OnInit {
   posts: NetworkPost[] = [];
   postsPage = 0;
   morePosts = false;
+  private readonly pageChange$ = new Subject<void>();
 
   ngOnInit(): void {
     this.route.paramMap.pipe(map(params => params.get('handle') ?? ''), switchMap(handle => {
+      this.pageChange$.next();
       this.loading = true;
       this.list = null;
       return this.network.page(handle).pipe(
@@ -120,7 +122,7 @@ export class MemberPageComponent implements OnInit {
       this.loadRecommendations(page.card.handle);
       this.loadPinned(page.pinnedPostId ?? null);
       this.about = null;
-      this.network.memberAbout(page.card.handle).subscribe({
+      this.network.memberAbout(page.card.handle).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: about => {
           this.about = about;
           this.changes.markForCheck();
@@ -129,9 +131,9 @@ export class MemberPageComponent implements OnInit {
       });
       if (!page.own) {
         // Told to the member under **Who viewed my page**, in the background.
-        this.network.recordView(page.card.handle).subscribe({ error: () => undefined });
+        this.network.recordView(page.card.handle).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
         this.mutual = null;
-        this.network.mutual(page.card.handle).subscribe({
+        this.network.mutual(page.card.handle).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
           next: mutual => {
             this.mutual = mutual.count ? mutual : null;
             this.changes.markForCheck();
@@ -139,7 +141,7 @@ export class MemberPageComponent implements OnInit {
           error: () => this.mutual = null
         });
       } else {
-        this.network.activity(true).subscribe({
+        this.network.activity(true).pipe(takeUntil(this.pageChange$)).subscribe({
           next: activity => {
             this.activity = activity;
             this.changes.markForCheck();
@@ -212,7 +214,7 @@ export class MemberPageComponent implements OnInit {
     if (id === null) {
       return;
     }
-    this.network.onePost(id, true).subscribe({
+    this.network.onePost(id, true).pipe(takeUntil(this.pageChange$)).subscribe({
       next: post => {
         this.pinnedPost = post;
         this.changes.markForCheck();
@@ -237,7 +239,7 @@ export class MemberPageComponent implements OnInit {
   /** The member's recommendations, for their tab (shown once there is one, or on one's own page to ask for some). */
   private loadRecommendations(handle: string): void {
     this.recommendations = [];
-    this.network.recommendations(handle).subscribe({
+    this.network.recommendations(handle).pipe(takeUntil(this.pageChange$)).subscribe({
       next: found => {
         this.recommendations = found;
         this.changes.markForCheck();
@@ -268,10 +270,14 @@ export class MemberPageComponent implements OnInit {
     if (list === 'saved' || list === 'drafts' || list === 'recommendations' || list === 'viewers') {
       return;
     }
-    (list === 'followers' ? this.network.followers(handle) : this.network.following(handle)).subscribe({
-      next: members => this.members = members,
-      error: () => this.notifications.error('network.page.listError')
-    });
+    (list === 'followers' ? this.network.followers(handle) : this.network.following(handle))
+      .pipe(takeUntil(this.pageChange$)).subscribe({
+        next: members => {
+          this.members = members;
+          this.changes.markForCheck();
+        },
+        error: () => this.notifications.error('network.page.listError')
+      });
   }
 
   /** Mutes the member, or no longer. */
@@ -312,7 +318,7 @@ export class MemberPageComponent implements OnInit {
   }
 
   loadPosts(page: number): void {
-    this.network.memberPosts(this.page!.card.handle, page).subscribe({
+    this.network.memberPosts(this.page!.card.handle, page).pipe(takeUntil(this.pageChange$)).subscribe({
       next: found => {
         this.posts = page === 0 ? found.posts : [...this.posts, ...found.posts];
         this.postsPage = found.page;

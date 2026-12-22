@@ -94,7 +94,11 @@ export class ProfileCvCardComponent implements OnInit {
 
   /** Asks the AI to translate the kept Word CV, then opens it to review before writing the file. */
   translateInto(language: DocumentLanguage): void {
+    if (this.busy) {
+      return;
+    }
     this.busy = true;
+    this.changes.markForCheck();
     this.ai.translateKeptCv(language).subscribe({
       next: review => {
         this.busy = false;

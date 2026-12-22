@@ -1,6 +1,10 @@
 <div class="privacy" data-privacy>
   <p class="intro">{{ 'profile.privacy.intro' | translate }}</p>
 
+  @if (loadFailed) {
+    <app-load-failed messageKey="common.loadError" (retry)="load()"></app-load-failed>
+  }
+
   @if (networkOn) {
     <section class="group" aria-labelledby="privacy-network">
       <h2 id="privacy-network"><mat-icon aria-hidden="true">diversity_3</mat-icon>{{ 'profile.privacy.network' | translate }}</h2>

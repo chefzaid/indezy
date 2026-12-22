@@ -14,6 +14,8 @@
 
   @if (isLoading) {
     <app-loading [message]="'common.loading' | translate" [showLogo]="false"></app-loading>
+  } @else if (loadFailed) {
+    <app-load-failed messageKey="activityReportsPage.loadError" (retry)="load()"></app-load-failed>
   } @else {
     <div class="missions">
       @for (mission of missions; track mission.id) {

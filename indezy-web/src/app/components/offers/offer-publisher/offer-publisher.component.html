@@ -1,5 +1,5 @@
 <div class="publisher-page" data-publisher-page>
-  <a mat-button routerLink="/offers" class="back-link"><mat-icon>arrow_back</mat-icon>{{ 'offers.page.back' | translate }}</a>
+  <button mat-button type="button" (click)="goBack()" class="back-link"><mat-icon>arrow_back</mat-icon>{{ 'offers.page.back' | translate }}</button>
 
   @if (loading) {
     <div class="state" role="status">

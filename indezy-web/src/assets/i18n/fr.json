@@ -71,7 +71,8 @@
     "removeItem": "Retirer {{item}}",
     "copyError": "Le texte n'a pas pu être copié : sélectionnez-le et copiez-le à la main.",
     "loadFailedTitle": "Cette page n'a pas pu être chargée",
-    "loadFailedMessage": "Vérifiez votre connexion, puis réessayez."
+    "loadFailedMessage": "Vérifiez votre connexion, puis réessayez.",
+    "loadError": "Impossible de charger cette section. Veuillez réessayer."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -4020,7 +4021,7 @@
     "expiredOn": "expiré le {{date}}",
     "revokedOn": "révoqué le {{date}}",
     "opened": "ouvert {{count}} fois",
-    "openedOne": "ouvert {{count}} fois",
+    "openedOne": "ouvert une fois",
     "revoke": "Révoquer",
     "revokeTitle": "Révoquer ce lien ?",
     "revokeMessage": "{{recipient}} ne pourra plus l'ouvrir.",
@@ -4383,6 +4384,7 @@
     "billingIncomplete": "Votre identité de facturation est incomplète : vous pouvez rédiger des devis, mais pas encore les envoyer.",
     "pending": "Envoyés, en attente de réponse (HT)",
     "acceptanceRate": "Acceptés parmi les devis répondus",
+    "filter": "Afficher",
     "filters": {
       "ALL": "Tous",
       "DRAFT": "Brouillons",

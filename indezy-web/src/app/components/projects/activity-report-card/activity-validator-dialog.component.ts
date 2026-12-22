@@ -13,6 +13,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
+import { trimmed, trimmedEmail } from '../../../shared/utils/trimmed-email';
 
 /** A company whose contacts may validate the reports: the ESN, then the client. */
 export interface ValidatorCompany {
@@ -132,9 +133,9 @@ export class ActivityValidatorDialogComponent implements OnInit {
   readonly form = inject(FormBuilder).nonNullable.group({
     contactId: [null as number | null, Validators.required],
     added: inject(FormBuilder).nonNullable.group({
-      firstName: ['', Validators.required],
+      firstName: ['', trimmed(Validators.required)],
       lastName: [''],
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [trimmed(Validators.required), trimmedEmail]],
       clientId: [this.data.companies[0]?.id ?? 0, Validators.required]
     })
   });

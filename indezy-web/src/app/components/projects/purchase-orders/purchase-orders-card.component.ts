@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, Input, OnChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -54,7 +55,11 @@ export class PurchaseOrdersCardComponent implements OnChanges {
   }
 
   edit(order: PurchaseOrder): void {
-    this.write({ order }, write => this.purchaseOrders.update(order.id, write), 'purchaseOrders.saved');
+    this.write(
+      { order },
+      write => this.purchaseOrders.update(order.id, order.version !== undefined ? { ...write, version: order.version } : write),
+      'purchaseOrders.saved'
+    );
   }
 
   amend(order: PurchaseOrder): void {
@@ -62,7 +67,11 @@ export class PurchaseOrdersCardComponent implements OnChanges {
   }
 
   editAmendment(order: PurchaseOrder, amendment: PurchaseOrderAmendment): void {
-    this.write({ amendment, amends: order }, write => this.purchaseOrders.update(amendment.id, write), 'purchaseOrders.saved');
+    this.write(
+      { amendment, amends: order },
+      write => this.purchaseOrders.update(amendment.id, amendment.version !== undefined ? { ...write, version: amendment.version } : write),
+      'purchaseOrders.saved'
+    );
   }
 
   /** Deletes an amendment, or an order with its amendments, once confirmed. */
@@ -112,7 +121,12 @@ export class PurchaseOrdersCardComponent implements OnChanges {
           this.orders = known ? this.orders.map(order => order.id === saved.id ? saved : order) : [...this.orders, saved];
           this.notifications.success(successKey);
         },
-        error: () => {
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409) {
+            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .subscribe(() => this.load());
+            return;
+          }
           this.notifications.error('purchaseOrders.saveError');
           // Refused or not saved, the dialog opens again with what was written.
           this.write({ ...data, draft: write }, request, successKey);

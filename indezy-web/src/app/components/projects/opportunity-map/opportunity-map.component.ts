@@ -14,6 +14,7 @@ import { AuthService } from '../../../services/auth/auth.service';
 import { CommuteService } from '../../../services/commute/commute.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { countKey } from '../../../shared/utils/count-key';
 
 /**
@@ -34,7 +35,7 @@ const FRANCE: L.LatLngTuple = [46.6, 2.4];
  */
 @Component({
   selector: 'app-opportunity-map',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslateModule, PageHeaderComponent],
+  imports: [RouterLink, MatButtonModule, MatIconModule, TranslateModule, PageHeaderComponent, LoadFailedComponent],
   templateUrl: './opportunity-map.component.html',
   styleUrls: ['./opportunity-map.component.scss'],
   // Leaflet builds the map's elements itself, outside Angular's style scoping.
@@ -59,19 +60,32 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
   readonly stages = Object.values(ProjectStatus);
   readonly colors = PROJECT_STATUS_COLORS;
   data: OpportunityMap | null = null;
+  loadFailed = false;
   private map?: L.Map;
 
   ngOnInit(): void {
     this.loadStyles();
     this.map = L.map(this.mapElement.nativeElement, { center: FRANCE, zoom: 5, scrollWheelZoom: false });
     L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(this.map);
+    this.load();
+  }
+
+  load(): void {
     const freelanceId = this.auth.getUser()?.id;
     if (!freelanceId) {
       return;
     }
+    this.loadFailed = false;
     this.commute.getMap(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: data => this.show(data),
-      error: () => this.notifications.error('projects.map.loadError')
+      next: data => {
+        this.loadFailed = false;
+        this.show(data);
+      },
+      error: () => {
+        this.loadFailed = true;
+        this.notifications.error('projects.map.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 

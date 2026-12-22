@@ -71,7 +71,8 @@
     "removeItem": "Remove {{item}}",
     "copyError": "The text could not be copied: select it and copy it by hand.",
     "loadFailedTitle": "This page could not be loaded",
-    "loadFailedMessage": "Check your connection, then try again."
+    "loadFailedMessage": "Check your connection, then try again.",
+    "loadError": "Could not load this section. Please try again."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -4383,6 +4384,7 @@
     "billingIncomplete": "Your billing identity is incomplete: you can write quotes, but not send them yet.",
     "pending": "Sent, awaiting an answer (before VAT)",
     "acceptanceRate": "Accepted of those answered",
+    "filter": "Show",
     "filters": {
       "ALL": "All",
       "DRAFT": "Drafts",

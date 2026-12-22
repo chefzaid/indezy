@@ -300,7 +300,8 @@ export class CvProfileDialogComponent implements OnDestroy {
       accent: this.accent,
       photo: this.photo,
       availability: this.availability.trim() || null,
-      dailyRate: this.dailyRate
+      dailyRate: this.dailyRate,
+      ...(this.profile?.version !== undefined ? { version: this.profile.version } : {})
     };
   }
 
@@ -322,7 +323,11 @@ export class CvProfileDialogComponent implements OnDestroy {
       },
       error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notifications.error(error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.saveError');
+        if (error.status === 409 && String(error.error?.message ?? '').startsWith('This record changed meanwhile')) {
+          this.notifications.error('errors.recordChangedMeanwhile', 8000);
+        } else {
+          this.notifications.error(error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.saveError');
+        }
         this.changes.markForCheck();
       }
     });

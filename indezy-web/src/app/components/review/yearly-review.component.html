@@ -26,6 +26,8 @@
 
   @if (isLoading && !review) {
     <app-loading [message]="'common.loading' | translate" [showLogo]="false"></app-loading>
+  } @else if (loadFailed) {
+    <app-load-failed messageKey="review.loadError" (retry)="load()"></app-load-failed>
   } @else if (review) {
     @if (isEmpty) {
       <div class="review-empty" data-review-empty>

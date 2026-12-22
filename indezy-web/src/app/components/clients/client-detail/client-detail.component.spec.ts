@@ -57,6 +57,7 @@ describe('ClientDetailComponent', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: {
           params: params = new BehaviorSubject<Record<string, unknown>>(id ? { id } : {}),
+          queryParamMap: of(convertToParamMap(tab ? { tab } : {})),
           snapshot: { queryParamMap: convertToParamMap(tab ? { tab } : {}) }
         } },
         { provide: ClientService, useValue: clients },

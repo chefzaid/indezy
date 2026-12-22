@@ -86,9 +86,15 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    const tab = this.route.snapshot.queryParamMap.get('tab');
-    const tabIndex = TABS.indexOf(tab as typeof TABS[number]);
-    this.selectedTabIndex = tabIndex >= 0 ? tabIndex : 0;
+    const applyTab = (tab: string | null): void => {
+      const tabIndex = TABS.indexOf(tab as typeof TABS[number]);
+      this.selectedTabIndex = tabIndex >= 0 ? tabIndex : 0;
+    };
+    if (this.route.queryParamMap) {
+      this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe(params => applyTab(params.get('tab')));
+    } else {
+      applyTab(this.route.snapshot.queryParamMap.get('tab'));
+    }
 
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (params['id']) {

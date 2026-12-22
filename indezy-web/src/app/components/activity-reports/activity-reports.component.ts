@@ -14,6 +14,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { ProjectService } from '../../services/project/project.service';
 import { missionLastDay } from '../../services/project/project-filter.util';
 import { LoadingComponent } from '../../shared/components/loading/loading.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { toIsoDate } from '../../shared/locale/app-locale';
 import { ActivityReportCardComponent } from '../projects/activity-report-card/activity-report-card.component';
@@ -26,7 +27,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-change
  */
 @Component({
   selector: 'app-activity-reports',
-  imports: [DatePipe, RouterModule, MatButtonModule, MatIconModule, MatMenuModule, TranslateModule, LoadingComponent, PageHeaderComponent,
+  imports: [DatePipe, RouterModule, MatButtonModule, MatIconModule, MatMenuModule, TranslateModule, LoadingComponent, LoadFailedComponent, PageHeaderComponent,
     ActivityReportCardComponent, MissionEndActionComponent],
   templateUrl: './activity-reports.component.html',
   styleUrls: ['./activity-reports.component.scss'],
@@ -36,6 +37,7 @@ export class ActivityReportsComponent implements OnInit, LeavesUnsaved {
   @ViewChildren(ActivityReportCardComponent) private reportCards?: QueryList<ActivityReportCardComponent>;
   missions: ProjectDto[] = [];
   isLoading = true;
+  loadFailed = false;
 
   hasUnsavedChanges(): boolean {
     return this.reportCards?.some(card => card.dirty) ?? false;
@@ -68,18 +70,26 @@ export class ActivityReportsComponent implements OnInit, LeavesUnsaved {
   }
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (!freelanceId) {
       this.isLoading = false;
       return;
     }
+    this.isLoading = true;
+    this.loadFailed = false;
     this.projectService.getByFreelanceId(freelanceId).subscribe({
       next: projects => {
         this.missions = activeMissions(projects, new Date());
         this.isLoading = false;
+        this.loadFailed = false;
       },
       error: () => {
         this.isLoading = false;
+        this.loadFailed = true;
         this.notificationService.error('activityReportsPage.loadError');
       }
     });

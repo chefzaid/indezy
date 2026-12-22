@@ -32,7 +32,7 @@
   </div>
 
   <div class="filter-bar">
-    <mat-button-toggle-group [value]="filter" (change)="filter = $event.value; resetPage()" [attr.aria-label]="'invoices.filter' | translate">
+    <mat-button-toggle-group [value]="filter" (change)="filter = $event.value; resetPage()" [attr.aria-label]="'quotes.filter' | translate">
       @for (option of filters; track option) {
         <mat-button-toggle [value]="option">{{ 'quotes.filters.' + option | translate }}</mat-button-toggle>
       }

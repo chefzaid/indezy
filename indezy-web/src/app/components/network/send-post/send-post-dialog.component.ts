@@ -13,6 +13,7 @@ import { Conversation, MemberCard, NetworkPost } from '../../../models';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** How many conversations a post goes to at most. */
 export const SEND_ROOM = 10;
@@ -59,6 +60,10 @@ export class SendPostDialogComponent implements OnInit {
   failed = false;
   /** How many choices the post reached, over every try: those reached are no longer chosen, so trying again sends it to the others only. */
   private reached = 0;
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.sending && (this.chosen.size > 0 || this.note.value.trim().length > 0));
+  }
 
   static open(dialog: MatDialog, post: NetworkPost): Observable<number | undefined> {
     return dialog.open<SendPostDialogComponent, NetworkPost, number>(SendPostDialogComponent, { data: post, width: '520px', maxWidth: '95vw' })

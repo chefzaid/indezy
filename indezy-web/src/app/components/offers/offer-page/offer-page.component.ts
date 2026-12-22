@@ -22,6 +22,7 @@ import { OfferActions, OfferActionsHost } from '../offer-feed/offer-actions';
 import { OfferPackComponent } from '../offer-pack/offer-pack.component';
 import { OfferVerdictComponent } from '../offer-verdict/offer-verdict.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
 /**
  * One offer's own page (`/offers/{id}`, see docs/features.md#offer-page): its full description, facts, copies and match,
@@ -55,6 +56,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly backNavigation = inject(BackNavigationService);
   readonly actions = new OfferActions(this, this.offerService, this.notifications, inject(MatDialog), this.translate);
   private id?: number;
   /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
@@ -83,6 +85,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
     this.missing = !this.id;
     this.failed = false;
     this.loading = !!this.id;
+    this.changes.markForCheck();
     if (!this.id) {
       return;
     }
@@ -110,6 +113,10 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
 
   /** The offer as a mission to pass on in the network, its publisher left out. */
   readonly networkShare = (): NetworkShare => offerShare(this.offer!, this.translate.instant('network.share.offerIntro'));
+
+  goBack(): void {
+    this.backNavigation.back('/offers');
+  }
 
   copyLink(): void {
     if (this.offer) {

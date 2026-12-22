@@ -13,6 +13,7 @@ import { NetworkMessagesService } from '../../../services/network/network-messag
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 
 /** A tab of the profile where a setting that is not a plain switch is changed. */
 export type ProfileTab = 'preferences' | 'notifications' | 'offers' | 'publicPage' | 'network' | 'account';
@@ -27,7 +28,7 @@ type Switch = 'contactSuggestions' | 'esnSuggestions' | 'privateCard' | 'private
  */
 @Component({
   selector: 'app-profile-privacy',
-  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatSlideToggleModule, TranslateModule],
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatSlideToggleModule, TranslateModule, LoadFailedComponent],
   templateUrl: './profile-privacy.component.html',
   styleUrls: ['./profile-privacy.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -51,23 +52,35 @@ export class ProfilePrivacyComponent implements OnInit {
   privateViewing: boolean | null = null;
   emails: UserNotificationSettings | null = null;
   preferences: UserPreferences | null = null;
+  loadFailed = false;
   readonly saving = new Set<Switch>();
 
   ngOnInit(): void {
-    this.users.getNotificationSettings().subscribe({ next: settings => this.show(() => this.emails = settings), error: () => undefined });
+    this.load();
+  }
+
+  load(): void {
+    this.loadFailed = false;
+    this.users.getNotificationSettings().subscribe({
+      next: settings => this.show(() => this.emails = settings),
+      error: () => this.show(() => this.loadFailed = true)
+    });
     if (!this.networkOn) {
       return;
     }
-    this.users.getUserPreferences().subscribe({ next: preferences => this.show(() => this.preferences = preferences), error: () => undefined });
+    this.users.getUserPreferences().subscribe({
+      next: preferences => this.show(() => this.preferences = preferences),
+      error: () => this.show(() => this.loadFailed = true)
+    });
     this.network.membership().subscribe({
       next: membership => {
         this.show(() => this.membership = membership);
         if (membership.joined) {
-          this.messages.messaging().subscribe({ next: settings => this.show(() => this.messaging = settings), error: () => undefined });
-          this.network.pageViews(true).subscribe({ next: views => this.show(() => this.privateViewing = views.privateViewing), error: () => undefined });
+          this.messages.messaging().subscribe({ next: settings => this.show(() => this.messaging = settings), error: () => this.show(() => this.loadFailed = true) });
+          this.network.pageViews(true).subscribe({ next: views => this.show(() => this.privateViewing = views.privateViewing), error: () => this.show(() => this.loadFailed = true) });
         }
       },
-      error: () => undefined
+      error: () => this.show(() => this.loadFailed = true)
     });
   }
 

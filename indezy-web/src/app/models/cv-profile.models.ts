@@ -25,6 +25,7 @@ export interface CvProfileDetails {
   availability?: string | null;
   /** The daily rate, excluding tax, in euros, its dossier states; none by default. */
   dailyRate?: number | null;
+  version?: number;
 }
 
 /** How a CV profile's dossier is laid out. */
@@ -132,6 +133,7 @@ export interface CvVersion {
     positions: { number: number; description: string }[] };
   /** What changed since it was kept, or last marked as reviewed, in the facts its wording relies on. */
   changes?: CvProfileChange[];
+  version?: number;
 }
 
 

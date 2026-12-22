@@ -21,6 +21,7 @@ import {
 import { ComplianceShareDialogComponent, ComplianceShareDialogData } from './share-dialog/compliance-share-dialog.component';
 import { CompliancePreviewDialogComponent } from './preview-dialog/compliance-preview-dialog.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { TrainingsSectionComponent } from './trainings/trainings-section.component';
 import { mailtoLink } from '../../shared/utils/email-template';
 import { countKey } from '../../shared/utils/count-key';
@@ -37,7 +38,7 @@ export interface SharedLink {
  */
 @Component({
   selector: 'app-compliance',
-  imports: [PageHeaderComponent, TrainingsSectionComponent, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule,
+  imports: [PageHeaderComponent, LoadFailedComponent, TrainingsSectionComponent, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule,
     TranslateModule],
   templateUrl: './compliance.component.html',
   styleUrls: ['./compliance.component.scss'],
@@ -58,17 +59,26 @@ export class ComplianceComponent implements OnInit {
   documents: ComplianceDocument[] = [];
   packs: CompliancePack[] = [];
   loading = true;
+  loadFailed = false;
   sharedLink: SharedLink | null = null;
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadFailed = false;
     forkJoin({ documents: this.compliance.list(), packs: this.compliance.packs() }).subscribe({
       next: ({ documents, packs }) => {
         this.documents = documents;
         this.packs = packs;
         this.loading = false;
+        this.loadFailed = false;
       },
       error: () => {
         this.loading = false;
+        this.loadFailed = true;
         this.notifications.error('compliance.loadError');
       }
     });
@@ -100,12 +110,18 @@ export class ComplianceComponent implements OnInit {
       if (!result) {
         return;
       }
-      this.compliance.update(document.id, result.details).subscribe({
+      const details = document.version !== undefined ? { ...result.details, version: document.version } : result.details;
+      this.compliance.update(document.id, details).subscribe({
         next: saved => {
           this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
           this.notifications.success('compliance.saved');
         },
-        error: () => {
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409) {
+            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .subscribe(() => this.load());
+            return;
+          }
           this.notifications.error('compliance.saveError');
           this.edit(document, result);
         }
@@ -149,7 +165,10 @@ export class ComplianceComponent implements OnInit {
       return;
     }
     this.replacingIds.add(target.id);
-    this.compliance.replaceFile(target.id, file).subscribe({
+    const request = target.version !== undefined
+      ? this.compliance.replaceFile(target.id, file, target.version)
+      : this.compliance.replaceFile(target.id, file);
+    request.subscribe({
       next: saved => {
         this.replacingIds.delete(target.id);
         this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
@@ -157,6 +176,11 @@ export class ComplianceComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.replacingIds.delete(target.id);
+        if (error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .subscribe(() => this.load());
+          return;
+        }
         const key = error.status === 413 ? 'compliance.tooLarge'
           : error.status === 503 ? 'compliance.scanUnavailable'
             : error.status === 400 ? 'compliance.refused' : 'compliance.saveError';

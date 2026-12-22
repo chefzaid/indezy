@@ -34,6 +34,10 @@
     }
   </app-page-header>
 
+  @if (loadFailed) {
+    <app-load-failed messageKey="calendar.loadError" (retry)="load()"></app-load-failed>
+  }
+
   @if (view === 'month') {
     <div class="month-grid" role="grid" [attr.aria-label]="month | date:'MMMM y'">
       <div class="weekdays" role="row">

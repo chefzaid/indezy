@@ -35,8 +35,12 @@ export class CvVersionService {
   }
 
   /** The version renamed; an empty label names it by its date. */
-  rename(projectId: number, id: number, label: string | null): Observable<CvVersion> {
-    return this.http.put<CvVersion>(`${this.url}/${projectId}/cv-versions/${id}/label`, { label }, { context: silent() });
+  rename(projectId: number, id: number, label: string | null, version?: number): Observable<CvVersion> {
+    return this.http.put<CvVersion>(
+      `${this.url}/${projectId}/cv-versions/${id}/label`,
+      version !== undefined ? { label, version } : { label },
+      { context: silent() }
+    );
   }
 
   /** The version's wording looked over against the profile's facts now: in step with them again. */

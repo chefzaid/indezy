@@ -103,6 +103,9 @@ describe('CvProfileDialogComponent', () => {
     service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     component.save();
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
+    service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'This record changed meanwhile: reload it and try again' } })));
+    component.save();
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
   });
 
   it('closes when the profile cannot be read', () => {

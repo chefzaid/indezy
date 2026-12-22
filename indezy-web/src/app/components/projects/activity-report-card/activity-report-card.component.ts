@@ -278,7 +278,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
         this.isBusy = false;
         this.notifications.success('activityReports.saved', 2500);
       },
-      error: () => this.fail('activityReports.saveError')
+      error: (error: unknown) => this.fail('activityReports.saveError', error)
     });
   }
 
@@ -342,7 +342,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
           this.showLink(link);
           this.notifications.success('activityReports.submitted', 4000);
         },
-        error: () => this.fail('activityReports.submitError')
+        error: (error: unknown) => this.fail('activityReports.submitError', error)
       });
   }
 
@@ -410,6 +410,12 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
         error: (error: HttpErrorResponse) => {
           this.isBusy = false;
           const key = invoiceErrorKey(error, 'activityReports.invoiceError');
+          if (key === 'errors.recordChangedMeanwhile') {
+            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntil(this.destroy$))
+              .subscribe(() => this.loadMonth());
+            return;
+          }
           this.notifications.error(key);
           if (key === 'invoices.errors.alreadyInvoiced') {
             void this.router.navigate(['/invoices']);
@@ -434,10 +440,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
           this.isBusy = false;
           saveBlob(blob, `CRA-${this.year}-${month}.pdf`);
         },
-        error: () => {
-          this.isBusy = false;
-          this.notifications.error('activityReports.pdfError');
-        }
+        error: (error: unknown) => this.fail('activityReports.pdfError', error)
       });
   }
 
@@ -470,7 +473,11 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (!this.dirty && this.report?.id) {
       return of(this.report);
     }
-    const update = { comment: this.comment.trim() || undefined, days: this.days };
+    const update = {
+      comment: this.comment.trim() || undefined,
+      days: this.days,
+      ...(this.report?.version !== undefined ? { version: this.report.version } : {})
+    };
     return this.reports.save(this.project.id!, this.year, this.month, update).pipe(
       switchMap(saved => {
         this.applyReport(saved);
@@ -497,8 +504,14 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     this.dirty = false;
   }
 
-  private fail(messageKey: string): void {
+  private fail(messageKey: string, error?: unknown): void {
     this.isBusy = false;
+    if (error instanceof HttpErrorResponse && error.status === 409) {
+      this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe(() => this.loadMonth());
+      return;
+    }
     this.notifications.error(messageKey);
   }
 

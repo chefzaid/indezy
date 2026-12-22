@@ -25,10 +25,12 @@
           <button mat-stroked-button type="button" (click)="addToCalendar()" data-event-ics>
             <mat-icon>calendar_add_on</mat-icon>{{ 'network.events.addToCalendar' | translate }}
           </button>
-          @if (meetup.link && !meetup.cancelled) {
-            <a mat-stroked-button [href]="meetup.link" target="_blank" rel="noopener noreferrer" data-event-open-link>
-              <mat-icon>open_in_new</mat-icon>{{ (meetup.online ? 'network.events.join' : 'network.events.page') | translate }}
-            </a>
+          @if (externalUrl(meetup.link); as safeLink) {
+            @if (!meetup.cancelled) {
+              <a mat-stroked-button [href]="safeLink" target="_blank" rel="noopener noreferrer" data-event-open-link>
+                <mat-icon>open_in_new</mat-icon>{{ (meetup.online ? 'network.events.join' : 'network.events.page') | translate }}
+              </a>
+            }
           }
           @if (meetup.editable && !editing) {
             <button mat-stroked-button type="button" (click)="editing = true" data-event-edit><mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}</button>

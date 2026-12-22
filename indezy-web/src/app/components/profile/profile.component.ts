@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, QueryList, ViewChild, ViewChildren, inject, HostListener } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, QueryList, ViewChild, ViewChildren, inject, HostListener } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AbstractControlOptions, FormBuilder, FormGroup, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -26,6 +28,7 @@ import { EmailTemplatesSettingsComponent } from './email-templates-settings/emai
 import { LANGUAGE_STORAGE_KEY, fromIsoDate, getSavedLanguage, toIsoDate } from '../../shared/locale/app-locale';
 import { ThemeService } from '../../shared/theme/theme.service';
 import { passwordMaxBytes } from '../../shared/utils/password-max-bytes';
+import { trimmed, trimmedEmail } from '../../shared/utils/trimmed-email';
 import { saveBlob } from '../../shared/utils/download-file';
 import { rejectedPasswordField } from './password-rejection';
 import { ProfileAccountDeletionComponent } from './account-deletion/profile-account-deletion.component';
@@ -99,6 +102,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   private readonly themeService = inject(ThemeService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   readonly capabilities = inject(CapabilitiesService);
 
   userProfile: UserProfile | null = null;
@@ -126,23 +130,22 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   ngOnInit(): void {
-    // `?tab=network` opens the network's settings, as the notifications page links them.
-    const features = this.capabilities.snapshot().features;
-    const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (tab === 'network' && features.SOCIAL_NETWORK) {
-      this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK + (features.PUBLIC_PROFILES ? 1 : 0);
-    } else if (tab === 'public' && features.PUBLIC_PROFILES) {
-      // `?tab=public` opens the public page, where testimonials are asked, as a member's page links it.
-      this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK;
-    } else if (tab === 'preferences') {
-      // `?tab=preferences` opens the car of the kilometre scale and the other preferences, as the expense dialog links them.
-      this.selectedTabIndex = this.tabIndex('preferences');
-    } else if (tab === 'privacy') {
-      this.selectedTabIndex = this.tabIndex('account') - 1;
-    } else if (tab === 'billing') {
-      // `?tab=billing` opens the billing identity, the last tab before the public page, as the expenses page links it.
-      this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK - 1;
-    }
+    // `?tab=` opens the requested tab reactively when linked from other pages or switched while already on /profile.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const features = this.capabilities.snapshot().features;
+      const tab = params.get('tab');
+      if (tab === 'network' && features.SOCIAL_NETWORK) {
+        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK + (features.PUBLIC_PROFILES ? 1 : 0);
+      } else if (tab === 'public' && features.PUBLIC_PROFILES) {
+        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK;
+      } else if (tab === 'preferences') {
+        this.selectedTabIndex = this.tabIndex('preferences');
+      } else if (tab === 'privacy') {
+        this.selectedTabIndex = this.tabIndex('account') - 1;
+      } else if (tab === 'billing') {
+        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK - 1;
+      }
+    });
     this.loadUserProfile();
     this.loadSecuritySettings();
   }
@@ -252,9 +255,9 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   private initializeForms(): void {
     this.profileForm = this.fb.group({
-      firstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
-      lastName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
-      email: ['', [Validators.required, Validators.email]],
+      firstName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
+      lastName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
+      email: ['', [trimmed(Validators.required), trimmedEmail]],
       phone: ['', Validators.maxLength(255)],
       birthDate: [''],
       address: ['', Validators.maxLength(255)],
@@ -402,7 +405,8 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       const updatedProfile: Partial<UserProfile> = {
         ...formValue,
         birthDate: toIsoDate(formValue.birthDate) ?? null,
-        availabilityDate: toIsoDate(formValue.availabilityDate) ?? null
+        availabilityDate: toIsoDate(formValue.availabilityDate) ?? null,
+        ...(this.userProfile?.version !== undefined ? { version: this.userProfile.version } : {})
       };
 
       const before = this.userProfile;
@@ -422,6 +426,11 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         error: (error: unknown) => {
           console.error('Error updating profile:', error);
           this.isUpdating = false;
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .subscribe(() => this.loadUserProfile());
+            return;
+          }
           this.notificationService.error('profile.errors.updatingProfile');
         }
       });

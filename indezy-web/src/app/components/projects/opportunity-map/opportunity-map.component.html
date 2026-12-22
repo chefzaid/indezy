@@ -14,6 +14,10 @@
 
   <div #mapElement class="opportunity-map" role="region" [attr.aria-label]="'projects.map.title' | translate" data-map></div>
 
+  @if (loadFailed) {
+    <app-load-failed messageKey="projects.map.loadError" (retry)="load()"></app-load-failed>
+  }
+
   @if (data) {
     <p class="map-summary" data-map-summary>
       {{ countKey('projects.map.placed', data.pins.length) | translate:{ count: data.pins.length } }}

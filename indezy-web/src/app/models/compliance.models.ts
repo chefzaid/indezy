@@ -22,6 +22,7 @@ export interface ComplianceDocument {
   expiresOn: string | null;
   validity: ComplianceValidity;
   createdAt: string;
+  version?: number;
 }
 
 export interface ComplianceDetails {
@@ -29,6 +30,7 @@ export interface ComplianceDetails {
   label: string | null;
   issuedOn: string | null;
   expiresOn: string | null;
+  version?: number;
 }
 
 /** Documents shared through one link. */

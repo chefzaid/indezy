@@ -55,17 +55,23 @@ export class TagPageComponent implements OnInit {
   /** The offer feed's address for every mission of the skill. */
   allMissions: Record<string, unknown> = {};
   private orderSub?: Subscription;
+  private moreSub?: Subscription;
   loadingMore = false;
 
   ngOnInit(): void {
     this.route.paramMap.pipe(
       map(params => params.get('tag') ?? ''),
-      switchMap(tag => this.network.tagPage(tag).pipe(
-        catchError(() => {
-          this.notifications.error('network.tags.loadError');
-          return EMPTY;
-        })
-      )),
+      switchMap(tag => {
+        this.orderSub?.unsubscribe();
+        this.moreSub?.unsubscribe();
+        this.loadingMore = false;
+        return this.network.tagPage(tag).pipe(
+          catchError(() => {
+            this.notifications.error('network.tags.loadError');
+            return EMPTY;
+          })
+        );
+      }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(page => this.show(page));
   }
@@ -75,7 +81,8 @@ export class TagPageComponent implements OnInit {
       return;
     }
     this.loadingMore = true;
-    this.network.tagPage(this.page.tag, this.page.posts.page + 1, this.sort).subscribe({
+    this.moreSub?.unsubscribe();
+    this.moreSub = this.network.tagPage(this.page.tag, this.page.posts.page + 1, this.sort).subscribe({
       next: page => {
         this.posts = [...this.posts, ...page.posts.posts];
         this.page = page;
@@ -94,6 +101,8 @@ export class TagPageComponent implements OnInit {
       return;
     }
     this.sort = sort;
+    this.moreSub?.unsubscribe();
+    this.loadingMore = false;
     this.orderSub?.unsubscribe();
     this.orderSub = this.network.tagPage(this.page.tag, 0, sort).subscribe({
       next: page => this.show(page),

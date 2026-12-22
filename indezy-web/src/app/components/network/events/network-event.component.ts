@@ -5,13 +5,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, map, switchMap } from 'rxjs';
+import { EMPTY, Subscription, catchError, map, switchMap } from 'rxjs';
 
 import { MeetupAttendees, NetworkMeetup, NewMeetup } from '../../../models';
 import { NetworkMeetupsService } from '../../../services/network/network-meetups.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { saveBlob } from '../../../shared/utils/download-file';
+import { externalUrl } from '../../../shared/utils/external-url';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { NetworkMeCardComponent } from '../me-card/network-me-card.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
@@ -42,37 +43,48 @@ export class NetworkEventComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly externalUrl = externalUrl;
   meetup: NetworkMeetup | null = null;
   attendees: MeetupAttendees | null = null;
   missing = false;
   editing = false;
   saving = false;
+  private attendeesSub?: Subscription;
 
   ngOnInit(): void {
-    this.route.paramMap.pipe(map(params => Number(params.get('id'))), takeUntilDestroyed(this.destroyRef)).subscribe(id => this.load(id));
-  }
-
-  private load(id: number): void {
-    this.meetups.get(id).subscribe({
-      next: meetup => {
-        this.meetup = meetup;
-        this.pageTitle.nameCurrentPage(meetup.title);
-        this.missing = false;
-        this.loadAttendees();
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.missing = error.status === 404;
-        if (!this.missing) {
-          this.notifications.error('network.events.loadError');
-        }
-        this.changes.markForCheck();
-      }
+    this.route.paramMap.pipe(
+      map(params => Number(params.get('id'))),
+      switchMap(id => {
+        this.attendeesSub?.unsubscribe();
+        this.attendees = null;
+        return this.meetups.get(id).pipe(
+          catchError((error: HttpErrorResponse) => {
+            this.missing = error.status === 404;
+            if (!this.missing) {
+              this.notifications.error('network.events.loadError');
+            }
+            this.changes.markForCheck();
+            return EMPTY;
+          })
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(meetup => {
+      this.meetup = meetup;
+      this.pageTitle.nameCurrentPage(meetup.title);
+      this.missing = false;
+      this.loadAttendees();
+      this.changes.markForCheck();
     });
   }
 
   private loadAttendees(): void {
-    this.meetups.attendees(this.meetup!.id).subscribe({
+    const id = this.meetup?.id;
+    if (!id) {
+      return;
+    }
+    this.attendeesSub?.unsubscribe();
+    this.attendeesSub = this.meetups.attendees(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: attendees => {
         this.attendees = attendees;
         this.changes.markForCheck();

@@ -69,11 +69,13 @@ export interface ActivityReport {
   validatorName?: string;
   decidedAt?: string;
   decisionComment?: string;
+  version?: number;
 }
 
 export interface ActivityReportUpdate {
   comment?: string;
   days: ActivityReportDay[];
+  version?: number;
 }
 
 /** A new validation link: the token is shown once, the server keeps only its hash. */

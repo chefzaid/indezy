@@ -14,6 +14,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { OfferService } from '../../../services/offer/offer.service';
 import { offerRate } from '../../../shared/utils/offer-format';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { countKey } from '../../../shared/utils/count-key';
 
 /**
@@ -45,6 +46,7 @@ export class OfferPublisherComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly backNavigation = inject(BackNavigationService);
   private readonly locale = inject(LOCALE_ID);
   private readonly euroFormat = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   private name = '';
@@ -76,6 +78,10 @@ export class OfferPublisherComponent implements OnInit {
         this.changes.markForCheck();
       }
     });
+  }
+
+  goBack(): void {
+    this.backNavigation.back('/offers');
   }
 
   rate(offer: { rateMin?: number; rateMax?: number }): string {

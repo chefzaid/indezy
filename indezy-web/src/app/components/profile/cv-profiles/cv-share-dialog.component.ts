@@ -4,7 +4,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -15,6 +15,7 @@ import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 
 /** What the dialog shares, and the name it is shown under. */
@@ -123,6 +124,7 @@ export class CvShareDialogComponent {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly copier = inject(CopyService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly dialogRef = inject(MatDialogRef<CvShareDialogComponent>, { optional: true });
   readonly data = inject<CvShareData>(MAT_DIALOG_DATA);
 
   readonly dayChoices = [3, 7, 14, 30];
@@ -137,6 +139,9 @@ export class CvShareDialogComponent {
   link: { recipient: string; url: string } | null = null;
 
   constructor() {
+    if (this.dialogRef) {
+      askBeforeClosing(this.dialogRef, () => !this.link && !this.sharing && this.recipient.trim().length > 0);
+    }
     this.load();
   }
 

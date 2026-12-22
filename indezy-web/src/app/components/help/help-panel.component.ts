@@ -146,7 +146,8 @@ export class HelpPanelComponent implements OnInit {
     const id = this.section?.[articleLanguage(this.translate)];
     this.section = undefined;
     if (id) {
-      setTimeout(() => this.host.nativeElement.querySelector(`[data-help-panel] [id="${id}"]`)?.scrollIntoView({ block: 'start' }));
+      const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replace(/["\\]/g, '\\$&');
+      setTimeout(() => this.host.nativeElement.querySelector(`[data-help-panel] [id="${escaped}"]`)?.scrollIntoView({ block: 'start' }));
     }
   }
 

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -228,17 +229,30 @@ export class CvVersionsComponent implements OnInit {
     }
     this.isRenaming = true;
     const label = this.labelDraft.trim() || null;
-    this.service.rename(this.projectId, version.id, label).subscribe({
+    const request = version.version !== undefined
+      ? this.service.rename(this.projectId, version.id, label, version.version)
+      : this.service.rename(this.projectId, version.id, label);
+    request.subscribe({
       next: renamed => {
-        this.versions = this.versions.map(kept => kept.id === renamed.id ? { ...kept, label: renamed.label } : kept);
+        this.versions = this.versions.map(kept => kept.id === renamed.id
+          ? { ...kept, label: renamed.label, ...(renamed.version !== undefined ? { version: renamed.version } : {}) }
+          : kept);
         this.renaming = null;
         this.isRenaming = false;
         this.notifications.success('cvVersions.renamed');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.isRenaming = false;
-        this.notifications.error('cvVersions.renameError');
+        if (error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .subscribe(() => {
+              this.renaming = null;
+              this.load();
+            });
+        } else {
+          this.notifications.error('cvVersions.renameError');
+        }
         this.changes.markForCheck();
       }
     });
