@@ -149,7 +149,7 @@ export function compareRows(left: AiCvRewrite, right: AiCvRewrite): { rows: Comp
     .diff ins { text-decoration: none; background: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent); border-radius: 2px; }
     .muted { color: var(--mat-sys-on-surface-variant); }
     .error { color: var(--mat-sys-error); }
-    @media (max-width: 600px) { .pickers, .sides { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 599.98px) { .pickers, .sides { grid-template-columns: minmax(0, 1fr); } }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

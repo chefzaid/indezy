@@ -189,12 +189,12 @@ export class MessengerDockComponent implements OnInit {
     }
   }
 
-  /** How many chat windows fit beside the bar. */
+  /** How many chat windows fit beside the bar while leaving breathing room on 1024px laptops. */
   private room(): number {
-    return Math.max(1, Math.min(DOCK_MAX_WINDOWS, Math.floor(globalThis.innerWidth / DOCK_WINDOW_PX) - 1));
+    return Math.max(1, Math.min(DOCK_MAX_WINDOWS, Math.floor((globalThis.innerWidth - 96) / DOCK_WINDOW_PX) - 1));
   }
 
   private narrow(): boolean {
-    return globalThis.innerWidth < DOCK_WINDOW_PX * 3;
+    return globalThis.innerWidth < 1100;
   }
 }

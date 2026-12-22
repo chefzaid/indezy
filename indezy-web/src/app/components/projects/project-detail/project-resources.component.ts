@@ -53,7 +53,7 @@ import { externalUrl } from '../../../shared/utils/external-url';
     .link-text { min-width: 0; overflow-wrap: anywhere; text-align: right; }
     a:hover { text-decoration: underline; }
     a mat-icon { flex-shrink: 0; font-size: .9rem; width: .9rem; height: .9rem; }
-    @media (max-width: 600px) { .link-row { flex-direction: column; } a { width: 100%; justify-content: flex-start; } .link-text { text-align: left; } }
+    @media (max-width: 599.98px) { .link-row { flex-direction: column; } a { width: 100%; justify-content: flex-start; } .link-text { text-align: left; } }
   `
 })
 export class ProjectResourcesComponent {

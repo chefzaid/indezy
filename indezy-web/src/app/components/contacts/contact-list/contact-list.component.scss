@@ -99,9 +99,15 @@
           }
         }
 
-        .phone-link,
-        .contact-name {
+        .phone-link {
           white-space: nowrap;
+        }
+
+        .contact-name,
+        .email-link,
+        .client-info,
+        .job-title {
+          overflow-wrap: anywhere;
         }
 
         .muted {
@@ -119,6 +125,7 @@
         
         .action-buttons {
           display: flex;
+          flex-wrap: wrap;
           gap: 4px;
           
           button {
@@ -200,7 +207,7 @@
 
 // Table responsive behavior: phones keep name, phone (tap to call) and client;
 // rows open the contact for everything else.
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   .contact-list-container {
 
     .table-card .table-container .contacts-table {

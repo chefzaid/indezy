@@ -123,8 +123,22 @@
     font-size: 12px;
     font-weight: 500;
     color: var(--accent);
-    white-space: nowrap;
+    text-align: right;
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 599.98px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'primary'
+      'secondary'
+      'meta';
+
+    .meta {
+      text-align: left;
+      margin-top: 2px;
+    }
   }
 }
 

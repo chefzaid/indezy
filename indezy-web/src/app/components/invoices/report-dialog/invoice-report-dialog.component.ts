@@ -58,7 +58,7 @@ import { countKey } from '../../../shared/utils/count-key';
     .month::first-letter { text-transform: uppercase; }
     .month, .missing { color: var(--app-text-muted); font-size: 0.875rem; }
     .amount { font-variant-numeric: tabular-nums; }
-    @media (max-width: 600px) { .report { flex-direction: column; align-items: stretch; } }
+    @media (max-width: 599.98px) { .report { flex-direction: column; align-items: stretch; } }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

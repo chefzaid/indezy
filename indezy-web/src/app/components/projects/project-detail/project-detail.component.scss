@@ -34,7 +34,7 @@
           }
         }
         
-        @media (max-width: 600px) {
+        @media (max-width: 599.98px) {
           flex-wrap: wrap;
           
           button {
@@ -111,7 +111,7 @@
               overflow-wrap: anywhere;
             }
             
-            @media (max-width: 600px) {
+            @media (max-width: 599.98px) {
               flex-direction: column;
               align-items: flex-start;
               gap: 4px;

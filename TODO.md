@@ -22,10 +22,10 @@ Graphical, visual, responsive, accessibility, and component-standardization audi
 
 ### Batch C — Responsive, Overflow & Layout Fixes
 
-- [ ] **Fix `messenger-dock` vs `offer-selection-bar` overlap & 1024px crowding** (`messenger-dock`, `offer-selection-bar`).
-- [ ] **Fix Network & Help responsive grids**: scrollable tabs on `member-page`, `messages-page` split-pane width & mobile full-bleed margin, `_network-columns.scss` 1100px overflow, `network-feed` mobile order (feed before sidebar cards), `member-directory` mobile card stacking/action wrap, `post-card` header wrap & `.insights` mobile grid, avatar `.open` pill vs `.online-dot`/notification `.kind` overlap, and `help-article` authenticated 3-column breakpoints + scrollable Markdown tables/`<pre>` blocks.
-- [ ] **Wrap overflowing tables & fix CRM/Billing/Profile mobile overflows**: `overflow-x: auto` on `admin-accounts`, `admin` adoption, `contributions`, and `offer-market-trends`; mobile column handling on `source-list`/`client-list`/`contact-list`; `kanban-board` mobile column width & viewport height; `kanban-quick-add-dialog` `min-width: 360px`; `dashboard-reminders` `.meta` squeeze; `project-advanced-filters` `.tech-select-field`; `profile-api-tokens`/`profile-sessions`/`profile-privacy` mobile flex-wrap; `overflow-wrap: anywhere` / `min-width: 0` across long user-generated text.
-- [ ] **Consolidate fragmented `@media` breakpoints** toward canonical breakpoints (`599.98px`, `959.98px`, `1279.98px` / `768px` alignment).
+- [x] **Fix `messenger-dock` vs `offer-selection-bar` overlap & 1024px crowding** (`messenger-dock`, `offer-selection-bar`).
+- [x] **Fix Network & Help responsive grids**: scrollable tabs on `member-page`, `messages-page` split-pane width & mobile full-bleed margin, `_network-columns.scss` 1100px overflow, `network-feed` mobile order (feed before sidebar cards), `member-directory` mobile card stacking/action wrap, `post-card` header wrap & `.insights` mobile grid, avatar `.open` pill vs `.online-dot`/notification `.kind` overlap, and `help-article` authenticated 3-column breakpoints + scrollable Markdown tables/`<pre>` blocks.
+- [x] **Wrap overflowing tables & fix CRM/Billing/Profile mobile overflows**: `overflow-x: auto` on `admin-accounts`, `admin` adoption, `contributions`, and `offer-market-trends`; mobile column handling on `source-list`/`client-list`/`contact-list`; `kanban-board` mobile column width & viewport height; `kanban-quick-add-dialog` `min-width: 360px`; `dashboard-reminders` `.meta` squeeze; `project-advanced-filters` `.tech-select-field`; `profile-api-tokens`/`profile-sessions`/`profile-privacy` mobile flex-wrap; `overflow-wrap: anywhere` / `min-width: 0` across long user-generated text.
+- [x] **Consolidate fragmented `@media` breakpoints** toward canonical breakpoints (`599.98px`, `959.98px`, `1279.98px` / `768px` alignment).
 
 ### Batch D — Dialog Standardization & Form Widgets
 

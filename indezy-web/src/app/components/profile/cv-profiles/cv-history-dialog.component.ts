@@ -147,7 +147,7 @@ export function historyRows(before: Block[], now: Block[]): HistoryRow[] {
     .diff { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .diff del { color: var(--mat-sys-error); text-decoration: line-through; }
     .diff ins { text-decoration: none; background: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent); border-radius: 2px; }
-    @media (max-width: 600px) { .sides { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 599.98px) { .sides { grid-template-columns: minmax(0, 1fr); } }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

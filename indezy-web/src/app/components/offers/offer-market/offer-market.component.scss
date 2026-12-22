@@ -49,6 +49,7 @@
   margin: 0 0 12px;
 
   .kpi {
+    min-width: 0;
     padding: 10px 12px;
     border-radius: 10px;
     background: var(--app-subtle);
@@ -63,7 +64,8 @@
     margin: 2px 0 0;
     font-size: 1.25rem;
     font-weight: 600;
-    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 }
 

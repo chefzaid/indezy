@@ -20,7 +20,7 @@
   }
 
   @media (max-width: 1439.98px) {
-    grid-template-columns: minmax(480px, 720px) minmax(300px, 400px);
+    grid-template-columns: minmax(0, 720px) minmax(260px, 380px);
     grid-template-areas:
       'nav nav'
       'main right';

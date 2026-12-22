@@ -165,6 +165,7 @@
 
 // The same tinted tile and icon colour as the rest of the workspace, in either theme.
 .stat-icon {
+  flex-shrink: 0;
   width: 48px;
   height: 48px;
   border-radius: var(--app-radius);

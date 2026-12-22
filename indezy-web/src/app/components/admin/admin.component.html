@@ -24,6 +24,7 @@
         <mat-card class="section">
           <h2>{{ 'admin.adoption' | translate }}</h2>
           <p class="hint">{{ 'admin.adoptionHint' | translate }}</p>
+          <div class="table-scroll">
           <table class="adoption" data-admin-adoption>
             <thead>
               <tr>
@@ -42,11 +43,13 @@
               }
             </tbody>
           </table>
+          </div>
         </mat-card>
         <mat-card class="section">
           <h2>{{ 'admin.helpFeedback' | translate }}</h2>
           <p class="hint">{{ 'admin.helpFeedbackHint' | translate }}</p>
           @if (helpFeedback.length) {
+            <div class="table-scroll">
             <table class="adoption" data-admin-help-feedback>
               <thead>
                 <tr>
@@ -67,6 +70,7 @@
                 }
               </tbody>
             </table>
+            </div>
           } @else {
             <p class="hint" data-admin-help-feedback-none>{{ 'admin.helpFeedbackNone' | translate }}</p>
           }

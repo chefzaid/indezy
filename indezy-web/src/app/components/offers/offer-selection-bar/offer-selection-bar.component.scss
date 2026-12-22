@@ -1,8 +1,9 @@
 :host {
   // After the list, held at the bottom of the screen while the list scrolls: ticking an offer moves nothing.
+  // Elevated above the desktop messenger dock bar so primary actions stay unobstructed.
   position: sticky;
   bottom: 16px;
-  z-index: 2;
+  z-index: 950;
   display: block;
   margin-top: 12px;
 }
@@ -14,9 +15,9 @@
   gap: 8px;
   padding: 8px 12px;
   border: 1px solid var(--app-border);
-  border-radius: 12px;
+  border-radius: var(--app-radius);
   background: var(--app-surface);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--app-card-shadow-hover);
 }
 
 .count {
@@ -33,7 +34,7 @@
   gap: 8px;
 }
 
-@media (max-width: 599px) {
+@media (max-width: 599.98px) {
   .actions {
     order: 3;
     width: 100%;

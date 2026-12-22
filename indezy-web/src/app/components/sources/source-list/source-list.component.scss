@@ -103,3 +103,17 @@
     flex: 1 1 260px;
   }
 }
+
+.sources-table td {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599.98px) {
+  .sources-table {
+    .mat-column-link,
+    .mat-column-popularityRating,
+    .mat-column-usefulnessRating {
+      display: none;
+    }
+  }
+}

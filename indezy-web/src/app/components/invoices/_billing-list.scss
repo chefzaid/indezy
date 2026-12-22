@@ -79,6 +79,7 @@
 
     .number {
       font-weight: 600;
+      overflow-wrap: anywhere;
     }
 
     .client {
@@ -88,6 +89,7 @@
     .meta {
       color: var(--app-text-muted);
       font-size: 0.8125rem;
+      overflow-wrap: anywhere;
     }
 
     .late {

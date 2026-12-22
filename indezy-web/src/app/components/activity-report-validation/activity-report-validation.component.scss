@@ -87,6 +87,7 @@ h2 {
 .consultant-comment p {
   margin: 0;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .pdf-button {
@@ -171,7 +172,7 @@ h2 {
   color: var(--app-text-faint);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   .decision-actions button {
     flex: 1 1 100%;
   }

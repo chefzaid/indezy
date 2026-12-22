@@ -280,7 +280,7 @@ p.page-subtitle {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   .page-header {
     margin-bottom: 16px;
   }
@@ -485,6 +485,19 @@ html.dark-theme .status-dot {
   border-radius: 50%;
   background: #22a55a;
   box-shadow: 0 0 0 2px var(--app-surface);
+}
+
+/* Keep the online indicator clear of the bottom-centered "Open to work" avatar badge. */
+.presence:has([data-open-to-work]) .online-dot {
+  top: 0;
+  bottom: auto;
+}
+
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* The help panel opens at the side, the full height of the window. */

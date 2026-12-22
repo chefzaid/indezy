@@ -42,7 +42,24 @@ app-markdown-view {
     padding: 1px 5px;
     border-radius: 6px;
     background: var(--app-selected-bg);
+    font-family: var(--app-font-mono);
     font-size: 0.875em;
+  }
+
+  :where(pre) {
+    overflow-x: auto;
+    padding: 12px 14px;
+    border: 1px solid var(--app-border);
+    border-radius: 8px;
+    background: var(--app-subtle);
+    font-family: var(--app-font-mono);
+    font-size: 0.85rem;
+    line-height: 1.5;
+
+    code {
+      padding: 0;
+      background: transparent;
+    }
   }
 
   :where(blockquote) {
@@ -57,7 +74,10 @@ app-markdown-view {
   }
 
   :where(table) {
+    display: block;
     width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     border-collapse: collapse;
     font-size: 0.875rem;
   }
@@ -67,7 +87,7 @@ app-markdown-view {
     border-bottom: 1px solid var(--app-border);
     text-align: left;
     vertical-align: top;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   :where(figure) {

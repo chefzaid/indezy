@@ -39,8 +39,9 @@
 
 .token {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 10px 0;
   border-bottom: 1px solid var(--app-border);
 
@@ -65,6 +66,7 @@
   .meta {
     color: var(--app-text-muted);
     font-size: 0.8125rem;
+    overflow-wrap: anywhere;
   }
 
   button {

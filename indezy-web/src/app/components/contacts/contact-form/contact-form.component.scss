@@ -47,7 +47,7 @@
               min-width: 0;
             }
             
-            @media (max-width: 600px) {
+            @media (max-width: 599.98px) {
               flex-direction: column;
               gap: 0;
               
@@ -87,7 +87,7 @@
           }
         }
         
-        @media (max-width: 600px) {
+        @media (max-width: 599.98px) {
           flex-direction: column-reverse;
           
           button {

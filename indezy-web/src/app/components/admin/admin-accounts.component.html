@@ -9,6 +9,7 @@
     @if (result.accounts.length === 0) {
       <p class="empty">{{ 'admin.noAccounts' | translate }}</p>
     } @else {
+      <div class="table-scroll">
       <table class="accounts-table" data-admin-accounts>
         <thead>
           <tr>
@@ -50,6 +51,7 @@
           }
         </tbody>
       </table>
+      </div>
       <mat-paginator [length]="result.total" [pageIndex]="result.page" [pageSize]="result.size" [hidePageSize]="true"
         (page)="pageChanged($event)" [attr.aria-label]="'admin.pages' | translate"></mat-paginator>
     }

@@ -364,13 +364,13 @@
   }
 }
 
-// Narrow: one column, the members to follow as a strip between the composer and the posts.
+// Narrow: one column, keeping posts directly below the composer before sidebar widgets.
 @media (max-width: 1099.98px) {
   .network-layout {
     grid-template-columns: minmax(0, 1fr);
     justify-content: stretch;
     grid-template-rows: none;
-    grid-template-areas: 'nav' 'head' 'compose' 'extra' 'feed';
+    grid-template-areas: 'nav' 'head' 'compose' 'feed' 'extra';
   }
 
   .side-extra {

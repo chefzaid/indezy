@@ -21,6 +21,17 @@
 .saved-search {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+}
+
+.open-search {
+  max-width: min(260px, 75vw);
+
+  .search-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .new-count {

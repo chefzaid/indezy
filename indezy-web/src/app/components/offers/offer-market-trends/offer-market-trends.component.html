@@ -26,6 +26,7 @@
   } @else if (trend && !trend.latest) {
     <p class="muted" data-trends-no-history>{{ 'offers.trends.noHistory' | translate: { skill: trend.skill, where: where } }}</p>
   } @else if (trend) {
+    <div class="table-scroll">
     <table class="trend-table">
       <caption>{{ 'offers.trends.caption' | translate: { skill: trend.skill, where: where } }}</caption>
       <thead>
@@ -49,5 +50,6 @@
         }
       </tbody>
     </table>
+    </div>
   }
 </section>

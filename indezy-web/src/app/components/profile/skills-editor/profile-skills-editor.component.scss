@@ -35,7 +35,7 @@
 }
 
 // On a phone the name and its remove button share a line, the level and years the next one.
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   .skill-row {
     grid-template-columns: minmax(0, 1fr) 96px 40px;
     grid-template-areas:

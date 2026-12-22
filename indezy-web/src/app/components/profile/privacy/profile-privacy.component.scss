@@ -26,14 +26,16 @@
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   padding: 12px 0;
   border-bottom: 1px solid var(--app-border);
 
   .text {
     display: flex;
+    flex: 1 1 220px;
     flex-direction: column;
     gap: 2px;
     min-width: 0;

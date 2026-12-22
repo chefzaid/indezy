@@ -77,7 +77,7 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
       font-size: 0.875rem;
     }
 
-    @media (max-width: 599px) {
+    @media (max-width: 599.98px) {
       li {
         grid-template-columns: minmax(0, 1fr) auto;
 

@@ -234,12 +234,14 @@
 
 .tabs {
   display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
   border-bottom: 1px solid var(--app-border);
 }
 
 .tab {
-  flex: 1;
-  padding: 12px 8px;
+  flex: 1 0 auto;
+  padding: 12px 14px;
   border: none;
   border-bottom: 3px solid transparent;
   background: none;
@@ -247,6 +249,7 @@
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 
   &:hover {

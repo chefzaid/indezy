@@ -77,4 +77,10 @@
   .filter-field {
     min-width: unset;
   }
+
+  .advanced-filters-card .tech-stack-section .tech-stack-container .tech-select-field {
+    min-width: unset;
+    margin-right: 0;
+    width: 100%;
+  }
 }

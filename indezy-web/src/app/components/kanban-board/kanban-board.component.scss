@@ -392,11 +392,13 @@
 
 @media (max-width: 768px) {
   .kanban-board-container {
-    height: calc(100dvh - 190px);
+    height: auto;
+    min-height: calc(100dvh - 220px);
   }
 
   .kanban-column {
-    min-width: 78vw;
+    min-width: min(82vw, 320px);
+    max-width: none;
   }
 }
 
