@@ -89,8 +89,12 @@ document.getElementById('form').addEventListener('submit', async event => {
   }
   input.removeAttribute('aria-invalid');
   input.value = normalized;
-  await chrome.storage.sync.set({ base: normalized });
   const typed = token.value.trim();
+  // Request host permission synchronously before any storage awaits so browsers preserve the user gesture.
+  if (!normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE && typed) {
+    await chrome.permissions.request({ origins: [`${normalized}/*`] }).catch(() => false);
+  }
+  await chrome.storage.sync.set({ base: normalized });
   if (typed) {
     await chrome.storage.local.set({ token: typed });
   } else {
@@ -100,10 +104,6 @@ document.getElementById('form').addEventListener('submit', async event => {
     await chrome.storage.local.set({ cvProfileId: Number(cvProfile.value) });
   } else if (listed || !typed) {
     await chrome.storage.local.remove('cvProfileId');
-  }
-  // Another Indezy than the usual one is reached only once allowed (a local one is allowed from the start).
-  if (!normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE && typed) {
-    await chrome.permissions.request({ origins: [`${normalized}/*`] }).catch(() => false);
   }
   const verification = await listProfiles(normalized, typed);
   if (verification === 'ok') {

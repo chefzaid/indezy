@@ -5754,6 +5754,7 @@
     },
     "posting": {
       "open": "Remplir depuis une annonce collée (IA)",
+      "extractCaptured": "Extraire l'annonce capturée avec l'IA",
       "title": "Remplir depuis une annonce",
       "hint": "Collez l'annonce telle que vous l'avez reçue (e-mail, job board, LinkedIn) : le poste, le TJM, la stack, le lieu, les dates et la durée remplissent le formulaire. Rien n'est enregistré avant que vous enregistriez l'opportunité.",
       "text": "L'annonce",

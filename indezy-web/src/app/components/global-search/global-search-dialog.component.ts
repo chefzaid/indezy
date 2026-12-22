@@ -23,17 +23,23 @@ export interface SearchOption {
   kind: Kind;
   hit: SearchHit;
   link: (string | number)[];
+  queryParams?: Record<string, string>;
 }
 
-const KINDS: { kind: Kind; icon: string; link: (hit: SearchHit) => (string | number)[] }[] = [
+function expenseMonthParams(hit: SearchHit): Record<string, string> | undefined {
+  const match = /\b(\d{4}-\d{2})\b/.exec(hit.subtitle ?? '');
+  return match ? { month: match[1] } : undefined;
+}
+
+const KINDS: { kind: Kind; icon: string; link: (hit: SearchHit) => (string | number)[]; queryParams?: (hit: SearchHit) => Record<string, string> | undefined }[] = [
   { kind: 'projects', icon: 'work', link: hit => ['/projects', hit.id] },
   { kind: 'clients', icon: 'business', link: hit => ['/clients', hit.id] },
   { kind: 'contacts', icon: 'person', link: hit => ['/contacts', hit.id] },
   { kind: 'notes', icon: 'sticky_note_2', link: hit => ['/projects', hit.projectId ?? hit.id] },
-  { kind: 'invoices', icon: 'receipt_long', link: () => ['/invoices'] },
-  { kind: 'quotes', icon: 'request_quote', link: () => ['/quotes'] },
-  { kind: 'expenses', icon: 'receipt', link: () => ['/expenses'] },
-  { kind: 'sources', icon: 'source', link: () => ['/sources'] },
+  { kind: 'invoices', icon: 'receipt_long', link: () => ['/invoices'], queryParams: hit => hit.title ? { q: hit.title } : undefined },
+  { kind: 'quotes', icon: 'request_quote', link: () => ['/quotes'], queryParams: hit => hit.title ? { q: hit.title } : undefined },
+  { kind: 'expenses', icon: 'receipt', link: () => ['/expenses'], queryParams: expenseMonthParams },
+  { kind: 'sources', icon: 'source', link: () => ['/sources'], queryParams: hit => hit.title ? { q: hit.title } : undefined },
   { kind: 'members', icon: 'diversity_3', link: hit => ['/m', hit.handle ?? ''] },
   { kind: 'posts', icon: 'forum', link: hit => ['/network/posts', hit.id] },
   { kind: 'messages', icon: 'chat', link: hit => ['/network/messages', hit.id] }
@@ -98,7 +104,9 @@ export class GlobalSearchDialogComponent implements OnInit {
     ).subscribe(result => {
       this.loading = false;
       this.result = result;
-      this.options = result ? KINDS.flatMap(({ kind, link }) => (result[kind] ?? []).map(hit => ({ kind, hit, link: link(hit) }))) : [];
+      this.options = result ? KINDS.flatMap(({ kind, link, queryParams }) => (result[kind] ?? []).map(hit => ({
+        kind, hit, link: link(hit), queryParams: queryParams?.(hit)
+      }))) : [];
       this.active = 0;
     });
   }
@@ -161,6 +169,10 @@ export class GlobalSearchDialogComponent implements OnInit {
 
   open(option: SearchOption): void {
     this.dialogRef.close();
-    void this.router.navigate(option.link);
+    if (option.queryParams) {
+      void this.router.navigate(option.link, { queryParams: option.queryParams });
+    } else {
+      void this.router.navigate(option.link);
+    }
   }
 }

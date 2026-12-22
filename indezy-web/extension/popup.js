@@ -51,20 +51,40 @@ cvSelect.addEventListener('change', async () => {
   }
 });
 
+let pending = false;
+
 addBtn.addEventListener('click', async () => {
-  if (!webPage) {
+  if (!webPage || pending) {
     return;
   }
-  await chrome.runtime.sendMessage({ type: 'add-to-pipeline', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
-  window.close();
+  pending = true;
+  addBtn.disabled = true;
+  fillBtn.disabled = true;
+  try {
+    await chrome.runtime.sendMessage({ type: 'add-to-pipeline', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
+    window.close();
+  } finally {
+    pending = false;
+    addBtn.disabled = false;
+    fillBtn.disabled = false;
+  }
 });
 
 fillBtn.addEventListener('click', async () => {
-  if (!webPage) {
+  if (!webPage || pending) {
     return;
   }
-  await chrome.runtime.sendMessage({ type: 'fill-form', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
-  window.close();
+  pending = true;
+  addBtn.disabled = true;
+  fillBtn.disabled = true;
+  try {
+    await chrome.runtime.sendMessage({ type: 'fill-form', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
+    window.close();
+  } finally {
+    pending = false;
+    addBtn.disabled = false;
+    fillBtn.disabled = false;
+  }
 });
 
 optionsBtn.addEventListener('click', () => {

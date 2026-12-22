@@ -27,20 +27,30 @@ test('does not fill company or organization fields with the freelancer full name
   });
   const company = makeField({ name: 'company_name', label: 'Company name' });
   const entreprise = makeField({ name: 'nom_entreprise', placeholder: 'Nom de votre société' });
+  const societeOnly = makeField({ label: 'Nom de la société' });
+  const ecoleOnly = makeField({ label: "Nom de l'école" });
   const org = makeField({ name: 'org', autocomplete: 'organization' });
+  const textarea = { ...makeField({ name: 'full_name', label: 'Your name' }), tagName: 'TEXTAREA' };
   const fullName = makeField({ name: 'full_name', label: 'Your name' });
   const email = makeField({ name: 'email', type: 'email' });
+  const city = makeField({ label: 'Localité' });
+  const phone = makeField({ label: 'Téléphone' });
   globalThis.document = {
-    querySelectorAll: selector => selector === 'input, textarea' ? [company, entreprise, org, fullName, email] : []
+    querySelectorAll: selector => selector === 'input' ? [company, entreprise, societeOnly, ecoleOnly, org, textarea, fullName, email, city, phone] : []
   };
   try {
-    const filled = fillFields(valuesOf({ firstName: 'Léa', lastName: 'Martin', email: 'lea@example.test' }), null);
-    assert.equal(filled, 2);
+    const filled = fillFields(valuesOf({ firstName: 'Léa', lastName: 'Martin', email: 'lea@example.test', city: 'Lyon', phone: '0601020304' }), null);
+    assert.equal(filled, 4);
     assert.equal(company.value, '');
     assert.equal(entreprise.value, '');
+    assert.equal(societeOnly.value, '');
+    assert.equal(ecoleOnly.value, '');
     assert.equal(org.value, '');
+    assert.equal(textarea.value, '');
     assert.equal(fullName.value, 'Léa Martin');
     assert.equal(email.value, 'lea@example.test');
+    assert.equal(city.value, 'Lyon');
+    assert.equal(phone.value, '0601020304');
   } finally {
     delete globalThis.document;
   }

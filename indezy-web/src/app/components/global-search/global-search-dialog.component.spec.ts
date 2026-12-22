@@ -182,4 +182,24 @@ describe('GlobalSearchDialogComponent', () => {
     type('missions perdues');
     expect(element().querySelector('[data-ai-search-button]')).toBeNull();
   }));
+
+  it('deep-links invoices, quotes, sources and expenses with query parameters', fakeAsync(() => {
+    create();
+    search.search.and.returnValue(of({
+      ...found, projects: [], contacts: [], notes: [],
+      invoices: [{ id: 1, title: 'FA-2026-0042', subtitle: 'Acme' }],
+      quotes: [{ id: 2, title: 'DE-2026-0007', subtitle: 'Acme' }],
+      expenses: [{ id: 3, title: 'Train', subtitle: 'Lead Java · 2026-10-14' }],
+      sources: [{ id: 4, title: 'Free-Work', subtitle: 'JOB_BOARD' }]
+    }));
+    type('2026');
+    component.open(component.options[0]);
+    expect(navigate).toHaveBeenCalledWith(['/invoices'], { queryParams: { q: 'FA-2026-0042' } });
+    component.open(component.options[1]);
+    expect(navigate).toHaveBeenCalledWith(['/quotes'], { queryParams: { q: 'DE-2026-0007' } });
+    component.open(component.options[2]);
+    expect(navigate).toHaveBeenCalledWith(['/expenses'], { queryParams: { month: '2026-10' } });
+    component.open(component.options[3]);
+    expect(navigate).toHaveBeenCalledWith(['/sources'], { queryParams: { q: 'Free-Work' } });
+  }));
 });

@@ -1,6 +1,6 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
 
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
@@ -78,6 +78,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
   readonly pageSizeOptions = [10, 20, 50];
 
   private readonly destroy$ = new Subject<void>();
+  private readonly route = inject(ActivatedRoute);
 
   constructor(
     private readonly sourceService: SourceService,
@@ -89,6 +90,13 @@ export class SourceListComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      const q = params.get('q');
+      if (q !== null) {
+        this.searchQuery = q;
+        this.onFilterChange();
+      }
+    });
     this.loadSources();
   }
 

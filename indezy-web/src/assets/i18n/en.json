@@ -5754,6 +5754,7 @@
     },
     "posting": {
       "open": "Fill in from a pasted posting (AI)",
+      "extractCaptured": "Extract captured posting with AI",
       "title": "Fill in from a job posting",
       "hint": "Paste the posting as you received it (email, job board, LinkedIn): the role, rate, stack, place, dates and duration fill the form in. Nothing is saved until you save the opportunity.",
       "text": "The posting",

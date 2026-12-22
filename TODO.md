@@ -27,7 +27,7 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Complete Client/Contact/Project deletion & Booking cleanup** (`ClientService.remove()`, `ContactService`, `ProjectService`, `BookingService.convertToCrm()`, `ContactPrivacyService`): run contact-reference cleanup on client delete, clear `Booking.contactId`/`projectId`, include bookings in GDPR privacy/retention, and avoid creating an orphan Client before checking existing contact.
 - [x] **Fix integer overflow in `OptionalPagination.slice()` & expose pagination headers in `CorsConfig`** (`OptionalPagination`, `CorsConfig`).
 - [x] **Fix Prometheus alert expressions (`IndezyServerDown` & `IndezyJvmHeapHigh`)** (`infra/alerts.yaml`).
-- [ ] **Browser Extension Unicode `\b` fix on French accented fields & move captured text to `#posting=` fragment** (`extension/fill.js`, `extension/links.js`, `project-form.component.ts`).
+- [x] **Browser Extension Unicode `\b` fix on French accented fields & move captured text to `#posting=` fragment** (`extension/fill.js`, `extension/links.js`, `project-form.component.ts`).
 - [x] **Fix CGNAT IP rate-limit bypass under native forwarded headers** (`ClientAddress`).
 - [x] **Fix HTTP 500 on French accented filenames in `PdfResponses.attachment()`** (`PdfResponses`).
 - [ ] **Wire optimistic locking (`@Version` + 409 handling) on frontend for 9 newly versioned entities + add backend locking to `PipelineTemplateService`, `SavedOfferSearchService`, `TestimonialService`, and `ComplianceDocumentService.replaceFile()`**.
@@ -52,13 +52,13 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 - [x] **Move CPU-heavy image transcoding outside `@Transactional`** (`DocumentLogoService`, `UserService.uploadAvatar`).
 - [x] **Fix remaining N+1 queries, unbounded scans & Forfait referral math** (`ProjectReferralService`, `NetworkModerationService`, `NetworkMessageService`, `ContactEmailController`, `NetworkMissionAlerts`).
 - [x] **Standardize `Clock` & Paris timezone across remaining services** (`ProjectService`, `UserService`, `ActivityReportService`, `TotpService`, `ProjectController`, `BookingService`, `NetworkPostService`, `NetworkConversations`, `DashboardReminders`, `BookingNoticeService`, `CvResultsService`).
-- [ ] **Browser extension minor fixes** (remove dead `action.onClicked`, `.catch()` on `allFrames` `executeScript`, move `permissions.request` before `storage` awaits, disable popup buttons while pending, skip `TEXTAREA` in `fill.js`).
+- [x] **Browser extension minor fixes** (remove dead `action.onClicked`, `.catch()` on `allFrames` `executeScript`, move `permissions.request` before `storage` awaits, disable popup buttons while pending, skip `TEXTAREA` in `fill.js`).
 - [x] **Backend & infra edge cases**: HA `schema-migration` disable management port `8081`; release rebilled expenses when draft `projectId` changes; forbid cancelling past bookings; deduplicate `ClientService.deleteAll` IDs; handle empty `documentIds` in `CompliancePackService.open()`.
 - [x] **Sync documentation drift** (`docs/operations.md`, `docs/deployment.md`, `README.md`, `docs/owner-actions.md`).
 
 ### Pass 2 Bug fixes — Low
 
-- [ ] **Forfait sort, extension fallback & booking conversion polish**: treat `FORFAIT` / `dailyRate: 0` as null on ascending rate sort; preserve extension-captured description in `fillFromOffer()` when scrape description is empty; localize `BookingService.convertToCrm()` role prefix, auto-assign active season, and avoid `dailyRate = 0`.
+- [x] **Forfait sort, extension fallback & booking conversion polish**: treat `FORFAIT` / `dailyRate: 0` as null on ascending rate sort; preserve extension-captured description in `fillFromOffer()` when scrape description is empty; localize `BookingService.convertToCrm()` role prefix, auto-assign active season, and avoid `dailyRate = 0`.
 - [x] **Add `@Valid` / null-body guards on remaining 9 `@RequestBody` endpoints** (`ActivityReportController`, `InvoiceController`, `QuoteController`, `AccountDeletionController`, `CvProfileController`, `NetworkMessageController`, `NetworkLiveController`, `PushController`).
 - [x] **Complete GDPR export & deletion-hold API token revocation** (`UserDataExportService` branding metadata/notifications/preferences, lightweight template summary, null-safe maps; `AccountDeletionService.request()` revoke API tokens).
 - [x] **Minor K8s, observability & SSRF polish**: add RFC special CIDRs to `allow-indezy-server-egress`, add `preStop` sleep to `web.yaml`, exclude actuator from Grafana Panel 3 denominator, block IPv6 `2002::/16` & `2001:0000::/32` in `PublicHosts`.
@@ -68,8 +68,8 @@ Second-pass audit findings (49 bug fixes + 16 enhancements) prioritized and impl
 ### Pass 2 Enhancements — High
 
 - [x] **Attach Factur-X PDF / Quote PDF automatically in "Send invoice/quote by email"** (`POST /api/invoices/{id}/email`, `/quotes/{id}/email` via `ResendMailer`, localized to document language).
-- [ ] **Global Search deep-linking for new categories (`invoices`, `quotes`, `expenses`, `sources`)** so clicking a hit opens or filters the exact record (including month for expenses).
-- [ ] **Connect Browser Extension captured text (`#posting=...`) into `AiPostingDialogComponent`** with 1-click "Extract with AI" on login-walled postings.
+- [x] **Global Search deep-linking for new categories (`invoices`, `quotes`, `expenses`, `sources`)** so clicking a hit opens or filters the exact record (including month for expenses).
+- [x] **Connect Browser Extension captured text (`#posting=...`) into `AiPostingDialogComponent`** with 1-click "Extract with AI" on login-walled postings.
 - [x] **Add missing DB indexes on 10 `@CollectionTable` join columns** (`invoice_lines`, `quote_lines`, `network_post_tags`, `compliance_pack_documents`, `user_skill_details`, `pipeline_template_steps`, `interview_step_checklist`, `project_contract_checks`, `webhook_events`, `api_token_scopes`).
 - [x] **Hash remaining plaintext public tokens at rest (`Booking.cancelToken`, `Freelance.calendarFeedToken`) & rate-limit public `.ics` feeds**.
 - [ ] **Migrate `Invoices`, `Quotes`, and `Expenses` to precomputed state + `ChangeDetectionStrategy.OnPush`** and add "Clear filters" CTA to Invoices & Quotes.

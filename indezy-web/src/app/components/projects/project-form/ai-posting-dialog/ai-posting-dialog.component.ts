@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -12,6 +12,11 @@ import { TranslateModule } from '@ngx-translate/core';
 import { AiPosting } from '../../../../models';
 import { AiService, aiErrorKey, postingPdfErrorKey } from '../../../../services/ai/ai.service';
 import { askBeforeClosing } from '../../../../shared/guards/ask-before-closing';
+
+/** Optional prefilled text passed into the posting reader (e.g. captured by the browser extension). */
+export interface AiPostingDialogData {
+  initialText?: string;
+}
 
 /** What the dialog gives back: the posting read, and its text to keep as the description. */
 export interface AiPostingResult {
@@ -33,10 +38,11 @@ export const PDF_MAX_BYTES = 5 * 1024 * 1024;
 export class AiPostingDialogComponent {
   private readonly ai = inject(AiService);
   private readonly dialogRef = inject(MatDialogRef<AiPostingDialogComponent, AiPostingResult>);
+  private readonly data = inject<AiPostingDialogData | null>(MAT_DIALOG_DATA, { optional: true });
   private readonly changes = inject(ChangeDetectorRef);
 
   readonly max = TEXT_MAX;
-  readonly text = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(TEXT_MAX)] });
+  readonly text = new FormControl(this.data?.initialText?.slice(0, TEXT_MAX) ?? '', { nonNullable: true, validators: [Validators.required, Validators.maxLength(TEXT_MAX)] });
   reading = false;
   loadingPdf = false;
   /** The PDF's text was cut to fit. */

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -43,6 +44,8 @@ export class ExpensesComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly thisYear = new Date().getFullYear();
   readonly thisMonth = new Date().getMonth();
@@ -57,7 +60,31 @@ export class ExpensesComponent implements OnInit {
   isDownloadingReport = false;
 
   ngOnInit(): void {
+    const initialMonth = this.parseMonthParam(this.route.snapshot.queryParamMap.get('month'));
+    if (initialMonth) {
+      this.year = initialMonth.year;
+      this.month = initialMonth.month;
+    }
     this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const target = this.parseMonthParam(params.get('month'));
+      if (target && (target.year !== this.year || target.month !== this.month)) {
+        this.showMonth(target.year, target.month);
+      }
+    });
+  }
+
+  private parseMonthParam(value: string | null): { year: number; month: number } | null {
+    const match = /^(\d{4})-(\d{2})$/.exec(value ?? '');
+    if (!match) {
+      return null;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    if (month < 0 || month > 11 || year > this.thisYear || (year === this.thisYear && month > this.thisMonth)) {
+      return null;
+    }
+    return { year, month };
   }
 
   /** The categories spent on this year, the largest first. */

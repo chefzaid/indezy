@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject, HostListener } from '@angular/core';
+import { Location } from '@angular/common';
 
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -33,7 +34,7 @@ import { OfferLinkFieldComponent } from './offer-link-field/offer-link-field.com
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { MatDialog } from '@angular/material/dialog';
 import { AiRateSuggestionComponent } from './ai-rate-suggestion/ai-rate-suggestion.component';
-import { AiPostingDialogComponent, AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
+import { AiPostingDialogComponent, AiPostingDialogData, AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
@@ -106,6 +107,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   startFromLink = false;
   /** The offer's address handed with the page (`?from=link&url=`), as the browser extension does. */
   initialLink: string | null = null;
+  /** Page text captured by the browser extension (`#posting=...`), kept for login-walled postings and 1-click AI extraction. */
+  capturedPosting: string | null = null;
   readonly NEW_RECORD = NEW_RECORD;
 
   readonly statusOptions = Object.values(ProjectStatus);
@@ -129,6 +132,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private readonly destroy$ = new Subject<void>();
   private readonly dialog = inject(MatDialog);
   private readonly backNavigation = inject(BackNavigationService);
+  private readonly location = inject(Location);
 
   constructor(
     private readonly fb: FormBuilder,
@@ -152,8 +156,9 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
     this.startFromLink = this.route.snapshot.queryParamMap.get('from') === 'link';
     this.initialLink = this.startFromLink ? this.route.snapshot.queryParamMap.get('url') : null;
-    const initialPosting = this.startFromLink ? this.route.snapshot.queryParamMap.get('posting')?.trim() : null;
+    const initialPosting = this.startFromLink ? this.readCapturedPosting() : null;
     if (initialPosting) {
+      this.capturedPosting = initialPosting;
       this.projectForm.patchValue({
         link: this.initialLink ?? '',
         description: initialPosting
@@ -431,12 +436,15 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       return;
     }
     const project = draft.project;
+    const existingDescription = (this.projectForm.get('description')?.value as string | null | undefined)?.trim() ?? '';
+    const scrapedDescription = project.description?.trim() ?? '';
+    const preservedDescription = scrapedDescription || this.capturedPosting || existingDescription;
     this.offerLink = link;
     this.newClientName = project.clientId ? undefined : draft.clientName;
     this.newSourceName = project.sourceId ? undefined : draft.sourceName;
     this.projectForm.patchValue({
       role: project.role,
-      description: project.description ?? '',
+      description: preservedDescription,
       techStack: project.techStack ?? '',
       pricingKind: project.pricingKind ?? 'REGIE',
       fixedBudget: project.fixedBudget ?? '',
@@ -446,7 +454,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       workAddress: project.workAddress ?? '',
       startDate: fromIsoDate(project.startDate),
       durationInMonths: project.durationInMonths ?? '',
-      link: project.link ?? '',
+      link: project.link ?? this.initialLink ?? '',
       clientId: project.clientId ?? NEW_RECORD,
       sourceId: project.sourceId ?? NEW_RECORD
     });
@@ -460,14 +468,35 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     this.projectForm.controls['dailyRate'].markAsDirty();
   }
 
-  /** Opens the AI reader of a pasted job posting, then fills the form in with what it read. */
-  readPosting(): void {
-    this.dialog.open(AiPostingDialogComponent, { width: '720px', maxWidth: '96vw', autoFocus: 'textarea' }).afterClosed()
+  /** Opens the AI reader of a pasted job posting (prefilled when extension text was captured), then fills the form in. */
+  readPosting(prefill?: string | null): void {
+    const initialText = (prefill ?? this.capturedPosting ?? '').trim();
+    const data: AiPostingDialogData | undefined = initialText ? { initialText } : undefined;
+    this.dialog.open(AiPostingDialogComponent, { width: '720px', maxWidth: '96vw', autoFocus: 'textarea', data }).afterClosed()
       .pipe(takeUntil(this.destroy$)).subscribe((result?: AiPostingResult) => {
         if (result) {
           this.fillFromPosting(result);
         }
       });
+  }
+
+  /** Reads `#posting=...` from the URL fragment (or legacy `?posting=`), stripping it from the address bar so reloads stay clean. */
+  private readCapturedPosting(): string | null {
+    const fragment = this.route.snapshot.fragment;
+    let raw: string | null = null;
+    if (fragment) {
+      const params = new URLSearchParams(fragment);
+      raw = params.get('posting');
+      if (raw !== null) {
+        const pathWithoutHash = this.location.path(false);
+        this.location.replaceState(pathWithoutHash);
+      }
+    }
+    if (!raw) {
+      raw = this.route.snapshot.queryParamMap.get('posting');
+    }
+    const trimmedText = raw?.trim() ?? '';
+    return trimmedText || null;
   }
 
   /**

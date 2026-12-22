@@ -71,7 +71,8 @@ async function fillForm(tab) {
   // The page's text, so that Indezy picks the CV profile closest to the posting when no CV file is kept.
   const pageText = await capturePageText(tab.id);
   const cv = await readCv(token, pageText);
-  const results = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: fillFields, args: [valuesOf(profile), cv] });
+  const results = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: fillFields, args: [valuesOf(profile), cv] })
+    .catch(() => chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fillFields, args: [valuesOf(profile), cv] }).catch(() => []));
   const filled = (results ?? []).reduce((sum, frame) => sum + (frame?.result ?? 0), 0);
   await say(filled ? chrome.i18n.getMessage('fillDone', [String(filled)]) : chrome.i18n.getMessage('fillNothing'));
   if (filled) {
@@ -116,11 +117,6 @@ chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.create({ id: MENU_ID, title: chrome.i18n.getMessage('menuLink'), contexts: ['link'] });
     chrome.contextMenus.create({ id: FILL_ID, title: chrome.i18n.getMessage('menuFill'), contexts: ['page', 'editable'] });
   });
-});
-
-chrome.action.onClicked.addListener(async tab => {
-  const text = await capturePageText(tab?.id);
-  return openInIndezy(tab.url, tab.index, true, text);
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

@@ -24,31 +24,32 @@ export function valuesOf(profile) {
 export function fillFields(values, cv) {
   const RULES = [
     ['email', /\b(e-?mail|courriel|mail)\b/],
-    ['phone', /\b(phone|t[ée]l[ée]phone|tel|mobile|portable|gsm)\b/],
+    ['phone', /\b(phone|telephone|tel|mobile|portable|gsm)\b/],
     ['linkedin', /linkedin/],
     ['github', /github/],
     ['website', /\b(website|site web|site internet|portfolio|url)\b/],
-    ['firstName', /\b(first.?name|given.?name|pr[ée]nom|fname)\b/],
+    ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
     ['lastName', /\b(last.?name|family.?name|surname|nom de famille|lname)\b|^nom\b|\bnom$/],
     ['fullName', /\b(full.?name|your name|nom complet|name)\b/],
-    ['city', /\b(city|ville|localit[ée]|town)\b/],
+    ['city', /\b(city|ville|localite|town)\b/],
     ['rate', /\b(tjm|daily.?rate|day.?rate|taux journalier|rate)\b/],
-    ['availability', /\b(availab|disponib|start.?date|date de d[ée]but)/],
+    ['availability', /\b(availab|disponib|start.?date|date de debut)/],
     ['title', /\b(job.?title|current.?title|position|poste|titre|headline)\b/]
   ];
   const AUTOCOMPLETE = { 'given-name': 'firstName', 'family-name': 'lastName', name: 'fullName', email: 'email', tel: 'phone',
     'address-level2': 'city', url: 'website', 'organization-title': 'title', organization: null };
-  const NON_PERSON_NAME = /\b(company|entreprise|soci[ée]t[ée]|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|[ée]cole)\b/;
+  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole)\b/;
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
     return [field.name, field.id, field.placeholder, field.getAttribute('aria-label'), labels].filter(Boolean).join(' ')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase().replace(/[_\-[\]]+/g, ' ');
   };
   let filled = 0;
   // The CV goes to the first empty file field that asks for one ("CV", "résumé", "curriculum"), a single file.
   if (cv?.base64) {
     const cvField = [...document.querySelectorAll('input[type=file]')].find(field => !field.disabled && !field.files?.length &&
-      /\b(cv|r[ée]sum[ée]|resume|curriculum)\b/.test(describe(field)));
+      /\b(cv|resume|curriculum)\b/.test(describe(field)));
     if (cvField) {
       const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
       const transfer = new DataTransfer();
@@ -59,9 +60,9 @@ export function fillFields(values, cv) {
       filled++;
     }
   }
-  for (const field of document.querySelectorAll('input, textarea')) {
+  for (const field of document.querySelectorAll('input')) {
     const type = (field.getAttribute('type') || 'text').toLowerCase();
-    if (field.disabled || field.readOnly || field.value ||
+    if (field.disabled || field.readOnly || field.value || field.tagName === 'TEXTAREA' ||
         ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color'].includes(type) ||
         field.offsetParent === null) {
       continue;
@@ -77,7 +78,7 @@ export function fillFields(values, cv) {
       kind = undefined;
     }
     let value = kind ? values[kind] : undefined;
-    if (value === undefined || (field.tagName === 'TEXTAREA' && kind !== 'fullName')) {
+    if (value === undefined) {
       continue;
     }
     if (type === 'date' && kind !== 'availability') {
