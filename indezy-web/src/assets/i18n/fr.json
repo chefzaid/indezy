@@ -4158,6 +4158,11 @@
     "signIn": "Se connecter",
     "signUp": "Créer mon compte",
     "openDashboard": "Ouvrir le tableau de bord",
+    "englishBanner": {
+      "text": "This page is also available in English.",
+      "action": "View in English",
+      "dismiss": "Dismiss"
+    },
     "meta": {
       "title": "Indezy · Trouvez la mission, décrochez-la au bon TJM, puis menez-la",
       "description": "L'espace de travail des freelances IT en France : les missions des principaux sites freelance, votre pipeline du premier contact à la signature, puis CRA et factures Factur-X."

@@ -37,11 +37,12 @@ test('makes the built page into the article, at its address in each language', (
   assert.match(html, /<app-root><main class="prerendered-help"><h1>Le fil<\/h1><\/main><\/app-root>/);
 });
 
-test('lists the presentation page and every help page in the sitemap, with their languages', () => {
-  const xml = sitemap(['offers'], 'https://indezy.example');
-  for (const loc of ['/', '/en', '/aide', '/en/help', '/aide/offers', '/en/help/offers']) {
+test('lists the presentation page and every help page in the sitemap, with their languages and lastmod', () => {
+  const xml = sitemap(['offers'], 'https://indezy.example', '2026-12-22');
+  for (const loc of ['/', '/en', '/aide', '/en/help', '/aide/offers', '/en/help/offers', '/market-report']) {
     assert.match(xml, new RegExp(`<loc>https://indezy.example${loc.replace(/\//g, '\\/')}</loc>`));
   }
-  assert.equal(xml.match(/<url>/g).length, 6);
+  assert.equal(xml.match(/<url>/g).length, 7);
+  assert.match(xml, /<lastmod>2026-12-22<\/lastmod>/);
   assert.match(xml, /hreflang="en" href="https:\/\/indezy.example\/en\/help\/offers"/);
 });

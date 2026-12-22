@@ -26,6 +26,16 @@
   }
 }
 
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.theme-toggle {
+  color: var(--app-text-muted);
+}
+
 .languages button.active {
   font-weight: 700;
   color: var(--app-link);

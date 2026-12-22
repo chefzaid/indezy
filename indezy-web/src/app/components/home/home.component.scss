@@ -11,6 +11,30 @@
   padding: 0 16px;
 }
 
+.lang-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-subtle);
+  color: var(--app-text);
+  font-size: 0.875rem;
+
+  .lang-banner-close {
+    margin-left: auto;
+    color: var(--app-text-muted);
+  }
+}
+
+.theme-toggle {
+  color: var(--app-text-muted);
+}
+
 .top {
   display: flex;
   align-items: center;

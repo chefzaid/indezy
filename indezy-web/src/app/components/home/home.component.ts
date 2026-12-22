@@ -4,6 +4,7 @@ import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { SIGN_UP_OPEN } from '../../shared/utils/sign-up';
@@ -11,6 +12,8 @@ import { AuthService } from '../../services/auth/auth.service';
 import { AppLanguage, LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
 import { LogoComponent } from '../../shared/components/logo/logo.component';
 import { ThemeService } from '../../shared/theme/theme.service';
+
+const ENGLISH_BANNER_DISMISSED_KEY = 'indezy.home.englishBannerDismissed';
 
 /** A feature block: its icon and the key of its title, text and points. */
 interface Feature {
@@ -28,7 +31,7 @@ export const HOME_PATHS: Record<AppLanguage, string> = { fr: '/', en: '/en' };
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslateModule, LogoComponent],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule, TranslateModule, LogoComponent],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -46,6 +49,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   language: AppLanguage = 'fr';
   isDark = false;
+  showEnglishBanner = false;
   readonly features: Feature[] = [
     { key: 'feed', icon: 'travel_explore' },
     { key: 'pipeline', icon: 'view_kanban' },
@@ -81,14 +85,11 @@ export class HomeComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.theme.isDark$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(dark => this.isDark = dark);
     this.language = this.route.snapshot.data['language'] === 'en' ? 'en' : 'fr';
-    const saved = this.savedLanguage();
-    // At the root, a visitor who never chose follows the browser's language.
-    if (this.language === 'fr' && !saved && globalThis.navigator?.language?.toLowerCase().startsWith('en')) {
-      void this.router.navigate([HOME_PATHS.en], { replaceUrl: true, queryParamsHandling: 'preserve' });
-      return;
-    }
+    // Keep `/` stably French for crawlers and links; suggest `/en` in a dismissible banner for English browsers.
+    this.showEnglishBanner = this.language === 'fr' && !this.savedLanguage() && !this.englishBannerDismissed()
+      && !!globalThis.navigator?.language?.toLowerCase().startsWith('en');
     this.document.documentElement.lang = this.language;
-    this.translate.use(this.language).subscribe(() => this.describe());
+    this.translate.use(this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.describe());
   }
 
   ngOnDestroy(): void {
@@ -96,9 +97,24 @@ export class HomeComponent implements OnInit, OnDestroy {
     if (this.previousTitle) {
       this.title.setTitle(this.previousTitle);
     }
-    for (const selector of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:url"',
-      'property="og:image"', 'property="og:type"', 'property="og:locale"', 'name="twitter:card"']) {
+    for (const selector of ['name="description"', 'property="og:site_name"', 'property="og:title"', 'property="og:description"',
+      'property="og:url"', 'property="og:image"', 'property="og:image:width"', 'property="og:image:height"', 'property="og:image:alt"',
+      'property="og:type"', 'property="og:locale"', 'property="og:locale:alternate"', 'name="twitter:card"',
+      'name="twitter:title"', 'name="twitter:description"', 'name="twitter:image"']) {
       this.meta.removeTag(selector);
+    }
+  }
+
+  toggleTheme(): void {
+    this.theme.apply(this.isDark ? 'light' : 'dark');
+  }
+
+  dismissEnglishBanner(): void {
+    this.showEnglishBanner = false;
+    try {
+      sessionStorage.setItem(ENGLISH_BANNER_DISMISSED_KEY, '1');
+    } catch {
+      // Storage unavailable; banner stays hidden for this visit.
     }
   }
 
@@ -125,19 +141,28 @@ export class HomeComponent implements OnInit, OnDestroy {
     const url = origin + HOME_PATHS[this.language];
     const title = this.translate.instant('home.meta.title');
     const description = this.translate.instant('home.meta.description');
-    const image = `${origin}/assets/brand/og-image.png`;
+    const isEn = this.language === 'en';
+    const image = `${origin}/assets/brand/${isEn ? 'og-image-en.png' : 'og-image.png'}`;
     // The static page's own tags (scripts/prerender-home.mjs) give way to these.
     this.document.head.querySelectorAll('[data-prerendered]').forEach(element => element.remove());
     this.previousTitle = this.title.getTitle();
     this.title.setTitle(title);
     this.meta.updateTag({ name: 'description', content: description });
+    this.meta.updateTag({ property: 'og:site_name', content: 'Indezy' });
     this.meta.updateTag({ property: 'og:type', content: 'website' });
     this.meta.updateTag({ property: 'og:title', content: title });
     this.meta.updateTag({ property: 'og:description', content: description });
     this.meta.updateTag({ property: 'og:url', content: url });
     this.meta.updateTag({ property: 'og:image', content: image });
-    this.meta.updateTag({ property: 'og:locale', content: this.language === 'en' ? 'en_GB' : 'fr_FR' });
+    this.meta.updateTag({ property: 'og:image:width', content: '1200' });
+    this.meta.updateTag({ property: 'og:image:height', content: '630' });
+    this.meta.updateTag({ property: 'og:image:alt', content: title });
+    this.meta.updateTag({ property: 'og:locale', content: isEn ? 'en_US' : 'fr_FR' });
+    this.meta.updateTag({ property: 'og:locale:alternate', content: isEn ? 'fr_FR' : 'en_US' });
     this.meta.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
+    this.meta.updateTag({ name: 'twitter:title', content: title });
+    this.meta.updateTag({ name: 'twitter:description', content: description });
+    this.meta.updateTag({ name: 'twitter:image', content: image });
     this.link('canonical', url);
     this.link('alternate', origin + HOME_PATHS.fr, 'fr');
     this.link('alternate', origin + HOME_PATHS.en, 'en');
@@ -145,8 +170,18 @@ export class HomeComponent implements OnInit, OnDestroy {
     const data = this.document.createElement('script');
     data.type = 'application/ld+json';
     data.text = JSON.stringify({
-      '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Indezy', url, description,
-      applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: ['fr', 'en'], image
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Indezy',
+      url,
+      description,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web',
+      inLanguage: ['fr', 'en'],
+      image,
+      screenshot: this.screens.map(screen => `${origin}/assets/screens/${screen}-${this.language}-light.jpg`),
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      publisher: { '@type': 'Organization', name: 'Swirlit', url: 'https://swirlit.dev' }
     });
     this.document.head.appendChild(data);
     this.added.push(data);
@@ -168,6 +203,14 @@ export class HomeComponent implements OnInit, OnDestroy {
       return localStorage.getItem(LANGUAGE_STORAGE_KEY);
     } catch {
       return null;
+    }
+  }
+
+  private englishBannerDismissed(): boolean {
+    try {
+      return sessionStorage.getItem(ENGLISH_BANNER_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
     }
   }
 }

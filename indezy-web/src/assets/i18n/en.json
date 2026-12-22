@@ -4158,6 +4158,11 @@
     "signIn": "Sign in",
     "signUp": "Create my account",
     "openDashboard": "Open the dashboard",
+    "englishBanner": {
+      "text": "This page is also available in English.",
+      "action": "View in English",
+      "dismiss": "Dismiss"
+    },
     "meta": {
       "title": "Indezy · Find the mission, win it at the right rate, then run it",
       "description": "The workspace of French IT freelancers: the missions of the main freelance job boards, your pipeline from first contact to signature, then activity reports and Factur-X invoices."

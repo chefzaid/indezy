@@ -114,7 +114,7 @@ export class AuthService {
   /**
    * Exchanges a Keycloak session, when the browser has one, for an Indezy one, quietly: a visitor without one stays on
    * Indezy's own screens and signs in with a password or **Continue with SSO**. A session opened with a password is left
-   * as it is; public pages make no exchange.
+   * as it is; public pages make no exchange; the presentation page exchanges in the background so it renders immediately.
    */
   async initializeSso(enabled = environment.production, path = window.location.pathname): Promise<void> {
     if (!enabled || PUBLIC_PAGE_PATHS.some(publicPath => path === publicPath || path.startsWith(`${publicPath}/`))) {
@@ -124,6 +124,14 @@ export class AuthService {
       return;
     }
 
+    if (HOME_PAGE_PATHS.includes(path)) {
+      void this.exchangeSsoSession();
+      return;
+    }
+    await this.exchangeSsoSession();
+  }
+
+  private async exchangeSsoSession(): Promise<void> {
     let held: string | null = null;
     const sessionExchanged = await firstValueFrom(
       this.http.get<LoginResponse>(`${this.API_URL}/sso`).pipe(

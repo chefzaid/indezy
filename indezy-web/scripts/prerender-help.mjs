@@ -170,14 +170,16 @@ export function centerBody(help, slugs, language) {
   return `<h1>${escape(help.title)}</h1><ul>${items}</ul>`;
 }
 
-/** sitemap.xml: the presentation page and the help center, each address with its two languages. */
-export function sitemap(slugs, site = SITE) {
-  const entry = (fr, en) => [fr, en].map(loc => `  <url>\n    <loc>${site}${loc}</loc>\n` +
+/** sitemap.xml: the presentation page, the help center and public pages, with lastmod and language alternates. */
+export function sitemap(slugs, site = SITE, lastmod = new Date().toISOString().slice(0, 10)) {
+  const entry = (fr, en) => [fr, en].map(loc => `  <url>\n    <loc>${site}${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n` +
     `    <xhtml:link rel="alternate" hreflang="fr" href="${site}${fr}"/>\n` +
     `    <xhtml:link rel="alternate" hreflang="en" href="${site}${en}"/>\n` +
     `    <xhtml:link rel="alternate" hreflang="x-default" href="${site}${fr}"/>\n  </url>`).join('\n');
+  const single = path => `  <url>\n    <loc>${site}${path}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
   const entries = [entry('/', '/en'), entry(HELP_PATHS.fr, HELP_PATHS.en),
-    ...slugs.map(slug => entry(`${HELP_PATHS.fr}/${slug}`, `${HELP_PATHS.en}/${slug}`))];
+    ...slugs.map(slug => entry(`${HELP_PATHS.fr}/${slug}`, `${HELP_PATHS.en}/${slug}`)),
+    single('/market-report')];
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
     `xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`;
 }

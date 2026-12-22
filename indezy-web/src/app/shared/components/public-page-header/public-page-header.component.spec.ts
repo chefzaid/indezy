@@ -45,4 +45,20 @@ describe('PublicPageHeaderComponent', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(header.homeRoute).toBe('/en');
   });
+
+  it('toggles light and dark theme on public pages', () => {
+    TestBed.configureTestingModule({
+      imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([])]
+    });
+    const fixture = TestBed.createComponent(PublicPageHeaderComponent);
+    fixture.detectChanges();
+    const header = fixture.componentInstance;
+    const before = header.isDark;
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-public-theme-toggle]')!.click();
+    fixture.detectChanges();
+    expect(header.isDark).toBe(!before);
+    localStorage.removeItem('indezy-theme');
+    document.documentElement.classList.remove('dark-theme');
+  });
 });

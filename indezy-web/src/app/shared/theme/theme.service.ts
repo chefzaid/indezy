@@ -33,9 +33,11 @@ export class ThemeService implements OnDestroy {
     try {
       saved = localStorage.getItem(THEME_STORAGE_KEY);
     } catch {
-      // Storage unavailable: keep the light default.
+      // Storage unavailable: follow the system preference.
     }
-    this.apply(ThemeService.normalize(saved));
+    // Follow the OS preference until the visitor explicitly picks a theme.
+    this.preference = saved === null ? 'auto' : ThemeService.normalize(saved);
+    this.render();
   }
 
   apply(preference: string | null | undefined): void {

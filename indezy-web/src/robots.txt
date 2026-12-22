@@ -6,6 +6,9 @@ Allow: /$
 Allow: /en$
 Allow: /aide
 Allow: /en/help
+Allow: /legal/
+Allow: /contact$
+Allow: /market-report$
 Allow: /*.js$
 Allow: /*.css$
 Allow: /assets/

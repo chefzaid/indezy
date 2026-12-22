@@ -307,12 +307,15 @@ describe('AuthService', () => {
       expect(startSsoLogin).not.toHaveBeenCalled();
     });
 
-    it('exchanges the session on the presentation page without ever sending the visitor to sign in', async () => {
+    it('exchanges the session on the presentation page in the background without blocking startup or redirecting', async () => {
       const startSsoLogin = spyOn(service, 'startSsoLogin');
       for (const path of ['/', '/en']) {
-        const initialization = service.initializeSso(true, path);
-        httpMock.expectOne('http://localhost:8080/api/auth/sso').flush({}, { status: 401, statusText: 'Unauthorized' });
+        let resolved = false;
+        const initialization = service.initializeSso(true, path).then(() => { resolved = true; });
+        const req = httpMock.expectOne('http://localhost:8080/api/auth/sso');
         await initialization;
+        expect(resolved).toBeTrue();
+        req.flush({}, { status: 401, statusText: 'Unauthorized' });
       }
       expect(startSsoLogin).not.toHaveBeenCalled();
     });

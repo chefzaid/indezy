@@ -5,11 +5,19 @@
         <app-logo [height]="36"></app-logo>
       </a>
     }
-    <div class="languages" role="group" [attr.aria-label]="'language.switch' | translate">
-      <button mat-button type="button" [class.active]="language === 'fr'" [attr.aria-pressed]="language === 'fr'"
-        lang="fr" (click)="switchLanguage('fr')">{{ 'language.fr' | translate }}</button>
-      <button mat-button type="button" [class.active]="language === 'en'" [attr.aria-pressed]="language === 'en'"
-        lang="en" (click)="switchLanguage('en')">{{ 'language.en' | translate }}</button>
+    <div class="controls">
+      <button mat-icon-button type="button" class="theme-toggle" (click)="toggleTheme()"
+        [attr.aria-label]="(isDark ? 'theme.useLight' : 'theme.useDark') | translate"
+        [matTooltip]="(isDark ? 'theme.useLight' : 'theme.useDark') | translate"
+        data-public-theme-toggle>
+        <mat-icon>{{ isDark ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
+      <div class="languages" role="group" [attr.aria-label]="'language.switch' | translate">
+        <button mat-button type="button" [class.active]="language === 'fr'" [attr.aria-pressed]="language === 'fr'"
+          lang="fr" (click)="switchLanguage('fr')">{{ 'language.fr' | translate }}</button>
+        <button mat-button type="button" [class.active]="language === 'en'" [attr.aria-pressed]="language === 'en'"
+          lang="en" (click)="switchLanguage('en')">{{ 'language.en' | translate }}</button>
+      </div>
     </div>
   </header>
 }

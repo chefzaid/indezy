@@ -1,9 +1,27 @@
 <div class="home">
+  @if (showEnglishBanner) {
+    <div class="lang-banner" role="region" lang="en" [attr.aria-label]="'home.englishBanner.action' | translate" data-lang-banner>
+      <span>{{ 'home.englishBanner.text' | translate }}</span>
+      <button mat-button type="button" color="primary" (click)="switchLanguage('en')" data-lang-banner-switch>
+        {{ 'home.englishBanner.action' | translate }}
+      </button>
+      <button mat-icon-button type="button" class="lang-banner-close" (click)="dismissEnglishBanner()"
+        [attr.aria-label]="'home.englishBanner.dismiss' | translate" data-lang-banner-dismiss>
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  }
   <header class="top">
     <a [routerLink]="language === 'en' ? '/en' : '/'" class="brand" [attr.aria-label]="'home.brand' | translate">
       <app-logo [height]="36"></app-logo>
     </a>
     <nav class="top-actions" [attr.aria-label]="'home.navLabel' | translate">
+      <button mat-icon-button type="button" class="theme-toggle" (click)="toggleTheme()"
+        [attr.aria-label]="(isDark ? 'theme.useLight' : 'theme.useDark') | translate"
+        [matTooltip]="(isDark ? 'theme.useLight' : 'theme.useDark') | translate"
+        data-theme-toggle>
+        <mat-icon>{{ isDark ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
       <div class="languages" role="group" [attr.aria-label]="'language.switch' | translate">
         <button mat-button type="button" lang="fr" [attr.aria-pressed]="language === 'fr'" (click)="switchLanguage('fr')">FR</button>
         <button mat-button type="button" lang="en" [attr.aria-pressed]="language === 'en'" (click)="switchLanguage('en')">EN</button>
@@ -16,7 +34,7 @@
     </nav>
   </header>
 
-  <div>
+  <main id="main-content" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
         <p class="eyebrow">{{ 'home.hero.eyebrow' | translate }}</p>
@@ -114,5 +132,5 @@
       </ul>
       <a mat-stroked-button [routerLink]="faqPath" data-home-faq>{{ 'home.faq.more' | translate }}</a>
     </section>
-  </div>
+  </main>
 </div>

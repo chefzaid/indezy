@@ -37,6 +37,7 @@ describe('HomeComponent', () => {
 
   afterEach(() => {
     localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    sessionStorage.removeItem('indezy.home.englishBannerDismissed');
     TestBed.inject(DOCUMENT).head.querySelectorAll('link[rel="canonical"], link[rel="alternate"], script[type="application/ld+json"]')
       .forEach(element => element.remove());
   });
@@ -51,10 +52,12 @@ describe('HomeComponent', () => {
     const document = TestBed.inject(DOCUMENT);
 
     expect(element.querySelector('h1')!.textContent).toBe('Trouvez la mission, décrochez-la au bon TJM, puis menez-la.');
+    expect(element.querySelector('main#main-content')).not.toBeNull();
+    expect(element.querySelector('main header')).toBeNull();
     expect(element.querySelectorAll('[data-feature]').length).toBe(6);
     expect(element.querySelector('.trust')!.textContent).toContain('Hébergé en France');
     expect(element.querySelector('[data-screen="kanban"] img')!.getAttribute('src')).toBe('assets/screens/kanban-fr-light.jpg');
-    TestBed.inject(ThemeService).apply('dark');
+    element.querySelector<HTMLButtonElement>('[data-theme-toggle]')!.click();
     detectChanges();
     expect(element.querySelector('[data-screen="kanban"] img')!.getAttribute('src')).toBe('assets/screens/kanban-fr-dark.jpg');
     TestBed.inject(ThemeService).apply('light');
@@ -64,6 +67,7 @@ describe('HomeComponent', () => {
     expect(TestBed.inject(Title).getTitle()).toContain('Trouvez la mission');
     expect(TestBed.inject(Meta).getTag('name="description"')!.content).toContain('freelances IT');
     expect(TestBed.inject(Meta).getTag('property="og:locale"')!.content).toBe('fr_FR');
+    expect(TestBed.inject(Meta).getTag('property="og:image"')!.content).toBe(`${location.origin}/assets/brand/og-image.png`);
     expect(document.documentElement.lang).toBe('fr');
     expect(document.head.querySelectorAll('link[rel="canonical"]').length).toBe(1);
     expect(document.head.querySelector('[data-prerendered]')).toBeNull();
@@ -71,6 +75,8 @@ describe('HomeComponent', () => {
     expect(document.head.querySelector('link[hreflang="en"]')!.getAttribute('href')).toBe(`${location.origin}/en`);
     const data = JSON.parse(document.head.querySelector('script[type="application/ld+json"]')!.textContent!);
     expect(data['@type']).toBe('SoftwareApplication');
+    expect(data.offers.price).toBe('0');
+    expect(data.publisher.name).toBe('Swirlit');
   });
 
   it('presents it in English at /en, and opens the dashboard for a signed-in visitor', () => {
@@ -80,6 +86,8 @@ describe('HomeComponent', () => {
     expect(element.querySelector('[data-open-dashboard]')!.getAttribute('href')).toBe('/dashboard');
     expect(element.querySelector('[data-sign-in]')).toBeNull();
     expect(TestBed.inject(Meta).getTag('property="og:url"')!.content).toBe(`${location.origin}/en`);
+    expect(TestBed.inject(Meta).getTag('property="og:image"')!.content).toBe(`${location.origin}/assets/brand/og-image-en.png`);
+    expect(TestBed.inject(Meta).getTag('property="og:locale"')!.content).toBe('en_US');
 
     component.ngOnDestroy();
     expect(TestBed.inject(Title).getTitle()).toBe('Indezy');
@@ -87,15 +95,22 @@ describe('HomeComponent', () => {
     expect(TestBed.inject(DOCUMENT).head.querySelector('link[rel="canonical"]')).toBeNull();
   });
 
-  it('follows an English browser at the root unless a language was chosen', () => {
+  it('keeps / stably French and offers a dismissible English banner for English browsers', () => {
     spyOnProperty(navigator, 'language').and.returnValue('en-GB');
-    create('fr');
-    expect(navigate).toHaveBeenCalledWith(['/en'], { replaceUrl: true, queryParamsHandling: 'preserve' });
+    const { element, detectChanges } = create('fr');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(element.querySelector('[data-lang-banner]')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('[data-lang-banner-dismiss]')!.click();
+    detectChanges();
+    expect(element.querySelector('[data-lang-banner]')).toBeNull();
 
     TestBed.resetTestingModule();
+    sessionStorage.removeItem('indezy.home.englishBannerDismissed');
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
-    create('fr');
+    const second = create('fr');
     expect(navigate).not.toHaveBeenCalled();
+    expect(second.element.querySelector('[data-lang-banner]')).toBeNull();
   });
 
   it('keeps the language chosen and opens the page in it', () => {

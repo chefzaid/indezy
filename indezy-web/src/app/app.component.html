@@ -123,9 +123,13 @@
     }
   } @else {
     <div class="public-shell">
-      <main class="public-main" id="main-content" tabindex="-1">
+      @if (onHomePage()) {
         <router-outlet></router-outlet>
-      </main>
+      } @else {
+        <main class="public-main" id="main-content" tabindex="-1">
+          <router-outlet></router-outlet>
+        </main>
+      }
       <app-site-footer [contained]="onHomePage()"></app-site-footer>
     </div>
   }

@@ -33,4 +33,12 @@ describe('ThemeService', () => {
     service.restore();
     expect(service.isDark()).toBeTrue();
   });
+
+  it('follows the system preference without writing localStorage when no choice was saved', () => {
+    localStorage.removeItem('indezy-theme');
+    const setItem = spyOn(localStorage, 'setItem');
+    service.restore();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage.getItem('indezy-theme')).toBeNull();
+  });
 });

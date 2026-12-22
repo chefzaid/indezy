@@ -2,16 +2,19 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnIn
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { AppLanguage, LANGUAGE_STORAGE_KEY, getSavedLanguage } from '../../locale/app-locale';
+import { ThemeService } from '../../theme/theme.service';
 import { LogoComponent } from '../logo/logo.component';
 
-/** Header of the pages opened without an account: the logo, and French or English for whoever reads them. */
+/** Header of the pages opened without an account: the logo, theme toggle and language switcher. */
 @Component({
   selector: 'app-public-page-header',
-  imports: [RouterLink, MatButtonModule, TranslateModule, LogoComponent],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule, TranslateModule, LogoComponent],
   templateUrl: './public-page-header.component.html',
   styleUrls: ['./public-page-header.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -20,6 +23,7 @@ export class PublicPageHeaderComponent implements OnInit {
   private readonly auth = inject(AuthService, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
   private readonly router = inject(Router, { optional: true });
+  private readonly theme = inject(ThemeService, { optional: true });
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   /** Auth pages show the logo inside their centered card and only need the language switcher at the top. */
@@ -27,9 +31,15 @@ export class PublicPageHeaderComponent implements OnInit {
   /** Suppresses the public header automatically when the signed-in App Shell already renders the toolbar. */
   readonly showWhenAuthenticated = input(false);
   language: AppLanguage = this.detectLanguage();
+  isDark = false;
 
   ngOnInit(): void {
     this.language = this.detectLanguage();
+    this.isDark = this.theme?.isDark() ?? false;
+    this.theme?.isDark$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(dark => {
+      this.isDark = dark;
+      this.changes.markForCheck();
+    });
     this.translate?.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       this.language = event.lang === 'en' ? 'en' : 'fr';
       this.changes.markForCheck();
@@ -42,6 +52,10 @@ export class PublicPageHeaderComponent implements OnInit {
 
   get homeRoute(): string {
     return this.language === 'en' ? '/en' : '/';
+  }
+
+  toggleTheme(): void {
+    this.theme?.apply(this.isDark ? 'light' : 'dark');
   }
 
   switchLanguage(language: AppLanguage): void {
