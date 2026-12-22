@@ -142,7 +142,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
     .intro { flex: 1 1 320px; margin: 0; color: var(--mat-sys-on-surface-variant); }
     .quarter { width: 160px; }
     .period, .method, .empty { margin: 0; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
-    .card { padding: 16px 20px; border: 1px solid var(--app-border); border-radius: 16px; background: var(--app-surface); }
+    .card { padding: 16px 20px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
     .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
     .big { margin: 0; font-size: 2rem; font-weight: 700; }
     .range { margin: 4px 0 0; color: var(--mat-sys-on-surface-variant); }

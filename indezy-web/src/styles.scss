@@ -110,6 +110,10 @@ body { margin: 0; font-family: $font-family; }
   --text-secondary: var(--app-text-muted);
 
   --app-radius: 12px;
+  --app-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Search match highlights: >= 7:1 contrast in both light and dark themes. */
+  --app-mark-bg: light-dark(rgba(251, 191, 36, 0.4), rgba(251, 191, 36, 0.28));
+  --app-mark-text: light-dark(#1b1b24, #fef3c7);
   /* light-dark() takes colours only, so the shadows switch through their colour. */
   --app-card-shadow: 0 1px 2px light-dark(rgba(27, 27, 36, 0.06), transparent);
   --app-card-shadow-hover: 0 4px 14px light-dark(rgba(27, 27, 36, 0.1), rgba(0, 0, 0, 0.5));
@@ -141,6 +145,11 @@ html {
 body {
   background-color: var(--app-bg);
   color: var(--app-text);
+}
+
+/* Zero-specificity default link color so unstyled links match the brand in both themes without overriding buttons or explicit styles. */
+:where(a) {
+  color: var(--app-link);
 }
 
 /* Every card: the same corners, a hairline border that also holds in the dark theme, and a light shadow. Material's
@@ -472,4 +481,58 @@ html.dark-theme .status-dot {
 /* The help panel opens at the side, the full height of the window. */
 .help-panel-dialog .mat-mdc-dialog-surface {
   border-radius: 0;
+}
+
+/* Leaflet map popups and controls adapt to the dark theme (Leaflet mounts outside component encapsulation). */
+html.dark-theme {
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    background: var(--app-surface);
+    color: var(--app-text);
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+  }
+
+  .leaflet-container a.leaflet-popup-close-button {
+    color: var(--app-text-muted);
+
+    &:hover {
+      color: var(--app-text);
+    }
+  }
+
+  .leaflet-bar {
+    border-color: var(--app-border);
+
+    a,
+    a:hover {
+      background-color: var(--app-surface);
+      color: var(--app-text);
+      border-bottom-color: var(--app-border);
+    }
+
+    a:hover {
+      background-color: var(--app-subtle);
+    }
+  }
+
+  .leaflet-control-attribution {
+    background: rgba(31, 31, 40, 0.85);
+    color: var(--app-text-muted);
+
+    a {
+      color: var(--app-link);
+    }
+  }
+}
+
+/* Respect user preference for reduced motion across transitions and animations. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

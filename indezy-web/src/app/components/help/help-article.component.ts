@@ -90,7 +90,8 @@ export class HelpArticleComponent implements OnInit {
   /** Scrolls to a section of the article. */
   jump(event: Event, id: string): void {
     event.preventDefault();
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }
 }
 

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,6 +10,7 @@ import { SIGN_UP_OPEN } from '../../shared/utils/sign-up';
 import { AuthService } from '../../services/auth/auth.service';
 import { AppLanguage, LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
 import { LogoComponent } from '../../shared/components/logo/logo.component';
+import { ThemeService } from '../../shared/theme/theme.service';
 
 /** A feature block: its icon and the key of its title, text and points. */
 interface Feature {
@@ -38,9 +40,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly theme = inject(ThemeService);
   readonly auth = inject(AuthService);
 
   language: AppLanguage = 'fr';
+  isDark = false;
   readonly features: Feature[] = [
     { key: 'feed', icon: 'travel_explore' },
     { key: 'pipeline', icon: 'view_kanban' },
@@ -74,6 +79,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private previousTitle = '';
 
   ngOnInit(): void {
+    this.theme.isDark$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(dark => this.isDark = dark);
     this.language = this.route.snapshot.data['language'] === 'en' ? 'en' : 'fr';
     const saved = this.savedLanguage();
     // At the root, a visitor who never chose follows the browser's language.

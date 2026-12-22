@@ -224,7 +224,7 @@
     color: var(--app-danger);
     
     &:hover {
-      background-color: rgba(211, 47, 47, 0.04);
+      background-color: color-mix(in srgb, var(--app-danger) 10%, transparent);
     }
   }
 }

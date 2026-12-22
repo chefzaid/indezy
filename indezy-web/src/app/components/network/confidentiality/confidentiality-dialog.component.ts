@@ -20,7 +20,7 @@ export type ConfidentialityChoice = { action: 'publish'; text: string } | { acti
   imports: [MatDialogModule, MatButtonModule, TranslateModule],
   templateUrl: './confidentiality-dialog.component.html',
   styles: [`.found { margin: 0 0 12px; padding-left: 20px; } .found li { margin: 4px 0; } .name { font-weight: 600; }
-    .kind { color: var(--text-secondary); }`],
+    .kind { color: var(--app-text-muted); }`],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ConfidentialityDialogComponent {

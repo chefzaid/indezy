@@ -8,7 +8,7 @@
     margin: 0 0 8px;
 
     mat-icon {
-      color: var(--text-secondary);
+      color: var(--app-text-muted);
     }
   }
 
@@ -27,14 +27,14 @@
 
     legend {
       padding: 0 4px;
-      color: var(--text-secondary);
+      color: var(--app-text-muted);
       font-size: 0.875rem;
     }
   }
 
   .notification-description {
     margin: 4px 0 0;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     font-size: 0.9rem;
     line-height: 1.4;
 

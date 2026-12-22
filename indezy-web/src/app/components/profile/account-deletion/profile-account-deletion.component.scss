@@ -51,8 +51,8 @@
 }
 
 .danger-filled {
-  --mat-button-filled-container-color: var(--app-danger);
-  --mat-button-filled-label-text-color: #fff;
+  --mat-button-filled-container-color: var(--mat-sys-error);
+  --mat-button-filled-label-text-color: var(--mat-sys-on-error);
 }
 
 .confirm {

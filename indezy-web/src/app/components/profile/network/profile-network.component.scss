@@ -8,7 +8,7 @@
 .intro,
 .status {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--app-text-muted);
 }
 
 .status.joined {
@@ -25,7 +25,7 @@
   width: 100%;
 
   .prefix {
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     margin-right: 2px;
   }
 }
@@ -62,7 +62,7 @@
 
   p {
     margin: 0;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
   }
 
   .verified {
@@ -117,7 +117,7 @@
 
   .handle,
   .empty {
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     font-size: 0.875rem;
   }
 }

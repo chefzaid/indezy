@@ -51,8 +51,8 @@ mat-card-content {
 }
 
 mat-progress-bar.level-NEAR {
-  --mdc-linear-progress-active-indicator-color: #e65100;
-  --mat-progress-bar-active-indicator-color: #e65100;
+  --mdc-linear-progress-active-indicator-color: var(--app-warning);
+  --mat-progress-bar-active-indicator-color: var(--app-warning);
 }
 
 mat-progress-bar.level-EXCEEDED {
@@ -87,21 +87,11 @@ mat-progress-bar.level-EXCEEDED {
   }
 
   &.level-NEAR {
-    color: #b23c00;
+    color: var(--app-warning);
   }
 
   &.level-EXCEEDED {
-    color: #b71c1c;
-  }
-}
-
-:host-context(.dark-theme) .alert {
-  &.level-NEAR {
-    color: #ffb74d;
-  }
-
-  &.level-EXCEEDED {
-    color: #ef9a9a;
+    color: var(--app-danger);
   }
 }
 

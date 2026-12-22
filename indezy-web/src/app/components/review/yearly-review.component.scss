@@ -20,7 +20,7 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
-  color: var(--text-secondary);
+  color: var(--app-text-muted);
 }
 
 .figures {
@@ -37,7 +37,7 @@
   padding: 16px;
 
   .figure-label {
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     font-size: 0.875rem;
   }
 
@@ -48,7 +48,7 @@
 
   .figure-note {
     font-size: 0.8125rem;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
 
     &.up {
       color: var(--app-positive);
@@ -100,7 +100,7 @@
 
   th {
     font-weight: 600;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     font-size: 0.8125rem;
   }
 
@@ -112,7 +112,7 @@
   .client {
     display: block;
     font-size: 0.8125rem;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
   }
 
   a {
@@ -126,7 +126,7 @@
 
 .muted {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--app-text-muted);
 }
 
 .footnote {
@@ -142,7 +142,7 @@
 
   dt {
     font-size: 0.8125rem;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
   }
 
   dd {

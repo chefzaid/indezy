@@ -67,11 +67,8 @@
       <div class="screen-grid">
         @for (screen of screens; track screen) {
           <figure [attr.data-screen]="screen">
-            <picture>
-              <source media="(prefers-color-scheme: dark)" [attr.srcset]="'assets/screens/' + screen + '-' + language + '-dark.jpg'">
-              <img [src]="'assets/screens/' + screen + '-' + language + '-light.jpg'" width="1280" height="800" loading="lazy"
-                [alt]="'home.screens.' + screen + '.alt' | translate">
-            </picture>
+            <img [src]="'assets/screens/' + screen + '-' + language + (isDark ? '-dark' : '-light') + '.jpg'" width="1280" height="800" loading="lazy"
+              [alt]="'home.screens.' + screen + '.alt' | translate">
             <figcaption>{{ 'home.screens.' + screen + '.caption' | translate }}</figcaption>
           </figure>
         }

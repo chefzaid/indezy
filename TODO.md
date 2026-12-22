@@ -6,12 +6,12 @@ Graphical, visual, responsive, accessibility, and component-standardization audi
 
 ### Batch A — Design System, Tokens & Dark-Mode Repair
 
-- [ ] **Add global `<a>` default link styling & `--app-font-mono` / `--app-mark-bg` tokens + global `prefers-reduced-motion` baseline** (`styles.scss`, `loading.component.scss`, `app.component.scss`, `help-article.component.ts`).
-- [ ] **Fix undefined CSS variables & dark-mode contrast failures**: `inbox-watcher.component.ts` (`--surface-variant`/`--divider` → `--app-subtle`/`--app-border`), `profile-account-deletion.component.scss` (`.danger-filled` dark contrast), `global-search-dialog.component.scss` (`<mark>` dark contrast), `login.component.scss` (`#ddd` → `var(--app-border)`), `ai-chat.component.scss` (`code` background), `file-picker.component.scss` (remove button scrim over photos).
-- [ ] **Add Leaflet dark-mode styles** (`opportunity-map.component.scss` / `styles.scss`) so map popups, tips, controls, and links adapt in dark mode.
-- [ ] **Fix hardcoded semantic/ring colors & muted-opacity contrast regressions** (`card-strength`, `member-avatar` open-to-work ring, `purchase-orders-card`, `message-thread` outgoing quote bubble, `offer-sites` excluded opacity, `post-comments` hidden opacity, `contact-detail` danger hover, `activity-heatmap` cell border, `company-health` background).
-- [ ] **Bind landing page screenshots to `ThemeService.isDark$`** (`home.component.ts`/`.html`) and standardize card radius/shadow tokens across Network/Help/Public custom cards (`--app-radius`, `--app-card-shadow`).
-- [ ] **Retire legacy `--text-secondary` / `--primary-color` / `--text-primary` aliases across components** in favor of canonical `--app-text-muted` / `--app-link` / `--app-text`.
+- [x] **Add global `<a>` default link styling & `--app-font-mono` / `--app-mark-bg` tokens + global `prefers-reduced-motion` baseline** (`styles.scss`, `loading.component.scss`, `app.component.scss`, `help-article.component.ts`).
+- [x] **Fix undefined CSS variables & dark-mode contrast failures**: `inbox-watcher.component.ts` (`--surface-variant`/`--divider` → `--app-subtle`/`--app-border`), `profile-account-deletion.component.scss` (`.danger-filled` dark contrast), `global-search-dialog.component.scss` (`<mark>` dark contrast), `login.component.scss` (`#ddd` → `var(--app-border)`), `ai-chat.component.scss` (`code` background), `file-picker.component.scss` (remove button scrim over photos).
+- [x] **Add Leaflet dark-mode styles** (`opportunity-map.component.scss` / `styles.scss`) so map popups, tips, controls, and links adapt in dark mode.
+- [x] **Fix hardcoded semantic/ring colors & muted-opacity contrast regressions** (`card-strength`, `member-avatar` open-to-work ring, `purchase-orders-card`, `message-thread` outgoing quote bubble, `offer-sites` excluded opacity, `post-comments` hidden opacity, `contact-detail` danger hover, `activity-heatmap` cell border, `company-health` background).
+- [x] **Bind landing page screenshots to `ThemeService.isDark$`** (`home.component.ts`/`.html`) and standardize card radius/shadow tokens across Network/Help/Public custom cards (`--app-radius`, `--app-card-shadow`).
+- [x] **Retire legacy `--text-secondary` / `--primary-color` / `--text-primary` aliases across components** in favor of canonical `--app-text-muted` / `--app-link` / `--app-text`.
 
 ### Batch B — Broken CSS, Error & Loading Standardization
 

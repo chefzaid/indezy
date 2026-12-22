@@ -39,7 +39,7 @@ export type LegalDocument = typeof LEGAL_DOCUMENTS[number];
     .others a { padding: 6px 14px; border: 1px solid var(--app-border); border-radius: 999px; background: var(--app-surface);
       color: var(--app-text); font-size: 0.875rem; text-decoration: none; }
     .others a.active { border-color: transparent; background: var(--app-selected-bg); color: var(--app-link); font-weight: 600; }
-    .card { padding: 24px 28px; border: 1px solid var(--app-border); border-radius: 16px; background: var(--app-surface); }
+    .card { padding: 24px 28px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
     h1 { margin: 0 0 16px; font-size: 1.625rem; }
     @media (max-width: 599.98px) { .card { padding: 18px 16px; } }
   `],

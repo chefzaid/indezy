@@ -1,6 +1,6 @@
 .hint {
   margin: 0 0 12px;
-  color: var(--text-secondary);
+  color: var(--app-text-muted);
   font-size: 0.875rem;
 }
 
@@ -27,7 +27,7 @@
 }
 
 .example {
-  color: var(--text-secondary);
+  color: var(--app-text-muted);
   font-size: 0.8125rem;
 }
 
@@ -46,7 +46,7 @@
 
   > mat-icon {
     flex: none;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
   }
 
   .text {
@@ -63,7 +63,7 @@
   }
 
   .meta {
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     font-size: 0.8125rem;
   }
 

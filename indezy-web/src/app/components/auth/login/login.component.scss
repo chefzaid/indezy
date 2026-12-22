@@ -84,7 +84,7 @@
     content: '';
     flex: 1;
     height: 1px;
-    background: #ddd;
+    background: var(--app-border);
   }
 }
 

@@ -48,7 +48,7 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
     .author-page { border-radius: 999px; }
     @media (max-width: 1199.98px) { .post-layout { grid-template-columns: minmax(0, 1fr); } .author { position: static; } }
     .missing { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; color: var(--app-text-muted);
-      text-align: center; border: 1px solid var(--app-border); border-radius: 16px; background: var(--app-surface); }
+      text-align: center; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow); }
     .missing mat-icon { width: 40px; height: 40px; font-size: 40px; }`],
   changeDetection: ChangeDetectionStrategy.Eager
 })

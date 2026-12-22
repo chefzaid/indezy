@@ -33,7 +33,7 @@ export function memberGradient(handle: string, angle = 135): string {
 @Component({
   selector: 'app-member-avatar',
   template: `<span class="frame" [class.open]="open" [style.width.px]="size" [style.height.px]="size">@if (subject.avatar) {
-    <img class="avatar" [src]="subject.avatar" alt="" [style.width.px]="size" [style.height.px]="size">
+    <img class="avatar" [src]="subject.avatar" alt="" loading="lazy" [style.width.px]="size" [style.height.px]="size">
   } @else {
     <span class="avatar initials" aria-hidden="true" [style.width.px]="size" [style.height.px]="size"
       [style.font-size.px]="size * 0.4" [style.background]="background">{{ initials }}</span>
@@ -41,7 +41,7 @@ export function memberGradient(handle: string, angle = 135): string {
   imports: [TranslatePipe],
   styles: [`:host { display: inline-flex; flex: none; }
     .frame { position: relative; display: inline-flex; border-radius: 50%; }
-    .frame.open { box-shadow: 0 0 0 2px #15803d; }
+    .frame.open { box-shadow: 0 0 0 2px var(--app-positive); }
     .badge { position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); padding: 0 5px; border-radius: 999px;
       background: #15803d; color: #fff; font-weight: 700; line-height: 1.5; letter-spacing: 0.02em; white-space: nowrap;
       box-shadow: 0 0 0 2px var(--app-surface, #fff); }

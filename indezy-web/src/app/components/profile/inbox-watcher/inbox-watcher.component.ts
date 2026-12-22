@@ -70,13 +70,13 @@ import { CopyService } from '../../../shared/services/copy.service';
   styles: [`
     .inbox-watcher { margin-top: 16px; }
     mat-card-title { display: flex; align-items: center; gap: 8px; }
-    .hint { color: var(--text-secondary, rgba(0, 0, 0, 0.6)); }
+    .hint { color: var(--app-text-muted); }
     .address { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .address code { word-break: break-all; padding: 4px 8px; border-radius: 4px; background: var(--surface-variant, rgba(0, 0, 0, 0.05)); }
+    .address code { word-break: break-all; padding: 4px 8px; border-radius: 4px; background: var(--app-subtle); font-family: var(--app-font-mono); }
     .steps { padding-left: 20px; }
     .recent { list-style: none; padding: 0; margin: 0; }
-    .recent li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--divider, rgba(0, 0, 0, 0.08)); }
-    .recent .when, .recent .done { color: var(--text-secondary, rgba(0, 0, 0, 0.6)); }
+    .recent li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--app-border); }
+    .recent .when, .recent .done { color: var(--app-text-muted); }
     .recent .what { flex: 1 1 200px; overflow-wrap: anywhere; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager

@@ -7,6 +7,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AuthService } from '../../services/auth/auth.service';
 import { LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
+import { ThemeService } from '../../shared/theme/theme.service';
 import { HomeComponent } from './home.component';
 import en from '../../../assets/i18n/en.json';
 import fr from '../../../assets/i18n/fr.json';
@@ -15,7 +16,7 @@ describe('HomeComponent', () => {
   let auth: jasmine.SpyObj<AuthService>;
   let navigate: jasmine.Spy;
 
-  function create(language: 'fr' | 'en', signedIn = false): { component: HomeComponent; element: HTMLElement } {
+  function create(language: 'fr' | 'en', signedIn = false): { component: HomeComponent; element: HTMLElement; detectChanges: () => void } {
     auth = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'startSsoLogin']);
     auth.isAuthenticated.and.returnValue(signedIn);
     TestBed.configureTestingModule({
@@ -31,7 +32,7 @@ describe('HomeComponent', () => {
     TestBed.inject(Title).setTitle('Indezy');
     const fixture = TestBed.createComponent(HomeComponent);
     fixture.detectChanges();
-    return { component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement };
+    return { component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement, detectChanges: () => fixture.detectChanges() };
   }
 
   afterEach(() => {
@@ -46,14 +47,18 @@ describe('HomeComponent', () => {
     prerendered.rel = 'canonical';
     prerendered.setAttribute('data-prerendered', '');
     window.document.head.appendChild(prerendered);
-    const { element } = create('fr');
+    const { element, detectChanges } = create('fr');
     const document = TestBed.inject(DOCUMENT);
 
     expect(element.querySelector('h1')!.textContent).toBe('Trouvez la mission, décrochez-la au bon TJM, puis menez-la.');
     expect(element.querySelectorAll('[data-feature]').length).toBe(6);
     expect(element.querySelector('.trust')!.textContent).toContain('Hébergé en France');
     expect(element.querySelector('[data-screen="kanban"] img')!.getAttribute('src')).toBe('assets/screens/kanban-fr-light.jpg');
-    expect(element.querySelector('[data-screen="kanban"] source')!.getAttribute('srcset')).toBe('assets/screens/kanban-fr-dark.jpg');
+    TestBed.inject(ThemeService).apply('dark');
+    detectChanges();
+    expect(element.querySelector('[data-screen="kanban"] img')!.getAttribute('src')).toBe('assets/screens/kanban-fr-dark.jpg');
+    TestBed.inject(ThemeService).apply('light');
+    detectChanges();
     expect(element.querySelector('[data-sign-in]')!.textContent).toContain('Se connecter');
     expect(element.querySelector('[data-open-dashboard]')).toBeNull();
     expect(TestBed.inject(Title).getTitle()).toContain('Trouvez la mission');

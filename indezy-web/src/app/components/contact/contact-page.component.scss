@@ -8,8 +8,7 @@
 .card {
   padding: 24px 28px;
   border: 1px solid var(--app-border);
-  border-radius: 16px;
-  background: var(--app-surface);
+  border-radius: var(--app-radius); background: var(--app-surface); box-shadow: var(--app-card-shadow);
 }
 
 h1 {

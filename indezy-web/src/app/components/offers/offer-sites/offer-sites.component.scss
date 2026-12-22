@@ -59,11 +59,7 @@
 
   &.excluded {
     border-style: dashed;
-
-    .site-head h2,
-    .facts {
-      opacity: 0.65;
-    }
+    background: var(--app-subtle);
   }
 }
 

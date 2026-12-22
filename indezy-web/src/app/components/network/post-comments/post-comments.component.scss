@@ -26,8 +26,8 @@
   align-items: flex-start;
   gap: 8px;
 
-  &.hidden {
-    opacity: 0.7;
+  &.hidden .bubble {
+    border: 1px dashed var(--app-border);
   }
 
   .body {
@@ -73,7 +73,7 @@
 
   time,
   .mark {
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     font-size: 0.75rem;
   }
 
@@ -126,7 +126,7 @@
 
 .closed {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--app-text-muted);
   font-size: 0.875rem;
 }
 

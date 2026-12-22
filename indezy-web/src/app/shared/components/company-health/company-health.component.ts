@@ -31,7 +31,7 @@ import { ClientService } from '../../../services/client/client.service';
   styles: `
     .warning {
       display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 8px 12px; border-radius: 8px;
-      background: var(--app-info-bg); color: var(--app-text);
+      background: var(--app-chip-danger-bg); color: var(--app-chip-danger-text);
     }
     mat-icon { color: var(--app-danger); flex-shrink: 0; }
   `

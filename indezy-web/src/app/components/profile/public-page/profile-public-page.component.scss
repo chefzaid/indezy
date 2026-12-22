@@ -8,14 +8,14 @@
 .intro,
 .hidden-note {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--app-text-muted);
 }
 
 .slug-field {
   width: 100%;
 
   .prefix {
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
     margin-right: 2px;
   }
 }

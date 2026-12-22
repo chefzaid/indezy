@@ -82,9 +82,9 @@
 .card,
 .side-card {
   border: 1px solid var(--app-border);
-  border-radius: 16px;
+  border-radius: var(--app-radius);
   background: var(--app-surface);
-  box-shadow: 0 1px 2px rgba(15, 12, 40, 0.04);
+  box-shadow: var(--app-card-shadow);
 }
 
 .side-card {

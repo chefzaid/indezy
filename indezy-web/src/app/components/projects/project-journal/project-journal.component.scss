@@ -96,7 +96,7 @@
 .journal-preview {
   margin: 8px 0;
   padding: 8px 12px;
-  border-left: 3px solid var(--primary-color);
+  border-left: 3px solid var(--app-link);
   background: var(--app-hover);
   border-radius: 4px;
 
@@ -106,7 +106,7 @@
     font-size: 0.75em;
     letter-spacing: 0.5px;
     text-transform: uppercase;
-    color: var(--text-secondary);
+    color: var(--app-text-muted);
   }
 }
 

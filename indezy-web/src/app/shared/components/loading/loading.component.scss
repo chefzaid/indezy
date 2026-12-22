@@ -45,3 +45,9 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .loading-logo .logo-image {
+    animation: none;
+  }
+}
+
