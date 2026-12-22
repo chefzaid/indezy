@@ -1,8 +1,7 @@
 :host {
-  // After the list, held at the bottom of the screen while the list scrolls: ticking an offer moves nothing.
-  // Elevated above the desktop messenger dock bar so primary actions stay unobstructed.
+  // After the list, held above the desktop messenger dock bar so primary bulk actions stay unobstructed.
   position: sticky;
-  bottom: 16px;
+  bottom: calc(16px + var(--app-messenger-offset, 0px));
   z-index: 950;
   display: block;
   margin-top: 12px;
@@ -40,7 +39,12 @@
     width: 100%;
 
     button {
-      flex: 1 1 calc(50% - 4px);
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 10px;
+      font-size: 0.8125rem;
+      line-height: 1.2;
+      white-space: normal;
     }
   }
 }

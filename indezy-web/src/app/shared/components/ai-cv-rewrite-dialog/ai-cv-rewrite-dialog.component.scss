@@ -14,7 +14,7 @@
 .disclaimer { margin: 12px 0 0; color: var(--mat-sys-on-surface-variant); font-size: .8125rem; }
 .error { color: var(--mat-sys-error); }
 .ask { align-self: center; justify-self: start; }
-.coverage, .facts { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--mat-sys-surface-container-low); }
+.coverage, .facts { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--app-border); border-radius: var(--app-radius-md); background: var(--app-subtle); }
 .coverage h3 { margin: 0 0 4px; font-size: .9375rem; }
 .coverage p, .facts p { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0; font-size: .875rem; }
 .facts ul { margin: 0; padding-left: 28px; font-size: .875rem; }

@@ -31,7 +31,7 @@
 
   &:hover {
     border-color: var(--app-link);
-    box-shadow: 0 6px 18px rgba(15, 12, 40, 0.08);
+    box-shadow: var(--app-card-shadow-hover);
   }
 
   &:focus-visible {

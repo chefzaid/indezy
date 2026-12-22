@@ -8,7 +8,7 @@
   <ul class="map-legend" [attr.aria-label]="'projects.map.legend' | translate" data-map-legend>
     <li><span class="dot home" aria-hidden="true"></span>{{ 'projects.map.home' | translate }}</li>
     @for (stage of stages; track stage) {
-      <li><span class="dot" [style.background]="colors[stage]" aria-hidden="true"></span>{{ 'projects.statuses.' + stage | translate }}</li>
+      <li><span class="dot stage-dot" [style.--dot-color]="colors[stage]" aria-hidden="true"></span>{{ 'projects.statuses.' + stage | translate }}</li>
     }
   </ul>
 

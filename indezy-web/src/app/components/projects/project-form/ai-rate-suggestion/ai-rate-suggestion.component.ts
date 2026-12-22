@@ -56,7 +56,7 @@ import { NotificationService } from '../../../../services/notification/notificat
   styles: [`
     .ai-rate { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
     .ai-rate > button { align-self: flex-start; }
-    .suggestion { padding: 12px; border-radius: 8px; background: var(--mat-sys-surface-container); }
+    .suggestion { padding: 12px; border: 1px solid var(--app-border); border-radius: var(--app-radius-md); background: var(--app-subtle); }
     .figure { margin: 0 0 4px; font-weight: 500; }
     .market { display: block; font-weight: 400; color: var(--mat-sys-on-surface-variant); font-size: .875rem; }
     ul { margin: 4px 0 8px; padding-left: 20px; }

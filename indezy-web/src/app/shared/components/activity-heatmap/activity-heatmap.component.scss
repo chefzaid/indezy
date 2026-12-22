@@ -94,7 +94,7 @@ button.cell {
     z-index: 2;
     transform: scale(1.9);
     border-color: var(--app-surface);
-    box-shadow: 0 2px 8px rgba(15, 12, 40, 0.25);
+    box-shadow: var(--app-card-shadow-hover);
   }
 
   &:focus-visible {
@@ -135,7 +135,7 @@ button.cell {
   border-radius: 12px;
   background: var(--app-surface);
   color: var(--app-text);
-  box-shadow: 0 8px 24px rgba(15, 12, 40, 0.18);
+  box-shadow: var(--app-overlay-shadow);
   font-size: 0.8125rem;
 
   .head {

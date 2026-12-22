@@ -104,11 +104,9 @@ body { margin: 0; font-family: $font-family; }
   --app-backdrop: radial-gradient(ellipse 90% 60% at 50% 0%, color-mix(in srgb, var(--mat-sys-primary) 16%, transparent),
     transparent), var(--app-bg);
 
-  /* Older names still used by a few components. */
-  --primary-color: var(--app-link);
-  --text-primary: var(--app-text);
-  --text-secondary: var(--app-text-muted);
-
+  --app-online: light-dark(#16a34a, #4ade80);
+  --app-radius-sm: 6px;
+  --app-radius-md: 8px;
   --app-radius: 12px;
   --app-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   /* Search match highlights: >= 7:1 contrast in both light and dark themes. */
@@ -117,6 +115,7 @@ body { margin: 0; font-family: $font-family; }
   /* light-dark() takes colours only, so the shadows switch through their colour. */
   --app-card-shadow: 0 1px 2px light-dark(rgba(27, 27, 36, 0.06), transparent);
   --app-card-shadow-hover: 0 4px 14px light-dark(rgba(27, 27, 36, 0.1), rgba(0, 0, 0, 0.5));
+  --app-overlay-shadow: 0 8px 24px light-dark(rgba(15, 12, 40, 0.16), rgba(0, 0, 0, 0.6));
 }
 
 /* Material's containers on the application's surfaces: one page colour under the toolbar, the navigation and the
@@ -166,6 +165,18 @@ html .mat-mdc-card.form-section {
   .mat-mdc-card-header {
     margin-bottom: 16px;
   }
+}
+
+.mat-mdc-card-header-text {
+  min-width: 0;
+}
+
+/* Inline spinners inside Material buttons stay aligned with the label instead of stacking as blocks. */
+.mat-mdc-button-base mat-spinner,
+.mat-mdc-button-base mat-progress-spinner {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
 }
 
 .mat-mdc-card-content {
@@ -483,7 +494,7 @@ html.dark-theme .status-dot {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #22a55a;
+  background: var(--app-online);
   box-shadow: 0 0 0 2px var(--app-surface);
 }
 
@@ -544,7 +555,7 @@ html.dark-theme {
   }
 
   .leaflet-control-attribution {
-    background: rgba(31, 31, 40, 0.85);
+    background: color-mix(in srgb, var(--app-surface) 85%, transparent);
     color: var(--app-text-muted);
 
     a {
@@ -553,7 +564,7 @@ html.dark-theme {
   }
 }
 
-/* Respect user preference for reduced motion across transitions and animations. */
+/* Respect user preference for reduced motion across transitions, animations, and router view transitions. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -562,5 +573,56 @@ html.dark-theme {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Clean print layout: hide interactive chrome, unlock scrolling containers, and print in light mode. */
+@media print {
+  html,
+  html.dark-theme {
+    color-scheme: light !important;
+  }
+
+  body,
+  .app-main-content,
+  .public-shell {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .app-toolbar,
+  .app-sidenav,
+  .offline-banner,
+  .skip-link,
+  .page-actions,
+  app-messenger-dock,
+  app-site-footer,
+  app-offer-selection-bar,
+  app-list-selection-bar {
+    display: none !important;
+  }
+
+  .app-container.app-shell,
+  .app-sidenav-container,
+  .mat-drawer-content {
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+  }
+
+  .app-content {
+    padding: 0 !important;
+  }
+
+  html .mat-mdc-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border-color: #d1d5db !important;
   }
 }

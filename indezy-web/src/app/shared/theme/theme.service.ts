@@ -63,6 +63,10 @@ export class ThemeService implements OnDestroy {
   private render(): void {
     const dark = this.preference === 'dark' || (this.preference === 'auto' && !!this.media?.matches);
     document.documentElement.classList.toggle(DARK_CLASS, dark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', dark ? '#13121b' : '#f5f2ff');
+    }
     this.darkSubject.next(dark);
   }
 }

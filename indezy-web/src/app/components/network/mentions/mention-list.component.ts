@@ -43,7 +43,7 @@ let lists = 0;
       border: 1px solid var(--app-border);
       border-radius: 12px;
       background: var(--app-surface);
-      box-shadow: 0 8px 24px rgba(15, 12, 40, 0.16);
+      box-shadow: var(--app-overlay-shadow);
       list-style: none;
     }
 

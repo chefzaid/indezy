@@ -21,9 +21,13 @@
       border: 2px solid var(--app-surface);
       box-shadow: 0 0 0 1px var(--app-border);
 
+      &.stage-dot {
+        background: var(--dot-color);
+      }
+
       &.home {
-        background: #fbbf24;
-        border-color: #1b1b24;
+        background: var(--app-highlight);
+        border-color: var(--app-text);
       }
     }
   }
@@ -31,7 +35,7 @@
   .opportunity-map {
     height: min(70vh, 640px);
     min-height: 320px;
-    border-radius: 12px;
+    border-radius: var(--app-radius);
     border: 1px solid var(--app-border);
     // The map stays below the toolbar and the menus.
     z-index: 0;
@@ -45,6 +49,16 @@
     a {
       color: var(--app-link);
     }
+  }
+}
+
+:host-context(html.dark-theme) {
+  .opportunity-map-page .map-legend .dot.stage-dot {
+    background: color-mix(in srgb, var(--dot-color) 60%, white);
+  }
+
+  .opportunity-map-page .opportunity-map ::ng-deep .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
   }
 }
 

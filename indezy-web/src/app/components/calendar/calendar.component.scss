@@ -1,6 +1,8 @@
 .month-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 4px;
 }
 
@@ -13,8 +15,9 @@
 
 .month-grid {
   margin-top: 16px;
-  border: 1px solid var(--app-border, rgba(0, 0, 0, 0.12));
-  border-radius: 8px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  background: var(--app-surface);
   overflow: hidden;
 }
 
@@ -179,6 +182,11 @@
 
 // On a phone a day shows how many steps it has; the picked day lists them below the grid.
 @media (max-width: 599.98px) {
+  .month-name {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
   .day {
     min-height: 48px;
     align-items: center;

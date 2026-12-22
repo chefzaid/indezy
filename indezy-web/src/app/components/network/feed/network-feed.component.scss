@@ -342,7 +342,7 @@
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  box-shadow: 0 6px 18px rgba(15, 12, 40, 0.2);
+  box-shadow: var(--app-overlay-shadow);
   cursor: pointer;
   animation: drop-in 200ms ease-out;
 
@@ -431,7 +431,7 @@
     border-radius: 18px;
     background: var(--mat-sys-primary);
     color: var(--mat-sys-on-primary);
-    box-shadow: 0 6px 18px rgba(15, 12, 40, 0.25);
+    box-shadow: var(--app-overlay-shadow);
     cursor: pointer;
 
     &:focus-visible {

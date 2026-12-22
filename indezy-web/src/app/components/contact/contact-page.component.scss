@@ -40,8 +40,9 @@ form {
   gap: 8px;
   margin: 0 0 16px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--mat-sys-surface-container);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  background: var(--app-subtle);
 }
 
 .sent mat-icon {

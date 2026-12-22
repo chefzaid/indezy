@@ -51,12 +51,10 @@ mat-card-content {
 }
 
 mat-progress-bar.level-NEAR {
-  --mdc-linear-progress-active-indicator-color: var(--app-warning);
   --mat-progress-bar-active-indicator-color: var(--app-warning);
 }
 
 mat-progress-bar.level-EXCEEDED {
-  --mdc-linear-progress-active-indicator-color: var(--app-danger);
   --mat-progress-bar-active-indicator-color: var(--app-danger);
 }
 

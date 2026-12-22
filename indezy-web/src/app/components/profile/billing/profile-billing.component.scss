@@ -147,7 +147,7 @@
     max-width: 520px;
     height: auto;
     border: 1px solid var(--app-border);
-    box-shadow: 0 6px 18px rgba(15, 12, 40, 0.08);
+    box-shadow: var(--app-card-shadow-hover);
   }
 }
 
@@ -234,7 +234,7 @@ li.cdk-drag-preview {
   gap: 8px;
   padding: 4px 8px;
   background: var(--app-surface, #fff);
-  box-shadow: 0 6px 18px rgba(15, 12, 40, 0.16);
+  box-shadow: var(--app-overlay-shadow);
   border-radius: 6px;
 }
 

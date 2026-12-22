@@ -7,6 +7,16 @@
   &.app-shell {
     height: 100vh;
     height: 100dvh;
+
+    &.with-messenger {
+      --app-messenger-offset: 60px;
+    }
+  }
+}
+
+@media (max-width: 1099.98px) {
+  .app-container.app-shell.with-messenger {
+    --app-messenger-offset: 0px;
   }
 }
 
@@ -196,25 +206,41 @@
 }
 
 @media (max-width: 599.98px) {
-  .app-toolbar .user-button .user-name {
+  .app-toolbar .user-button .user-name,
+  .app-toolbar .user-button mat-icon[iconPositionEnd] {
     display: none;
   }
 
-  // Five buttons and the logo fit a 360px phone without scrolling the page sideways.
+  // Six buttons and a compact logo fit a 320–360px phone without overflowing horizontally.
   .app-toolbar {
     gap: 0;
     padding: 0 4px;
+    overflow-x: clip;
+
+    .app-logo-link {
+      margin-left: 2px;
+
+      ::ng-deep img,
+      ::ng-deep svg {
+        height: 22px !important;
+        width: auto;
+      }
+    }
 
     .mat-mdc-icon-button {
-      --mat-icon-button-state-layer-size: 40px;
-      width: 40px;
-      height: 40px;
-      padding: 8px;
+      --mat-icon-button-state-layer-size: 38px;
+      width: 38px;
+      height: 38px;
+      padding: 7px;
     }
 
     .user-button {
-      min-width: 0;
+      min-width: 38px;
       padding: 0 4px;
+
+      mat-icon {
+        margin: 0;
+      }
     }
   }
 

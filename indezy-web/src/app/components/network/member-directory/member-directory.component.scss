@@ -170,7 +170,7 @@
   transition: box-shadow 150ms ease, transform 150ms ease;
 
   &:hover {
-    box-shadow: 0 6px 20px rgba(15, 12, 40, 0.09);
+    box-shadow: var(--app-card-shadow-hover);
     transform: translateY(-1px);
   }
 

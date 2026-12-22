@@ -99,7 +99,7 @@ app-markdown-view {
       height: auto;
       border: 1px solid var(--app-border);
       border-radius: 12px;
-      box-shadow: 0 6px 18px rgba(15, 12, 40, 0.08);
+      box-shadow: var(--app-card-shadow-hover);
     }
 
     figcaption {

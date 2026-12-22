@@ -23,7 +23,7 @@
   border-bottom: none;
   border-radius: 12px 12px 0 0;
   background: var(--app-surface);
-  box-shadow: 0 -4px 24px rgba(15, 12, 40, 0.14);
+  box-shadow: var(--app-overlay-shadow);
   overflow: hidden;
 }
 

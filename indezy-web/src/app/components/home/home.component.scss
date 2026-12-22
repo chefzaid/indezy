@@ -78,7 +78,7 @@
   border: 1px solid var(--app-border);
   border-radius: 12px;
   background: var(--app-surface);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--app-overlay-shadow);
 }
 
 .lane {
