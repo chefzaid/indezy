@@ -124,6 +124,7 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      <button mat-button type="button" (click)="close()">{{ 'common.close' | translate }}</button>
       @if (debrief) {
         <button mat-button type="button" (click)="edit()" data-ai-debrief-edit>{{ 'ai.debrief.edit' | translate }}</button>
         <button mat-stroked-button type="button" (click)="keepAsNote()" [disabled]="keeping" data-ai-debrief-note>
@@ -134,7 +135,6 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
           {{ 'ai.debrief.read' | translate }}
         </button>
       }
-      <button mat-button type="button" (click)="close()">{{ 'common.close' | translate }}</button>
     </mat-dialog-actions>
   `,
   styles: [`

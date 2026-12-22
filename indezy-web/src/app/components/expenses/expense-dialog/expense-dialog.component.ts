@@ -46,7 +46,7 @@ export interface ExpenseDialogData {
 export function showReceipt(receipt: ExpenseReceipt, expenses: ExpenseService, dialog: MatDialog, notifications: NotificationService): void {
   expenses.receiptContent(receipt.id).subscribe({
     next: blob => dialog.open(AttachmentPreviewDialogComponent, {
-      data: { fileName: receipt.fileName, contentType: receipt.contentType || blob.type, blob }, maxWidth: '96vw'
+      data: { fileName: receipt.fileName, contentType: receipt.contentType || blob.type, blob }, maxWidth: '95vw'
     }),
     error: () => notifications.error('expenses.receiptLoadError')
   });

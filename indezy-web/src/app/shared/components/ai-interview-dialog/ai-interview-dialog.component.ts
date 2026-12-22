@@ -59,11 +59,11 @@ export interface AiInterviewDialogData {
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      <button mat-button type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
       <button mat-button type="button" (click)="prepare()" [disabled]="preparing">{{ 'ai.interview.again' | translate }}</button>
       <button mat-stroked-button type="button" (click)="keepAsNote()" [disabled]="!preparation || keeping" data-ai-interview-note>
         {{ 'ai.interview.keep' | translate }}
       </button>
-      <button mat-flat-button color="primary" type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
     </mat-dialog-actions>
   `,
   styles: [`

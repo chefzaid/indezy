@@ -13,5 +13,5 @@
 <mat-dialog-actions align="end">
   <button mat-button type="button" mat-dialog-close data-confidential-cancel>{{ 'common.cancel' | translate }}</button>
   <button mat-stroked-button type="button" (click)="publishAnyway()" data-confidential-publish>{{ 'network.confidentiality.publishAnyway' | translate }}</button>
-  <button mat-flat-button type="button" (click)="anonymize()" data-confidential-anonymize>{{ 'network.confidentiality.anonymize' | translate }}</button>
+  <button mat-flat-button color="primary" type="button" (click)="anonymize()" data-confidential-anonymize>{{ 'network.confidentiality.anonymize' | translate }}</button>
 </mat-dialog-actions>

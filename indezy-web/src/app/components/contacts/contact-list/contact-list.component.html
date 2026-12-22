@@ -8,10 +8,10 @@
         <div class="search-filters">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
             <mat-label>{{ 'contacts.searchContact' | translate }}</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
             <input aria-label="{{ 'contacts.searchContact' | translate }}" matInput [(ngModel)]="searchQuery"
               (input)="onSearchChange($any($event.target).value || '')"
               [placeholder]="'contacts.searchPlaceholder' | translate">
-            <mat-icon matSuffix>search</mat-icon>
           </mat-form-field>
 
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">

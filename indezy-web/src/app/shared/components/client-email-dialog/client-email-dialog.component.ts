@@ -81,6 +81,7 @@ export interface ClientEmailDialogData {
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      <button mat-button type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
       <button mat-button type="button" (click)="copy()" data-client-email-copy><mat-icon>content_copy</mat-icon>{{ 'emails.copy' | translate }}</button>
       <a mat-stroked-button [href]="mailto" data-client-email-open><mat-icon>open_in_new</mat-icon>{{ 'emails.open' | translate }}</a>
       @if (status?.available) {

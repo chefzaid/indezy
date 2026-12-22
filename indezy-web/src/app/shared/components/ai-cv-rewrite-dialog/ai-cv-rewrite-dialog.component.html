@@ -212,9 +212,8 @@
 </mat-dialog-content>
 <mat-dialog-actions align="end">
   @if (rewrite) {
-    @if (tailored) {
-      <button mat-button type="button" mat-dialog-close data-ai-cv-close>{{ 'common.close' | translate }}</button>
-    } @else {
+    <button mat-button type="button" mat-dialog-close data-ai-cv-close>{{ 'common.close' | translate }}</button>
+    @if (!tailored) {
       <button mat-button type="button" (click)="again()" data-ai-cv-again>{{ 'ai.cv.again' | translate }}</button>
       <button mat-stroked-button type="button" (click)="approve()" [disabled]="approving" data-ai-cv-approve>
         <mat-icon>person</mat-icon>{{ 'ai.cv.approve' | translate }}

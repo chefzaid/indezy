@@ -42,7 +42,7 @@
 <mat-dialog-actions align="end">
   <button mat-button type="button" mat-dialog-close>{{ 'network.post.cancel' | translate }}</button>
   @if (!request.direct) {
-    <button mat-flat-button type="button" [disabled]="!valid" (click)="done()" data-group-done>
+    <button mat-flat-button color="primary" type="button" [disabled]="!valid" (click)="done()" data-group-done>
       {{ (request.title === null ? 'network.groups.create' : 'network.groups.add') | translate: { count: chosen.size } }}
     </button>
   }

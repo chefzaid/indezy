@@ -215,7 +215,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   weighFit(): void {
     if (this.project?.id) {
       const data: AiFitDialogData = { projectId: this.project.id };
-      this.dialog.open(AiFitDialogComponent, { data, width: '720px', maxWidth: '96vw', autoFocus: false });
+      this.dialog.open(AiFitDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
     }
   }
 
@@ -223,7 +223,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   prepareInterview(): void {
     if (this.project?.id) {
       const data: AiInterviewDialogData = { projectId: this.project.id };
-      this.dialog.open(AiInterviewDialogComponent, { data, width: '720px', maxWidth: '96vw', autoFocus: false });
+      this.dialog.open(AiInterviewDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
     }
   }
 
@@ -232,7 +232,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (this.project?.id) {
       const data: AiDebriefDialogData = { projectId: this.project.id, status: this.project.status, project: this.project };
       this.dialog.open<AiDebriefDialogComponent, AiDebriefDialogData, boolean>(AiDebriefDialogComponent,
-        { data, width: '720px', maxWidth: '96vw', autoFocus: 'first-tabbable' }).afterClosed().subscribe(added => {
+        { data, width: '720px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed().subscribe(added => {
         if (added) {
           this.loadProject();
           this.loadSteps();
@@ -245,7 +245,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   prepareNegotiation(): void {
     if (this.project?.id) {
       const data: AiNegotiationDialogData = { projectId: this.project.id };
-      this.dialog.open(AiNegotiationDialogComponent, { data, width: '640px', maxWidth: '96vw', autoFocus: false });
+      this.dialog.open(AiNegotiationDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: false });
     }
   }
 
@@ -258,7 +258,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     const kind: AiMessageKind = project.status === ProjectStatus.CONTACT ? 'APPLICATION' :
       isRefusedStatus(project.status) ? 'DECLINE' : 'FOLLOW_UP';
     const data: AiMessageDialogData = { projectId: project.id, kind };
-    this.dialog.open(AiMessageDialogComponent, { data, width: '720px', maxWidth: '96vw', autoFocus: false });
+    this.dialog.open(AiMessageDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
   }
 
   ngOnInit(): void {
@@ -510,7 +510,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   /** Turned down: the prospection emails to the ESN contacts open at once, to find the next mission. */
   prospect(): void {
-    this.dialog.open(AiAvailabilityDialogComponent, { width: '720px', maxWidth: '96vw', autoFocus: false, data: { prospect: true } });
+    this.dialog.open(AiAvailabilityDialogComponent, { width: '720px', maxWidth: '95vw', autoFocus: false, data: { prospect: true } });
   }
 
   getStatusColor(status?: ProjectStatus): string {

@@ -29,9 +29,9 @@ Graphical, visual, responsive, accessibility, and component-standardization audi
 
 ### Batch D — Dialog Standardization & Form Widgets
 
-- [ ] **Fix missing/reversed/mis-styled dialog action buttons**: add explicit Close/Cancel buttons to `project-email-dialog`, `client-email-dialog`, and `ai-cv-rewrite-dialog`; fix Close button order in `ai-debrief-dialog`; use `mat-button` (not primary `mat-flat-button`) for Close in `ai-interview-dialog`, `ai-negotiation-dialog`, and `compliance-preview-dialog`.
-- [ ] **Standardize dialog configs, defaults & shared utility styles**: add `MAT_FORM_FIELD_DEFAULT_OPTIONS` (`outline`) in `app.config.ts`, standardize dialog widths + remove `96vw` overrides & body `min-width` hacks, align `mat-dialog-content` top padding, add `color="primary"` consistency on network dialogs, and align `attachment-preview-dialog` with `compliance-preview-dialog` (Download + Open in new tab).
-- [ ] **Standardize filter bars & form widgets**: consistent `subscriptSizing="dynamic"` in filter cards (`project-advanced-filters`, etc.), search icon placement (`matPrefix`), Clear Filters icon (`clear`), destructive button `color="warn"` consistency, and unify date/time picker styling (`interview-step-dialog` mobile row, `booking-settings-dialog` time fields).
+- [x] **Fix missing/reversed/mis-styled dialog action buttons**: add explicit Close/Cancel buttons to `project-email-dialog`, `client-email-dialog`, and `ai-cv-rewrite-dialog`; fix Close button order in `ai-debrief-dialog`; use `mat-button` (not primary `mat-flat-button`) for Close in `ai-interview-dialog`, `ai-negotiation-dialog`, and `compliance-preview-dialog`.
+- [x] **Standardize dialog configs, defaults & shared utility styles**: add `MAT_FORM_FIELD_DEFAULT_OPTIONS` (`outline`) in `app.config.ts`, standardize dialog widths + remove `96vw` overrides & body `min-width` hacks, align `mat-dialog-content` top padding, add `color="primary"` consistency on network dialogs, and align `attachment-preview-dialog` with `compliance-preview-dialog` (Download + Open in new tab).
+- [x] **Standardize filter bars & form widgets**: consistent `subscriptSizing="dynamic"` in filter cards (`project-advanced-filters`, etc.), search icon placement (`matPrefix`), Clear Filters icon (`clear`), destructive button `color="warn"` consistency, and unify date/time picker styling (`interview-step-dialog` mobile row, `booking-settings-dialog` time fields).
 
 ### Batch E — Navigation, Profile, Admin & Global Search Polish
 

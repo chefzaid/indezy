@@ -68,7 +68,7 @@ export class ProfilePersonalInfoComponent {
   /** Fills the form from a CV read with AI, once what to take is reviewed; saving stays the member's. */
   importCv(): void {
     const data: CvImportData = { current: this.form.getRawValue(), languages: this.availableLanguages };
-    this.dialog.open(ProfileCvImportDialogComponent, { data, width: '640px', maxWidth: '96vw', autoFocus: false }).afterClosed()
+    this.dialog.open(ProfileCvImportDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: false }).afterClosed()
       .subscribe(patch => {
         if (patch && Object.keys(patch).length) {
           this.form.patchValue(patch);

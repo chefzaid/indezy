@@ -274,7 +274,7 @@ export class QuotesComponent implements OnInit {
         this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, quote, quoteDraft: written, forQuote: true,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
-        this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '96vw', autoFocus: false })
+        this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
           .afterClosed().subscribe((draft?: QuoteDraft) => {
             if (draft) {
               // Refused or not saved, the dialog opens again with what was written; saved meanwhile elsewhere, the list is read again.

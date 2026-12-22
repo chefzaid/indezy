@@ -28,6 +28,11 @@
     flex: 2;
     min-width: 0;
   }
+
+  @media (max-width: 599.98px) {
+    flex-direction: column;
+    gap: 0;
+  }
 }
 
 .checklist {

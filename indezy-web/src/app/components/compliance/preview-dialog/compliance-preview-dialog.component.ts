@@ -29,17 +29,17 @@ import { saveBlob } from '../../../shared/utils/download-file';
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      <button mat-button type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
       @if (safeOpenUrl) {
         <a mat-stroked-button [href]="safeOpenUrl" target="_blank" rel="noopener noreferrer" data-preview-open-tab>
           <mat-icon>open_in_new</mat-icon>{{ 'common.openInNewTab' | translate }}
         </a>
       }
       @if (blob) {
-        <button mat-stroked-button type="button" (click)="download()">
+        <button mat-flat-button color="primary" type="button" (click)="download()">
           <mat-icon>download</mat-icon>{{ 'compliance.download' | translate }}
         </button>
       }
-      <button mat-flat-button color="primary" type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
     </mat-dialog-actions>
   `,
   styles: [`

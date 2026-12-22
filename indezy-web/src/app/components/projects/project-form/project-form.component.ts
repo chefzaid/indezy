@@ -472,7 +472,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   readPosting(prefill?: string | null): void {
     const initialText = (prefill ?? this.capturedPosting ?? '').trim();
     const data: AiPostingDialogData | undefined = initialText ? { initialText } : undefined;
-    this.dialog.open(AiPostingDialogComponent, { width: '720px', maxWidth: '96vw', autoFocus: 'textarea', data }).afterClosed()
+    this.dialog.open(AiPostingDialogComponent, { width: '720px', maxWidth: '95vw', autoFocus: 'textarea', data }).afterClosed()
       .pipe(takeUntil(this.destroy$)).subscribe((result?: AiPostingResult) => {
         if (result) {
           this.fillFromPosting(result);

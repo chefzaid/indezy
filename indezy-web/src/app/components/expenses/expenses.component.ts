@@ -221,7 +221,7 @@ export class ExpensesComponent implements OnInit {
         const data: ExpenseDialogData = { projects: projects.filter(project => project.status === ProjectStatus.WON || project.id === expense?.projectId),
           expense, draft: written, receipt: writtenReceipt, spentOn: expense ? undefined : this.newExpenseDay(),
           car: hasVehicle(type, horsepower) ? { type, horsepower, electric: !!preferences?.vehicleElectric } : null, yearExpenses: this.expenses };
-        const ref = this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '96vw', autoFocus: false });
+        const ref = this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '95vw', autoFocus: false });
         ref.afterClosed().subscribe((draft?: ExpenseDraft) => {
           if (draft) {
             // Refused or not saved, the dialog opens again with what was written, its receipt too; saved, its month is shown.

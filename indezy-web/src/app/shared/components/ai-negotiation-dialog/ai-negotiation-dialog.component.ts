@@ -54,8 +54,8 @@ export interface AiNegotiationDialogData {
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="prepare()" [disabled]="preparing">{{ 'ai.negotiation.again' | translate }}</button>
-      <button mat-flat-button color="primary" type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
+      <button mat-button type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
+      <button mat-stroked-button type="button" (click)="prepare()" [disabled]="preparing">{{ 'ai.negotiation.again' | translate }}</button>
     </mat-dialog-actions>
   `,
   styles: [`

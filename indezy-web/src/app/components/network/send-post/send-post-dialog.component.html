@@ -39,7 +39,7 @@
 </mat-dialog-content>
 <mat-dialog-actions align="end">
   <button mat-button type="button" mat-dialog-close>{{ 'common.cancel' | translate }}</button>
-  <button mat-flat-button type="button" (click)="send()" [disabled]="!chosen.size || sending || note.invalid" data-send-submit>
+  <button mat-flat-button color="primary" type="button" (click)="send()" [disabled]="!chosen.size || sending || note.invalid" data-send-submit>
     {{ 'network.send.submit' | translate: { count: chosen.size } }}
   </button>
 </mat-dialog-actions>

@@ -505,6 +505,12 @@ html.dark-theme .status-dot {
   border-radius: 0;
 }
 
+/* Prevent outlined form-field floating labels from clipping at the top of dialog bodies. */
+html .mat-mdc-dialog-content > form:first-child,
+html .mat-mdc-dialog-content > .mat-mdc-form-field:first-child {
+  padding-top: 4px;
+}
+
 /* Leaflet map popups and controls adapt to the dark theme (Leaflet mounts outside component encapsulation). */
 html.dark-theme {
   .leaflet-popup-content-wrapper,

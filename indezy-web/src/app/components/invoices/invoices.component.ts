@@ -232,7 +232,7 @@ export class InvoicesComponent implements OnInit {
         this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
-        this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '96vw', autoFocus: false })
+        this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
           .afterClosed().subscribe((draft?: InvoiceDraft) => {
             if (draft) {
               this.saveDraft(invoice, draft);
@@ -257,7 +257,7 @@ export class InvoicesComponent implements OnInit {
         this.openingDialog = false;
         this.toInvoice = reports;
         this.cdr.markForCheck();
-        this.dialog.open(InvoiceReportDialogComponent, { data: reports, width: '640px', maxWidth: '96vw', autoFocus: false })
+        this.dialog.open(InvoiceReportDialogComponent, { data: reports, width: '640px', maxWidth: '95vw', autoFocus: false })
           .afterClosed().subscribe((report?: InvoiceableReport) => {
             if (report) {
               this.apply(this.invoiceService.fromReport(report.projectId, report.year, report.month), 'invoices.fromReportCreated',
@@ -288,7 +288,7 @@ export class InvoicesComponent implements OnInit {
 
   /** Matches a bank statement with the invoices awaiting payment, then shows those marked paid from it. */
   matchStatement(): void {
-    this.dialog.open(InvoiceBankDialogComponent, { width: '680px', maxWidth: '96vw', autoFocus: false })
+    this.dialog.open(InvoiceBankDialogComponent, { width: '680px', maxWidth: '95vw', autoFocus: false })
       .afterClosed().subscribe((paid?: Invoice[]) => {
         if (paid?.length) {
           const byId = new Map(paid.map(invoice => [invoice.id, invoice]));

@@ -145,7 +145,7 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
     const current: Partial<UserProfile> = { ...this.profile, ...this.imported, firstName: about.firstName, lastName: about.lastName,
       position: about.position, city: about.city, skills: this.skills };
     const data: CvImportData = { current, languages: [...PROFILE_LANGUAGES] };
-    this.dialog.open(ProfileCvImportDialogComponent, { data, width: '640px', maxWidth: '96vw', autoFocus: false }).afterClosed()
+    this.dialog.open(ProfileCvImportDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: false }).afterClosed()
       .pipe(takeUntil(this.destroy$)).subscribe(patch => {
         if (!patch || !Object.keys(patch).length) {
           return;

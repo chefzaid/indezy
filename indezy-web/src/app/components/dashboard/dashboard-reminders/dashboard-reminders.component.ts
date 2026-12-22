@@ -63,12 +63,12 @@ export class DashboardRemindersComponent {
 
   /** Opens the AI drafter of the availability announcement. */
   announce(): void {
-    this.dialog.open(AiAvailabilityDialogComponent, { width: '720px', maxWidth: '96vw', autoFocus: false });
+    this.dialog.open(AiAvailabilityDialogComponent, { width: '720px', maxWidth: '95vw', autoFocus: false });
   }
 
   /** Opens the prospection emails to the ESN contacts at once, to find the next mission. */
   prospect(): void {
-    this.dialog.open(AiAvailabilityDialogComponent, { width: '720px', maxWidth: '96vw', autoFocus: false, data: { prospect: true } });
+    this.dialog.open(AiAvailabilityDialogComponent, { width: '720px', maxWidth: '95vw', autoFocus: false, data: { prospect: true } });
   }
 
   /** Drafts the follow-up of a message waiting for an answer, from the opportunity it was about. */
@@ -77,7 +77,7 @@ export class DashboardRemindersComponent {
       return;
     }
     const data: AiMessageDialogData = { projectId: due.projectId, kind: 'FOLLOW_UP' };
-    this.dialog.open(AiMessageDialogComponent, { data, width: '720px', maxWidth: '96vw', autoFocus: false });
+    this.dialog.open(AiMessageDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
   }
 
   /** Opens the payment reminder of an overdue invoice, read whole first. */
