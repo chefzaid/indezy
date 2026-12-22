@@ -37,6 +37,7 @@ class DocumentFontIntegrationTest extends TwoAccountsIntegrationTest {
         Map<String, Object> removed = call(alice, HttpMethod.DELETE, "/users/billing/font", null, Map.class).getBody();
         assertThat(removed).containsEntry("font", "SANS").containsEntry("fontFileId", null);
         // Without an uploaded font, choosing it falls back to the sans-serif one.
+        identity.put("version", removed.get("version"));
         identity.put("font", "CUSTOM");
         assertThat(call(alice, HttpMethod.PUT, "/users/billing", identity, Map.class).getBody()).containsEntry("font", "SANS");
     }

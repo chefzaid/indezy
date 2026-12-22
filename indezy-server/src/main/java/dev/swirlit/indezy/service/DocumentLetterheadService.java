@@ -54,6 +54,7 @@ public class DocumentLetterheadService {
             BillingIdentity billing = Objects.requireNonNullElseGet(freelance.getBilling(), BillingIdentity::new);
             billing.setLetterheadId(saved.getId());
             freelance.setBilling(billing);
+            freelances.saveAndFlush(freelance);
             log.info("Workspace {} set letterhead {} ({} pages)", freelanceId, saved.getId(), pages);
             return BillingIdentityService.toDto(freelance);
         });
@@ -65,6 +66,7 @@ public class DocumentLetterheadService {
         Freelance freelance = freelance(freelanceId);
         if (freelance.getBilling() != null) {
             freelance.getBilling().setLetterheadId(null);
+            freelances.saveAndFlush(freelance);
         }
         return BillingIdentityService.toDto(freelance);
     }

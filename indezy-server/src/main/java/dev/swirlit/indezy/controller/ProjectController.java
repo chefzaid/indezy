@@ -190,7 +190,7 @@ public class ProjectController {
     @PutMapping("/kanban/{freelanceId}/reorder")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> reorderKanbanColumn(@PathVariable Long freelanceId,
-                                                    @RequestBody @NotNull @Size(max = 500) List<@NotNull Long> orderedProjectIds) {
+                                                    @RequestBody @NotNull @Size(max = 500) List<Long> orderedProjectIds) {
         accessGuard.requireFreelance(freelanceId);
         projectService.reorderKanbanColumn(freelanceId, orderedProjectIds);
         return ResponseEntity.noContent().build();

@@ -14,7 +14,9 @@ import java.time.Instant;
 @Table(name = "bookings", indexes = {
     @Index(name = "idx_bookings_freelance", columnList = "freelance_id"),
     // The notices job reads the recent bookings not told yet, every minute.
-    @Index(name = "idx_bookings_created", columnList = "created_at")
+    @Index(name = "idx_bookings_created", columnList = "created_at"),
+    @Index(name = "idx_bookings_contact", columnList = "contact_id"),
+    @Index(name = "idx_bookings_project", columnList = "project_id")
 })
 @Getter
 @Setter

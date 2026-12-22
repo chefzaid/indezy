@@ -73,6 +73,7 @@ public class DocumentLogoService {
         BillingIdentity billing = Objects.requireNonNullElseGet(freelance.getBilling(), BillingIdentity::new);
         billing.setLogoId(saved.getId());
         freelance.setBilling(billing);
+        freelances.saveAndFlush(freelance);
         log.info("Workspace {} set document logo {}", freelanceId, saved.getId());
         return BillingIdentityService.toDto(freelance);
     }
@@ -83,6 +84,7 @@ public class DocumentLogoService {
         Freelance freelance = freelance(freelanceId);
         if (freelance.getBilling() != null) {
             freelance.getBilling().setLogoId(null);
+            freelances.saveAndFlush(freelance);
         }
         return BillingIdentityService.toDto(freelance);
     }

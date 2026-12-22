@@ -124,7 +124,8 @@ class LetterheadIntegrationTest extends TwoAccountsIntegrationTest {
         byte[] issued = call(alice, HttpMethod.GET, "/invoices/" + invoice + "/pdf", null, byte[].class).getBody();
 
         // Every style setting changed or removed afterwards.
-        call(alice, HttpMethod.DELETE, "/users/billing/letterhead", null, Map.class);
+        Map<String, Object> removed = call(alice, HttpMethod.DELETE, "/users/billing/letterhead", null, Map.class).getBody();
+        identity.put("version", removed.get("version"));
         identity.putAll(Map.of("header", "Autre accroche", "footer", "autre.dev", "accentColor", "#7A1F1F", "font", "SANS", "theme", "MODERN"));
         assertThat(call(alice, HttpMethod.PUT, "/users/billing", identity, Map.class).getBody()).containsEntry("theme", "MODERN");
 

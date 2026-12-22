@@ -67,6 +67,7 @@ public class DocumentFontService {
         billing.setFontFamily(saved.getFamily());
         billing.setFont(DocumentFont.CUSTOM);
         freelance.setBilling(billing);
+        freelances.saveAndFlush(freelance);
         log.info("Workspace {} set document font {} ({})", freelanceId, saved.getId(), saved.getFamily());
         return BillingIdentityService.toDto(freelance);
     }
@@ -82,6 +83,7 @@ public class DocumentFontService {
             if (billing.getFont() == DocumentFont.CUSTOM) {
                 billing.setFont(DocumentFont.SANS);
             }
+            freelances.saveAndFlush(freelance);
         }
         return BillingIdentityService.toDto(freelance);
     }

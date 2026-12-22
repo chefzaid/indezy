@@ -23,7 +23,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Entity
-@Table(name = "users")
+@Table(name = "users", indexes = {
+    @Index(name = "idx_users_public_cv_profile", columnList = "public_cv_profile_id")
+})
 @Getter
 @Setter
 public class User extends BaseEntity {

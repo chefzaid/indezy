@@ -12,7 +12,10 @@ import lombok.Setter;
  * administrator lets it go, deleted when they reject it.
  */
 @Entity
-@Table(name = "network_held", indexes = @Index(name = "idx_network_held_author", columnList = "author_id"))
+@Table(name = "network_held", indexes = {
+    @Index(name = "idx_network_held_author", columnList = "author_id"),
+    @Index(name = "idx_network_held_community", columnList = "community_id")
+})
 @Getter
 @Setter
 public class NetworkHeld extends BaseEntity {

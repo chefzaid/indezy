@@ -86,6 +86,7 @@ class WorkspacePreferencesIntegrationTest extends TwoAccountsIntegrationTest {
                 "targetDailyRate", 700), Map.class).getBody();
         assertThat(override).containsEntry("targetDailyRate", 700);
 
+        profile = call(alice, HttpMethod.GET, "/users/profile", null, Map.class).getBody();
         profile.put("targetDailyRate", null);
         assertThat(call(alice, HttpMethod.PUT, "/users/profile", profile, Map.class).getBody().get("targetDailyRate"))
             .isNull();
