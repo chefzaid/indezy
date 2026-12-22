@@ -33,10 +33,13 @@ public class ActivityReportDto {
     /** The mission's agreed daily rate and the amount excluding VAT it gives for the worked days; null on public views. */
     private Integer dailyRate;
     private Double amount;
-    /** The mission's validator, emailed the validation link when the report is sent; null on public views or until chosen. */
+    /** The mission's primary and optional secondary validators, emailed the validation link when the report is sent. */
     private Long validatorContactId;
     @ToString.Exclude
     private String validatorContactName;
+    private Long secondaryValidatorContactId;
+    @ToString.Exclude
+    private String secondaryValidatorContactName;
     private LocalDate missionStart;
     private LocalDate missionEnd;
     private Instant submittedAt;

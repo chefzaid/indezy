@@ -282,10 +282,14 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     });
   }
 
-  /** Saves pending changes, then locks the month and shows its validation link. */
+  /** Designated validator names for the card summary (1 or 2 contacts). */
+  get validatorNames(): string {
+    return [this.report?.validatorContactName, this.report?.secondaryValidatorContactName].filter(Boolean).join(', ');
+  }
+
   /**
-   * Sends the month for validation, to the mission's validator; a mission without one asks for one first, or to send
-   * without an email, the link then shown to pass on.
+   * Sends the month for validation, to the mission's designated validator(s); a mission without one asks first, or to
+   * send without an email, the link then shown to pass on.
    */
   submit(): void {
     if (this.report?.validatorContactId) {
@@ -294,21 +298,31 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     }
     this.askValidator(true).subscribe(choice => {
       if (choice) {
-        this.send(choice.contactId ?? undefined);
+        this.send(choice.contactId ?? undefined, choice.secondaryContactId ?? undefined);
       }
     });
   }
 
-  /** Chooses or changes who validates the mission's reports, kept for the months to come. */
+  /** Chooses or changes who validates the mission's reports (1 or 2 contacts), kept for the months to come. */
   chooseValidator(): void {
     this.askValidator(false).pipe(
-      switchMap(choice => choice?.contactId ? this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId) : of(null)),
+      switchMap(choice => choice?.contactId
+        ? (choice.secondaryContactId !== undefined
+          ? this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId, choice.secondaryContactId)
+          : this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId))
+        : of(null)),
       takeUntil(this.destroy$)
     ).subscribe({
       next: month => {
         if (month && this.report) {
           // The days being recorded stay as they are.
-          this.report = { ...this.report, validatorContactId: month.validatorContactId, validatorContactName: month.validatorContactName };
+          this.report = {
+            ...this.report,
+            validatorContactId: month.validatorContactId,
+            validatorContactName: month.validatorContactName,
+            secondaryValidatorContactId: month.secondaryValidatorContactId,
+            secondaryValidatorContactName: month.secondaryValidatorContactName
+          };
           this.notifications.success('activityReports.validator.saved');
         }
       },
@@ -325,16 +339,23 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (this.project.clientId) {
       companies.push({ id: this.project.clientId, name: this.project.clientName ?? '' });
     }
-    const data: ActivityValidatorDialogData = { companies, contactId: this.report?.validatorContactId, sending };
+    const data: ActivityValidatorDialogData = {
+      companies,
+      contactId: this.report?.validatorContactId,
+      ...(this.report?.secondaryValidatorContactId ? { secondaryContactId: this.report.secondaryValidatorContactId } : {}),
+      sending
+    };
     return this.dialog.open<ActivityValidatorDialogComponent, ActivityValidatorDialogData, ActivityValidatorChoice>(
       ActivityValidatorDialogComponent, { data, width: '600px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed();
   }
 
-  private send(validatorContactId?: number): void {
+  private send(validatorContactId?: number, secondaryValidatorContactId?: number): void {
     this.isBusy = true;
     this.saveChanges()
       .pipe(
-        switchMap(() => this.reports.submit(this.project.id!, this.year, this.month, validatorContactId)),
+        switchMap(() => secondaryValidatorContactId
+          ? this.reports.submit(this.project.id!, this.year, this.month, validatorContactId, secondaryValidatorContactId)
+          : this.reports.submit(this.project.id!, this.year, this.month, validatorContactId)),
         takeUntil(this.destroy$)
       )
       .subscribe({

@@ -167,7 +167,7 @@ public class ActivityReportService {
 
     /** Locks the report and issues its validation link, replacing an earlier decision. */
     public ActivityReportLinkDto submit(Long projectId, YearMonth month) {
-        return submit(projectId, month, null);
+        return submit(projectId, month, null, null);
     }
 
     /**
@@ -175,9 +175,16 @@ public class ActivityReportService {
      * mission's validator first, emailed the link (by {@link ActivityReportEmails}, once this transaction is over).
      */
     public ActivityReportLinkDto submit(Long projectId, YearMonth month, Long validatorContactId) {
+        return submit(projectId, month, validatorContactId, null);
+    }
+
+    /** Locks the report and issues its validation link, optionally setting one or two designated validator contacts. */
+    public ActivityReportLinkDto submit(Long projectId, YearMonth month, Long validatorContactId, Long secondaryValidatorContactId) {
         Project project = findProject(projectId);
         if (validatorContactId != null) {
-            project.setActivityValidator(validatorContact(project, validatorContactId));
+            applyValidators(project, validatorContactId, secondaryValidatorContactId);
+        } else if (secondaryValidatorContactId != null && project.getActivityValidator() != null) {
+            applyValidators(project, project.getActivityValidator().getId(), secondaryValidatorContactId);
         }
         ActivityReport report = requireReport(projectId, month);
         if (!report.getStatus().isEditable()) {
@@ -193,10 +200,28 @@ public class ActivityReportService {
 
     /** Chooses, changes or forgets ({@code contactId} null) who validates the mission's reports; the month as it now reads. */
     public ActivityReportDto setValidator(Long projectId, YearMonth month, Long contactId) {
+        return setValidator(projectId, month, contactId, null);
+    }
+
+    /** Chooses, changes or forgets one or two contacts designated to validate the mission's reports. */
+    public ActivityReportDto setValidator(Long projectId, YearMonth month, Long contactId, Long secondaryContactId) {
         Project project = findProject(projectId);
-        project.setActivityValidator(contactId == null ? null : validatorContact(project, contactId));
-        log.info("Set the activity report validator of project {}", projectId);
+        applyValidators(project, contactId, secondaryContactId);
+        log.info("Set the activity report validator(s) of project {}", projectId);
         return findReport(projectId, month).map(report -> toDto(project, report, true)).orElseGet(() -> calendar(project, month, true));
+    }
+
+    private void applyValidators(Project project, Long primaryId, Long secondaryId) {
+        if (primaryId == null) {
+            project.setActivityValidator(null);
+            project.setSecondaryActivityValidator(null);
+            return;
+        }
+        Contact primary = validatorContact(project, primaryId);
+        Contact secondary = secondaryId != null && !Objects.equals(secondaryId, primaryId) ?
+            validatorContact(project, secondaryId) : null;
+        project.setActivityValidator(primary);
+        project.setSecondaryActivityValidator(secondary);
     }
 
     /** What the email asking the validator to answer says, and to whom; empty for a mission without a validator to email. */
@@ -206,15 +231,35 @@ public class ActivityReportService {
 
     @Transactional(readOnly = true)
     public Optional<LinkNotice> linkNotice(Long projectId, YearMonth month) {
+        return linkNotices(projectId, month).stream().findFirst();
+    }
+
+    /** Validation link email notices for the mission's 0, 1 or 2 designated validators with distinct email addresses. */
+    @Transactional(readOnly = true)
+    public List<LinkNotice> linkNotices(Long projectId, YearMonth month) {
         Project project = findProject(projectId);
-        Contact contact = project.getActivityValidator();
-        if (contact == null || contact.getEmail() == null || contact.getEmail().isBlank()) {
-            return Optional.empty();
+        List<Contact> recipients = Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
+            .filter(contact -> contact != null && contact.getEmail() != null && !contact.getEmail().isBlank())
+            .toList();
+        if (recipients.isEmpty()) {
+            return List.of();
         }
         ActivityReport report = requireReport(projectId, month);
-        return Optional.of(new LinkNotice(contact.getFirstName(), contact.getEmail().strip(), fullName(project.getFreelance()),
-            project.getFreelance().getEmail(), project.getRole(), approverOf(project).getCompanyName(), month, report.getWorkedDays(),
-            renderPdf(report)));
+        PdfFile pdf = renderPdf(report);
+        String consultantName = fullName(project.getFreelance());
+        String consultantEmail = project.getFreelance().getEmail();
+        String companyName = approverOf(project).getCompanyName();
+        double workedDays = report.getWorkedDays();
+        List<LinkNotice> notices = new ArrayList<>();
+        java.util.Set<String> seenEmails = new java.util.HashSet<>();
+        for (Contact contact : recipients) {
+            String email = contact.getEmail().strip();
+            if (seenEmails.add(email.toLowerCase(Locale.ROOT))) {
+                notices.add(new LinkNotice(contact.getFirstName(), email, consultantName, consultantEmail,
+                    project.getRole(), companyName, month, workedDays, pdf));
+            }
+        }
+        return notices;
     }
 
     /** What the freelancer is told of the validator's answer; empty when the link leads nowhere. */
@@ -440,6 +485,9 @@ public class ActivityReportService {
             Contact validator = project.getActivityValidator();
             dto.setValidatorContactId(validator != null ? validator.getId() : null);
             dto.setValidatorContactName(validator != null ? validator.getFullName() : null);
+            Contact secondaryValidator = project.getSecondaryActivityValidator();
+            dto.setSecondaryValidatorContactId(secondaryValidator != null ? secondaryValidator.getId() : null);
+            dto.setSecondaryValidatorContactName(secondaryValidator != null ? secondaryValidator.getFullName() : null);
             dto.setDailyRate(project.getDailyRate());
             dto.setAmount(project.getDailyRate() != null ? 0.0 : null);
         }

@@ -9,4 +9,5 @@ import lombok.NoArgsConstructor;
 public class ActivityReportValidatorRequest {
 
     private Long contactId;
+    private Long secondaryContactId;
 }

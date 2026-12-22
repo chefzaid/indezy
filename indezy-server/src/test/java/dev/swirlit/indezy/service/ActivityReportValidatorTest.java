@@ -69,14 +69,46 @@ class ActivityReportValidatorTest extends ActivityReportServiceTestSupport {
     void setValidator_ShouldChooseThenForgetTheValidator_OnAMonthWithoutReportToo() {
         when(reportRepository.findByProjectIdAndReportYearAndReportMonth(PROJECT_ID, 2026, 11)).thenReturn(Optional.empty());
         contact(12L, project.getFreelance(), "jean@capgemini.example");
+        Contact claire = contact(15L, project.getFreelance(), "claire@client.example");
+        claire.setFirstName("Claire");
+        claire.setLastName("Bernard");
 
-        ActivityReportDto chosen = service.setValidator(PROJECT_ID, NOVEMBER, 12L);
+        ActivityReportDto chosen = service.setValidator(PROJECT_ID, NOVEMBER, 12L, 15L);
         assertThat(chosen.getValidatorContactName()).isEqualTo("Jean Dupont");
+        assertThat(chosen.getSecondaryValidatorContactId()).isEqualTo(15L);
+        assertThat(chosen.getSecondaryValidatorContactName()).isEqualTo("Claire Bernard");
         assertThat(chosen.getId()).isNull();
+
+        ActivityReportDto deduplicated = service.setValidator(PROJECT_ID, NOVEMBER, 12L, 12L);
+        assertThat(deduplicated.getSecondaryValidatorContactId()).isNull();
+        assertThat(project.getSecondaryActivityValidator()).isNull();
 
         ActivityReportDto forgotten = service.setValidator(PROJECT_ID, NOVEMBER, null);
         assertThat(forgotten.getValidatorContactId()).isNull();
+        assertThat(forgotten.getSecondaryValidatorContactId()).isNull();
         assertThat(project.getActivityValidator()).isNull();
+        assertThat(project.getSecondaryActivityValidator()).isNull();
+    }
+
+    @Test
+    void linkNotices_ShouldReturnBothDistinctValidatorsWithSingleRenderedPdf() {
+        project.setMiddleman(esn);
+        project.getFreelance().setEmail("zoe@martin.example");
+        ActivityReport submitted = report(ActivityReportStatus.SUBMITTED);
+        submitted.setDays(List.of(new ActivityDay(LocalDate.of(2026, 11, 2), ActivityDayType.WORKED, false)));
+        when(pdfRenderer.render(any(ActivityReportDocument.class))).thenReturn(new byte[] {1, 2});
+        Contact jean = contact(12L, project.getFreelance(), "jean@capgemini.example");
+        Contact claire = contact(15L, project.getFreelance(), "claire@client.example");
+        claire.setFirstName("Claire");
+        claire.setLastName("Bernard");
+        project.setActivityValidator(jean);
+        project.setSecondaryActivityValidator(claire);
+
+        List<ActivityReportService.LinkNotice> notices = service.linkNotices(PROJECT_ID, NOVEMBER);
+        assertThat(notices).hasSize(2);
+        assertThat(notices.get(0).contactEmail()).isEqualTo("jean@capgemini.example");
+        assertThat(notices.get(1).contactEmail()).isEqualTo("claire@client.example");
+        assertThat(notices.get(1).contactFirstName()).isEqualTo("Claire");
     }
 
     @Test

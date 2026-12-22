@@ -12,12 +12,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.YearMonth;
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Sends the emails of an activity report's validation once the change is saved and outside its transaction: the link to
- * the mission's validator when the report is sent, and the answer to the freelancer. An email that cannot go leaves the
- * report as it is: the link is then shown for the freelancer to pass on, and the answer reads in Indezy.
+ * the mission's designated validator(s) when the report is sent, and the answer to the freelancer. An email that cannot
+ * go leaves the report as it is: the link is then shown for the freelancer to pass on, and the answer reads in Indezy.
  */
 @Component
 @RequiredArgsConstructor
@@ -29,20 +30,35 @@ public class ActivityReportEmails {
     private final ActivityReportService reports;
     private final UserRepository users;
 
-    /** The link, saying to whom it went when it was emailed to the mission's validator. */
+    /** The link, saying to whom it went when it was emailed to the mission's designated validator(s). */
     public ActivityReportLinkDto sendLink(Long projectId, YearMonth month, ActivityReportLinkDto link) {
         if (!mailer.configured()) {
             return link;
         }
-        Optional<ActivityReportService.LinkNotice> notice = reports.linkNotice(projectId, month);
-        if (notice.isEmpty()) {
+        List<ActivityReportService.LinkNotice> notices = reports.linkNotices(projectId, month);
+        if (notices.isEmpty()) {
             return link;
         }
-        ActivityReportService.LinkNotice found = notice.get();
-        String key = "activity-report-link-" + link.getReport().getId() + "-" + link.getExpiresAt().toEpochMilli();
-        if (deliver(composer.validationRequest(found, language(found.consultantEmail()), link.getToken(), link.getExpiresAt(), key),
-            "the validation link of activity report " + link.getReport().getId())) {
-            link.setEmailedTo(link.getReport().getValidatorContactName());
+        String baseKey = "activity-report-link-" + link.getReport().getId() + "-" + link.getExpiresAt().toEpochMilli();
+        List<String> recipientNames = List.of(
+            link.getReport().getValidatorContactName() != null ? link.getReport().getValidatorContactName() : "",
+            link.getReport().getSecondaryValidatorContactName() != null ? link.getReport().getSecondaryValidatorContactName() : ""
+        );
+        List<String> delivered = new ArrayList<>();
+        DocumentLanguage lang = language(notices.getFirst().consultantEmail());
+        for (int index = 0; index < notices.size(); index++) {
+            ActivityReportService.LinkNotice notice = notices.get(index);
+            String key = index == 0 ? baseKey : baseKey + "-" + (index + 1);
+            if (deliver(composer.validationRequest(notice, lang, link.getToken(), link.getExpiresAt(), key),
+                "the validation link of activity report " + link.getReport().getId())) {
+                String label = index < recipientNames.size() && !recipientNames.get(index).isBlank() ?
+                    recipientNames.get(index) :
+                    (notice.contactFirstName() != null && !notice.contactFirstName().isBlank() ? notice.contactFirstName() : notice.contactEmail());
+                delivered.add(label);
+            }
+        }
+        if (!delivered.isEmpty()) {
+            link.setEmailedTo(String.join(", ", delivered));
         }
         return link;
     }

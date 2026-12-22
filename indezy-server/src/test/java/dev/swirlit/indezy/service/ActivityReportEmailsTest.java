@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,7 +51,7 @@ class ActivityReportEmailsTest {
     @Test
     void sendLink_ShouldEmailTheValidatorInTheFreelancersLanguageAndSaySo() throws InterruptedException {
         when(mailer.configured()).thenReturn(true);
-        when(reports.linkNotice(7L, NOVEMBER)).thenReturn(Optional.of(notice));
+        when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of(notice));
         User user = new User();
         user.setLanguagePreference("en");
         when(users.findByEmail("zoe@martin.example")).thenReturn(Optional.of(user));
@@ -63,16 +64,37 @@ class ActivityReportEmailsTest {
     }
 
     @Test
+    void sendLink_ShouldEmailBothDesignatedValidatorsWhenTwoAreSet() throws InterruptedException {
+        when(mailer.configured()).thenReturn(true);
+        LinkNotice second = new LinkNotice("Claire", "claire@client.example", "Zoé Martin", "zoe@martin.example", "Développeur",
+            "Capgemini", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]));
+        when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of(notice, second));
+        when(users.findByEmail("zoe@martin.example")).thenReturn(Optional.empty());
+        Email firstEmail = mock(Email.class);
+        Email secondEmail = mock(Email.class);
+        when(composer.validationRequest(notice, DocumentLanguage.FR, "tok", expires, "activity-report-link-40-" + expires.toEpochMilli()))
+            .thenReturn(firstEmail);
+        when(composer.validationRequest(second, DocumentLanguage.FR, "tok", expires, "activity-report-link-40-" + expires.toEpochMilli() + "-2"))
+            .thenReturn(secondEmail);
+        ActivityReportLinkDto dto = link();
+        dto.getReport().setSecondaryValidatorContactName("Claire Bernard");
+
+        assertThat(emails.sendLink(7L, NOVEMBER, dto).getEmailedTo()).isEqualTo("Jean Dupont, Claire Bernard");
+        verify(mailer).send(firstEmail);
+        verify(mailer).send(secondEmail);
+    }
+
+    @Test
     void sendLink_ShouldLeaveTheLinkToPassOnWhenNothingCanBeEmailed() throws InterruptedException {
         // No mail relay, then no validator: nothing sent.
         assertThat(emails.sendLink(7L, NOVEMBER, link()).getEmailedTo()).isNull();
         when(mailer.configured()).thenReturn(true);
-        when(reports.linkNotice(7L, NOVEMBER)).thenReturn(Optional.empty());
+        when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of());
         assertThat(emails.sendLink(7L, NOVEMBER, link()).getEmailedTo()).isNull();
         verify(mailer, never()).send(any());
 
         // The relay refusing it: the link is still answered, in French without a preference.
-        when(reports.linkNotice(7L, NOVEMBER)).thenReturn(Optional.of(notice));
+        when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of(notice));
         when(users.findByEmail(any())).thenReturn(Optional.empty());
         when(composer.validationRequest(eq(notice), eq(DocumentLanguage.FR), any(), any(), any())).thenReturn(mock(Email.class));
         when(mailer.send(any())).thenThrow(new MailException("Resend answered 422"));

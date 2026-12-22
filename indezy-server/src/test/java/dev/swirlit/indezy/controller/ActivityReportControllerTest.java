@@ -132,7 +132,7 @@ class ActivityReportControllerTest {
     void submitAndRenewLink_ShouldAnswerTheTokenOnce() throws Exception {
         ActivityReportLinkDto link = new ActivityReportLinkDto("token-value", Instant.parse("2026-12-03T10:00:00Z"),
             report(ActivityReportStatus.SUBMITTED));
-        when(activityReportService.submit(7L, NOVEMBER, null)).thenReturn(link);
+        when(activityReportService.submit(7L, NOVEMBER, null, null)).thenReturn(link);
         when(activityReportService.renewLink(7L, NOVEMBER)).thenReturn(link);
 
         mockMvc.perform(post(BASE + "/2026/11/submit"))
@@ -149,12 +149,13 @@ class ActivityReportControllerTest {
     void submit_WithAValidator_ShouldMakeThemTheMissionsValidator() throws Exception {
         ActivityReportLinkDto link = new ActivityReportLinkDto("token-value", Instant.parse("2026-12-03T10:00:00Z"),
             report(ActivityReportStatus.SUBMITTED));
-        when(activityReportService.submit(7L, NOVEMBER, 12L)).thenReturn(link);
+        when(activityReportService.submit(7L, NOVEMBER, 12L, 15L)).thenReturn(link);
 
-        mockMvc.perform(post(BASE + "/2026/11/submit").contentType(MediaType.APPLICATION_JSON).content("{\"validatorContactId\":12}"))
+        mockMvc.perform(post(BASE + "/2026/11/submit").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"validatorContactId\":12,\"secondaryValidatorContactId\":15}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.token").value("token-value"));
-        verify(activityReportService).submit(7L, NOVEMBER, 12L);
+        verify(activityReportService).submit(7L, NOVEMBER, 12L, 15L);
     }
 
     @Test
@@ -162,12 +163,17 @@ class ActivityReportControllerTest {
         ActivityReportDto draft = report(ActivityReportStatus.DRAFT);
         draft.setValidatorContactId(12L);
         draft.setValidatorContactName("Jean Dupont");
-        when(activityReportService.setValidator(7L, NOVEMBER, 12L)).thenReturn(draft);
+        draft.setSecondaryValidatorContactId(15L);
+        draft.setSecondaryValidatorContactName("Claire Bernard");
+        when(activityReportService.setValidator(7L, NOVEMBER, 12L, 15L)).thenReturn(draft);
 
-        mockMvc.perform(put(BASE + "/2026/11/validator").contentType(MediaType.APPLICATION_JSON).content("{\"contactId\":12}"))
+        mockMvc.perform(put(BASE + "/2026/11/validator").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"contactId\":12,\"secondaryContactId\":15}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.validatorContactId").value(12))
-            .andExpect(jsonPath("$.validatorContactName").value("Jean Dupont"));
+            .andExpect(jsonPath("$.validatorContactName").value("Jean Dupont"))
+            .andExpect(jsonPath("$.secondaryValidatorContactId").value(15))
+            .andExpect(jsonPath("$.secondaryValidatorContactName").value("Claire Bernard"));
     }
 
     @Test
@@ -187,7 +193,8 @@ class ActivityReportControllerTest {
         mockMvc.perform(get(BASE + "/2026/11/pdf"))
             .andExpect(status().isOk())
             .andExpect(content().contentType(MediaType.APPLICATION_PDF))
-            .andExpect(header().string("Content-Disposition", "attachment; filename=\"CRA-2026-11-developer.pdf\""))
+            .andExpect(header().string("Content-Disposition",
+                "attachment; filename=\"CRA-2026-11-developer.pdf\"; filename*=UTF-8''CRA-2026-11-developer.pdf"))
             .andExpect(header().string("Cache-Control", "no-store"))
             .andExpect(content().bytes(new byte[] {37, 80, 68, 70}));
     }
@@ -237,7 +244,8 @@ class ActivityReportControllerTest {
         mockMvc.perform(get("/public/activity-reports/pdf").header(TOKEN_HEADER, "token-value"))
             .andExpect(status().isOk())
             .andExpect(content().contentType(MediaType.APPLICATION_PDF))
-            .andExpect(header().string("Content-Disposition", "attachment; filename=\"CRA-2026-11.pdf\""));
+            .andExpect(header().string("Content-Disposition",
+                "attachment; filename=\"CRA-2026-11.pdf\"; filename*=UTF-8''CRA-2026-11.pdf"));
     }
 
     @Test

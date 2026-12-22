@@ -50,18 +50,28 @@ export async function mockDemoWorkspace(page: Page, language: 'fr' | 'en', theme
   const day = (offset: number) => new Date(Date.now() - offset * 3600 * 1000).toISOString();
   const offers = [
     offer(1, { title: fr ? 'Développeur Java Spring Boot senior' : 'Senior Java Spring Boot Developer', company: 'Nova Conseil',
+      summary: fr ? 'Refonte d’un SI bancaire en Java 25 et Spring Boot avec architecture événementielle Kafka.'
+        : 'Modernizing a core banking platform in Java 25 and Spring Boot with Kafka event streaming.',
       rateMin: 600, rateMax: 700, city: 'Paris', departmentCode: '75', departmentName: 'Paris', publishedAt: day(2),
       match: { score: 92, skills: ['Java', 'Spring Boot', 'Kafka'], rate: 'MEETS', place: 'NEAR' } }),
     offer(2, { title: fr ? 'Architecte Kubernetes / AWS' : 'Kubernetes / AWS Architect', company: 'Atlas Digital',
+      summary: fr ? 'Conception d’une plateforme multi-cluster EKS, Terraform et GitOps en télétravail complet.'
+        : 'Designing a multi-cluster EKS, Terraform, and GitOps platform for a fully remote engineering team.',
       siteName: 'Collective.work', site: 'COLLECTIVE', rateMin: 750, rateMax: 850, workMode: 'REMOTE', remoteDaysPerWeek: 5,
       city: null, skills: ['Kubernetes', 'AWS', 'Terraform'], publishedAt: day(5) }),
     offer(3, { title: fr ? 'Tech lead Angular' : 'Angular Tech Lead', company: 'Héliade', siteName: 'Cherry Pick', site: 'CHERRY_PICK',
+      summary: fr ? 'Encadrement technique d’une équipe front-end Angular 22 / TypeScript sur un portail B2B.'
+        : 'Leading an Angular 22 / TypeScript frontend squad building a B2B customer portal.',
       rateMin: 620, rateMax: 680, city: 'Lyon', departmentCode: '69', departmentName: 'Rhône',
       skills: ['Angular', 'TypeScript', 'RxJS'], publishedAt: day(9) }),
     offer(4, { title: fr ? 'Data engineer Python / Spark' : 'Python / Spark Data Engineer',
       company: fr ? 'Énergie Verte' : 'GreenGrid Energy', siteName: 'LeHibou', site: 'LEHIBOU', rateMin: 580, rateMax: 650,
+      summary: fr ? 'Pipelines temps réel et lakehouse Spark / Airflow pour la prévision énergétique.'
+        : 'Building real-time Spark and Airflow lakehouse pipelines for energy forecasting.',
       city: 'Nantes', departmentCode: '44', departmentName: 'Loire-Atlantique', skills: ['Python', 'Spark', 'Airflow'], publishedAt: day(20) }),
     offer(5, { title: fr ? 'Développeur Go backend' : 'Backend Go Developer', company: 'Orion Services', siteName: 'Free-Work',
+      summary: fr ? 'Services haute performance en Go, gRPC et PostgreSQL pour une plateforme de paiement.'
+        : 'High-throughput Go, gRPC, and PostgreSQL microservices for a payment platform.',
       rateMin: 600, rateMax: 650, city: 'Lille', departmentCode: '59', departmentName: 'Nord',
       skills: ['Go', 'gRPC', 'PostgreSQL'], publishedAt: day(30) })
   ];
@@ -80,8 +90,9 @@ export async function mockDemoWorkspace(page: Page, language: 'fr' | 'en', theme
     site('TURNK', 'TurnK', 22), site('TWENTY_SEVEN', '27', 19), site('INSITO', 'Insitoo', 46),
     site('INDE_PRO', 'IndéPro', 27), site('PLACE_DES_MARCHES', 'PLACE', 36), site('TED', 'TED Europa', 42)
   ];
+  await page.route('**/api/offers/sites?*', route => route.fulfill({ json: sites }));
   await page.route('**/api/offers/sites', route => route.fulfill({ json: sites }));
-  await page.route('**/api/offers/sites/health', route => route.fulfill({ json: { sites, leftOut: [], refreshEnabled: true } }));
+  await page.route('**/api/offers/sites/health*', route => route.fulfill({ json: { sites, leftOut: [], refreshEnabled: true } }));
   await page.route('**/api/offers?*', route => route.fulfill({ json: { content: offers, page: 0, size: 20, totalElements: 3169, totalPages: 159,
     distanceAvailable: true, matchAvailable: true } }));
   await page.route('**/api/offers', route => route.fulfill({ json: { content: offers, page: 0, size: 20, totalElements: 3169, totalPages: 159,

@@ -10,4 +10,6 @@ public class ActivityReportSubmitRequest {
 
     /** One of the workspace's contacts with an email address; null keeps the mission's validator. */
     private Long validatorContactId;
+    /** Optional second validator contact with an email address. */
+    private Long secondaryValidatorContactId;
 }

@@ -103,4 +103,21 @@ describe('ActivityValidatorDialogComponent', () => {
     expect(component.isSaving).toBeFalse();
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
+
+  it('lets the user designate an optional second client/ESN approver contact', () => {
+    const claire: ContactDto = { id: 15, firstName: 'Claire', lastName: 'Bernard', email: 'claire@sg.example', clientId: 3, clientName: 'Société Générale' };
+    const fixture = create({ sending: false, contactId: 12, secondaryContactId: 15 }, { 5: [jean], 3: [claire, nameless] });
+    const component = fixture.componentInstance;
+
+    expect(component.secondaryCandidates.map(contact => contact.id)).toEqual([15]);
+    expect(component.form.controls.secondaryContactId.value).toBe(15);
+
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({
+      contactId: 12,
+      name: 'Jean Dupont',
+      secondaryContactId: 15,
+      secondaryName: 'Claire Bernard'
+    });
+  });
 });

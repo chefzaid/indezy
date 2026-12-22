@@ -29,7 +29,8 @@ import java.util.List;
     @Index(name = "idx_projects_middleman", columnList = "middleman_id"),
     @Index(name = "idx_projects_season", columnList = "season_id"),
     @Index(name = "idx_projects_source", columnList = "source_id"),
-    @Index(name = "idx_projects_activity_validator", columnList = "activity_validator_id")
+    @Index(name = "idx_projects_activity_validator", columnList = "activity_validator_id"),
+    @Index(name = "idx_projects_activity_validator_2", columnList = "activity_validator_2_id")
 })
 @Getter
 @Setter
@@ -204,6 +205,13 @@ public class Project extends BaseEntity {
     @OnDelete(action = OnDeleteAction.SET_NULL)
     @OptimisticLock(excluded = true)
     private Contact activityValidator;
+
+    /** Optional second contact designated to validate the mission's activity reports alongside {@link #activityValidator}. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "activity_validator_2_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @OptimisticLock(excluded = true)
+    private Contact secondaryActivityValidator;
 
     /** Job-hunting season the opportunity belongs to; null for opportunities outside any season. */
     @ManyToOne(fetch = FetchType.LAZY)

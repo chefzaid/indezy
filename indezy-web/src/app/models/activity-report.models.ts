@@ -61,9 +61,11 @@ export interface ActivityReport {
   amount?: number;
   missionStart?: string;
   missionEnd?: string;
-  /** The mission's validator, emailed the validation link when the report is sent. */
+  /** The mission's primary and optional secondary validators, emailed the validation link when the report is sent. */
   validatorContactId?: number;
   validatorContactName?: string;
+  secondaryValidatorContactId?: number;
+  secondaryValidatorContactName?: string;
   submittedAt?: string;
   linkExpiresAt?: string;
   validatorName?: string;

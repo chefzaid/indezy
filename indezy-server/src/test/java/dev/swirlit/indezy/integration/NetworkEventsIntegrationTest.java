@@ -153,7 +153,10 @@ class NetworkEventsIntegrationTest extends TwoAccountsIntegrationTest {
 
         // A title of accented letters folds into lines of 75 bytes at most, never cutting a letter in two.
         String title = "é".repeat(100);
-        Object meetup = call(alice, HttpMethod.POST, "/network/events", event(title, in(12), false, "Lyon", List.of()), Map.class).getBody().get("id");
+        // Pin the timestamps once so a minute rollover between POST and PUT never looks like a rescheduled event.
+        String initialStart = in(12);
+        String movedStart = LocalDateTime.parse(initialStart).plusHours(2).toString();
+        Object meetup = call(alice, HttpMethod.POST, "/network/events", event(title, initialStart, false, "Lyon", List.of()), Map.class).getBody().get("id");
         call(bob, HttpMethod.PUT, "/network/events/" + meetup + "/attendance?status=GOING", null, Map.class);
         assertThat(call(bob, HttpMethod.GET, "/network/events/" + meetup, null, Map.class).getBody()).containsEntry("title", title)
             .containsEntry("mine", "GOING");
@@ -174,11 +177,11 @@ class NetworkEventsIntegrationTest extends TwoAccountsIntegrationTest {
             .isEqualTo(HttpStatus.CONFLICT);
 
         // The same time again reminds no one; a new time reminds again.
-        assertThat(call(alice, HttpMethod.PUT, "/network/events/" + meetup, event("Apéro", in(12), false, "Lyon", List.of()), Map.class).getBody())
+        assertThat(call(alice, HttpMethod.PUT, "/network/events/" + meetup, event("Apéro", initialStart, false, "Lyon", List.of()), Map.class).getBody())
             .containsEntry("title", "Apéro");
         meetups.remindDue();
         assertThat(reminders(meetup)).isEqualTo(2);
-        call(alice, HttpMethod.PUT, "/network/events/" + meetup, event("Apéro", in(14), false, "Lyon", List.of()), Map.class);
+        call(alice, HttpMethod.PUT, "/network/events/" + meetup, event("Apéro", movedStart, false, "Lyon", List.of()), Map.class);
         meetups.remindDue();
         assertThat(reminders(meetup)).isEqualTo(4);
 

@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.integration;
 
+import dev.swirlit.indezy.model.enums.FeatureFlag;
 import dev.swirlit.indezy.service.CvProfileService;
+import dev.swirlit.indezy.service.FeatureFlagService;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,9 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private FeatureFlagService featureFlags;
 
     private long statementsFor(Runnable request) {
         return QueryCounts.statementsFor(entityManagerFactory, jdbcTemplate, request);
@@ -111,9 +116,11 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             }
             idOf(call(alice, HttpMethod.POST, "/users/educations", Map.of("school", "École " + index, "degree", "Master"), Map.class));
             idOf(call(alice, HttpMethod.POST, "/email-templates", Map.of("name", "Relance " + index, "subject", "Point", "body", "Bonjour"), Map.class));
-            // A month's activity report and a purchase order of the mission, for their lists.
-            String month = "/projects/" + mission + "/activity-reports/" + (2024 + index / 12) + "/" + (index % 12 + 1);
-            String day = String.format("%d-%02d-10", 2024 + index / 12, index % 12 + 1);
+            // A month's activity report and a purchase order of the mission, starting in 2026 so the yearly review
+            // exercises the same activity_report_days batch fetch at both 10 and 30 records.
+            int reportYear = 2026 - index / 12;
+            String month = "/projects/" + mission + "/activity-reports/" + reportYear + "/" + (index % 12 + 1);
+            String day = String.format("%d-%02d-10", reportYear, index % 12 + 1);
             assertThat(call(alice, HttpMethod.PUT, month, Map.of("days", List.of(Map.of("date", day, "type", "ONSITE", "halfDay", false))),
                 Map.class).getStatusCode().is2xxSuccessful()).as(month).isTrue();
             idOf(call(alice, HttpMethod.POST, "/projects/" + mission + "/purchase-orders", Map.of("number", "BC-" + index, "periodStart", day,
@@ -178,12 +185,15 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
         paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
+        // Refresh feature-flag cache right before each measurement pass so its 30s TTL never expires mid-run under load.
+        featureFlags.set(FeatureFlag.YEARLY_REVIEW, true);
         Map<String, Long> ten = new java.util.LinkedHashMap<>();
         paths.forEach(path -> ten.put(path, statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class))));
         // The CV each contact's email would carry, asked for every contact at once (as the prospection list asks).
         long fewContacts = statementsFor(() -> assertThat(call(alice, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + contactIds(),
             null, String.class).getStatusCode().is2xxSuccessful()).isTrue());
         seed(10, 30);
+        featureFlags.set(FeatureFlag.YEARLY_REVIEW, true);
         paths.forEach(path -> assertThat(statementsFor(() -> call(alice, HttpMethod.GET, path, null, String.class)))
             .as(path).isLessThanOrEqualTo(ten.get(path) + 1));
         assertThat(statementsFor(() -> call(alice, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + contactIds(), null, String.class)))

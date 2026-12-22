@@ -71,7 +71,9 @@ public class ActivityReportController {
         log.debug("POST /projects/{}/activity-reports/{}/{}/submit", projectId, year, month);
         accessGuard.requireProject(projectId);
         YearMonth period = YearMonth.of(year, month);
-        ActivityReportLinkDto link = activityReportService.submit(projectId, period, request == null ? null : request.getValidatorContactId());
+        ActivityReportLinkDto link = activityReportService.submit(projectId, period,
+            request == null ? null : request.getValidatorContactId(),
+            request == null ? null : request.getSecondaryValidatorContactId());
         return emails.sendLink(projectId, period, link);
     }
 
@@ -94,7 +96,9 @@ public class ActivityReportController {
                                           @Valid @RequestBody(required = false) ActivityReportValidatorRequest request) {
         log.debug("PUT /projects/{}/activity-reports/{}/{}/validator", projectId, year, month);
         accessGuard.requireProject(projectId);
-        return activityReportService.setValidator(projectId, YearMonth.of(year, month), request == null ? null : request.getContactId());
+        return activityReportService.setValidator(projectId, YearMonth.of(year, month),
+            request == null ? null : request.getContactId(),
+            request == null ? null : request.getSecondaryContactId());
     }
 
     @Operation(summary = "Reopen a report", description = "Back to draft: revokes the link and clears any approval or rejection")

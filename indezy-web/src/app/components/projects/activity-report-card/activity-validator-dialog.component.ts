@@ -23,16 +23,20 @@ export interface ValidatorCompany {
 
 export interface ActivityValidatorDialogData {
   companies: ValidatorCompany[];
-  /** The mission's validator, preselected. */
+  /** The mission's primary validator, preselected. */
   contactId?: number;
+  /** Optional second validator designated on the mission, preselected. */
+  secondaryContactId?: number;
   /** Asked on sending the report: it can then go without an email, the link shown to pass on. */
   sending: boolean;
 }
 
-/** The contact chosen, or null to send without an email; the dialog answers nothing when cancelled. */
+/** The contact(s) chosen, or null to send without an email; the dialog answers nothing when cancelled. */
 export interface ActivityValidatorChoice {
   contactId: number | null;
   name?: string;
+  secondaryContactId?: number | null;
+  secondaryName?: string;
 }
 
 const NEW_CONTACT = -1;
@@ -100,6 +104,19 @@ const NEW_CONTACT = -1;
             }
           </div>
         }
+        @if (secondaryCandidates.length) {
+          <mat-form-field appearance="outline" class="secondary-field">
+            <mat-label>{{ 'activityReports.validator.secondaryLabel' | translate }}</mat-label>
+            <mat-select formControlName="secondaryContactId" data-validator-secondary>
+              <mat-option [value]="null">{{ 'activityReports.validator.secondaryNone' | translate }}</mat-option>
+              @for (contact of secondaryCandidates; track contact.id) {
+                <mat-option [value]="contact.id">
+                  {{ contact.firstName }} {{ contact.lastName }} · {{ contact.email }} · {{ contact.clientName }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -121,6 +138,7 @@ const NEW_CONTACT = -1;
     .contacts { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 8px; }
     .detail { color: var(--app-text-muted); font-size: .875rem; }
     .new-contact { display: flex; flex-direction: column; padding-left: 8px; }
+    .secondary-field { margin-top: 8px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -140,6 +158,7 @@ export class ActivityValidatorDialogComponent implements OnInit {
 
   readonly form = inject(FormBuilder).nonNullable.group({
     contactId: [null as number | null, Validators.required],
+    secondaryContactId: [null as number | null],
     added: inject(FormBuilder).nonNullable.group({
       firstName: ['', trimmed(Validators.required)],
       lastName: [''],
@@ -150,6 +169,11 @@ export class ActivityValidatorDialogComponent implements OnInit {
 
   constructor() {
     askBeforeClosing(this.dialogRef, () => !this.isSaving && this.form.controls.added.dirty);
+    this.form.controls.contactId.valueChanges.subscribe(primary => {
+      if (primary !== null && primary === this.form.controls.secondaryContactId.value) {
+        this.form.controls.secondaryContactId.setValue(null);
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -165,12 +189,19 @@ export class ActivityValidatorDialogComponent implements OnInit {
       const preferred = this.contacts.find(contact => contact.id === this.data.contactId && contact.email)
         ?? this.contacts.find(contact => contact.email);
       this.form.controls.contactId.setValue(preferred?.id ?? NEW_CONTACT);
+      const secondary = this.contacts.find(contact => contact.id === this.data.secondaryContactId && contact.email && contact.id !== preferred?.id);
+      this.form.controls.secondaryContactId.setValue(secondary?.id ?? null);
       this.changes.markForCheck();
     });
   }
 
   get withEmail(): boolean {
     return this.contacts.some(contact => !!contact.email);
+  }
+
+  get secondaryCandidates(): ContactDto[] {
+    const primary = this.form.controls.contactId.value;
+    return this.contacts.filter(contact => !!contact.email && contact.id !== primary);
   }
 
   get companyNames(): string {
@@ -191,9 +222,15 @@ export class ActivityValidatorDialogComponent implements OnInit {
     if (!this.canConfirm || chosen === null) {
       return;
     }
+    const rawSecondary = this.form.controls.secondaryContactId.value;
+    const secondaryId = rawSecondary && rawSecondary !== chosen ? rawSecondary : null;
+    const secondaryContact = secondaryId ? this.contacts.find(candidate => candidate.id === secondaryId) : undefined;
+    const secondaryPayload = secondaryId
+      ? { secondaryContactId: secondaryId, secondaryName: [secondaryContact?.firstName, secondaryContact?.lastName].filter(Boolean).join(' ') }
+      : (this.data.secondaryContactId ? { secondaryContactId: null } : {});
     if (chosen !== NEW_CONTACT) {
       const contact = this.contacts.find(candidate => candidate.id === chosen);
-      this.dialogRef.close({ contactId: chosen, name: [contact?.firstName, contact?.lastName].filter(Boolean).join(' ') });
+      this.dialogRef.close({ contactId: chosen, name: [contact?.firstName, contact?.lastName].filter(Boolean).join(' '), ...secondaryPayload });
       return;
     }
     const { firstName, lastName, email, clientId } = this.form.controls.added.getRawValue();
@@ -201,7 +238,11 @@ export class ActivityValidatorDialogComponent implements OnInit {
     this.contactService.create({ firstName: firstName.trim(), lastName: lastName.trim() || null, email: email.trim(), clientId,
       freelanceId: this.auth.getUser()?.id })
       .subscribe({
-        next: created => this.dialogRef.close({ contactId: created.id!, name: [created.firstName, created.lastName].filter(Boolean).join(' ') }),
+        next: created => this.dialogRef.close({
+          contactId: created.id!,
+          name: [created.firstName, created.lastName].filter(Boolean).join(' '),
+          ...secondaryPayload
+        }),
         error: () => {
           this.isSaving = false;
           this.notifications.error('activityReports.validator.contactError');
