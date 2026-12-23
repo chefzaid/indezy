@@ -75,4 +75,9 @@ public final class TestimonialDtos {
     /** An approved testimonial on the public profile. */
     public record Shown(String authorName, String authorTitle, String text) {
     }
+
+    /** A recommendation imported from LinkedIn or a workspace export into a pending (hidden) testimonial. */
+    public record ImportRequest(@NotBlank @Size(max = 120) String authorName, @Size(max = 160) String authorTitle,
+                                @NotBlank @Size(min = 20, max = 1500) String text) {
+    }
 }

@@ -109,6 +109,9 @@
                   @if (experience.startsOn) {
                     <span class="period">{{ experience.startsOn | date:'MMM y' }} – {{ experience.endsOn ? (experience.endsOn | date:'MMM y') : ('career.now' | translate) }}</span>
                   }
+                  @if (experience.stack) {
+                    <p class="stack" data-experience-stack>{{ experience.stack }}</p>
+                  }
                   @if (experience.description) {
                     <p>{{ experience.description }}</p>
                   }

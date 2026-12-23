@@ -394,8 +394,40 @@ public class ActivityReportService {
         ActivityReport saved = activityReportRepository.save(report);
         webhooks.publish(workspaceOf(saved.getProject()), approved ? WebhookEvent.ACTIVITY_REPORT_APPROVED : WebhookEvent.ACTIVITY_REPORT_REJECTED,
             WebhookPayloads.report(saved));
+        pushReportDecision(saved, approved);
         log.info("Activity report {} {} through its validation link", saved.getId(), saved.getStatus());
         return toPublicDto(saved);
+    }
+
+    private dev.swirlit.indezy.push.PushService pushService;
+
+    @Autowired(required = false)
+    void setPushService(dev.swirlit.indezy.push.PushService push) {
+        this.pushService = push;
+    }
+
+    private void pushReportDecision(ActivityReport report, boolean approved) {
+        var push = this.pushService;
+        var userRepo = this.users;
+        if (push == null || userRepo == null || report.getProject() == null || report.getProject().getFreelance() == null) {
+            return;
+        }
+        String email = report.getProject().getFreelance().getEmail();
+        if (email == null) {
+            return;
+        }
+        userRepo.findByEmail(email).ifPresent(user -> {
+            String month = report.getReportYear() + "-" + String.format("%02d", report.getReportMonth());
+            Map<DocumentLanguage, String[]> texts = approved ?
+                Map.of(
+                    DocumentLanguage.FR, new String[]{"CRA validé", "Le CRA " + month + " a été validé par " + report.getValidatorName() + "."},
+                    DocumentLanguage.EN, new String[]{"Activity report approved", "Report " + month + " was approved by " + report.getValidatorName() + "."}) :
+                Map.of(
+                    DocumentLanguage.FR, new String[]{"CRA refusé", "Le CRA " + month + " a été refusé par " + report.getValidatorName() + "."},
+                    DocumentLanguage.EN, new String[]{"Activity report rejected", "Report " + month + " was rejected by " + report.getValidatorName() + "."});
+            push.notify(dev.swirlit.indezy.push.PushEvent.ACTIVITY_REPORTS, List.of(user.getId()), texts,
+                "/projects/" + report.getProject().getId());
+        });
     }
 
     /** Every report of a workspace, for the account data export. */

@@ -43,6 +43,12 @@
           <button mat-stroked-button type="button" (click)="ping(webhook)" [disabled]="!webhook.active || busy.has(webhook.id)" data-ping>
             {{ 'profile.webhooks.ping' | translate }}
           </button>
+          <button mat-button type="button" (click)="startEdit(webhook)" [disabled]="busy.has(webhook.id)" data-edit-webhook>
+            {{ 'common.edit' | translate }}
+          </button>
+          <button mat-button type="button" (click)="rotateSecret(webhook)" [disabled]="busy.has(webhook.id)" data-rotate-webhook>
+            {{ 'profile.webhooks.rotateSecret' | translate }}
+          </button>
           <button mat-button type="button" (click)="showDeliveries(webhook)" [attr.aria-expanded]="deliveries.has(webhook.id)" data-show-deliveries>
             {{ 'profile.webhooks.deliveries' | translate }}
           </button>
@@ -53,6 +59,31 @@
           <button mat-button color="warn" type="button" (click)="remove(webhook)"
             [attr.aria-label]="'profile.webhooks.deleteNamed' | translate:{ url: webhook.url }">{{ 'common.delete' | translate }}</button>
         </div>
+        @if (editingId === webhook.id) {
+          <div class="edit-webhook" data-webhook-edit-form>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'profile.webhooks.url' | translate }}</mat-label>
+              <input matInput inputmode="url" [(ngModel)]="editUrl" maxlength="500" placeholder="https://" autocomplete="off" data-edit-webhook-url>
+            </mat-form-field>
+            <fieldset class="choices">
+              <legend>{{ 'profile.webhooks.eventsLegend' | translate }}</legend>
+              @for (event of events; track event) {
+                <mat-checkbox [checked]="editEvents.has(event)" (change)="toggleEditEvent(event, $event.checked)" [attr.data-edit-event]="event">
+                  {{ 'profile.webhooks.events.' + event | translate }}
+                </mat-checkbox>
+              }
+            </fieldset>
+            @if (editNoEvent) {
+              <p class="form-error" role="alert">{{ 'profile.webhooks.noEvent' | translate }}</p>
+            }
+            <div class="form-actions">
+              <button mat-button type="button" (click)="cancelEdit()">{{ 'common.cancel' | translate }}</button>
+              <button mat-flat-button color="primary" type="button" (click)="saveEdit(webhook)" [disabled]="savingEdit" data-save-webhook-edit>
+                {{ 'common.save' | translate }}
+              </button>
+            </div>
+          </div>
+        }
         @if (deliveries.get(webhook.id); as shown) {
           <ul class="deliveries" data-deliveries>
             @for (delivery of shown; track delivery.id) {
@@ -60,6 +91,12 @@
                 <span>{{ 'profile.webhooks.events.' + delivery.event | translate }}</span>
                 <span>{{ 'profile.webhooks.statuses.' + delivery.status | translate }}{{ delivery.responseStatus ? ' (' + delivery.responseStatus + ')' : '' }}</span>
                 <span class="when">{{ (delivery.lastAttemptAt ?? delivery.createdAt) | date:'medium' }}</span>
+                @if (delivery.status === 'FAILED') {
+                  <button mat-button type="button" (click)="retryDelivery(webhook, delivery)" [disabled]="busy.has(webhook.id)"
+                    [attr.data-retry-delivery]="delivery.id">
+                    {{ 'profile.webhooks.retry' | translate }}
+                  </button>
+                }
               </li>
             } @empty {
               <li>{{ 'profile.webhooks.noDelivery' | translate }}</li>

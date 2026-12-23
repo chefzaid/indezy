@@ -268,13 +268,15 @@ public class UserService {
         }
 
         String secret = totpService.generateSecret();
+        java.util.List<String> recoveryCodes = totpService.generateRecoveryCodes();
         user.setTwoFactorSecret(secret);
         user.setTwoFactorEnabled(false);
         user.setLastTotpStep(null);
+        user.setTwoFactorRecoveryCodes(totpService.encodeRecoveryCodes(recoveryCodes));
         userRepository.save(user);
 
         String otpauthUri = totpService.buildProvisioningUri(secret, user.getEmail(), TWO_FACTOR_ISSUER);
-        return new TwoFactorSetupDto(secret, otpauthUri);
+        return new TwoFactorSetupDto(secret, otpauthUri, recoveryCodes == null ? java.util.List.of() : recoveryCodes);
     }
 
     /** Confirms setup by validating a code against the stored secret and activating 2FA on success. */
@@ -294,21 +296,25 @@ public class UserService {
     }
 
     /**
-     * Disable two-factor authentication after validating a current, non-replayed code.
+     * Disable two-factor authentication after validating a current, non-replayed code or a one-time recovery code.
      */
     public boolean disableTwoFactor(Long userId, String code) {
         log.debug("Disabling 2FA for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
 
-        var matched = totpService.matchingStep(user.getTwoFactorSecret(), code == null ? null : code.trim(), user.getLastTotpStep());
-        if (matched.isEmpty()) {
+        String trimmed = code == null ? null : code.trim();
+        var matched = totpService.matchingStep(user.getTwoFactorSecret(), trimmed, user.getLastTotpStep());
+        boolean recovered = matched.isEmpty() &&
+                totpService.consumeRecoveryCode(user.getTwoFactorRecoveryCodes(), trimmed).isPresent();
+        if (matched.isEmpty() && !recovered) {
             throw new IllegalArgumentException("Invalid verification code");
         }
 
         user.setTwoFactorEnabled(false);
         user.setTwoFactorSecret(null);
         user.setLastTotpStep(null);
+        user.setTwoFactorRecoveryCodes(null);
         userRepository.save(user);
 
         return true;

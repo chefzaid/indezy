@@ -18,7 +18,8 @@ describe('PushToggleComponent', () => {
     eventsRead = true): ComponentFixture<PushToggleComponent> {
     push = Object.assign(jasmine.createSpyObj('WebPushService', ['key', 'enable', 'disable', 'events', 'setEvents']), { supported,
       subscribed$: of(subscribed) });
-    push.events.and.returnValue(eventsRead ? of({ NETWORK: true, MESSAGES: true, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true }) :
+    push.events.and.returnValue(eventsRead ? of({ NETWORK: true, MESSAGES: true, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true,
+      BOOKINGS: true, ACTIVITY_REPORTS: true, INVOICES: true }) :
       throwError(() => new Error('down')));
     push.key.and.returnValue(key === 'unreadable' ? throwError(() => new Error('down')) : of(key));
     push.enable.and.resolveTo();
@@ -93,9 +94,10 @@ describe('PushToggleComponent', () => {
   it('turns each pushed event on or off for the account once push is on, put back when it cannot be', () => {
     const fixture = create(true, 'BKey', true);
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelectorAll('[data-push-event]').length).toBe(5);
+    expect(element.querySelectorAll('[data-push-event]').length).toBe(8);
     expect(element.querySelector('[data-push-event="FOLLOW_UPS"]')!.textContent).toContain('follow-ups due');
-    push.setEvents.and.returnValue(of({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true }));
+    push.setEvents.and.returnValue(of({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true,
+      BOOKINGS: true, ACTIVITY_REPORTS: true, INVOICES: true }));
     const checkbox = { checked: false, source: { checked: false } } as unknown as import('@angular/material/checkbox').MatCheckboxChange;
     fixture.componentInstance.setEvent('MESSAGES', checkbox);
     expect(push.setEvents).toHaveBeenCalledWith({ MESSAGES: false });
@@ -120,9 +122,9 @@ describe('PushToggleComponent', () => {
     const box = (event: string) => fixture.nativeElement.querySelector(`[data-push-event="${event}"] input`) as HTMLInputElement;
     expect(box('MESSAGES').disabled).toBeTrue();
     expect(box('NETWORK').disabled).toBeFalse();
-    offers.next({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: false });
+    offers.next({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: false, BOOKINGS: true, ACTIVITY_REPORTS: true, INVOICES: true });
     // Read before the offers changed.
-    messages.next({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true });
+    messages.next({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true, BOOKINGS: true, ACTIVITY_REPORTS: true, INVOICES: true });
     messages.complete();
     offers.complete();
     fixture.detectChanges();

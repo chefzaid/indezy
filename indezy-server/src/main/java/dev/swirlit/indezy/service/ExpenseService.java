@@ -110,6 +110,19 @@ public class ExpenseService {
         return toDto(saved, receipt);
     }
 
+    /** Restores an expense from a GDPR workspace export where binary receipt files are not embedded in JSON. */
+    @Transactional
+    ExpenseDtos.Expense importExpense(Long freelanceId, ExpenseDtos.Draft draft) {
+        Expense expense = new Expense();
+        expense.setFreelanceId(freelanceId);
+        write(expense, draft);
+        Expense saved = expenses.save(expense);
+        if (isDriven(saved)) {
+            priceMileage(freelanceId, saved.getSpentOn().getYear());
+        }
+        return toDto(saved, null);
+    }
+
     @Transactional
     public ExpenseDtos.Expense update(Long freelanceId, Long id, ExpenseDtos.Draft draft) {
         Expense expense = unbilled(expense(freelanceId, id));

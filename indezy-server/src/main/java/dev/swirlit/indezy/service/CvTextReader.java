@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.ai.ProfileImportAiService;
+import dev.swirlit.indezy.model.enums.SkillLevel;
 import dev.swirlit.indezy.util.SkillNames;
 import dev.swirlit.indezy.util.TextEdges;
 
@@ -99,8 +100,7 @@ public final class CvTextReader {
         String city = top.stream().map(CvTextReader::city).filter(found -> found != null).findFirst().orElse(null);
         List<LinkedInProfileImport.Position> positions = positions(sections.getOrDefault(Section.EXPERIENCE, List.of()));
         YearMonth now = YearMonth.from(today);
-        List<ProfileImportAiService.Skill> skills = skills(sections.getOrDefault(Section.SKILLS, List.of()), text).stream()
-            .map(skill -> new ProfileImportAiService.Skill(skill, LinkedInProfileImport.years(skill, positions, now))).toList();
+        List<ProfileImportAiService.Skill> skills = skillEntries(sections.getOrDefault(Section.SKILLS, List.of()), text, positions, now);
         List<String> languages = sections.getOrDefault(Section.LANGUAGES, List.of()).stream()
             .flatMap(line -> LIST.splitAsStream(BULLET.matcher(line).replaceFirst("")))
             .map(entry -> TextEdges.upToAny(entry, ":(–-").strip()).filter(entry -> entry.matches("\\p{L}{3,15}"))
@@ -118,7 +118,8 @@ public final class CvTextReader {
         return ProfileImportAiService.clean(new ProfileImportAiService.Reading(names.length > 0 ? names[0] : null,
             names.length > 1 ? names[1] : null, phone, city, latest.map(LinkedInProfileImport.Position::title).orElse(title),
             latest.map(LinkedInProfileImport.Position::company).orElse(null), summary, website, linkedin, github, languages, skills,
-            certifications, LinkedInProfileImport.pastPositions(positions), education(sections.getOrDefault(Section.EDUCATION, List.of()))));
+            certifications, LinkedInProfileImport.pastPositionsWithStack(positions),
+            education(sections.getOrDefault(Section.EDUCATION, List.of())), null, null, List.of()));
     }
 
     /** The section a line heads, when it is one of the usual headings alone on its line. */
@@ -157,6 +158,71 @@ public final class CvTextReader {
             }
         }
         return List.copyOf(links);
+    }
+
+    private static final Pattern EXPLICIT_YEARS = Pattern.compile("(?iu)\\b(\\d{1,2})\\s*\\+?\\s*(?:ans?|years?|yrs?)\\b");
+
+    /** Parses skills along with any explicit level or years annotation in the skills section (e.g. {@code Java (Expert, 8 ans)}). */
+    static List<ProfileImportAiService.Skill> skillEntries(List<String> section, String text,
+                                                           List<LinkedInProfileImport.Position> positions, YearMonth now) {
+        Map<String, ProfileImportAiService.Skill> annotated = new java.util.LinkedHashMap<>();
+        for (String line : section) {
+            String entries = line.contains(":") ? line.substring(line.indexOf(':') + 1) : line;
+            for (String raw : LIST.split(BULLET.matcher(entries).replaceFirst(""))) {
+                String trimmed = raw.strip();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                String meta = "";
+                String base = trimmed;
+                if (trimmed.endsWith(")") && trimmed.contains("(")) {
+                    int open = trimmed.indexOf('(');
+                    base = trimmed.substring(0, open).strip();
+                    meta = trimmed.substring(open + 1, trimmed.length() - 1).strip();
+                }
+                if (base.length() < 1 || base.length() > 40 || base.split("\\s+").length > 4) {
+                    continue;
+                }
+                String canonical = SkillNames.canonical(base);
+                String key = SkillNames.key(canonical);
+                SkillLevel level = parseSkillLevel(meta);
+                int explicitYears = parseExplicitYears(meta);
+                int computedYears = explicitYears > 0 ? explicitYears : LinkedInProfileImport.years(canonical, positions, now);
+                annotated.putIfAbsent(key, new ProfileImportAiService.Skill(canonical, computedYears, level));
+            }
+        }
+        return skills(section, text).stream().map(skill -> {
+            ProfileImportAiService.Skill found = annotated.get(SkillNames.key(SkillNames.canonical(skill)));
+            return found != null ? found : new ProfileImportAiService.Skill(skill, LinkedInProfileImport.years(skill, positions, now));
+        }).toList();
+    }
+
+    private static SkillLevel parseSkillLevel(String meta) {
+        if (meta == null || meta.isBlank()) {
+            return null;
+        }
+        String lower = meta.toLowerCase(Locale.ROOT);
+        if (lower.contains("expert") || lower.contains("maîtrise") || lower.contains("maitrise") || lower.contains("senior")) {
+            return SkillLevel.EXPERT;
+        }
+        if (lower.contains("confirm") || lower.contains("avanc") || lower.contains("advanced")) {
+            return SkillLevel.ADVANCED;
+        }
+        if (lower.contains("interm") || lower.contains("autonome")) {
+            return SkillLevel.INTERMEDIATE;
+        }
+        if (lower.contains("notion") || lower.contains("débutant") || lower.contains("debutant") || lower.contains("beginner") || lower.contains("junior")) {
+            return SkillLevel.BEGINNER;
+        }
+        return null;
+    }
+
+    private static int parseExplicitYears(String meta) {
+        if (meta == null || meta.isBlank()) {
+            return 0;
+        }
+        Matcher matcher = EXPLICIT_YEARS.matcher(meta);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
     }
 
     /** The skills section's entries, then the known skills the rest of the CV names, each once. */

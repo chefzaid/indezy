@@ -124,7 +124,7 @@ public final class LinkedInProfilePdf {
             place == null ? null : place.split(",")[0], latest.map(LinkedInProfileImport.Position::title).orElse(headline),
             latest.map(LinkedInProfileImport.Position::company).orElse(null), summary != null ? summary : headline, contact.website(),
             contact.linkedin(), contact.github(), languages, skills, certifications, LinkedInProfileImport.pastPositions(positions),
-            education(schools)));
+            education(schools), null, null, List.of()));
     }
 
     /** The left column's contact details, a link's kind written after it ("www.linkedin.com/in/alice (LinkedIn)"). */

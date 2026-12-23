@@ -47,6 +47,13 @@ public class PublicProfileService {
     private CareerService career;
     private BookingPageRepository bookingPages;
     private CvProfileService cvProfiles;
+    private ProfileCvService keptCvs;
+
+    /** Optional: when a kept CV is selected for the public profile, visitors can download it. */
+    @Autowired(required = false)
+    void setKeptCvs(ProfileCvService keptCvService) {
+        this.keptCvs = keptCvService;
+    }
 
     /** Optional: when a CV profile is picked for the public profile, visitors can download its PDF. */
     @Autowired(required = false)
@@ -81,7 +88,8 @@ public class PublicProfileService {
     @Transactional(readOnly = true)
     public PublicProfileSettingsDto settings(Long userId) {
         User user = user(userId);
-        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), user.getPublicProfileSlug(), user.getPublicCvProfileId());
+        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), user.getPublicProfileSlug(),
+            user.getPublicCvProfileId(), Boolean.TRUE.equals(user.getPublicUseKeptCv()));
     }
 
     /** Saves the settings; showing the profile needs an address name, and a name taken by another account is refused. */
@@ -94,19 +102,25 @@ public class PublicProfileService {
         if (slug != null && users.findByPublicProfileSlug(slug).filter(owner -> !owner.getId().equals(userId)).isPresent()) {
             throw new InvalidStateException("The address " + slug + " is already taken");
         }
-        Long cvProfileId = settings.cvProfileId();
+        boolean useKeptCv = Boolean.TRUE.equals(settings.useKeptCv());
+        Long cvProfileId = useKeptCv ? null : settings.cvProfileId();
+        Long freelanceId = freelances.findByEmail(user.getEmail()).map(Freelance::getId).orElse(null);
+        ProfileCvService kept = this.keptCvs;
+        if (useKeptCv && kept != null && (freelanceId == null || kept.info(freelanceId).isEmpty())) {
+            throw new ResourceNotFoundException("No kept CV found");
+        }
         CvProfileService profiles = this.cvProfiles;
         if (cvProfileId != null && profiles != null) {
-            Long freelanceId = freelances.findByEmail(user.getEmail()).map(Freelance::getId).orElse(null);
-            if (freelanceId == null || !profiles.exists(freelanceId, cvProfileId)) {
+            if (freelanceId == null || !profiles.existsActive(freelanceId, cvProfileId)) {
                 throw new ResourceNotFoundException("CV profile not found");
             }
         }
         user.setPublicProfileSlug(slug);
         user.setPublicProfileEnabled(settings.enabled());
         user.setPublicCvProfileId(cvProfileId);
+        user.setPublicUseKeptCv(useKeptCv ? Boolean.TRUE : null);
         users.save(user);
-        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), slug, cvProfileId);
+        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), slug, cvProfileId, useKeptCv);
     }
 
     @Transactional(readOnly = true)
@@ -133,27 +147,54 @@ public class PublicProfileService {
             bookingSlug(freelance), hasPublicCv(user, freelance));
     }
 
-    /** Renders the public CV/dossier PDF attached to an active public profile. */
+    /** A downloadable public CV file with its content type. */
+    public record PublicCvDownload(String fileName, String contentType, byte[] content) {
+    }
+
+    /** Renders the public CV/dossier PDF (or serves the kept CV) attached to an active public profile without writing revisions. */
     @Transactional(readOnly = true)
-    public ActivityReportService.PdfFile publicCv(String slug) {
-        CvProfileService profiles = this.cvProfiles;
+    public PublicCvDownload publicCvFile(String slug) {
         User user = users.findByPublicProfileSlug(slug.toLowerCase(Locale.ROOT))
             .filter(owner -> owner.getPublicProfileEnabled() && owner.isActive())
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-        Long cvProfileId = user.getPublicCvProfileId();
         Freelance freelance = freelances.findByEmail(user.getEmail()).orElse(null);
-        if (profiles == null || cvProfileId == null || freelance == null || !profiles.exists(freelance.getId(), cvProfileId)) {
+        if (freelance == null) {
             throw new ResourceNotFoundException("No public CV attached to this profile");
         }
-        return profiles.file(user.getId(), freelance.getId(), cvProfileId,
+        ProfileCvService kept = this.keptCvs;
+        if (Boolean.TRUE.equals(user.getPublicUseKeptCv()) && kept != null) {
+            dev.swirlit.indezy.model.ProfileCv cv = kept.file(freelance.getId());
+            return new PublicCvDownload(cv.getFileName(), cv.getContentType(), cv.getContent());
+        }
+        CvProfileService profiles = this.cvProfiles;
+        Long cvProfileId = user.getPublicCvProfileId();
+        if (profiles == null || cvProfileId == null || !profiles.existsActive(freelance.getId(), cvProfileId)) {
+            throw new ResourceNotFoundException("No public CV attached to this profile");
+        }
+        ActivityReportService.PdfFile pdf = profiles.publicFile(user.getId(), freelance.getId(), cvProfileId,
             dev.swirlit.indezy.model.enums.DossierLayout.NAMED, null, dev.swirlit.indezy.model.enums.DossierFormat.PDF);
+        return new PublicCvDownload(pdf.fileName(), "application/pdf", pdf.content());
+    }
+
+    /** Renders the public CV/dossier PDF attached to an active public profile. */
+    @Transactional(readOnly = true)
+    public ActivityReportService.PdfFile publicCv(String slug) {
+        PublicCvDownload file = publicCvFile(slug);
+        return new ActivityReportService.PdfFile(file.fileName(), file.content());
     }
 
     private boolean hasPublicCv(User user, Optional<Freelance> freelance) {
+        if (freelance.isEmpty() || freelance.get().getId() == null) {
+            return false;
+        }
+        Long freelanceId = freelance.get().getId();
+        ProfileCvService kept = this.keptCvs;
+        if (Boolean.TRUE.equals(user.getPublicUseKeptCv()) && kept != null && kept.info(freelanceId).isPresent()) {
+            return true;
+        }
         CvProfileService profiles = this.cvProfiles;
         Long cvProfileId = user.getPublicCvProfileId();
-        return cvProfileId != null && profiles != null && freelance.isPresent() &&
-            freelance.get().getId() != null && profiles.exists(freelance.get().getId(), cvProfileId);
+        return cvProfileId != null && profiles != null && profiles.existsActive(freelanceId, cvProfileId);
     }
 
     private String bookingSlug(Optional<Freelance> freelance) {

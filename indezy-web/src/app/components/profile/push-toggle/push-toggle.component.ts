@@ -1,13 +1,15 @@
 import { finalize } from 'rxjs';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { NotificationService } from '../../../services/notification/notification.service';
-import { PUSH_EVENTS, PushEvent, WebPushService } from '../../../services/push/web-push.service';
+import { PUSH_EVENTS, PushDevice, PushEvent, WebPushService } from '../../../services/push/web-push.service';
 import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
 
 /** Why web push cannot be turned on here: the browser, the server, or the browser's permission. */
@@ -19,7 +21,7 @@ export type PushUnavailable = 'browser' | 'server' | 'denied';
  */
 @Component({
   selector: 'app-push-toggle',
-  imports: [MatIconModule, MatSlideToggleModule, MatCheckboxModule, TranslateModule],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatSlideToggleModule, MatCheckboxModule, TranslateModule],
   templateUrl: './push-toggle.component.html',
   styleUrls: ['./push-toggle.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -34,13 +36,18 @@ export class PushToggleComponent implements OnInit {
   unavailable: PushUnavailable | null = null;
   on = false;
   saving = false;
+  testing = false;
   readonly pushEvents = PUSH_EVENTS;
   /** What is pushed to the account, in every browser it turned push on in; null until read. */
   events: Record<PushEvent, boolean> | null = null;
   /** The events whose change is being saved: each box waits for its answer. */
   readonly savingEvents = new Set<PushEvent>();
+  /** Registered browser devices for this account (so users can revoke stale browsers even if capped at 10). */
+  devices: PushDevice[] = [];
+  readonly removingDevices = new Set<number>();
 
   ngOnInit(): void {
+    this.loadDevices();
     if (!this.push.supported) {
       this.unavailable = 'browser';
       return;
@@ -72,6 +79,51 @@ export class PushToggleComponent implements OnInit {
         this.unavailable = 'server';
         this.changes.markForCheck();
       }
+    });
+  }
+
+  private loadDevices(): void {
+    this.push.subscriptions?.().subscribe({
+      next: devices => {
+        this.devices = devices;
+        this.changes.markForCheck();
+      },
+      error: () => undefined
+    });
+  }
+
+  removeDevice(device: PushDevice): void {
+    if (this.removingDevices.has(device.id)) {
+      return;
+    }
+    this.removingDevices.add(device.id);
+    this.push.removeSubscription?.(device.id).pipe(
+      finalize(() => {
+        this.removingDevices.delete(device.id);
+        this.changes.markForCheck();
+      })
+    ).subscribe({
+      next: () => {
+        this.devices = this.devices.filter(d => d.id !== device.id);
+        this.notifications.success('profile.push.deviceRemoved');
+      },
+      error: () => this.notifications.error('profile.push.error')
+    });
+  }
+
+  sendTest(): void {
+    if (this.testing) {
+      return;
+    }
+    this.testing = true;
+    this.push.sendTest?.().pipe(
+      finalize(() => {
+        this.testing = false;
+        this.changes.markForCheck();
+      })
+    ).subscribe({
+      next: () => this.notifications.success('profile.push.testSent'),
+      error: () => this.notifications.error('profile.push.testError')
     });
   }
 
@@ -111,6 +163,7 @@ export class PushToggleComponent implements OnInit {
         this.notifications.success('profile.push.disabled');
       }
       this.on = event.checked;
+      this.loadDevices();
     } catch (error) {
       event.source.checked = !event.checked;
       if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {

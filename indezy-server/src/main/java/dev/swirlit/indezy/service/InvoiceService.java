@@ -457,7 +457,11 @@ public class InvoiceService {
             expenses.release(credited.getId());
         }
         log.info("Workspace {} issued invoice {}", freelanceId, invoice.getId());
-        webhooks.publish(freelanceId, WebhookEvent.INVOICE_ISSUED, WebhookPayloads.invoice(invoice));
+        webhooks.publish(freelanceId, invoice.isCreditNote() ? WebhookEvent.CREDIT_NOTE_ISSUED : WebhookEvent.INVOICE_ISSUED,
+            WebhookPayloads.invoice(invoice));
+        if (invoice.isCreditNote()) {
+            webhooks.publish(freelanceId, WebhookEvent.INVOICE_ISSUED, WebhookPayloads.invoice(invoice));
+        }
         return toDto(invoice);
     }
 
@@ -491,6 +495,7 @@ public class InvoiceService {
             invoice.setPaidOn(paidOn);
             invoice.setStatus(InvoiceStatus.PAID);
             webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
+            pushInvoice(freelanceId, invoice, true);
             return toDto(invoice);
         }
         BigDecimal alreadyPaid = Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO);
@@ -503,6 +508,7 @@ public class InvoiceService {
         if (nextPaid.compareTo(netTotal) >= 0) {
             invoice.setStatus(InvoiceStatus.PAID);
             webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
+            pushInvoice(freelanceId, invoice, true);
         } else {
             invoice.setStatus(InvoiceStatus.ISSUED);
         }
@@ -536,6 +542,37 @@ public class InvoiceService {
         return roots.isEmpty() ? orders.get(orders.size() - 1).getNumber() : roots.get(roots.size() - 1).getNumber();
     }
 
+    private dev.swirlit.indezy.push.PushService pushService;
+    private dev.swirlit.indezy.repository.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPushNotifications(dev.swirlit.indezy.push.PushService push, dev.swirlit.indezy.repository.UserRepository userRepo) {
+        this.pushService = push;
+        this.userRepository = userRepo;
+    }
+
+    private void pushInvoice(Long freelanceId, Invoice invoice, boolean paid) {
+        var push = this.pushService;
+        var userRepo = this.userRepository;
+        if (push == null || userRepo == null) {
+            return;
+        }
+        freelances.findById(freelanceId)
+            .map(dev.swirlit.indezy.model.Freelance::getEmail)
+            .flatMap(userRepo::findByEmail)
+            .ifPresent(user -> {
+                String number = Objects.toString(invoice.getNumber(), "#" + invoice.getId());
+                Map<DocumentLanguage, String[]> texts = paid ?
+                    Map.of(
+                        DocumentLanguage.FR, new String[]{"Facture payée", "La facture " + number + " est réglée."},
+                        DocumentLanguage.EN, new String[]{"Invoice paid", "Invoice " + number + " has been paid."}) :
+                    Map.of(
+                        DocumentLanguage.FR, new String[]{"Facture en retard", "Relance enregistrée pour la facture " + number + "."},
+                        DocumentLanguage.EN, new String[]{"Overdue invoice", "Reminder logged for invoice " + number + "."});
+                push.notify(dev.swirlit.indezy.push.PushEvent.INVOICES, List.of(user.getId()), texts, "/invoices");
+            });
+    }
+
     /** Records that the client was reminded of an overdue invoice today, from Indezy. */
     @Transactional
     public InvoiceDtos.Invoice reminded(Long freelanceId, Long id) {
@@ -545,6 +582,8 @@ public class InvoiceService {
             throw new InvalidStateException("Only an overdue invoice is reminded of");
         }
         invoice.setRemindedOn(today);
+        webhooks.publish(freelanceId, WebhookEvent.INVOICE_OVERDUE, WebhookPayloads.invoice(invoice));
+        pushInvoice(freelanceId, invoice, false);
         return toDto(invoice);
     }
 

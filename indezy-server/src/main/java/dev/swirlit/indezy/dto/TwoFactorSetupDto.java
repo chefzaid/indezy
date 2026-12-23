@@ -5,9 +5,11 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 
+import java.util.List;
+
 /**
- * Data returned when starting two-factor setup: the shared secret and its provisioning URI, which embeds the secret and
- * the email. Spring MVC logs response bodies at DEBUG through {@code toString}, so it prints neither.
+ * Data returned when starting two-factor setup: the shared secret, its provisioning URI, and one-time recovery codes.
+ * Spring MVC logs response bodies at DEBUG through {@code toString}, so it prints none of them.
  */
 @Data
 @NoArgsConstructor
@@ -17,4 +19,10 @@ public class TwoFactorSetupDto {
     private String secret;
     @ToString.Exclude
     private String otpauthUri;
+    @ToString.Exclude
+    private List<String> recoveryCodes;
+
+    public TwoFactorSetupDto(String secret, String otpauthUri) {
+        this(secret, otpauthUri, List.of());
+    }
 }

@@ -123,7 +123,10 @@ export interface PasswordChangeRequest {
   confirmPassword: string;
 }
 
-export type WorkspaceImportKind = 'SOURCES' | 'CLIENTS' | 'CONTACTS' | 'SEASONS' | 'PROJECTS' | 'PROJECT_NOTES';
+export type WorkspaceImportKind = 'SOURCES' | 'CLIENTS' | 'CONTACTS' | 'SEASONS' | 'PROJECTS' | 'PROJECT_NOTES'
+  | 'BILLING' | 'INVOICES' | 'QUOTES' | 'EXPENSES' | 'ACTIVITY_REPORTS' | 'PURCHASE_ORDERS'
+  | 'CONTACT_INTERACTIONS' | 'CONTACT_RELATIONS' | 'EXPERIENCES' | 'EDUCATIONS' | 'TRAININGS'
+  | 'CV_PROFILES' | 'TESTIMONIALS' | 'EMAIL_TEMPLATES' | 'PIPELINE_TEMPLATES' | 'OFFER_SEARCHES';
 
 /** One record of an imported file: new, already in the workspace, or left out with why. */
 export interface WorkspaceImportItem {

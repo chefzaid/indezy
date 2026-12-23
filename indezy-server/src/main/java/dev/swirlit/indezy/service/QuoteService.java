@@ -21,6 +21,7 @@ import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.QuoteStatus;
+import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.pdf.QuotePdfRenderer;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.DocumentTermsFileRepository;
@@ -68,6 +69,12 @@ public class QuoteService {
     private final InvoiceRepository invoiceRepository;
     private final QuotePdfRenderer pdf;
     private final Clock clock;
+    private WebhookPublisher webhooks;
+
+    @Autowired(required = false)
+    void setWebhooks(WebhookPublisher webhookPublisher) {
+        this.webhooks = webhookPublisher;
+    }
     private DocumentTermsFileRepository termsFiles;
     private DocumentTemplateService templates;
 
@@ -161,6 +168,9 @@ public class QuoteService {
         quote.setTermsFileId(seller.quoteTermsFileId());
         quote.setStatus(QuoteStatus.SENT);
         log.info("Workspace {} sent quote {}", freelanceId, quote.getId());
+        if (webhooks != null) {
+            webhooks.publish(freelanceId, WebhookEvent.QUOTE_SENT, WebhookPayloads.quote(quote));
+        }
         return toDto(quote);
     }
 
@@ -187,8 +197,12 @@ public class QuoteService {
         if (quote.getStatus() != QuoteStatus.SENT) {
             throw new InvalidStateException("Only a sent quote can be accepted or refused");
         }
-        quote.setStatus(Boolean.TRUE.equals(decision.accepted()) ? QuoteStatus.ACCEPTED : QuoteStatus.REFUSED);
+        boolean accepted = Boolean.TRUE.equals(decision.accepted());
+        quote.setStatus(accepted ? QuoteStatus.ACCEPTED : QuoteStatus.REFUSED);
         quote.setDecidedOn(today());
+        if (webhooks != null) {
+            webhooks.publish(freelanceId, accepted ? WebhookEvent.QUOTE_ACCEPTED : WebhookEvent.QUOTE_DECLINED, WebhookPayloads.quote(quote));
+        }
         return toDto(quote);
     }
 

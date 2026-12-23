@@ -2,6 +2,7 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.ai.ProfileImportAiService;
 import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.util.SkillNames;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -44,8 +45,8 @@ public final class LinkedInProfileImport {
     private static final int MAX_TOTAL_UNPACKED = 25 * 1024 * 1024;
     private static final int MIN_YEAR = 1950;
     private static final int MAX_YEAR = 2100;
-    private static final Set<String> READ = Set.of("profile.csv", "phonenumbers.csv", "positions.csv", "skills.csv", "languages.csv",
-        "certifications.csv", "education.csv");
+    private static final Set<String> READ = Set.of("profile.csv", "phonenumbers.csv", "positions.csv", "projects.csv",
+        "recommendations_received.csv", "skills.csv", "languages.csv", "certifications.csv", "education.csv");
     private static final Pattern URL = Pattern.compile("https?://[^\\s,\\]]+");
     private static final Map<String, String> LANGUAGES = Map.ofEntries(
         Map.entry("french", "Français"), Map.entry("français", "Français"), Map.entry("english", "Anglais"), Map.entry("anglais", "Anglais"),
@@ -103,17 +104,96 @@ public final class LinkedInProfileImport {
             .map(row -> new ProfileImportAiService.School(column(row, "school name", "school"), column(row, "degree name", "degree"),
                 yearOf(column(row, "start date", "started on")), yearOf(column(row, "end date", "finished on"))))
             .toList();
+        List<Position> allPositions = new ArrayList<>(positions);
+        files.getOrDefault("projects.csv", List.of()).stream()
+            .map(row -> {
+                String projTitle = column(row, "title", "name");
+                String projDesc = column(row, "description");
+                String projUrl = column(row, "url");
+                String fullDesc = projUrl != null ? (projDesc != null ? projDesc + "\n" + projUrl : projUrl) : projDesc;
+                return new Position("Project", projTitle, fullDesc,
+                    month(column(row, "started on", "start date")), month(column(row, "finished on", "end date")));
+            })
+            .filter(p -> p.title() != null)
+            .forEach(allPositions::add);
+        List<ProfileImportAiService.Recommendation> recommendations = files.getOrDefault("recommendations_received.csv", List.of()).stream()
+            .filter(row -> !"HIDDEN".equalsIgnoreCase(Objects.toString(column(row, "status"), "")))
+            .map(row -> {
+                String first = column(row, "first name");
+                String last = column(row, "last name");
+                String author = String.join(" ", java.util.stream.Stream.of(first, last).filter(Objects::nonNull).toList());
+                String job = column(row, "job title");
+                String comp = column(row, "company");
+                String title = String.join(" — ", java.util.stream.Stream.of(job, comp).filter(Objects::nonNull).toList());
+                return new ProfileImportAiService.Recommendation(author.isEmpty() ? null : author,
+                    title.isEmpty() ? null : title, column(row, "text"));
+            })
+            .filter(rec -> rec.authorName() != null && rec.text() != null)
+            .toList();
+        String address = column(profile, "address");
+        String birthDate = fullDate(column(profile, "birth date", "birthdate"));
         return ProfileImportAiService.clean(new ProfileImportAiService.Reading(column(profile, "first name"), column(profile, "last name"), phone,
             place == null ? null : place.split(",")[0], current.map(Position::title).orElse(column(profile, "headline")),
             current.map(Position::company).orElse(null), summary != null ? summary : column(profile, "headline"), website, linkedin, github,
-            languages, skills, certifications, pastPositions(positions), education));
+            languages, skills, certifications, pastPositionsWithStack(allPositions), education, address, birthDate, recommendations));
     }
 
-    /** The positions as the profile's past ones, months as their first day. */
+    /** The positions as the profile's past ones, months as their first day (without stack extraction). */
     static List<ProfileImportAiService.PastPosition> pastPositions(List<Position> positions) {
         return positions.stream().map(position -> new ProfileImportAiService.PastPosition(position.company(), position.title(),
             position.start() == null ? null : position.start().atDay(1).toString(), position.end() == null ? null : position.end().atDay(1).toString(),
             position.description())).toList();
+    }
+
+    /** The positions as the profile's past ones with canonical stack extracted from title and description. */
+    static List<ProfileImportAiService.PastPosition> pastPositionsWithStack(List<Position> positions) {
+        return positions.stream().map(position -> new ProfileImportAiService.PastPosition(position.company(), position.title(),
+            position.start() == null ? null : position.start().atDay(1).toString(), position.end() == null ? null : position.end().atDay(1).toString(),
+            position.description(), extractStack(position.title(), position.description()))).toList();
+    }
+
+    /** Extracts known canonical skill names mentioned in a position's title and description as a comma-separated stack. */
+    static String extractStack(String title, String description) {
+        String text = Objects.toString(title, "") + " " + Objects.toString(description, "");
+        if (text.isBlank()) {
+            return null;
+        }
+        List<String> found = new ArrayList<>();
+        for (String known : SkillNames.aliases().keySet()) {
+            for (String variant : SkillNames.variants(known)) {
+                if (variant.length() <= 1) {
+                    continue;
+                }
+                Pattern named = Pattern.compile("(?<![\\p{L}\\p{N}+#.])" + Pattern.quote(variant) + "(?![\\p{L}\\p{N}+#])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+                if (named.matcher(text).find()) {
+                    found.add(known);
+                    break;
+                }
+            }
+        }
+        return found.isEmpty() ? null : String.join(", ", found);
+    }
+
+    /** Parses a full date such as {@code 1990-05-14}, {@code May 14, 1990}, or {@code 14 May 1990} to {@code YYYY-MM-DD}. */
+    private static String fullDate(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String iso = ProfileImportAiService.date(text);
+        if (iso != null) {
+            return iso;
+        }
+        String lower = text.strip().toLowerCase(Locale.ROOT).replace(",", "").replace(".", "");
+        Matcher mdy = Pattern.compile("^(\\p{L}+)\\s+(\\d{1,2})\\s+(\\d{4})$").matcher(lower);
+        if (mdy.matches() && MONTHS.containsKey(mdy.group(1))) {
+            return ProfileImportAiService.date(mdy.group(3) + "-" + MONTHS.get(mdy.group(1)) + "-" + mdy.group(2));
+        }
+        Matcher dmy = Pattern.compile("^(\\d{1,2})\\s+(\\p{L}+)\\s+(\\d{4})$").matcher(lower);
+        if (dmy.matches() && MONTHS.containsKey(dmy.group(2))) {
+            return ProfileImportAiService.date(dmy.group(3) + "-" + MONTHS.get(dmy.group(2)) + "-" + dmy.group(1));
+        }
+        return null;
     }
 
     /** The year of a date LinkedIn writes, 0 when it cannot be read. */
@@ -262,7 +342,7 @@ public final class LinkedInProfileImport {
         // LinkedIn puts notes above some files' headers: the header is the first line naming a column that is read.
         int header = 0;
         while (header < records.size() && records.get(header).stream().noneMatch(cell -> cell.strip().matches("(?i)(first name|name|number|" +
-            "company name|title|skill|language|authority|school name)"))) {
+            "company name|title|skill|language|authority|school name|text|job title)"))) {
             header++;
         }
         if (header >= records.size()) {

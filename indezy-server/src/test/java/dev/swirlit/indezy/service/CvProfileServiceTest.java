@@ -21,7 +21,8 @@ class CvProfileServiceTest {
 
     private static CvProfileDtos.Profile profile(String headline, List<String> skills, List<CvProfileDtos.Item> missions,
                                                  List<CvProfileDtos.Item> positions) {
-        return new CvProfileDtos.Profile(1L, "Backend", true, DocumentLanguage.FR, headline, null, skills, missions, positions, null, null, false, null, null, false, List.of(), null, null, null);
+        return new CvProfileDtos.Profile(1L, "Backend", true, DocumentLanguage.FR, headline, null, skills, missions,
+            positions, null, null, false, null, null, false, List.of(), null, null, null, true, true, true);
     }
 
     @Test

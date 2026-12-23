@@ -24,11 +24,14 @@
         }
       </mat-form-field>
 
-      @if (availableCvs.length) {
+      @if (availableCvs.length || keptCv) {
         <mat-form-field appearance="outline" class="cv-field">
           <mat-label>{{ 'profile.publicPage.cvProfile' | translate }}</mat-label>
           <mat-select formControlName="cvProfileId" data-public-cv-select>
             <mat-option [value]="null">{{ 'profile.publicPage.cvProfileNone' | translate }}</mat-option>
+            @if (keptCv) {
+              <mat-option [value]="keptCvSentinel">{{ 'profile.publicPage.keptCvOption' | translate:{ name: keptCv.fileName } }}</mat-option>
+            }
             @for (cv of availableCvs; track cv.id) {
               <mat-option [value]="cv.id">{{ cv.name }}</mat-option>
             }

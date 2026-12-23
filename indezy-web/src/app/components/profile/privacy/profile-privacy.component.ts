@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -29,7 +30,7 @@ type Switch = 'contactSuggestions' | 'esnSuggestions' | 'privateCard' | 'private
  */
 @Component({
   selector: 'app-profile-privacy',
-  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule, LoadFailedComponent],
+  imports: [NgTemplateOutlet, RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule, LoadFailedComponent],
   templateUrl: './profile-privacy.component.html',
   styleUrls: ['./profile-privacy.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -66,13 +67,13 @@ export class ProfilePrivacyComponent implements OnInit {
       next: settings => this.show(() => this.emails = settings),
       error: () => this.show(() => this.loadFailed = true)
     });
-    if (!this.networkOn) {
-      return;
-    }
     this.users.getUserPreferences().subscribe({
       next: preferences => this.show(() => this.preferences = preferences),
       error: () => this.show(() => this.loadFailed = true)
     });
+    if (!this.networkOn) {
+      return;
+    }
     this.network.membership().subscribe({
       next: membership => {
         this.show(() => this.membership = membership);

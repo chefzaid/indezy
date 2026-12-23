@@ -5,6 +5,8 @@ import dev.swirlit.indezy.model.ActivityReport;
 import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.Quote;
+import dev.swirlit.indezy.model.Testimonial;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 
 import java.util.LinkedHashMap;
@@ -62,6 +64,27 @@ final class WebhookPayloads {
         data.put("currency", invoice.getCurrency().name());
         data.put("paidOn", invoice.getPaidOn() == null ? null : invoice.getPaidOn().toString());
         data.put("creditedNumber", invoice.getCreditedNumber());
+        return data;
+    }
+
+    static Map<String, Object> quote(Quote quote) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("quoteId", quote.getId());
+        data.put("number", quote.getNumber());
+        data.put("status", quote.getStatus());
+        data.put("clientName", quote.getBuyer() == null ? null : quote.getBuyer().getName());
+        data.put("issueDate", quote.getIssueDate() == null ? null : quote.getIssueDate().toString());
+        data.put("validUntil", quote.getValidUntil() == null ? null : quote.getValidUntil().toString());
+        data.put("total", InvoiceTotals.of(quote.getLines()).total());
+        data.put("currency", quote.getCurrency() == null ? "EUR" : quote.getCurrency().name());
+        return data;
+    }
+
+    static Map<String, Object> testimonial(Testimonial testimonial) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("testimonialId", testimonial.getId());
+        data.put("status", testimonial.getStatus());
+        data.put("receivedAt", testimonial.getReceivedAt() == null ? null : testimonial.getReceivedAt().toString());
         return data;
     }
 }

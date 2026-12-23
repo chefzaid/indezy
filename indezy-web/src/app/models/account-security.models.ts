@@ -36,9 +36,11 @@ export interface AccountEventPage {
 }
 
 /** A part of the workspace a token may read; a token without any reads all of it. */
-export type ApiTokenScope = 'OPPORTUNITIES' | 'MISSIONS' | 'CONTACTS' | 'INVOICES' | 'DOCUMENTS' | 'OFFERS';
+export type ApiTokenScope = 'OPPORTUNITIES' | 'MISSIONS' | 'CONTACTS' | 'INVOICES' | 'DOCUMENTS' | 'OFFERS'
+  | 'BOOKINGS' | 'TEMPLATES' | 'PROFILE' | 'EXTENSION';
 
-export const API_TOKEN_SCOPES: ApiTokenScope[] = ['OPPORTUNITIES', 'MISSIONS', 'CONTACTS', 'INVOICES', 'DOCUMENTS', 'OFFERS'];
+export const API_TOKEN_SCOPES: ApiTokenScope[] = ['OPPORTUNITIES', 'MISSIONS', 'CONTACTS', 'INVOICES', 'DOCUMENTS', 'OFFERS',
+  'BOOKINGS', 'TEMPLATES', 'PROFILE', 'EXTENSION'];
 
 /** A personal API token, as listed: the token itself is shown only when created. */
 export interface ApiToken {

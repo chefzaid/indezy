@@ -191,6 +191,16 @@ export interface AiProfileImport {
   positions?: AiImportedPosition[];
   /** The schools listed, a year 0 when unknown. */
   education?: AiImportedSchool[];
+  address?: string | null;
+  birthDate?: string | null;
+  recommendations?: AiImportedRecommendation[];
+}
+
+/** A recommendation received (e.g. from LinkedIn), to import as a pending testimonial. */
+export interface AiImportedRecommendation {
+  authorName: string;
+  authorTitle: string | null;
+  text: string;
 }
 
 /** A position read from a CV or LinkedIn. */
@@ -200,6 +210,7 @@ export interface AiImportedPosition {
   startsOn: string | null;
   endsOn: string | null;
   description: string | null;
+  stack?: string | null;
 }
 
 /** A school read from a CV or LinkedIn. */

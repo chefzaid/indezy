@@ -141,7 +141,40 @@
 
                 @if (twoFactorSetup) {
                   <p>{{ 'profile.twoFactor.setupInstructions' | translate }}</p>
-                  <p class="two-factor-secret"><code>{{ twoFactorSetup.secret }}</code></p>
+                  @if (twoFactorQr) {
+                    <div class="two-factor-qr" data-two-factor-qr>
+                      <svg [attr.viewBox]="'0 0 ' + twoFactorQr.size + ' ' + twoFactorQr.size"
+                        width="184" height="184" role="img" [attr.aria-label]="'profile.twoFactor.qrAlt' | translate"
+                        shape-rendering="crispEdges">
+                        <rect width="100%" height="100%" fill="#ffffff"></rect>
+                        <path [attr.d]="twoFactorQr.path" fill="#000000"></path>
+                      </svg>
+                    </div>
+                  }
+                  <div class="two-factor-secret">
+                    <code>{{ twoFactorSetup.secret }}</code>
+                    <button mat-stroked-button type="button" (click)="copyTwoFactorSecret()" data-two-factor-copy-secret>
+                      <mat-icon>content_copy</mat-icon>{{ 'common.copy' | translate }}
+                    </button>
+                  </div>
+                  @if (twoFactorSetup.recoveryCodes?.length) {
+                    <div class="two-factor-recovery" data-two-factor-recovery>
+                      <div class="two-factor-recovery-header">
+                        <div>
+                          <strong>{{ 'profile.twoFactor.recoveryTitle' | translate }}</strong>
+                          <p class="two-factor-recovery-hint">{{ 'profile.twoFactor.recoveryHint' | translate }}</p>
+                        </div>
+                        <button mat-stroked-button type="button" (click)="copyRecoveryCodes()" data-two-factor-copy-recovery>
+                          <mat-icon>content_copy</mat-icon>{{ 'profile.twoFactor.copyRecovery' | translate }}
+                        </button>
+                      </div>
+                      <ul class="recovery-codes-grid">
+                        @for (code of twoFactorSetup.recoveryCodes; track code) {
+                          <li><code>{{ code }}</code></li>
+                        }
+                      </ul>
+                    </div>
+                  }
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.twoFactor.code' | translate }}</mat-label>
                     <input aria-label="{{ 'profile.twoFactor.code' | translate }}" matInput [(ngModel)]="twoFactorCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
@@ -161,7 +194,7 @@
                 @if (twoFactorEnabled) {
                   <mat-form-field appearance="outline" class="full-width">
                     <mat-label>{{ 'profile.twoFactor.code' | translate }}</mat-label>
-                    <input aria-label="{{ 'profile.twoFactor.code' | translate }}" matInput [(ngModel)]="twoFactorCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+                    <input aria-label="{{ 'profile.twoFactor.code' | translate }}" matInput [(ngModel)]="twoFactorCode" maxlength="16" autocomplete="one-time-code">
                   </mat-form-field>
                   <button mat-stroked-button color="warn"
                           [disabled]="isProcessingTwoFactor || !twoFactorCode.trim()"

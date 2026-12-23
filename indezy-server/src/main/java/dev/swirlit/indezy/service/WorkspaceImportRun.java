@@ -38,24 +38,39 @@ final class WorkspaceImportRun {
     private final ImportWorkspaceIndex.Keys known;
     private final Validator validator;
     private final ImportWriters writers;
+    private final ImportExtendedWriters extended;
 
     private final Map<Long, Long> sourceIds = new HashMap<>();
     private final Map<Long, Long> clientIds = new HashMap<>();
     private final Map<Long, String> clientNames = new HashMap<>();
+    private final Map<Long, Long> contactIds = new HashMap<>();
     private final Map<Long, Long> seasonIds = new HashMap<>();
     private final Map<Long, Long> createdProjects = new HashMap<>();
+    private final Map<Long, Long> allProjectIds = new HashMap<>();
     private final Set<Long> matchedProjects = new HashSet<>();
 
     WorkspaceImportRun(Long freelanceId, ImportWorkspaceIndex.Keys known, Validator validator, ImportWriters writers) {
+        this(freelanceId, known, validator, writers, null);
+    }
+
+    WorkspaceImportRun(Long freelanceId, ImportWorkspaceIndex.Keys known, Validator validator, ImportWriters writers,
+                       ImportExtendedWriters extended) {
         this.freelanceId = freelanceId;
         this.known = known;
         this.validator = validator;
         this.writers = writers;
+        this.extended = extended;
     }
 
     WorkspaceImportReport run(WorkspaceImportFile file) {
-        return new WorkspaceImportReport(writers != null, List.of(sources(file.sources()), clients(file.clients()),
-            contacts(file.contacts()), seasons(file.seasons()), projects(file.projects()), notes(file.projectNotes())));
+        List<WorkspaceImportReport.Section> sections = new java.util.ArrayList<>(List.of(
+            sources(file.sources()), clients(file.clients()), contacts(file.contacts()),
+            seasons(file.seasons()), projects(file.projects()), notes(file.projectNotes())));
+        if (extended != null) {
+            sections.addAll(new WorkspaceExtendedImportRun(freelanceId, extended, validator, writers != null,
+                clientIds, contactIds, allProjectIds).run(file));
+        }
+        return new WorkspaceImportReport(writers != null, sections);
     }
 
     private WorkspaceImportReport.Section sources(List<SourceDto> items) {
@@ -97,13 +112,14 @@ final class WorkspaceImportRun {
                 continue;
             }
             String company = clientNames.getOrDefault(contact.getClientId(), contact.getClientName());
+            Long fileContactId = contact.getId();
             contact.setId(null);
             contact.setFreelanceId(freelanceId);
             contact.setClientId(client);
             // Managers are left for the contact's page: the one in the file may not be imported.
             contact.setManagerId(null);
             String key = ImportWorkspaceIndex.contact(contact.getEmail(), contact.getFirstName(), contact.getLastName(), company);
-            match(section, label, key, known.contacts(), contact, dto -> writers.contacts().create(dto).getId());
+            map(fileContactId, contactIds, match(section, label, key, known.contacts(), contact, dto -> writers.contacts().create(dto).getId()));
         }
         return section.build();
     }
@@ -194,6 +210,7 @@ final class WorkspaceImportRun {
                 return id;
             }, refWarning);
             if (fileId != null && matched != null) {
+                allProjectIds.put(fileId, matched.id());
                 if (matched.created()) {
                     createdProjects.put(fileId, matched.id());
                 } else {

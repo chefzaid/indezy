@@ -12,7 +12,14 @@ public enum WebhookEvent {
     ACTIVITY_REPORT_REJECTED,
     INVOICE_ISSUED,
     INVOICE_PAID,
+    INVOICE_OVERDUE,
+    CREDIT_NOTE_ISSUED,
+    QUOTE_SENT,
+    QUOTE_ACCEPTED,
+    QUOTE_DECLINED,
     CALL_BOOKED,
+    CALL_CANCELLED,
+    TESTIMONIAL_RECEIVED,
     /** The test sent on demand, to every webhook whatever it listens to. */
     PING
 }

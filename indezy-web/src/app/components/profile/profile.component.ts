@@ -53,6 +53,8 @@ import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.
 import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { BIO_MAX } from '../../shared/utils/text-limits';
 import { countKey } from '../../shared/utils/count-key';
+import { buildQrCodeSvg, QrCodeSvg } from '../../shared/utils/qr-code';
+import { CopyService } from '../../shared/services/copy.service';
 
 /** The tabs before **Network** (personal information to billing), the public page aside when it shows. */
 const PROFILE_TABS_BEFORE_NETWORK = 7;
@@ -104,6 +106,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   static readonly AVATAR_SIZE = 256;
 
   private readonly themeService = inject(ThemeService);
+  private readonly copier = inject(CopyService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -127,6 +130,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   twoFactorEnabled = false;
   twoFactorSetup: TwoFactorSetup | null = null;
+  twoFactorQr: QrCodeSvg | null = null;
   twoFactorCode = '';
   isProcessingTwoFactor = false;
 
@@ -139,20 +143,35 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   ngOnInit(): void {
-    // `?tab=` opens the requested tab reactively when linked from other pages or switched while already on /profile.
+    // `?tab=` opens any of the 11 tabs reactively when linked from other pages or switched while already on /profile.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const features = this.capabilities.snapshot().features;
       const tab = params.get('tab');
-      if (tab === 'network' && features.SOCIAL_NETWORK) {
-        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK + (features.PUBLIC_PROFILES ? 1 : 0);
-      } else if (tab === 'public' && features.PUBLIC_PROFILES) {
-        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK;
+      if (!tab) {
+        return;
+      }
+      if (tab === 'personal') {
+        this.selectedTabIndex = 0;
+      } else if (tab === 'security') {
+        this.selectedTabIndex = 1;
       } else if (tab === 'preferences') {
-        this.selectedTabIndex = this.tabIndex('preferences');
+        this.selectedTabIndex = 2;
+      } else if (tab === 'notifications') {
+        this.selectedTabIndex = 3;
+      } else if (tab === 'offers') {
+        this.selectedTabIndex = 4;
+      } else if (tab === 'emails') {
+        this.selectedTabIndex = 5;
+      } else if (tab === 'billing') {
+        this.selectedTabIndex = 6;
+      } else if ((tab === 'public' || tab === 'publicPage') && features.PUBLIC_PROFILES) {
+        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK;
+      } else if (tab === 'network' && features.SOCIAL_NETWORK) {
+        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK + (features.PUBLIC_PROFILES ? 1 : 0);
       } else if (tab === 'privacy') {
         this.selectedTabIndex = this.tabIndex('account') - 1;
-      } else if (tab === 'billing') {
-        this.selectedTabIndex = PROFILE_TABS_BEFORE_NETWORK - 1;
+      } else if (tab === 'account') {
+        this.selectedTabIndex = this.tabIndex('account');
       }
     });
     this.loadUserProfile();
@@ -193,7 +212,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     });
   }
 
-  /** Begins 2FA setup: fetches a secret and shows the code-entry step. */
+  /** Begins 2FA setup: fetches a secret, renders its QR code, and shows the one-time recovery codes. */
   startTwoFactorSetup(): void {
     if (this.isProcessingTwoFactor) {
       return;
@@ -202,6 +221,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     this.userManagementService.enableTwoFactor().subscribe({
       next: setup => {
         this.twoFactorSetup = setup;
+        this.twoFactorQr = buildQrCodeSvg(setup.otpauthUri);
         this.twoFactorCode = '';
         this.isProcessingTwoFactor = false;
       },
@@ -210,6 +230,19 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.notificationService.error('profile.twoFactor.error');
       }
     });
+  }
+
+  copyTwoFactorSecret(): void {
+    if (this.twoFactorSetup?.secret) {
+      this.copier.copy(this.twoFactorSetup.secret, 'profile.twoFactor.secretCopied');
+    }
+  }
+
+  copyRecoveryCodes(): void {
+    const codes = this.twoFactorSetup?.recoveryCodes;
+    if (codes?.length) {
+      this.copier.copy(codes.join('\n'), 'profile.twoFactor.recoveryCopied');
+    }
   }
 
   /** Confirms setup by verifying the entered code; activates 2FA on success. */
@@ -224,6 +257,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         if (success) {
           this.twoFactorEnabled = true;
           this.twoFactorSetup = null;
+          this.twoFactorQr = null;
           this.twoFactorCode = '';
           this.notificationService.success('profile.twoFactor.enabled');
         } else {
@@ -259,6 +293,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   cancelTwoFactorSetup(): void {
     this.twoFactorSetup = null;
+    this.twoFactorQr = null;
     this.twoFactorCode = '';
   }
 

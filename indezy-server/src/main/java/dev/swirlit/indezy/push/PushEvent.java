@@ -11,5 +11,11 @@ public enum PushEvent {
     /** The follow-ups due, each weekday morning. */
     FOLLOW_UPS,
     /** New offers for the saved searches. */
-    OFFERS
+    OFFERS,
+    /** A call booked or cancelled through the booking link. */
+    BOOKINGS,
+    /** A client approved or rejected a monthly activity report. */
+    ACTIVITY_REPORTS,
+    /** An invoice was paid or became overdue. */
+    INVOICES
 }

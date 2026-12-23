@@ -71,14 +71,18 @@ public class AuthService {
             events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "PASSWORD");
             throw new ResourceNotFoundException("Invalid email or password");
         }
-        Long acceptedStep = requireTwoFactorCode(user, request.getTotpCode());
+        TwoFactorCheck twoFactor = requireTwoFactorCode(user, request.getTotpCode());
         if (AccountEmailService.unverified(user)) {
             throw new EmailUnverifiedException();
         }
         return transactions.write(() -> {
-            if (acceptedStep != null && userRepository.claimTotpStep(user.getId(), acceptedStep) == 0) {
+            if (twoFactor.step() != null && userRepository.claimTotpStep(user.getId(), twoFactor.step()) == 0) {
                 events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
                 throw new ResourceNotFoundException("Invalid email or password");
+            }
+            if (twoFactor.consumedRecovery()) {
+                user.setTwoFactorRecoveryCodes(twoFactor.remainingRecoveryCodes());
+                userRepository.save(user);
             }
             offHold(user, request.getRestore());
             Freelance freelance = ensureFreelanceProfile(user);
@@ -88,20 +92,29 @@ public class AuthService {
         });
     }
 
-    /** Accounts with two-factor authentication enabled must also present a valid, non-replayed TOTP code. */
-    private Long requireTwoFactorCode(User user, String code) {
+    private record TwoFactorCheck(Long step, boolean consumedRecovery, String remainingRecoveryCodes) {
+        static final TwoFactorCheck NOT_REQUIRED = new TwoFactorCheck(null, false, null);
+    }
+
+    /** Accounts with two-factor authentication enabled must also present a valid, non-replayed TOTP or one-time recovery code. */
+    private TwoFactorCheck requireTwoFactorCode(User user, String code) {
         if (!Boolean.TRUE.equals(user.getTwoFactorEnabled()) || user.getTwoFactorSecret() == null) {
-            return null;
+            return TwoFactorCheck.NOT_REQUIRED;
         }
         if (code == null || code.isBlank()) {
             throw new TwoFactorRequiredException();
         }
-        var matched = totpService.matchingStep(user.getTwoFactorSecret(), code.trim(), user.getLastTotpStep());
-        if (matched.isEmpty()) {
-            events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
-            throw new ResourceNotFoundException("Invalid email or password");
+        String trimmed = code.trim();
+        var matched = totpService.matchingStep(user.getTwoFactorSecret(), trimmed, user.getLastTotpStep());
+        if (matched.isPresent()) {
+            return new TwoFactorCheck(matched.getAsLong(), false, null);
         }
-        return matched.getAsLong();
+        var recovery = totpService.consumeRecoveryCode(user.getTwoFactorRecoveryCodes(), trimmed);
+        if (recovery.isPresent()) {
+            return new TwoFactorCheck(null, true, recovery.get().isEmpty() ? null : recovery.get());
+        }
+        events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
+        throw new ResourceNotFoundException("Invalid email or password");
     }
 
     /**

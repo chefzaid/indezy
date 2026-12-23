@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, Input, OnDestroy, OnInit, ProviderToken, inject, forwardRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,9 +13,10 @@ import { Subject, catchError, of, takeUntil } from 'rxjs';
 import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
-import { CvProfile, SLUG_PATTERN, slugFrom } from '../../../models';
+import { CvProfile, ProfileCv, SLUG_PATTERN, slugFrom } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { PublicProfileService } from '../../../services/public-profile/public-profile.service';
 import { TestimonialsSectionComponent } from '../testimonials/testimonials-section.component';
 import { CopyService } from '../../../shared/services/copy.service';
@@ -38,7 +39,19 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   private readonly cvProfiles = inject(CvProfileService);
   private readonly notifications = inject(NotificationService);
   private readonly copier = inject(CopyService);
+  private readonly injector = inject(Injector);
   private readonly destroy$ = new Subject<void>();
+
+  /** Sentinel value in the CV dropdown indicating the uploaded Kept CV file. */
+  readonly keptCvSentinel = -1;
+
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
 
   /** The freelancer's name, to offer an address from when none is chosen yet. */
   @Input() name = '';
@@ -48,8 +61,10 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
     slug: ['', [Validators.minLength(3), Validators.maxLength(40), Validators.pattern(SLUG_PATTERN)]],
     cvProfileId: [null as number | null]
   });
-  /** Available CV profiles to attach to the public profile page. */
+  /** Active (non-archived) CV profiles available to attach to the public profile page. */
   availableCvs: CvProfile[] = [];
+  /** Kept CV file uploaded in the profile, when present. */
+  keptCv: ProfileCv | null = null;
   /** The address as saved, which the link shows. */
   savedSlug: string | null = null;
   savedEnabled = false;
@@ -60,7 +75,11 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.form.disable();
     this.cvProfiles.list().pipe(catchError(() => of([] as CvProfile[])), takeUntil(this.destroy$)).subscribe(cvs => {
-      this.availableCvs = cvs;
+      this.availableCvs = cvs.filter(cv => !cv.archived);
+    });
+    const keptCvs = this.optionalService(ProfileCvService);
+    keptCvs?.info?.().pipe(catchError(() => of(null)), takeUntil(this.destroy$)).subscribe(cv => {
+      this.keptCv = cv;
     });
     this.profiles.settings().pipe(takeUntil(this.destroy$)).subscribe({
       next: settings => {
@@ -69,7 +88,7 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
         this.form.setValue({
           enabled: settings.enabled,
           slug: settings.slug ?? slugFrom(this.name),
-          cvProfileId: settings.cvProfileId ?? null
+          cvProfileId: settings.useKeptCv ? this.keptCvSentinel : (settings.cvProfileId ?? null)
         });
         this.form.enable();
       },
@@ -108,12 +127,20 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
       return;
     }
     this.isSaving = true;
-    this.profiles.save({ enabled, slug: chosen || null, cvProfileId: cvProfileId ?? null }).pipe(takeUntil(this.destroy$)).subscribe({
+    const useKeptCv = cvProfileId === this.keptCvSentinel;
+    const payload = useKeptCv
+      ? { enabled, slug: chosen || null, cvProfileId: null, useKeptCv: true }
+      : { enabled, slug: chosen || null, cvProfileId: cvProfileId ?? null };
+    this.profiles.save(payload).pipe(takeUntil(this.destroy$)).subscribe({
       next: saved => {
         this.isSaving = false;
         this.savedSlug = saved.slug;
         this.savedEnabled = saved.enabled;
-        this.form.setValue({ enabled: saved.enabled, slug: saved.slug ?? '', cvProfileId: saved.cvProfileId ?? null });
+        this.form.setValue({
+          enabled: saved.enabled,
+          slug: saved.slug ?? '',
+          cvProfileId: saved.useKeptCv ? this.keptCvSentinel : (saved.cvProfileId ?? null)
+        });
         this.form.markAsPristine();
         this.notifications.success(saved.enabled ? 'profile.publicPage.shown' : 'profile.publicPage.hidden');
       },

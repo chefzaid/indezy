@@ -46,7 +46,18 @@
     }
     <ng-container *ngTemplateOutlet="elsewhere; context: { key: 'digestSections', tab: 'notifications' }"></ng-container>
     @if (offerFeed) {
-      <ng-container *ngTemplateOutlet="elsewhere; context: { key: 'savedSearches', tab: 'offers' }"></ng-container>
+      @if (!networkOn && preferences) {
+        <ng-container *ngTemplateOutlet="row; context: { key: 'shareRates' }"></ng-container>
+      }
+      <div class="row" data-privacy-elsewhere="savedSearches">
+        <span class="text">
+          <strong>{{ 'profile.privacy.elsewhere.savedSearches.label' | translate }}</strong>
+          <span class="hint">{{ 'profile.privacy.elsewhere.savedSearches.hint' | translate }}</span>
+        </span>
+        <a mat-stroked-button routerLink="/offers" data-privacy-open="offers-page">
+          {{ 'profile.privacy.change' | translate }}<mat-icon iconPositionEnd aria-hidden="true">chevron_right</mat-icon>
+        </a>
+      </div>
     }
   </section>
 

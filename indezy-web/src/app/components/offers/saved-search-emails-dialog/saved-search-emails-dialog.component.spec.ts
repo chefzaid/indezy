@@ -13,6 +13,7 @@ describe('SavedSearchEmailsDialogComponent', () => {
   let close: jasmine.Spy;
 
   beforeAll(() => registerLocaleData(localeFr));
+  beforeEach(() => localStorage.removeItem(LANGUAGE_STORAGE_KEY));
   afterEach(() => localStorage.removeItem(LANGUAGE_STORAGE_KEY));
 
   function create(emails: Partial<SavedSearchEmails> = {}, emailsAvailable = true) {

@@ -209,6 +209,10 @@ public class User extends BaseEntity {
     @Column(name = "public_cv_profile_id")
     private Long publicCvProfileId;
 
+    /** Whether the public profile serves the kept CV file ({@code ProfileCv}) instead of a CV profile. */
+    @Column(name = "public_use_kept_cv")
+    private Boolean publicUseKeptCv;
+
     public Boolean getPublicProfileEnabled() {
         return Boolean.TRUE.equals(publicProfileEnabled);
     }
@@ -394,6 +398,10 @@ public class User extends BaseEntity {
     /** The latest TOTP 30-second time step accepted on sign-in, preventing replay of a used code. */
     @Column(name = "last_totp_step")
     private Long lastTotpStep;
+
+    /** Newline-separated SHA-256 hex hashes of unused one-time 2FA recovery codes; null when 2FA is off. */
+    @Column(name = "two_factor_recovery_codes", length = 1500)
+    private String twoFactorRecoveryCodes;
 
     /** The weekly digest's sections the account keeps: all but those it left out, so a new section is in at first. */
     public Set<DigestSection> getWeeklyDigestSections() {

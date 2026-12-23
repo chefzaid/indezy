@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -24,7 +24,7 @@ import { countKey } from '../../../shared/utils/count-key';
  */
 @Component({
   selector: 'app-profile-webhooks',
-  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule,
+  imports: [DatePipe, FormsModule, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule,
     MatInputModule, TranslateModule],
   templateUrl: './profile-webhooks.component.html',
   styleUrls: ['./profile-webhooks.component.scss'],
@@ -56,6 +56,11 @@ export class ProfileWebhooksComponent implements OnInit {
   creating = false;
   /** The webhooks being tested or turned off or on: a second click sends nothing more until the first is answered. */
   readonly busy = new Set<number>();
+  editingId: number | null = null;
+  editUrl = '';
+  readonly editEvents = new Set<WebhookEvent>();
+  editNoEvent = false;
+  savingEdit = false;
 
   get full(): boolean {
     return this.list.length >= ProfileWebhooksComponent.MAX_WEBHOOKS;
@@ -149,6 +154,94 @@ export class ProfileWebhooksComponent implements OnInit {
     this.webhooks.deliveries(webhook.id).subscribe({
       next: deliveries => this.deliveries.set(webhook.id, deliveries),
       error: () => this.notifications.error('profile.webhooks.loadError')
+    });
+  }
+
+  startEdit(webhook: Webhook): void {
+    this.editingId = webhook.id;
+    this.editUrl = webhook.url;
+    this.editEvents.clear();
+    webhook.events.forEach(event => this.editEvents.add(event));
+    this.editNoEvent = false;
+  }
+
+  cancelEdit(): void {
+    this.editingId = null;
+    this.editUrl = '';
+    this.editEvents.clear();
+    this.editNoEvent = false;
+  }
+
+  toggleEditEvent(event: WebhookEvent, checked: boolean): void {
+    if (checked) {
+      this.editEvents.add(event);
+    } else {
+      this.editEvents.delete(event);
+    }
+    this.editNoEvent = this.editEvents.size === 0;
+  }
+
+  saveEdit(webhook: Webhook): void {
+    const url = this.editUrl.trim();
+    this.editNoEvent = this.editEvents.size === 0;
+    if (this.savingEdit || this.editNoEvent || !/^https:\/\/\S+$/i.test(url)) {
+      return;
+    }
+    this.savingEdit = true;
+    this.webhooks.update(webhook.id, { url, events: [...this.editEvents], active: webhook.active }).pipe(
+      finalize(() => this.savingEdit = false)
+    ).subscribe({
+      next: saved => {
+        this.list = this.list.map(item => item.id === saved.id ? saved : item);
+        this.cancelEdit();
+        this.notifications.success('profile.webhooks.updated');
+      },
+      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 400 ? 'profile.webhooks.refused' :
+        'profile.webhooks.saveError')
+    });
+  }
+
+  retryDelivery(webhook: Webhook, delivery: WebhookDelivery): void {
+    if (this.busy.has(webhook.id)) {
+      return;
+    }
+    this.busy.add(webhook.id);
+    this.webhooks.retryDelivery(webhook.id, delivery.id).pipe(
+      finalize(() => this.busy.delete(webhook.id))
+    ).subscribe({
+      next: updated => {
+        const list = this.deliveries.get(webhook.id);
+        if (list) {
+          this.deliveries.set(webhook.id, list.map(item => item.id === updated.id ? updated : item));
+        }
+        this.notifications.success('profile.webhooks.retried');
+      },
+      error: () => this.notifications.error('profile.webhooks.retryError')
+    });
+  }
+
+  rotateSecret(webhook: Webhook): void {
+    this.confirm.confirm({
+      titleKey: 'profile.webhooks.rotateTitle',
+      messageKey: 'profile.webhooks.rotateMessage',
+      messageParams: { url: webhook.url },
+      confirmKey: 'profile.webhooks.rotateSecret',
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed || this.busy.has(webhook.id)) {
+        return;
+      }
+      this.busy.add(webhook.id);
+      this.webhooks.rotateSecret(webhook.id).pipe(
+        finalize(() => this.busy.delete(webhook.id))
+      ).subscribe({
+        next: rotated => {
+          this.created = rotated;
+          this.list = this.list.map(item => item.id === rotated.webhook.id ? rotated.webhook : item);
+          this.notifications.success('profile.webhooks.rotated');
+        },
+        error: () => this.notifications.error('profile.webhooks.rotateError')
+      });
     });
   }
 

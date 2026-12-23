@@ -121,6 +121,35 @@ public class WebhookService implements WebhookPublisher {
             .map(WebhookService::toDto).toList();
     }
 
+    /** Re-queues a failed delivery for immediate retry. */
+    @Transactional
+    public WebhookDtos.Delivery retryDelivery(Long freelanceId, Long webhookId, Long deliveryId) {
+        Webhook webhook = webhook(freelanceId, webhookId);
+        WebhookDelivery delivery = deliveries.findById(deliveryId)
+            .filter(d -> webhook.getId().equals(d.getWebhookId()))
+            .orElseThrow(() -> new ResourceNotFoundException("Webhook delivery not found"));
+        if (delivery.getStatus() != dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.FAILED) {
+            throw new InvalidStateException("Only a failed delivery can be retried");
+        }
+        delivery.setStatus(dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.PENDING);
+        delivery.setAttempts(0);
+        delivery.setNextAttemptAt(clock.instant());
+        delivery.setError(null);
+        delivery.setResponseStatus(null);
+        return toDto(deliveries.save(delivery));
+    }
+
+    /** Replaces the webhook's HMAC signing secret with a fresh 256-bit random hex secret, shown once. */
+    @Transactional
+    public WebhookDtos.Created rotateSecret(Long freelanceId, Long id) {
+        Webhook webhook = webhook(freelanceId, id);
+        byte[] bytes = new byte[SECRET_BYTES];
+        random.nextBytes(bytes);
+        webhook.setSecret(HexFormat.of().formatHex(bytes));
+        Webhook saved = webhooks.save(webhook);
+        return new WebhookDtos.Created(toDto(saved), saved.getSecret());
+    }
+
     @Override
     @Transactional
     public void publish(Long freelanceId, WebhookEvent event, Map<String, Object> data) {

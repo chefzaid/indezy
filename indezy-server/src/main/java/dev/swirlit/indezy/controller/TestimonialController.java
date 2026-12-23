@@ -46,6 +46,13 @@ public class TestimonialController {
         return emails.send(freelanceId, testimonials.request(freelanceId, request));
     }
 
+    @Operation(summary = "Import an external recommendation (e.g. from LinkedIn) as a pending hidden testimonial")
+    @PostMapping("/testimonials/import")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TestimonialDtos.Testimonial importRecommendation(@Valid @RequestBody TestimonialDtos.ImportRequest request) {
+        return testimonials.importRecommendation(workspace(), request);
+    }
+
     @Operation(summary = "Renew a pending testimonial request", description = "Rotates its link token, extends validity by 30 days, and re-emails when an address is known")
     @PostMapping("/testimonials/{id}/renew")
     public TestimonialDtos.Link renew(@PathVariable Long id) {

@@ -74,6 +74,7 @@ public class DossierService {
                 named && project.getClient() != null ? project.getClient().getCompanyName() : null,
                 project.getStartDate(), project.lastDay(), blankToNull(project.getTechStack()), excerpt(project.getDescription())))
             .toList();
+        String availability = profile.getAvailabilityDate() == null ? null : profile.getAvailabilityDate().toString();
         return new DossierDto(named ? fullName(profile) : initials(profile), blankToNull(profile.getPosition()), blankToNull(profile.getCity()),
             named ? contact(profile) : List.of(), blankToNull(profile.getBio()), skills,
             profile.getLanguages() == null ? List.of() : profile.getLanguages(), trainings.validCertifications(freelanceId), missions,
@@ -81,7 +82,7 @@ public class DossierService {
                 named ? experience.employer() : null, experience.startsOn(), experience.endsOn(), experience.stack(),
                 excerpt(experience.description()))).toList(),
             career.educations(freelanceId).stream().map(school -> new DossierDto.Education(school.school(), school.degree(),
-                school.startYear(), school.endYear())).toList(), null, null);
+                school.startYear(), school.endYear())).toList(), availability, profile.getTargetDailyRate());
     }
 
     /** The won missions' ids, in the dossier's order: the latest first. */
@@ -166,7 +167,7 @@ public class DossierService {
     }
 
     private static List<String> contact(UserDto profile) {
-        return Stream.of(profile.getEmail(), profile.getPhone(), profile.getLinkedin(), profile.getWebsite())
+        return Stream.of(profile.getEmail(), profile.getPhone(), profile.getLinkedin(), profile.getGithub(), profile.getWebsite())
             .map(DossierService::blankToNull).filter(Objects::nonNull).toList();
     }
 

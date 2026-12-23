@@ -68,7 +68,7 @@ class AdminIntegrationTest extends TwoAccountsIntegrationTest {
 
         // Disabled, Bob's sessions and API tokens end, his public profile and booking link hide, and he cannot sign in again; enabled, he signs in again.
         String apiToken = (String) call(bob, HttpMethod.POST, "/users/api-tokens",
-            Map.of("name", "CLI", "scopes", List.of("PROFILE")), Map.class).getBody().get("token");
+            Map.of("name", "CLI", "scopes", List.of("PROFILE")), Map.class).getBody().get("secret");
         String slug = "bob-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         call(bob, HttpMethod.PUT, "/users/public-profile", Map.of("enabled", true, "slug", slug), Map.class);
         String bookingSlug = (String) call(bob, HttpMethod.PUT, "/users/booking-page", Map.of("enabled", true, "title", "Call",

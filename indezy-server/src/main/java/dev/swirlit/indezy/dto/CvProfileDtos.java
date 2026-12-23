@@ -40,7 +40,7 @@ public final class CvProfileDtos {
                           @Size(max = ITEMS_MAX) List<@Valid @NotNull Item> missions, @Size(max = ITEMS_MAX) List<@Valid @NotNull Item> positions,
                           DossierStyle style, @Pattern(regexp = "#[0-9A-Fa-f]{6}") String accent, Boolean photo,
                           @Size(max = CvProfile.AVAILABILITY_MAX) String availability, @Min(1) @Max(CvProfile.DAILY_RATE_MAX) Integer dailyRate,
-                          Long version) {
+                          Long version, Boolean showEducation, Boolean showCertifications, Boolean showLanguages) {
 
         public Details {
             skills = skills == null ? null : List.copyOf(skills.stream().filter(Objects::nonNull).toList());
@@ -55,7 +55,8 @@ public final class CvProfileDtos {
      */
     public record Profile(Long id, String name, boolean isDefault, DocumentLanguage language, String headline, String summary, List<String> skills,
                           List<Item> missions, List<Item> positions, LocalDateTime updatedAt, Long twinId, boolean archived, DossierStyle style,
-                          String accent, boolean photo, List<Change> changes, String availability, Integer dailyRate, Long version) {
+                          String accent, boolean photo, List<Change> changes, String availability, Integer dailyRate, Long version,
+                          Boolean showEducation, Boolean showCertifications, Boolean showLanguages) {
 
         public Profile {
             skills = skills == null ? null : List.copyOf(skills);
@@ -66,7 +67,7 @@ public final class CvProfileDtos {
 
         public Profile with(List<Change> found) {
             return new Profile(id, name, isDefault, language, headline, summary, skills, missions, positions, updatedAt, twinId, archived, style, accent,
-                photo, found, availability, dailyRate, version);
+                photo, found, availability, dailyRate, version, showEducation, showCertifications, showLanguages);
         }
     }
 

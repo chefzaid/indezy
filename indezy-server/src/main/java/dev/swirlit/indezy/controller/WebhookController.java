@@ -69,6 +69,19 @@ public class WebhookController {
         return webhooks.deliveries(workspace(), id);
     }
 
+    @Operation(summary = "Re-queue a failed webhook delivery for immediate retry")
+    @PostMapping("/{id}/deliveries/{deliveryId}/retry")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public WebhookDtos.Delivery retryDelivery(@PathVariable Long id, @PathVariable Long deliveryId) {
+        return webhooks.retryDelivery(workspace(), id, deliveryId);
+    }
+
+    @Operation(summary = "Rotate a webhook's signing secret", description = "The new secret is returned once")
+    @PostMapping("/{id}/rotate-secret")
+    public WebhookDtos.Created rotateSecret(@PathVariable Long id) {
+        return webhooks.rotateSecret(workspace(), id);
+    }
+
     private Long workspace() {
         return accessGuard.requireWorkspace(null);
     }

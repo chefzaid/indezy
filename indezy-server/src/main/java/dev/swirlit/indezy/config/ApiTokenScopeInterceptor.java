@@ -37,13 +37,20 @@ public class ApiTokenScopeInterceptor implements HandlerInterceptor, WebMvcConfi
             return true;
         }
         String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
-        boolean account = ACCOUNT_PATHS.stream().anyMatch(prefix -> path.equals(prefix) || path.startsWith(prefix + "/"));
-        if (account || !READ_METHODS.contains(request.getMethod())) {
+        if (!READ_METHODS.contains(request.getMethod())) {
             throw new AccessDeniedException("API tokens only read workspace data");
         }
         Set<String> scopes = SecurityUtils.apiTokenScopes();
+        Optional<ApiTokenScope> needed = ApiTokenScope.of(path);
+        boolean account = ACCOUNT_PATHS.stream().anyMatch(prefix -> path.equals(prefix) || path.startsWith(prefix + "/"));
+        // Read-only /users/... profile or booking-page endpoints are reachable ONLY when explicitly granted their scope.
+        boolean scopedUserPathAllowed = account && !scopes.isEmpty() && needed.isPresent() &&
+            (needed.get() == ApiTokenScope.PROFILE || needed.get() == ApiTokenScope.BOOKINGS) &&
+            scopes.contains(needed.get().name());
+        if (account && !scopedUserPathAllowed) {
+            throw new AccessDeniedException("API tokens only read workspace data");
+        }
         if (!scopes.isEmpty()) {
-            Optional<ApiTokenScope> needed = ApiTokenScope.of(path);
             if (needed.isEmpty() || !scopes.contains(needed.get().name())) {
                 throw new AccessDeniedException("This API token does not read " + needed.map(Enum::name).orElse("this path"));
             }

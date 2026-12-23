@@ -8,8 +8,14 @@ import javax.crypto.spec.SecretKeySpec;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.OptionalLong;
 
 /**
@@ -20,6 +26,9 @@ import java.util.OptionalLong;
 public class TotpService {
 
     private static final String BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    private static final String RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int RECOVERY_CODE_COUNT = 8;
+    private static final int RECOVERY_CODE_HALF = 4;
     private static final int SECRET_BYTES = 20;
     private static final int DIGITS = 6;
     private static final int PERIOD_SECONDS = 30;
@@ -43,6 +52,70 @@ public class TotpService {
         byte[] bytes = new byte[SECRET_BYTES];
         secureRandom.nextBytes(bytes);
         return base32Encode(bytes);
+    }
+
+    /** Generates one-time recovery codes formatted as {@code XXXX-XXXX}. */
+    public List<String> generateRecoveryCodes() {
+        List<String> codes = new ArrayList<>(RECOVERY_CODE_COUNT);
+        for (int i = 0; i < RECOVERY_CODE_COUNT; i++) {
+            StringBuilder code = new StringBuilder(RECOVERY_CODE_HALF * 2 + 1);
+            for (int c = 0; c < RECOVERY_CODE_HALF * 2; c++) {
+                if (c == RECOVERY_CODE_HALF) {
+                    code.append('-');
+                }
+                code.append(RECOVERY_ALPHABET.charAt(secureRandom.nextInt(RECOVERY_ALPHABET.length())));
+            }
+            codes.add(code.toString());
+        }
+        return List.copyOf(codes);
+    }
+
+    /** Hashes a list of recovery codes with SHA-256 for storage, one hex digest per line. */
+    public String encodeRecoveryCodes(List<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return null;
+        }
+        return codes.stream().map(this::hashRecoveryCode).collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    /**
+     * Checks {@code candidate} against the stored newline-separated SHA-256 hashes in constant time.
+     * When matched, returns the remaining hashes string (empty when the last code was used).
+     */
+    public Optional<String> consumeRecoveryCode(String storedHashes, String candidate) {
+        if (storedHashes == null || storedHashes.isBlank() || candidate == null || candidate.isBlank()) {
+            return Optional.empty();
+        }
+        String normalized = candidate.replace("-", "").replace(" ", "").trim().toUpperCase(Locale.ROOT);
+        if (normalized.length() != RECOVERY_CODE_HALF * 2) {
+            return Optional.empty();
+        }
+        byte[] candidateHash = hashRecoveryCode(normalized).getBytes(StandardCharsets.UTF_8);
+        String[] lines = storedHashes.split("\\R");
+        List<String> remaining = new ArrayList<>(lines.length);
+        boolean matched = false;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (!matched && MessageDigest.isEqual(trimmed.getBytes(StandardCharsets.UTF_8), candidateHash)) {
+                matched = true;
+            } else {
+                remaining.add(trimmed);
+            }
+        }
+        return matched ? Optional.of(String.join("\n", remaining)) : Optional.empty();
+    }
+
+    private String hashRecoveryCode(String code) {
+        String normalized = code.replace("-", "").replace(" ", "").trim().toUpperCase(Locale.ROOT);
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(normalized.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
     }
 
     /** Builds the {@code otpauth://} provisioning URI an authenticator app can consume. */

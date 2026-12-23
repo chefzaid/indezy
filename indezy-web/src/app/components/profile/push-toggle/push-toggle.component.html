@@ -21,4 +21,27 @@
       }
     </fieldset>
   }
+  @if (on || devices.length) {
+    <div class="push-actions">
+      <button mat-stroked-button type="button" (click)="sendTest()" [disabled]="testing" data-push-test>
+        <mat-icon>send</mat-icon>{{ 'profile.push.sendTest' | translate }}
+      </button>
+    </div>
+  }
+  @if (devices.length) {
+    <div class="push-devices" data-push-devices>
+      <h3>{{ 'profile.push.devicesTitle' | translate:{ count: devices.length } }}</h3>
+      <ul>
+        @for (device of devices; track device.id) {
+          <li [attr.data-push-device]="device.id">
+            <span><strong>{{ device.host }}</strong> · {{ device.createdAt | date:'mediumDate' }}</span>
+            <button mat-button color="warn" type="button" (click)="removeDevice(device)" [disabled]="removingDevices.has(device.id)"
+              [attr.data-push-device-remove]="device.id">
+              {{ 'profile.push.revokeDevice' | translate }}
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  }
 </div>

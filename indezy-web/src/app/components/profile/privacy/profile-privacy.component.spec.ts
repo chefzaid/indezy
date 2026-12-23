@@ -1,5 +1,6 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
@@ -37,7 +38,7 @@ describe('ProfilePrivacyComponent', () => {
     users.getUserPreferences.and.returnValue(of({ theme: 'auto', language: 'en', inactivityDays: 14, shareRates: false }));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({ imports: [ProfilePrivacyComponent, TranslateModule.forRoot()],
-      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: NetworkService, useValue: network },
+      providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: NetworkService, useValue: network },
         { provide: NetworkMessagesService, useValue: messages }, { provide: UserManagementService, useValue: users },
         { provide: NotificationService, useValue: notifications },
         { provide: CapabilitiesService, useValue: { snapshot: () => ({ admin: false, features: { ...DEFAULT_CAPABILITIES.features, SOCIAL_NETWORK: networkOn } }) } }] });

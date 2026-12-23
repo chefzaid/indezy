@@ -97,6 +97,50 @@ public class PushService {
         subscriptions.deleteByUserIdAndEndpoint(userId, endpoint);
     }
 
+    /** Lists the registered push browsers/devices for {@code userId} without exposing endpoint secrets. */
+    @Transactional(readOnly = true)
+    public List<PushDtos.Device> listSubscriptions(Long userId) {
+        return subscriptions.findByUserId(userId).stream()
+            .map(sub -> new PushDtos.Device(sub.getId(), hostOf(sub.getEndpoint()), sub.getCreatedAt()))
+            .toList();
+    }
+
+    /** Revokes a registered browser push subscription owned by {@code userId}. */
+    @Transactional
+    public void deleteSubscription(Long userId, Long id) {
+        PushSubscription sub = subscriptions.findByIdAndUserId(id, userId)
+            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("Push subscription not found"));
+        subscriptions.delete(sub);
+    }
+
+    /** Sends an immediate test push notification to all registered browsers of {@code userId}. */
+    public void sendTest(Long userId) {
+        if (!properties.configured()) {
+            throw new InvalidStateException("Web push is not set up");
+        }
+        List<PushSubscription> devices = subscriptions.findByUserId(userId);
+        if (devices.isEmpty()) {
+            throw new InvalidStateException("No push subscriptions registered for this account");
+        }
+        DocumentLanguage lang = users.findById(userId)
+            .map(User::getLanguagePreference)
+            .map(pref -> pref != null && pref.toLowerCase(Locale.ROOT).startsWith("en") ? DocumentLanguage.EN : DocumentLanguage.FR)
+            .orElse(DocumentLanguage.FR);
+        String title = lang == DocumentLanguage.EN ? "Indezy — Test notification" : "Indezy — Notification de test";
+        String body = lang == DocumentLanguage.EN ? "Web push notifications are working on this browser." :
+            "Les notifications push fonctionnent bien sur ce navigateur.";
+        applicationTaskExecutor.execute(() -> devices.forEach(sub -> send(sub, title, body, "/profile?tab=notifications")));
+    }
+
+    private static String hostOf(String endpoint) {
+        try {
+            String host = URI.create(endpoint).getHost();
+            return host == null ? "browser" : host;
+        } catch (IllegalArgumentException e) {
+            return "browser";
+        }
+    }
+
     /** Whether the server may send to the address: https on the push service of a known browser. */
     static boolean allowed(String endpoint) {
         try {

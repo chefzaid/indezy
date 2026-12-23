@@ -178,7 +178,7 @@ export class LoginComponent implements OnInit {
           
           if (error.status === 401 && error.error?.twoFactorRequired) {
             this.needsTotpCode = true;
-            this.loginForm.get('totpCode')?.setValidators([Validators.required, Validators.pattern(/^\s*\d{6}\s*$/)]);
+            this.loginForm.get('totpCode')?.setValidators([Validators.required, Validators.pattern(/^\s*(\d{6}|[A-Za-z0-9]{4}-?[A-Za-z0-9]{4})\s*$/)]);
             this.loginForm.get('totpCode')?.updateValueAndValidity();
             this.notificationService.info('auth.totpRequired');
             return;

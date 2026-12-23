@@ -35,12 +35,17 @@ public class PublicProfileController {
         return profiles.view(slug);
     }
 
-    @Operation(summary = "Download the public CV/dossier PDF attached to a public profile")
+    @Operation(summary = "Download the public CV/dossier PDF or kept CV attached to a public profile")
     @GetMapping("/{slug}/cv.pdf")
     public ResponseEntity<byte[]> publicCv(@PathVariable String slug, HttpServletRequest http) {
         if (!cvLimiter.tryAcquire(ClientAddress.of(http), Instant.now())) {
             throw new TooManyRequestsException("Too many CV downloads: try again shortly", Duration.ofMinutes(1));
         }
-        return PdfResponses.attachment(profiles.publicCv(slug));
+        PublicProfileService.PublicCvDownload download = profiles.publicCvFile(slug);
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.parseMediaType(
+            download.contentType() == null ? "application/pdf" : download.contentType()));
+        headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment().filename(download.fileName()).build());
+        return ResponseEntity.ok().headers(headers).body(download.content());
     }
 }

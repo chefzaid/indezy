@@ -37,7 +37,10 @@ public class ProfileImportAiService {
     private static final int CERTIFICATIONS_MAX = 30;
     private static final int POSITIONS_MAX = 30;
     private static final int SCHOOLS_MAX = 10;
+    private static final int RECOMMENDATIONS_MAX = 30;
     private static final int DESCRIPTION_MAX = 2000;
+    private static final int STACK_MAX = 400;
+    private static final int ADDRESS_MAX = 255;
     private static final int YEAR_MIN = 1950;
     private static final int YEAR_MAX = 2100;
     private static final int NAME_MAX = 200;
@@ -51,8 +54,8 @@ public class ProfileImportAiService {
         (0 when unclear) and the level the CV states for it (BEGINNER, INTERMEDIATE, ADVANCED or EXPERT, from words such as
         "notions", "intermédiaire", "confirmé", "expert" or a rating), empty when it states none. Spoken languages go in
         languages, not skills. Certifications are the ones the CV names, with
-        their issuer and dates when given. Positions are every job or mission the CV lists, with its months and what was
-        done; education is the schools and degrees with their years.""";
+        their issuer and dates when given. Positions are every job or mission the CV lists, with its months, what was
+        done, and the comma-separated technical stack mentioned for that role; education is the schools and degrees with their years.""";
 
     private final AiService ai;
 
@@ -78,12 +81,21 @@ public class ProfileImportAiService {
     public record PastPosition(@JsonPropertyDescription("The client or employer") String employer, String title,
                                @JsonPropertyDescription("When it started, as YYYY-MM, or empty") String startsOn,
                                @JsonPropertyDescription("When it ended, as YYYY-MM, or empty while it runs") String endsOn,
-                               @JsonPropertyDescription("What was done, as the CV says it") String description) {
+                               @JsonPropertyDescription("What was done, as the CV says it") String description,
+                               @JsonPropertyDescription("Comma-separated technologies used in this position, or empty") String stack) {
+
+        public PastPosition(String employer, String title, String startsOn, String endsOn, String description) {
+            this(employer, title, startsOn, endsOn, description, null);
+        }
     }
 
     /** A school, its degree and years. */
     public record School(String school, String degree, @JsonPropertyDescription("The year it started, or 0") int startYear,
                          @JsonPropertyDescription("The year it ended, or 0") int endYear) {
+    }
+
+    /** A recommendation received (e.g. from LinkedIn), to import as a pending testimonial. */
+    public record Recommendation(String authorName, String authorTitle, String text) {
     }
 
     /** What the CV says. */
@@ -98,7 +110,10 @@ public class ProfileImportAiService {
         List<Skill> skills,
         @JsonPropertyDescription("Certifications the CV names, not trainings without one") List<Certification> certifications,
         @JsonPropertyDescription("Every position the CV lists, the latest first") List<PastPosition> positions,
-        @JsonPropertyDescription("The schools and degrees the CV lists, the latest first") List<School> education) {
+        @JsonPropertyDescription("The schools and degrees the CV lists, the latest first") List<School> education,
+        @JsonPropertyDescription("Postal street address if stated, else empty") String address,
+        @JsonPropertyDescription("Birth date as YYYY-MM-DD if stated, else empty") String birthDate,
+        List<Recommendation> recommendations) {
 
         public Reading {
             languages = languages == null ? List.of() : List.copyOf(languages.stream().filter(Objects::nonNull).toList());
@@ -106,6 +121,7 @@ public class ProfileImportAiService {
             certifications = certifications == null ? List.of() : List.copyOf(certifications.stream().filter(Objects::nonNull).toList());
             positions = positions == null ? List.of() : List.copyOf(positions.stream().filter(Objects::nonNull).toList());
             education = education == null ? List.of() : List.copyOf(education.stream().filter(Objects::nonNull).toList());
+            recommendations = recommendations == null ? List.of() : List.copyOf(recommendations.stream().filter(Objects::nonNull).toList());
         }
     }
 
@@ -156,13 +172,21 @@ public class ProfileImportAiService {
                 .filter(distinct(Certification::name)).limit(CERTIFICATIONS_MAX).toList(),
             reading.positions().stream().filter(position -> blank(position.employer()) != null && blank(position.title()) != null)
                 .map(position -> new PastPosition(clip(position.employer().strip()), clip(position.title().strip()), date(position.startsOn()),
-                    date(position.endsOn()), cut(blank(position.description()), DESCRIPTION_MAX)))
+                    date(position.endsOn()), cut(blank(position.description()), DESCRIPTION_MAX), cut(blank(position.stack()), STACK_MAX)))
                 .filter(distinct(position -> position.employer() + "\n" + position.title() + "\n" + position.startsOn()))
                 .limit(POSITIONS_MAX).toList(),
             reading.education().stream().filter(school -> blank(school.school()) != null)
                 .map(school -> new School(clip(school.school().strip()), clip(blank(school.degree())), year(school.startYear()),
                     year(school.endYear())))
-                .filter(distinct(school -> school.school() + "\n" + school.degree())).limit(SCHOOLS_MAX).toList());
+                .filter(distinct(school -> school.school() + "\n" + school.degree())).limit(SCHOOLS_MAX).toList(),
+            cut(blank(reading.address()), ADDRESS_MAX),
+            date(reading.birthDate()),
+            reading.recommendations().stream()
+                .filter(rec -> blank(rec.authorName()) != null && blank(rec.text()) != null && rec.text().strip().length() >= 20)
+                .map(rec -> new Recommendation(cut(rec.authorName().strip(), 120), cut(blank(rec.authorTitle()), 160),
+                    cut(rec.text().strip(), 1500)))
+                .filter(distinct(rec -> rec.authorName() + "\n" + rec.text()))
+                .limit(RECOMMENDATIONS_MAX).toList());
     }
 
     /** A plausible year, else 0. */

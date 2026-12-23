@@ -94,4 +94,16 @@ public class CvProfile extends BaseEntity {
     /** The past positions shown, as {@link #missions} are. */
     @Column(name = "positions", columnDefinition = "TEXT")
     private String positions;
+
+    /** Whether education is shown on this CV profile; null reads as true. */
+    @Column(name = "show_education")
+    private Boolean showEducation;
+
+    /** Whether certifications are shown on this CV profile; null reads as true. */
+    @Column(name = "show_certifications")
+    private Boolean showCertifications;
+
+    /** Whether spoken languages are shown on this CV profile; null reads as true. */
+    @Column(name = "show_languages")
+    private Boolean showLanguages;
 }

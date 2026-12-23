@@ -18,6 +18,8 @@ public interface PushSubscriptionRepository extends JpaRepository<PushSubscripti
 
     Optional<PushSubscription> findByEndpoint(String endpoint);
 
+    Optional<PushSubscription> findByIdAndUserId(Long id, Long userId);
+
     @Transactional
     long deleteByUserIdAndEndpoint(Long userId, String endpoint);
 

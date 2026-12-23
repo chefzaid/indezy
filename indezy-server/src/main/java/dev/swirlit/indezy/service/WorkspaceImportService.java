@@ -26,18 +26,19 @@ public class WorkspaceImportService {
     public static final int MAX_BYTES = 20 * 1024 * 1024;
 
     private final ImportWriters writers;
+    private final ImportExtendedWriters extendedWriters;
     private final ImportWorkspaceIndex index;
     private final Validator validator;
     private final JsonMapper jsonMapper;
 
     @Transactional(readOnly = true)
     public WorkspaceImportReport preview(Long freelanceId, byte[] file) {
-        return new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, null).run(read(file));
+        return new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, null, extendedWriters).run(read(file));
     }
 
     @Transactional
     public WorkspaceImportReport apply(Long freelanceId, byte[] file) {
-        return new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, writers).run(read(file));
+        return new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, writers, extendedWriters).run(read(file));
     }
 
     WorkspaceImportFile read(byte[] file) {

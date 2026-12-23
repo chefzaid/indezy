@@ -1347,7 +1347,13 @@
       "enabled": "Two-factor authentication enabled",
       "disabled": "Two-factor authentication disabled",
       "invalidCode": "Invalid verification code",
-      "error": "Two-factor operation failed"
+      "error": "Two-factor operation failed",
+      "qrAlt": "Two-factor authentication QR code",
+      "secretCopied": "Secret key copied",
+      "recoveryTitle": "One-time recovery codes",
+      "recoveryHint": "Store these codes safely. Each code can be used once if you lose access to your authenticator app.",
+      "copyRecovery": "Copy all codes",
+      "recoveryCopied": "Recovery codes copied"
     },
     "currentPassword": "Current password",
     "newPassword": "New password",
@@ -1533,7 +1539,23 @@
         "CONTACTS": "Contacts",
         "SEASONS": "Seasons",
         "PROJECTS": "Opportunities",
-        "PROJECT_NOTES": "Journal notes"
+        "PROJECT_NOTES": "Journal notes",
+        "BILLING": "Billing identity",
+        "INVOICES": "Invoices",
+        "QUOTES": "Quotes",
+        "EXPENSES": "Expenses",
+        "ACTIVITY_REPORTS": "Activity reports",
+        "PURCHASE_ORDERS": "Purchase orders",
+        "CONTACT_INTERACTIONS": "Contact interactions",
+        "CONTACT_RELATIONS": "Contact relations",
+        "EXPERIENCES": "Past positions",
+        "EDUCATIONS": "Education",
+        "TRAININGS": "Trainings & certifications",
+        "CV_PROFILES": "CV profiles",
+        "TESTIMONIALS": "Testimonials",
+        "EMAIL_TEMPLATES": "Email templates",
+        "PIPELINE_TEMPLATES": "Pipeline templates",
+        "OFFER_SEARCHES": "Saved offer searches"
       }
     },
     "publicPage": {
@@ -1554,7 +1576,8 @@
       "unread": "The public profile settings could not be read: reload the page to change them.",
       "cvProfile": "Public CV / dossier (optional)",
       "cvProfileNone": "None",
-      "cvProfileHint": "When selected, visitors on your public profile can download this CV as a PDF."
+      "cvProfileHint": "When selected, visitors on your public profile can download this CV as a PDF.",
+      "keptCvOption": "Kept CV ({{name}})"
     },
     "sessions": {
       "title": "Where you're signed in",
@@ -1657,7 +1680,11 @@
         "CONTACTS": "Clients, contacts and sources",
         "INVOICES": "Invoices",
         "DOCUMENTS": "Compliance documents",
-        "OFFERS": "Offers"
+        "OFFERS": "Offers",
+        "BOOKINGS": "Bookings & availability page",
+        "TEMPLATES": "Email & pipeline templates",
+        "PROFILE": "Profile, career & CVs (read-only)",
+        "EXTENSION": "Browser extension (autofill & CV)"
       }
     },
     "billing": {
@@ -1916,13 +1943,29 @@
         "INVOICE_ISSUED": "Invoice issued",
         "INVOICE_PAID": "Invoice paid",
         "CALL_BOOKED": "Call booked",
-        "PING": "Test"
+        "PING": "Test",
+        "INVOICE_OVERDUE": "Invoice overdue",
+        "CREDIT_NOTE_ISSUED": "Credit note issued",
+        "QUOTE_SENT": "Quote sent",
+        "QUOTE_ACCEPTED": "Quote accepted",
+        "QUOTE_DECLINED": "Quote declined",
+        "CALL_CANCELLED": "Booked call cancelled",
+        "TESTIMONIAL_RECEIVED": "Testimonial received"
       },
       "statuses": {
         "PENDING": "To be tried again",
         "DELIVERED": "Received",
         "FAILED": "Failed"
-      }
+      },
+      "updated": "Webhook updated",
+      "retry": "Retry",
+      "retried": "Delivery queued for retry",
+      "retryError": "Could not retry this delivery",
+      "rotateSecret": "Rotate secret",
+      "rotateTitle": "Rotate signing secret?",
+      "rotateMessage": "A new signing secret will be generated for {{url}}. The previous secret will stop matching immediately.",
+      "rotated": "Signing secret rotated",
+      "rotateError": "Could not rotate the signing secret"
     },
     "contactRetention": "Anonymize contacts without exchange for",
     "retentionNever": "Never",
@@ -1964,7 +2007,9 @@
         "FR": "In French, anonymized",
         "EN": "In English, anonymized"
       },
-      "word": "Word (.docx), to edit"
+      "word": "Word (.docx), to edit",
+      "named": "Named",
+      "anonymous": "Anonymized"
     },
     "testimonials": {
       "title": "Testimonials",
@@ -2248,8 +2293,17 @@
         "MESSAGES": "New messages",
         "INTERVIEWS": "An interview within the hour",
         "FOLLOW_UPS": "The follow-ups due, each weekday morning",
-        "OFFERS": "New offers for your saved searches, at most hourly"
-      }
+        "OFFERS": "New offers for your saved searches, at most hourly",
+        "BOOKINGS": "Booked & cancelled calls",
+        "ACTIVITY_REPORTS": "Activity report decisions",
+        "INVOICES": "Paid & overdue invoices"
+      },
+      "sendTest": "Send test push",
+      "testSent": "Test push notification sent",
+      "testError": "Could not send a test push notification",
+      "devicesTitle": "Registered browsers ({{count}}/10)",
+      "revokeDevice": "Revoke",
+      "deviceRemoved": "Browser removed from push notifications"
     },
     "cvImport": {
       "open": "Import my profile",
@@ -2284,9 +2338,14 @@
       "obtained": "(obtained in {{date}})",
       "skillsOver": "Your profile holds {{max}} skills at most: choose {{room}} of these {{count}}.",
       "skillsHere": "Already in your profile: {{skills}}",
-      "languagesLeftOut": "Left out, not among the profile's languages: {{languages}}"
+      "languagesLeftOut": "Left out, not among the profile's languages: {{languages}}",
+      "skillsBackfill": "Add missing years / levels to existing skills",
+      "expires": "expires {{date}}",
+      "recommendations": "Recommendations received",
+      "recommendationsHint": "Imported as pending (hidden) testimonials that you can approve for your public profile."
     },
-    "reversionRateHint": "Used to estimate net income on opportunities and expenses."
+    "reversionRateHint": "Used to estimate net income on opportunities and expenses.",
+    "address": "Address"
   },
   "errors": {
     "notFoundTitle": "404 - Page not found",
@@ -6762,7 +6821,11 @@
     "dailyRateRange": "A whole number of euros, from 1 to 10,000",
     "previewPageAlt": "Page {{page}} of {{pages}} of the dossier of {{name}}",
     "previewMore": "The first {{shown}} of its {{pages}} pages are shown",
-    "previewError": "The preview could not be made"
+    "previewError": "The preview could not be made",
+    "previewLayout": "Preview layout",
+    "showEducation": "Include education",
+    "showCertifications": "Include certifications",
+    "showLanguages": "Include languages"
   },
   "cvShares": {
     "open": "Share by link",

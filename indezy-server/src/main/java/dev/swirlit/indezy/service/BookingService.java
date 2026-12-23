@@ -192,6 +192,7 @@ public class BookingService {
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
             cancelLinkedStep(booking);
+            webhooks.publish(freelanceId, WebhookEvent.CALL_CANCELLED, WebhookPayloads.booking(booking));
             String freelancerName = freelancer(freelanceId);
             DocumentLanguage lang = ownerLanguage(freelanceId);
             sendAfterCommit(emailComposer == null ? null :
@@ -227,6 +228,8 @@ public class BookingService {
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
             cancelLinkedStep(booking);
+            webhooks.publish(booking.getFreelanceId(), WebhookEvent.CALL_CANCELLED, WebhookPayloads.booking(booking));
+            pushBooking(booking.getFreelanceId(), booking, true);
             String ownerEmail = ownerEmail(booking.getFreelanceId());
             if (ownerEmail != null) {
                 DocumentLanguage lang = ownerLanguage(booking.getFreelanceId());
@@ -382,6 +385,7 @@ public class BookingService {
         String freelancerName = freelancer(page.getFreelanceId());
         log.info("Booking {} made through the link of workspace {}", saved.getId(), page.getFreelanceId());
         webhooks.publish(page.getFreelanceId(), WebhookEvent.CALL_BOOKED, WebhookPayloads.booking(saved));
+        pushBooking(page.getFreelanceId(), saved, false);
         String ics = CalendarIcsService.bookingIcs(saved, freelancerName, page.getLocation(), clock.instant());
         DocumentLanguage lang = ownerLanguage(page.getFreelanceId());
         sendAfterCommit(emailComposer == null ? null :
@@ -466,6 +470,35 @@ public class BookingService {
             page.getBufferMinutes(), page.getMinNoticeHours(), page.getMaxDaysAhead(), page.getWindows().stream()
             .map(window -> new BookingDtos.Window(window.getDayOfWeek(), window.getStart(), window.getEnd())).toList(),
             page.getLocation(), page.getVersion()));
+    }
+
+    private dev.swirlit.indezy.push.PushService pushService;
+
+    @Autowired(required = false)
+    void setPushService(dev.swirlit.indezy.push.PushService push) {
+        this.pushService = push;
+    }
+
+    private void pushBooking(Long freelanceId, Booking booking, boolean cancelled) {
+        var push = this.pushService;
+        var userRepo = this.users;
+        if (push == null || userRepo == null) {
+            return;
+        }
+        freelances.findById(freelanceId)
+            .map(Freelance::getEmail)
+            .flatMap(userRepo::findByEmail)
+            .ifPresent(user -> {
+                String who = booking.getCompany() != null ? booking.getName() + " (" + booking.getCompany() + ")" : booking.getName();
+                java.util.Map<DocumentLanguage, String[]> texts = cancelled ?
+                    java.util.Map.of(
+                        DocumentLanguage.FR, new String[]{"Appel annulé", who + " a annulé l'appel réservé."},
+                        DocumentLanguage.EN, new String[]{"Call cancelled", who + " cancelled the booked call."}) :
+                    java.util.Map.of(
+                        DocumentLanguage.FR, new String[]{"Nouvel appel réservé", who + " a réservé un appel."},
+                        DocumentLanguage.EN, new String[]{"New call booked", who + " booked a call."});
+                push.notify(dev.swirlit.indezy.push.PushEvent.BOOKINGS, List.of(user.getId()), texts, "/booking");
+            });
     }
 
     private Booking byCancelToken(String token) {

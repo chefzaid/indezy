@@ -1347,7 +1347,13 @@
       "enabled": "Authentification à deux facteurs activée",
       "disabled": "Authentification à deux facteurs désactivée",
       "invalidCode": "Code de vérification invalide",
-      "error": "L'opération à deux facteurs a échoué"
+      "error": "L'opération à deux facteurs a échoué",
+      "qrAlt": "QR code de double authentification",
+      "secretCopied": "Clé secrète copiée",
+      "recoveryTitle": "Codes de secours à usage unique",
+      "recoveryHint": "Conservez ces codes en lieu sûr. Chaque code fonctionne une fois si vous perdez accès à votre application d’authentification.",
+      "copyRecovery": "Copier tous les codes",
+      "recoveryCopied": "Codes de secours copiés"
     },
     "currentPassword": "Mot de passe actuel",
     "newPassword": "Nouveau mot de passe",
@@ -1533,7 +1539,23 @@
         "CONTACTS": "Contacts",
         "SEASONS": "Saisons",
         "PROJECTS": "Opportunités",
-        "PROJECT_NOTES": "Notes du journal"
+        "PROJECT_NOTES": "Notes du journal",
+        "BILLING": "Identité de facturation",
+        "INVOICES": "Factures",
+        "QUOTES": "Devis",
+        "EXPENSES": "Notes de frais",
+        "ACTIVITY_REPORTS": "Comptes-rendus d’activité (CRA)",
+        "PURCHASE_ORDERS": "Bons de commande",
+        "CONTACT_INTERACTIONS": "Échanges contacts",
+        "CONTACT_RELATIONS": "Relations entre contacts",
+        "EXPERIENCES": "Expériences",
+        "EDUCATIONS": "Formations scolaires",
+        "TRAININGS": "Formations & certifications",
+        "CV_PROFILES": "Profils de CV",
+        "TESTIMONIALS": "Témoignages",
+        "EMAIL_TEMPLATES": "Modèles d’e-mails",
+        "PIPELINE_TEMPLATES": "Modèles de processus",
+        "OFFER_SEARCHES": "Recherches d’offres enregistrées"
       }
     },
     "publicPage": {
@@ -1554,7 +1576,8 @@
       "unread": "Les réglages du profil public n'ont pas pu être lus : rechargez la page pour les modifier.",
       "cvProfile": "CV / dossier public (facultatif)",
       "cvProfileNone": "Aucun",
-      "cvProfileHint": "Si sélectionné, les visiteurs de votre profil public pourront télécharger ce CV au format PDF."
+      "cvProfileHint": "Si sélectionné, les visiteurs de votre profil public pourront télécharger ce CV au format PDF.",
+      "keptCvOption": "CV conservé ({{name}})"
     },
     "sessions": {
       "title": "Où vous êtes connecté",
@@ -1657,7 +1680,11 @@
         "CONTACTS": "Clients, contacts et sources",
         "INVOICES": "Factures",
         "DOCUMENTS": "Documents de conformité",
-        "OFFERS": "Offres"
+        "OFFERS": "Offres",
+        "BOOKINGS": "Appels réservés & page de rendez-vous",
+        "TEMPLATES": "Modèles d’e-mails & processus",
+        "PROFILE": "Profil, parcours & CV (lecture seule)",
+        "EXTENSION": "Extension navigateur (remplissage & CV)"
       }
     },
     "billing": {
@@ -1916,13 +1943,29 @@
         "INVOICE_ISSUED": "Facture émise",
         "INVOICE_PAID": "Facture payée",
         "CALL_BOOKED": "Appel réservé",
-        "PING": "Test"
+        "PING": "Test",
+        "INVOICE_OVERDUE": "Facture en retard",
+        "CREDIT_NOTE_ISSUED": "Avoir émis",
+        "QUOTE_SENT": "Devis envoyé",
+        "QUOTE_ACCEPTED": "Devis accepté",
+        "QUOTE_DECLINED": "Devis refusé",
+        "CALL_CANCELLED": "Appel réservé annulé",
+        "TESTIMONIAL_RECEIVED": "Témoignage reçu"
       },
       "statuses": {
         "PENDING": "À réessayer",
         "DELIVERED": "Reçu",
         "FAILED": "Échec"
-      }
+      },
+      "updated": "Webhook mis à jour",
+      "retry": "Réessayer",
+      "retried": "Envoi replanifié",
+      "retryError": "Impossible de relancer cet envoi",
+      "rotateSecret": "Renouveler le secret",
+      "rotateTitle": "Renouveler le secret de signature ?",
+      "rotateMessage": "Un nouveau secret sera généré pour {{url}}. L’ancien secret ne signera plus les envois immédiatement.",
+      "rotated": "Secret de signature renouvelé",
+      "rotateError": "Impossible de renouveler le secret"
     },
     "contactRetention": "Anonymiser les contacts sans échange depuis",
     "retentionNever": "Jamais",
@@ -1964,7 +2007,9 @@
         "FR": "En français, anonymisé",
         "EN": "En anglais, anonymisé"
       },
-      "word": "Word (.docx), modifiable"
+      "word": "Word (.docx), modifiable",
+      "named": "Nominatif",
+      "anonymous": "Anonymisé"
     },
     "testimonials": {
       "title": "Recommandations",
@@ -2248,8 +2293,17 @@
         "MESSAGES": "Nouveaux messages",
         "INTERVIEWS": "Un entretien dans l'heure",
         "FOLLOW_UPS": "Les relances à faire, chaque matin de semaine",
-        "OFFERS": "Les nouvelles offres de vos recherches enregistrées, au plus une fois par heure"
-      }
+        "OFFERS": "Les nouvelles offres de vos recherches enregistrées, au plus une fois par heure",
+        "BOOKINGS": "Appels réservés et annulés",
+        "ACTIVITY_REPORTS": "Décisions sur les CRA",
+        "INVOICES": "Factures payées et en retard"
+      },
+      "sendTest": "Envoyer une notification de test",
+      "testSent": "Notification de test envoyée",
+      "testError": "Impossible d’envoyer la notification de test",
+      "devicesTitle": "Navigateurs enregistrés ({{count}}/10)",
+      "revokeDevice": "Révoquer",
+      "deviceRemoved": "Navigateur retiré des notifications push"
     },
     "cvImport": {
       "open": "Importer mon profil",
@@ -2284,9 +2338,14 @@
       "obtained": "(obtenue en {{date}})",
       "skillsOver": "Votre profil compte {{max}} compétences au plus : choisissez-en {{room}} parmi ces {{count}}.",
       "skillsHere": "Déjà dans votre profil : {{skills}}",
-      "languagesLeftOut": "Écartées, absentes des langues du profil : {{languages}}"
+      "languagesLeftOut": "Écartées, absentes des langues du profil : {{languages}}",
+      "skillsBackfill": "Compléter les années / niveaux manquants sur les compétences existantes",
+      "expires": "expire le {{date}}",
+      "recommendations": "Recommandations reçues",
+      "recommendationsHint": "Importées comme témoignages en attente (masqués), à approuver pour votre profil public."
     },
-    "reversionRateHint": "Utilisé pour estimer le net sur vos opportunités et notes de frais."
+    "reversionRateHint": "Utilisé pour estimer le net sur vos opportunités et notes de frais.",
+    "address": "Adresse"
   },
   "errors": {
     "notFoundTitle": "404 - Page non trouvée",
@@ -6762,7 +6821,11 @@
     "dailyRateRange": "Un nombre entier d'euros, de 1 à 10 000",
     "previewPageAlt": "Page {{page}} sur {{pages}} du dossier de {{name}}",
     "previewMore": "Les {{shown}} premières de ses {{pages}} pages sont montrées",
-    "previewError": "L'aperçu n'a pas pu être créé"
+    "previewError": "L'aperçu n'a pas pu être créé",
+    "previewLayout": "Format d’aperçu",
+    "showEducation": "Afficher la formation",
+    "showCertifications": "Afficher les certifications",
+    "showLanguages": "Afficher les langues"
   },
   "cvShares": {
     "open": "Partager par lien",

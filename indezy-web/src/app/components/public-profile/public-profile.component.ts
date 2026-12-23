@@ -8,7 +8,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Title } from '@angular/platform-browser';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, takeUntil } from 'rxjs';
 
 import { Education, PublicProfile } from '../../models';
@@ -16,6 +16,7 @@ import { environment } from '../../../environments/environment';
 import { PublicProfileService } from '../../services/public-profile/public-profile.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
+import { PublicSeoService } from '../../shared/services/public-seo.service';
 import { countKey } from '../../shared/utils/count-key';
 import { externalUrl } from '../../shared/utils/external-url';
 
@@ -36,6 +37,8 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly profiles = inject(PublicProfileService);
   private readonly title = inject(Title);
+  private readonly seo = inject(PublicSeoService);
+  private readonly translate = inject(TranslateService);
   private readonly destroy$ = new Subject<void>();
 
   profile?: PublicProfile;
@@ -69,7 +72,18 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
       next: profile => {
         this.profile = profile;
         this.isLoading = false;
+        const pageTitle = `${this.fullName}${profile.position ? ' — ' + profile.position : ''} – Indezy`;
         this.title.setTitle(`${this.fullName} – Indezy`);
+        const description = (profile.bio || [profile.position, profile.city, profile.skills.slice(0, 5).map(s => s.name).join(', ')]
+          .filter(Boolean).join(' · ')).slice(0, 160);
+        this.seo.apply({
+          title: pageTitle,
+          description: description || pageTitle,
+          canonicalPath: `/p/${encodeURIComponent(slug)}`,
+          language: this.translate.currentLang === 'en' ? 'en' : 'fr',
+          ogType: 'website',
+          ...(profile.avatar && profile.avatar.startsWith('http') ? { ogImage: profile.avatar } : {})
+        });
       },
       error: (error: HttpErrorResponse) => {
         this.notFound = error.status === 404;
@@ -80,6 +94,7 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.seo.clear();
     this.destroy$.next();
     this.destroy$.complete();
   }

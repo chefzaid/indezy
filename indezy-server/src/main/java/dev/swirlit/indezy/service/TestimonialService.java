@@ -8,6 +8,7 @@ import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Testimonial;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.TestimonialStatus;
+import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
@@ -15,6 +16,7 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +52,12 @@ public class TestimonialService {
     private final FreelanceRepository freelances;
     private final UserRepository users;
     private final Clock clock;
+    private WebhookPublisher webhooks;
+
+    @Autowired(required = false)
+    void setWebhooks(WebhookPublisher webhookPublisher) {
+        this.webhooks = webhookPublisher;
+    }
 
     @Transactional(readOnly = true)
     public List<TestimonialDtos.Testimonial> list(Long freelanceId) {
@@ -101,6 +109,31 @@ public class TestimonialService {
         Testimonial saved = testimonials.save(testimonial);
         log.info("Asked testimonial {}", saved.getId());
         return new TestimonialDtos.Link(token, dto(saved));
+    }
+
+    /** Imports an external recommendation (e.g. from LinkedIn) as a pending (hidden) testimonial, idempotently. */
+    @Transactional
+    public TestimonialDtos.Testimonial importRecommendation(Long freelanceId, TestimonialDtos.ImportRequest request) {
+        String author = request.authorName().strip();
+        String text = request.text().strip();
+        Optional<Testimonial> existing = testimonials.findByFreelanceIdOrderByIdDesc(freelanceId).stream()
+            .filter(t -> t.getAuthorName() != null && t.getText() != null &&
+                t.getAuthorName().strip().equalsIgnoreCase(author) && t.getText().strip().equals(text))
+            .findFirst();
+        if (existing.isPresent()) {
+            return dto(existing.get());
+        }
+        Testimonial testimonial = new Testimonial();
+        testimonial.setFreelanceId(freelanceId);
+        testimonial.setRecipientName(author);
+        testimonial.setAuthorName(author);
+        testimonial.setAuthorTitle(blankToNull(request.authorTitle()));
+        testimonial.setText(text);
+        testimonial.setStatus(TestimonialStatus.HIDDEN);
+        testimonial.setTokenHash(Tokens.sha256Hex(Tokens.random()));
+        testimonial.setExpiresAt(clock.instant());
+        testimonial.setReceivedAt(clock.instant());
+        return dto(testimonials.save(testimonial));
     }
 
     /** Shows a received testimonial on the public profile, or hides it; one not yet written can be neither. */
@@ -174,6 +207,9 @@ public class TestimonialService {
         testimonial.setStatus(TestimonialStatus.RECEIVED);
         testimonial.setReceivedAt(clock.instant());
         testimonials.save(testimonial);
+        if (webhooks != null) {
+            webhooks.publish(testimonial.getFreelanceId(), WebhookEvent.TESTIMONIAL_RECEIVED, WebhookPayloads.testimonial(testimonial));
+        }
         log.info("Received testimonial {}", testimonial.getId());
         return new TestimonialDtos.PublicRequest(freelancerName(testimonial.getFreelanceId()), testimonial.getRecipientName(), true,
             testimonial.getAuthorTitle());

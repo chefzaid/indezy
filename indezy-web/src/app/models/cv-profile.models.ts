@@ -25,6 +25,9 @@ export interface CvProfileDetails {
   availability?: string | null;
   /** The daily rate, excluding tax, in euros, its dossier states; none by default. */
   dailyRate?: number | null;
+  showEducation?: boolean;
+  showCertifications?: boolean;
+  showLanguages?: boolean;
   version?: number;
 }
 

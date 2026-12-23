@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, ProviderToken, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, catchError, first, forkJoin, of, tap, throwError } from 'rxjs';
-import { AiImportedCertification, AiImportedPosition, AiImportedSchool, AiProfileImport, Education, Experience, SkillDetail, SkillLevel,
+import { AiImportedCertification, AiImportedPosition, AiImportedRecommendation, AiImportedSchool, AiProfileImport, Education, Experience, SkillDetail, SkillLevel,
   Training, UserProfile } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { CareerService } from '../../../services/career/career.service';
@@ -17,6 +17,7 @@ import { ProfileCvService } from '../../../services/profile-cv/profile-cv.servic
 import { NotificationService } from '../../../services/notification/notification.service';
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { SkillNames, skillKey } from '../../../shared/utils/skill-names';
+import { TestimonialService } from '../../../services/testimonial/testimonial.service';
 import { TrainingService } from '../../../services/training/training.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { BIO_MAX } from '../../../shared/utils/text-limits';
@@ -32,7 +33,7 @@ export interface CvImportData {
   languages: string[];
 }
 
-type TextField = 'firstName' | 'lastName' | 'phone' | 'city' | 'position' | 'company' | 'bio' | 'website' | 'linkedin' | 'github';
+type TextField = 'firstName' | 'lastName' | 'phone' | 'address' | 'city' | 'birthDate' | 'position' | 'company' | 'bio' | 'website' | 'linkedin' | 'github';
 
 /** A field the CV gives a value for that differs from the profile's, ticked to be taken. */
 export interface CvImportRow {
@@ -61,12 +62,27 @@ export interface CvImportSchool extends AiImportedSchool {
   here: boolean;
 }
 
+/** A LinkedIn recommendation found, ticked to be imported as a pending testimonial. */
+export interface CvImportRecommendation extends AiImportedRecommendation {
+  chosen: boolean;
+  here: boolean;
+}
+
+/** An existing skill whose missing years or level can be backfilled from the import. */
+export interface CvImportSkillBackfill {
+  name: string;
+  years?: number;
+  level?: SkillLevel | null;
+  chosen: boolean;
+}
+
 const same = (one: string | null | undefined, other: string | null | undefined): boolean =>
   (one ?? '').trim().toLowerCase() === (other ?? '').trim().toLowerCase();
 
 const FIELDS: { field: TextField; label: string }[] = [
   { field: 'firstName', label: 'contacts.firstName' }, { field: 'lastName', label: 'common.name' },
-  { field: 'phone', label: 'contacts.phone' }, { field: 'city', label: 'clients.city' },
+  { field: 'phone', label: 'contacts.phone' }, { field: 'address', label: 'profile.address' },
+  { field: 'city', label: 'clients.city' }, { field: 'birthDate', label: 'profile.birthDate' },
   { field: 'position', label: 'contacts.position' }, { field: 'company', label: 'profile.company' },
   { field: 'bio', label: 'profile.bio' }, { field: 'website', label: 'common.website' },
   { field: 'linkedin', label: 'LinkedIn' }, { field: 'github', label: 'GitHub' }
@@ -111,7 +127,7 @@ const FIELDS: { field: TextField; label: string }[] = [
             {{ 'profile.cvImport.reading' | translate }}</p>
         }
       } @else {
-        @if (!rows.length && !skills.length && !languages.length && !newCertifications && !newPositions && !newSchools) {
+        @if (!rows.length && !skills.length && !skillsBackfill.length && !languages.length && !newCertifications && !newPositions && !newSchools && !newRecommendations) {
           <p data-cv-import-nothing>{{ 'profile.cvImport.nothing' | translate }}</p>
           @if (skillsHere.length) {
             <p class="current" data-cv-import-skills-here>{{ 'profile.cvImport.skillsHere' | translate:{ skills: skillsHere.join(', ') } }}</p>
@@ -131,10 +147,22 @@ const FIELDS: { field: TextField; label: string }[] = [
             }
             @if (skills.length && !overLimit) {
               <li>
-                <mat-checkbox [(ngModel)]="takeSkills" data-cv-import-skills>
+                <mat-checkbox [ngModel]="takeSkills" (ngModelChange)="toggleAllSkills($event)" data-cv-import-skills>
                   <strong>{{ countKey('profile.cvImport.skills', skills.length) | translate:{ count: skills.length } }}</strong>
                   {{ skillNames }}
                 </mat-checkbox>
+                <span class="choices indent">
+                  @for (skill of skills; track skill.name) {
+                    <mat-checkbox [(ngModel)]="skill.chosen" (ngModelChange)="syncTakeSkills()" [attr.data-cv-import-skill]="skill.name">
+                      {{ skill.name }}
+                      @if (skill.level) {
+                        <span class="meta">({{ 'profile.skillLevels.' + skill.level | translate }}{{ skill.years ? ' · ' + skill.years + 'a' : '' }})</span>
+                      } @else if (skill.years) {
+                        <span class="meta">({{ skill.years }}a)</span>
+                      }
+                    </mat-checkbox>
+                  }
+                </span>
               </li>
             }
             @if (overLimit) {
@@ -143,7 +171,32 @@ const FIELDS: { field: TextField; label: string }[] = [
                 <span class="choices">
                   @for (skill of skills; track skill.name) {
                     <mat-checkbox [(ngModel)]="skill.chosen" [disabled]="!skill.chosen && chosenSkills >= room"
-                      [attr.data-cv-import-skill]="skill.name">{{ skill.name }}</mat-checkbox>
+                      [attr.data-cv-import-skill]="skill.name">
+                      {{ skill.name }}
+                      @if (skill.level) {
+                        <span class="meta">({{ 'profile.skillLevels.' + skill.level | translate }}{{ skill.years ? ' · ' + skill.years + 'a' : '' }})</span>
+                      } @else if (skill.years) {
+                        <span class="meta">({{ skill.years }}a)</span>
+                      }
+                    </mat-checkbox>
+                  }
+                </span>
+              </li>
+            }
+            @if (skillsBackfill.length) {
+              <li data-cv-import-skills-backfill>
+                <strong>{{ 'profile.cvImport.skillsBackfill' | translate }}</strong>
+                <span class="choices indent">
+                  @for (skill of skillsBackfill; track skill.name) {
+                    <mat-checkbox [(ngModel)]="skill.chosen" [attr.data-cv-import-backfill]="skill.name">
+                      {{ skill.name }}
+                      @if (skill.level) {
+                        <span class="meta">· {{ 'profile.skillLevels.' + skill.level | translate }}</span>
+                      }
+                      @if (skill.years) {
+                        <span class="meta">· {{ skill.years }}a</span>
+                      }
+                    </mat-checkbox>
                   }
                 </span>
               </li>
@@ -181,6 +234,9 @@ const FIELDS: { field: TextField; label: string }[] = [
                       @if (certification.obtainedOn) {
                         {{ 'profile.cvImport.obtained' | translate:{ date: (certification.obtainedOn | date:'MMMM y') } }}
                       }
+                      @if (certification.expiresOn) {
+                        · {{ 'profile.cvImport.expires' | translate:{ date: (certification.expiresOn | date:'MMMM y') } }}
+                      }
                     </mat-checkbox>
                   }
                 </li>
@@ -204,6 +260,12 @@ const FIELDS: { field: TextField; label: string }[] = [
                         ({{ position.startsOn | date:'MMM y' }} – {{ position.endsOn ? (position.endsOn | date:'MMM y') : ('career.now' | translate) }})
                       }
                     </mat-checkbox>
+                    @if (position.stack) {
+                      <span class="current">{{ position.stack }}</span>
+                    }
+                    @if (position.description) {
+                      <span class="current excerpt">{{ position.description }}</span>
+                    }
                   }
                 </li>
               }
@@ -225,6 +287,20 @@ const FIELDS: { field: TextField; label: string }[] = [
                       {{ school.endYear ? '(' + (school.startYear ? school.startYear + ' – ' : '') + school.endYear + ')' : '' }}
                     </mat-checkbox>
                   }
+                </li>
+              }
+            </ul>
+          }
+          @if (recommendations.length) {
+            <h3 class="section">{{ 'profile.cvImport.recommendations' | translate }}</h3>
+            <p class="hint">{{ 'profile.cvImport.recommendationsHint' | translate }}</p>
+            <ul class="rows">
+              @for (rec of recommendations; track $index) {
+                <li>
+                  <mat-checkbox [(ngModel)]="rec.chosen" [attr.data-cv-import-recommendation]="rec.authorName">
+                    <strong>{{ rec.authorName }}</strong>{{ rec.authorTitle ? ' · ' + rec.authorTitle : '' }}
+                  </mat-checkbox>
+                  <span class="current excerpt">{{ rec.text }}</span>
                 </li>
               }
             </ul>
@@ -253,7 +329,10 @@ const FIELDS: { field: TextField; label: string }[] = [
     .section { margin: 16px 0 0; font-size: 1em; }
     .keep { display: block; margin-top: 12px; }
     .choices { display: flex; flex-wrap: wrap; gap: 0 8px; }
+    .choices.indent { margin-left: 28px; }
+    .meta { font-size: 0.85em; color: var(--app-text-muted); margin-left: 4px; }
     .current { margin-left: 40px; font-size: 0.85em; color: var(--app-text-muted); }
+    .excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     mat-spinner { display: inline-block; margin-right: 8px; }
   `]
 })
@@ -271,6 +350,15 @@ export class ProfileCvImportDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<ProfileCvImportDialogComponent, Partial<UserProfile>>>(MatDialogRef);
   private readonly data = inject<CvImportData>(MAT_DIALOG_DATA);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
 
   loading = false;
   reading: AiProfileImport | null = null;
@@ -278,6 +366,8 @@ export class ProfileCvImportDialogComponent {
   readonly maxSkills = CV_IMPORT_SKILLS_MAX;
   /** Skills the profile lacks; past the limit, each is chosen on its own, at most {@link room}. */
   skills: { name: string; years: number; level?: SkillLevel | null; chosen: boolean }[] = [];
+  /** Skills already on the profile whose missing years or level can be backfilled. */
+  skillsBackfill: CvImportSkillBackfill[] = [];
   /** Skills found that the profile already names, under another spelling or alias too, as the profile writes them. */
   skillsHere: string[] = [];
   room = 0;
@@ -286,6 +376,7 @@ export class ProfileCvImportDialogComponent {
   languagesLeftOut: string[] = [];
   certifications: CvImportCertification[] = [];
   positions: CvImportPosition[] = [];
+  recommendations: CvImportRecommendation[] = [];
   /** The CV read, which can be kept in the profile; none for LinkedIn's files. */
   cvFile: File | null = null;
   keepCv = false;
@@ -298,6 +389,15 @@ export class ProfileCvImportDialogComponent {
     return this.skills.map(skill => skill.name).join(', ');
   }
 
+  toggleAllSkills(checked: boolean): void {
+    this.takeSkills = checked;
+    this.skills.forEach(skill => skill.chosen = checked);
+  }
+
+  syncTakeSkills(): void {
+    this.takeSkills = this.skills.some(skill => skill.chosen);
+  }
+
   /** More skills found than the profile has room for. */
   get overLimit(): boolean {
     return this.skills.length > this.room;
@@ -307,14 +407,23 @@ export class ProfileCvImportDialogComponent {
     return this.skills.filter(skill => skill.chosen).length;
   }
 
-  /** The skills to add: all when they fit and are ticked, else those chosen. */
+  /** The skills to add: those chosen (or all when takeSkills is ticked and none unchecked). */
   get skillsTaken(): { name: string; years: number; level?: SkillLevel | null }[] {
-    return this.overLimit ? this.skills.filter(skill => skill.chosen) : this.takeSkills ? this.skills : [];
+    if (this.overLimit) {
+      return this.skills.filter(skill => skill.chosen);
+    }
+    return this.takeSkills ? this.skills.filter(skill => skill.chosen) : [];
+  }
+
+  get newRecommendations(): number {
+    return this.recommendations.filter(rec => !rec.here).length;
   }
 
   get anyChosen(): boolean {
     return this.rows.some(row => row.chosen) || this.skillsTaken.length > 0 ||
-      (this.takeLanguages && this.languages.length > 0) || (this.keepCv && !!this.cvFile) || [...this.certifications, ...this.positions, ...this.schools].some(entry => entry.chosen);
+      this.skillsBackfill.some(skill => skill.chosen) ||
+      (this.takeLanguages && this.languages.length > 0) || (this.keepCv && !!this.cvFile) ||
+      [...this.certifications, ...this.positions, ...this.schools, ...this.recommendations].some(entry => entry.chosen);
   }
 
   get newPositions(): number {
@@ -421,6 +530,18 @@ export class ProfileCvImportDialogComponent {
     const found = (reading.skills ?? []).filter(skill => skill.name?.trim()).map(skill => ({ name: names.canonical(skill.name), years: skill.years, level: skill.level ?? null }))
       .filter(skill => !seen.has(key(skill.name)) && !!seen.add(key(skill.name)));
     this.skillsHere = found.filter(skill => listed.has(key(skill.name))).map(skill => listed.get(key(skill.name)) as string);
+    const currentDetails = current.skillDetails ?? {};
+    this.skillsBackfill = found
+      .filter(skill => listed.has(key(skill.name)))
+      .flatMap(skill => {
+        const existingName = listed.get(key(skill.name)) as string;
+        const existing = currentDetails[existingName] ?? {};
+        const addYears = !existing.years && skill.years > 0 ? skill.years : undefined;
+        const addLevel = !existing.level && skill.level ? skill.level : undefined;
+        return addYears !== undefined || addLevel !== undefined
+          ? [{ name: existingName, years: addYears, level: addLevel, chosen: false }]
+          : [];
+      });
     this.room = Math.max(0, CV_IMPORT_SKILLS_MAX - listed.size);
     this.skills = found.filter(skill => !listed.has(key(skill.name))).map((skill, index) => ({ ...skill, chosen: index < this.room }));
     if (!this.room) {
@@ -446,6 +567,9 @@ export class ProfileCvImportDialogComponent {
         same(studied.degree, school.degree)));
       return { ...school, here, chosen: !here };
     });
+    this.recommendations = (reading.recommendations ?? [])
+      .filter(rec => rec.authorName?.trim() && rec.text?.trim() && rec.text.trim().length >= 20)
+      .map(rec => ({ ...rec, chosen: true, here: false }));
     this.reading = reading;
   }
 
@@ -456,11 +580,21 @@ export class ProfileCvImportDialogComponent {
       patch[row.field] = row.found;
     }
     const skills = this.skillsTaken;
-    if (skills.length) {
+    const backfill = this.skillsBackfill.filter(skill => skill.chosen);
+    if (skills.length || backfill.length) {
       const details: Record<string, SkillDetail> = { ...this.data.current.skillDetails };
       skills.filter(skill => skill.years > 0 || skill.level).forEach(skill => details[skill.name] = {
         ...(skill.years > 0 ? { years: skill.years } : {}), ...(skill.level ? { level: skill.level } : {}) });
-      patch.skills = [...(this.data.current.skills ?? []), ...skills.map(skill => skill.name)];
+      backfill.forEach(skill => {
+        details[skill.name] = {
+          ...(details[skill.name] ?? {}),
+          ...(skill.years !== undefined ? { years: skill.years } : {}),
+          ...(skill.level ? { level: skill.level } : {})
+        };
+      });
+      if (skills.length) {
+        patch.skills = [...(this.data.current.skills ?? []), ...skills.map(skill => skill.name)];
+      }
       patch.skillDetails = details;
     }
     if (this.takeLanguages && this.languages.length) {
@@ -471,6 +605,7 @@ export class ProfileCvImportDialogComponent {
       row.here = true;
       row.chosen = false;
     };
+    const testimonials = this.optionalService(TestimonialService);
     const additions: Observable<unknown>[] = [
       ...this.certifications.filter(certification => certification.chosen && !certification.here).map(certification => this.trainings.create({
         title: certification.name, provider: certification.authority, certification: certification.name,
@@ -478,12 +613,15 @@ export class ProfileCvImportDialogComponent {
       }).pipe(tap(() => added(certification)))),
       ...this.positions.filter(position => position.chosen && !position.here).map(position => this.career.createExperience({
         employer: position.employer.trim(), title: position.title.trim(), startsOn: position.startsOn, endsOn: position.endsOn,
-        description: position.description?.slice(0, 2000) ?? null, stack: null, shownPublicly: false
+        description: position.description?.slice(0, 2000) ?? null, stack: position.stack ?? null, shownPublicly: false
       }).pipe(tap(() => added(position)))),
       ...this.schools.filter(school => school.chosen && !school.here).map(school => this.career.createEducation({
         school: school.school.trim(), degree: school.degree, startYear: school.startYear || null, endYear: school.endYear || null,
         shownPublicly: false
-      }).pipe(tap(() => added(school))))
+      }).pipe(tap(() => added(school)))),
+      ...(testimonials ? this.recommendations.filter(rec => rec.chosen && !rec.here).map(rec => testimonials.importRecommendation({
+        authorName: rec.authorName.trim(), authorTitle: rec.authorTitle?.trim() || null, text: rec.text.trim()
+      }).pipe(tap(() => added(rec)))) : [])
     ];
     const keeping = this.keepCv && this.cvFile ? this.cvs.keep(this.cvFile).pipe(tap(() => this.keepCv = false)) : null;
     if (!additions.length && !keeping) {

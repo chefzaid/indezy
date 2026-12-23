@@ -21,6 +21,7 @@ export interface SecuritySettings {
 export interface TwoFactorSetup {
   secret: string;
   otpauthUri: string;
+  recoveryCodes?: string[];
 }
 
 /** The file a dossier de compétences is downloaded as. */

@@ -15,7 +15,30 @@ public record WorkspaceImportReport(boolean applied, List<Section> sections) {
         sections = List.copyOf(sections);
     }
 
-    public enum Kind { SOURCES, CLIENTS, CONTACTS, SEASONS, PROJECTS, PROJECT_NOTES }
+    public enum Kind {
+        SOURCES,
+        CLIENTS,
+        CONTACTS,
+        SEASONS,
+        PROJECTS,
+        PROJECT_NOTES,
+        BILLING,
+        INVOICES,
+        QUOTES,
+        EXPENSES,
+        ACTIVITY_REPORTS,
+        PURCHASE_ORDERS,
+        CONTACT_INTERACTIONS,
+        CONTACT_RELATIONS,
+        EXPERIENCES,
+        EDUCATIONS,
+        TRAININGS,
+        CV_PROFILES,
+        TESTIMONIALS,
+        EMAIL_TEMPLATES,
+        PIPELINE_TEMPLATES,
+        OFFER_SEARCHES
+    }
 
     public enum Status { NEW, DUPLICATE, INVALID }
 

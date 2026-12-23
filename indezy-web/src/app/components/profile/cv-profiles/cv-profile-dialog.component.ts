@@ -73,9 +73,18 @@ export const PREVIEW_MAX_PAGES = 6;
           <mat-checkbox [(ngModel)]="photo" [matTooltip]="'cvProfiles.photoHint' | translate" data-cv-profile-photo>
             {{ 'cvProfiles.photo' | translate }}
           </mat-checkbox>
+          <mat-button-toggle-group [(ngModel)]="previewLayout" [attr.aria-label]="'cvProfiles.previewLayout' | translate" data-cv-profile-preview-layout>
+            <mat-button-toggle value="NAMED">{{ 'profile.dossier.named' | translate }}</mat-button-toggle>
+            <mat-button-toggle value="ANONYMOUS">{{ 'profile.dossier.anonymous' | translate }}</mat-button-toggle>
+          </mat-button-toggle-group>
           <button mat-stroked-button type="button" (click)="preview()" [disabled]="previewing" data-cv-profile-preview>
             <mat-icon>visibility</mat-icon>{{ 'cvProfiles.preview' | translate }}
           </button>
+        </div>
+        <div class="sections-toggles" data-cv-profile-sections>
+          <mat-checkbox [(ngModel)]="showEducation" data-cv-profile-show-education>{{ 'cvProfiles.showEducation' | translate }}</mat-checkbox>
+          <mat-checkbox [(ngModel)]="showCertifications" data-cv-profile-show-certifications>{{ 'cvProfiles.showCertifications' | translate }}</mat-checkbox>
+          <mat-checkbox [(ngModel)]="showLanguages" data-cv-profile-show-languages>{{ 'cvProfiles.showLanguages' | translate }}</mat-checkbox>
         </div>
         @for (url of previewUrls; track $index; let index = $index) {
           <img class="preview" [src]="url" [alt]="'cvProfiles.previewPageAlt' | translate:{ name: name || '', page: index + 1, pages: previewPages }"
@@ -155,6 +164,7 @@ export const PREVIEW_MAX_PAGES = 6;
     .spacer { flex: 1; }
     .wording { margin: 0 0 8px 40px; width: calc(100% - 40px); }
     .look { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+    .sections-toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
     .swatch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle;
       border: 1px solid var(--mat-sys-outline); }
     .swatch.none { background: linear-gradient(135deg, transparent 45%, var(--mat-sys-outline) 45% 55%, transparent 55%) !important; }
@@ -170,9 +180,7 @@ export class CvProfileDialogComponent implements OnDestroy {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialogRef = inject<MatDialogRef<CvProfileDialogComponent, boolean>>(MatDialogRef);
   readonly profile = inject<{ profile?: CvProfile } | null>(MAT_DIALOG_DATA, { optional: true })?.profile ?? null;
-  private readonly initialName = this.profile?.name ?? '';
-  private readonly initialHeadline = this.profile?.headline ?? '';
-  private readonly initialSummary = this.profile?.summary ?? '';
+  private initialSnapshot = '';
 
   sources: CvProfileSources | null = null;
   name = this.profile?.name ?? '';
@@ -185,6 +193,12 @@ export class CvProfileDialogComponent implements OnDestroy {
   accent: string | null = this.profile?.accent ?? null;
   /** Whether the named dossier shows the profile's photo. */
   photo = this.profile?.photo ?? false;
+  /** Whether the dossier includes education, certifications, and spoken languages. */
+  showEducation = this.profile?.showEducation !== false;
+  showCertifications = this.profile?.showCertifications !== false;
+  showLanguages = this.profile?.showLanguages !== false;
+  /** Layout used for live preview (named or anonymized). */
+  previewLayout: 'NAMED' | 'ANONYMOUS' = 'NAMED';
   /** The availability and daily rate the dossier states under the headline. */
   availability = this.profile?.availability ?? '';
   dailyRate: number | null = this.profile?.dailyRate ?? null;
@@ -204,9 +218,10 @@ export class CvProfileDialogComponent implements OnDestroy {
     }
     this.previewing = true;
     const details = { ...this.details(), name: this.name.trim() || '—' };
-    this.profiles.preview(details, 'NAMED').pipe(switchMap(first => {
+    const layout = this.previewLayout;
+    this.profiles.preview(details, layout).pipe(switchMap(first => {
       const more = Array.from({ length: Math.min(first.pages, PREVIEW_MAX_PAGES) - 1 }, (_, index) => index + 2);
-      return more.length ? forkJoin(more.map(page => this.profiles.preview(details, 'NAMED', page))).pipe(map(rest => [first, ...rest])) :
+      return more.length ? forkJoin(more.map(page => this.profiles.preview(details, layout, page))).pipe(map(rest => [first, ...rest])) :
         of([first]);
     })).subscribe({
       next: (pages: PreviewPage[]) => {
@@ -235,13 +250,30 @@ export class CvProfileDialogComponent implements OnDestroy {
     this.previewUrls = [];
   }
 
+  private snapshot(): string {
+    return JSON.stringify({
+      name: this.name,
+      language: this.language,
+      headline: this.headline,
+      summary: this.summary,
+      style: this.style,
+      accent: this.accent,
+      photo: this.photo,
+      showEducation: this.showEducation,
+      showCertifications: this.showCertifications,
+      showLanguages: this.showLanguages,
+      availability: this.availability,
+      dailyRate: this.dailyRate,
+      groups: this.groups.map(g => g.rows.map(r => [r.key, r.shown, r.text ?? '']))
+    });
+  }
+
   constructor() {
-    askBeforeClosing(this.dialogRef, () => !this.saving && (
-      this.name !== this.initialName || this.headline !== this.initialHeadline || this.summary !== this.initialSummary
-    ));
+    askBeforeClosing(this.dialogRef, () => !this.saving && !!this.sources && this.snapshot() !== this.initialSnapshot);
     this.profiles.sources().subscribe({
       next: sources => {
         this.show(sources);
+        this.initialSnapshot = this.snapshot();
         this.changes.markForCheck();
       },
       error: () => {
@@ -301,6 +333,9 @@ export class CvProfileDialogComponent implements OnDestroy {
       photo: this.photo,
       availability: this.availability.trim() || null,
       dailyRate: this.dailyRate,
+      ...(!this.showEducation || this.profile?.showEducation === false ? { showEducation: this.showEducation } : {}),
+      ...(!this.showCertifications || this.profile?.showCertifications === false ? { showCertifications: this.showCertifications } : {}),
+      ...(!this.showLanguages || this.profile?.showLanguages === false ? { showLanguages: this.showLanguages } : {}),
       ...(this.profile?.version !== undefined ? { version: this.profile.version } : {})
     };
   }

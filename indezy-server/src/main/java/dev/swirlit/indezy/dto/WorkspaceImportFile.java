@@ -3,10 +3,12 @@ package dev.swirlit.indezy.dto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
- * The sections of an Indezy account export that an import brings into a workspace; the export's other sections (profile,
- * activity reports, offers, templates and so on) are read past.
+ * The sections of an Indezy account export that an import brings into a workspace.
+ * Unrecognized sections are ignored so older or newer exports still import cleanly.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record WorkspaceImportFile(
@@ -15,7 +17,23 @@ public record WorkspaceImportFile(
     List<ContactDto> contacts,
     List<SeasonDto> seasons,
     List<ProjectDto> projects,
-    List<ProjectNoteDto> projectNotes) {
+    List<ProjectNoteDto> projectNotes,
+    BillingIdentityDto billing,
+    List<InvoiceDtos.Invoice> invoices,
+    List<QuoteDtos.Quote> quotes,
+    List<ExpenseDtos.Expense> expenses,
+    List<ActivityReportDto> activityReports,
+    List<PurchaseOrderDtos.Order> purchaseOrders,
+    List<ContactInteractionDto> contactInteractions,
+    List<ContactRelationDto> contactRelations,
+    List<CareerDtos.Experience> experiences,
+    List<CareerDtos.Education> educations,
+    List<TrainingDtos.Training> trainings,
+    List<CvProfileDtos.Profile> cvProfiles,
+    List<TestimonialDtos.Testimonial> testimonials,
+    List<EmailTemplateDto> emailTemplates,
+    List<PipelineTemplateDto> pipelineTemplates,
+    List<SavedOfferSearchDto> offerSearches) {
 
     public WorkspaceImportFile {
         sources = List.copyOf(present(sources));
@@ -24,16 +42,45 @@ public record WorkspaceImportFile(
         seasons = List.copyOf(present(seasons));
         projects = List.copyOf(present(projects));
         projectNotes = List.copyOf(present(projectNotes));
+        invoices = List.copyOf(present(invoices));
+        quotes = List.copyOf(present(quotes));
+        expenses = List.copyOf(present(expenses));
+        activityReports = List.copyOf(present(activityReports));
+        purchaseOrders = List.copyOf(present(purchaseOrders));
+        contactInteractions = List.copyOf(present(contactInteractions));
+        contactRelations = List.copyOf(present(contactRelations));
+        experiences = List.copyOf(present(experiences));
+        educations = List.copyOf(present(educations));
+        trainings = List.copyOf(present(trainings));
+        cvProfiles = List.copyOf(present(cvProfiles));
+        testimonials = List.copyOf(present(testimonials));
+        emailTemplates = List.copyOf(present(emailTemplates));
+        pipelineTemplates = List.copyOf(present(pipelineTemplates));
+        offerSearches = List.copyOf(present(offerSearches));
+    }
+
+    /** Whether the billing identity object in the file carries any non-blank settings to restore. */
+    public boolean hasBillingData() {
+        if (billing == null) {
+            return false;
+        }
+        return Stream.of(billing.legalName(), billing.siret(), billing.vatNumber(), billing.address(),
+                billing.iban(), billing.bic(), billing.registration(), billing.invoicePrefix(), billing.quoteTerms())
+            .anyMatch(value -> value != null && !value.isBlank());
     }
 
     /** Whether the file holds none of the sections an import reads. */
     public boolean isEmpty() {
         return sources.isEmpty() && clients.isEmpty() && contacts.isEmpty() && seasons.isEmpty() && projects.isEmpty() &&
-            projectNotes.isEmpty();
+            projectNotes.isEmpty() && !hasBillingData() && invoices.isEmpty() && quotes.isEmpty() && expenses.isEmpty() &&
+            activityReports.isEmpty() && purchaseOrders.isEmpty() && contactInteractions.isEmpty() &&
+            contactRelations.isEmpty() && experiences.isEmpty() && educations.isEmpty() && trainings.isEmpty() &&
+            cvProfiles.isEmpty() && testimonials.isEmpty() && emailTemplates.isEmpty() && pipelineTemplates.isEmpty() &&
+            offerSearches.isEmpty();
     }
 
     /** The section's records, a missing section and null entries aside. */
     private static <T> List<T> present(List<T> items) {
-        return items == null ? List.of() : items.stream().filter(java.util.Objects::nonNull).toList();
+        return items == null ? List.of() : items.stream().filter(Objects::nonNull).toList();
     }
 }

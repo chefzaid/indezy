@@ -6,6 +6,7 @@ export interface PublicProfileSettings {
   enabled: boolean;
   slug: string | null;
   cvProfileId?: number | null;
+  useKeptCv?: boolean;
 }
 
 /** A freelancer's profile as anyone with the link sees it. */

@@ -68,6 +68,17 @@ public class BillingIdentityService {
         return toDto(freelances.saveAndFlush(freelance));
     }
 
+    /** Restores billing identity from a GDPR workspace export without optimistic-lock version conflict. */
+    @Transactional
+    BillingIdentityDto importIdentity(Long freelanceId, BillingIdentityDto request) {
+        if (request.iban() != null && !BillingText.isIban(request.iban())) {
+            throw new FieldRejectedException("iban", "This IBAN is not valid");
+        }
+        Freelance freelance = freelance(freelanceId);
+        freelance.setBilling(apply(freelance.getBilling(), request));
+        return toDto(freelances.saveAndFlush(freelance));
+    }
+
     /**
      * The identity the form would save, not saved: for the style's preview, its files (logo, font, letterhead) as they
      * are, the form setting the rest.

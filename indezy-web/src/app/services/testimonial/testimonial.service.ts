@@ -23,6 +23,11 @@ export class TestimonialService {
     return this.http.post<TestimonialLink>(this.url, request);
   }
 
+  /** Imports an external recommendation (e.g. from LinkedIn) as a pending hidden testimonial. */
+  importRecommendation(payload: { authorName: string; authorTitle?: string | null; text: string }): Observable<Testimonial> {
+    return this.http.post<Testimonial>(`${this.url}/import`, payload);
+  }
+
   setStatus(id: number, status: Extract<TestimonialStatus, 'APPROVED' | 'HIDDEN'>, version?: number): Observable<Testimonial> {
     return this.http.put<Testimonial>(`${this.url}/${id}/status`, version === undefined ? { status } : { status, version });
   }

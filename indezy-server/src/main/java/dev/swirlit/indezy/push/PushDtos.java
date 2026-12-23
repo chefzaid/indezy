@@ -38,4 +38,8 @@ public final class PushDtos {
             return "Unsubscription[]";
         }
     }
+
+    /** Summary of a registered push browser/device without exposing raw push endpoint secrets or keys. */
+    public record Device(Long id, String host, java.time.LocalDateTime createdAt) {
+    }
 }
