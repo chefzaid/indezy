@@ -7723,5 +7723,20 @@
       "publicProfile": "Profil Public",
       "offers": "Recherches d'offres"
     }
+  },
+  "interviewBrief": {
+    "pageTitle": "Fiche d'entretien",
+    "openAction": "Ouvrir la fiche d'entretien",
+    "backToProject": "Retour à l'opportunité",
+    "opportunity": "Synthèse de l'opportunité",
+    "companies": "Client et ESN",
+    "contacts": "Contacts clés",
+    "recentExchanges": "Derniers échanges",
+    "checklist": "Liste de préparation",
+    "liveNotes": "Notes en direct",
+    "notesLabel": "Notes (sauvegarde automatique)",
+    "saving": "Enregistrement...",
+    "unsaved": "Modifications non enregistrées",
+    "saved": "Enregistré"
   }
 }

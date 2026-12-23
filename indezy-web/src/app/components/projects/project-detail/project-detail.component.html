@@ -511,6 +511,12 @@
                               <mat-icon>event</mat-icon>
                             </button>
                           }
+                          @if (step.id) {
+                            <a mat-icon-button [routerLink]="['/projects', project.id, 'interview-prep', step.id]"
+                              [matTooltip]="'interviewBrief.openAction' | translate" [attr.aria-label]="'interviewBrief.openAction' | translate" data-open-cheat-sheet>
+                              <mat-icon>fact_check</mat-icon>
+                            </a>
+                          }
                           <button mat-icon-button (click)="openStepDialog(step)"
                             [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
                             <mat-icon>edit</mat-icon>

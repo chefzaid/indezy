@@ -7723,5 +7723,20 @@
       "publicProfile": "Public Profile",
       "offers": "Saved Searches"
     }
+  },
+  "interviewBrief": {
+    "pageTitle": "Interview Cheat Sheet",
+    "openAction": "Open Interview Cheat Sheet",
+    "backToProject": "Back to opportunity",
+    "opportunity": "Opportunity brief",
+    "companies": "Client & intermediary",
+    "contacts": "Key contacts",
+    "recentExchanges": "Recent exchanges",
+    "checklist": "Preparation checklist",
+    "liveNotes": "Live interview notes",
+    "notesLabel": "Notes (auto-saved)",
+    "saving": "Saving...",
+    "unsaved": "Unsaved changes",
+    "saved": "All changes saved"
   }
 }

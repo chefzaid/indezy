@@ -28,5 +28,11 @@ export const projectRoutes: Routes = [
     path: ':id/edit',
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-form/project-form.component').then(m => m.ProjectFormComponent)
+  },
+  {
+    path: ':id/interview-prep/:stepId',
+    title: 'interviewBrief.pageTitle',
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('./interview-cheat-sheet/interview-cheat-sheet.component').then(m => m.InterviewCheatSheetComponent)
   }
 ];

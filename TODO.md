@@ -465,7 +465,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
       5. *Review Saved Offer Searches & alerts*.
   - **Tests:** Auto-clears if mission is extended (`endDate > today + 60d`), amended PO drops below 80%, or a new `WON` mission overlaps.
 
-- [ ] **Live "Interview Cheat Sheet" Focus View**
+- [x] **Live "Interview Cheat Sheet" Focus View**
   - **Goal:** Give the freelancer one distraction-free preparation and live-note screen 10 minutes before an interview instead of opening 6 tabs.
   - **Backend & data model:**
     - Composite read endpoint `GET /api/projects/{id}/interview-brief/{stepId}` returning in one fast payload: project summary, linked `JobOffer` excerpt, assigned `CvProfile` / tailored CV link, client + ESN `CompanyHealth` & `CompanyScorecard`, contact details + last 5 `ContactInteraction`s, `InterviewStep` checklist, and cached AI prep questions (if generated).
