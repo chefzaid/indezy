@@ -3,6 +3,7 @@ package dev.swirlit.indezy.ai;
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.Loader;
@@ -44,6 +45,8 @@ public class PostingAiService {
         boolean companyIsIntermediary,
         @JsonPropertyDescription("The end client when the posting names it apart from the company posting it, or empty") String endClient,
         @JsonPropertyDescription("The daily rate offered in euros excluding VAT, the top of a range, or 0") int dailyRate,
+        @JsonPropertyDescription("REGIE for daily-rate missions, FORFAIT for fixed-price project quotes; default REGIE") OfferPricingKind pricingKind,
+        @JsonPropertyDescription("Fixed-price budget in euros excluding VAT when pricingKind is FORFAIT, else 0") int fixedBudget,
         @JsonPropertyDescription("The technologies and skills asked, each short (e.g. 'Java', 'Spring Boot', 'Kafka'), most important first")
         List<String> techStack,
         @JsonPropertyDescription("Where the work is done: the town, with its postal code when given, or empty") String place,
@@ -57,7 +60,7 @@ public class PostingAiService {
     /** The posting read: null where it says nothing. */
     public record Posting(String role, String company, boolean companyIsIntermediary, String endClient, Integer dailyRate,
                           List<String> techStack, String place, WorkMode workMode, Integer remoteDaysPerMonth, LocalDate startDate,
-                          Integer durationInMonths, String summary) {
+                          Integer durationInMonths, String summary, OfferPricingKind pricingKind, Integer fixedBudget) {
 
         public Posting {
             techStack = List.copyOf(techStack);
@@ -103,11 +106,13 @@ public class PostingAiService {
             MAX_TOKENS, OutputConfig.Effort.LOW);
         List<String> stack = reading.techStack() == null ? List.of() :
             reading.techStack().stream().map(String::strip).filter(skill -> !skill.isEmpty()).distinct().limit(STACK_MAX).toList();
+        OfferPricingKind kind = reading.pricingKind() != null ? reading.pricingKind() :
+            reading.fixedBudget() > 0 && reading.dailyRate() <= 0 ? OfferPricingKind.FORFAIT : OfferPricingKind.REGIE;
         return new Posting(blank(reading.role()), blank(reading.company()), reading.companyIsIntermediary(), blank(reading.endClient()),
             positive(reading.dailyRate()), stack, blank(reading.place()), reading.workMode(),
             // The opportunity counts remote days a month: about four weeks.
             reading.remoteDaysPerWeek() > 0 ? Math.min(reading.remoteDaysPerWeek(), 5) * 4 : null, date(reading.startDate()),
-            positive(reading.durationInMonths()), blank(reading.summary()));
+            positive(reading.durationInMonths()), blank(reading.summary()), kind, positive(reading.fixedBudget()));
     }
 
     private static String blank(String value) {

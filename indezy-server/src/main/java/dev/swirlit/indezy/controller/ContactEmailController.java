@@ -200,6 +200,18 @@ public class ContactEmailController {
         schedule.cancel(accessGuard.requireWorkspace(null), id);
     }
 
+    @Operation(summary = "Bulk cancel scheduled/failed emails (by ids, or all waiting when ids is omitted)")
+    @DeleteMapping("/contacts/emails/scheduled")
+    public java.util.Map<String, Integer> cancelBulk(@RequestParam(required = false) List<Long> ids) {
+        return java.util.Map.of("cancelled", schedule.cancelBulk(accessGuard.requireWorkspace(null), ids));
+    }
+
+    @Operation(summary = "Cancel all waiting scheduled emails of a prospection campaign")
+    @DeleteMapping("/contacts/emails/scheduled/campaign/{campaignId}")
+    public java.util.Map<String, Integer> cancelCampaign(@PathVariable Long campaignId) {
+        return java.util.Map.of("cancelled", schedule.cancelCampaign(accessGuard.requireWorkspace(null), campaignId));
+    }
+
     @Operation(summary = "Retry a failed scheduled email")
     @PostMapping("/contacts/emails/scheduled/{id}/retry")
     public ContactEmailScheduleService.Waiting retryScheduled(@PathVariable Long id) {

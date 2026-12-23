@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, Input, OnChanges, OnDestroy, ProviderToken, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -12,6 +12,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AiChatTurn } from '../../../../models';
 import { AiService, aiErrorKey } from '../../../../services/ai/ai.service';
+import { NotificationService } from '../../../../services/notification/notification.service';
+import { ProjectService } from '../../../../services/project/project.service';
 import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../../shared/services/copy.service';
 import { MarkdownService } from '../../../../shared/services/markdown.service';
@@ -39,6 +41,16 @@ export class AiChatComponent implements OnChanges, OnDestroy {
   private readonly markdown = inject(MarkdownService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly translate = inject(TranslateService);
+  private readonly injector = inject(Injector);
+  readonly keepingIds = new Set<number>();
+
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
 
   readonly max = QUESTION_MAX;
   readonly suggestions = ['interview', 'negotiation', 'postMortem'] as const;
@@ -98,6 +110,29 @@ export class AiChatComponent implements OnChanges, OnDestroy {
   /** Copies an assistant reply to the clipboard. */
   copyReply(text: string): void {
     this.copyService.copy(text, 'ai.chat.copied');
+  }
+
+  /** Saves an assistant reply as a note in the opportunity's journal. */
+  keepReplyAsNote(turn: AiChatTurn): void {
+    const projects = this.optionalService(ProjectService);
+    const notifications = this.optionalService(NotificationService);
+    if (!projects || this.keepingIds.has(turn.id)) {
+      return;
+    }
+    this.keepingIds.add(turn.id);
+    this.changes.markForCheck();
+    projects.addProjectNote(this.projectId, turn.text).subscribe({
+      next: () => {
+        this.keepingIds.delete(turn.id);
+        notifications?.success('ai.chat.kept');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.keepingIds.delete(turn.id);
+        notifications?.error('ai.chat.keepError');
+        this.changes.markForCheck();
+      }
+    });
   }
 
   /** Submits the question on Ctrl+Enter or Cmd+Enter. */

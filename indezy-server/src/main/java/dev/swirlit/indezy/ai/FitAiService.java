@@ -3,19 +3,30 @@ package dev.swirlit.indezy.ai;
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import dev.swirlit.indezy.service.Transactions;
+import dev.swirlit.indezy.dto.CommuteInfoDto;
+import dev.swirlit.indezy.dto.CompanyHealthDto;
+import dev.swirlit.indezy.dto.NonSolicitationDto;
 import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.SkillDetail;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.service.CommuteService;
+import dev.swirlit.indezy.service.CompanyHealthService;
+import dev.swirlit.indezy.service.CompanyScorecardService;
+import dev.swirlit.indezy.service.NonSolicitationService;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,6 +58,19 @@ public class FitAiService {
     private final ProjectRepository projects;
     private final UserRepository users;
     private final OfferRateBenchmarkService market;
+    private CompanyHealthService companyHealth;
+    private CompanyScorecardService companyScorecard;
+    private NonSolicitationService nonSolicitation;
+    private CommuteService commuteService;
+
+    @Autowired(required = false)
+    void setWorkspaceSignals(CompanyHealthService health, CompanyScorecardService scorecard,
+                             NonSolicitationService nonSolicit, CommuteService commute) {
+        this.companyHealth = health;
+        this.companyScorecard = scorecard;
+        this.nonSolicitation = nonSolicit;
+        this.commuteService = commute;
+    }
 
     /** The analysis of an opportunity. */
     public record Fit(
@@ -89,15 +113,22 @@ public class FitAiService {
 
         StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<mission>\n")
             .append("Role: ").append(Objects.toString(project.getRole(), "")).append('\n')
-            .append("Stack: ").append(stack).append('\n')
-            .append("Daily rate: ").append(project.getDailyRate() == null ? "unknown" : project.getDailyRate() + " EUR").append('\n')
-            .append("Work mode: ").append(Objects.toString(project.getWorkMode(), "unknown"))
+            .append("Stack: ").append(stack).append('\n');
+        if (project.getPricingKind() == OfferPricingKind.FORFAIT) {
+            context.append("Pricing: fixed price (forfait), budget: ")
+                .append(project.getFixedBudget() == null ? "unknown" : project.getFixedBudget() + " EUR").append('\n');
+        } else {
+            context.append("Daily rate: ").append(project.getDailyRate() == null ? "unknown" : project.getDailyRate() + " EUR").append('\n');
+        }
+        context.append("Work mode: ").append(Objects.toString(project.getWorkMode(), "unknown"))
             .append(project.getRemoteDaysPerMonth() == null ? "" : ", " + project.getRemoteDaysPerMonth() + " remote days a month").append('\n')
             .append("Place: ").append(Objects.toString(project.getWorkAddress(), project.getClient() == null ? "" :
                 Objects.toString(project.getClient().getCity(), ""))).append('\n')
             .append("Start: ").append(Objects.toString(project.getStartDate(), "unknown")).append(", duration: ")
             .append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
-            .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n<profile>\n");
+            .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n");
+        appendWorkspaceSignals(context, project, freelance);
+        context.append("<profile>\n");
         if (user != null) {
             Map<String, SkillDetail> details = user.getSkillDetails();
             context.append("Skills: ").append(user.getSkills().stream().map(skill -> details.containsKey(skill) && details.get(skill).getYears() != null ?
@@ -117,6 +148,85 @@ public class FitAiService {
             context.append("<priorities>\n").append(kept, 0, Math.min(kept.length(), PRIORITIES_MAX)).append("\n</priorities>\n");
         }
         return context.toString();
+    }
+
+    private void appendWorkspaceSignals(StringBuilder context, Project project, Freelance freelance) {
+        StringBuilder signals = new StringBuilder();
+        appendCompanySignal(signals, "Client", project.getClient());
+        appendCompanySignal(signals, "ESN", project.getMiddleman());
+        if (nonSolicitation != null && freelance != null) {
+            try {
+                List<NonSolicitationDto> clauses = nonSolicitation.forFreelance(freelance.getId(), LocalDate.now());
+                for (NonSolicitationDto clause : clauses) {
+                    if (project.getId() != null && project.getId().equals(clause.projectId())) {
+                        signals.append("Active non-solicitation clause with ").append(clause.middlemanName())
+                            .append(" for ").append(clause.clientName()).append(" (").append(clause.months()).append(" months")
+                            .append(clause.endsOn() != null ? ", until " + clause.endsOn() : "").append(")\n");
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Non-solicitation lookup is best-effort enrichment.
+            }
+        }
+        if (commuteService != null && project.getId() != null) {
+            try {
+                for (CommuteInfoDto info : commuteService.getProjectCommute(project.getId())) {
+                    if (info.getDurationInSeconds() != null && info.getDurationInSeconds() > 0) {
+                        signals.append("Commute (").append(info.getTravelMode()).append("): ")
+                            .append(Math.round(info.getDurationInSeconds() / 60.0)).append(" min");
+                        if (info.getRushDurationInSeconds() != null) {
+                            signals.append(" (rush: ").append(Math.round(info.getRushDurationInSeconds() / 60.0)).append(" min)");
+                        }
+                        signals.append('\n');
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Commute lookup is best-effort enrichment.
+            }
+        }
+        if (!signals.isEmpty()) {
+            context.append("<signals>\n").append(signals).append("</signals>\n");
+        }
+    }
+
+    private void appendCompanySignal(StringBuilder signals, String label, Client company) {
+        if (company == null) {
+            return;
+        }
+        if (Boolean.TRUE.equals(company.getIsBlacklisted())) {
+            signals.append(label).append(" (").append(company.getCompanyName()).append(") is blacklisted")
+                .append(company.getBlacklistReason() != null ? ": " + company.getBlacklistReason() : "").append('\n');
+        }
+        if (companyScorecard != null && company.getId() != null) {
+            try {
+                CompanyScorecardService.Scorecard sc = companyScorecard.scorecard(company.getId());
+                if (sc != null && sc.opportunities() > 0) {
+                    signals.append(label).append(" history (").append(company.getCompanyName()).append("): ")
+                        .append(sc.opportunities()).append(" opportunities, ").append(sc.won()).append(" won");
+                    if (sc.processDays() != null) {
+                        signals.append(", avg process ").append(sc.processDays()).append(" days");
+                    }
+                    signals.append('\n');
+                }
+            } catch (RuntimeException ignored) {
+                // Scorecard lookup is best-effort enrichment.
+            }
+        }
+        if (companyHealth != null && company.getSiren() != null && !company.getSiren().isBlank()) {
+            try {
+                CompanyHealthDto health = companyHealth.check(company.getSiren());
+                if (health != null && health.checked()) {
+                    if (health.closed()) {
+                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): CLOSED\n");
+                    } else if (health.procedure() != null) {
+                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): ")
+                            .append(health.procedure()).append('\n');
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // External directory lookup is best-effort enrichment.
+            }
+        }
     }
 
     private static List<String> first(List<String> items) {

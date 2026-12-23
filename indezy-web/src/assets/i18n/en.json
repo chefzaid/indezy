@@ -76,7 +76,8 @@
     "loadFailedMessage": "Check your connection, then try again.",
     "loadError": "Could not load this section. Please try again.",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "copy": "Copy"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -340,7 +341,10 @@
       "dismissError": "The draft could not be set aside: try again",
       "summaryDrafts": "{{drafts}} answers and follow-ups drafted for you to send",
       "summaryDraftsOne": "{{drafts}} answer or follow-up drafted for you to send",
-      "summary": "Offers triaged: {{count}}, worth applying to: {{fit}}; applications prepared: {{packs}}, follow-ups drafted: {{drafts}}"
+      "summary": "Offers triaged: {{count}}, worth applying to: {{fit}}; applications prepared: {{packs}}, follow-ups drafted: {{drafts}}",
+      "addPackToPipeline": "Add to pipeline",
+      "packAdded": "Added to pipeline with application pack notes",
+      "alreadySent": "This draft was already sent"
     },
     "offers": {
       "bestMatches": "Recommended for you",
@@ -6023,7 +6027,12 @@
       "MARKED_LOST": "opportunity abandoned",
       "DRAFTED": "answer drafted",
       "FORWARDED": "sent to your address"
-    }
+    },
+    "disable": "Pause forwarding",
+    "disableTitle": "Pause email forwarding?",
+    "disableMessage": "Indezy will stop accepting emails sent to your current forwarding address until you generate a new one.",
+    "disabled": "Email forwarding paused",
+    "openDraft": "Open drafted reply"
   },
   "ai": {
     "disclaimer": "Written by AI from what you typed and the opportunity: check it before using it.",
@@ -6080,7 +6089,8 @@
       "write": "Write",
       "again": "Write again",
       "copy": "Copy",
-      "copied": "Message copied"
+      "copied": "Message copied",
+      "sendFromIndezy": "Write / Send from Indezy"
     },
     "settings": {
       "title": "AI",
@@ -6140,7 +6150,15 @@
         "questions": "Questions to ask",
         "rate": "The rate"
       },
-      "suggestedRate": "Rate to ask: {{rate}} € a day"
+      "suggestedRate": "Rate to ask: {{rate}} € a day",
+      "applyRate": "Apply {{rate}} €/day",
+      "rateAppliedLabel": "{{rate}} €/day applied",
+      "rateApplied": "Asked daily rate updated to {{rate}} €",
+      "rateApplyError": "Could not update the asked daily rate",
+      "copied": "Fit analysis copied",
+      "keep": "Keep as note",
+      "kept": "Fit analysis saved to notes",
+      "keepError": "Could not save fit analysis to notes"
     },
     "chat": {
       "title": "Ask the AI about this opportunity",
@@ -6159,7 +6177,10 @@
       "clearConfirm": "Clear the whole conversation about this opportunity?",
       "clearError": "The conversation could not be cleared. Try again.",
       "copy": "Copy reply",
-      "copied": "Reply copied"
+      "copied": "Reply copied",
+      "keep": "Keep as note",
+      "kept": "Reply saved to notes",
+      "keepError": "Could not save reply to notes"
     },
     "triage": {
       "title": "Should I apply? (AI)",
@@ -6295,7 +6316,18 @@
       "margin": "The ESN's margin",
       "market": "Market median",
       "arguments": "Arguments for the call",
-      "again": "Prepare again"
+      "again": "Prepare again",
+      "setAskedRate": "Set as asked rate ({{rate}} €)",
+      "rateAppliedLabel": "Asked rate set to {{rate}} €",
+      "rateApplied": "Asked daily rate updated to {{rate}} €",
+      "rateApplyError": "Could not update the asked daily rate",
+      "draftCounter": "Draft counter-offer",
+      "counterEmailSubject": "Rate proposal — {{rate}} €/day",
+      "counterEmailBody": "Hello,\n\nThank you for your offer. Given the scope and responsibilities of the role, I would like to propose a daily rate of {{rate}} €/day:\n\n{{arguments}}\n\nHappy to discuss this on a quick call.\n\nBest regards,",
+      "copied": "Negotiation brief copied",
+      "keep": "Keep as note",
+      "kept": "Negotiation brief saved to notes",
+      "keepError": "Could not save negotiation brief to notes"
     },
     "debrief": {
       "open": "Debrief the interview (AI)",
@@ -6324,7 +6356,12 @@
       "edit": "Change the debrief",
       "keep": "Keep as a note",
       "kept": "Kept in the journal",
-      "keepError": "The note could not be kept."
+      "keepError": "The note could not be kept.",
+      "finishStep": "Update \"{{title}}\"",
+      "markValidated": "Mark validated",
+      "markFailed": "Mark failed",
+      "stepUpdated": "Interview step updated",
+      "stepUpdateError": "Could not update the interview step"
     },
     "interview": {
       "open": "Prepare the interview (AI)",
@@ -6339,7 +6376,12 @@
       "again": "Prepare again",
       "keep": "Keep as a note",
       "kept": "Kept in the journal",
-      "keepError": "The note could not be kept."
+      "keepError": "The note could not be kept.",
+      "targetStep": "Interview step",
+      "addToChecklist": "Add to step checklist",
+      "checklistAdded": "Added to checklist",
+      "checklistAddedToast": "Preparation questions added to the interview checklist",
+      "checklistError": "Could not add questions to the checklist"
     },
     "pack": {
       "title": "Prepare my application (AI)",
@@ -6545,7 +6587,15 @@
     "cvProfile": "CV attached",
     "closestCv": "For each, the CV profile closest to what its company asks for",
     "targetCv": "CV",
-    "targetCvFor": "CV attached for {{name}}"
+    "targetCvFor": "CV attached for {{name}}",
+    "searchRecipients": "Filter recipients by name, company, or email",
+    "selectAll": "Select all",
+    "selectNone": "Clear selection",
+    "maxRecipientsWarning": "{{count}} contacts selected — campaigns are limited to {{max}} recipients per send.",
+    "quotaWarning": "Only {{remaining}} emails remain in your daily quota ({{max}}/day), so {{count}} recipients may exceed today’s limit.",
+    "cancelCampaignWaiting": "Cancel waiting",
+    "cancelAllWaiting": "Cancel all waiting",
+    "cancelledAll": "Waiting emails cancelled"
   },
   "marketReport": {
     "title": "IT freelance market report",

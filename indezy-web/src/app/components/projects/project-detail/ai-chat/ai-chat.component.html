@@ -29,10 +29,17 @@
             <div class="turn-head">
               <span class="who">{{ (turn.fromMember ? 'ai.chat.you' : 'ai.chat.ai') | translate }}</span>
               @if (!turn.fromMember) {
-                <button mat-icon-button type="button" class="copy-turn" (click)="copyReply(turn.text)"
-                  [attr.aria-label]="'ai.chat.copy' | translate" data-ai-chat-copy>
-                  <mat-icon>content_copy</mat-icon>
-                </button>
+                <span class="turn-actions">
+                  <button mat-icon-button type="button" class="copy-turn" (click)="keepReplyAsNote(turn)"
+                    [disabled]="keepingIds.has(turn.id)"
+                    [attr.aria-label]="'ai.chat.keep' | translate" data-ai-chat-keep>
+                    <mat-icon>note_add</mat-icon>
+                  </button>
+                  <button mat-icon-button type="button" class="copy-turn" (click)="copyReply(turn.text)"
+                    [attr.aria-label]="'ai.chat.copy' | translate" data-ai-chat-copy>
+                    <mat-icon>content_copy</mat-icon>
+                  </button>
+                </span>
               }
             </div>
             @if (turn.fromMember) {

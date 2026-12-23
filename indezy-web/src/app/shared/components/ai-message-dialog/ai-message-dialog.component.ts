@@ -1,23 +1,28 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, ProviderToken, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { catchError, of } from 'rxjs';
 
-import { AI_MESSAGE_KINDS, AiMessageKind, DocumentLanguage } from '../../../models';
+import { AI_MESSAGE_KINDS, AiMessageKind, DocumentLanguage, ProjectDto } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
+import { ProjectService } from '../../../services/project/project.service';
+import { ProjectEmailDialogComponent } from '../../../components/projects/project-email/project-email-dialog.component';
 import { CopyService } from '../../services/copy.service';
 
 export interface AiMessageDialogData {
   projectId: number;
   /** The kind to start with, as the opportunity's stage suggests. */
   kind?: AiMessageKind;
+  /** Optional opportunity snapshot to pass directly into the email composer. */
+  project?: ProjectDto;
 }
 
 /**
@@ -39,6 +44,15 @@ export class AiMessageDialogComponent {
   private readonly copier = inject(CopyService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
 
   readonly kinds = AI_MESSAGE_KINDS;
   readonly form = this.fb.nonNullable.group({
@@ -76,5 +90,33 @@ export class AiMessageDialogComponent {
   copy(): void {
     const { subject, body } = this.draft.getRawValue();
     this.copier.copy(subject ? `${subject}\n\n${body}` : body, 'ai.message.copied');
+  }
+
+  /** Opens the Indezy email composer pre-populated with this AI draft. */
+  writeFromIndezy(): void {
+    const dialog = this.optionalService(MatDialog);
+    if (!dialog) {
+      return;
+    }
+    const { subject, body } = this.draft.getRawValue();
+    const open = (project: Partial<ProjectDto>): void => {
+      dialog.open(ProjectEmailDialogComponent, {
+        width: '640px',
+        maxWidth: '95vw',
+        autoFocus: 'first-tabbable',
+        data: { ...project, draft: { subject, body } }
+      });
+    };
+    if (this.data.project) {
+      open(this.data.project);
+      return;
+    }
+    const projects = this.optionalService(ProjectService);
+    if (projects) {
+      projects.getById(this.data.projectId).pipe(catchError(() => of({ id: this.data.projectId } as Partial<ProjectDto>)))
+        .subscribe(project => open(project));
+    } else {
+      open({ id: this.data.projectId });
+    }
   }
 }

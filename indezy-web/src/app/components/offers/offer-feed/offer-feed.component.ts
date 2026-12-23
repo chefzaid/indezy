@@ -188,7 +188,11 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
         if (!result) {
           return;
         }
-        this.onFiltersChange(result.filters);
+        const merged = {
+          ...result.filters,
+          pricingKind: result.filters.pricingKind ?? this.filters.pricingKind
+        };
+        this.onFiltersChange(merged);
         if (result.avoid.length) {
           this.notifications.info('ai.brief.avoid', 8000, { avoid: result.avoid.join(', ') });
         }

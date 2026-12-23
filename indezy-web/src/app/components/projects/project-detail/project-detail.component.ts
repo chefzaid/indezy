@@ -216,7 +216,12 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   weighFit(): void {
     if (this.project?.id) {
       const data: AiFitDialogData = { projectId: this.project.id };
-      this.dialog.open(AiFitDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
+      this.dialog.open<AiFitDialogComponent, AiFitDialogData, boolean>(AiFitDialogComponent,
+        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.subscribe(changed => {
+        if (changed) {
+          this.loadProject();
+        }
+      });
     }
   }
 
@@ -224,7 +229,12 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   prepareInterview(): void {
     if (this.project?.id) {
       const data: AiInterviewDialogData = { projectId: this.project.id };
-      this.dialog.open(AiInterviewDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
+      this.dialog.open<AiInterviewDialogComponent, AiInterviewDialogData, boolean>(AiInterviewDialogComponent,
+        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.subscribe(changed => {
+        if (changed) {
+          this.loadSteps();
+        }
+      });
     }
   }
 
@@ -246,7 +256,12 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   prepareNegotiation(): void {
     if (this.project?.id) {
       const data: AiNegotiationDialogData = { projectId: this.project.id };
-      this.dialog.open(AiNegotiationDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: false });
+      this.dialog.open<AiNegotiationDialogComponent, AiNegotiationDialogData, boolean>(AiNegotiationDialogComponent,
+        { data, width: '640px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.subscribe(changed => {
+        if (changed) {
+          this.loadProject();
+        }
+      });
     }
   }
 

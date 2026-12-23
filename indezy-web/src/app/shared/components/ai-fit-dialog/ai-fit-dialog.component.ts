@@ -1,17 +1,21 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, ProviderToken, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { switchMap } from 'rxjs';
 
 import { AiFit, DocumentLanguage } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
+import { NotificationService } from '../../../services/notification/notification.service';
+import { ProjectService } from '../../../services/project/project.service';
+import { CopyService } from '../../services/copy.service';
 
 export interface AiFitDialogData {
   projectId: number;
@@ -35,11 +39,24 @@ export class AiFitDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+  private readonly dialogRef = inject<MatDialogRef<AiFitDialogComponent, boolean>>(MatDialogRef, { optional: true });
 
   readonly form = this.fb.nonNullable.group({ priorities: ['', Validators.maxLength(1000)] });
   fit: AiFit | null = null;
   weighing = false;
+  keeping = false;
+  applyingRate = false;
+  rateApplied = false;
   errorKey: string | null = null;
+
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
 
   /** The groups of points, in the order they read. */
   readonly groups: { key: 'pros' | 'cons' | 'softCriteria' | 'questions'; icon: string }[] = [
@@ -70,5 +87,75 @@ export class AiFitDialogComponent {
   /** The score's band, for its colour: good from 70, mixed from 40. */
   band(score: number): 'good' | 'mixed' | 'poor' {
     return score >= 70 ? 'good' : score >= 40 ? 'mixed' : 'poor';
+  }
+
+  private formatFit(fit: AiFit): string {
+    const sections = [
+      `## ${this.translate.instant('ai.fit.title')} (${fit.score}/100)`,
+      fit.verdict,
+      ...this.groups
+        .filter(g => fit[g.key].length)
+        .map(g => `### ${this.translate.instant('ai.fit.groups.' + g.key)}\n${fit[g.key].map(p => `- ${p}`).join('\n')}`),
+      ...(fit.rateAdvice ? [`### ${this.translate.instant('ai.fit.groups.rate')}\n${fit.rateAdvice}`] : []),
+      ...(fit.suggestedRate > 0 ? [this.translate.instant('ai.fit.suggestedRate', { rate: fit.suggestedRate })] : [])
+    ];
+    return sections.filter(Boolean).join('\n\n');
+  }
+
+  copy(): void {
+    const copier = this.optionalService(CopyService);
+    if (this.fit && copier) {
+      copier.copy(this.formatFit(this.fit), 'ai.fit.copied');
+    }
+  }
+
+  keepAsNote(): void {
+    const projects = this.optionalService(ProjectService);
+    const notifications = this.optionalService(NotificationService);
+    if (!this.fit || !projects || this.keeping) {
+      return;
+    }
+    this.keeping = true;
+    projects.addProjectNote(this.data.projectId, this.formatFit(this.fit)).subscribe({
+      next: () => {
+        this.keeping = false;
+        notifications?.success('ai.fit.kept');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.keeping = false;
+        notifications?.error('ai.fit.keepError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  applySuggestedRate(): void {
+    const projects = this.optionalService(ProjectService);
+    const notifications = this.optionalService(NotificationService);
+    const rate = this.fit?.suggestedRate ?? 0;
+    if (!projects || rate <= 0 || this.applyingRate || this.rateApplied) {
+      return;
+    }
+    this.applyingRate = true;
+    projects.getById(this.data.projectId).pipe(
+      switchMap(project => projects.update(this.data.projectId, { ...project, askedDailyRate: rate }))
+    ).subscribe({
+      next: () => {
+        this.applyingRate = false;
+        this.rateApplied = true;
+        notifications?.success('ai.fit.rateApplied', undefined, { rate });
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.applyingRate = false;
+        notifications?.error('ai.fit.rateApplyError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  close(): void {
+    this.dialogRef?.close(this.rateApplied);
   }
 }

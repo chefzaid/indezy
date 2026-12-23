@@ -85,7 +85,8 @@ class OfferTriageAiServiceTest {
         assertThat(verdict.likelyClient()).isEqualTo("Une grande banque à Paris");
         // Paris's day, though it is still the 30th in UTC.
         assertThat(context()).startsWith("Answer in French. Today is 2026-12-01.\n<offer>\nTitle: Lead Java\nCompany: ESN Conseil\n" +
-            "Rate: 600-700 EUR\nPlace: Lyon \n").contains("Skills: Java, Kafka\n").contains("<profile>\nSkills: Java\nTarget daily rate: not set\n");
+            "Pricing: REGIE (daily rate)\nRate: 600-700 EUR\nPlace: Lyon \n").contains("Skills: Java, Kafka\n")
+            .contains("<profile>\nSkills: Java\nTarget daily rate: not set\n");
     }
 
     @Test

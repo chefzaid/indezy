@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, OnInit, ProviderToken, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,10 +9,11 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AiAutopilotQueue, AiDraftedFollowUp, AiPreparedOffer, AiPreparedPack } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AiService } from '../../../services/ai/ai.service';
-import { ContactService } from '../../../services/contact/contact.service';
+import { OfferService } from '../../../services/offer/offer.service';
+import { ProjectService } from '../../../services/project/project.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
-import { catchError, filter, of, switchMap, tap } from 'rxjs';
+import { catchError, filter, map, of, switchMap, tap } from 'rxjs';
 import { CopyService } from '../../../shared/services/copy.service';
 import { countKey } from '../../../shared/utils/count-key';
 
@@ -27,7 +29,7 @@ export const PREPARED_SHOWN = 5;
   imports: [RouterLink, MatButtonModule, MatIconModule, TranslateModule],
   template: `
     @if (queue && (triaged.length || drafts.length || packs.length)) {
-      <section class="autopilot" data-autopilot-queue aria-labelledby="autopilot-title">
+      <section class="autopilot" id="autopilot" data-autopilot-queue aria-labelledby="autopilot-title">
         <h3 id="autopilot-title"><mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ 'dashboard.autopilot.title' | translate }}</h3>
         <p data-autopilot-summary>{{ (queue.on ? 'dashboard.autopilot.summary' : countKey('dashboard.autopilot.summaryDrafts', drafts.length)) |
           translate:{ count: triaged.length, fit: fit, drafts: drafts.length, packs: packs.length } }}</p>
@@ -64,6 +66,8 @@ export const PREPARED_SHOWN = 5;
                   }
                 </details>
                 <div class="actions">
+                  <button mat-flat-button color="primary" type="button" (click)="addPackToPipeline(pack)" [disabled]="importingPacks.has(pack.id)"
+                    [attr.data-autopilot-pack-add]="pack.id">{{ 'dashboard.autopilot.addPackToPipeline' | translate }}</button>
                   <button mat-button type="button" (click)="copyPack(pack)" data-autopilot-pack-copy>{{ 'dashboard.autopilot.copy' | translate }}</button>
                   <a mat-button [routerLink]="['/offers', pack.offerId]">{{ 'dashboard.autopilot.openOffer' | translate }}</a>
                   <button mat-button type="button" (click)="dismissPack(pack)" data-autopilot-pack-dismiss>{{ 'dashboard.autopilot.dismiss' | translate }}</button>
@@ -218,13 +222,24 @@ export class AutopilotQueueComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly copier = inject(CopyService);
   private readonly notifications = inject(NotificationService);
-  private readonly contacts = inject(ContactService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   /** The drafts being sent, their button disabled meanwhile. */
   readonly sending = new Set<number>();
+  /** The packs currently being imported into the pipeline. */
+  readonly importingPacks = new Set<number>();
+
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
 
   queue: AiAutopilotQueue | null = null;
 
@@ -285,9 +300,48 @@ export class AutopilotQueueComponent implements OnInit {
     this.copier.copy(text, 'dashboard.autopilot.copied');
   }
 
+  /** Imports the offer with the pack's suggested rate, saves the pack in the opportunity's journal, and opens it. */
+  addPackToPipeline(pack: AiPreparedPack): void {
+    const offers = this.optionalService(OfferService);
+    const projects = this.optionalService(ProjectService);
+    if (!offers || this.importingPacks.has(pack.id)) {
+      return;
+    }
+    this.importingPacks.add(pack.id);
+    this.changes.markForCheck();
+    const noteLines = [
+      pack.subject ? `**${pack.subject}**` : '',
+      pack.message,
+      pack.screening.length ? pack.screening.map(line => `- ${line}`).join('\n') : '',
+      pack.rate ? `${this.translate.instant('dashboard.autopilot.rate', { rate: pack.rate })}` : ''
+    ].filter(Boolean).join('\n\n');
+    offers.importOffer(pack.offerId, pack.rate ? { askedDailyRate: pack.rate } : undefined).pipe(
+      switchMap(project => (project?.id && projects && noteLines
+        ? projects.addProjectNote(project.id, noteLines).pipe(catchError(() => of(null)), map(() => project))
+        : of(project))),
+      switchMap(project => this.ai.dismissPack(pack.id).pipe(catchError(() => of(undefined)), map(() => project)))
+    ).subscribe({
+      next: project => {
+        this.importingPacks.delete(pack.id);
+        if (this.queue) {
+          this.queue = { ...this.queue, packs: this.packs.filter(kept => kept.id !== pack.id) };
+        }
+        this.notifications.success('dashboard.autopilot.packAdded');
+        this.changes.markForCheck();
+        if (project?.id) {
+          void this.router.navigate(['/projects', project.id]);
+        }
+      },
+      error: () => {
+        this.importingPacks.delete(pack.id);
+        this.notifications.error('ai.pack.addError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
   /**
-   * Sends the draft from Indezy to its contact, once confirmed: recorded in the contact's exchanges like any email sent
-   * from Indezy, its answer coming back where replies are set up; the draft then goes.
+   * Sends the draft from Indezy via POST /ai/autopilot/drafts/{id}/send (enforcing sentAt & 409 double-send protection).
    */
   send(draft: AiDraftedFollowUp): void {
     this.confirm.confirm({ titleKey: 'dashboard.autopilot.sendTitle', messageKey: 'dashboard.autopilot.sendMessage',
@@ -297,10 +351,13 @@ export class AutopilotQueueComponent implements OnInit {
         this.sending.add(draft.id);
         this.changes.markForCheck();
       }),
-      switchMap(() => this.contacts.sendEmail(draft.contactId, { projectId: draft.projectId, subject: draft.subject ?? '', body: draft.body,
-        track: false, copy: false, language: this.translate.currentLang === 'en' ? 'EN' : 'FR' })),
-      // Once sent, the draft goes whatever happens to setting it aside: a failure there must not invite a second send.
-      switchMap(() => this.ai.dismissDraft(draft.id).pipe(catchError(() => of(undefined))))
+      switchMap(() => this.ai.sendDraft(draft.id, {
+        subject: draft.subject ?? '',
+        body: draft.body,
+        track: false,
+        copy: false,
+        language: this.translate.currentLang === 'en' ? 'EN' : 'FR'
+      }))
     ).subscribe({
       next: () => {
         this.sending.delete(draft.id);
@@ -310,9 +367,14 @@ export class AutopilotQueueComponent implements OnInit {
         this.notifications.success('dashboard.autopilot.sent', undefined, { contact: draft.contact });
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.sending.delete(draft.id);
-        this.notifications.error('dashboard.autopilot.sendError');
+        if (err?.status === 409 && this.queue) {
+          this.queue = { ...this.queue, drafts: this.drafts.filter(kept => kept.id !== draft.id) };
+          this.notifications.error('dashboard.autopilot.alreadySent');
+        } else {
+          this.notifications.error('dashboard.autopilot.sendError');
+        }
         this.changes.markForCheck();
       }
     });

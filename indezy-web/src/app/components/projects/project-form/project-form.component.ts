@@ -509,6 +509,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       this.translate.instant('ai.posting.unknownCompany');
     const project = {
       role: posting.role ?? '', description: text, techStack: posting.techStack.join(', '), dailyRate: posting.dailyRate ?? undefined,
+      pricingKind: posting.pricingKind ?? undefined, fixedBudget: posting.fixedBudget ?? undefined,
       workMode: posting.workMode ?? undefined, remoteDaysPerMonth: posting.remoteDaysPerMonth ?? undefined,
       workAddress: posting.place ?? undefined, startDate: posting.startDate ?? undefined, durationInMonths: posting.durationInMonths ?? undefined
     } as ProjectDto;

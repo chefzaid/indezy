@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AiAutopilotQueue, AiCvApproved, AiCvQuestion, AiCvRefine, AiCvReviewed, AiCvRewrite, AiCvStyle, AiSearchHit, AiApplicationPack, AiProfileImport, AiOfferBrief, AiAvailability, AiProspectionMessage, AiChatTurn, AiDebrief, AiFit, AiInterview, AiNegotiation, AiPolishTone, AiRateRequest, AiRateSuggestion, AiOfferVerdict, AiMessageDraft, AiMessageKind, AiModel, AiPosting, AiTask, AiStatus, AiPackChannel, DocumentLanguage, InboxWatcher, KeptCvParagraph, KeptCvReview } from '../../models';
+import { AiAutopilotQueue, AiCvApproved, AiCvQuestion, AiCvRefine, AiCvReviewed, AiCvRewrite, AiCvStyle, AiSearchHit, AiApplicationPack, AiProfileImport, AiOfferBrief, AiAvailability, AiProspectionMessage, AiChatTurn, AiDebrief, AiFit, AiInterview, AiNegotiation, AiPolishTone, AiRateRequest, AiRateSuggestion, AiOfferVerdict, AiMessageDraft, AiMessageKind, AiModel, AiPosting, AiPreparedPack, AiTask, AiStatus, AiPackChannel, DocumentLanguage, InboxWatcher, KeptCvParagraph, KeptCvReview } from '../../models';
 
 /** The AI features: whether they can be used, the member's own key, and each feature. */
 @Injectable({
@@ -20,6 +20,13 @@ export class AiService {
   /** The offers the daily autopilot run triaged in the last day, worth applying to first, and whether it is on. */
   autopilot(): Observable<AiAutopilotQueue> {
     return this.http.get<AiAutopilotQueue>(`${this.API_URL}/autopilot`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  /** The autopilot-prepared application pack for a specific feed offer, or null when none exists. */
+  autopilotPackForOffer(offerId: number): Observable<AiPreparedPack | null> {
+    return this.http.get<AiPreparedPack>(`${this.API_URL}/autopilot/packs/by-offer/${offerId}`,
+      { observe: 'response', context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+      .pipe(map(response => response.status === 204 ? null : response.body));
   }
 
   /** Sets aside an application the autopilot prepared. */
@@ -45,6 +52,11 @@ export class AiService {
   /** A new inbox watcher address; the previous one receives nothing from then on. */
   renewInboxAddress(): Observable<InboxWatcher> {
     return this.http.post<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`, null);
+  }
+
+  /** Pauses/disables the inbox watcher by clearing its private address. */
+  disableInboxAddress(): Observable<InboxWatcher> {
+    return this.http.delete<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`);
   }
 
   setKey(apiKey: string, model: AiModel | null): Observable<AiStatus> {

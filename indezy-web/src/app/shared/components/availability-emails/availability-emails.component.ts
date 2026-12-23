@@ -11,7 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { DatePipe } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, concatMap, from, map, of, catchError, switchMap, toArray } from 'rxjs';
-import { AvailabilityRecipient, BookingPage, CvProfile, DocumentLanguage, EmailTemplate, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
+import { AvailabilityRecipient, BookingPage, ContactEmailStatus, CvProfile, DocumentLanguage, EmailTemplate, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
 import { BookingService } from '../../../services/booking/booking.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
@@ -54,6 +54,15 @@ const MEMBER_MISSIONS = 5;
         <p class="hint" data-availability-emails-none>{{ 'availabilityEmails.none' | translate }}</p>
       } @else {
         <p class="hint">{{ 'availabilityEmails.hint' | translate }}</p>
+        <div class="recipient-controls">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="recipient-search">
+            <mat-label>{{ 'common.search' | translate }}</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput [(ngModel)]="recipientQuery" [placeholder]="'availabilityEmails.searchRecipients' | translate" data-availability-recipient-search>
+          </mat-form-field>
+          <button mat-button type="button" (click)="selectAllVisible()" data-availability-select-all>{{ 'availabilityEmails.selectAll' | translate }}</button>
+          <button mat-button type="button" (click)="selectNone()" [disabled]="!chosen.size" data-availability-select-none>{{ 'availabilityEmails.selectNone' | translate }}</button>
+        </div>
         <ul class="recipients">
           @for (recipient of shownRecipients(); track recipient.id) {
             <li>
@@ -186,6 +195,18 @@ const MEMBER_MISSIONS = 5;
             <mat-hint>{{ 'availabilityEmails.reminderHint' | translate }}</mat-hint>
           </mat-form-field>
         }
+        @if (chosen.size > 100) {
+          <p class="quota-warning" role="alert" data-availability-limit-warning>
+            <mat-icon aria-hidden="true">warning</mat-icon>
+            {{ 'availabilityEmails.maxRecipientsWarning' | translate:{ count: chosen.size, max: 100 } }}
+          </p>
+        }
+        @if (!days && emailStatus && (emailStatus.sentToday + chosen.size > emailStatus.dailyMax)) {
+          <p class="quota-warning" role="alert" data-availability-quota-warning>
+            <mat-icon aria-hidden="true">warning</mat-icon>
+            {{ 'availabilityEmails.quotaWarning' | translate:{ remaining: remainingQuota, count: chosen.size, max: emailStatus.dailyMax } }}
+          </p>
+        }
         <div class="row">
           <button mat-stroked-button type="button" (click)="writeEach()" data-availability-emails-ai
             [disabled]="writing || sending || !chosen.size || chosen.size > maxWritten || !body.trim()"
@@ -239,6 +260,11 @@ const MEMBER_MISSIONS = 5;
                   · {{ 'availabilityEmails.stillWaiting' | translate:{ count: campaign.waiting } }}
                 }
               </span>
+              @if (campaign.waiting) {
+                <button mat-button color="warn" type="button" (click)="cancelCampaignWaiting(campaign)" [attr.data-campaign-cancel-waiting]="campaign.id">
+                  <mat-icon>cancel_schedule_send</mat-icon>{{ 'availabilityEmails.cancelCampaignWaiting' | translate }}
+                </button>
+              }
               @if (newTargets(campaign).length) {
                 <button mat-button type="button" (click)="prospectAgain(campaign)" [attr.data-campaign-again]="campaign.id">
                   <mat-icon>replay</mat-icon>{{ 'availabilityEmails.again' | translate:{ count: newTargets(campaign).length } }}
@@ -249,7 +275,14 @@ const MEMBER_MISSIONS = 5;
         </ul>
       }
       @if (waiting.length) {
-        <h4 class="waiting-title">{{ 'availabilityEmails.waiting' | translate:{ count: waiting.length } }}</h4>
+        <div class="waiting-header">
+          <h4 class="waiting-title">{{ 'availabilityEmails.waiting' | translate:{ count: waiting.length } }}</h4>
+          @if (waiting.length > 1) {
+            <button mat-button color="warn" type="button" (click)="cancelAllWaiting()" data-availability-cancel-all>
+              {{ 'availabilityEmails.cancelAllWaiting' | translate }}
+            </button>
+          }
+        </div>
         <ul class="waiting" data-availability-emails-waiting>
           @for (email of waiting; track email.id) {
             <li [attr.data-scheduled-email]="email.id" [class.failed]="!!email.failedAt">
@@ -283,6 +316,10 @@ const MEMBER_MISSIONS = 5;
     .emails { margin-top: 16px; }
     summary { cursor: pointer; font-weight: 500; padding: 8px 0; }
     .hint { color: var(--app-text-muted); font-size: .875rem; }
+    .recipient-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .recipient-search { flex: 1 1 200px; }
+    .quota-warning { display: flex; align-items: center; gap: 6px; margin: 8px 0; color: var(--app-warning, #b26a00); font-size: .875rem; }
+    .waiting-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .recipients { list-style: none; margin: 0 0 12px; padding: 0; }
     .company { color: var(--app-text-muted); }
     .full { width: 100%; }
@@ -335,6 +372,8 @@ export class AvailabilityEmailsComponent implements OnInit {
   private bookingPage: BookingPage | null = null;
 
   recipients: AvailabilityRecipient[] | null = null;
+  recipientQuery = '';
+  emailStatus: ContactEmailStatus | null = null;
   readonly chosen = new Set<number>();
   subject = '';
   body = '';
@@ -371,6 +410,10 @@ export class AvailabilityEmailsComponent implements OnInit {
   ngOnInit(): void {
     this.optionalService(BookingService)?.page().pipe(catchError(() => of(null))).subscribe(page => {
       this.bookingPage = page;
+    });
+    this.contacts.emailStatus?.()?.pipe(catchError(() => of(null))).subscribe(status => {
+      this.emailStatus = status;
+      this.changes.markForCheck();
     });
     if (this.open) {
       this.write();
@@ -550,6 +593,61 @@ export class AvailabilityEmailsComponent implements OnInit {
     this.changes.markForCheck();
   }
 
+  get remainingQuota(): number {
+    if (!this.emailStatus) {
+      return 50;
+    }
+    return Math.max(0, this.emailStatus.dailyMax - this.emailStatus.sentToday);
+  }
+
+  /** Filtered recipients matching the optional search box. */
+  filteredRecipients(): AvailabilityRecipient[] {
+    const all = this.recipients ?? [];
+    const q = this.recipientQuery.trim().toLowerCase();
+    if (!q) {
+      return all;
+    }
+    return all.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.company.toLowerCase().includes(q) ||
+      r.email.toLowerCase().includes(q));
+  }
+
+  selectAllVisible(): void {
+    for (const recipient of this.filteredRecipients().slice(0, 100)) {
+      this.chosen.add(recipient.id);
+    }
+    this.changes.markForCheck();
+  }
+
+  selectNone(): void {
+    this.chosen.clear();
+    this.changes.markForCheck();
+  }
+
+  cancelAllWaiting(): void {
+    this.contacts.cancelScheduledEmailsBulk().subscribe({
+      next: () => {
+        this.waiting = [];
+        this.notifications.success('availabilityEmails.cancelledAll');
+        this.loadCampaigns();
+        this.changes.markForCheck();
+      },
+      error: () => this.notifications.error('availabilityEmails.cancelFailed')
+    });
+  }
+
+  cancelCampaignWaiting(campaign: ProspectionCampaign): void {
+    this.contacts.cancelCampaignScheduledEmails(campaign.id).subscribe({
+      next: () => {
+        this.notifications.success('availabilityEmails.cancelledAll');
+        this.loadWaiting();
+        this.loadCampaigns();
+      },
+      error: () => this.notifications.error('availabilityEmails.cancelFailed')
+    });
+  }
+
   toggle(id: number): void {
     if (this.chosen.has(id)) {
       this.chosen.delete(id);
@@ -664,8 +762,8 @@ export class AvailabilityEmailsComponent implements OnInit {
   showAll = false;
 
   shownRecipients(): AvailabilityRecipient[] {
-    const all = this.recipients ?? [];
-    return this.showAll ? all : all.slice(0, this.cap);
+    const all = this.filteredRecipients();
+    return this.showAll || this.recipientQuery.trim() ? all : all.slice(0, this.cap);
   }
 
   /** At most this many contacts get their own message written by AI at once. */

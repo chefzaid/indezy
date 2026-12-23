@@ -105,6 +105,14 @@ public class AiController {
         return autopilot.queue(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
     }
 
+    @Operation(summary = "The autopilot-prepared application pack for a specific feed offer, or 204 when none exists")
+    @GetMapping("/autopilot/packs/by-offer/{offerId}")
+    public ResponseEntity<AutopilotService.Pack> autopilotPackForOffer(@PathVariable Long offerId) {
+        return autopilot.packForOffer(accessGuard.requireWorkspace(null), offerId)
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @Operation(summary = "Set aside an application the autopilot prepared")
     @DeleteMapping("/autopilot/packs/{id}")
     public ResponseEntity<Void> dismissPack(@PathVariable Long id) {
@@ -149,6 +157,12 @@ public class AiController {
     @PostMapping("/inbox-watcher/address")
     public dev.swirlit.indezy.service.InboxWatcherService.Watcher renewInboxAddress() {
         return inboxWatcher.renew(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
+    }
+
+    @Operation(summary = "Pause/disable the inbox watcher by clearing its private address")
+    @DeleteMapping("/inbox-watcher/address")
+    public dev.swirlit.indezy.service.InboxWatcherService.Watcher disableInboxAddress() {
+        return inboxWatcher.disable(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
     }
 
     @Operation(summary = "Whether AI can be used, through whose key, and this month's allowance")

@@ -146,6 +146,21 @@ public class ContactEmailScheduleService {
             .orElseThrow(() -> new ResourceNotFoundException("Scheduled email not found with id: " + id)));
     }
 
+    /** Cancels selected scheduled/failed emails (or all waiting emails for the workspace when {@code ids} is empty). */
+    @Transactional
+    public int cancelBulk(Long freelanceId, java.util.Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return scheduled.deleteByFreelanceId(freelanceId);
+        }
+        return scheduled.deleteByFreelanceIdAndIdIn(freelanceId, ids);
+    }
+
+    /** Cancels all waiting scheduled emails belonging to a prospection campaign. */
+    @Transactional
+    public int cancelCampaign(Long freelanceId, Long campaignId) {
+        return scheduled.deleteByFreelanceIdAndCampaignId(freelanceId, campaignId);
+    }
+
     /** Re-queues a permanently failed scheduled email to be tried again shortly. */
     @Transactional
     public Waiting retryFailed(Long freelanceId, Long id) {

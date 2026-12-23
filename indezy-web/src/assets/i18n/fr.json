@@ -76,7 +76,8 @@
     "loadFailedMessage": "Vérifiez votre connexion, puis réessayez.",
     "loadError": "Impossible de charger cette section. Veuillez réessayer.",
     "yes": "Oui",
-    "no": "Non"
+    "no": "Non",
+    "copy": "Copier"
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -340,7 +341,10 @@
       "dismissError": "Le brouillon n'a pas pu être écarté : réessayez",
       "summaryDrafts": "{{drafts}} réponses et relances rédigées, à envoyer",
       "summaryDraftsOne": "{{drafts}} réponse ou relance rédigée, à envoyer",
-      "summary": "Offres triées : {{count}}, à candidater : {{fit}} ; candidatures préparées : {{packs}}, relances rédigées : {{drafts}}"
+      "summary": "Offres triées : {{count}}, à candidater : {{fit}} ; candidatures préparées : {{packs}}, relances rédigées : {{drafts}}",
+      "addPackToPipeline": "Ajouter au pipeline",
+      "packAdded": "Ajouté au pipeline avec les notes du pack",
+      "alreadySent": "Ce brouillon a déjà été envoyé"
     },
     "offers": {
       "bestMatches": "Recommandées pour vous",
@@ -6023,7 +6027,12 @@
       "MARKED_LOST": "opportunité abandonnée",
       "DRAFTED": "réponse rédigée",
       "FORWARDED": "envoyé à votre adresse"
-    }
+    },
+    "disable": "Mettre en pause",
+    "disableTitle": "Mettre en pause le transfert d’e-mails ?",
+    "disableMessage": "Indezy n’acceptera plus les e-mails envoyés à votre adresse de transfert actuelle tant que vous n’en aurez pas créé une nouvelle.",
+    "disabled": "Transfert d’e-mails mis en pause",
+    "openDraft": "Ouvrir le brouillon"
   },
   "ai": {
     "disclaimer": "Rédigé par l'IA à partir de ce que vous avez saisi et de l'opportunité : relisez-le avant de l'utiliser.",
@@ -6080,7 +6089,8 @@
       "write": "Rédiger",
       "again": "Rédiger à nouveau",
       "copy": "Copier",
-      "copied": "Message copié"
+      "copied": "Message copié",
+      "sendFromIndezy": "Écrire / Envoyer depuis Indezy"
     },
     "settings": {
       "title": "IA",
@@ -6140,7 +6150,15 @@
         "questions": "Questions à poser",
         "rate": "Le TJM"
       },
-      "suggestedRate": "TJM à demander : {{rate}} € par jour"
+      "suggestedRate": "TJM à demander : {{rate}} € par jour",
+      "applyRate": "Appliquer {{rate}} €/j",
+      "rateAppliedLabel": "{{rate}} €/j appliqué",
+      "rateApplied": "TJM demandé mis à jour à {{rate}} €",
+      "rateApplyError": "Impossible de mettre à jour le TJM demandé",
+      "copied": "Analyse de compatibilité copiée",
+      "keep": "Garder en note",
+      "kept": "Analyse enregistrée dans les notes",
+      "keepError": "Impossible d’enregistrer l’analyse dans les notes"
     },
     "chat": {
       "title": "Demander à l'IA sur cette opportunité",
@@ -6159,7 +6177,10 @@
       "clearConfirm": "Effacer toute la conversation sur cette opportunité ?",
       "clearError": "La conversation n'a pas pu être effacée. Réessayez.",
       "copy": "Copier la réponse",
-      "copied": "Réponse copiée"
+      "copied": "Réponse copiée",
+      "keep": "Garder en note",
+      "kept": "Réponse enregistrée dans les notes",
+      "keepError": "Impossible d’enregistrer la réponse dans les notes"
     },
     "triage": {
       "title": "Postuler ? (IA)",
@@ -6295,7 +6316,18 @@
       "margin": "La marge de l'ESN",
       "market": "Médiane du marché",
       "arguments": "Arguments pour l'échange",
-      "again": "Préparer à nouveau"
+      "again": "Préparer à nouveau",
+      "setAskedRate": "Définir comme TJM demandé ({{rate}} €)",
+      "rateAppliedLabel": "TJM demandé défini à {{rate}} €",
+      "rateApplied": "TJM demandé mis à jour à {{rate}} €",
+      "rateApplyError": "Impossible de mettre à jour le TJM demandé",
+      "draftCounter": "Rédiger la contre-proposition",
+      "counterEmailSubject": "Proposition de TJM — {{rate}} €/jour",
+      "counterEmailBody": "Bonjour,\n\nMerci pour votre retour. Compte tenu du périmètre et des enjeux de la mission, je souhaite proposer un TJM de {{rate}} €/jour :\n\n{{arguments}}\n\nJe reste disponible pour en échanger par téléphone.\n\nBien cordialement,",
+      "copied": "Préparation de négociation copiée",
+      "keep": "Garder en note",
+      "kept": "Préparation enregistrée dans les notes",
+      "keepError": "Impossible d’enregistrer la préparation dans les notes"
     },
     "debrief": {
       "open": "Débriefer l'entretien (IA)",
@@ -6324,7 +6356,12 @@
       "edit": "Modifier le débrief",
       "keep": "Garder en note",
       "kept": "Gardé dans le journal",
-      "keepError": "La note n'a pas pu être gardée."
+      "keepError": "La note n'a pas pu être gardée.",
+      "finishStep": "Mettre à jour « {{title}} »",
+      "markValidated": "Marquer validé",
+      "markFailed": "Marquer refusé",
+      "stepUpdated": "Étape d’entretien mise à jour",
+      "stepUpdateError": "Impossible de mettre à jour l’étape d’entretien"
     },
     "interview": {
       "open": "Préparer l'entretien (IA)",
@@ -6339,7 +6376,12 @@
       "again": "Préparer à nouveau",
       "keep": "Garder en note",
       "kept": "Gardé dans le journal",
-      "keepError": "La note n'a pas pu être gardée."
+      "keepError": "La note n'a pas pu être gardée.",
+      "targetStep": "Étape d’entretien",
+      "addToChecklist": "Ajouter à la checklist",
+      "checklistAdded": "Ajouté à la checklist",
+      "checklistAddedToast": "Questions ajoutées à la checklist de l’entretien",
+      "checklistError": "Impossible d’ajouter les questions à la checklist"
     },
     "pack": {
       "title": "Préparer ma candidature (IA)",
@@ -6545,7 +6587,15 @@
     "cvProfile": "CV joint",
     "closestCv": "Pour chacun, le profil de CV le plus proche de ce que son entreprise demande",
     "targetCv": "CV",
-    "targetCvFor": "CV joint pour {{name}}"
+    "targetCvFor": "CV joint pour {{name}}",
+    "searchRecipients": "Filtrer par nom, entreprise ou e-mail",
+    "selectAll": "Tout sélectionner",
+    "selectNone": "Tout désélectionner",
+    "maxRecipientsWarning": "{{count}} contacts sélectionnés — une campagne est limitée à {{max}} destinataires.",
+    "quotaWarning": "Il ne reste que {{remaining}} e-mails sur votre quota quotidien ({{max}}/jour) pour {{count}} destinataires.",
+    "cancelCampaignWaiting": "Annuler en attente",
+    "cancelAllWaiting": "Tout annuler en attente",
+    "cancelledAll": "E-mails en attente annulés"
   },
   "marketReport": {
     "title": "Baromètre des TJM freelance IT",

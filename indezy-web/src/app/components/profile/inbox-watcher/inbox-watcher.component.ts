@@ -40,7 +40,10 @@ import { CopyService } from '../../../shared/services/copy.service';
               <li>{{ 'inboxWatcher.steps.filter' | translate }}</li>
               <li>{{ 'inboxWatcher.steps.byHand' | translate }}</li>
             </ol>
-            <button mat-button type="button" (click)="renewAddress()" [disabled]="busy" data-inbox-renew>{{ 'inboxWatcher.renew' | translate }}</button>
+            <div class="watcher-actions">
+              <button mat-button type="button" (click)="renewAddress()" [disabled]="busy" data-inbox-renew>{{ 'inboxWatcher.renew' | translate }}</button>
+              <button mat-button color="warn" type="button" (click)="disableAddress()" [disabled]="busy" data-inbox-disable>{{ 'inboxWatcher.disable' | translate }}</button>
+            </div>
           } @else {
             <button mat-flat-button color="primary" type="button" (click)="renew()" [disabled]="busy" data-inbox-create>
               {{ 'inboxWatcher.create' | translate }}
@@ -59,6 +62,9 @@ import { CopyService } from '../../../shared/services/copy.service';
                   } @else if (email.contactId) {
                     <a [routerLink]="['/contacts', email.contactId]" [attr.data-inbox-contact]="email.contactId">{{ 'inboxWatcher.openContact' | translate }}</a>
                   }
+                  @if (email.action === 'DRAFTED' || email.action === 'INTERVIEW_STEP') {
+                    <a [routerLink]="['/dashboard']" fragment="autopilot" data-inbox-draft>{{ 'inboxWatcher.openDraft' | translate }}</a>
+                  }
                 </li>
               }
             </ul>
@@ -73,6 +79,7 @@ import { CopyService } from '../../../shared/services/copy.service';
     .hint { color: var(--app-text-muted); }
     .address { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
     .address code { word-break: break-all; padding: 4px 8px; border-radius: 4px; background: var(--app-subtle); font-family: var(--app-font-mono); }
+    .watcher-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .steps { padding-left: 20px; }
     .recent { list-style: none; padding: 0; margin: 0; }
     .recent li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--app-border); }
@@ -117,6 +124,30 @@ export class InboxWatcherComponent implements OnInit {
         this.notifications.error('inboxWatcher.failed');
         this.changes.markForCheck();
       }
+    });
+  }
+
+  /** Pauses/disables the inbox watcher once confirmed, stopping incoming forwards until re-enabled. */
+  disableAddress(): void {
+    this.confirm.confirm({
+      titleKey: 'inboxWatcher.disableTitle',
+      messageKey: 'inboxWatcher.disableMessage',
+      confirmKey: 'inboxWatcher.disable',
+      danger: true
+    }).pipe(filter(Boolean)).subscribe(() => {
+      this.busy = true;
+      this.ai.disableInboxAddress().subscribe({
+        next: watcher => {
+          this.busy = false;
+          this.notifications.success('inboxWatcher.disabled');
+          this.show(watcher);
+        },
+        error: () => {
+          this.busy = false;
+          this.notifications.error('inboxWatcher.failed');
+          this.changes.markForCheck();
+        }
+      });
     });
   }
 

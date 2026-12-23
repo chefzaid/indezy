@@ -116,7 +116,12 @@ describe('AiDebriefDialogComponent', () => {
     steps.create.and.returnValue(of({ id: 3 } as InterviewStepDto));
     (element.querySelector('[data-ai-debrief-round]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(steps.create).toHaveBeenCalledWith({ projectId: 9, title: 'Entretien technique', status: StepStatus.TO_PLAN });
+    expect(steps.create).toHaveBeenCalledWith({
+      projectId: 9,
+      title: 'Entretien technique',
+      status: StepStatus.TO_PLAN,
+      checklist: [{ label: 'Envoyer deux références', done: false }]
+    });
     expect((element.querySelector('[data-ai-debrief-round]') as HTMLButtonElement).disabled).toBeTrue();
     fixture.componentInstance.addRound('Entretien technique');
     expect(steps.create).toHaveBeenCalledTimes(2);

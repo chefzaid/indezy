@@ -5,11 +5,20 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -89,6 +98,17 @@ public class MessageAiService {
     private final AiService ai;
     private final Transactions transactions;
     private final ProjectRepository projects;
+    private UserRepository users;
+    private ContactRepository contacts;
+    private ContactInteractionRepository interactions;
+
+    @Autowired(required = false)
+    void setContextRepositories(UserRepository userRepo, ContactRepository contactRepo,
+                                ContactInteractionRepository interactionRepo) {
+        this.users = userRepo;
+        this.contacts = contactRepo;
+        this.interactions = interactionRepo;
+    }
 
     /** A message drafted: its subject line, for an email, and its text. */
     public record Draft(
@@ -106,14 +126,51 @@ public class MessageAiService {
     }
 
     public Draft draft(Long userId, Long projectId, Kind kind, DocumentLanguage language, String notes) {
-        String context = transactions.read(() -> draftContext(projectId, kind, language, notes));
+        String context = transactions.read(() -> draftContext(userId, projectId, kind, language, notes));
         Draft draft = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, context, Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW);
         return new Draft(Objects.toString(draft.subject(), "").strip(), Objects.toString(draft.body(), "").strip());
     }
 
-    private String draftContext(Long projectId, Kind kind, DocumentLanguage language, String notes) {
+    /** Drafts a follow-up for a contact reminder not tied to a specific opportunity. */
+    public Draft draftContactFollowUp(Long userId, Long contactId, DocumentLanguage language) {
+        String context = transactions.read(() -> contactFollowUpContext(userId, contactId, language));
+        Draft draft = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, context, Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW);
+        return new Draft(Objects.toString(draft.subject(), "").strip(), Objects.toString(draft.body(), "").strip());
+    }
+
+    private String contactFollowUpContext(Long userId, Long contactId, DocumentLanguage language) {
+        ContactRepository contactRepo = this.contacts;
+        if (contactRepo == null) {
+            throw new ResourceNotFoundException("Contact not found");
+        }
+        Contact contact = contactRepo.findById(contactId).orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+        Freelance freelance = contact.getFreelance();
+        User user = resolveUser(userId, freelance);
+        StringBuilder context = new StringBuilder()
+            .append("Write a short professional follow-up message to this contact, in ")
+            .append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<contact>\n")
+            .append("Name: ").append(Objects.toString(contact.getFullName(), "")).append('\n')
+            .append("Company: ").append(contact.getClient() == null ? "" : Objects.toString(contact.getClient().getCompanyName(), "")).append('\n')
+            .append("Role: ").append(Objects.toString(contact.getJobTitle(), "")).append("\n</contact>\n");
+        if (interactions != null) {
+            List<ContactInteraction> recent = interactions.findByContactIdOrderByOccurredOnDescIdDesc(contactId).stream().limit(5).toList();
+            if (!recent.isEmpty()) {
+                context.append("<recent exchanges>\n");
+                for (ContactInteraction exchange : recent) {
+                    context.append(exchange.getOccurredOn()).append(" (").append(exchange.getDirection()).append(' ')
+                        .append(exchange.getChannel()).append("): ").append(Objects.toString(exchange.getSummary(), "")).append('\n');
+                }
+                context.append("</recent exchanges>\n");
+            }
+        }
+        appendProfile(context, freelance, user);
+        return context.toString();
+    }
+
+    private String draftContext(Long userId, Long projectId, Kind kind, DocumentLanguage language, String notes) {
         Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         Freelance freelance = project.getFreelance();
+        User user = resolveUser(userId, freelance);
         String description = Objects.toString(project.getDescription(), "");
         StringBuilder context = new StringBuilder()
             .append("Write ").append(ask(kind))
@@ -122,12 +179,62 @@ public class MessageAiService {
             .append("Company: ").append(project.getMiddleman() != null ? project.getMiddleman().getCompanyName() :
                 project.getClient() != null ? project.getClient().getCompanyName() : "").append('\n')
             .append("Stack: ").append(Objects.toString(project.getTechStack(), "")).append('\n')
-            .append("Stage: ").append(project.getStatus()).append('\n')
-            .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n")
-            .append("Freelancer: ").append(freelance == null ? "" : freelance.getFirstName() + " " + freelance.getLastName()).append('\n');
+            .append("Stage: ").append(project.getStatus()).append('\n');
+        if (project.getPricingKind() == OfferPricingKind.FORFAIT && project.getFixedBudget() != null) {
+            context.append("Fixed budget: ").append(project.getFixedBudget()).append(" EUR\n");
+        } else if (project.getDailyRate() != null && project.getDailyRate() > 0) {
+            context.append("Daily rate: ").append(project.getDailyRate()).append(" EUR\n");
+        }
+        context.append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append('\n');
+        if (project.getSteps() != null && !project.getSteps().isEmpty()) {
+            List<InterviewStep> recentSteps = project.getSteps().stream()
+                .skip(Math.max(0, project.getSteps().size() - 5)).toList();
+            for (InterviewStep step : recentSteps) {
+                context.append("Step: ").append(step.getTitle()).append(" (").append(step.getStatus())
+                    .append(step.getDate() == null ? "" : ", " + step.getDate().toLocalDate()).append(")\n");
+            }
+        }
+        context.append("</mission>\n");
+        if (interactions != null) {
+            List<ContactInteraction> recent = interactions.findByProjectIdOrderByOccurredOnDescIdDesc(projectId).stream().limit(5).toList();
+            if (!recent.isEmpty()) {
+                context.append("<recent exchanges>\n");
+                for (ContactInteraction exchange : recent) {
+                    context.append(exchange.getOccurredOn()).append(" (").append(exchange.getDirection()).append(' ')
+                        .append(exchange.getChannel()).append("): ").append(Objects.toString(exchange.getSummary(), "")).append('\n');
+                }
+                context.append("</recent exchanges>\n");
+            }
+        }
+        appendProfile(context, freelance, user);
         if (notes != null && !notes.isBlank()) {
             context.append("<what to say>\n").append(notes.strip(), 0, Math.min(notes.strip().length(), NOTES_MAX)).append("\n</what to say>\n");
         }
         return context.toString();
+    }
+
+    private User resolveUser(Long userId, Freelance freelance) {
+        if (users == null) {
+            return null;
+        }
+        if (userId != null) {
+            return users.findById(userId).orElse(null);
+        }
+        return freelance == null || freelance.getEmail() == null ? null : users.findByEmail(freelance.getEmail()).orElse(null);
+    }
+
+    private static void appendProfile(StringBuilder context, Freelance freelance, User user) {
+        context.append("Freelancer: ").append(freelance == null ? "" : freelance.getFirstName() + " " + freelance.getLastName()).append('\n');
+        if (freelance != null && freelance.getAvailabilityDate() != null) {
+            context.append("Available from: ").append(freelance.getAvailabilityDate()).append('\n');
+        }
+        if (user != null) {
+            if (user.getTargetDailyRate() != null) {
+                context.append("Target daily rate: ").append(user.getTargetDailyRate()).append(" EUR\n");
+            }
+            if (!user.getSkills().isEmpty()) {
+                context.append("Skills: ").append(String.join(", ", user.getSkills())).append('\n');
+            }
+        }
     }
 }

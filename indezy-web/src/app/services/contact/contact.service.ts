@@ -138,6 +138,15 @@ export class ContactService {
     return this.http.delete<void>(`${this.API_URL}/emails/scheduled/${id}`);
   }
 
+  cancelScheduledEmailsBulk(ids?: number[]): Observable<{ cancelled: number }> {
+    const params = ids?.length ? { ids: ids.map(String) } : undefined;
+    return this.http.delete<{ cancelled: number }>(`${this.API_URL}/emails/scheduled`, params ? { params } : {});
+  }
+
+  cancelCampaignScheduledEmails(campaignId: number): Observable<{ cancelled: number }> {
+    return this.http.delete<{ cancelled: number }>(`${this.API_URL}/emails/scheduled/campaign/${campaignId}`);
+  }
+
   retryScheduledEmail(id: number): Observable<ScheduledEmail> {
     return this.http.post<ScheduledEmail>(`${this.API_URL}/emails/scheduled/${id}/retry`, null);
   }

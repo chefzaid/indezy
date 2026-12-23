@@ -18,6 +18,8 @@ public interface AutopilotPackRepository extends JpaRepository<AutopilotPack, Lo
 
     boolean existsByFreelanceIdAndOfferId(Long freelanceId, Long offerId);
 
+    Optional<AutopilotPack> findFirstByFreelanceIdAndOfferIdOrderByCreatedAtDesc(Long freelanceId, Long offerId);
+
     Optional<AutopilotPack> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     /** The packs older than {@code before}, gone. */

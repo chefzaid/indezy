@@ -15,7 +15,7 @@ describe('AutopilotQueueComponent', () => {
   const offer = (id: number, goodFit: boolean) => ({ offerId: id, title: 'Lead Java ' + id, company: id % 2 ? 'Conseil' : null, goodFit,
     verdict: goodFit ? 'Bonne mission.' : 'Sur site tous les jours.', dealBreakers: goodFit ? [] : ['5 jours sur site'], at: '2026-11-24T04:10:00' });
 
-  let ai: { autopilot: () => Observable<AiAutopilotQueue>; dismissDraft: jasmine.Spy; dismissPack: jasmine.Spy };
+  let ai: { autopilot: () => Observable<AiAutopilotQueue>; sendDraft: jasmine.Spy; dismissDraft: jasmine.Spy; dismissPack: jasmine.Spy };
   let clipboard: jasmine.SpyObj<Clipboard>;
   let contacts: jasmine.SpyObj<ContactService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
@@ -23,7 +23,8 @@ describe('AutopilotQueueComponent', () => {
 
   function create(queue: AiAutopilotQueue): HTMLElement {
     TestBed.resetTestingModule();
-    ai = { autopilot: () => of(queue), dismissDraft: jasmine.createSpy('dismissDraft').and.returnValue(of(undefined)),
+    ai = { autopilot: () => of(queue), sendDraft: jasmine.createSpy('sendDraft').and.returnValue(of({} as ContactInteraction)),
+      dismissDraft: jasmine.createSpy('dismissDraft').and.returnValue(of(undefined)),
       dismissPack: jasmine.createSpy('dismissPack').and.returnValue(of(undefined)) };
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
     clipboard.copy.and.returnValue(true);
@@ -89,38 +90,54 @@ describe('AutopilotQueueComponent', () => {
     expect(element.querySelector('[data-autopilot-summary]')!.textContent).toContain('dashboard.autopilot.summaryDrafts');
   });
 
-  it('sends a draft from Indezy once confirmed, then sets it aside, and keeps it when the email cannot leave', () => {
+  it('sends a draft via POST /ai/autopilot/drafts/{id}/send once confirmed, and handles errors and 409 already-sent', () => {
     const draft = { id: 5, contactId: 3, contact: 'Inès Roy', company: 'Acme', projectId: 41, subject: 'Re: Dispo ?', body: 'Bonjour,',
       at: '2026-11-24T10:00:00', answer: true };
     let element = create({ on: false, offers: [], drafts: [draft] });
-    contacts.sendEmail.and.returnValue(throwError(() => new Error('down')));
+    ai.sendDraft.and.returnValue(throwError(() => new Error('down')));
     (element.querySelector('[data-autopilot-send="5"]') as HTMLButtonElement).click();
-    expect(contacts.sendEmail).toHaveBeenCalledWith(3, jasmine.objectContaining({ projectId: 41, subject: 'Re: Dispo ?', body: 'Bonjour,',
+    expect(ai.sendDraft).toHaveBeenCalledWith(5, jasmine.objectContaining({ subject: 'Re: Dispo ?', body: 'Bonjour,',
       track: false }));
     expect(notifications.error).toHaveBeenCalledWith('dashboard.autopilot.sendError');
-    expect(ai.dismissDraft).not.toHaveBeenCalled();
 
     element = create({ on: false, offers: [], drafts: [draft] });
-    contacts.sendEmail.and.returnValue(of({} as ContactInteraction));
+    ai.sendDraft.and.returnValue(of({} as ContactInteraction));
     (element.querySelector('[data-autopilot-send="5"]') as HTMLButtonElement).click();
-    expect(ai.dismissDraft).toHaveBeenCalledWith(5);
+    expect(ai.sendDraft).toHaveBeenCalledWith(5, jasmine.objectContaining({ subject: 'Re: Dispo ?', body: 'Bonjour,' }));
     expect(notifications.success).toHaveBeenCalledWith('dashboard.autopilot.sent', undefined, { contact: 'Inès Roy' });
 
     // Not confirmed: nothing goes.
     element = create({ on: false, offers: [], drafts: [draft] });
     confirm.confirm.and.returnValue(of(false));
     (element.querySelector('[data-autopilot-send="5"]') as HTMLButtonElement).click();
-    expect(contacts.sendEmail).not.toHaveBeenCalled();
+    expect(ai.sendDraft).not.toHaveBeenCalled();
   });
 
-  it('says a draft was sent and takes it off the list even when setting it aside fails, so it is never sent twice', () => {
+  it('removes a draft from the list when server reports 409 already sent', () => {
     const draft = { id: 5, contactId: 3, contact: 'Inès Roy', company: 'Acme', projectId: null, subject: 'Relance', body: 'Bonjour,',
       at: '2026-11-24T10:00:00', answer: false };
-    const element = create({ on: true, offers: [], drafts: [draft] });
-    contacts.sendEmail.and.returnValue(of({} as ContactInteraction));
-    ai.dismissDraft.and.returnValue(throwError(() => new Error('down')));
+    TestBed.resetTestingModule();
+    ai = { autopilot: () => of({ on: true, offers: [], drafts: [draft] }),
+      sendDraft: jasmine.createSpy('sendDraft').and.returnValue(throwError(() => ({ status: 409 }))),
+      dismissDraft: jasmine.createSpy('dismissDraft').and.returnValue(of(undefined)),
+      dismissPack: jasmine.createSpy('dismissPack').and.returnValue(of(undefined)) };
+    clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
+    contacts = jasmine.createSpyObj('ContactService', ['sendEmail']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    TestBed.configureTestingModule({
+      imports: [AutopilotQueueComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: AiService, useValue: ai }, { provide: Clipboard, useValue: clipboard },
+        { provide: NotificationService, useValue: notifications }, { provide: ContactService, useValue: contacts },
+        { provide: ConfirmDialogService, useValue: confirm }]
+    });
+    const fixture = TestBed.createComponent(AutopilotQueueComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
     (element.querySelector('[data-autopilot-send="5"]') as HTMLButtonElement).click();
-    expect(notifications.success).toHaveBeenCalledWith('dashboard.autopilot.sent', undefined, { contact: 'Inès Roy' });
-    expect(notifications.error).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(notifications.error).toHaveBeenCalledWith('dashboard.autopilot.alreadySent');
+    expect(element.querySelector('[data-autopilot-draft="5"]')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,7 +8,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { AiDebrief, ProjectDto, ProjectStatus, StepStatus } from '../../../models';
+import { catchError, of } from 'rxjs';
+import { AiDebrief, InterviewStepDto, ProjectDto, ProjectStatus, StepStatus } from '../../../models';
 import { ProjectEmailDialogComponent } from '../../../components/projects/project-email/project-email-dialog.component';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
@@ -65,6 +66,17 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
               <button mat-stroked-button type="button" (click)="moveTo(to)" [disabled]="moving || moved" data-ai-debrief-move>
                 <mat-icon>{{ moved ? 'check' : 'swap_horiz' }}</mat-icon>
                 {{ (moved ? 'ai.debrief.moved' : 'dashboard.suggestions.move') | translate:{ status: ('projects.statuses.' + to | translate) } }}
+              </button>
+            </div>
+          }
+          @if (finishableStep; as step) {
+            <div class="round" data-ai-debrief-finish-step>
+              <span>{{ 'ai.debrief.finishStep' | translate:{ title: step.title } }}</span>
+              <button mat-stroked-button type="button" (click)="markStep(step, StepStatus.VALIDATED)" [disabled]="updatingStep || stepUpdated" data-ai-debrief-validate-step>
+                <mat-icon>check_circle</mat-icon>{{ 'ai.debrief.markValidated' | translate }}
+              </button>
+              <button mat-stroked-button color="warn" type="button" (click)="markStep(step, StepStatus.FAILED)" [disabled]="updatingStep || stepUpdated" data-ai-debrief-fail-step>
+                <mat-icon>cancel</mat-icon>{{ 'ai.debrief.markFailed' | translate }}
               </button>
             </div>
           }
@@ -157,8 +169,9 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class AiDebriefDialogComponent implements OnDestroy {
+export class AiDebriefDialogComponent implements OnInit, OnDestroy {
   readonly data = inject<AiDebriefDialogData>(MAT_DIALOG_DATA);
+  readonly StepStatus = StepStatus;
   private readonly dialog = inject(MatDialog);
   private readonly dialogRef = inject<MatDialogRef<AiDebriefDialogComponent, boolean>>(MatDialogRef);
   private readonly ai = inject(AiService);
@@ -180,6 +193,9 @@ export class AiDebriefDialogComponent implements OnDestroy {
   keeping = false;
   moving = false;
   moved = false;
+  finishableStep: InterviewStepDto | null = null;
+  updatingStep = false;
+  stepUpdated = false;
   errorKey: string | null = null;
   readonly canDictate = this.dictation.supported();
   /** What the dictation is still hearing, shown under the debrief until it is final. */
@@ -187,6 +203,14 @@ export class AiDebriefDialogComponent implements OnDestroy {
 
   constructor() {
     askBeforeClosing(this.dialogRef, () => this.notes.dirty && !this.debrief && !this.reading);
+  }
+
+  ngOnInit(): void {
+    this.steps.getByProjectIdOrderByDate?.(this.data.projectId)?.pipe(catchError(() => of([]))).subscribe(list => {
+      const candidates = list.filter(s => s.id && (s.status === StepStatus.PLANNED || s.status === StepStatus.WAITING_FEEDBACK));
+      this.finishableStep = candidates.at(-1) ?? null;
+      this.changes.markForCheck();
+    });
   }
 
   get dictating(): boolean {
@@ -284,13 +308,42 @@ export class AiDebriefDialogComponent implements OnDestroy {
     });
   }
 
-  /** Adds the next round announced as a step to plan. */
+  /** Marks the latest finished interview step VALIDATED or FAILED directly from the debrief. */
+  markStep(step: InterviewStepDto, status: StepStatus.VALIDATED | StepStatus.FAILED): void {
+    if (!step.id || this.updatingStep || this.stepUpdated) {
+      return;
+    }
+    this.updatingStep = true;
+    this.steps.updateStatus(step.id, status, step.version).subscribe({
+      next: () => {
+        this.updatingStep = false;
+        this.stepUpdated = true;
+        this.notifications.success('ai.debrief.stepUpdated');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.updatingStep = false;
+        this.notifications.error('ai.debrief.stepUpdateError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  /** Adds the next round announced as a step to plan, populating its checklist with the debrief's follow-up items. */
   addRound(round: string): void {
     if (this.adding || this.roundAdded) {
       return;
     }
     this.adding = true;
-    this.steps.create({ projectId: this.data.projectId, title: round, status: StepStatus.TO_PLAN }).subscribe({
+    const checklist = (this.debrief?.nextSteps ?? [])
+      .map(item => item.trim().slice(0, 200))
+      .filter(Boolean)
+      .slice(0, 20)
+      .map(label => ({ label, done: false }));
+    const payload = checklist.length
+      ? { projectId: this.data.projectId, title: round, status: StepStatus.TO_PLAN, checklist }
+      : { projectId: this.data.projectId, title: round, status: StepStatus.TO_PLAN };
+    this.steps.create(payload).subscribe({
       next: () => {
         this.adding = false;
         this.roundAdded = true;
@@ -347,8 +400,8 @@ export class AiDebriefDialogComponent implements OnDestroy {
     });
   }
 
-  /** Closes, saying whether a step was added or the stage changed, for the opportunity to be read again. */
+  /** Closes, saying whether a step was added/updated or the stage changed, for the opportunity to be read again. */
   close(): void {
-    this.dialogRef.close(this.roundAdded || this.moved);
+    this.dialogRef.close(this.roundAdded || this.moved || this.stepUpdated);
   }
 }

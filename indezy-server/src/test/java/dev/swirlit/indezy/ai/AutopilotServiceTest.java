@@ -123,12 +123,14 @@ class AutopilotServiceTest {
         when(drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(eq(9L), eq(3L), any())).thenReturn(true);
         when(messages.draft(eq(3L), anyLong(), eq(MessageAiService.Kind.FOLLOW_UP), eq(DocumentLanguage.FR), any()))
             .thenReturn(new MessageAiService.Draft("Point sur la mission", "Bonjour,\n\nOù en est le processus ?"));
+        when(messages.draftContactFollowUp(eq(3L), eq(2L), eq(DocumentLanguage.FR)))
+            .thenReturn(new MessageAiService.Draft("Prise de nouvelles", "Bonjour,\n\nJe reviens vers vous."));
 
-        assertThat(autopilot.draft(user)).isEqualTo(2);
+        assertThat(autopilot.draft(user)).isEqualTo(3);
 
         ArgumentCaptor<AutopilotDraft> saved = ArgumentCaptor.forClass(AutopilotDraft.class);
-        verify(drafts, times(2)).save(saved.capture());
-        assertThat(saved.getAllValues()).extracting(AutopilotDraft::getContactId).containsExactly(1L, 4L);
+        verify(drafts, times(3)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(AutopilotDraft::getContactId).containsExactly(1L, 2L, 4L);
         assertThat(saved.getAllValues().getFirst().getSubject()).isEqualTo("Point sur la mission");
         assertThat(autopilot.draft(member(false))).isZero();
     }

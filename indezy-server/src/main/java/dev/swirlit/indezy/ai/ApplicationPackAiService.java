@@ -8,6 +8,7 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.JobOfferRepository;
 import dev.swirlit.indezy.repository.UserRepository;
@@ -39,9 +40,10 @@ public class ApplicationPackAiService {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final String SYSTEM = """
         You prepare a French freelance IT consultant's application to a mission offer: the message for the channel asked,
-        the answers to the usual screening questions (availability, notice period, daily rate, remote work) and a daily
-        rate to propose with its reasons. Use only the profile's facts: never invent experience, clients, figures or
-        availability. Write in the language asked, in the first person, plainly and warmly.""";
+        the answers to the usual screening questions (availability, notice period, daily rate or fixed price, remote work)
+        and a daily rate (or fixed-price budget for FORFAIT offers) to propose with its reasons. Use only the profile's
+        facts: never invent experience, clients, figures or availability. Write in the language asked, in the first
+        person, plainly and warmly.""";
 
     private final AiService ai;
     private final Transactions transactions;
@@ -110,12 +112,16 @@ public class ApplicationPackAiService {
                           LocalDate today) {
         String description = Objects.toString(offer.getDescription(), "");
         String bio = Objects.toString(user.getBio(), "");
+        String pricingLine = offer.getPricingKind() == OfferPricingKind.FORFAIT ?
+            "Pricing: FORFAIT (fixed price)\nBudget: " + (offer.getBudgetMin() == null && offer.getBudgetMax() == null ? "not stated" :
+                Objects.toString(offer.getBudgetMin(), "?") + " to " + Objects.toString(offer.getBudgetMax(), "?") + " EUR") :
+            "Pricing: REGIE (daily rate)\nRate: " + (offer.getRateMin() == null && offer.getRateMax() == null ? "not stated" :
+                Objects.toString(offer.getRateMin(), "?") + " to " + Objects.toString(offer.getRateMax(), "?") + " EUR");
         return "Answer in " + (language == DocumentLanguage.EN ? "English" : "French") + ". Today is " + today + ".\n" +
             "Channel: " + channel(channel) + "\n<offer>\n" +
             "Title: " + Objects.toString(offer.getTitle(), "") + '\n' +
             "Company: " + Objects.toString(offer.getCompany(), "") + '\n' +
-            "Rate: " + (offer.getRateMin() == null && offer.getRateMax() == null ? "not stated" :
-                Objects.toString(offer.getRateMin(), "?") + " to " + Objects.toString(offer.getRateMax(), "?") + " EUR") + '\n' +
+            pricingLine + '\n' +
             "Work mode: " + Objects.toString(offer.getWorkMode(), "unknown") +
             (offer.getRemoteDaysPerWeek() == null ? "" : ", " + offer.getRemoteDaysPerWeek() + " remote days a week") + '\n' +
             "Start: " + Objects.toString(offer.getStartDate(), "unknown") + '\n' +

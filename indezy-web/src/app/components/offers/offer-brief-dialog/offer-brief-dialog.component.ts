@@ -87,12 +87,18 @@ export function toFilters(brief: AiOfferBrief): OfferFilters {
     ...emptyOfferFilters(),
     skills: brief.skills,
     rateMin: brief.rateMin ?? undefined,
+    rateMax: brief.rateMax ?? undefined,
     minRemoteDays: brief.minRemoteDays ?? undefined,
     workModes: brief.workModes,
     regions: brief.regions,
     startBefore: brief.startBefore ?? undefined,
     durationMin: brief.durationMin ?? undefined,
     q: brief.q ?? undefined,
-    exclude: brief.avoid.length ? brief.avoid.join(' ') : undefined
+    exclude: brief.avoid.length ? brief.avoid.join(' ') : undefined,
+    ...(brief.pricingKind ? { pricingKind: brief.pricingKind } : {}),
+    ...(brief.budgetMin ? { budgetMin: brief.budgetMin } : {}),
+    ...(brief.budgetMax ? { budgetMax: brief.budgetMax } : {}),
+    ...(brief.hideSuspicious ? { hideSuspicious: true } : {}),
+    ...(brief.withRateOnly ? { withRateOnly: true } : {})
   };
 }

@@ -221,6 +221,7 @@ export interface AiImportedCertification {
 export interface AiOfferBrief {
   skills: string[];
   rateMin: number | null;
+  rateMax?: number | null;
   minRemoteDays: number | null;
   workModes: WorkMode[];
   regions: string[];
@@ -228,6 +229,11 @@ export interface AiOfferBrief {
   durationMin: number | null;
   q: string | null;
   avoid: string[];
+  pricingKind?: 'REGIE' | 'FORFAIT' | null;
+  budgetMin?: number | null;
+  budgetMax?: number | null;
+  hideSuspicious?: boolean | null;
+  withRateOnly?: boolean | null;
 }
 
 /** Where an application goes. */
@@ -251,14 +257,16 @@ export const AI_POLISH_TONES: AiPolishTone[] = ['KEEP', 'FORMAL', 'FRIENDLY', 'S
 export type AiTask = 'POSTING' | 'MESSAGE' | 'FIT' | 'CHAT' | 'TRIAGE' | 'DOSSIER' | 'RATE' | 'NEGOTIATION' | 'INTERVIEW' | 'SEARCH'
   | 'RECEIPT';
 
-/** A record the AI search found: an opportunity or a note, the opportunity it opens, and why it fits. */
+/** A record the AI search found: an opportunity, note, client, contact or interaction, what it opens, and why it fits. */
 export interface AiSearchHit {
-  kind: 'OPPORTUNITY' | 'NOTE';
-  projectId: number;
+  kind: 'OPPORTUNITY' | 'NOTE' | 'CLIENT' | 'CONTACT' | 'INTERACTION';
+  projectId: number | null;
   noteId: number | null;
   title: string;
   excerpt: string;
   why: string | null;
+  clientId?: number | null;
+  contactId?: number | null;
 }
 
 export const AI_TASKS: AiTask[] = ['POSTING', 'TRIAGE', 'MESSAGE', 'DOSSIER', 'RATE', 'FIT', 'NEGOTIATION', 'INTERVIEW', 'CHAT', 'SEARCH', 'RECEIPT'];
@@ -270,6 +278,8 @@ export interface AiPosting {
   companyIsIntermediary: boolean;
   endClient: string | null;
   dailyRate: number | null;
+  pricingKind?: 'REGIE' | 'FORFAIT' | null;
+  fixedBudget?: number | null;
   techStack: string[];
   place: string | null;
   workMode: WorkMode | null;

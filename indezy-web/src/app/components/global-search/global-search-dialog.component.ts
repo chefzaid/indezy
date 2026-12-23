@@ -166,7 +166,13 @@ export class GlobalSearchDialogComponent implements OnInit {
 
   openHit(hit: AiSearchHit): void {
     this.dialogRef.close();
-    void this.router.navigate(['/projects', hit.projectId]);
+    if (hit.projectId) {
+      void this.router.navigate(['/projects', hit.projectId]);
+    } else if (hit.contactId) {
+      void this.router.navigate(['/contacts', hit.contactId]);
+    } else if (hit.clientId) {
+      void this.router.navigate(['/clients', hit.clientId]);
+    }
   }
 
   open(option: SearchOption): void {

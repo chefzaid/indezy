@@ -44,6 +44,9 @@
 <mat-dialog-actions align="end">
   <button mat-button type="button" mat-dialog-close>{{ 'common.close' | translate }}</button>
   @if (drafted) {
+    <button mat-stroked-button type="button" (click)="writeFromIndezy()" data-ai-message-send>
+      <mat-icon>mail</mat-icon>{{ 'ai.message.sendFromIndezy' | translate }}
+    </button>
     <button mat-stroked-button type="button" (click)="copy()" data-ai-message-copy><mat-icon>content_copy</mat-icon>{{ 'ai.message.copy' | translate }}</button>
   }
   <button mat-flat-button color="primary" type="button" (click)="write()" [disabled]="writing" data-ai-message-write>

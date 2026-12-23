@@ -3,11 +3,13 @@ package dev.swirlit.indezy.ai;
 import com.anthropic.models.messages.OutputConfig;
 import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.ProjectChatMessage;
 import dev.swirlit.indezy.model.ProjectNote;
 import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ProjectChatMessageRepository;
 import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
@@ -49,10 +51,16 @@ public class ChatAiService {
     private final ProjectNoteRepository notes;
     private final ProjectChatMessageRepository chat;
     private UserRepository users;
+    private ContactInteractionRepository interactions;
 
     @Autowired(required = false)
     void setUsers(UserRepository userRepository) {
         this.users = userRepository;
+    }
+
+    @Autowired(required = false)
+    void setInteractions(ContactInteractionRepository interactionRepository) {
+        this.interactions = interactionRepository;
     }
 
     /** A turn as the page shows it. */
@@ -125,9 +133,22 @@ public class ChatAiService {
             .append(project.getPricingKind() == dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT ?
                 "Pricing: fixed price (forfait), budget: " + (project.getFixedBudget() == null ? "unknown" : project.getFixedBudget() + " EUR") :
                 "Daily rate: " + (project.getDailyRate() == null ? "unknown" : project.getDailyRate() + " EUR"))
-            .append('\n')
-            .append("Work mode: ").append(Objects.toString(project.getWorkMode(), "unknown")).append('\n')
-            .append("Start: ").append(Objects.toString(project.getStartDate(), "unknown")).append(", duration: ")
+            .append('\n');
+        if (project.getAskedDailyRate() != null) {
+            context.append("Asked daily rate: ").append(project.getAskedDailyRate()).append(" EUR\n");
+        }
+        if (project.getOfferedDailyRate() != null) {
+            context.append("Offered daily rate: ").append(project.getOfferedDailyRate()).append(" EUR\n");
+        }
+        if (project.getClientDailyRate() != null) {
+            context.append("Client daily rate (paid to ESN): ").append(project.getClientDailyRate()).append(" EUR\n");
+        }
+        context.append("Work mode: ").append(Objects.toString(project.getWorkMode(), "unknown"))
+            .append(project.getRemoteDaysPerMonth() == null ? "" : ", " + project.getRemoteDaysPerMonth() + " remote days/month").append('\n');
+        if (project.getWorkAddress() != null && !project.getWorkAddress().isBlank()) {
+            context.append("Work address: ").append(project.getWorkAddress().strip()).append('\n');
+        }
+        context.append("Start: ").append(Objects.toString(project.getStartDate(), "unknown")).append(", duration: ")
             .append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
             .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append('\n')
             .append("Freelancer's notes: ").append(own, 0, Math.min(own.length(), NOTES_MAX)).append('\n');
@@ -136,35 +157,44 @@ public class ChatAiService {
                 .append(step.getDate() == null ? "" : ", " + step.getDate().toLocalDate()).append(')')
                 .append(step.getNotes() == null || step.getNotes().isBlank() ? "" : ": " + step.getNotes().strip()).append('\n');
         }
+        if (interactions != null && project.getId() != null) {
+            for (ContactInteraction exchange : interactions.findByProjectIdOrderByOccurredOnDescIdDesc(project.getId()).stream()
+                .limit(JOURNAL).toList()) {
+                context.append("Exchange: ").append(exchange.getOccurredOn()).append(" (").append(exchange.getDirection())
+                    .append(' ').append(exchange.getChannel()).append(") ")
+                    .append(Objects.toString(exchange.getSummary(), "").strip()).append('\n');
+            }
+        }
         for (ProjectNote note : notes.findByProjectIdOrderByCreatedAtDesc(project.getId()).stream().limit(JOURNAL).toList()) {
             context.append("Journal: ").append(Objects.toString(note.getContent(), "").strip()).append('\n');
         }
         context.append("</mission>");
-        appendFreelancerContext(context, userId);
+        appendFreelancerContext(context, userId, project.getFreelance());
         return context.toString();
     }
 
-    private void appendFreelancerContext(StringBuilder context, Long userId) {
-        UserRepository userRepo = this.users;
-        if (userRepo == null || userId == null) {
-            return;
-        }
-        User member = userRepo.findById(userId).orElse(null);
-        if (member == null) {
-            return;
-        }
+    private void appendFreelancerContext(StringBuilder context, Long userId, dev.swirlit.indezy.model.Freelance freelance) {
         StringBuilder profile = new StringBuilder();
-        if (member.getPosition() != null && !member.getPosition().isBlank()) {
-            profile.append("Position: ").append(member.getPosition().strip()).append('\n');
+        if (freelance != null && freelance.getAvailabilityDate() != null) {
+            profile.append("Available from: ").append(freelance.getAvailabilityDate()).append('\n');
         }
-        if (member.getTargetDailyRate() != null) {
-            profile.append("Target daily rate: ").append(member.getTargetDailyRate()).append(" EUR\n");
-        }
-        if (member.getCity() != null && !member.getCity().isBlank()) {
-            profile.append("City: ").append(member.getCity().strip()).append('\n');
-        }
-        if (!member.getSkills().isEmpty()) {
-            profile.append("Skills: ").append(String.join(", ", member.getSkills())).append('\n');
+        UserRepository userRepo = this.users;
+        if (userRepo != null && userId != null) {
+            User member = userRepo.findById(userId).orElse(null);
+            if (member != null) {
+                if (member.getPosition() != null && !member.getPosition().isBlank()) {
+                    profile.append("Position: ").append(member.getPosition().strip()).append('\n');
+                }
+                if (member.getTargetDailyRate() != null) {
+                    profile.append("Target daily rate: ").append(member.getTargetDailyRate()).append(" EUR\n");
+                }
+                if (member.getCity() != null && !member.getCity().isBlank()) {
+                    profile.append("City: ").append(member.getCity().strip()).append('\n');
+                }
+                if (!member.getSkills().isEmpty()) {
+                    profile.append("Skills: ").append(String.join(", ", member.getSkills())).append('\n');
+                }
+            }
         }
         if (!profile.isEmpty()) {
             context.append("\n<freelancer>\n").append(profile).append("</freelancer>");

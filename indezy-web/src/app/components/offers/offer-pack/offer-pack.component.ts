@@ -159,6 +159,23 @@ export class OfferPackComponent implements OnInit {
       },
       error: () => this.closest = null
     });
+    this.ai.autopilotPackForOffer?.(this.offerId)?.pipe(catchError(() => of(null))).subscribe(existing => {
+      if (existing && !this.pack) {
+        this.pack = {
+          subject: existing.subject ?? '',
+          message: existing.message,
+          screening: (existing.screening ?? []).map(line => {
+            const sep = line.indexOf(' — ');
+            return sep > 0 ? { question: line.slice(0, sep), answer: line.slice(sep + 3) } : { question: line, answer: '' };
+          }),
+          rate: existing.rate ?? 0,
+          rateReasons: []
+        };
+        this.subject.setValue(this.pack.subject);
+        this.message.setValue(this.pack.message);
+        this.changes.markForCheck();
+      }
+    });
   }
 
   downloadClosest(): void {

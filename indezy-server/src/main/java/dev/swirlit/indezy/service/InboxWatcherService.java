@@ -3,17 +3,20 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.ai.AiService;
 import dev.swirlit.indezy.ai.InboxReadingAiService;
 import dev.swirlit.indezy.dto.InterviewStepDto;
+import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.MailProperties;
 import dev.swirlit.indezy.mail.ReplyForwardComposer;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.AutopilotDraft;
+import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InboxEmail;
+import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
@@ -26,23 +29,29 @@ import dev.swirlit.indezy.model.enums.RefusedBy;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.BookingPageRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.InterviewStepRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HexFormat;
@@ -101,6 +110,14 @@ public class InboxWatcherService {
     private final ReplyForwardComposer composer;
     private final Clock clock;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
+    private InterviewStepRepository stepRepository;
+    private BookingRepository bookingRepository;
+
+    @Autowired(required = false)
+    void setCalendarRepositories(InterviewStepRepository interviewSteps, BookingRepository bookingRepo) {
+        this.stepRepository = interviewSteps;
+        this.bookingRepository = bookingRepo;
+    }
 
     /** The address and what came through it lately; the address null until asked for, or while answers cannot be received. */
     public record Watcher(boolean available, String address, List<Handled> recent) {
@@ -138,6 +155,15 @@ public class InboxWatcherService {
         return watcher(userId, freelanceId);
     }
 
+    /** Pauses/disables the inbox watcher by clearing its private address until re-enabled. */
+    @Transactional
+    public Watcher disable(Long userId, Long freelanceId) {
+        User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        user.setInboxToken(null);
+        users.save(user);
+        return watcher(userId, freelanceId);
+    }
+
     private String address(String token) {
         return token == null ? null : LOCAL_PART + token + "@" + properties.replyDomain().strip().toLowerCase(Locale.ROOT);
     }
@@ -156,7 +182,8 @@ public class InboxWatcherService {
         }
         String subject = Objects.toString(received.subject(), "").strip();
         String header = received.from() == null || received.from().isBlank() ? from : received.from();
-        String sender = sender(header, received.text(), user.getEmail());
+        Sender resolved = resolveSender(header, received.text(), user.getEmail());
+        String sender = resolved.address();
         InboxEmail email = new InboxEmail();
         email.setFreelanceId(workspace.getId());
         email.setEmailId(emailId);
@@ -170,13 +197,14 @@ public class InboxWatcherService {
             emails.save(email);
             return;
         }
-        LocalDate today = LocalDate.now(clock.withZone(PARIS));
+        LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
+        LocalDate today = now.toLocalDate();
         try {
             if (ai.status(user.getId()).available()) {
                 // In a transaction of its own: what fails there is undone alone, and the email is still recorded.
                 // Asked outside any transaction; what it calls for done in one of its own, undone alone when it fails.
-                InboxReadingAiService.Read read = reading.read(user.getId(), subject, received.text(), profile(user, workspace), today);
-                isolated().executeWithoutResult(status -> act(user, workspace, email, new Sender(sender, header), subject, read, today));
+                InboxReadingAiService.Read read = reading.read(user.getId(), subject, received.text(), profile(user, workspace, now), today);
+                isolated().executeWithoutResult(status -> act(user, workspace, email, resolved, subject, read, today));
             }
         } catch (RuntimeException e) {
             log.warn("A forwarded email of workspace {} could not be read: {}", workspace.getId(), e.getMessage());
@@ -210,6 +238,9 @@ public class InboxWatcherService {
         }
         Contact contact = contact(workspace, sender, from.header(), read.kind());
         Project project = contact == null ? null : project(workspace, contact);
+        if (read.kind() == InboxEmailKind.INTERVIEW_INVITE && contact != null && project == null && contact.getClient() != null) {
+            project = createInterviewProject(workspace, contact, subject, user);
+        }
         email.setContactId(contact == null ? null : contact.getId());
         email.setProjectId(project == null ? null : project.getId());
         if (contact != null) {
@@ -236,10 +267,41 @@ public class InboxWatcherService {
         }
     }
 
-    private InboxReadingAiService.Profile profile(User user, Freelance workspace) {
+    private Project createInterviewProject(Freelance workspace, Contact contact, String subject, User user) {
+        String cleanSubject = subject == null ? "" : subject.replaceFirst("(?i)^(?:(?:re|fwd|tr)\\s*:\\s*)+", "").strip();
+        boolean english = "en".equalsIgnoreCase(user.getLanguagePreference());
+        String role = !cleanSubject.isBlank() ? cut(cleanSubject, InboxEmail.TEXT_MAX) :
+            (english ? "Interview — " : "Entretien — ") + contact.getClient().getCompanyName();
+        ProjectDto dto = new ProjectDto();
+        dto.setRole(role);
+        dto.setStatus(ProjectStatus.INTERVIEW);
+        dto.setDailyRate(user.getTargetDailyRate() != null && user.getTargetDailyRate() > 0 ? user.getTargetDailyRate() : 0);
+        dto.setClientId(contact.getClient().getId());
+        dto.setFreelanceId(workspace.getId());
+        ProjectDto created = projectService.create(dto);
+        return created == null || created.getId() == null ? null : projects.findById(created.getId()).orElse(null);
+    }
+
+    private InboxReadingAiService.Profile profile(User user, Freelance workspace, LocalDateTime now) {
         String link = bookingPages.findByFreelanceId(workspace.getId()).filter(dev.swirlit.indezy.model.BookingPage::isEnabled)
             .map(page -> properties.appUrl() + "/book/" + page.getSlug()).orElse(null);
-        return new InboxReadingAiService.Profile(workspace.getFullName(), workspace.getAvailabilityDate(), user.getTargetDailyRate(), link);
+        List<String> busy = new ArrayList<>();
+        if (stepRepository != null) {
+            stepRepository.findByFreelanceIdAndDateBetween(workspace.getId(), now, now.plusDays(14)).stream()
+                .filter(step -> step.getDate() != null && step.getStatus() != StepStatus.CANCELED && step.getStatus() != StepStatus.FAILED)
+                .map(InterviewStep::getDate)
+                .sorted()
+                .forEach(dt -> busy.add(dt + " to " + dt.plusHours(1)));
+        }
+        if (bookingRepository != null) {
+            Instant instantNow = clock.instant();
+            Instant horizon = instantNow.plus(Duration.ofDays(14));
+            bookingRepository.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(workspace.getId(), instantNow).stream()
+                .filter(b -> b.getCancelledAt() == null && b.getStartsAt().isBefore(horizon))
+                .forEach((Booking b) -> busy.add(LocalDateTime.ofInstant(b.getStartsAt(), PARIS) + " to " +
+                    LocalDateTime.ofInstant(b.getEndsAt(), PARIS)));
+        }
+        return new InboxReadingAiService.Profile(workspace.getFullName(), workspace.getAvailabilityDate(), user.getTargetDailyRate(), link, busy, now);
     }
 
     /**
@@ -366,7 +428,7 @@ public class InboxWatcherService {
         if (last.isPresent() || contact.getClient() == null) {
             return last.orElse(null);
         }
-        return projects.findByClientId(contact.getClient().getId()).stream()
+        return projects.findByClientIdOrMiddlemanId(contact.getClient().getId(), contact.getClient().getId()).stream()
             .filter(project -> project.getFreelance() != null && workspace.getId().equals(project.getFreelance().getId()) && open(project))
             .max(Comparator.comparing(project -> Objects.requireNonNullElse(project.getUpdatedAt(), LocalDateTime.MIN))).orElse(null);
     }
@@ -435,23 +497,29 @@ public class InboxWatcherService {
         }
     }
 
+    /** Resolves both the sender's email address and the header line carrying their display name (including forwarded headers). */
+    static Sender resolveSender(String from, String text, String memberEmail) {
+        String envelope = first(from);
+        if (envelope != null && !envelope.equalsIgnoreCase(Objects.toString(memberEmail, "").strip())) {
+            return new Sender(envelope, from);
+        }
+        Matcher line = FORWARDED_FROM.matcher(Objects.toString(text, ""));
+        while (line.find()) {
+            String rawLine = line.group(1);
+            String found = first(rawLine);
+            if (found != null && !found.equalsIgnoreCase(Objects.toString(memberEmail, "").strip())) {
+                return new Sender(found, rawLine);
+            }
+        }
+        return new Sender(null, from);
+    }
+
     /**
      * Who wrote the email, in lower case: the envelope's sender, or, when the member forwarded it by hand (the sender is
      * the member), the first "From:" or "De :" line of the forwarded message.
      */
     static String sender(String from, String text, String memberEmail) {
-        String envelope = first(from);
-        if (envelope != null && !envelope.equalsIgnoreCase(Objects.toString(memberEmail, "").strip())) {
-            return envelope;
-        }
-        Matcher line = FORWARDED_FROM.matcher(Objects.toString(text, ""));
-        while (line.find()) {
-            String found = first(line.group(1));
-            if (found != null && !found.equalsIgnoreCase(Objects.toString(memberEmail, "").strip())) {
-                return found;
-            }
-        }
-        return null;
+        return resolveSender(from, text, memberEmail).address();
     }
 
     private static String first(String value) {

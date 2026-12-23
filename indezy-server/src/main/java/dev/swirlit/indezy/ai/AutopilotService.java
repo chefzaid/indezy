@@ -15,12 +15,14 @@ import dev.swirlit.indezy.model.OfferVerdict;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InteractionDirection;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.AutopilotPackRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.JobOfferRepository;
 import dev.swirlit.indezy.repository.OfferVerdictRepository;
+import dev.swirlit.indezy.repository.SavedOfferSearchRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.ContactInteractionService;
 import dev.swirlit.indezy.service.OfferSearchService;
@@ -82,15 +84,18 @@ public class AutopilotService {
     private final Clock clock;
     private dev.swirlit.indezy.service.ContactEmailService contactEmails;
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private SavedOfferSearchRepository savedSearches;
 
     /** Distinct PostgreSQL advisory-lock key so multi-replica HA deployments run the nightly job once. */
     private static final long NIGHTLY_ADVISORY_LOCK_KEY = 738_291_042L;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setOptionalDependencies(dev.swirlit.indezy.service.ContactEmailService emailService,
-                                 org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
+                                 org.springframework.jdbc.core.JdbcTemplate jdbcTemplate,
+                                 SavedOfferSearchRepository savedSearchRepository) {
         this.contactEmails = emailService;
         this.jdbc = jdbcTemplate;
+        this.savedSearches = savedSearchRepository;
     }
 
     /** An offer triaged, as the morning's list shows it. */
@@ -192,9 +197,24 @@ public class AutopilotService {
         OfferSearchRequest request = new OfferSearchRequest();
         request.setMatchesProfile(true);
         request.setUnseenOnly(true);
+        request.setHideSuspicious(true);
         request.setSort(OfferSearchRequest.Sort.MATCH);
         Instant now = clock.instant();
-        List<OfferDto> found = search.foundBetween(freelanceId, request, now.minus(DAY), now, MAX_OFFERS * 3).content();
+        List<OfferDto> found = new ArrayList<>(search.foundBetween(freelanceId, request, now.minus(DAY), now, MAX_OFFERS * 3).content());
+        if (hasForfaitSavedSearch(freelanceId)) {
+            OfferSearchRequest forfaitRequest = new OfferSearchRequest();
+            forfaitRequest.setMatchesProfile(true);
+            forfaitRequest.setUnseenOnly(true);
+            forfaitRequest.setHideSuspicious(true);
+            forfaitRequest.setPricingKind(OfferPricingKind.FORFAIT);
+            forfaitRequest.setSort(OfferSearchRequest.Sort.MATCH);
+            java.util.Set<Long> seenIds = found.stream().map(OfferDto::id).collect(Collectors.toSet());
+            for (OfferDto offer : search.foundBetween(freelanceId, forfaitRequest, now.minus(DAY), now, MAX_OFFERS).content()) {
+                if (seenIds.add(offer.id())) {
+                    found.add(offer);
+                }
+            }
+        }
         DocumentLanguage language = "fr".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.FR : DocumentLanguage.EN;
         int triaged = 0;
         List<Long> worth = new ArrayList<>();
@@ -256,6 +276,24 @@ public class AutopilotService {
         packs.deleteOlderThan(before);
     }
 
+    private boolean hasForfaitSavedSearch(Long freelanceId) {
+        SavedOfferSearchRepository repo = this.savedSearches;
+        if (repo == null) {
+            return false;
+        }
+        return repo.findByFreelanceIdOrderByNameAsc(freelanceId).stream()
+            .anyMatch(saved -> saved.getFilters() != null && saved.getFilters().contains("FORFAIT"));
+    }
+
+    /** Returns the latest autopilot-prepared application pack for a given feed offer, if one exists. */
+    @Transactional(readOnly = true)
+    public Optional<Pack> packForOffer(Long freelanceId, Long offerId) {
+        return packs.findFirstByFreelanceIdAndOfferIdOrderByCreatedAtDesc(freelanceId, offerId)
+            .flatMap(pack -> offers.findById(pack.getOfferId()).map(offer -> new Pack(
+                pack.getId(), pack.getOfferId(), offer.getTitle(), offer.getCompany(),
+                pack.getSubject(), pack.getMessage(), breakers(pack.getScreening()), pack.getRate(), pack.getCreatedAt())));
+    }
+
     /** Sets an application aside: the member sent it their own way, or does not want it. */
     @Transactional
     public void dismissPack(Long freelanceId, Long packId) {
@@ -282,14 +320,19 @@ public class AutopilotService {
             if (drafted >= MAX_DRAFTS) {
                 break;
             }
-            if (due.getProjectId() == null || drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(freelanceId, due.getContactId(), now.minus(DRAFT_KEPT))) {
+            if (drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(freelanceId, due.getContactId(), now.minus(DRAFT_KEPT))) {
                 continue;
             }
             MessageAiService.Draft written;
             try {
-                written = messages.draft(user.getId(), due.getProjectId(), MessageAiService.Kind.FOLLOW_UP, language, null);
+                written = due.getProjectId() != null ?
+                    messages.draft(user.getId(), due.getProjectId(), MessageAiService.Kind.FOLLOW_UP, language, null) :
+                    messages.draftContactFollowUp(user.getId(), due.getContactId(), language);
             } catch (InvalidStateException e) {
                 break;
+            }
+            if (written == null) {
+                continue;
             }
             AutopilotDraft draft = new AutopilotDraft();
             draft.setFreelanceId(freelanceId);

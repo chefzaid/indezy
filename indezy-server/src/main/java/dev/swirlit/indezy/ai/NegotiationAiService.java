@@ -3,18 +3,29 @@ package dev.swirlit.indezy.ai;
 import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import dev.swirlit.indezy.service.Transactions;
+import dev.swirlit.indezy.dto.CommuteInfoDto;
+import dev.swirlit.indezy.dto.CompanyHealthDto;
+import dev.swirlit.indezy.dto.NonSolicitationDto;
 import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.service.CommuteService;
+import dev.swirlit.indezy.service.CompanyHealthService;
+import dev.swirlit.indezy.service.CompanyScorecardService;
+import dev.swirlit.indezy.service.NonSolicitationService;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -42,6 +53,19 @@ public class NegotiationAiService {
     private final ProjectRepository projects;
     private final UserRepository users;
     private final OfferRateBenchmarkService market;
+    private CompanyHealthService companyHealth;
+    private CompanyScorecardService companyScorecard;
+    private NonSolicitationService nonSolicitation;
+    private CommuteService commuteService;
+
+    @Autowired(required = false)
+    void setWorkspaceSignals(CompanyHealthService health, CompanyScorecardService scorecard,
+                             NonSolicitationService nonSolicit, CommuteService commute) {
+        this.companyHealth = health;
+        this.companyScorecard = scorecard;
+        this.nonSolicitation = nonSolicit;
+        this.commuteService = commute;
+    }
 
     /** What the AI answers. */
     public record Answer(
@@ -87,13 +111,17 @@ public class NegotiationAiService {
                 .append("Role: ").append(Objects.toString(project.getRole(), "")).append('\n')
                 .append("Stack: ").append(stack).append('\n')
                 .append("Through an ESN: ").append(project.getMiddleman() != null ? "yes, " + project.getMiddleman().getCompanyName() : "no").append('\n')
-                .append("Stage: ").append(project.getStatus()).append('\n')
-                .append("Rate offered: ").append(rate(offered)).append('\n')
+                .append("Stage: ").append(project.getStatus()).append('\n');
+            if (project.getPricingKind() == OfferPricingKind.FORFAIT) {
+                context.append("Pricing: fixed price (forfait), budget: ").append(rate(project.getFixedBudget())).append('\n');
+            }
+            context.append("Rate offered: ").append(rate(offered)).append('\n')
                 .append("Rate the freelancer asked: ").append(rate(project.getAskedDailyRate())).append('\n')
                 .append("Rate the client pays the ESN: ").append(rate(project.getClientDailyRate())).append('\n')
                 .append("Duration: ").append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
                 .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n")
                 .append("Target daily rate: ").append(user == null ? "not set" : rate(user.getTargetDailyRate())).append('\n');
+            appendWorkspaceSignals(context, project, freelance);
             if (marginPercent != null) {
                 context.append("The ESN's margin: ").append(marginEuros).append(" EUR a day, ").append(marginPercent).append(" % of the client rate.\n");
             }
@@ -111,6 +139,76 @@ public class NegotiationAiService {
         return new Preparation(counter, walkAway, Objects.toString(answer.strategy(), "").strip(),
             answer.arguments().stream().filter(argument -> !argument.isBlank()).map(String::strip).limit(ARGUMENTS_MAX).toList(),
             read.marginEuros(), read.marginPercent(), read.median());
+    }
+
+    private void appendWorkspaceSignals(StringBuilder context, Project project, Freelance freelance) {
+        StringBuilder signals = new StringBuilder();
+        appendCompanySignal(signals, "Client", project.getClient());
+        appendCompanySignal(signals, "ESN", project.getMiddleman());
+        if (nonSolicitation != null && freelance != null) {
+            try {
+                for (NonSolicitationDto clause : nonSolicitation.forFreelance(freelance.getId(), LocalDate.now())) {
+                    if (project.getId() != null && project.getId().equals(clause.projectId())) {
+                        signals.append("Active non-solicitation clause with ").append(clause.middlemanName())
+                            .append(" for ").append(clause.clientName()).append(" (").append(clause.months()).append(" months")
+                            .append(clause.endsOn() != null ? ", until " + clause.endsOn() : "").append(")\n");
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Best-effort enrichment.
+            }
+        }
+        if (commuteService != null && project.getId() != null) {
+            try {
+                for (CommuteInfoDto info : commuteService.getProjectCommute(project.getId())) {
+                    if (info.getDurationInSeconds() != null && info.getDurationInSeconds() > 0) {
+                        signals.append("Commute (").append(info.getTravelMode()).append("): ")
+                            .append(Math.round(info.getDurationInSeconds() / 60.0)).append(" min\n");
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Best-effort enrichment.
+            }
+        }
+        if (!signals.isEmpty()) {
+            context.append("<signals>\n").append(signals).append("</signals>\n");
+        }
+    }
+
+    private void appendCompanySignal(StringBuilder signals, String label, Client company) {
+        if (company == null) {
+            return;
+        }
+        if (companyScorecard != null && company.getId() != null) {
+            try {
+                CompanyScorecardService.Scorecard sc = companyScorecard.scorecard(company.getId());
+                if (sc != null && sc.opportunities() > 0) {
+                    signals.append(label).append(" history (").append(company.getCompanyName()).append("): ")
+                        .append(sc.opportunities()).append(" opportunities, ").append(sc.won()).append(" won");
+                    if (sc.offerRate() != null) {
+                        signals.append(", avg offer ").append(sc.offerRate()).append(" EUR");
+                    }
+                    signals.append('\n');
+                }
+            } catch (RuntimeException ignored) {
+                // Best-effort enrichment.
+            }
+        }
+        if (companyHealth != null && company.getSiren() != null && !company.getSiren().isBlank()) {
+            try {
+                CompanyHealthDto health = companyHealth.check(company.getSiren());
+                if (health != null && health.checked()) {
+                    if (health.closed()) {
+                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): CLOSED\n");
+                    } else if (health.procedure() != null) {
+                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): ")
+                            .append(health.procedure()).append('\n');
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Best-effort enrichment.
+            }
+        }
     }
 
     private static String rate(Integer rate) {

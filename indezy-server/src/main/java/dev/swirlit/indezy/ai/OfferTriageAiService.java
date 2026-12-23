@@ -147,8 +147,8 @@ public class OfferTriageAiService {
             User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
             String description = Objects.toString(offer.getDescription(), "");
             String pricingLine = offer.getPricingKind() == OfferPricingKind.FORFAIT ?
-                "Fixed-price budget: " + range(offer.getBudgetMin(), offer.getBudgetMax()) :
-                "Rate: " + range(offer.getRateMin(), offer.getRateMax());
+                "Pricing: FORFAIT (fixed price)\nFixed-price budget: " + range(offer.getBudgetMin(), offer.getBudgetMax()) :
+                "Pricing: REGIE (daily rate)\nRate: " + range(offer.getRateMin(), offer.getRateMax());
             String context = "Answer in " + (language == DocumentLanguage.EN ? "English" : "French") + ". Today is " +
                 LocalDate.now(clock.withZone(PARIS)) + ".\n<offer>\n" +
                 "Title: " + Objects.toString(offer.getTitle(), "") + '\n' +

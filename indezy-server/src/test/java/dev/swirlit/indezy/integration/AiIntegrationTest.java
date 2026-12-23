@@ -480,9 +480,9 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
     @SuppressWarnings("unchecked")
     void searchesTheWorkspaceByMeaningAndWritesEachContactsProspectionEmail() {
         call(alice, HttpMethod.PUT, "/ai/key", Map.of("apiKey", "sk-ant-alice-own"), Map.class);
-        // Nothing to search yet: no AI asked.
+        // Bob has no records in his workspace yet: no AI asked.
         int asked = BODIES.size();
-        assertThat(call(alice, HttpMethod.POST, "/ai/search", Map.of("q", "Kafka"), List.class).getBody()).isEmpty();
+        assertThat(call(bob, HttpMethod.POST, "/ai/search", Map.of("q", "Kafka"), List.class).getBody()).isEmpty();
         assertThat(BODIES).hasSize(asked);
         assertThat(call(alice, HttpMethod.POST, "/ai/search", Map.of("q", " "), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
@@ -493,7 +493,7 @@ class AiIntegrationTest extends TwoAccountsIntegrationTest {
         // The records the AI named among those given, once each, the invented one left out.
         assertThat(hits).extracting(hit -> hit.get("kind") + " " + hit.get("why")).containsExactly("NOTE Kafka was discussed.", "OPPORTUNITY A Kafka mission.");
         assertThat(hits.getFirst()).containsEntry("noteId", (int) note).containsEntry("projectId", (int) project);
-        assertThat(BODIES.getLast()).contains("<question>", "Kafka", "O" + project + " |", "N" + note + " |");
+        assertThat(BODIES.getLast()).contains("<question>", "Kafka", "O" + project + " |", "N" + note + " |", "C" + aliceClientId + " |");
         // Bob's workspace has none of Alice's records.
         assertThat(call(bob, HttpMethod.POST, "/ai/search", Map.of("q", "Kafka"), List.class).getBody()).isEmpty();
 

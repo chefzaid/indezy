@@ -21,9 +21,9 @@ class OfferBriefAiServiceTest {
     @Test
     void turnsWhatIsSaidIntoFiltersWithinBounds() {
         OfferBriefAiService.Reading reading = new OfferBriefAiService.Reading(
-            List.of(" Java ", "Kafka", "Java", "", "Spring", "AWS", "Docker", "K8s", "Go", "Rust", "Scala"), 9_000, 7,
+            List.of(" Java ", "Kafka", "Java", "", "Spring", "AWS", "Docker", "K8s", "Go", "Rust", "Scala"), 9_000, 0, 7,
             Arrays.asList(WorkMode.REMOTE, null, WorkMode.REMOTE, WorkMode.HYBRID), List.of("Île-de-France", "ile de france", "Atlantide"),
-            " 2027-01-15 ", 200, "  banque  ", Arrays.asList("défense", null, " "));
+            " 2027-01-15 ", 200, "  \"banque\"  ", Arrays.asList("défense", null, " "), null, 0, 0, false, false);
 
         OfferBriefAiService.Brief brief = OfferBriefAiService.brief(reading);
 
@@ -42,8 +42,8 @@ class OfferBriefAiServiceTest {
 
     @Test
     void leavesWhatWasNotSaidEmpty() {
-        OfferBriefAiService.Brief brief = OfferBriefAiService.brief(new OfferBriefAiService.Reading(null, 0, 0, null, null, "bientôt", 0, " ",
-            null));
+        OfferBriefAiService.Brief brief = OfferBriefAiService.brief(new OfferBriefAiService.Reading(null, 0, 0, 0, null, null, "bientôt", 0, " ",
+            null, null, 0, 0, false, false));
 
         assertThat(brief.skills()).isEmpty();
         assertThat(brief.rateMin()).isNull();
@@ -55,8 +55,8 @@ class OfferBriefAiServiceTest {
         assertThat(brief.durationMin()).isNull();
         assertThat(brief.q()).isNull();
         assertThat(brief.avoid()).isEmpty();
-        assertThat(OfferBriefAiService.brief(new OfferBriefAiService.Reading(List.of(), 650, 2, List.of(), List.of(), null, 6, null,
-            List.of()))).satisfies(read -> {
+        assertThat(OfferBriefAiService.brief(new OfferBriefAiService.Reading(List.of(), 650, 0, 2, List.of(), List.of(), null, 6, null,
+            List.of(), null, 0, 0, false, false))).satisfies(read -> {
                 assertThat(read.rateMin()).isEqualTo(650);
                 assertThat(read.minRemoteDays()).isEqualTo(2);
                 assertThat(read.durationMin()).isEqualTo(6);
@@ -69,8 +69,8 @@ class OfferBriefAiServiceTest {
         AiService ai = mock(AiService.class);
         when(ai.structured(anyLong(), eq(AiFeature.POSTING), any(), contains("<brief>\nJava à Lyon, 600 € mini\n</brief>"),
             eq(OfferBriefAiService.Reading.class), anyLong(), any()))
-            .thenReturn(new OfferBriefAiService.Reading(List.of("Java"), 600, 0, List.of(), List.of("Auvergne-Rhône-Alpes"), null, 0, null,
-                List.of()));
+            .thenReturn(new OfferBriefAiService.Reading(List.of("Java"), 600, 0, 0, List.of(), List.of("Auvergne-Rhône-Alpes"), null, 0, null,
+                List.of(), null, 0, 0, false, false));
 
         OfferBriefAiService.Brief brief = new OfferBriefAiService(ai).read(5L, "  Java à Lyon, 600 € mini  ");
 
