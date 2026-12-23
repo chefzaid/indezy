@@ -9,6 +9,7 @@ import { CommunityMember, CommunityPage, MemberCard, NetworkPost } from '../../.
 import { NetworkCommunitiesService } from '../../../services/network/network-communities.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { NetworkCommunityComponent } from './network-community.component';
 import en from '../../../../assets/i18n/en.json';
 import { stubNetworkNav } from '../nav/network-nav.stub';
@@ -41,7 +42,8 @@ describe('NetworkCommunityComponent', () => {
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ slug: 'kafka' })) } },
         { provide: NetworkCommunitiesService, useValue: communities }, { provide: NotificationService, useValue: notifications },
-        { provide: ConfirmDialogService, useValue: confirm }]
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: ConfidentialityGuardService, useValue: { review: (text: string) => of({ action: 'publish', text }) } }]
     });
     stubNetworkNav(NetworkCommunityComponent);
     stubNetworkColumns(NetworkCommunityComponent);

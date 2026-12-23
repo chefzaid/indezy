@@ -10,7 +10,8 @@ import lombok.Setter;
 /** A community of the member network (Kafka, Lyon...): joined at will, with its own feed, moderated by its creator and co-moderators. */
 @Entity
 @Table(name = "network_communities", indexes = {
-    @Index(name = "idx_network_communities_creator", columnList = "creator_id")
+    @Index(name = "idx_network_communities_creator", columnList = "creator_id"),
+    @Index(name = "idx_network_communities_pinned_post", columnList = "pinned_post_id")
 })
 @Getter
 @Setter
@@ -36,6 +37,10 @@ public class NetworkCommunity extends BaseEntity {
     /** The member who created it, its first moderator. */
     @Column(name = "creator_id", nullable = false)
     private Long creatorId;
+
+    /** Optional post pinned to the top of the community feed by its moderators. */
+    @Column(name = "pinned_post_id")
+    private Long pinnedPostId;
 
     public boolean isPrivate() {
         return Boolean.TRUE.equals(privateCommunity);

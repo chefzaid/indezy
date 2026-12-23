@@ -12,7 +12,7 @@ describe('CapabilitiesService', () => {
   const url = `${environment.apiUrl}/users/capabilities`;
   const adminWithoutOffers: Capabilities = {
     admin: true,
-    features: { OFFER_FEED: false, PUBLIC_PROFILES: true, DATA_IMPORT: true, YEARLY_REVIEW: true, SOCIAL_NETWORK: true }
+    features: { OFFER_FEED: false, PUBLIC_PROFILES: true, DATA_IMPORT: true, YEARLY_REVIEW: true, SOCIAL_NETWORK: true, AI: true, WEBHOOKS: true, BOOKINGS: true }
   };
   let http: HttpTestingController;
   let service: CapabilitiesService;

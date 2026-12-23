@@ -25,4 +25,6 @@ public interface AiUsageRepository extends JpaRepository<AiUsage, Long> {
     long spentOnIndezyKey(@Param("month") String month);
 
     java.util.List<AiUsage> findByUserIdOrderByMonthDescFeatureAsc(Long userId);
+
+    java.util.List<AiUsage> findByMonthOrderByCostMicrosDesc(String month);
 }

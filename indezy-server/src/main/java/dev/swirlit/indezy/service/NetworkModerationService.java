@@ -231,6 +231,35 @@ public class NetworkModerationService {
             ages[2], companies);
     }
 
+    /** Network members currently banned or suspended, for the moderation console. */
+    @Transactional(readOnly = true)
+    public List<NetworkModerationDtos.SanctionedMember> sanctioned() {
+        java.time.Instant now = clock.instant();
+        List<NetworkMember> list = members.findSanctioned(now);
+        Set<Long> ids = list.stream().map(NetworkMember::getUserId).collect(java.util.stream.Collectors.toSet());
+        Map<Long, NetworkModerationDtos.Party> parties = loadParties(ids);
+        return list.stream().map(member -> {
+            NetworkModerationDtos.Party party = parties.get(member.getUserId());
+            return new NetworkModerationDtos.SanctionedMember(
+                member.getUserId(), member.getHandle(), party == null ? null : party.name(),
+                member.getBannedAt() != null, member.getBannedAt(), member.getSuspendedUntil());
+        }).toList();
+    }
+
+    /** Unbans a banned member or lifts an active suspension, returning the remaining sanctioned members. */
+    @Transactional
+    public List<NetworkModerationDtos.SanctionedMember> liftSanction(Long adminId, Long accountId) {
+        NetworkMember member = members.findByUserId(accountId)
+            .orElseThrow(() -> new ResourceNotFoundException("Network member not found"));
+        member.setBannedAt(null);
+        member.setSuspendedUntil(null);
+        member.setActive(true);
+        members.save(member);
+        events.record(accountId, AccountEventType.NETWORK_SANCTIONED, "LIFTED");
+        log.info("Administrator {} lifted network sanction on account {}", adminId, accountId);
+        return sanctioned();
+    }
+
     /** Publishes a held review, edited or not, or rejects it; it leaves the queue either way. */
     @Transactional
     public NetworkModerationDtos.Queue releaseReview(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {

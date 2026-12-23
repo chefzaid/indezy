@@ -4,16 +4,22 @@ import dev.swirlit.indezy.config.FeatureAdoptionMetrics;
 import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.AdminDtos;
+import dev.swirlit.indezy.dto.OfferSiteHealthDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.AiUsage;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.model.enums.FeatureFlag;
+import dev.swirlit.indezy.repository.AccountSessionRepository;
+import dev.swirlit.indezy.repository.AiUsageRepository;
 import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.service.AccountEmailService;
 import dev.swirlit.indezy.service.AccountEventService;
 import dev.swirlit.indezy.service.AccountSessionService;
 import dev.swirlit.indezy.service.ApiTokenService;
 import dev.swirlit.indezy.service.FeatureFlagService;
+import dev.swirlit.indezy.service.OfferSiteHealthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,12 +32,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * The admin console: usage figures, accounts to look up and disable or enable again, and features to turn on or off.
+ * The admin console: usage figures, accounts to look up and manage, AI spend, offer-site health, and features to turn on or off.
  * Every call needs an administrator ({@link AdminProperties}); each change is logged with ids only.
  */
 @Service
@@ -41,6 +52,7 @@ import java.util.Map;
 public class AdminService {
 
     static final int PAGE_SIZE = 20;
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
 
     private final UserRepository users;
     private final AdminProperties admins;
@@ -50,10 +62,23 @@ public class AdminService {
     private final AccountEventService events;
     private final Clock clock;
     private ApiTokenService apiTokens;
+    private AccountSessionRepository sessionRepository;
+    private AccountEmailService accountEmails;
+    private AiUsageRepository aiUsage;
+    private OfferSiteHealthService offerSiteHealth;
 
     @Autowired(required = false)
     void setApiTokens(ApiTokenService apiTokens) {
         this.apiTokens = apiTokens;
+    }
+
+    @Autowired(required = false)
+    void setExtendedAdminServices(AccountSessionRepository sessionRepo, AccountEmailService emailService,
+                                  AiUsageRepository aiUsageRepo, OfferSiteHealthService siteHealthService) {
+        this.sessionRepository = sessionRepo;
+        this.accountEmails = emailService;
+        this.aiUsage = aiUsageRepo;
+        this.offerSiteHealth = siteHealthService;
     }
 
     @Transactional(readOnly = true)
@@ -79,17 +104,28 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public AdminDtos.AccountPage accounts(String query, int page) {
+        return accounts(query, null, page);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminDtos.AccountPage accounts(String query, String status, int page) {
         PageRequest request = PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         String text = query == null ? "" : query.strip();
-        // The text as typed: an underscore or a percent sign in it is no wildcard.
-        Page<User> found = users.search("%" + dev.swirlit.indezy.repository.JobOfferSpecifications.escapeLike(text) + "%", request);
-        return new AdminDtos.AccountPage(found.map(this::toDto).getContent(), found.getTotalElements(), request.getPageNumber(), PAGE_SIZE);
+        String pattern = "%" + dev.swirlit.indezy.repository.JobOfferSpecifications.escapeLike(text) + "%";
+        String normalizedStatus = status == null || status.isBlank() ? null : status.strip().toLowerCase(Locale.ROOT);
+        Page<User> found = normalizedStatus == null || "all".equals(normalizedStatus) ?
+            users.search(pattern, request) :
+            users.searchByStatus(pattern, normalizedStatus, request);
+        Map<Long, LocalDateTime> lastLogins = lastLoginsOf(found.getContent());
+        List<AdminDtos.Account> list = found.getContent().stream()
+            .map(user -> toDto(user, lastLogins.get(user.getId())))
+            .toList();
+        return new AdminDtos.AccountPage(list, found.getTotalElements(), request.getPageNumber(), PAGE_SIZE);
     }
 
     /** Disables or enables again an account; an administrator's own account and other administrators' stay as they are. */
     public AdminDtos.Account setDisabled(Long adminId, Long accountId, boolean disabled) {
-        User account = users.findById(accountId)
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, accountId)));
+        User account = requireAccount(accountId);
         if (admins.isAdmin(account.getEmail())) {
             throw new InvalidStateException("An administrator's account cannot be disabled here");
         }
@@ -103,7 +139,103 @@ public class AdminService {
         }
         events.record(accountId, disabled ? AccountEventType.ACCOUNT_DISABLED : AccountEventType.ACCOUNT_ENABLED, null);
         log.info("Administrator {} {} account {}", adminId, disabled ? "disabled" : "enabled", accountId);
-        return toDto(account);
+        return toDto(account, lastLoginOf(accountId));
+    }
+
+    /** Revokes all active sessions for the account so it must sign in again. */
+    public AdminDtos.Account forceSignOut(Long adminId, Long accountId) {
+        User account = requireAccount(accountId);
+        sessions.endAll(accountId);
+        events.record(accountId, AccountEventType.SESSION_REVOKED, null);
+        log.info("Administrator {} forced sign-out for account {}", adminId, accountId);
+        return toDto(account, lastLoginOf(accountId));
+    }
+
+    /** Resets TOTP two-factor authentication (secret, enabled flag, recovery codes) for an account locked out of 2FA. */
+    public AdminDtos.Account resetTwoFactor(Long adminId, Long accountId) {
+        User account = requireAccount(accountId);
+        account.setTwoFactorEnabled(false);
+        account.setTwoFactorSecret(null);
+        account.setTwoFactorRecoveryCodes(null);
+        account.setLastTotpStep(null);
+        users.save(account);
+        events.record(accountId, AccountEventType.TWO_FACTOR_DISABLED, null);
+        log.info("Administrator {} reset 2FA for account {}", adminId, accountId);
+        return toDto(account, lastLoginOf(accountId));
+    }
+
+    /** Triggers a fresh email verification link for an unverified account. */
+    public void resendVerification(Long adminId, Long accountId) {
+        User account = requireAccount(accountId);
+        if (!Boolean.FALSE.equals(account.getEmailVerified())) {
+            throw new InvalidStateException("Account email is already verified");
+        }
+        if (accountEmails == null) {
+            throw new InvalidStateException("Email verification service unavailable");
+        }
+        accountEmails.resendVerification(account.getEmail());
+        log.info("Administrator {} resent email verification for account {}", adminId, accountId);
+    }
+
+    /** Aggregates monthly AI spend across all accounts by feature and top accounts. */
+    @Transactional(readOnly = true)
+    public AdminDtos.AiSpendSummary aiSpend(String month) {
+        String targetMonth = month != null && month.matches("\\d{4}-\\d{2}") ? month : YearMonth.now(clock.withZone(PARIS)).toString();
+        if (aiUsage == null) {
+            return new AdminDtos.AiSpendSummary(targetMonth, 0, 0, 0, 0, List.of(), List.of());
+        }
+        List<AiUsage> rows = aiUsage.findByMonthOrderByCostMicrosDesc(targetMonth);
+        long totalRequests = 0;
+        long totalCost = 0;
+        long indezyCost = 0;
+        long ownKeyCost = 0;
+        Map<String, long[]> featureTotals = new HashMap<>();
+        Map<String, long[]> accountTotals = new HashMap<>();
+        for (AiUsage row : rows) {
+            totalRequests += row.getRequests();
+            totalCost += row.getCostMicros();
+            if (row.isOwnKey()) {
+                ownKeyCost += row.getCostMicros();
+            } else {
+                indezyCost += row.getCostMicros();
+            }
+            String featureName = row.getFeature() == null ? "UNKNOWN" : row.getFeature().name();
+            long[] feat = featureTotals.computeIfAbsent(featureName, k -> new long[4]);
+            feat[0] += row.getRequests();
+            feat[1] += row.getInputTokens();
+            feat[2] += row.getOutputTokens();
+            feat[3] += row.getCostMicros();
+
+            String accountKey = row.getUserId() + ":" + (row.isOwnKey() ? "1" : "0");
+            long[] acc = accountTotals.computeIfAbsent(accountKey, k -> new long[3]);
+            acc[0] = row.getUserId();
+            acc[1] += row.getRequests();
+            acc[2] += row.getCostMicros();
+        }
+        List<AdminDtos.AiFeatureSpend> byFeature = featureTotals.entrySet().stream()
+            .map(e -> new AdminDtos.AiFeatureSpend(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2], e.getValue()[3]))
+            .sorted(Comparator.comparingLong(AdminDtos.AiFeatureSpend::costMicros).reversed())
+            .toList();
+        List<Long> userIds = rows.stream().map(AiUsage::getUserId).distinct().toList();
+        Map<Long, String> emails = new HashMap<>();
+        users.findAllById(userIds).forEach(u -> emails.put(u.getId(), u.getEmail()));
+        List<AdminDtos.AiAccountSpend> topAccounts = accountTotals.entrySet().stream()
+            .map(e -> new AdminDtos.AiAccountSpend(
+                e.getValue()[0], emails.getOrDefault(e.getValue()[0], "#" + e.getValue()[0]),
+                e.getValue()[1], e.getValue()[2], e.getKey().endsWith(":1")))
+            .sorted(Comparator.comparingLong(AdminDtos.AiAccountSpend::costMicros).reversed())
+            .limit(20)
+            .toList();
+        return new AdminDtos.AiSpendSummary(targetMonth, totalRequests, totalCost, indezyCost, ownKeyCost, byFeature, topAccounts);
+    }
+
+    /** Offer scraper / job board site health for the admin console. */
+    @Transactional(readOnly = true)
+    public OfferSiteHealthDto offerSiteHealth(Long adminId) {
+        if (offerSiteHealth == null) {
+            return new OfferSiteHealthDto(List.of(), List.of(), false);
+        }
+        return offerSiteHealth.health(adminId);
     }
 
     @Transactional(readOnly = true)
@@ -119,13 +251,43 @@ public class AdminService {
         return toFeatureStates(updated);
     }
 
+    private User requireAccount(Long accountId) {
+        return users.findById(accountId)
+            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, accountId)));
+    }
+
+    private Map<Long, LocalDateTime> lastLoginsOf(List<User> list) {
+        Map<Long, LocalDateTime> map = new HashMap<>();
+        if (sessionRepository == null || list.isEmpty()) {
+            return map;
+        }
+        List<Long> ids = list.stream().map(User::getId).toList();
+        for (Object[] row : sessionRepository.findLastSeenByUserIds(ids)) {
+            if (row[0] instanceof Long id && row[1] instanceof LocalDateTime seen) {
+                map.put(id, seen);
+            }
+        }
+        return map;
+    }
+
+    private LocalDateTime lastLoginOf(Long accountId) {
+        if (sessionRepository == null) {
+            return null;
+        }
+        return sessionRepository.findLastSeenByUserIds(List.of(accountId)).stream()
+            .filter(row -> row[1] instanceof LocalDateTime)
+            .map(row -> (LocalDateTime) row[1])
+            .findFirst().orElse(null);
+    }
+
     private static List<AdminDtos.FeatureState> toFeatureStates(Map<FeatureFlag, Boolean> states) {
         return states.entrySet().stream().sorted(Map.Entry.comparingByKey())
             .map(entry -> new AdminDtos.FeatureState(entry.getKey(), entry.getValue())).toList();
     }
 
-    private AdminDtos.Account toDto(User user) {
+    private AdminDtos.Account toDto(User user, LocalDateTime lastLoginAt) {
         return new AdminDtos.Account(user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), user.getCreatedAt(),
-            user.getDisabledAt(), user.getDeletedAt() != null, admins.isAdmin(user.getEmail()));
+            user.getDisabledAt(), user.getDeletedAt() != null, admins.isAdmin(user.getEmail()),
+            !Boolean.FALSE.equals(user.getEmailVerified()), Boolean.TRUE.equals(user.getTwoFactorEnabled()), lastLoginAt);
     }
 }

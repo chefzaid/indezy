@@ -87,8 +87,8 @@ async function fillForm(tab) {
  */
 async function readCv(token, posting) {
   try {
-    const { cvProfileId } = await chrome.storage.local.get('cvProfileId');
-    const response = await fetch(`${await base()}/api/application-profile/cv${cvQuery(posting, cvProfileId)}`,
+    const { cvProfileId, cvLayout, cvFormat } = await chrome.storage.local.get(['cvProfileId', 'cvLayout', 'cvFormat']);
+    const response = await fetch(`${await base()}/api/application-profile/cv${cvQuery(posting, cvProfileId, cvLayout, cvFormat)}`,
       { headers: { Authorization: `Bearer ${token}` } });
     if (!response.ok) {
       return null;

@@ -82,6 +82,10 @@
           <button type="button" role="tab" class="tab" [class.active]="tab === 'requests'" [attr.aria-selected]="tab === 'requests'"
             (click)="showRequests()" data-community-tab-requests>{{ 'network.communities.requestsTab' | translate }}</button>
         }
+        @if (current.community.moderator) {
+          <button type="button" role="tab" class="tab" [class.active]="tab === 'banned'" [attr.aria-selected]="tab === 'banned'"
+            (click)="showBanned()" data-community-tab-banned>{{ 'network.communities.bannedTab' | translate }}</button>
+        }
       </div>
 
       @if (tab === 'posts') {
@@ -89,10 +93,15 @@
           <form class="card composer" (submit)="$event.preventDefault(); publish()" data-community-composer>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'network.communities.write' | translate: { name: current.community.name } }}</mat-label>
-              <textarea matInput [formControl]="text" rows="2" maxlength="3000" data-community-text></textarea>
+              <textarea matInput appMentions [formControl]="text" rows="2" maxlength="3000" data-community-text></textarea>
             </mat-form-field>
+            <app-file-picker #filePicker (changed)="changes.markForCheck()"></app-file-picker>
+            <app-post-kind-fields #kindFields></app-post-kind-fields>
             <div class="actions">
-              <button mat-flat-button color="primary" type="submit" [disabled]="text.invalid || posting" data-community-publish>{{ 'network.feed.publish' | translate }}</button>
+              <button mat-flat-button color="primary" type="submit"
+                [disabled]="text.invalid || posting || !kindFields.valid || !filePicker.valid" data-community-publish>
+                {{ 'network.feed.publish' | translate }}
+              </button>
             </div>
           </form>
         } @else if (current.community.privateCommunity) {
@@ -100,20 +109,40 @@
         } @else {
           <p class="join-hint" data-community-join-hint>{{ 'network.communities.joinToPost' | translate }}</p>
         }
+        @if (!current.community.privateCommunity || current.community.joined) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="post-search">
+            <mat-icon matPrefix>search</mat-icon>
+            <mat-label>{{ 'network.communities.searchPosts' | translate }}</mat-label>
+            <input matInput [formControl]="postQuery" maxlength="80" data-community-post-search>
+          </mat-form-field>
+        }
         @if (posts.length === 0) {
           <section class="card empty" data-community-no-posts>
             <mat-icon aria-hidden="true">forum</mat-icon>
-            <p>{{ 'network.communities.noPosts' | translate }}</p>
+            <p>{{ (postQuery.value.trim() ? 'network.communities.noPostsFound' : 'network.communities.noPosts') | translate }}</p>
           </section>
         }
         <ul class="posts">
           @for (post of posts; track post.id) {
             <li>
-              @if (current.community.moderator && !post.own) {
+              @if (current.pinnedPostId === post.id || current.community.moderator) {
                 <div class="moderate">
-                  <button type="button" (click)="removePost(post)" [attr.data-community-remove-post]="post.id">
-                    <mat-icon aria-hidden="true">remove_circle_outline</mat-icon>{{ 'network.communities.removePost' | translate }}
-                  </button>
+                  @if (current.pinnedPostId === post.id) {
+                    <span class="pinned-badge" data-community-pinned>
+                      <mat-icon aria-hidden="true">push_pin</mat-icon>{{ 'network.communities.pinnedBadge' | translate }}
+                    </span>
+                  }
+                  @if (current.community.moderator) {
+                    <button type="button" class="pin-btn" (click)="togglePin(post)" [attr.data-community-pin-post]="post.id">
+                      <mat-icon aria-hidden="true">push_pin</mat-icon>
+                      {{ (current.pinnedPostId === post.id ? 'network.communities.unpinPost' : 'network.communities.pinPost') | translate }}
+                    </button>
+                  }
+                  @if (current.community.moderator && !post.own) {
+                    <button type="button" (click)="removePost(post)" [attr.data-community-remove-post]="post.id">
+                      <mat-icon aria-hidden="true">remove_circle_outline</mat-icon>{{ 'network.communities.removePost' | translate }}
+                    </button>
+                  }
                 </div>
               }
               <app-post-card [post]="post" [inCommunity]="true" (deleted)="removedPost($event)"></app-post-card>
@@ -123,6 +152,28 @@
         @if (morePosts) {
           <button mat-stroked-button type="button" class="more" (click)="loadPosts(postsPage + 1)" data-community-more>{{ 'network.feed.more' | translate }}</button>
         }
+      } @else if (tab === 'banned') {
+        <section class="card members" data-community-banned>
+          @if (bannedFailed) {
+            <app-load-failed messageKey="network.communities.loadError" (retry)="showBanned()"></app-load-failed>
+          } @else if (banned === null) {
+            <div class="loading-container" role="status"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+          } @else if (banned.length === 0) {
+            <p class="status">{{ 'network.communities.noBanned' | translate }}</p>
+          } @else {
+            <ul>
+              @for (member of banned; track member.handle) {
+                <li [attr.data-community-banned-member]="member.handle">
+                  <app-member-avatar [subject]="member" [size]="40"></app-member-avatar>
+                  <a class="who" [routerLink]="['/m', member.handle]">{{ member.firstName }} {{ member.lastName }}</a>
+                  <button mat-stroked-button type="button" (click)="unban(member)" [attr.data-community-unban]="member.handle">
+                    {{ 'network.communities.unban' | translate }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
       } @else if (tab === 'requests') {
         <section class="card members" data-community-requests>
           @if (requestsFailed) {

@@ -118,6 +118,14 @@ public interface NetworkPostRepository extends JpaRepository<NetworkPost, Long> 
         countQuery = "select count(p) from NetworkPost p where p.communityId = :communityId and p.authorId not in :excluded")
     Page<NetworkPost> inCommunity(@Param("communityId") Long communityId, @Param("excluded") Collection<Long> excluded, Pageable page);
 
+    /** A community's posts matching a folded text search pattern, excluding blocked/muted authors, newest first. */
+    @Query(value = "select p from NetworkPost p where p.communityId = :communityId and p.searchText like :pattern escape '\\' " +
+        "and p.authorId not in :excluded order by p.createdAt desc, p.id desc",
+        countQuery = "select count(p) from NetworkPost p where p.communityId = :communityId and p.searchText like :pattern escape '\\' " +
+            "and p.authorId not in :excluded")
+    Page<NetworkPost> inCommunitySearch(@Param("communityId") Long communityId, @Param("pattern") String pattern,
+                                        @Param("excluded") Collection<Long> excluded, Pageable page);
+
     /** A community deleted, its posts stay as plain posts. */
     @Modifying
     @Query("update NetworkPost p set p.communityId = null where p.communityId = :communityId")

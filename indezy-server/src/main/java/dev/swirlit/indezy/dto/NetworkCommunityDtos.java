@@ -19,11 +19,15 @@ public final class NetworkCommunityDtos {
                             boolean privateCommunity, boolean requested) {
     }
 
-    /** A community's page: the community, its moderators and whether the reader created it or administers the network (who names moderators and deletes it). */
-    public record Page(Community community, List<NetworkDtos.MemberCard> moderators, boolean creator) {
+    /** A community's page: the community, its moderators, whether the reader created it or administers the network, and optional pinned post ID. */
+    public record Page(Community community, List<NetworkDtos.MemberCard> moderators, boolean creator, Long pinnedPostId) {
 
         public Page {
             moderators = List.copyOf(moderators);
+        }
+
+        public Page(Community community, List<NetworkDtos.MemberCard> moderators, boolean creator) {
+            this(community, moderators, creator, null);
         }
     }
 

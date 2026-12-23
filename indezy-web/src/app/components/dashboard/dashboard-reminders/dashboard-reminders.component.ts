@@ -13,7 +13,7 @@ import { NotificationService } from '../../../services/notification/notification
 import {
   DashboardStatsDto, MissionEndingSoon, StaleOpportunity, UpcomingRenewal, OnThisDayItem, DormantContact, FollowUpDue, OverdueInvoice,
   PurchaseOrderAlert, ExpiringDocument, TrainingFundingDue, ExpiringCertification, TaxReminder, StatusSuggestion,
-  UpcomingInterview, ProjectReferralSummary, ProjectReferralView
+  UpcomingInterview, UpcomingBooking, ExpiringQuote, UnsubmittedReport, PendingTestimonial, ProjectReferralSummary, ProjectReferralView
 } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { ClientEmailDialogComponent } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
@@ -108,11 +108,13 @@ export class DashboardRemindersComponent {
   }
 
   hasReminders(): boolean {
-    return !!this.stats?.benchPlan || this.getUpcomingInterviews().length + this.getMissionsEndingSoon().length + this.getUpcomingRenewals().length +
+    return !!this.stats?.benchPlan || this.getUpcomingInterviews().length + this.getUpcomingBookings().length +
+      this.getMissionsEndingSoon().length + this.getUpcomingRenewals().length +
       this.getOnThisDay().length + this.getDormantContacts().length + this.getStaleOpportunities().length +
-      this.getFollowUpsDue().length + this.getStatusSuggestions().length + this.getOverdueInvoices().length + this.getPurchaseOrderAlerts().length +
-      this.getExpiringDocuments().length + this.getTrainingFundingDue().length + this.getExpiringCertifications().length +
-      this.getTaxReminders().length + this.getPendingReferrals().length > 0;
+      this.getFollowUpsDue().length + this.getStatusSuggestions().length + this.getOverdueInvoices().length +
+      this.getExpiringQuotes().length + this.getUnsubmittedReports().length + this.getPendingTestimonials().length +
+      this.getPurchaseOrderAlerts().length + this.getExpiringDocuments().length + this.getTrainingFundingDue().length +
+      this.getExpiringCertifications().length + this.getTaxReminders().length + this.getPendingReferrals().length > 0;
   }
 
   getPendingReferrals(): ProjectReferralView[] {
@@ -126,6 +128,22 @@ export class DashboardRemindersComponent {
 
   getUpcomingInterviews(): UpcomingInterview[] {
     return this.stats?.upcomingInterviews ?? [];
+  }
+
+  getUpcomingBookings(): UpcomingBooking[] {
+    return this.stats?.upcomingBookings ?? [];
+  }
+
+  getExpiringQuotes(): ExpiringQuote[] {
+    return this.stats?.expiringQuotes ?? [];
+  }
+
+  getUnsubmittedReports(): UnsubmittedReport[] {
+    return this.stats?.unsubmittedReports ?? [];
+  }
+
+  getPendingTestimonials(): PendingTestimonial[] {
+    return this.stats?.pendingTestimonials ?? [];
   }
 
   getMissionsEndingSoon(): MissionEndingSoon[] {

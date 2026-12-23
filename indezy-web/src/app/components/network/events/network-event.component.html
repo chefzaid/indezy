@@ -75,6 +75,41 @@
           }
         </section>
       }
+
+      <section class="card discussion" data-event-comments>
+        <h2>{{ 'network.events.discussion' | translate: { count: comments.length } }}</h2>
+        @if (comments.length === 0) {
+          <p class="status">{{ 'network.events.noComments' | translate }}</p>
+        } @else {
+          <ul class="comment-list">
+            @for (comment of comments; track comment.id) {
+              <li [attr.data-event-comment]="comment.id">
+                <a class="comment-author" [routerLink]="['/m', comment.author.handle]">
+                  <app-member-avatar [subject]="comment.author" [size]="28"></app-member-avatar>
+                  <span class="name">{{ comment.author.firstName }} {{ comment.author.lastName }}</span>
+                </a>
+                <time class="comment-when" [attr.datetime]="comment.createdAt">{{ comment.createdAt | date: 'short' }}</time>
+                @if (comment.own || meetup.editable) {
+                  <button mat-icon-button type="button" class="comment-delete" (click)="deleteComment(comment)"
+                    [attr.aria-label]="'common.delete' | translate" [attr.data-event-comment-delete]="comment.id">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                }
+                <p class="comment-text">{{ comment.text }}</p>
+              </li>
+            }
+          </ul>
+        }
+        <form class="comment-form" (submit)="$event.preventDefault(); addComment()" data-event-comment-form>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="comment-field">
+            <mat-label>{{ 'network.events.commentPlaceholder' | translate }}</mat-label>
+            <textarea matInput [formControl]="commentText" rows="2" maxlength="1500" data-event-comment-input></textarea>
+          </mat-form-field>
+          <button mat-flat-button color="primary" type="submit" [disabled]="commentText.invalid || postingComment" data-event-comment-submit>
+            {{ 'network.events.postComment' | translate }}
+          </button>
+        </form>
+      </section>
     } @else {
       <div class="loading-container" role="status"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     }

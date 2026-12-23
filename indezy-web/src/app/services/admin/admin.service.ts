@@ -3,7 +3,10 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { HelpFeedbackTotals, AdminAccount, AdminAccountPage, AdminOverview, FeatureFlag, FeatureState, ModerationQueue, ReportOutcome, ReportsDashboard } from '../../models';
+import {
+  AdminAccount, AdminAccountPage, AdminAccountStatus, AdminOverview, AiSpendSummary, FeatureFlag, FeatureState,
+  HelpFeedbackTotals, ModerationQueue, OfferSiteHealth, ReportOutcome, ReportsDashboard, SanctionedMember
+} from '../../models';
 
 /** The admin console's calls, answered only to the administrators the deployment names. */
 @Injectable({
@@ -18,18 +21,43 @@ export class AdminService {
     return this.http.get<AdminOverview>(`${this.API_URL}/overview`);
   }
 
-  accounts(query: string, page: number): Observable<AdminAccountPage> {
-    return this.http.get<AdminAccountPage>(`${this.API_URL}/accounts`, { params: new HttpParams().set('query', query).set('page', page) });
+  accounts(query: string, page: number, status?: AdminAccountStatus): Observable<AdminAccountPage> {
+    let params = new HttpParams().set('query', query).set('page', page);
+    if (status && status !== 'all') {
+      params = params.set('status', status);
+    }
+    return this.http.get<AdminAccountPage>(`${this.API_URL}/accounts`, { params });
   }
 
   setDisabled(id: number, disabled: boolean): Observable<AdminAccount> {
     return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/${disabled ? 'disable' : 'enable'}`, null);
   }
 
+  forceSignOut(id: number): Observable<AdminAccount> {
+    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/sign-out`, null);
+  }
+
+  resetTwoFactor(id: number): Observable<AdminAccount> {
+    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/reset-2fa`, null);
+  }
+
+  resendVerification(id: number): Observable<void> {
+    return this.http.post<void>(`${this.API_URL}/accounts/${id}/resend-verification`, null);
+  }
+
   /** How the help articles' readers answered Was this helpful? in the last 90 days, the most answered first. */
   helpFeedback(): Observable<HelpFeedbackTotals[]> {
     // Read beside the page's own content by callers that handle a failure themselves.
     return this.http.get<HelpFeedbackTotals[]>(`${this.API_URL}/help-feedback`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  aiSpend(month?: string): Observable<AiSpendSummary> {
+    const params = month ? new HttpParams().set('month', month) : undefined;
+    return this.http.get<AiSpendSummary>(`${this.API_URL}/ai-spend`, { params, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  offerSites(): Observable<OfferSiteHealth> {
+    return this.http.get<OfferSiteHealth>(`${this.API_URL}/offer-sites`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   features(): Observable<FeatureState[]> {
@@ -64,5 +92,15 @@ export class AdminService {
   /** Publishes a held review, with its text edited out when given, or rejects it. */
   releaseReview(id: number, publish: boolean, text: string | null = null): Observable<ModerationQueue> {
     return this.http.put<ModerationQueue>(`${this.API_URL}/network/held-reviews/${id}`, { publish, text });
+  }
+
+  /** Currently banned or suspended network members. */
+  sanctioned(): Observable<SanctionedMember[]> {
+    return this.http.get<SanctionedMember[]>(`${this.API_URL}/network/sanctioned`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  /** Unbans or lifts suspension on a network member. */
+  liftSanction(accountId: number): Observable<SanctionedMember[]> {
+    return this.http.delete<SanctionedMember[]>(`${this.API_URL}/network/sanctioned/${accountId}`);
   }
 }

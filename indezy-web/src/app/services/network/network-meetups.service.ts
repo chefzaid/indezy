@@ -4,10 +4,10 @@ import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { MeetupAttendance, MeetupAttendees, NetworkMeetup, NetworkMeetups, NewMeetup } from '../../models';
+import { MeetupAttendance, MeetupAttendees, MeetupComment, NetworkMeetup, NetworkMeetups, NewMeetup } from '../../models';
 
-/** Which events are listed: the coming ones, those the reader answered, or those they organize. */
-export type MeetupScope = 'UPCOMING' | 'ATTENDING' | 'ORGANIZED';
+/** Which events are listed: upcoming, past, those the reader answered, or those they organize. */
+export type MeetupScope = 'UPCOMING' | 'PAST' | 'ATTENDING' | 'ORGANIZED';
 
 /** The member network's events: meetups and webinars, organized, answered, and added to a calendar. */
 @Injectable({ providedIn: 'root' })
@@ -54,5 +54,18 @@ export class NetworkMeetupsService {
   /** The event as an iCalendar file. */
   ics(id: number): Observable<Blob> {
     return this.http.get(`${this.url}/${id}/ics`, { responseType: 'blob' });
+  }
+
+  /** Discussion comments under an event, oldest first. */
+  comments(id: number): Observable<MeetupComment[]> {
+    return this.http.get<MeetupComment[]>(`${this.url}/${id}/comments`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  addComment(id: number, text: string): Observable<MeetupComment> {
+    return this.http.post<MeetupComment>(`${this.url}/${id}/comments`, { text });
+  }
+
+  deleteComment(id: number, commentId: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}/comments/${commentId}`);
   }
 }

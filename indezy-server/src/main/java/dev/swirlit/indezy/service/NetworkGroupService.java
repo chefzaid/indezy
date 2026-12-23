@@ -82,7 +82,25 @@ public class NetworkGroupService {
         return conversationService.view(group, userId);
     }
 
-    /** Leaves a group: its messages stay for the others, the reader reads it no more. */
+    /** Removes another member from the reader's own group (creator only). */
+    @Transactional
+    public NetworkMessageDtos.Conversation removeMember(Long userId, Long groupId, String handle) {
+        NetworkMember creator = network.requireMember(userId);
+        NetworkConversation group = ownGroup(userId, groupId);
+        NetworkMember target = follows.visible(creator, handle.strip().toLowerCase(Locale.ROOT));
+        if (target.getUserId().equals(userId)) {
+            throw new InvalidStateException("Use leave to exit your own group");
+        }
+        NetworkConversationMember membership = participants.findByConversationIdAndUserId(groupId, target.getUserId())
+            .orElseThrow(() -> new ResourceNotFoundException("Member not in group"));
+        participants.delete(membership);
+        participants.flush();
+        log.info("Creator {} removed member {} from group {}", userId, target.getUserId(), groupId);
+        changed(groupId, List.of(target.getUserId()));
+        return conversationService.view(group, userId);
+    }
+
+    /** Leaves a group: its messages stay for the others; when the creator leaves, ownership transfers to the earliest remaining member. */
     @Transactional
     public void leave(Long userId, Long groupId) {
         network.requireMember(userId);
@@ -90,6 +108,18 @@ public class NetworkGroupService {
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
         participants.delete(participants.findByConversationIdAndUserId(group.getId(), userId)
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND)));
+        participants.flush();
+        if (userId.equals(group.getCreatedBy())) {
+            List<NetworkConversationMember> remaining = participants.findByConversationId(groupId).stream()
+                .sorted(java.util.Comparator.comparing(NetworkConversationMember::getCreatedAt,
+                    java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                    .thenComparing(NetworkConversationMember::getId, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .toList();
+            if (!remaining.isEmpty()) {
+                group.setCreatedBy(remaining.getFirst().getUserId());
+                conversations.save(group);
+            }
+        }
         log.info("Member {} left group {}", userId, groupId);
         changed(groupId, List.of(userId));
     }

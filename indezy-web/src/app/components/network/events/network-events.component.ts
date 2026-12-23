@@ -42,7 +42,7 @@ export class NetworkEventsComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly scopes: MeetupScope[] = ['UPCOMING', 'ATTENDING', 'ORGANIZED'];
+  readonly scopes: MeetupScope[] = ['UPCOMING', 'PAST', 'ATTENDING', 'ORGANIZED'];
   readonly filter = new FormControl('', { nonNullable: true });
   scope: MeetupScope = 'UPCOMING';
   tag: string | null = null;

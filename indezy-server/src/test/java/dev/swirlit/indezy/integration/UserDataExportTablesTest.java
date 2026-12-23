@@ -46,6 +46,7 @@ class UserDataExportTablesTest {
         entry("support_requests", "supportRequests"), entry("support_messages", "supportRequests"), entry("api_tokens", "apiTokens"), entry("api_token_scopes", "apiTokens"),
         entry("webhooks", "webhooks"), entry("webhook_events", "webhooks"), entry("cv_shares", "cvShares"),
         entry("network_meetups", "networkOtherActivity"), entry("network_meetup_attendees", "networkOtherActivity"),
+        entry("network_meetup_comments", "networkOtherActivity"),
         entry("network_invitations", "networkOtherActivity"), entry("network_restrictions", "networkOtherActivity"),
         entry("network_reports", "networkOtherActivity"), entry("network_follow_requests", "networkOtherActivity"),
         entry("network_community_members", "networkOtherActivity"), entry("network_idea_votes", "networkOtherActivity"),

@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -102,5 +103,20 @@ public class NetworkModerationController {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
         return moderation.release(adminId, id, publish);
+    }
+
+    @Operation(summary = "Network members currently banned or under an active suspension")
+    @GetMapping("/admin/network/sanctioned")
+    public java.util.List<NetworkModerationDtos.SanctionedMember> sanctioned() {
+        admin.requireAdmin(SecurityUtils.getCurrentUserId());
+        return moderation.sanctioned();
+    }
+
+    @Operation(summary = "Unban a network member or lift their active suspension")
+    @DeleteMapping("/admin/network/sanctioned/{accountId}")
+    public java.util.List<NetworkModerationDtos.SanctionedMember> liftSanction(@PathVariable Long accountId) {
+        Long adminId = SecurityUtils.getCurrentUserId();
+        admin.requireAdmin(adminId);
+        return moderation.liftSanction(adminId, accountId);
     }
 }

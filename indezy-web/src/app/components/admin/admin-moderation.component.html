@@ -147,6 +147,26 @@
         </mat-card>
       }
     }
+    @if (sanctioned.length) {
+      <h2>{{ 'admin.moderation.sanctionedTitle' | translate: { count: sanctioned.length } }}</h2>
+      <ul class="resolved" data-moderation-sanctioned>
+        @for (member of sanctioned; track member.accountId) {
+          <li [attr.data-sanctioned]="member.accountId">
+            <span class="outcome">{{ (member.banned ? 'admin.moderation.outcomes.BANNED' : 'admin.moderation.outcomes.SUSPENDED') | translate }}</span>
+            {{ member.handle ? '@' + member.handle : (member.name ?? '#' + member.accountId) }}
+            @if (member.banned && member.bannedAt) {
+              · {{ member.bannedAt | date:'short' }}
+            } @else if (member.suspendedUntil) {
+              · {{ 'admin.moderation.until' | translate: { date: (member.suspendedUntil | date:'short') } }}
+            }
+            <button mat-stroked-button type="button" [disabled]="lifting === member.accountId" (click)="liftSanction(member)"
+              [attr.data-lift-sanction]="member.accountId">
+              {{ (member.banned ? 'admin.moderation.unban' : 'admin.moderation.liftSuspension') | translate }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
     @if (queue.resolved.length) {
       <h2>{{ 'admin.moderation.resolved' | translate }}</h2>
       <ul class="resolved" data-moderation-resolved>

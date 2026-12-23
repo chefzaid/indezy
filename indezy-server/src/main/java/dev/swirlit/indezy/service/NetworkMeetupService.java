@@ -60,8 +60,8 @@ public class NetworkMeetupService {
     private static final Pattern TAG = Pattern.compile("[\\p{L}\\p{N}_]{1,30}");
     private static final DateTimeFormatter ICS_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", Locale.ROOT);
 
-    /** Which events are listed: the coming ones, those the reader answered, or those they organize (past ones too). */
-    public enum Scope { UPCOMING, ATTENDING, ORGANIZED }
+    /** Which events are listed: upcoming, attending, organized, or past events. */
+    public enum Scope { UPCOMING, ATTENDING, ORGANIZED, PAST }
 
     private final NetworkService network;
     private final NetworkMeetupRepository meetups;
@@ -71,6 +71,12 @@ public class NetworkMeetupService {
     private final NetworkNotificationService notices;
     private final AdminService admin;
     private final Clock clock;
+    private dev.swirlit.indezy.repository.NetworkMeetupCommentRepository comments;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setComments(dev.swirlit.indezy.repository.NetworkMeetupCommentRepository commentRepo) {
+        this.comments = commentRepo;
+    }
 
     /** A page of events: of a scope, those naming a tag, or whose words hold what was typed; the coming ones the soonest first. */
     @Transactional(readOnly = true)
@@ -80,12 +86,19 @@ public class NetworkMeetupService {
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
         Map<Long, NetworkMeetupAttendee> mine = attendees.findByUserId(userId).stream()
             .collect(Collectors.toMap(NetworkMeetupAttendee::getMeetupId, attendee -> attendee, (first, second) -> first));
-        List<NetworkMeetup> candidates = scope == Scope.ORGANIZED ? meetups.findTop200ByOrganizerIdOrderByStartsAtDescIdDesc(userId) :
-            meetups.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(now.minusHours(12));
+        List<NetworkMeetup> candidates = switch (scope) {
+            case ORGANIZED -> meetups.findTop200ByOrganizerIdOrderByStartsAtDescIdDesc(userId);
+            case PAST -> meetups.findTop200ByStartsAtBeforeOrderByStartsAtDescIdDesc(now);
+            default -> meetups.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(now.minusHours(12));
+        };
         String wanted = tag == null || tag.isBlank() ? null : tag.strip().toLowerCase(Locale.ROOT);
         String query = Optional.ofNullable(NetworkPost.fold(typed)).orElse("").strip();
         List<NetworkMeetup> found = candidates.stream()
-            .filter(meetup -> scope == Scope.ORGANIZED || !meetup.isCancelled() && meetup.endsOrDefault().isAfter(now))
+            .filter(meetup -> switch (scope) {
+                case ORGANIZED -> true;
+                case PAST -> !meetup.isCancelled() && !meetup.endsOrDefault().isAfter(now);
+                default -> !meetup.isCancelled() && meetup.endsOrDefault().isAfter(now);
+            })
             .filter(meetup -> scope != Scope.ATTENDING || mine.containsKey(meetup.getId()))
             .filter(meetup -> !blocked.contains(meetup.getOrganizerId()))
             .filter(meetup -> wanted == null || meetup.tagList().contains(wanted))
@@ -183,6 +196,62 @@ public class NetworkMeetupService {
         List<NetworkMeetupAttendee> all = attendees.findByMeetupIdOrderByCreatedAtAsc(id).stream()
             .filter(attendee -> !blocked.contains(attendee.getUserId())).toList();
         return new NetworkMeetupDtos.Attendees(cards(all, NetworkMeetupAttendance.GOING), cards(all, NetworkMeetupAttendance.INTERESTED));
+    }
+
+    /** Lists discussion comments on an event, excluding blocked members. */
+    @Transactional(readOnly = true)
+    public List<NetworkMeetupDtos.Comment> comments(Long userId, Long id) {
+        network.requireMember(userId);
+        NetworkMeetup meetup = readable(userId, id);
+        if (comments == null) {
+            return List.of();
+        }
+        Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
+        boolean canModerate = meetup.getOrganizerId().equals(userId) || admin.isAdmin(userId);
+        List<dev.swirlit.indezy.model.NetworkMeetupComment> list = comments.findByMeetupIdOrderByCreatedAtAscIdAsc(id).stream()
+            .filter(c -> !blocked.contains(c.getAuthorId())).toList();
+        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(list.stream()
+            .map(dev.swirlit.indezy.model.NetworkMeetupComment::getAuthorId).distinct().toList());
+        return list.stream()
+            .filter(c -> cards.containsKey(c.getAuthorId()))
+            .map(c -> new NetworkMeetupDtos.Comment(c.getId(), cards.get(c.getAuthorId()), c.getText(), c.getCreatedAt(),
+                canModerate || c.getAuthorId().equals(userId)))
+            .toList();
+    }
+
+    /** Posts a discussion comment on an event. */
+    @Transactional
+    public NetworkMeetupDtos.Comment addComment(Long userId, Long id, NetworkMeetupDtos.NewComment request) {
+        network.requireMember(userId);
+        readable(userId, id);
+        if (comments == null) {
+            throw new InvalidStateException("Event comments are unavailable");
+        }
+        dev.swirlit.indezy.model.NetworkMeetupComment comment = new dev.swirlit.indezy.model.NetworkMeetupComment();
+        comment.setMeetupId(id);
+        comment.setAuthorId(userId);
+        comment.setText(request.text().strip());
+        dev.swirlit.indezy.model.NetworkMeetupComment saved = comments.save(comment);
+        NetworkDtos.MemberCard author = network.activeCards(List.of(userId)).get(userId);
+        return new NetworkMeetupDtos.Comment(saved.getId(), author, saved.getText(), saved.getCreatedAt(), true);
+    }
+
+    /** Deletes an event discussion comment (author, event organizer, or admin). */
+    @Transactional
+    public void deleteComment(Long userId, Long id, Long commentId) {
+        network.requireMember(userId);
+        NetworkMeetup meetup = readable(userId, id);
+        if (comments == null) {
+            throw new ResourceNotFoundException("Comment not found");
+        }
+        dev.swirlit.indezy.model.NetworkMeetupComment comment = comments.findById(commentId)
+            .filter(c -> id.equals(c.getMeetupId()))
+            .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
+        boolean allowed = comment.getAuthorId().equals(userId) || meetup.getOrganizerId().equals(userId) || admin.isAdmin(userId);
+        if (!allowed) {
+            throw new AccessDeniedException("Only the author, event organizer, or an administrator can delete this comment");
+        }
+        comments.delete(comment);
     }
 
     /** The event as an iCalendar file, for any calendar; its times in UTC. */

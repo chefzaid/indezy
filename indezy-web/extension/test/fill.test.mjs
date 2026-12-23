@@ -55,3 +55,68 @@ test('does not fill company or organization fields with the freelancer full name
     delete globalThis.document;
   }
 });
+
+test('fills bio/skills textareas, company, address, locale availability, and PDF/DOCX dropzone file input', () => {
+  const makeField = (tagName, attrs = {}) => ({
+    tagName,
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const bioArea = makeField('TEXTAREA', { name: 'cover_letter', label: 'Présentation' });
+  const skillsArea = makeField('TEXTAREA', { name: 'tech_stack', label: 'Compétences' });
+  const company = makeField('INPUT', { name: 'company', label: 'Société' });
+  const address = makeField('INPUT', { name: 'address', label: 'Adresse' });
+  const availabilityText = makeField('INPUT', { name: 'availability', label: 'Disponibilité' });
+  const dropzone = makeField('INPUT', { type: 'file', accept: '.pdf,.docx' });
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.document = {
+    documentElement: { lang: 'fr-FR' },
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [dropzone];
+      if (selector === 'input') return [company, address, availabilityText];
+      if (selector === 'textarea') return [bioArea, skillsArea];
+      return [];
+    }
+  };
+  try {
+    const values = valuesOf({
+      company: 'Swirl SASU',
+      address: '10 rue de la Paix',
+      bio: 'Senior full-stack freelance.',
+      skills: ['Java', 'Angular'],
+      availabilityDate: '2027-02-15',
+      language: 'fr'
+    });
+    const filled = fillFields(values, { name: 'cv.pdf', type: 'application/pdf', base64: btoa('PDF') });
+    assert.equal(filled, 6);
+    assert.equal(bioArea.value, 'Senior full-stack freelance.');
+    assert.equal(skillsArea.value, 'Java, Angular');
+    assert.equal(company.value, 'Swirl SASU');
+    assert.equal(address.value, '10 rue de la Paix');
+    assert.equal(availabilityText.value, '15/02/2027');
+    assert.equal(dropzone.files.length, 1);
+    assert.equal(dropzone.files[0].name, 'cv.pdf');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+  }
+});

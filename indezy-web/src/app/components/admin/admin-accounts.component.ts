@@ -2,28 +2,30 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject, EMPTY, catchError, debounceTime, distinctUntilChanged, finalize, switchMap, takeUntil } from 'rxjs';
 
-import { AdminAccount, AdminAccountPage } from '../../models';
+import { AdminAccount, AdminAccountPage, AdminAccountStatus } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
-/** Accounts found by email or name, newest first, each disabled or enabled again after a confirmation. */
+/** Accounts found by email or name and status filter, newest first, with security and lifecycle controls. */
 @Component({
   providers: [TRANSLATED_PAGINATOR],
   selector: 'app-admin-accounts',
-  imports: [CommonModule, FormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatPaginatorModule,
-    MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
+  imports: [CommonModule, FormsModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatMenuModule, MatPaginatorModule, MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
   templateUrl: './admin-accounts.component.html',
   styleUrls: ['./admin-accounts.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -33,10 +35,12 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
   private readonly destroy$ = new Subject<void>();
-  private readonly searches = new Subject<{ query: string; page: number; seq?: number }>();
+  private readonly searches = new Subject<{ query: string; status: AdminAccountStatus; page: number; seq?: number }>();
   private retrySeq = 0;
 
+  readonly statuses: AdminAccountStatus[] = ['all', 'active', 'disabled', 'deleted', 'unverified'];
   query = '';
+  status: AdminAccountStatus = 'all';
   result?: AdminAccountPage;
   loading = true;
   loadFailed = false;
@@ -45,11 +49,14 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.searches.pipe(
       debounceTime(250),
-      distinctUntilChanged((a, b) => a.query === b.query && a.page === b.page && a.seq === b.seq),
+      distinctUntilChanged((a, b) => a.query === b.query && a.status === b.status && a.page === b.page && a.seq === b.seq),
       switchMap(search => {
         this.loading = true;
         this.loadFailed = false;
-        return this.admin.accounts(search.query, search.page).pipe(
+        const call$ = search.status === 'all'
+          ? this.admin.accounts(search.query, search.page)
+          : this.admin.accounts(search.query, search.page, search.status);
+        return call$.pipe(
           catchError(() => {
             this.loading = false;
             this.loadFailed = true;
@@ -73,11 +80,11 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
   }
 
   search(page = 0): void {
-    this.searches.next({ query: this.query.trim(), page });
+    this.searches.next({ query: this.query.trim(), status: this.status, page });
   }
 
   reload(): void {
-    this.searches.next({ query: this.query.trim(), page: this.result?.page ?? 0, seq: ++this.retrySeq });
+    this.searches.next({ query: this.query.trim(), status: this.status, page: this.result?.page ?? 0, seq: ++this.retrySeq });
   }
 
   pageChanged(event: PageEvent): void {
@@ -107,13 +114,76 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe({
         next: saved => {
-          if (this.result) {
-            this.result = { ...this.result, accounts: this.result.accounts.map(item => item.id === saved.id ? saved : item) };
-          }
+          this.replaceAccount(saved);
           this.notifications.success(disabling ? 'admin.disabledDone' : 'admin.enabledDone');
         },
         error: () => this.notifications.error('admin.saveError')
       });
     });
+  }
+
+  forceSignOut(account: AdminAccount): void {
+    if (this.toggling.has(account.id)) {
+      return;
+    }
+    this.toggling.add(account.id);
+    this.admin.forceSignOut(account.id).pipe(
+      finalize(() => this.toggling.delete(account.id)),
+      takeUntil(this.destroy$)
+    ).subscribe({
+      next: saved => {
+        this.replaceAccount(saved);
+        this.notifications.success('admin.signedOutDone');
+      },
+      error: () => this.notifications.error('admin.saveError')
+    });
+  }
+
+  resetTwoFactor(account: AdminAccount): void {
+    if (this.toggling.has(account.id)) {
+      return;
+    }
+    this.confirm.confirm({
+      titleKey: 'admin.reset2faTitle',
+      messageKey: 'admin.reset2faMessage',
+      messageParams: { name: account.email },
+      confirmKey: 'admin.reset2fa',
+      danger: true
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.toggling.add(account.id);
+      this.admin.resetTwoFactor(account.id).pipe(
+        finalize(() => this.toggling.delete(account.id)),
+        takeUntil(this.destroy$)
+      ).subscribe({
+        next: saved => {
+          this.replaceAccount(saved);
+          this.notifications.success('admin.reset2faDone');
+        },
+        error: () => this.notifications.error('admin.saveError')
+      });
+    });
+  }
+
+  resendVerification(account: AdminAccount): void {
+    if (this.toggling.has(account.id)) {
+      return;
+    }
+    this.toggling.add(account.id);
+    this.admin.resendVerification(account.id).pipe(
+      finalize(() => this.toggling.delete(account.id)),
+      takeUntil(this.destroy$)
+    ).subscribe({
+      next: () => this.notifications.success('admin.verificationResent'),
+      error: () => this.notifications.error('admin.saveError')
+    });
+  }
+
+  private replaceAccount(saved: AdminAccount): void {
+    if (this.result) {
+      this.result = { ...this.result, accounts: this.result.accounts.map(item => item.id === saved.id ? saved : item) };
+    }
   }
 }

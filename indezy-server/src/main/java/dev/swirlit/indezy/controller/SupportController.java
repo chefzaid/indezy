@@ -83,20 +83,34 @@ public class SupportController {
         return support.resolve(SecurityUtils.getCurrentUserId(), id);
     }
 
-    @Operation(summary = "Every request to support, open ones first", description = "Administrators only")
+    @Operation(summary = "Every request to support, open ones first, optionally filtered by kind and search text", description = "Administrators only")
     @GetMapping("/admin/support/requests")
     public ResponseEntity<List<SupportDtos.Received>> received(@RequestParam(required = false) Integer page,
-                                                               @RequestParam(required = false) Integer size) {
+                                                               @RequestParam(required = false) Integer size,
+                                                               @RequestParam(required = false) dev.swirlit.indezy.model.SupportRequest.Kind kind,
+                                                               @RequestParam(required = false) String q) {
         var pageRequest = OptionalPagination.pageRequest(page, size);
-        if (pageRequest != null) {
+        if (pageRequest != null && kind == null && (q == null || q.isBlank())) {
             return OptionalPagination.page(support.received(SecurityUtils.getCurrentUserId(), pageRequest));
         }
-        return OptionalPagination.slice(support.received(SecurityUtils.getCurrentUserId()), null, null);
+        return OptionalPagination.slice(support.received(SecurityUtils.getCurrentUserId(), kind, q), null, null);
     }
 
     @Operation(summary = "Answer a request to support, closing it on request", description = "Administrators only; emails the member")
     @PutMapping("/admin/support/requests/{id}")
     public SupportDtos.Request answer(@PathVariable Long id, @Valid @RequestBody SupportDtos.Answer answer) {
         return support.answer(SecurityUtils.getCurrentUserId(), id, answer);
+    }
+
+    @Operation(summary = "Close a support request without sending a reply", description = "Administrators only")
+    @PostMapping("/admin/support/requests/{id}/close")
+    public SupportDtos.Request close(@PathVariable Long id) {
+        return support.close(SecurityUtils.getCurrentUserId(), id);
+    }
+
+    @Operation(summary = "Reopen a closed support request", description = "Administrators only")
+    @PostMapping("/admin/support/requests/{id}/reopen")
+    public SupportDtos.Request reopen(@PathVariable Long id) {
+        return support.reopen(SecurityUtils.getCurrentUserId(), id);
     }
 }

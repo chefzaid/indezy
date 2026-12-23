@@ -10,6 +10,8 @@ const fillBtn = document.getElementById('fill-btn');
 const optionsBtn = document.getElementById('options-btn');
 const cvSection = document.getElementById('cv-section');
 const cvSelect = document.getElementById('cv-profile');
+const cvLayoutSelect = document.getElementById('cv-layout');
+const cvFormatSelect = document.getElementById('cv-format');
 const status = document.getElementById('status');
 
 const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -22,7 +24,9 @@ if (!webPage) {
 
 const { base: savedBase } = await chrome.storage.sync.get('base');
 const baseUrl = normalizeBase(savedBase) ?? DEFAULT_BASE;
-const { token, cvProfileId } = await chrome.storage.local.get(['token', 'cvProfileId']);
+const { token, cvProfileId, cvLayout, cvFormat } = await chrome.storage.local.get(['token', 'cvProfileId', 'cvLayout', 'cvFormat']);
+cvLayoutSelect.value = cvLayout === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED';
+cvFormatSelect.value = cvFormat === 'DOCX' ? 'DOCX' : 'PDF';
 
 if (token) {
   try {
@@ -39,8 +43,11 @@ if (token) {
   } catch {
     // Popup stays usable for "Add to pipeline" even when the API is unreachable.
   }
-} else if (webPage) {
-  status.textContent = chrome.i18n.getMessage('popupTokenMissing');
+} else {
+  fillBtn.disabled = true;
+  if (webPage) {
+    status.textContent = chrome.i18n.getMessage('popupTokenMissing');
+  }
 }
 
 cvSelect.addEventListener('change', async () => {
@@ -49,6 +56,14 @@ cvSelect.addEventListener('change', async () => {
   } else {
     await chrome.storage.local.remove('cvProfileId');
   }
+});
+
+cvLayoutSelect.addEventListener('change', async () => {
+  await chrome.storage.local.set({ cvLayout: cvLayoutSelect.value });
+});
+
+cvFormatSelect.addEventListener('change', async () => {
+  await chrome.storage.local.set({ cvFormat: cvFormatSelect.value });
 });
 
 let pending = false;

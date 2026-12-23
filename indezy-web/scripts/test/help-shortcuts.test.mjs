@@ -7,7 +7,8 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 const article = language => read(`src/assets/help/${language}/shortcuts.md`);
 
 test('lists every Alt + Shift shortcut of the app', () => {
-  const keys = [...read('src/app/shared/shortcuts/keyboard-shortcuts.service.ts').matchAll(/case 'Key([A-Z])'/g)].map(match => match[1]);
+  const keys = [...read('src/app/shared/shortcuts/keyboard-shortcuts.service.ts').matchAll(/case '(?:Key([A-Z])|([a-z]))'/g)]
+    .map(match => (match[1] ?? match[2]).toUpperCase());
   assert.ok(keys.length >= 5, 'the service names its shortcuts');
   for (const key of keys) {
     assert.ok(article('en').includes(`\`Alt + Shift + ${key}\``), `Alt + Shift + ${key} in the English article`);

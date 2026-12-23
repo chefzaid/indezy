@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, Input } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -15,10 +19,11 @@ import { NetworkNavComponent } from '../nav/network-nav.component';
 import { POST_KIND_ICONS } from '../post-kind/post-kind-fields.component';
 import { finalize } from 'rxjs';
 
-/** The reader's drafts (`/network/drafts`): the scheduled ones first, each to publish now or delete. */
+/** The reader's drafts (`/network/drafts`): the scheduled ones first, each to edit, reschedule, publish now or delete. */
 @Component({
   selector: 'app-network-drafts',
-  imports: [NetworkNavComponent, DatePipe, MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PageHeaderComponent],
+  imports: [NetworkNavComponent, DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
+    MatProgressSpinnerModule, TranslateModule, PageHeaderComponent],
   templateUrl: './network-drafts.component.html',
   styleUrls: ['./network-drafts.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -36,6 +41,10 @@ export class NetworkDraftsComponent implements OnInit {
   readonly kindIcons = POST_KIND_ICONS;
   drafts: NetworkDraft[] = [];
   loaded = false;
+  editingId: number | null = null;
+  saving = false;
+  readonly editText = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(3000)] });
+  readonly editScheduleAt = new FormControl('', { nonNullable: true });
 
   ngOnInit(): void {
     this.network.drafts().subscribe({
@@ -45,6 +54,49 @@ export class NetworkDraftsComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: () => this.notifications.error('network.drafts.loadError')
+    });
+  }
+
+  /** Opens inline edit and rescheduling controls for a draft. */
+  startEdit(draft: NetworkDraft): void {
+    this.editingId = draft.id;
+    this.editText.setValue(draft.text);
+    this.editScheduleAt.setValue(draft.scheduledAt ? toLocalDateTimeInput(draft.scheduledAt) : '');
+    this.changes.markForCheck();
+  }
+
+  cancelEdit(): void {
+    this.editingId = null;
+    this.saving = false;
+    this.changes.markForCheck();
+  }
+
+  clearSchedule(): void {
+    this.editScheduleAt.setValue('');
+  }
+
+  /** Saves updated text and/or schedule time for the edited draft. */
+  saveEdit(draft: NetworkDraft): void {
+    const trimmed = this.editText.value.trim();
+    if (!trimmed || this.editText.invalid || this.saving) {
+      return;
+    }
+    const scheduledAt = this.editScheduleAt.value ? new Date(this.editScheduleAt.value).toISOString() : null;
+    this.saving = true;
+    this.changes.markForCheck();
+    this.network.updateDraft(draft.id, trimmed, scheduledAt, draft.kind, draft.details, draft.poll).pipe(finalize(() => {
+      this.saving = false;
+      this.changes.markForCheck();
+    })).subscribe({
+      next: updated => {
+        this.drafts = this.drafts.map(item => item.id === draft.id ? updated : item);
+        this.editingId = null;
+        this.notifications.success('network.drafts.updated');
+        this.changes.markForCheck();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.notifications.error(error.status === 400 ? 'network.drafts.scheduleError' : 'network.drafts.saveError');
+      }
     });
   }
 
@@ -112,4 +164,13 @@ export class NetworkDraftsComponent implements OnInit {
       }
     });
   }
+}
+
+function toLocalDateTimeInput(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

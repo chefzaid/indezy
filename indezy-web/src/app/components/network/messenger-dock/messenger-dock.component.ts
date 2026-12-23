@@ -2,16 +2,19 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, NgZone, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
-import { debounceTime, filter, interval } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, filter, interval, of, switchMap } from 'rxjs';
 
-import { Conversation } from '../../../models';
+import { Conversation, MemberCard } from '../../../models';
+import { NetworkService } from '../../../services/network/network.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NetworkStreamService } from '../../../services/network/network-stream.service';
+import { NotificationService } from '../../../services/notification/notification.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { MessageThreadComponent } from '../messages/message-thread.component';
 import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
@@ -34,19 +37,20 @@ interface ChatWindow {
 
 /**
  * The messenger corner, as on LinkedIn or Facebook: a bar at the bottom right of every page with the unread count,
- * opening the list of conversations, each with whether the member is online; a conversation opens as a small chat window
- * beside it (a few at once, the oldest closing first), to read and answer without leaving the page. Not on the Messages
- * page itself, nor for a visitor who has not joined the network.
+ * opening the list of conversations, message requests, search, and quick new-message picker; a conversation opens as a
+ * small chat window beside it (a few at once, the oldest closing first), to read and answer without leaving the page.
  */
 @Component({
   selector: 'app-messenger-dock',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule, TranslateModule, MemberAvatarComponent, MessageThreadComponent, TimeAgoPipe],
+  imports: [RouterLink, ReactiveFormsModule, MatButtonModule, MatIconModule, MatTooltipModule, TranslateModule, MemberAvatarComponent, MessageThreadComponent, TimeAgoPipe],
   templateUrl: './messenger-dock.component.html',
   styleUrls: ['./messenger-dock.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MessengerDockComponent implements OnInit {
   private readonly api = inject(NetworkMessagesService);
+  private readonly network = inject(NetworkService, { optional: true });
+  private readonly notifications = inject(NotificationService, { optional: true });
   private readonly stream = inject(NetworkStreamService);
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
@@ -55,6 +59,14 @@ export class MessengerDockComponent implements OnInit {
   private readonly zone = inject(NgZone);
 
   conversations: Conversation[] = [];
+  /** Pending incoming message requests surfaced inside the dock. */
+  requests: Conversation[] = [];
+  /** Filters visible conversations in the dock list. */
+  readonly search = new FormControl('', { nonNullable: true });
+  /** New-message member picker state. */
+  composingNew = false;
+  readonly memberQuery = new FormControl('', { nonNullable: true });
+  foundMembers: MemberCard[] = [];
   /** The visitor has not joined the network: no corner. */
   notMember = false;
   /** The conversations were read once: until then (the server out of reach, say), no corner. */
@@ -82,6 +94,25 @@ export class MessengerDockComponent implements OnInit {
       }
       this.changes.markForCheck();
     });
+    this.search.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.changes.markForCheck());
+    this.memberQuery.valueChanges.pipe(
+      debounceTime(200),
+      distinctUntilChanged(),
+      switchMap(typed => {
+        const trimmed = typed.trim();
+        if (!trimmed || !this.network || typeof this.network.searchMembers !== 'function') {
+          return of([]);
+        }
+        return this.network.searchMembers(trimmed, 0, {}, true).pipe(
+          switchMap(dir => of(dir.members.slice(0, 6))),
+          catchError(() => of([]))
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(members => {
+      this.foundMembers = members;
+      this.changes.markForCheck();
+    });
     this.load();
     this.stream.events.pipe(filter(event => event.type === 'message' || event.type === 'read'), debounceTime(DOCK_SETTLE_MS),
       takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
@@ -99,12 +130,25 @@ export class MessengerDockComponent implements OnInit {
     return this.loaded && !this.notMember && !this.onMessagesPage;
   }
 
-  /** The unread conversations, the muted aside, as the menu's count says. */
+  /** The unread conversations (plus incoming message requests), the muted aside. */
   get unread(): number {
-    return this.conversations.filter(conversation => !conversation.muted && conversation.unread > 0).length;
+    return this.conversations.filter(conversation => !conversation.muted && conversation.unread > 0).length + this.requests.length;
   }
 
-  /** Reads the conversations, but on the Messages page, which reads and shows them itself (the dock hidden there). */
+  /** Conversations matching the dock filter input. */
+  get filteredConversations(): Conversation[] {
+    const query = this.search.value.trim().toLowerCase();
+    if (!query) {
+      return this.conversations;
+    }
+    return this.conversations.filter(item =>
+      this.title(item).toLowerCase().includes(query) ||
+      (item.with?.handle ?? '').toLowerCase().includes(query) ||
+      (item.last?.text ?? '').toLowerCase().includes(query)
+    );
+  }
+
+  /** Reads the conversations and pending requests, except on the Messages page. */
   load(): void {
     if (this.onMessagesPage) {
       return;
@@ -120,11 +164,48 @@ export class MessengerDockComponent implements OnInit {
         this.changes.markForCheck();
       }
     });
+    if (typeof this.api.requests === 'function') {
+      this.api.requests(true).subscribe({
+        next: requests => {
+          this.requests = requests;
+          this.changes.markForCheck();
+        },
+        error: () => undefined
+      });
+    }
   }
 
   toggleList(): void {
     this.listOpen = !this.listOpen;
     this.changes.markForCheck();
+  }
+
+  toggleNewMessage(): void {
+    this.composingNew = !this.composingNew;
+    if (!this.composingNew) {
+      this.memberQuery.setValue('', { emitEvent: false });
+      this.foundMembers = [];
+    }
+    this.changes.markForCheck();
+  }
+
+  /** Opens or starts a direct conversation with a searched member right from the dock. */
+  startConversation(member: MemberCard): void {
+    if (typeof this.api.open !== 'function') {
+      return;
+    }
+    this.api.open(member.handle).subscribe({
+      next: conversation => {
+        this.composingNew = false;
+        this.memberQuery.setValue('', { emitEvent: false });
+        this.foundMembers = [];
+        this.changed(conversation);
+        this.openChat(conversation.id);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.notifications?.error(error.status === 429 ? 'network.messages.tooManyNew' : 'network.messages.openError');
+      }
+    });
   }
 
   /** Opens the conversation as a chat window, unfolded, the oldest window closing when there is no room left. */
@@ -151,8 +232,9 @@ export class MessengerDockComponent implements OnInit {
     this.changes.markForCheck();
   }
 
-  /** The conversation changed in its window (a message went, it was read, or archived): its row follows. */
+  /** The conversation changed in its window (a message went, it was read, accepted, or archived): its row follows. */
   changed(conversation: Conversation): void {
+    this.requests = this.requests.filter(item => item.id !== conversation.id);
     if (conversation.archived) {
       this.left(conversation.id);
       return;
@@ -162,15 +244,16 @@ export class MessengerDockComponent implements OnInit {
     this.changes.markForCheck();
   }
 
-  /** The conversation was left (a group): its window closes and its row goes. */
+  /** The conversation was left (a group) or a request declined: its window closes and its row goes. */
   left(id: number): void {
     this.close(id);
     this.conversations = this.conversations.filter(item => item.id !== id);
+    this.requests = this.requests.filter(item => item.id !== id);
     this.changes.markForCheck();
   }
 
   conversation(id: number): Conversation | undefined {
-    return this.conversations.find(item => item.id === id);
+    return this.conversations.find(item => item.id === id) ?? this.requests.find(item => item.id === id);
   }
 
   title(conversation: Conversation | undefined): string {

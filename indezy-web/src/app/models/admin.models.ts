@@ -1,5 +1,5 @@
 /** Features an administrator can turn off without redeploying. */
-export type FeatureFlag = 'OFFER_FEED' | 'PUBLIC_PROFILES' | 'DATA_IMPORT' | 'YEARLY_REVIEW' | 'SOCIAL_NETWORK';
+export type FeatureFlag = 'OFFER_FEED' | 'PUBLIC_PROFILES' | 'DATA_IMPORT' | 'YEARLY_REVIEW' | 'SOCIAL_NETWORK' | 'AI' | 'WEBHOOKS' | 'BOOKINGS';
 
 /** What the signed-in account may open. */
 export interface Capabilities {
@@ -22,6 +22,8 @@ export interface AdminOverview {
   featureWorkspaces: Record<string, number>;
 }
 
+export type AdminAccountStatus = 'all' | 'active' | 'disabled' | 'deleted' | 'unverified';
+
 export interface AdminAccount {
   id: number;
   email: string;
@@ -31,6 +33,9 @@ export interface AdminAccount {
   disabledAt?: string | null;
   deleted: boolean;
   admin: boolean;
+  emailVerified?: boolean;
+  twoFactorEnabled?: boolean;
+  lastLoginAt?: string | null;
 }
 
 export interface AdminAccountPage {
@@ -43,4 +48,39 @@ export interface AdminAccountPage {
 export interface FeatureState {
   flag: FeatureFlag;
   enabled: boolean;
+}
+
+export interface SanctionedMember {
+  accountId: number;
+  handle: string | null;
+  name: string | null;
+  banned: boolean;
+  bannedAt: string | null;
+  suspendedUntil: string | null;
+}
+
+export interface AiFeatureSpend {
+  feature: string;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  costMicros: number;
+}
+
+export interface AiAccountSpend {
+  accountId: number;
+  email: string;
+  requests: number;
+  costMicros: number;
+  ownKey: boolean;
+}
+
+export interface AiSpendSummary {
+  month: string;
+  totalRequests: number;
+  totalCostMicros: number;
+  indezyKeyCostMicros: number;
+  ownKeyCostMicros: number;
+  byFeature: AiFeatureSpend[];
+  topAccounts: AiAccountSpend[];
 }

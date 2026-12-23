@@ -41,9 +41,18 @@ const KINDS: { kind: Kind; icon: string; link: (hit: SearchHit) => (string | num
   { kind: 'quotes', icon: 'request_quote', link: () => ['/quotes'], queryParams: hit => hit.title ? { q: hit.title } : undefined },
   { kind: 'expenses', icon: 'receipt', link: () => ['/expenses'], queryParams: expenseMonthParams },
   { kind: 'sources', icon: 'source', link: () => ['/sources'], queryParams: hit => hit.title ? { q: hit.title } : undefined },
+  { kind: 'purchaseOrders', icon: 'assignment', link: hit => hit.projectId ? ['/projects', hit.projectId] : ['/projects'] },
+  { kind: 'trainings', icon: 'school', link: () => ['/documents'] },
+  { kind: 'documents', icon: 'folder_shared', link: () => ['/documents'] },
+  { kind: 'interactions', icon: 'history', link: hit => ['/contacts', hit.id] },
+  { kind: 'cvProfiles', icon: 'description', link: () => ['/profile'], queryParams: () => ({ tab: 'cv' }) },
+  { kind: 'emailTemplates', icon: 'mail', link: () => ['/profile'], queryParams: () => ({ tab: 'emails' }) },
   { kind: 'members', icon: 'diversity_3', link: hit => ['/m', hit.handle ?? ''] },
   { kind: 'posts', icon: 'forum', link: hit => ['/network/posts', hit.id] },
-  { kind: 'messages', icon: 'chat', link: hit => ['/network/messages', hit.id] }
+  { kind: 'messages', icon: 'chat', link: hit => ['/network/messages', hit.id] },
+  { kind: 'communities', icon: 'groups', link: hit => ['/network/communities', hit.handle ?? ''] },
+  { kind: 'events', icon: 'event', link: hit => ['/network/events', hit.id] },
+  { kind: 'ideas', icon: 'lightbulb', link: hit => ['/network/ideas', hit.id] }
 ];
 
 /**

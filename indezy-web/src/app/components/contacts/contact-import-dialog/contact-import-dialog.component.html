@@ -13,7 +13,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'contacts.import.defaultCity' | translate }}</mat-label>
-        <input matInput [(ngModel)]="defaultCity" maxlength="100" data-import-default-city>
+        <input matInput autocomplete="address-level2" [(ngModel)]="defaultCity" maxlength="100" data-import-default-city>
       </mat-form-field>
     </div>
   }

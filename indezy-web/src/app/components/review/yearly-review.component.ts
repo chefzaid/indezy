@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,13 +25,13 @@ export const FIRST_REVIEW_YEAR = 2000;
 
 /**
  * A freelancer's year in review: the missions won and worked in it, the revenue they brought against the year before,
- * the opportunities opened and how they ended, the skills most asked for and the network built, exportable as a PDF in
- * the language of the interface.
+ * actual billing/expenses/quotes/trainings/testimonials, the opportunities opened and how they ended, the skills most
+ * asked for and the network built, exportable as a PDF in FR or EN.
  */
 @Component({
   selector: 'app-yearly-review',
-  imports: [ShareToNetworkComponent, PageHeaderComponent, 
-    CommonModule, RouterModule, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule,
+  imports: [ShareToNetworkComponent, PageHeaderComponent,
+    CommonModule, RouterModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule,
     TranslateModule, LoadingComponent, LoadFailedComponent
   ],
   templateUrl: './yearly-review.component.html',
@@ -41,11 +42,14 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
   readonly currentYear = new Date().getFullYear();
   readonly firstYear = FIRST_REVIEW_YEAR;
   year = this.currentYear;
+  private pdfLanguageOverride: 'FR' | 'EN' | null = null;
   review?: YearlyReview;
   isLoading = false;
   loadFailed = false;
   isDownloading = false;
 
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private freelanceId?: number;
   /**
    * The year as a post, "Un an de freelance": the missions, the days worked and the skills most asked for as tags, never a
@@ -70,7 +74,19 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.freelanceId = this.auth.getUser()?.id;
+    const rawYear = Number(this.route?.snapshot?.queryParamMap?.get('year'));
+    if (Number.isInteger(rawYear) && rawYear >= FIRST_REVIEW_YEAR && rawYear <= this.currentYear) {
+      this.year = rawYear;
+    }
     this.load();
+  }
+
+  get pdfLanguage(): 'FR' | 'EN' {
+    return this.pdfLanguageOverride ?? (this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR');
+  }
+
+  setPdfLanguage(language: 'FR' | 'EN'): void {
+    this.pdfLanguageOverride = language;
   }
 
   ngOnDestroy(): void {
@@ -79,13 +95,21 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  /** Moves to the year before or after, never past the current one. */
+  /** Moves to the year before or after, never past the current one, syncing `?year=` in the URL. */
   changeYear(step: number): void {
     const year = this.year + step;
     if (year < FIRST_REVIEW_YEAR || year > this.currentYear) {
       return;
     }
     this.year = year;
+    if (this.router && this.route) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { year: year === this.currentYear ? null : year },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+    }
     this.load();
   }
 
@@ -112,7 +136,9 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
       return false;
     }
     const network = review.network;
-    return review.missions.length === 0 && review.pipeline.opened === 0 &&
+    const fin = review.financials;
+    const hasFin = !!fin && (fin.invoicedHt > 0 || fin.expensesTtc > 0 || fin.quotesSent > 0 || fin.trainingsCount > 0 || fin.testimonialsReceived > 0);
+    return !hasFin && review.missions.length === 0 && review.pipeline.opened === 0 &&
       network.clients + network.esns + network.contacts + network.exchanges === 0;
   }
 
@@ -120,7 +146,7 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
     if (!this.freelanceId || this.isDownloading) {
       return;
     }
-    const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
+    const language = this.pdfLanguage;
     const year = this.year;
     this.isDownloading = true;
     this.reviews.downloadPdf(this.freelanceId, year, language).pipe(takeUntil(this.destroy$)).subscribe({

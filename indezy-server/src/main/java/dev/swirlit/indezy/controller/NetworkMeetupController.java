@@ -96,4 +96,24 @@ public class NetworkMeetupController {
         return ResponseEntity.ok().contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"indezy-event-" + id + ".ics\"").body(body);
     }
+
+    @Operation(summary = "Discussion comments on an event, oldest first")
+    @GetMapping("/{id}/comments")
+    public java.util.List<NetworkMeetupDtos.Comment> comments(@PathVariable Long id) {
+        return meetups.comments(SecurityUtils.getCurrentUserId(), id);
+    }
+
+    @Operation(summary = "Post a discussion comment on an event")
+    @PostMapping("/{id}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public NetworkMeetupDtos.Comment addComment(@PathVariable Long id, @Valid @RequestBody NetworkMeetupDtos.NewComment request) {
+        return meetups.addComment(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    @Operation(summary = "Delete a discussion comment on an event")
+    @DeleteMapping("/{id}/comments/{commentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteComment(@PathVariable Long id, @PathVariable Long commentId) {
+        meetups.deleteComment(SecurityUtils.getCurrentUserId(), id, commentId);
+    }
 }

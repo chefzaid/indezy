@@ -77,6 +77,69 @@
             <p class="hint" data-admin-help-feedback-none>{{ 'admin.helpFeedbackNone' | translate }}</p>
           }
         </mat-card>
+        @if (aiSpend; as spend) {
+          <mat-card class="section" data-admin-ai-spend>
+            <h2>{{ 'admin.aiSpend.title' | translate:{ month: spend.month } }}</h2>
+            <p class="hint">
+              {{ 'admin.aiSpend.summary' | translate:{
+                requests: spend.totalRequests,
+                indezy: (dollars(spend.indezyKeyCostMicros) | number:'1.2-2'),
+                ownKey: (dollars(spend.ownKeyCostMicros) | number:'1.2-2')
+              } }}
+            </p>
+            @if (spend.byFeature.length) {
+              <div class="table-scroll">
+                <table class="adoption">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'admin.aiSpend.feature' | translate }}</th>
+                      <th scope="col" class="numeric">{{ 'admin.aiSpend.requests' | translate }}</th>
+                      <th scope="col" class="numeric">{{ 'admin.aiSpend.cost' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of spend.byFeature; track row.feature) {
+                      <tr>
+                        <td>{{ row.feature }}</td>
+                        <td class="numeric">{{ row.requests }}</td>
+                        <td class="numeric">${{ dollars(row.costMicros) | number:'1.3-3' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="hint">{{ 'admin.aiSpend.none' | translate }}</p>
+            }
+          </mat-card>
+        }
+        @if (offerSites?.sites?.length) {
+          <mat-card class="section" data-admin-offer-sites>
+            <h2>{{ 'admin.offerSites.title' | translate }}</h2>
+            <div class="table-scroll">
+              <table class="adoption">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'admin.offerSites.site' | translate }}</th>
+                    <th scope="col">{{ 'admin.offerSites.status' | translate }}</th>
+                    <th scope="col" class="numeric">{{ 'admin.offerSites.activeOffers' | translate }}</th>
+                    <th scope="col">{{ 'admin.offerSites.lastRun' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (site of offerSites!.sites; track site.site) {
+                    <tr>
+                      <td>{{ site.name }}</td>
+                      <td>{{ site.status }}</td>
+                      <td class="numeric">{{ site.openOffers }}</td>
+                      <td>{{ site.lastSuccessAt ? (site.lastSuccessAt | date:'short') : '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </mat-card>
+        }
       }
     </mat-tab>
     <mat-tab [label]="'admin.tabs.accounts' | translate">

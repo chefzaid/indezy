@@ -75,6 +75,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
         "OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE LOWER(:pattern) ESCAPE '\\'")
     Page<User> search(@Param("pattern") String pattern, Pageable pageable);
 
+    /** Accounts matching the LIKE pattern and an optional status bucket (active, disabled, deleted, unverified). */
+    @Query("SELECT u FROM User u WHERE (LOWER(u.email) LIKE LOWER(:pattern) ESCAPE '\\' " +
+        "OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE LOWER(:pattern) ESCAPE '\\') " +
+        "AND (:status IS NULL OR :status = '' OR :status = 'all' " +
+        "OR (:status = 'active' AND u.disabledAt IS NULL AND u.deletedAt IS NULL) " +
+        "OR (:status = 'disabled' AND u.disabledAt IS NOT NULL AND u.deletedAt IS NULL) " +
+        "OR (:status = 'deleted' AND u.deletedAt IS NOT NULL) " +
+        "OR (:status = 'unverified' AND u.emailVerified = FALSE AND u.deletedAt IS NULL))")
+    Page<User> searchByStatus(@Param("pattern") String pattern, @Param("status") String status, Pageable pageable);
+
     long countByCreatedAtAfter(LocalDateTime after);
 
     long countByDisabledAtIsNotNull();

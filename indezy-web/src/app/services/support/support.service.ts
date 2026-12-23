@@ -54,4 +54,12 @@ export class SupportService {
   answer(id: number, answer: string, close: boolean): Observable<SupportRequest> {
     return this.http.put<SupportRequest>(`${environment.apiUrl}/admin/support/requests/${id}`, { answer, close }, this.silent());
   }
+
+  close(id: number): Observable<SupportRequest> {
+    return this.http.post<SupportRequest>(`${environment.apiUrl}/admin/support/requests/${id}/close`, {}, this.silent());
+  }
+
+  reopen(id: number): Observable<SupportRequest> {
+    return this.http.post<SupportRequest>(`${environment.apiUrl}/admin/support/requests/${id}/reopen`, {}, this.silent());
+  }
 }

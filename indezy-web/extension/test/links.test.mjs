@@ -47,4 +47,7 @@ test('asks for the CV profile picked in the options first, then sends the postin
   for (const ignored of [null, '', 0, -3, 1.5, 'abc', '12&x=1']) {
     assert.equal(cvQuery('', ignored), '', String(ignored));
   }
+  assert.equal(cvQuery('Java', 5, 'ANONYMOUS', 'DOCX'), '?profileId=5&posting=Java&layout=ANONYMOUS&format=DOCX');
+  assert.equal(cvQuery('', null, 'ANONYMOUS', 'PDF'), '?layout=ANONYMOUS');
+  assert.equal(cvQuery('', null, 'NAMED', 'DOCX'), '?format=DOCX');
 });

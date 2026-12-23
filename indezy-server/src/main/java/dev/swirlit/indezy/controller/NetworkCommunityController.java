@@ -77,17 +77,43 @@ public class NetworkCommunityController {
         return communities.leave(SecurityUtils.getCurrentUserId(), slug);
     }
 
-    @Operation(summary = "A community's posts, the newest first, 20 a page")
+    @Operation(summary = "A community's posts, the newest first, 20 a page; q searches within the community")
     @GetMapping("/{slug}/posts")
-    public NetworkDtos.Posts posts(@PathVariable String slug, @RequestParam(defaultValue = "0") int page) {
-        return communities.posts(SecurityUtils.getCurrentUserId(), slug, page);
+    public NetworkDtos.Posts posts(@PathVariable String slug, @RequestParam(defaultValue = "0") int page,
+                                   @RequestParam(defaultValue = "") @Size(max = 100) String q) {
+        return communities.posts(SecurityUtils.getCurrentUserId(), slug, page, q);
     }
 
-    @Operation(summary = "Post in a community, for its members", description = "202 without a post when the spam score holds it")
+    @Operation(summary = "Post in a community, for its members (supports files, polls, post kinds, @mentions)",
+        description = "202 without a post when the spam score holds it")
     @PostMapping("/{slug}/posts")
-    public ResponseEntity<NetworkDtos.Post> post(@PathVariable String slug, @Valid @RequestBody NetworkCommunityDtos.NewCommunityPost request) {
+    public ResponseEntity<NetworkDtos.Post> post(@PathVariable String slug, @Valid @RequestBody NetworkDtos.NewPost request) {
         return communities.post(SecurityUtils.getCurrentUserId(), slug, request).map(post -> ResponseEntity.status(HttpStatus.CREATED).body(post))
             .orElseGet(() -> ResponseEntity.accepted().build());
+    }
+
+    @Operation(summary = "Pin a post to the top of a community: its moderators or the administrators")
+    @PutMapping("/{slug}/pin/{postId}")
+    public NetworkCommunityDtos.Page pinPost(@PathVariable String slug, @PathVariable Long postId) {
+        return communities.pinPost(SecurityUtils.getCurrentUserId(), slug, postId);
+    }
+
+    @Operation(summary = "Unpin the pinned post of a community: its moderators or the administrators")
+    @DeleteMapping("/{slug}/pin")
+    public NetworkCommunityDtos.Page unpinPost(@PathVariable String slug) {
+        return communities.pinPost(SecurityUtils.getCurrentUserId(), slug, null);
+    }
+
+    @Operation(summary = "Members banned/removed from a community: its moderators or the administrators")
+    @GetMapping("/{slug}/banned")
+    public List<NetworkDtos.MemberCard> banned(@PathVariable String slug) {
+        return communities.banned(SecurityUtils.getCurrentUserId(), slug);
+    }
+
+    @Operation(summary = "Unban a removed member from a community: its moderators or the administrators")
+    @DeleteMapping("/{slug}/banned/{handle}")
+    public List<NetworkDtos.MemberCard> unban(@PathVariable String slug, @PathVariable String handle) {
+        return communities.unban(SecurityUtils.getCurrentUserId(), slug, handle);
     }
 
     @Operation(summary = "Remove a post from a community, deleting it: its moderators or the administrators")

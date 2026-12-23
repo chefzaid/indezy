@@ -14,7 +14,7 @@
   @for (attachment of attachments; track attachment.id) {
     <div class="attachment">
       @if (renamingId === attachment.id) {
-        <input class="rename-input" type="text" [(ngModel)]="renameValue" maxlength="255"
+        <input class="rename-input" type="text" autocomplete="off" [(ngModel)]="renameValue" maxlength="255"
           (keydown.enter)="saveRename(attachment)" (keydown.escape)="cancelRename()"
           [attr.aria-label]="'projects.attachments.rename' | translate" data-attachment-rename-input>
         <button mat-icon-button type="button" (click)="saveRename(attachment)" [disabled]="renaming"

@@ -311,7 +311,13 @@
       "usualAnswer": "répond en général en {{days}} jours",
       "usualAnswerOne": "répond en général en un jour",
       "usualAnswerToday": "répond en général le jour même",
-      "draftFollowUp": "Rédiger une relance à {{name}} (IA)"
+      "draftFollowUp": "Rédiger une relance à {{name}} (IA)",
+      "upcomingBookings": "Appels réservés à venir",
+      "expiringQuotes": "Devis arrivant à échéance",
+      "unsubmittedReports": "CRA mensuels à soumettre",
+      "craDraft": "Brouillon",
+      "craMissing": "Manquant",
+      "pendingTestimonials": "Recommandations à valider"
     },
     "estimatedRevenueHint": "Valeur de vos missions acceptées sur toute leur durée : TJM × jours travaillés (218 par an quand la mission n'en indique pas), jusqu'à sa fin ou au jour où elle a été terminée.",
     "forecastRevenueHint": "Ce que vos missions acceptées rapporteront encore, d'aujourd'hui à leur fin : toute leur valeur avant qu'elles commencent, rien une fois finies.",
@@ -463,7 +469,10 @@
       "error": "L'étape n'a pas pu être changée : réessayez."
     },
     "rateDelta": "Écart",
-    "estimatedNetRate": "TJM net estimé"
+    "estimatedNetRate": "TJM net estimé",
+    "ytdInvoiced": "Facturé HT ({{year}})",
+    "ytdUnpaid": "Impayés TTC ({{year}})",
+    "ytdExpenses": "Frais ({{year}})"
   },
   "projects": {
     "title": "Opportunités",
@@ -3588,7 +3597,16 @@
       "sources": "Sources",
       "members": "Membres",
       "posts": "Publications",
-      "messages": "Messages"
+      "messages": "Messages",
+      "purchaseOrders": "Bons de commande",
+      "trainings": "Formations et certifications",
+      "documents": "Documents administratifs",
+      "interactions": "Échanges contacts",
+      "cvProfiles": "Profils de CV",
+      "emailTemplates": "Modèles d'e-mails",
+      "communities": "Communautés",
+      "events": "Événements réseau",
+      "ideas": "Boîte à idées"
     },
     "found": "{{count}} résultats",
     "foundOne": "{{count}} résultat"
@@ -3632,7 +3650,21 @@
     "contacts": "Nouveaux contacts",
     "exchanges": "Échanges enregistrés",
     "share": "Un an de freelance, {{year}} : {{missions}} missions, {{days}} jours travaillés. Compétences les plus demandées : {{skills}}",
-    "daysTarget": "Objectif : {{target}} j ({{share}} %)"
+    "daysTarget": "Objectif : {{target}} j ({{share}} %)",
+    "pdfLanguage": "Langue du PDF",
+    "financialsTitle": "Facturation, frais et développement",
+    "invoicedHt": "Facturé HT",
+    "paidTtc": "Encaissé TTC",
+    "creditNotesHt": "Avoirs HT",
+    "forfaitInvoicedHt": "Forfait facturé HT",
+    "expensesHt": "Frais HT",
+    "netResultHt": "Résultat net HT",
+    "quotesSent": "Devis envoyés",
+    "acceptedShort": "acceptés",
+    "trainings": "Formations",
+    "certificationsShort": "certifications",
+    "testimonials": "Recommandations reçues",
+    "approvedShort": "approuvées"
   },
   "onboarding": {
     "pageTitle": "Bienvenue",
@@ -3813,6 +3845,18 @@
       "SOCIAL_NETWORK": {
         "name": "Réseau des membres",
         "description": "Les membres se suivent, publient et s'écrivent. Désactivé tant qu'il n'est pas activé."
+      },
+      "AI": {
+        "title": "Fonctionnalités IA",
+        "description": "Tous les assistants IA, rédaction, tri, débrief et pilote automatique."
+      },
+      "WEBHOOKS": {
+        "title": "Webhooks",
+        "description": "Webhooks sortants des espaces et livraisons."
+      },
+      "BOOKINGS": {
+        "title": "Liens de prise de rendez-vous",
+        "description": "Pages publiques de disponibilité et réservation d'appels."
       }
     },
     "featureOn": "Fonctionnalité activée",
@@ -3890,7 +3934,12 @@
         "byTarget": "Par cible",
         "companies": "Entreprises dont des avis ont été signalés",
         "companyCounts": "{{open}} ouverts sur {{total}}"
-      }
+      },
+      "sanctionedTitle": "Membres suspendus et bannis ({{count}})",
+      "until": "jusqu'au {{date}}",
+      "unban": "Débannir",
+      "liftSuspension": "Lever la suspension",
+      "sanctionLifted": "Sanction levée."
     },
     "support": {
       "answer": "Réponse",
@@ -3902,14 +3951,52 @@
       "filterAll": "Toutes",
       "loadError": "Les demandes n'ont pas pu être chargées.",
       "answerError": "La réponse n'a pas pu partir.",
-      "visitor": "visiteur"
+      "visitor": "visiteur",
+      "kindFilter": "Type",
+      "search": "Rechercher un ticket…",
+      "closeWithoutReply": "Clore sans réponse",
+      "reopen": "Rouvrir",
+      "closed": "Ticket clos.",
+      "reopened": "Ticket rouvert."
     },
     "helpFeedback": "Articles d'aide",
     "helpFeedbackHint": "Ce qu'ont répondu les lecteurs des articles d'aide à « Cet article vous a-t-il aidé ? » ces 90 derniers jours, anonymement, les plus répondus d'abord.",
     "helpFeedbackNone": "Aucune réponse pour l'instant.",
     "article": "Article",
     "helpful": "Utile",
-    "unhelpful": "Pas utile"
+    "unhelpful": "Pas utile",
+    "statusFilters": {
+      "all": "Tous",
+      "active": "Actifs",
+      "disabled": "Désactivés",
+      "deleted": "Supprimés",
+      "unverified": "Non vérifiés"
+    },
+    "lastLogin": "Dernière activité",
+    "unverifiedBadge": "Non vérifié",
+    "forceSignOut": "Déconnecter les sessions",
+    "signedOutDone": "Toutes les sessions actives ont été révoquées.",
+    "reset2fa": "Réinitialiser la 2FA",
+    "reset2faTitle": "Réinitialiser la double authentification",
+    "reset2faMessage": "Désactiver la 2FA et effacer le secret TOTP et les codes de secours pour {{name}} ?",
+    "reset2faDone": "Double authentification réinitialisée.",
+    "resendVerification": "Renvoyer l'e-mail de vérification",
+    "verificationResent": "E-mail de vérification envoyé.",
+    "aiSpend": {
+      "title": "Dépenses IA du mois ({{month}})",
+      "summary": "{{requests}} requêtes · Clé Indezy : {{indezy}} $ · Clé personnelle : {{ownKey}} $",
+      "feature": "Fonctionnalité",
+      "requests": "Requêtes",
+      "cost": "Coût (USD)",
+      "none": "Aucune utilisation IA enregistrée ce mois-ci."
+    },
+    "offerSites": {
+      "title": "Santé des sites d'offres",
+      "site": "Site",
+      "status": "Dernier statut",
+      "activeOffers": "Offres actives",
+      "lastRun": "Dernier succès"
+    }
   },
   "invoices": {
     "title": "Factures",
@@ -4873,7 +4960,9 @@
       "skillPlaceholder": "Une compétence : Kafka, React…",
       "cityPlaceholder": "Une ville",
       "skills": "Compétences",
-      "following": "Abonné"
+      "following": "Abonné",
+      "name": "Nom ou identifiant",
+      "namePlaceholder": "Nom ou @identifiant"
     },
     "feed": {
       "title": "Réseau",
@@ -5115,7 +5204,9 @@
       "publish": "Publier maintenant",
       "published": "Publié",
       "deleteConfirm": "Supprimer ce brouillon ?",
-      "loadError": "Vos brouillons n'ont pas pu être chargés"
+      "loadError": "Vos brouillons n'ont pas pu être chargés",
+      "clearSchedule": "Retirer la programmation",
+      "updated": "Brouillon mis à jour."
     },
     "report": {
       "action": "Signaler",
@@ -5340,7 +5431,8 @@
         "declined": "Demande refusée.",
         "none": "Aucune demande de message en attente."
       },
-      "tooManyNew": "Vous avez ouvert aujourd'hui autant de nouvelles conversations qu'une journée le permet : réessayez demain"
+      "tooManyNew": "Vous avez ouvert aujourd'hui autant de nouvelles conversations qu'une journée le permet : réessayez demain",
+      "feedOffers": "Offres récentes du flux"
     },
     "groups": {
       "new": "Nouveau groupe",
@@ -5358,7 +5450,9 @@
       "leave": "Quitter le groupe",
       "leaveConfirm": "Quitter {{title}} ? Vous ne le lirez plus.",
       "refused": "Chaque membre d'un groupe doit vous suivre ou être suivi par vous",
-      "error": "Le groupe n'a pas pu être modifié"
+      "error": "Le groupe n'a pas pu être modifié",
+      "removeMember": "Retirer un membre",
+      "removeMemberConfirm": "Retirer {{name}} de ce groupe ?"
     },
     "files": {
       "addImages": "Ajouter des images",
@@ -5421,7 +5515,11 @@
       "closeChat": "Fermer la conversation",
       "full": "Ouvrir en grand",
       "unread": "{{count}} non lus",
-      "chatWith": "Conversation avec {{name}}"
+      "chatWith": "Conversation avec {{name}}",
+      "searchPlaceholder": "Filtrer les conversations…",
+      "newMessage": "Nouveau message",
+      "findMember": "Trouver un membre par nom ou identifiant…",
+      "noMatches": "Aucune conversation correspondante."
     },
     "search": {
       "placeholder": "Rechercher dans le réseau…",
@@ -5587,7 +5685,18 @@
       "requestsTab": "Demandes",
       "noRequests": "Aucune demande en attente.",
       "waiting": "Votre demande attend ses modérateurs : une fois accepté, vous lisez et publiez ici.",
-      "privateToRead": "Une communauté privée : demandez à la rejoindre pour la lire et y publier."
+      "privateToRead": "Une communauté privée : demandez à la rejoindre pour la lire et y publier.",
+      "bannedTab": "Bannis",
+      "searchPosts": "Rechercher dans cette communauté",
+      "noPostsFound": "Aucune publication ne correspond à cette recherche.",
+      "pinnedBadge": "Épinglée",
+      "pinPost": "Épingler",
+      "unpinPost": "Désépingler",
+      "pinned": "Publication épinglée.",
+      "unpinned": "Publication désépinglée.",
+      "noBanned": "Aucun membre banni dans cette communauté.",
+      "unban": "Débannir",
+      "unbanned": "Membre débanni."
     },
     "openToWork": {
       "badge": "DISPO",
@@ -5655,7 +5764,8 @@
       "cannotDelete": "D’autres membres la soutiennent ou elle a reçu une réponse : elle reste.",
       "merged": "Fusionnée dans « {{title}} », ses soutiens avec.",
       "supporter": "soutien",
-      "supporters": "soutiens"
+      "supporters": "soutiens",
+      "mergeSearch": "Rechercher l'idée cible"
     },
     "events": {
       "title": "Événements",
@@ -5666,13 +5776,15 @@
       "scope": {
         "UPCOMING": "À venir",
         "ATTENDING": "Mes réponses",
-        "ORGANIZED": "Organisés par moi"
+        "ORGANIZED": "Organisés par moi",
+        "PAST": "Passés"
       },
       "clearTag": "Voir les événements de tous les tags",
       "none": {
         "UPCOMING": "Aucun événement à venir : organisez le premier.",
         "ATTENDING": "Vous n’avez répondu à aucun événement à venir.",
-        "ORGANIZED": "Vous n’avez organisé aucun événement."
+        "ORGANIZED": "Vous n’avez organisé aucun événement.",
+        "PAST": "Aucun événement passé pour le moment."
       },
       "noneFound": "Aucun événement ne correspond.",
       "more": "Voir plus",
@@ -5718,7 +5830,11 @@
         "tagsHint": "Ex. : #kafka #lyon, dix au plus",
         "description": "Description",
         "create": "Publier l’événement"
-      }
+      },
+      "discussion": "Discussion ({{count}})",
+      "noComments": "Aucun commentaire pour le moment. Lancez la discussion !",
+      "commentPlaceholder": "Écrire un commentaire…",
+      "postComment": "Publier"
     },
     "invite": {
       "button": "Inviter sur le réseau",

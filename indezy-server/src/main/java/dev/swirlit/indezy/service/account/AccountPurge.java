@@ -28,7 +28,7 @@ public class AccountPurge {
         "network_follow_requests", "network_restrictions", "network_tag_follows", "network_drafts", "network_reports",
         "network_message_reactions", "network_conversation_members", "support_messages", "support_attachments",
         "support_requests", "network_page_views", "network_community_members", "network_idea_votes",
-        "network_meetup_attendees", "network_meetups", "network_invitations", "network_members",
+        "network_meetup_comments", "network_meetup_attendees", "network_meetups", "network_invitations", "network_members",
         "webhook_events", "webhook_deliveries", "webhooks", "activity_report_days", "interview_step_checklist",
         "interview_steps", "scheduled_contact_emails", "prospection_campaigns", "contact_interactions", "contact_relations", "project_attachments", "project_notes", "project_chat_messages",
         "purchase_orders", "project_referrals", "project_contract_checks", "project_documents", "job_offer_states", "offer_ai_verdicts", "autopilot_drafts", "inbox_emails",
@@ -119,6 +119,7 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM support_messages WHERE request_id IN (SELECT id FROM support_requests WHERE user_id = ?)", u);
         rows += jdbc.update("DELETE FROM support_attachments WHERE request_id IN (SELECT id FROM support_requests WHERE user_id = ?)", u);
         rows += jdbc.update("DELETE FROM support_requests WHERE user_id = ?", u);
+        rows += jdbc.update("UPDATE network_communities SET pinned_post_id = NULL WHERE pinned_post_id IN " + POSTS, u);
         rows += jdbc.update("DELETE FROM network_posts WHERE author_id = ?", u);
         for (String table : List.of("network_likes", "network_comment_likes", "network_mission_takes",
             "network_poll_votes", "network_bookmarks", "network_tag_follows", "network_message_reactions",
@@ -138,6 +139,7 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM network_conversations WHERE id IN " + orphans);
         // The events the account organizes go, with their answers and what told of them.
         String meetups = "(SELECT id FROM network_meetups WHERE organizer_id = ?)";
+        rows += jdbc.update("DELETE FROM network_meetup_comments WHERE author_id = ? OR meetup_id IN " + meetups, u, u);
         rows += jdbc.update("DELETE FROM network_meetup_attendees WHERE meetup_id IN " + meetups, u);
         rows += jdbc.update("DELETE FROM network_notifications WHERE meetup_id IN " + meetups, u);
         rows += jdbc.update("DELETE FROM network_meetups WHERE organizer_id = ?", u);

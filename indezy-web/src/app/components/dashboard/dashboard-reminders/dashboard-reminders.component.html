@@ -203,6 +203,100 @@
         }
       </section>
     }
+    @if (getUpcomingBookings().length > 0) {
+      <section class="reminder-card accent-teal" data-upcoming-bookings>
+        <h3 class="reminder-title">
+          <mat-icon>call</mat-icon>
+          {{ 'dashboard.charts.upcomingBookings' | translate }}
+          <span class="count">{{ getUpcomingBookings().length }}</span>
+        </h3>
+        @for (booking of visible(getUpcomingBookings(), 'bookings'); track booking.bookingId) {
+          <a class="reminder-row" [routerLink]="booking.projectId ? ['/projects', booking.projectId] : ['/calendar']">
+            <span class="primary">{{ booking.name }}</span>
+            @if (booking.company) {
+              <span class="secondary">{{ booking.company }}</span>
+            }
+            <span class="meta">{{ booking.startsAt | date:'EEE d MMM, HH:mm' }}</span>
+          </a>
+        }
+        @if (getUpcomingBookings().length > collapsedSize) {
+          <button type="button" class="toggle-btn" (click)="toggle('bookings')">
+            {{ isExpanded('bookings') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getUpcomingBookings().length }) }}
+          </button>
+        }
+      </section>
+    }
+    @if (getExpiringQuotes().length > 0) {
+      <section class="reminder-card accent-orange" data-expiring-quotes>
+        <h3 class="reminder-title">
+          <mat-icon>request_quote</mat-icon>
+          {{ 'dashboard.charts.expiringQuotes' | translate }}
+          <span class="count">{{ getExpiringQuotes().length }}</span>
+        </h3>
+        @for (quote of visible(getExpiringQuotes(), 'quotes'); track quote.quoteId) {
+          <a class="reminder-row" routerLink="/quotes">
+            <span class="primary">{{ quote.number ?? ('#' + quote.quoteId) }} · {{ quote.total | number:'1.2-2' }} €</span>
+            @if (quote.clientName) {
+              <span class="secondary">{{ quote.clientName }}</span>
+            }
+            <span class="meta">{{ (quote.daysLeft < 0 ? countKey('dashboard.charts.expiredDaysAgo', -quote.daysLeft) : countKey('dashboard.charts.expiresInDays', quote.daysLeft, true)) | translate:{ days: (quote.daysLeft < 0 ? -quote.daysLeft : quote.daysLeft) } }}</span>
+          </a>
+        }
+        @if (getExpiringQuotes().length > collapsedSize) {
+          <button type="button" class="toggle-btn" (click)="toggle('quotes')">
+            {{ isExpanded('quotes') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getExpiringQuotes().length }) }}
+          </button>
+        }
+      </section>
+    }
+    @if (getUnsubmittedReports().length > 0) {
+      <section class="reminder-card accent-blue" data-unsubmitted-reports>
+        <h3 class="reminder-title">
+          <mat-icon>calendar_month</mat-icon>
+          {{ 'dashboard.charts.unsubmittedReports' | translate }}
+          <span class="count">{{ getUnsubmittedReports().length }}</span>
+        </h3>
+        @for (report of visible(getUnsubmittedReports(), 'unsubmittedReports'); track report.projectId + '-' + report.year + '-' + report.month) {
+          <a class="reminder-row" [routerLink]="['/projects', report.projectId]">
+            <span class="primary">{{ report.role }}</span>
+            @if (report.clientName) {
+              <span class="secondary">{{ report.clientName }}</span>
+            }
+            <span class="meta">{{ report.year }}-{{ report.month < 10 ? '0' + report.month : report.month }} · {{ (report.draft ? 'dashboard.charts.craDraft' : 'dashboard.charts.craMissing') | translate }}</span>
+          </a>
+        }
+        @if (getUnsubmittedReports().length > collapsedSize) {
+          <button type="button" class="toggle-btn" (click)="toggle('unsubmittedReports')">
+            {{ isExpanded('unsubmittedReports') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getUnsubmittedReports().length }) }}
+          </button>
+        }
+      </section>
+    }
+    @if (getPendingTestimonials().length > 0) {
+      <section class="reminder-card accent-purple" data-pending-testimonials>
+        <h3 class="reminder-title">
+          <mat-icon>reviews</mat-icon>
+          {{ 'dashboard.charts.pendingTestimonials' | translate }}
+          <span class="count">{{ getPendingTestimonials().length }}</span>
+        </h3>
+        @for (item of visible(getPendingTestimonials(), 'testimonials'); track item.testimonialId) {
+          <a class="reminder-row" routerLink="/profile" [queryParams]="{ tab: 'public' }">
+            <span class="primary">{{ item.authorName ?? ('#' + item.testimonialId) }}</span>
+            @if (item.authorTitle) {
+              <span class="secondary">{{ item.authorTitle }}</span>
+            }
+            @if (item.receivedAt) {
+              <span class="meta">{{ item.receivedAt | date:'mediumDate' }}</span>
+            }
+          </a>
+        }
+        @if (getPendingTestimonials().length > collapsedSize) {
+          <button type="button" class="toggle-btn" (click)="toggle('testimonials')">
+            {{ isExpanded('testimonials') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getPendingTestimonials().length }) }}
+          </button>
+        }
+      </section>
+    }
     @if (stats?.benchPlan; as plan) {
       <section class="reminder-card accent-orange bench" data-bench-plan>
         <h3 class="reminder-title">

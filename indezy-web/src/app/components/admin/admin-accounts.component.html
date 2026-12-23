@@ -1,9 +1,17 @@
 <div class="accounts">
-  <mat-form-field appearance="outline" class="search">
-    <mat-label>{{ 'admin.search' | translate }}</mat-label>
-    <mat-icon matPrefix>search</mat-icon>
-    <input matInput type="search" [(ngModel)]="query" (ngModelChange)="search(0)" autocomplete="off" maxlength="120">
-  </mat-form-field>
+  <div class="accounts-toolbar">
+    <mat-form-field appearance="outline" class="search">
+      <mat-label>{{ 'admin.search' | translate }}</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput type="search" [(ngModel)]="query" (ngModelChange)="search(0)" autocomplete="off" maxlength="120">
+    </mat-form-field>
+    <mat-button-toggle-group [(ngModel)]="status" (ngModelChange)="search(0)" hideSingleSelectionIndicator
+      [attr.aria-label]="'admin.state' | translate" data-admin-status-filter>
+      @for (opt of statuses; track opt) {
+        <mat-button-toggle [value]="opt">{{ 'admin.statusFilters.' + opt | translate }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
 
   @if (loadFailed) {
     <app-load-failed messageKey="admin.loadError" (retry)="reload()"></app-load-failed>
@@ -21,6 +29,7 @@
               <th scope="col">{{ 'admin.name' | translate }}</th>
               <th scope="col">{{ 'admin.email' | translate }}</th>
               <th scope="col">{{ 'admin.createdAt' | translate }}</th>
+              <th scope="col">{{ 'admin.lastLogin' | translate }}</th>
               <th scope="col">{{ 'admin.state' | translate }}</th>
               <th scope="col"><span class="cdk-visually-hidden">{{ 'admin.actions' | translate }}</span></th>
             </tr>
@@ -33,9 +42,16 @@
                   @if (account.admin) {
                     <span class="badge admin">{{ 'admin.adminBadge' | translate }}</span>
                   }
+                  @if (account.twoFactorEnabled) {
+                    <span class="badge active" data-account-2fa>2FA</span>
+                  }
+                  @if (account.emailVerified === false) {
+                    <span class="badge disabled" data-account-unverified>{{ 'admin.unverifiedBadge' | translate }}</span>
+                  }
                 </td>
                 <td class="email">{{ account.email }}</td>
                 <td>{{ account.createdAt | date:'mediumDate' }}</td>
+                <td>{{ account.lastLoginAt ? (account.lastLoginAt | date:'short') : '—' }}</td>
                 <td>
                   @if (account.deleted) {
                     <span class="badge deleted">{{ 'admin.deleted' | translate }}</span>
@@ -51,6 +67,25 @@
                       [disabled]="toggling.has(account.id)" (click)="toggle(account)">
                       {{ (account.disabledAt ? 'admin.enable' : 'admin.disable') | translate }}
                     </button>
+                    <button mat-icon-button type="button" [matMenuTriggerFor]="accountMenu" [disabled]="toggling.has(account.id)"
+                      [attr.aria-label]="'admin.actions' | translate" [attr.data-account-menu]="account.id">
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #accountMenu="matMenu">
+                      <button mat-menu-item type="button" (click)="forceSignOut(account)" data-account-sign-out>
+                        <mat-icon>logout</mat-icon>{{ 'admin.forceSignOut' | translate }}
+                      </button>
+                      @if (account.twoFactorEnabled) {
+                        <button mat-menu-item type="button" (click)="resetTwoFactor(account)" data-account-reset-2fa>
+                          <mat-icon>lock_reset</mat-icon>{{ 'admin.reset2fa' | translate }}
+                        </button>
+                      }
+                      @if (account.emailVerified === false) {
+                        <button mat-menu-item type="button" (click)="resendVerification(account)" data-account-resend-verification>
+                          <mat-icon>mark_email_unread</mat-icon>{{ 'admin.resendVerification' | translate }}
+                        </button>
+                      }
+                    </mat-menu>
                   }
                 </td>
               </tr>

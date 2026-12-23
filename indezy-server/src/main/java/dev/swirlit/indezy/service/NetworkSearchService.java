@@ -5,13 +5,20 @@ import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.enums.FeatureFlag;
+import dev.swirlit.indezy.model.enums.NetworkIdeaStatus;
+import dev.swirlit.indezy.repository.NetworkCommunityRepository;
+import dev.swirlit.indezy.repository.NetworkIdeaRepository;
+import dev.swirlit.indezy.repository.NetworkMeetupRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkPostRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 import java.util.Comparator;
 import java.util.HashSet;
@@ -44,6 +51,17 @@ public class NetworkSearchService {
     private final NetworkRestrictionRepository restrictions;
     private final NetworkFollowService follows;
     private final NetworkMessageService messages;
+    private NetworkCommunityRepository communityRepository;
+    private NetworkMeetupRepository meetupRepository;
+    private NetworkIdeaRepository ideaRepository;
+
+    @Autowired(required = false)
+    void setExtendedRepositories(NetworkCommunityRepository communityRepo, NetworkMeetupRepository meetupRepo,
+                                 NetworkIdeaRepository ideaRepo) {
+        this.communityRepository = communityRepo;
+        this.meetupRepository = meetupRepo;
+        this.ideaRepository = ideaRepo;
+    }
 
     /** What the network holds for these words: members, then posts, at most {@code max} of each; nothing for no account. */
     public Found search(Long userId, List<String> words, int max) {
@@ -73,7 +91,51 @@ public class NetworkSearchService {
         List<Hit> messageHits = messages.searchAll(userId, words, max).stream().map(found -> new Hit(found.conversationId(), found.title(),
             found.with() == null ? null : "@" + found.with().handle(), found.excerpt(), null, found.with() == null ? null : found.with().handle()))
             .toList();
-        return new Found(memberHits, postHits, messageHits);
+        List<Hit> communityHits = searchCommunities(words, closed, max);
+        List<Hit> eventHits = searchEvents(words, max);
+        List<Hit> ideaHits = searchIdeas(words, max);
+        return new Found(memberHits, postHits, messageHits, communityHits, eventHits, ideaHits);
+    }
+
+    private List<Hit> searchCommunities(List<String> words, Set<Long> closed, int max) {
+        NetworkCommunityRepository repo = this.communityRepository;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findAllByOrderByNameAsc().stream()
+            .filter(community -> !closed.contains(community.getId()))
+            .map(community -> {
+                Hit base = GlobalSearchService.hit(words, community.getId(), community.getName(),
+                    community.getDescription(), community.getName(), community.getSlug(), community.getDescription());
+                return base == null ? null : new Hit(base.id(), base.title(), base.subtitle(), base.excerpt(), null, community.getSlug());
+            })
+            .filter(Objects::nonNull).limit(max).toList();
+    }
+
+    private List<Hit> searchEvents(List<String> words, int max) {
+        NetworkMeetupRepository repo = this.meetupRepository;
+        if (repo == null) {
+            return List.of();
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusMonths(6);
+        return repo.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(cutoff).stream()
+            .filter(meetup -> !Boolean.TRUE.equals(meetup.getCancelled()))
+            .map(meetup -> GlobalSearchService.hit(words, meetup.getId(), meetup.getTitle(),
+                meetup.getPlace() != null ? meetup.getPlace() : (meetup.getStartsAt() == null ? null : meetup.getStartsAt().toLocalDate().toString()),
+                meetup.getTitle(), meetup.getPlace(), meetup.getTags(), meetup.getDescription()))
+            .filter(Objects::nonNull).limit(max).toList();
+    }
+
+    private List<Hit> searchIdeas(List<String> words, int max) {
+        NetworkIdeaRepository repo = this.ideaRepository;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findTop2000ByStatusNotOrderByCreatedAtDescIdDesc(NetworkIdeaStatus.MERGED).stream()
+            .map(idea -> GlobalSearchService.hit(words, idea.getId(), idea.getTitle(),
+                idea.getStatus() == null ? null : idea.getStatus().name(),
+                idea.getTitle(), idea.getDescription(), idea.getStatusNote()))
+            .filter(Objects::nonNull).limit(max).toList();
     }
 
     /** The member when one field of their card holds every word: the name, the handle, the headline, a skill, the city. */
@@ -104,15 +166,23 @@ public class NetworkSearchService {
     private record Seen(Long id, NetworkDtos.MemberCard card) {
     }
 
-    /** The members, the posts and the reader's messages found. */
-    public record Found(List<Hit> members, List<Hit> posts, List<Hit> messages) {
+    /** The members, posts, messages, communities, events and ideas found. */
+    public record Found(List<Hit> members, List<Hit> posts, List<Hit> messages,
+                        List<Hit> communities, List<Hit> events, List<Hit> ideas) {
 
-        static final Found NOTHING = new Found(List.of(), List.of(), List.of());
+        static final Found NOTHING = new Found(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         public Found {
             members = List.copyOf(members);
             posts = List.copyOf(posts);
             messages = List.copyOf(messages);
+            communities = communities == null ? List.of() : List.copyOf(communities);
+            events = events == null ? List.of() : List.copyOf(events);
+            ideas = ideas == null ? List.of() : List.copyOf(ideas);
+        }
+
+        public Found(List<Hit> members, List<Hit> posts, List<Hit> messages) {
+            this(members, posts, messages, List.of(), List.of(), List.of());
         }
     }
 }

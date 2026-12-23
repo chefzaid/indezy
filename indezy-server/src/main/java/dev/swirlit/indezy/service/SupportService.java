@@ -137,8 +137,21 @@ public class SupportService {
 
     @Transactional(readOnly = true)
     public List<SupportDtos.Received> received(Long adminId) {
+        return received(adminId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SupportDtos.Received> received(Long adminId, SupportRequest.Kind kind, String query) {
         admin.requireAdmin(adminId);
-        return toReceived(requests.findForAdministrators(PageRequest.of(0, ADMIN_PAGE)));
+        List<SupportDtos.Received> all = toReceived(requests.findForAdministrators(PageRequest.of(0, ADMIN_PAGE)));
+        String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        return all.stream()
+            .filter(item -> kind == null || item.request().kind() == kind)
+            .filter(item -> q.isEmpty() ||
+                (item.request().subject() != null && item.request().subject().toLowerCase(Locale.ROOT).contains(q)) ||
+                (item.request().description() != null && item.request().description().toLowerCase(Locale.ROOT).contains(q)) ||
+                (item.email() != null && item.email().toLowerCase(Locale.ROOT).contains(q)))
+            .toList();
     }
 
     /** DB-level paged support requests for administrators. */
@@ -304,6 +317,32 @@ public class SupportService {
         request.setStatus(SupportRequest.Status.CLOSED);
         requests.save(request);
         log.info("Account {} marked support request {} resolved", userId, requestId);
+        return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
+            messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
+    }
+
+    /** Closes a support request without sending a reply (administrators only). */
+    @Transactional
+    public SupportDtos.Request close(Long adminId, Long requestId) {
+        admin.requireAdmin(adminId);
+        SupportRequest request = requests.findById(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        request.setStatus(SupportRequest.Status.CLOSED);
+        requests.save(request);
+        log.info("Administrator {} closed support request {} without reply", adminId, requestId);
+        return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
+            messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
+    }
+
+    /** Reopens a closed support request (administrators only). */
+    @Transactional
+    public SupportDtos.Request reopen(Long adminId, Long requestId) {
+        admin.requireAdmin(adminId);
+        SupportRequest request = requests.findById(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        request.setStatus(SupportRequest.Status.OPEN);
+        requests.save(request);
+        log.info("Administrator {} reopened support request {}", adminId, requestId);
         return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
             messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
     }

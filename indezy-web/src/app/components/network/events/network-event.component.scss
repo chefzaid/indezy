@@ -26,8 +26,79 @@
 
 .form,
 .details,
-.people {
+.people,
+.discussion {
   padding: 16px;
+}
+
+.discussion {
+  h2 {
+    margin-top: 0;
+  }
+
+  .comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--app-border);
+
+      &:first-child {
+        padding-top: 0;
+        border-top: none;
+      }
+    }
+  }
+
+  .comment-author {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--app-text);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover .name {
+      text-decoration: underline;
+    }
+  }
+
+  .comment-when {
+    color: var(--app-text-muted);
+    font-size: 0.75rem;
+  }
+
+  .comment-delete {
+    margin-left: auto;
+    color: var(--app-text-muted);
+  }
+
+  .comment-text {
+    flex: 1 0 100%;
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .comment-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+
+    .comment-field {
+      width: 100%;
+    }
+  }
 }
 
 .actions {

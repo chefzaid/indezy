@@ -3,7 +3,15 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { Community, CommunityMember, CommunityPage, MemberCard, NetworkPost, NetworkPosts } from '../../models';
+import { Community, CommunityMember, CommunityPage, FileRef, MemberCard, NetworkPost, NetworkPosts, NewPoll, PostDetails, PostKind } from '../../models';
+
+export interface CommunityPostDraft {
+  text: string;
+  kind?: PostKind;
+  details?: PostDetails | null;
+  poll?: NewPoll | null;
+  files?: FileRef[];
+}
 
 /** The member network's communities: listed, created, joined, read and moderated. */
 @Injectable({ providedIn: 'root' })
@@ -50,13 +58,28 @@ export class NetworkCommunitiesService {
     return this.http.delete<CommunityPage>(`${this.url}/${encodeURIComponent(slug)}/membership`);
   }
 
-  posts(slug: string, page = 0): Observable<NetworkPosts> {
-    return this.http.get<NetworkPosts>(`${this.url}/${encodeURIComponent(slug)}/posts`, { params: { page } });
+  posts(slug: string, page = 0, q = ''): Observable<NetworkPosts> {
+    const trimmed = q.trim();
+    const params: Record<string, string | number> = trimmed ? { page, q: trimmed } : { page };
+    return this.http.get<NetworkPosts>(`${this.url}/${encodeURIComponent(slug)}/posts`, { params });
   }
 
   /** Posts in the community; none when the spam score holds it for review. */
-  post(slug: string, text: string): Observable<NetworkPost | null> {
-    return this.http.post<NetworkPost | null>(`${this.url}/${encodeURIComponent(slug)}/posts`, { text });
+  post(slug: string, draft: string | CommunityPostDraft): Observable<NetworkPost | null> {
+    const body = typeof draft === 'string'
+      ? { text: draft }
+      : (draft.files?.length
+          ? { text: draft.text, kind: draft.kind ?? 'POST', details: draft.details ?? null, poll: draft.poll ?? null, files: draft.files }
+          : (draft.kind && draft.kind !== 'POST') || draft.details || draft.poll
+            ? { text: draft.text, kind: draft.kind ?? 'POST', details: draft.details ?? null, poll: draft.poll ?? null }
+            : { text: draft.text });
+    return this.http.post<NetworkPost | null>(`${this.url}/${encodeURIComponent(slug)}/posts`, body);
+  }
+
+  /** Pins a post at the top of the community feed, or unpins when postId is null. */
+  pinPost(slug: string, postId: number | null): Observable<CommunityPage> {
+    const path = `${this.url}/${encodeURIComponent(slug)}/pin`;
+    return postId === null ? this.http.delete<CommunityPage>(path) : this.http.put<CommunityPage>(path, null, { params: { postId } });
   }
 
   removePost(slug: string, postId: number): Observable<void> {
@@ -69,6 +92,16 @@ export class NetworkCommunitiesService {
 
   removeMember(slug: string, handle: string): Observable<void> {
     return this.http.delete<void>(`${this.url}/${encodeURIComponent(slug)}/members/${encodeURIComponent(handle)}`);
+  }
+
+  /** Members removed/banned from this community, for moderators. */
+  banned(slug: string): Observable<MemberCard[]> {
+    return this.http.get<MemberCard[]>(`${this.url}/${encodeURIComponent(slug)}/banned`);
+  }
+
+  /** Unbans a previously removed member so they can rejoin the community. */
+  unban(slug: string, handle: string): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${encodeURIComponent(slug)}/banned/${encodeURIComponent(handle)}`);
   }
 
   setModerator(slug: string, handle: string, moderator: boolean): Observable<CommunityMember[]> {

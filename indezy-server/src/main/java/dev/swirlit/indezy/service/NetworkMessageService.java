@@ -62,6 +62,12 @@ public class NetworkMessageService {
     private final NetworkEvents events;
     private final NetworkFileService files;
     private final Clock clock;
+    private dev.swirlit.indezy.repository.JobOfferRepository jobOffers;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setJobOffers(dev.swirlit.indezy.repository.JobOfferRepository repo) {
+        this.jobOffers = repo;
+    }
 
     /** The conversation with a page of its messages before the given one (the latest with none), the oldest first. */
     @Transactional(readOnly = true)
@@ -93,7 +99,7 @@ public class NetworkMessageService {
         limits.message(userId);
         String text = request.text() == null ? "" : request.text().strip();
         boolean carries = request.files() != null && !request.files().isEmpty();
-        if (text.isEmpty() && request.opportunityId() == null && !carries) {
+        if (text.isEmpty() && request.opportunityId() == null && request.offerId() == null && !carries) {
             throw new IllegalArgumentException("A message needs a text, a file or an opportunity");
         }
         if (request.replyTo() != null && messages.findById(request.replyTo())
@@ -107,6 +113,8 @@ public class NetworkMessageService {
         message.setReplyToId(request.replyTo());
         if (request.opportunityId() != null) {
             message.setCard(pipeline.card(userId, request.opportunityId()));
+        } else if (request.offerId() != null) {
+            message.setCard(offerCard(request.offerId()));
         }
         messages.save(message);
         files.attachToMessage(userId, request.files(), message.getId());
@@ -168,6 +176,29 @@ public class NetworkMessageService {
         }
         changed(message);
         return views(List.of(message), userId).getFirst();
+    }
+
+    private NetworkOpportunityCard offerCard(Long offerId) {
+        if (jobOffers == null) {
+            throw new ResourceNotFoundException("Offer not found");
+        }
+        dev.swirlit.indezy.model.JobOffer offer = jobOffers.findById(offerId)
+            .orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
+        NetworkOpportunityCard card = new NetworkOpportunityCard();
+        String title = offer.getTitle() == null ? "" : offer.getTitle().strip();
+        card.setRole(title.length() > NetworkOpportunityCard.FIELD_MAX ? title.substring(0, NetworkOpportunityCard.FIELD_MAX) : title);
+        card.setDailyRate(offer.getRateMax() != null ? offer.getRateMax() : offer.getRateMin());
+        String place = offer.getCity() == null ? null : offer.getCity().strip();
+        card.setCity(place != null && place.length() > NetworkOpportunityCard.FIELD_MAX ? place.substring(0, NetworkOpportunityCard.FIELD_MAX) : place);
+        card.setStartDate(offer.getStartDate());
+        if (offer.getRemoteDaysPerWeek() != null) {
+            card.setRemoteDaysPerMonth(offer.getRemoteDaysPerWeek() * 4);
+        }
+        if (offer.getSkills() != null && !offer.getSkills().isEmpty()) {
+            String stack = String.join(", ", offer.getSkills());
+            card.setTechStack(stack.length() > NetworkOpportunityCard.FIELD_MAX ? stack.substring(0, NetworkOpportunityCard.FIELD_MAX) : stack);
+        }
+        return card;
     }
 
     private NetworkConversation conversation(Long conversationId) {

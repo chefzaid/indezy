@@ -5,21 +5,34 @@
  * The profile values a form can be filled with, from Indezy's profile (GET /api/application-profile), empty ones left out.
  */
 export function valuesOf(profile) {
+  const skills = Array.isArray(profile?.skills) ? profile.skills.filter(Boolean).join(', ') : profile?.skills;
   const values = {
-    firstName: profile?.firstName, lastName: profile?.lastName,
+    firstName: profile?.firstName,
+    lastName: profile?.lastName,
     fullName: [profile?.firstName, profile?.lastName].filter(Boolean).join(' '),
-    email: profile?.email, phone: profile?.phone, city: profile?.city, linkedin: profile?.linkedin, github: profile?.github,
-    website: profile?.website, title: profile?.position, rate: profile?.targetDailyRate == null ? null : String(profile.targetDailyRate),
-    availability: profile?.availabilityDate
+    email: profile?.email,
+    phone: profile?.phone,
+    city: profile?.city,
+    address: profile?.address,
+    company: profile?.company,
+    bio: profile?.bio,
+    skills,
+    linkedin: profile?.linkedin,
+    github: profile?.github,
+    website: profile?.website,
+    title: profile?.position,
+    rate: profile?.targetDailyRate == null ? null : String(profile.targetDailyRate),
+    availability: profile?.availabilityDate,
+    language: profile?.language
   };
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== ''));
 }
 
 /**
  * Fills the page's empty fields from the values, by what each field says it is (its autocomplete, name, id, placeholder,
- * label), in French or English; never a password, a hidden or a disabled field, nor one already typed in; the CV (its
- * name, type and Base64 content), when given, in the empty file field asking for one. Runs in the page:
- * self-contained, it returns how many fields it filled.
+ * label), in French or English; supports text inputs, bio/skills textareas, locale-formatted availability dates, and
+ * CV file inputs (including dropzones accepting PDF/DOCX). Never fills passwords, hidden/disabled fields, or non-empty
+ * fields. Self-contained so it can be injected directly via chrome.scripting.executeScript.
  */
 export function fillFields(values, cv) {
   const RULES = [
@@ -31,13 +44,30 @@ export function fillFields(values, cv) {
     ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
     ['lastName', /\b(last.?name|family.?name|surname|nom de famille|lname)\b|^nom\b|\bnom$/],
     ['fullName', /\b(full.?name|your name|nom complet|name)\b/],
+    ['company', /\b(company|entreprise|societe|organi[sz]ation)\b/],
+    ['address', /\b(street.?address|adresse|address)\b/],
     ['city', /\b(city|ville|localite|town)\b/],
+    ['skills', /\b(skills|competences|stack|technologies|tech.?stack)\b/],
     ['rate', /\b(tjm|daily.?rate|day.?rate|taux journalier|rate)\b/],
     ['availability', /\b(availab|disponib|start.?date|date de debut)/],
     ['title', /\b(job.?title|current.?title|position|poste|titre|headline)\b/]
   ];
-  const AUTOCOMPLETE = { 'given-name': 'firstName', 'family-name': 'lastName', name: 'fullName', email: 'email', tel: 'phone',
-    'address-level2': 'city', url: 'website', 'organization-title': 'title', organization: null };
+  const TEXTAREA_RULES = [
+    ['skills', /\b(skills|competences|stack|technologies|tech.?stack)\b/],
+    ['bio', /\b(bio|about|summary|resume|presentation|profil|cover.?letter|lettre|motivation|message|experience|description)\b/]
+  ];
+  const AUTOCOMPLETE = {
+    'given-name': 'firstName',
+    'family-name': 'lastName',
+    name: 'fullName',
+    email: 'email',
+    tel: 'phone',
+    'street-address': 'address',
+    'address-level2': 'city',
+    url: 'website',
+    'organization-title': 'title',
+    organization: 'company'
+  };
   const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole)\b/;
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
@@ -45,11 +75,23 @@ export function fillFields(values, cv) {
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase().replace(/[_\-[\]]+/g, ' ');
   };
+  const formatAvailability = (isoDate, isDateInput) => {
+    if (isDateInput || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+      return isoDate;
+    }
+    const pageLang = (typeof document !== 'undefined' && document.documentElement?.lang) || values?.language || '';
+    if (String(pageLang).toLowerCase().startsWith('fr')) {
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}/${y}`;
+    }
+    return isoDate;
+  };
   let filled = 0;
-  // The CV goes to the first empty file field that asks for one ("CV", "résumé", "curriculum"), a single file.
+  // The CV goes to the first empty file field asking for a CV or accepting PDF/DOCX dropzone uploads.
   if (cv?.base64) {
-    const cvField = [...document.querySelectorAll('input[type=file]')].find(field => !field.disabled && !field.files?.length &&
-      /\b(cv|resume|curriculum)\b/.test(describe(field)));
+    const fileInputs = [...document.querySelectorAll('input[type=file]')].filter(field => !field.disabled && !field.files?.length);
+    const cvField = fileInputs.find(field => /\b(cv|resume|curriculum)\b/.test(describe(field))) ??
+      fileInputs.find(field => /\.(pdf|docx?)\b|application\/pdf/i.test(field.getAttribute('accept') || ''));
     if (cvField) {
       const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
       const transfer = new DataTransfer();
@@ -60,22 +102,37 @@ export function fillFields(values, cv) {
       filled++;
     }
   }
-  for (const field of document.querySelectorAll('input')) {
-    const type = (field.getAttribute('type') || 'text').toLowerCase();
-    if (field.disabled || field.readOnly || field.value || field.tagName === 'TEXTAREA' ||
-        ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color'].includes(type) ||
+  const elements = [
+    ...document.querySelectorAll('input'),
+    ...document.querySelectorAll('textarea')
+  ];
+  const seen = new Set();
+  for (const field of elements) {
+    if (seen.has(field)) {
+      continue;
+    }
+    seen.add(field);
+    const isTextarea = field.tagName === 'TEXTAREA';
+    const type = isTextarea ? 'textarea' : (field.getAttribute('type') || 'text').toLowerCase();
+    if (field.disabled || field.readOnly || field.value ||
+        (!isTextarea && ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color'].includes(type)) ||
         field.offsetParent === null) {
       continue;
     }
-    const autoAttr = (field.getAttribute('autocomplete') || '').toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(AUTOCOMPLETE, autoAttr) && AUTOCOMPLETE[autoAttr] === null) {
-      continue;
-    }
-    const auto = AUTOCOMPLETE[autoAttr];
     const text = describe(field);
-    let kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone' : RULES.find(([, pattern]) => pattern.test(text))?.[0]);
-    if ((kind === 'fullName' || kind === 'lastName') && !auto && NON_PERSON_NAME.test(text)) {
-      kind = undefined;
+    let kind;
+    if (isTextarea) {
+      kind = TEXTAREA_RULES.find(([, pattern]) => pattern.test(text))?.[0];
+    } else {
+      const autoAttr = (field.getAttribute('autocomplete') || '').toLowerCase();
+      const auto = AUTOCOMPLETE[autoAttr];
+      kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone' : RULES.find(([, pattern]) => pattern.test(text))?.[0]);
+      if ((kind === 'fullName' || kind === 'lastName') && !auto && NON_PERSON_NAME.test(text)) {
+        kind = undefined;
+      }
+      if (kind === 'address' && /\b(e-?mail|courriel|mail)\b/.test(text)) {
+        kind = 'email';
+      }
     }
     let value = kind ? values[kind] : undefined;
     if (value === undefined) {
@@ -83,6 +140,9 @@ export function fillFields(values, cv) {
     }
     if (type === 'date' && kind !== 'availability') {
       continue;
+    }
+    if (kind === 'availability') {
+      value = formatAvailability(String(value), type === 'date');
     }
     if (type === 'number' && !/^\d+([.,]\d+)?$/.test(String(value))) {
       continue;

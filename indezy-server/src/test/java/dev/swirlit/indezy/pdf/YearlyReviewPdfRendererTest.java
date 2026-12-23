@@ -32,7 +32,7 @@ class YearlyReviewPdfRendererTest {
                 new Mission(2L, "Dev Kafka", null, null, LocalDate.of(2026, 9, 1), null, 40.5, false, null)),
             new YearlyReviewDto.Totals(66_000, 150.5, 600, 2), new YearlyReviewDto.Totals(55_000, 100, 550, 1),
             new YearlyReviewDto.Pipeline(12, 2, 7, 22, EVERY_REASON),
-            List.of(new YearlyReviewDto.SkillCount("Java", 5)), new YearlyReviewDto.Network(3, 2, 7, 15), 200);
+            List.of(new YearlyReviewDto.SkillCount("Java", 5)), new YearlyReviewDto.Network(3, 2, 7, 15), 200, null);
 
         String text = text(renderer.render(review, DocumentLanguage.FR, TODAY));
 
@@ -47,7 +47,7 @@ class YearlyReviewPdfRendererTest {
     void writesAnEmptyYearInEnglishWithEveryLostReason() throws IOException {
         YearlyReviewDto review = new YearlyReviewDto(2025, "Bob", List.of(), new YearlyReviewDto.Totals(0, 0, null, 0),
             new YearlyReviewDto.Totals(0, 0, null, 0), new YearlyReviewDto.Pipeline(7, 0, 7, 0, EVERY_REASON), List.of(),
-            new YearlyReviewDto.Network(0, 0, 0, 0), null);
+            new YearlyReviewDto.Network(0, 0, 0, 0), null, null);
 
         String text = text(renderer.render(review, DocumentLanguage.EN, TODAY));
 
@@ -63,7 +63,7 @@ class YearlyReviewPdfRendererTest {
             500, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), 3, true, 1_500L)).toList();
         YearlyReviewDto review = new YearlyReviewDto(2026, "Alice", missions, new YearlyReviewDto.Totals(90_000, 180, 500, 60),
             new YearlyReviewDto.Totals(0, 0, null, 0), new YearlyReviewDto.Pipeline(0, 0, 0, null, List.of()), List.of(),
-            new YearlyReviewDto.Network(0, 0, 0, 0), null);
+            new YearlyReviewDto.Network(0, 0, 0, 0), null, null);
 
         try (PDDocument pdf = Loader.loadPDF(renderer.render(review, DocumentLanguage.EN, TODAY))) {
             assertThat(pdf.getNumberOfPages()).isGreaterThan(1);

@@ -14,8 +14,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, catchError, filter, interval, of, throttleTime } from 'rxjs';
 
-import { Conversation, MESSAGE_MAX, Message, ProjectDto, REACTIONS, Reaction } from '../../../models';
+import { Conversation, MESSAGE_MAX, MemberCard, Message, Offer, ProjectDto, REACTIONS, Reaction } from '../../../models';
 import { GroupDialogComponent } from './group-dialog.component';
+import { OfferService } from '../../../services/offer/offer.service';
+import { defaultOfferQuery } from '../../../services/offer/offer-query';
 import { ProjectService } from '../../../services/project/project.service';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -70,6 +72,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
   private readonly projects = inject(ProjectService);
+  private readonly offerService = inject(OfferService, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly confidentiality = inject(ConfidentialityGuardService);
   private readonly stream = inject(NetworkStreamService);
@@ -97,6 +100,8 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   readonly reactions = REACTIONS;
   /** The reader's opportunities to share; none loaded yet while null. */
   opportunities: ProjectDto[] | null = null;
+  /** Recent saved/feed offers the reader can also share as a card. */
+  feedOffers: Offer[] | null = null;
   readonly draft = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(MESSAGE_MAX)] });
   private readonly drafts = inject(MessageDraftsService);
   /** The conversation the draft was written in. */
@@ -363,17 +368,65 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     });
   }
 
-  /** The reader's opportunities to share, loaded when the list opens, the latest first. */
+  /** The reader's opportunities (and recent feed offers) to share, loaded when the list opens. */
   loadOpportunities(): void {
-    if (this.opportunities !== null) {
+    if (this.opportunities === null) {
+      const user = this.auth.getUser();
+      this.projects.getByFreelanceId(user?.id ?? 0).subscribe({
+        next: found => this.opportunities = [...found].filter(project => !project.archivedAt).reverse().slice(0, OPPORTUNITIES_SHOWN),
+        error: () => {
+          this.opportunities = [];
+          this.notifications.error('network.messages.loadError');
+        }
+      });
+    }
+    if (this.feedOffers === null && this.offerService) {
+      this.offerService.search({ ...defaultOfferQuery(), page: 0, size: 10 }).pipe(catchError(() => of(null))).subscribe(found => {
+        this.feedOffers = found?.content ?? [];
+        this.changes.markForCheck();
+      });
+    }
+  }
+
+  /** Shares a feed offer as a rich opportunity card, with optional drafted text. */
+  shareOffer(offer: Offer): void {
+    if (this.sending || !this.conversation || this.conversation.closed) {
       return;
     }
-    const user = this.auth.getUser();
-    this.projects.getByFreelanceId(user?.id ?? 0).subscribe({
-      next: found => this.opportunities = [...found].filter(project => !project.archivedAt).reverse().slice(0, OPPORTUNITIES_SHOWN),
+    const text = this.draft.value.trim();
+    if (!text) {
+      this.sendSharedOffer(offer, '');
+      return;
+    }
+    this.sending = true;
+    this.confidentiality.review(text).subscribe(choice => {
+      if (choice?.action === 'publish') {
+        this.sendSharedOffer(offer, choice.text);
+        return;
+      }
+      this.sending = false;
+      if (choice) {
+        this.draft.setValue(choice.text);
+        this.notifications.success('network.confidentiality.anonymized');
+      }
+      this.changes.markForCheck();
+    });
+  }
+
+  private sendSharedOffer(offer: Offer, text: string): void {
+    this.sending = true;
+    this.api.send(this.conversationId, text, this.replyTo?.id ?? null, null, [], offer.id).subscribe({
+      next: message => {
+        this.sending = false;
+        this.draft.reset('');
+        this.replyTo = null;
+        this.messages = withMessage(this.messages, message);
+        this.scrollDown = true;
+        this.changes.markForCheck();
+      },
       error: () => {
-        this.opportunities = [];
-        this.notifications.error('network.messages.loadError');
+        this.sending = false;
+        this.notifications.error('network.messages.sendError');
       }
     });
   }
@@ -487,6 +540,23 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.updatedGroup(conversation);
       },
       error: () => this.notifications.error('network.groups.error')
+    });
+  }
+
+  /** Removes a member from a group owned by the reader, once confirmed. */
+  removeGroupMember(member: MemberCard): void {
+    this.confirm.confirm({
+      messageKey: 'network.groups.removeMemberConfirm',
+      messageParams: { name: `${member.firstName} ${member.lastName}` },
+      confirmKey: 'common.delete',
+      danger: true
+    }).subscribe(confirmed => {
+      if (confirmed) {
+        this.api.removeMember(this.conversationId, member.handle).subscribe({
+          next: conversation => this.updatedGroup(conversation),
+          error: () => this.notifications.error('network.groups.error')
+        });
+      }
     });
   }
 

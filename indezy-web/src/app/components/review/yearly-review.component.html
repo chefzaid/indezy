@@ -14,6 +14,10 @@
       @if (review && review.totals.missions > 0) {
         <app-share-to-network [build]="share" data-share-review></app-share-to-network>
       }
+      <mat-button-toggle-group [value]="pdfLanguage" (change)="setPdfLanguage($event.value)" [attr.aria-label]="'review.pdfLanguage' | translate" data-review-pdf-lang>
+        <mat-button-toggle value="FR">FR</mat-button-toggle>
+        <mat-button-toggle value="EN">EN</mat-button-toggle>
+      </mat-button-toggle-group>
       <button mat-flat-button color="primary" type="button" data-review-pdf (click)="downloadPdf()" [disabled]="!review || isDownloading">
         @if (isDownloading) {
           <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
@@ -170,6 +174,27 @@
           <div><dt>{{ 'review.exchanges' | translate }}</dt><dd>{{ review.network.exchanges }}</dd></div>
         </dl>
       </mat-card>
+
+      @if (review.financials; as fin) {
+        <mat-card class="review-section" data-review-financials>
+          <h2>{{ 'review.financialsTitle' | translate }}</h2>
+          <dl class="counts">
+            <div><dt>{{ 'review.invoicedHt' | translate }}</dt><dd>{{ fin.invoicedHt | number:'1.0-0' }} €</dd></div>
+            <div><dt>{{ 'review.paidTtc' | translate }}</dt><dd>{{ fin.paidTtc | number:'1.0-0' }} €</dd></div>
+            @if (fin.creditNotesHt > 0) {
+              <div><dt>{{ 'review.creditNotesHt' | translate }}</dt><dd>-{{ fin.creditNotesHt | number:'1.0-0' }} €</dd></div>
+            }
+            @if (fin.forfaitInvoicedHt > 0) {
+              <div><dt>{{ 'review.forfaitInvoicedHt' | translate }}</dt><dd>{{ fin.forfaitInvoicedHt | number:'1.0-0' }} €</dd></div>
+            }
+            <div><dt>{{ 'review.expensesHt' | translate }}</dt><dd>{{ fin.expensesHt | number:'1.0-0' }} €</dd></div>
+            <div><dt>{{ 'review.netResultHt' | translate }}</dt><dd>{{ fin.netResultHt | number:'1.0-0' }} €</dd></div>
+            <div><dt>{{ 'review.quotesSent' | translate }}</dt><dd>{{ fin.quotesSent }} ({{ fin.quotesAccepted }} {{ 'review.acceptedShort' | translate }})</dd></div>
+            <div><dt>{{ 'review.trainings' | translate }}</dt><dd>{{ fin.trainingsCount }} ({{ fin.trainingHours }} h · {{ fin.certificationsEarned }} {{ 'review.certificationsShort' | translate }})</dd></div>
+            <div><dt>{{ 'review.testimonials' | translate }}</dt><dd>{{ fin.testimonialsReceived }} ({{ fin.testimonialsApproved }} {{ 'review.approvedShort' | translate }})</dd></div>
+          </dl>
+        </mat-card>
+      }
     </div>
   }
 </div>

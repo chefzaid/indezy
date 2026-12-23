@@ -34,4 +34,8 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
     @Modifying
     @Query("DELETE FROM AccountSession s WHERE s.expiresAt < :before OR s.revokedAt < :before")
     int deleteEndedBefore(@Param("before") LocalDateTime before);
+
+    /** Most recent session activity timestamp per account id, for the admin accounts table. */
+    @Query("SELECT s.userId, MAX(COALESCE(s.lastSeenAt, s.createdAt)) FROM AccountSession s WHERE s.userId IN :userIds GROUP BY s.userId")
+    List<Object[]> findLastSeenByUserIds(@Param("userIds") java.util.Collection<Long> userIds);
 }

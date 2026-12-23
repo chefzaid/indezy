@@ -72,6 +72,20 @@ public class DashboardStatsDto {
     /** Upcoming URSSAF declarations to declare and tax calendar deadlines within 30 days. */
     @Builder.Default
     private List<TaxReminder> taxReminders = new ArrayList<>();
+    /** Booked recruiter calls in the next 7 days. */
+    @Builder.Default
+    private List<UpcomingBooking> upcomingBookings = new ArrayList<>();
+    /** Sent quotes expiring within 14 days (or expired within the last 30 days). */
+    @Builder.Default
+    private List<ExpiringQuote> expiringQuotes = new ArrayList<>();
+    /** Active missions with a missing or draft monthly activity report (CRA) for the previous month. */
+    @Builder.Default
+    private List<UnsubmittedReport> unsubmittedReports = new ArrayList<>();
+    /** Received testimonials waiting for the freelancer's approval. */
+    @Builder.Default
+    private List<PendingTestimonial> pendingTestimonials = new ArrayList<>();
+    /** Year-to-date actual invoiced revenue, unpaid balance and expenses. */
+    private YtdFinancials ytdFinancials;
     /** Purchase orders running today with 80 % of a ceiling used or more, the most used first. */
     private List<PurchaseOrderAlert> purchaseOrderAlerts;
     /** Interview steps planned in the next seven days, soonest first. */
@@ -461,5 +475,26 @@ public class DashboardStatsDto {
 
     /** A training certification expired or expiring within 30 days. */
     public record ExpiringCertification(Long trainingId, String title, String certification, LocalDate expiresOn, long daysLeft) {
+    }
+
+    /** A booked recruiter call scheduled in the next 7 days. */
+    public record UpcomingBooking(Long bookingId, String name, String company, java.time.Instant startsAt, Long contactId, Long projectId) {
+    }
+
+    /** A sent quote approaching or just past its validity date. */
+    public record ExpiringQuote(Long quoteId, String number, String clientName, BigDecimal total, LocalDate validUntil, long daysLeft) {
+    }
+
+    /** An active mission whose previous month's activity report is still missing or in draft. */
+    public record UnsubmittedReport(Long projectId, String role, String clientName, int year, int month, boolean draft) {
+    }
+
+    /** A received client/colleague testimonial waiting for approval. */
+    public record PendingTestimonial(Long testimonialId, String authorName, String authorTitle, java.time.Instant receivedAt) {
+    }
+
+    /** Year-to-date actual invoiced revenue (net of credit notes), unpaid receivables, and expenses. */
+    public record YtdFinancials(int year, BigDecimal invoicedHt, BigDecimal paidTtc, BigDecimal unpaidTtc,
+                                BigDecimal creditNotesHt, BigDecimal expensesTtc) {
     }
 }

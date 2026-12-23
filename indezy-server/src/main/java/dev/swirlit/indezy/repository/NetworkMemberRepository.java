@@ -35,4 +35,9 @@ public interface NetworkMemberRepository extends JpaRepository<NetworkMember, Lo
 
     /** The members in the network whose card is private. */
     List<NetworkMember> findByActiveTrueAndPrivateCardTrue();
+
+    /** Network members currently banned or under an active suspension. */
+    @Query("SELECT m FROM NetworkMember m WHERE m.bannedAt IS NOT NULL OR (m.suspendedUntil IS NOT NULL AND m.suspendedUntil > :now) " +
+        "ORDER BY COALESCE(m.bannedAt, m.suspendedUntil) DESC")
+    List<NetworkMember> findSanctioned(@Param("now") Instant now);
 }

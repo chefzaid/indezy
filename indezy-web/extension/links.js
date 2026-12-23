@@ -56,12 +56,15 @@ export function postingQuery(text) {
 
 /**
  * The query that asks Indezy for the CV a form takes: the CV profile picked in the options (a positive whole id, anything
- * else ignored) first, then the posting as {@link postingQuery} sends it; empty without either.
+ * else ignored) first, then the posting as {@link postingQuery} sends it, plus optional layout (`ANONYMOUS`) and format
+ * (`DOCX`); empty without any of them.
  */
-export function cvQuery(posting, profileId) {
+export function cvQuery(posting, profileId, layout = 'NAMED', format = 'PDF') {
   const id = Number(profileId);
   const profile = profileId !== null && profileId !== '' && Number.isSafeInteger(id) && id > 0 ? `profileId=${id}` : '';
   const text = postingQuery(posting).slice(1);
-  const parts = [profile, text].filter(Boolean);
+  const layoutParam = layout === 'ANONYMOUS' ? 'layout=ANONYMOUS' : '';
+  const formatParam = format === 'DOCX' ? 'format=DOCX' : '';
+  const parts = [profile, text, layoutParam, formatParam].filter(Boolean);
   return parts.length ? `?${parts.join('&')}` : '';
 }

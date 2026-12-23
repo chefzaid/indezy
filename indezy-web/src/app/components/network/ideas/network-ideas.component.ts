@@ -61,6 +61,8 @@ export class NetworkIdeasComponent implements OnInit {
   readonly answerStatus = new FormControl<IdeaStatus>('PLANNED', { nonNullable: true });
   readonly answerNote = new FormControl('', { nonNullable: true, validators: Validators.maxLength(500) });
   readonly mergeInto = new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(1)] });
+  readonly mergeSearch = new FormControl('', { nonNullable: true });
+  mergeCandidates: NetworkIdea[] = [];
 
   sort: IdeaOrder = 'TOP';
   status: IdeaStatus | null = null;
@@ -91,6 +93,16 @@ export class NetworkIdeasComponent implements OnInit {
         this.similar = found;
         this.changes.markForCheck();
       });
+    this.mergeSearch.valueChanges.pipe(
+      debounceTime(200),
+      map(typed => typed.trim()),
+      distinctUntilChanged(),
+      switchMap(typed => this.merging === null ? of([]) : this.searchMergeTargets(typed, this.merging)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(found => {
+      this.mergeCandidates = found;
+      this.changes.markForCheck();
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = Number(params.get('id'));
       if (!id) {
@@ -287,6 +299,19 @@ export class NetworkIdeasComponent implements OnInit {
     this.merging = idea.id;
     this.answering = null;
     this.mergeInto.reset();
+    this.mergeSearch.setValue('', { emitEvent: false });
+    this.mergeCandidates = (this.ideas ?? []).filter(item => item.id !== idea.id && item.status !== 'MERGED');
+  }
+
+  private searchMergeTargets(query: string, excludeId: number): Observable<NetworkIdea[]> {
+    const local = (this.ideas ?? []).filter(item => item.id !== excludeId && item.status !== 'MERGED');
+    if (!query) {
+      return of(local);
+    }
+    return this.ideasService.list('TOP', null, query, 0, true).pipe(
+      map(found => found.ideas.filter(item => item.id !== excludeId && item.status !== 'MERGED')),
+      catchError(() => of(local.filter(item => item.title.toLowerCase().includes(query.toLowerCase()) || String(item.id) === query)))
+    );
   }
 
   /** Merges a duplicate into the idea whose number is given, moving its votes there. */

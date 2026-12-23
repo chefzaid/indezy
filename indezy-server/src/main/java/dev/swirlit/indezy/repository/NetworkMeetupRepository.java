@@ -11,6 +11,9 @@ public interface NetworkMeetupRepository extends JpaRepository<NetworkMeetup, Lo
     /** The events starting after a moment, the soonest first, 1,000 at most. */
     List<NetworkMeetup> findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(LocalDateTime after);
 
+    /** Past events starting before a moment, the newest first, 200 at most. */
+    List<NetworkMeetup> findTop200ByStartsAtBeforeOrderByStartsAtDescIdDesc(LocalDateTime before);
+
     /** A member's events, the latest first. */
     List<NetworkMeetup> findTop200ByOrganizerIdOrderByStartsAtDescIdDesc(Long organizerId);
 

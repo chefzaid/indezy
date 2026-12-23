@@ -189,6 +189,47 @@
                     </div>
                   </mat-card-content>
                 </mat-card>
+                @if (dashboardStats?.ytdFinancials; as ytd) {
+                  <mat-card class="stat-card" data-ytd-invoiced>
+                    <mat-card-content>
+                      <div class="stat-content">
+                        <div class="stat-icon revenue">
+                          <mat-icon>receipt_long</mat-icon>
+                        </div>
+                        <div class="stat-info">
+                          <div class="stat-number">{{ ytd.invoicedHt | number:'1.0-0' }} €</div>
+                          <div class="stat-label">{{ 'dashboard.ytdInvoiced' | translate:{ year: ytd.year } }}</div>
+                        </div>
+                      </div>
+                    </mat-card-content>
+                  </mat-card>
+                  <mat-card class="stat-card" data-ytd-unpaid>
+                    <mat-card-content>
+                      <div class="stat-content">
+                        <div class="stat-icon forecast">
+                          <mat-icon>hourglass_top</mat-icon>
+                        </div>
+                        <div class="stat-info">
+                          <div class="stat-number">{{ ytd.unpaidTtc | number:'1.0-0' }} €</div>
+                          <div class="stat-label">{{ 'dashboard.ytdUnpaid' | translate:{ year: ytd.year } }}</div>
+                        </div>
+                      </div>
+                    </mat-card-content>
+                  </mat-card>
+                  <mat-card class="stat-card" data-ytd-expenses>
+                    <mat-card-content>
+                      <div class="stat-content">
+                        <div class="stat-icon rate">
+                          <mat-icon>receipt</mat-icon>
+                        </div>
+                        <div class="stat-info">
+                          <div class="stat-number">{{ ytd.expensesTtc | number:'1.0-0' }} €</div>
+                          <div class="stat-label">{{ 'dashboard.ytdExpenses' | translate:{ year: ytd.year } }}</div>
+                        </div>
+                      </div>
+                    </mat-card-content>
+                  </mat-card>
+                }
               </div>
             }
             @case ('CHARTS') {

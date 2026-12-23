@@ -105,6 +105,12 @@ public class NetworkMessageController {
         groups.leave(SecurityUtils.getCurrentUserId(), id);
     }
 
+    @Operation(summary = "Remove a member from one's own group (creator only)")
+    @DeleteMapping("/groups/{id}/members/{handle}")
+    public NetworkMessageDtos.Conversation removeMember(@PathVariable Long id, @PathVariable String handle) {
+        return groups.removeMember(SecurityUtils.getCurrentUserId(), id, handle);
+    }
+
     @Operation(summary = "How many conversations have unread messages, the muted aside")
     @GetMapping("/conversations/unread")
     public NetworkMessageDtos.Unread unread() {

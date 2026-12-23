@@ -4,21 +4,30 @@ import dev.swirlit.indezy.dto.GlobalSearchResultDto;
 import dev.swirlit.indezy.dto.GlobalSearchResultDto.Hit;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.Invoice;
+import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.ProjectNote;
+import dev.swirlit.indezy.model.PurchaseOrder;
 import dev.swirlit.indezy.model.Quote;
 import dev.swirlit.indezy.model.Source;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ComplianceDocumentRepository;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.CvProfileRepository;
+import dev.swirlit.indezy.repository.EmailTemplateRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.PurchaseOrderRepository;
 import dev.swirlit.indezy.repository.QuoteRepository;
 import dev.swirlit.indezy.repository.SourceRepository;
+import dev.swirlit.indezy.repository.TrainingRepository;
 import dev.swirlit.indezy.util.TextFolding;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,11 +39,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Searches a workspace's opportunities, clients, contacts and journal notes at once, accents and case aside, for the
- * search opened from anywhere in the app. A record matches when one of its fields contains every word typed.
+ * Searches a workspace's opportunities, clients, contacts, notes, billing documents, purchase orders, trainings,
+ * compliance documents, interactions, CV profiles, email templates and network records at once, accents and case aside.
  */
 @Service
 @RequiredArgsConstructor
@@ -56,6 +66,12 @@ public class GlobalSearchService {
     private QuoteRepository quotes;
     private ExpenseRepository expenses;
     private SourceRepository sources;
+    private PurchaseOrderRepository purchaseOrders;
+    private TrainingRepository trainings;
+    private ComplianceDocumentRepository complianceDocuments;
+    private ContactInteractionRepository contactInteractions;
+    private CvProfileRepository cvProfiles;
+    private EmailTemplateRepository emailTemplates;
 
     @Autowired(required = false)
     void setInvoices(InvoiceRepository invoiceRepository) {
@@ -77,7 +93,37 @@ public class GlobalSearchService {
         this.sources = sourceRepository;
     }
 
-    /** The workspace's records holding every word, and, for its member, the network's members and posts. */
+    @Autowired(required = false)
+    void setPurchaseOrders(PurchaseOrderRepository repo) {
+        this.purchaseOrders = repo;
+    }
+
+    @Autowired(required = false)
+    void setTrainings(TrainingRepository repo) {
+        this.trainings = repo;
+    }
+
+    @Autowired(required = false)
+    void setComplianceDocuments(ComplianceDocumentRepository repo) {
+        this.complianceDocuments = repo;
+    }
+
+    @Autowired(required = false)
+    void setContactInteractions(ContactInteractionRepository repo) {
+        this.contactInteractions = repo;
+    }
+
+    @Autowired(required = false)
+    void setCvProfiles(CvProfileRepository repo) {
+        this.cvProfiles = repo;
+    }
+
+    @Autowired(required = false)
+    void setEmailTemplates(EmailTemplateRepository repo) {
+        this.emailTemplates = repo;
+    }
+
+    /** The workspace's records holding every word, and, for its member, the network's records. */
     public GlobalSearchResultDto search(Long freelanceId, Long userId, String query) {
         List<String> words = words(query);
         String typed = query == null ? "" : query.strip();
@@ -96,12 +142,14 @@ public class GlobalSearchService {
             .sorted(Comparator.comparing(Project::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
             .map(project -> hit(words, project.getId(), project.getRole(), clientName(project.getClient()),
                 project.getRole(), clientName(project.getClient()), clientName(project.getMiddleman()),
-                project.getTechStack(), project.getDescription(), project.getNotes()))
+                project.getSource() == null ? null : project.getSource().getName(),
+                project.getWorkAddress(), project.getTechStack(), project.getDescription(), project.getNotes()))
             .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
         List<Hit> clientHits = allClients.stream()
             .sorted(Comparator.comparing(Client::getCompanyName, String.CASE_INSENSITIVE_ORDER))
             .map(client -> hit(words, client.getId(), client.getCompanyName(), client.getCity(),
-                client.getCompanyName(), client.getCity(), client.getDomain(), client.getNotes()))
+                client.getCompanyName(), client.getCity(), client.getDomain(), client.getAddress(),
+                client.getSiret(), client.getSiren(), client.getVatNumber(), client.getNotes()))
             .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
         List<Hit> contactHits = contacts.findByFreelanceId(freelanceId).stream()
             .sorted(Comparator.comparing(Contact::getFullName, String.CASE_INSENSITIVE_ORDER))
@@ -115,9 +163,19 @@ public class GlobalSearchService {
         List<Hit> quoteHits = searchQuotes(freelanceId, words, clientNames);
         List<Hit> expenseHits = searchExpenses(freelanceId, words);
         List<Hit> sourceHits = searchSources(freelanceId, words);
+        List<Hit> purchaseOrderHits = searchPurchaseOrders(freelanceId, words);
+        List<Hit> trainingHits = searchTrainings(freelanceId, words);
+        List<Hit> documentHits = searchDocuments(freelanceId, words);
+        List<Hit> interactionHits = searchInteractions(freelanceId, words);
+        List<Hit> cvProfileHits = searchCvProfiles(freelanceId, words);
+        List<Hit> emailTemplateHits = searchEmailTemplates(freelanceId, words);
         NetworkSearchService.Found network = networkSearch.search(userId, words, HITS_PER_KIND);
-        return new GlobalSearchResultDto(projectHits, clientHits, contactHits, noteHits, network.members(), network.posts(), network.messages(),
-            invoiceHits, quoteHits, expenseHits, sourceHits);
+        return new GlobalSearchResultDto(
+            projectHits, clientHits, contactHits, noteHits,
+            network.members(), network.posts(), network.messages(),
+            invoiceHits, quoteHits, expenseHits, sourceHits,
+            purchaseOrderHits, trainingHits, documentHits, interactionHits, cvProfileHits, emailTemplateHits,
+            network.communities(), network.events(), network.ideas());
     }
 
     private List<Hit> searchInvoices(Long freelanceId, List<String> words, Map<Long, String> clientNames) {
@@ -133,8 +191,11 @@ public class GlobalSearchService {
     private static Hit invoiceHit(List<String> words, Invoice invoice, String buyer) {
         String title = invoice.getNumber() != null && !invoice.getNumber().isBlank() ? invoice.getNumber() : invoice.getProjectRole();
         String subtitle = buyer != null ? buyer : invoice.getProjectRole();
+        String lineDescriptions = invoice.getLines() == null ? null : invoice.getLines().stream()
+            .map(InvoiceLine::getDescription).filter(Objects::nonNull).collect(Collectors.joining(" · "));
         return hit(words, invoice.getId(), title != null ? title : "#" + invoice.getId(), subtitle,
-            invoice.getNumber(), buyer, invoice.getProjectRole(), invoice.getQuoteNumber(), invoice.getCreditedNumber(), invoice.getNotes());
+            invoice.getNumber(), buyer, invoice.getProjectRole(), invoice.getPurchaseOrderNumber(),
+            invoice.getQuoteNumber(), invoice.getCreditedNumber(), lineDescriptions, invoice.getNotes());
     }
 
     private List<Hit> searchQuotes(Long freelanceId, List<String> words, Map<Long, String> clientNames) {
@@ -150,8 +211,10 @@ public class GlobalSearchService {
     private static Hit quoteHit(List<String> words, Quote quote, String buyer) {
         String title = quote.getNumber() != null && !quote.getNumber().isBlank() ? quote.getNumber() : quote.getProjectRole();
         String subtitle = buyer != null ? buyer : quote.getProjectRole();
+        String lineDescriptions = quote.getLines() == null ? null : quote.getLines().stream()
+            .map(InvoiceLine::getDescription).filter(Objects::nonNull).collect(Collectors.joining(" · "));
         return hit(words, quote.getId(), title != null ? title : "#" + quote.getId(), subtitle,
-            quote.getNumber(), buyer, quote.getProjectRole(), quote.getTerms(), quote.getNotes());
+            quote.getNumber(), buyer, quote.getProjectRole(), lineDescriptions, quote.getTerms(), quote.getNotes());
     }
 
     private List<Hit> searchExpenses(Long freelanceId, List<String> words) {
@@ -186,6 +249,97 @@ public class GlobalSearchService {
             .map(source -> hit(words, source.getId(), source.getName(),
                 source.getType() == null ? null : source.getType().name(),
                 source.getName(), source.getLink(), source.getNotes()))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private List<Hit> searchPurchaseOrders(Long freelanceId, List<String> words) {
+        PurchaseOrderRepository repo = this.purchaseOrders;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByProjectFreelanceIdOrderByIdAsc(freelanceId).stream()
+            .map(order -> purchaseOrderHit(words, order))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private static Hit purchaseOrderHit(List<String> words, PurchaseOrder order) {
+        Project project = order.getProject();
+        String role = project == null ? null : project.getRole();
+        Hit matched = hit(words, order.getId(), order.getNumber(), role, order.getNumber(), role, order.getNotes());
+        return matched == null ? null : new Hit(matched.id(), matched.title(), matched.subtitle(), matched.excerpt(),
+            project == null ? null : project.getId());
+    }
+
+    private List<Hit> searchTrainings(Long freelanceId, List<String> words) {
+        TrainingRepository repo = this.trainings;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByFreelanceIdOrderByStartsOnDescIdDesc(freelanceId).stream()
+            .map(training -> hit(words, training.getId(), training.getTitle(), training.getProvider(),
+                training.getTitle(), training.getProvider(), training.getCertification(), training.getNotes()))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private List<Hit> searchDocuments(Long freelanceId, List<String> words) {
+        ComplianceDocumentRepository repo = this.complianceDocuments;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findSummaries(freelanceId).stream()
+            .map(doc -> {
+                String typeName = doc.getType() == null ? null : doc.getType().name();
+                String title = doc.getLabel() != null && !doc.getLabel().isBlank() ? doc.getLabel() : doc.getFileName();
+                return hit(words, doc.getId(), title != null ? title : typeName, doc.getFileName(),
+                    doc.getLabel(), doc.getFileName(), typeName);
+            })
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private List<Hit> searchInteractions(Long freelanceId, List<String> words) {
+        ContactInteractionRepository repo = this.contactInteractions;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(freelanceId).stream()
+            .sorted(Comparator.comparing(ContactInteraction::getOccurredOn, Comparator.nullsLast(Comparator.reverseOrder())))
+            .map(interaction -> interactionHit(words, interaction))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private static Hit interactionHit(List<String> words, ContactInteraction interaction) {
+        Contact contact = interaction.getContact();
+        if (contact == null) {
+            return null;
+        }
+        String role = interaction.getProject() == null ? null : interaction.getProject().getRole();
+        String subtitle = role != null ? role : (interaction.getOccurredOn() == null ? null : interaction.getOccurredOn().toString());
+        Hit matched = hit(words, contact.getId(), contact.getFullName(), subtitle,
+            contact.getFullName(), role, interaction.getSummary());
+        return matched == null ? null : new Hit(contact.getId(), matched.title(), matched.subtitle(), matched.excerpt(),
+            interaction.getProject() == null ? null : interaction.getProject().getId());
+    }
+
+    private List<Hit> searchCvProfiles(Long freelanceId, List<String> words) {
+        CvProfileRepository repo = this.cvProfiles;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).stream()
+            .filter(profile -> !profile.isArchived())
+            .map(profile -> hit(words, profile.getId(), profile.getName(), profile.getHeadline(),
+                profile.getName(), profile.getHeadline(), profile.getSummary(), profile.getSkills()))
+            .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
+    }
+
+    private List<Hit> searchEmailTemplates(Long freelanceId, List<String> words) {
+        EmailTemplateRepository repo = this.emailTemplates;
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.findByFreelanceIdOrderByNameAsc(freelanceId).stream()
+            .map(template -> hit(words, template.getId(), template.getName(), template.getSubject(),
+                template.getName(), template.getSubject(), template.getBody()))
             .filter(Objects::nonNull).limit(HITS_PER_KIND).toList();
     }
 

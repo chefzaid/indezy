@@ -587,6 +587,15 @@ export interface MeetupAttendees {
   interested: MemberCard[];
 }
 
+/** A discussion comment under a network event. */
+export interface MeetupComment {
+  id: number;
+  author: MemberCard;
+  text: string;
+  createdAt: string;
+  own: boolean;
+}
+
 /** Where an idea of the ideas board stands, set by the administrators. */
 export type IdeaStatus = 'OPEN' | 'PLANNED' | 'IN_PROGRESS' | 'DONE' | 'DECLINED' | 'MERGED';
 /** The statuses the board is narrowed to, and the administrators answer with. */

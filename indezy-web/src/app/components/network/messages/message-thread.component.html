@@ -70,9 +70,21 @@
           <button mat-menu-item type="button" (click)="rename()" data-group-rename>
             <mat-icon>edit</mat-icon>{{ 'network.groups.rename' | translate }}
           </button>
+          @if (group.members.length) {
+            <button mat-menu-item type="button" [matMenuTriggerFor]="removeMembersMenu" data-group-remove-members>
+              <mat-icon>person_remove</mat-icon>{{ 'network.groups.removeMember' | translate }}
+            </button>
+          }
         }
         <button mat-menu-item type="button" (click)="leave()" data-group-leave>
           <mat-icon>logout</mat-icon>{{ 'network.groups.leave' | translate }}
+        </button>
+      }
+    </mat-menu>
+    <mat-menu #removeMembersMenu="matMenu">
+      @for (member of current.group?.members ?? []; track member.handle) {
+        <button mat-menu-item type="button" (click)="removeGroupMember(member)" [attr.data-group-remove-member]="member.handle">
+          <mat-icon>person_remove</mat-icon>{{ member.firstName }} {{ member.lastName }}
         </button>
       }
     </mat-menu>
@@ -274,7 +286,7 @@
         <mat-menu #opportunityMenu="matMenu" class="opportunity-menu">
           @if (opportunities === null) {
             <p class="menu-note">{{ 'common.loading' | translate }}</p>
-          } @else if (opportunities.length === 0) {
+          } @else if (opportunities.length === 0 && !(feedOffers?.length)) {
             <p class="menu-note">{{ 'network.messages.noOpportunity' | translate }}</p>
           }
           @for (project of opportunities ?? []; track project.id) {
@@ -282,6 +294,15 @@
               <mat-icon>work</mat-icon>
               <span>{{ project.role }}@if (project.dailyRate) { · {{ project.dailyRate }} €}</span>
             </button>
+          }
+          @if (feedOffers?.length) {
+            <p class="menu-note" data-share-feed-header>{{ 'network.messages.feedOffers' | translate }}</p>
+            @for (offer of feedOffers!; track offer.id) {
+              <button mat-menu-item type="button" (click)="shareOffer(offer)" [attr.data-share-offer]="offer.id">
+                <mat-icon>travel_explore</mat-icon>
+                <span>{{ offer.title }}@if (offer.rateMax || offer.rateMin) { · {{ offer.rateMax ?? offer.rateMin }} €}</span>
+              </button>
+            }
           }
         </mat-menu>
         <textarea #field [formControl]="draft" rows="1" [maxlength]="max" (keydown)="onKeydown($event)" data-thread-text

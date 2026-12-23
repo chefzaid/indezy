@@ -1,0 +1,11 @@
+package dev.swirlit.indezy.repository;
+
+import dev.swirlit.indezy.model.NetworkMeetupComment;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface NetworkMeetupCommentRepository extends JpaRepository<NetworkMeetupComment, Long> {
+
+    List<NetworkMeetupComment> findByMeetupIdOrderByCreatedAtAscIdAsc(Long meetupId);
+}

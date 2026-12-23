@@ -51,6 +51,11 @@
     } @else {
       <form [formGroup]="form" (ngSubmit)="search()" class="search card" role="search" [attr.aria-label]="'network.directory.title' | translate" data-directory-filters>
         <label class="field">
+          <mat-icon aria-hidden="true">person_search</mat-icon>
+          <input formControlName="query" data-directory-query maxlength="60" [placeholder]="'network.directory.namePlaceholder' | translate"
+            [attr.aria-label]="'network.directory.name' | translate">
+        </label>
+        <label class="field">
           <mat-icon aria-hidden="true">search</mat-icon>
           <input formControlName="skill" data-directory-skill maxlength="60" [placeholder]="'network.directory.skillPlaceholder' | translate"
             [attr.aria-label]="'network.directory.skill' | translate">

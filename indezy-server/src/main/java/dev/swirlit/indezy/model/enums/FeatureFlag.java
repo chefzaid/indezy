@@ -12,7 +12,10 @@ public enum FeatureFlag {
     PUBLIC_PROFILES("/public/profiles", "/users/public-profile"),
     DATA_IMPORT("/users/import"),
     YEARLY_REVIEW("/projects/review"),
-    SOCIAL_NETWORK("/network");
+    SOCIAL_NETWORK("/network"),
+    AI("/ai"),
+    WEBHOOKS("/users/webhooks"),
+    BOOKINGS("/bookings", "/users/booking-page", "/public/booking");
 
     private final boolean enabledByDefault;
     private final List<String> paths;

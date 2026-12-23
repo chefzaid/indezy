@@ -45,6 +45,11 @@ export class NetworkMessagesService {
     return this.http.delete<void>(`${this.API_URL}/groups/${id}/members/me`);
   }
 
+  /** Removes another member from a group owned by the reader. */
+  removeMember(id: number, handle: string): Observable<Conversation> {
+    return this.http.delete<Conversation>(`${this.API_URL}/groups/${id}/members/${encodeURIComponent(handle)}`);
+  }
+
   /** The message requests waiting for the reader's answer, the latest first; silent when counted or read again in the background. */
   requests(silent = false): Observable<Conversation[]> {
     return this.http.get<Conversation[]>(`${this.API_URL}/conversations/requests`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
@@ -102,11 +107,17 @@ export class NetworkMessagesService {
     return this.http.put<Conversation>(`${this.API_URL}/conversations/${id}/settings`, settings);
   }
 
-  /** Sends a message: its text, the message it replies to, and one of the reader's opportunities shared as a card. */
-  send(id: number, text: string, replyTo: number | null = null, opportunityId: number | null = null, files: FileRef[] = []):
-    Observable<Message> {
-    return this.http.post<Message>(`${this.API_URL}/conversations/${id}/messages`, files.length ? { text, replyTo, opportunityId, files }
-      : { text, replyTo, opportunityId });
+  /** Sends a message: its text, reply target, shared opportunity or feed offer card, and optional files. */
+  send(id: number, text: string, replyTo: number | null = null, opportunityId: number | null = null, files: FileRef[] = [],
+       offerId: number | null = null): Observable<Message> {
+    const body: Record<string, unknown> = { text, replyTo, opportunityId };
+    if (files.length) {
+      body['files'] = files;
+    }
+    if (offerId !== null) {
+      body['offerId'] = offerId;
+    }
+    return this.http.post<Message>(`${this.API_URL}/conversations/${id}/messages`, body);
   }
 
   /** Adds the opportunity a message shares to the reader's pipeline. */

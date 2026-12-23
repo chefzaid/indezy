@@ -10,7 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, Subject, of, switchMap, takeUntil } from 'rxjs';
 
-import { HeldItem, HeldReview, ModerationQueue, NetworkReport, ReportOutcome, ReportParty, ReportsDashboard } from '../../models';
+import { HeldItem, HeldReview, ModerationQueue, NetworkReport, ReportOutcome, ReportParty, ReportsDashboard, SanctionedMember } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
@@ -51,6 +51,8 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
   releasing: number | null = null;
 
   dashboard: ReportsDashboard | null = null;
+  sanctioned: SanctionedMember[] = [];
+  lifting: number | null = null;
 
   ngOnInit(): void {
     this.load();
@@ -71,8 +73,29 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
         this.notifications.error('admin.loadError');
       }
     });
-    // The dashboard is a glance: the queue works without it.
+    // The dashboard and sanctioned list are loaded beside the queue.
     this.admin.reportsDashboard().pipe(takeUntil(this.destroy$)).subscribe({ next: dashboard => this.dashboard = dashboard, error: () => undefined });
+    if (typeof this.admin.sanctioned === 'function') {
+      this.admin.sanctioned().pipe(takeUntil(this.destroy$)).subscribe({ next: list => this.sanctioned = list, error: () => undefined });
+    }
+  }
+
+  liftSanction(member: SanctionedMember): void {
+    if (this.lifting !== null) {
+      return;
+    }
+    this.lifting = member.accountId;
+    this.admin.liftSanction(member.accountId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: list => {
+        this.lifting = null;
+        this.sanctioned = list;
+        this.notifications.success('admin.moderation.sanctionLifted');
+      },
+      error: () => {
+        this.lifting = null;
+        this.notifications.error('admin.saveError');
+      }
+    });
   }
 
   /** The entries of a count map, the largest first. */

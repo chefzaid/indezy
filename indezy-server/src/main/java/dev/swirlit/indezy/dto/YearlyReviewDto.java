@@ -2,13 +2,14 @@ package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.enums.LostReason;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 /**
  * A freelancer's year: the missions worked in it (days from the activity reports where there are some, else estimated),
- * what they brought compared with the year before, the opportunities opened and how they ended, the skills most asked
- * for, and the people and companies met.
+ * what they brought compared with the year before, actual billing/expenses/quotes/trainings/testimonials,
+ * the opportunities opened and how they ended, the skills most asked for, and the people and companies met.
  */
 public record YearlyReviewDto(
     int year,
@@ -19,7 +20,8 @@ public record YearlyReviewDto(
     Pipeline pipeline,
     List<SkillCount> topSkills,
     Network network,
-    Integer billedDaysTarget) {
+    Integer billedDaysTarget,
+    Financials financials) {
 
     public YearlyReviewDto {
         missions = List.copyOf(missions);
@@ -57,5 +59,26 @@ public record YearlyReviewDto(
 
     /** Final clients, ESNs and contacts added in the year, and the exchanges recorded in it. */
     public record Network(int clients, int esns, int contacts, int exchanges) {
+    }
+
+    /**
+     * Actual billing, deductible expenses, net result, quotes, trainings/certifications and testimonials for the year.
+     */
+    public record Financials(
+        BigDecimal invoicedHt,
+        BigDecimal paidTtc,
+        BigDecimal creditNotesHt,
+        BigDecimal forfaitInvoicedHt,
+        BigDecimal expensesHt,
+        BigDecimal expensesTtc,
+        BigDecimal netResultHt,
+        int quotesSent,
+        int quotesAccepted,
+        Integer quoteConversionRate,
+        int trainingsCount,
+        int trainingHours,
+        int certificationsEarned,
+        int testimonialsReceived,
+        int testimonialsApproved) {
     }
 }

@@ -130,21 +130,25 @@ public final class NetworkMessageDtos {
     public record Open(@NotBlank @Size(max = 60) String handle) {
     }
 
-    /** A message: its text, which may stay empty with an opportunity shared, the message it replies to, the opportunity. */
+    /** A message: its text, which may stay empty with an opportunity or feed offer shared, the message it replies to, files. */
     public record NewMessage(@Size(max = NetworkMessage.TEXT_MAX) String text, Long replyTo, Long opportunityId,
-                             @Size(max = 7) List<NetworkFileDtos.@Valid Ref> files) {
+                             @Size(max = 7) List<NetworkFileDtos.@Valid Ref> files, Long offerId) {
 
         public NewMessage {
             files = files == null ? null : List.copyOf(files);
         }
 
         public NewMessage(String text, Long replyTo, Long opportunityId) {
-            this(text, replyTo, opportunityId, null);
+            this(text, replyTo, opportunityId, null, null);
+        }
+
+        public NewMessage(String text, Long replyTo, Long opportunityId, List<NetworkFileDtos.Ref> files) {
+            this(text, replyTo, opportunityId, files, null);
         }
 
         @Override
         public String toString() {
-            return "NewMessage[replyTo=" + replyTo + ", opportunityId=" + opportunityId + "]";
+            return "NewMessage[replyTo=" + replyTo + ", opportunityId=" + opportunityId + ", offerId=" + offerId + "]";
         }
     }
 

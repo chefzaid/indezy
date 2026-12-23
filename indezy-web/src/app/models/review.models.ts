@@ -29,6 +29,25 @@ export interface YearlyReviewPipeline {
   lostReasons: { reason: LostReason; count: number }[];
 }
 
+/** Actual billing, expenses, quotes, trainings and testimonials for the reviewed year. */
+export interface YearlyReviewFinancials {
+  invoicedHt: number;
+  paidTtc: number;
+  creditNotesHt: number;
+  forfaitInvoicedHt: number;
+  expensesHt: number;
+  expensesTtc: number;
+  netResultHt: number;
+  quotesSent: number;
+  quotesAccepted: number;
+  quoteConversionRate?: number | null;
+  trainingsCount: number;
+  trainingHours: number;
+  certificationsEarned: number;
+  testimonialsReceived: number;
+  testimonialsApproved: number;
+}
+
 /** A freelancer's year: missions, revenue against the year before, opportunities, skills asked for and network. */
 export interface YearlyReview {
   year: number;
@@ -40,4 +59,5 @@ export interface YearlyReview {
   topSkills: { skill: string; count: number }[];
   network: { clients: number; esns: number; contacts: number; exchanges: number };
   billedDaysTarget?: number | null;
+  financials?: YearlyReviewFinancials | null;
 }

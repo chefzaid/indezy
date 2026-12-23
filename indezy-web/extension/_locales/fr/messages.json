@@ -45,7 +45,7 @@
     "message": "Jeton d'API, pour remplir les formulaires de candidature (facultatif)"
   },
   "optionsTokenHint": {
-    "message": "Un jeton en lecture de Profil → Sécurité → Jetons d'API dans Indezy, sans rien cocher sous Il lit. Avec lui, Remplir ce formulaire avec mon profil Indezy (clic droit sur une page) remplit les champs vides du formulaire : nom, e-mail, téléphone, ville, liens, TJM et disponibilité ; vous vérifiez et envoyez vous-même. Gardé sur cet ordinateur seulement."
+    "message": "Un jeton en lecture de Profil → Sécurité → Jetons d'API dans Indezy avec la portée Extension cochée. Avec lui, Remplir ce formulaire avec mon profil Indezy remplit les champs vides (coordonnées, société, adresse, compétences, présentation, liens, TJM, disponibilité et CV) ; vous vérifiez et envoyez vous-même. Gardé sur cet ordinateur seulement."
   },
   "fillNoToken": {
     "message": "Ajoutez un jeton d'API dans les options de l'extension pour remplir les formulaires."
@@ -68,7 +68,7 @@
     "message": "CV à joindre aux formulaires de candidature"
   },
   "optionsCvClosest": {
-    "message": "Le CV gardé dans Indezy, sinon le profil de CV le plus proche de l'offre"
+    "message": "Auto : profil de CV le plus proche de l'offre, sinon CV gardé ou dossier"
   },
   "optionsCvHint": {
     "message": "Vos profils de CV s'affichent une fois le jeton enregistré. Celui choisi ici part avec chaque formulaire, quelle que soit l'offre ; un profil supprimé depuis n'est plus demandé."
@@ -110,6 +110,18 @@
   },
   "popupCv": {
     "message": "Profil de CV"
+  },
+  "popupCvLayout": {
+    "message": "Version"
+  },
+  "popupLayoutNamed": {
+    "message": "Nominatif"
+  },
+  "popupLayoutAnonymous": {
+    "message": "Anonyme"
+  },
+  "popupCvFormat": {
+    "message": "Format"
   },
   "popupOptions": {
     "message": "Options"

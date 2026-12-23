@@ -1,14 +1,18 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY, Subscription, catchError, map, switchMap } from 'rxjs';
 
-import { MeetupAttendees, NetworkMeetup, NewMeetup } from '../../../models';
+import { MeetupAttendees, MeetupComment, NetworkMeetup, NewMeetup } from '../../../models';
 import { NetworkMeetupsService } from '../../../services/network/network-meetups.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
@@ -25,11 +29,11 @@ import { TranslatedTitleStrategy } from '../../../shared/services/translated-tit
 
 /**
  * An event's page (`/network/events/:id`): its card, description and link, who goes and who is interested, **Add to my
- * calendar** (an .ics file), and for its organizer (or an administrator) **Edit** and **Cancel the event**.
+ * calendar** (an .ics file), discussion comments, and for its organizer (or an administrator) **Edit** and **Cancel the event**.
  */
 @Component({
   selector: 'app-network-event',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, LoadFailedComponent, MemberAvatarComponent, NetworkMeCardComponent, NetworkNavComponent,
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, TranslateModule, LoadFailedComponent, MemberAvatarComponent, NetworkMeCardComponent, NetworkNavComponent,
     NetworkSideComponent, EventCardComponent, EventFormComponent],
   templateUrl: './network-event.component.html',
   styleUrls: ['./network-event.component.scss'],
@@ -48,12 +52,16 @@ export class NetworkEventComponent implements OnInit {
   readonly externalUrl = externalUrl;
   meetup: NetworkMeetup | null = null;
   attendees: MeetupAttendees | null = null;
+  comments: MeetupComment[] = [];
+  readonly commentText = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(1500)] });
+  postingComment = false;
   missing = false;
   loadFailed = false;
   editing = false;
   saving = false;
   private currentId: number | null = null;
   private attendeesSub?: Subscription;
+  private commentsSub?: Subscription;
 
   ngOnInit(): void {
     this.route.paramMap.pipe(
@@ -61,7 +69,9 @@ export class NetworkEventComponent implements OnInit {
       switchMap(id => {
         this.currentId = id;
         this.attendeesSub?.unsubscribe();
+        this.commentsSub?.unsubscribe();
         this.attendees = null;
+        this.comments = [];
         this.meetup = null;
         this.missing = false;
         this.loadFailed = false;
@@ -84,6 +94,7 @@ export class NetworkEventComponent implements OnInit {
       this.missing = false;
       this.loadFailed = false;
       this.loadAttendees();
+      this.loadComments();
       this.changes.markForCheck();
     });
   }
@@ -101,6 +112,7 @@ export class NetworkEventComponent implements OnInit {
         this.meetup = meetup;
         this.pageTitle.nameCurrentPage(meetup.title);
         this.loadAttendees();
+        this.loadComments();
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
@@ -126,6 +138,57 @@ export class NetworkEventComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: () => undefined
+    });
+  }
+
+  private loadComments(): void {
+    const id = this.meetup?.id;
+    if (!id || typeof this.meetups.comments !== 'function') {
+      return;
+    }
+    this.commentsSub?.unsubscribe();
+    this.commentsSub = this.meetups.comments(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: comments => {
+        this.comments = comments;
+        this.changes.markForCheck();
+      },
+      error: () => undefined
+    });
+  }
+
+  addComment(): void {
+    const id = this.meetup?.id;
+    const text = this.commentText.value.trim();
+    if (!id || !text || this.commentText.invalid || this.postingComment) {
+      return;
+    }
+    this.postingComment = true;
+    this.meetups.addComment(id, text).subscribe({
+      next: comment => {
+        this.postingComment = false;
+        this.commentText.reset();
+        this.comments = [...this.comments, comment];
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.postingComment = false;
+        this.notifications.error('network.events.saveError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  deleteComment(comment: MeetupComment): void {
+    const id = this.meetup?.id;
+    if (!id) {
+      return;
+    }
+    this.meetups.deleteComment(id, comment.id).subscribe({
+      next: () => {
+        this.comments = this.comments.filter(item => item.id !== comment.id);
+        this.changes.markForCheck();
+      },
+      error: () => this.notifications.error('common.deleteError')
     });
   }
 

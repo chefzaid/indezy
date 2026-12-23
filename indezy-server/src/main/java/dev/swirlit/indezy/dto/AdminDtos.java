@@ -21,7 +21,8 @@ public final class AdminDtos {
     }
 
     public record Account(Long id, String email, String firstName, String lastName, LocalDateTime createdAt,
-                          LocalDateTime disabledAt, boolean deleted, boolean admin) {
+                          LocalDateTime disabledAt, boolean deleted, boolean admin,
+                          boolean emailVerified, boolean twoFactorEnabled, LocalDateTime lastLoginAt) {
 
         // Spring MVC logs bodies through toString at DEBUG: the id only (see docs/security.md).
         @Override
@@ -48,6 +49,27 @@ public final class AdminDtos {
 
         public Capabilities {
             features = Map.copyOf(features);
+        }
+    }
+
+    /** AI usage and cost for one calendar month (YYYY-MM), in millionths of a dollar. */
+    public record AiSpendSummary(String month, long totalRequests, long totalCostMicros, long indezyKeyCostMicros,
+                                 long ownKeyCostMicros, List<AiFeatureSpend> byFeature, List<AiAccountSpend> topAccounts) {
+
+        public AiSpendSummary {
+            byFeature = List.copyOf(byFeature);
+            topAccounts = List.copyOf(topAccounts);
+        }
+    }
+
+    public record AiFeatureSpend(String feature, long requests, long inputTokens, long outputTokens, long costMicros) {
+    }
+
+    public record AiAccountSpend(Long accountId, String email, long requests, long costMicros, boolean ownKey) {
+
+        @Override
+        public String toString() {
+            return "AiAccountSpend[accountId=" + accountId + ", costMicros=" + costMicros + "]";
         }
     }
 }

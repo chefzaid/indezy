@@ -61,6 +61,7 @@ export class MemberDirectoryComponent implements OnInit {
   readonly availabilities: Availability[] = ['AVAILABLE', 'ON_MISSION', 'LISTENING'];
   readonly remotes: (boolean | null)[] = [null, true, false];
   readonly form = inject(FormBuilder).nonNullable.group({
+    query: '',
     skill: '',
     city: '',
     availability: null as Availability | null,
@@ -184,7 +185,17 @@ export class MemberDirectoryComponent implements OnInit {
 
   search(page = 0): void {
     this.loading = true;
-    this.network.directory({ ...this.form.getRawValue(), page }).subscribe({
+    const raw = this.form.getRawValue();
+    const trimmedQuery = raw.query.trim();
+    const request$ = trimmedQuery
+      ? this.network.searchMembers(trimmedQuery, page, {
+          city: raw.city.trim() || null,
+          availability: raw.availability,
+          remote: raw.remote === true,
+          now: raw.now
+        })
+      : this.network.directory({ skill: raw.skill, city: raw.city, availability: raw.availability, remote: raw.remote, now: raw.now, page });
+    request$.subscribe({
       next: directory => {
         this.directory = directory;
         directory.followed.forEach(handle => this.followed.add(handle));

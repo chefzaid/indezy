@@ -53,4 +53,12 @@ public final class NetworkMeetupDtos {
             interested = List.copyOf(interested);
         }
     }
+
+    /** A discussion comment on an event. */
+    public record Comment(Long id, NetworkDtos.MemberCard author, String text, LocalDateTime createdAt, boolean deletable) {
+    }
+
+    /** A new discussion comment on an event. */
+    public record NewComment(@NotBlank @Size(max = 1500) String text) {
+    }
 }

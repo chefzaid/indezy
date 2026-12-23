@@ -44,6 +44,7 @@ final class YearlyReviewPage {
         header();
         figures();
         missions();
+        financials();
         pipeline();
         skills();
         network();
@@ -117,6 +118,24 @@ final class YearlyReviewPage {
         if (estimated) {
             writer.moveDown(ROW);
             writer.text(writer.left(), writer.cursor(), YearlyReviewLabel.ESTIMATED.in(language), false, SMALL);
+        }
+    }
+
+    private void financials() throws IOException {
+        YearlyReviewDto.Financials fin = review.financials();
+        if (fin == null) {
+            return;
+        }
+        heading(YearlyReviewLabel.FINANCIALS_TITLE);
+        line(YearlyReviewLabel.FINANCIALS_BILLING.format(language,
+            euros(fin.invoicedHt().longValue()), euros(fin.paidTtc().longValue()),
+            euros(fin.expensesHt().longValue()), euros(fin.netResultHt().longValue())));
+        if (fin.quotesSent() > 0) {
+            line(YearlyReviewLabel.FINANCIALS_QUOTES.format(language, fin.quotesSent(), fin.quotesAccepted()));
+        }
+        if (fin.trainingsCount() > 0 || fin.certificationsEarned() > 0 || fin.testimonialsReceived() > 0) {
+            line(YearlyReviewLabel.FINANCIALS_TRAININGS.format(language, fin.trainingsCount(), fin.trainingHours(),
+                fin.certificationsEarned(), fin.testimonialsReceived(), fin.testimonialsApproved()));
         }
     }
 

@@ -19,6 +19,8 @@ export interface CommunityPage {
   community: Community;
   moderators: MemberCard[];
   creator: boolean;
+  /** Post pinned at the top of the community feed, if any. */
+  pinnedPostId?: number | null;
 }
 
 /** A member of a community, and whether they moderate it. */

@@ -112,7 +112,7 @@ public class NetworkCommunityService {
         // The administrators have the creator's hand in every community: the last word.
         return new NetworkCommunityDtos.Page(new NetworkCommunityDtos.Community(view.slug(), view.name(), view.description(), view.members(),
             view.joined(), view.moderator() || administrator, view.privateCommunity(), view.requested()), moderators,
-            community.getCreatorId().equals(userId) || administrator);
+            community.getCreatorId().equals(userId) || administrator, community.getPinnedPostId());
     }
 
     /** Changes a community's name and description: its moderators. */
@@ -176,10 +176,16 @@ public class NetworkCommunityService {
 
     /**
      * A community's posts, the newest first, 20 a page: an open community's to every member, a private one's to its members
-     * (and the administrators), those muted or blocked either way aside.
+     * (and the administrators), those muted or blocked either way aside. Optionally filtered by {@code q}; on page 0 with
+     * no query, any pinned post is surfaced first.
      */
     @Transactional(readOnly = true)
     public NetworkDtos.Posts posts(Long userId, String slug, int page) {
+        return posts(userId, slug, page, "");
+    }
+
+    @Transactional(readOnly = true)
+    public NetworkDtos.Posts posts(Long userId, String slug, int page, String q) {
         network.requireMember(userId);
         NetworkCommunity community = community(slug);
         if (!canRead(userId, community)) {
@@ -189,23 +195,85 @@ public class NetworkCommunityService {
         if (excluded.isEmpty()) {
             excluded.add(-1L);
         }
-        return postService.page(posts.inCommunity(community.getId(), excluded, PageRequest.of(Math.max(0, page), NetworkPostService.PAGE_SIZE)),
-            userId);
+        String folded = Optional.ofNullable(NetworkPost.fold(q)).orElse("").strip();
+        int pageNum = Math.max(0, page);
+        if (!folded.isEmpty()) {
+            String pattern = "%" + folded.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            return postService.page(posts.inCommunitySearch(community.getId(), pattern, excluded,
+                PageRequest.of(pageNum, NetworkPostService.PAGE_SIZE)), userId);
+        }
+        NetworkDtos.Posts result = postService.page(posts.inCommunity(community.getId(), excluded,
+            PageRequest.of(pageNum, NetworkPostService.PAGE_SIZE)), userId);
+        Long pinnedId = community.getPinnedPostId();
+        if (pageNum == 0 && pinnedId != null) {
+            Optional<NetworkPost> pinned = posts.findById(pinnedId)
+                .filter(p -> community.getId().equals(p.getCommunityId()) && !excluded.contains(p.getAuthorId()));
+            if (pinned.isPresent()) {
+                NetworkDtos.Post pinnedDto = postService.page(new org.springframework.data.domain.PageImpl<>(List.of(pinned.get())), userId)
+                    .posts().getFirst();
+                List<NetworkDtos.Post> reordered = new ArrayList<>();
+                reordered.add(pinnedDto);
+                result.posts().stream().filter(p -> !p.id().equals(pinnedId)).forEach(reordered::add);
+                return new NetworkDtos.Posts(reordered, result.page(), result.more());
+            }
+        }
+        return result;
     }
 
-    /** Posts in a community, for its members; none when the spam score holds it (community kept if later released). */
+    /** Posts in a community, for its members, supporting full feed composer features (files, polls, kinds, mentions). */
     @Transactional
     public Optional<NetworkDtos.Post> post(Long userId, String slug, NetworkCommunityDtos.NewCommunityPost request) {
+        return post(userId, slug, new NetworkDtos.NewPost(request.text()));
+    }
+
+    /** Posts in a community with full composer parity (files, polls, post kinds, @mentions, details). */
+    @Transactional
+    public Optional<NetworkDtos.Post> post(Long userId, String slug, NetworkDtos.NewPost request) {
         network.requireMember(userId);
         NetworkCommunity community = community(slug);
         memberships.findByCommunityIdAndUserId(community.getId(), userId).filter(membership -> !membership.isRemoved() && !membership.isPending())
             .orElseThrow(() -> new AccessDeniedException("Only its members post in a community"));
-        Optional<NetworkDtos.Post> posted = postService.post(userId, new NetworkDtos.NewPost(request.text()), community.getId());
+        Optional<NetworkDtos.Post> posted = postService.post(userId, request, community.getId());
         posted.ifPresent(post ->
             // Its members are told, as they choose in Profile → Network.
             in(community.getId()).forEach(member ->
                 notices.notify(member.getUserId(), userId, NetworkNotificationType.COMMUNITY_POST, post.id(), community.getId())));
         return posted;
+    }
+
+    /** Pins or unpins a post in a community (moderators or admins only). */
+    @Transactional
+    public NetworkCommunityDtos.Page pinPost(Long userId, String slug, Long postId) {
+        NetworkCommunity community = moderated(userId, slug);
+        if (postId != null) {
+            posts.findById(postId).filter(found -> community.getId().equals(found.getCommunityId()))
+                .orElseThrow(() -> new ResourceNotFoundException(NetworkPostService.NOT_FOUND));
+        }
+        community.setPinnedPostId(postId);
+        communities.save(community);
+        return page(userId, slug);
+    }
+
+    /** Lists members banned/removed from a community (moderators or admins only). */
+    @Transactional(readOnly = true)
+    public List<NetworkDtos.MemberCard> banned(Long userId, String slug) {
+        NetworkCommunity community = moderated(userId, slug);
+        List<NetworkCommunityMember> removed = memberships.findByCommunityIdAndRemovedTrueOrderByUpdatedAtDesc(community.getId());
+        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(removed.stream().map(NetworkCommunityMember::getUserId).toList());
+        return removed.stream().map(m -> cards.get(m.getUserId())).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** Unbans a previously removed member so they can rejoin the community (moderators or admins only). */
+    @Transactional
+    public List<NetworkDtos.MemberCard> unban(Long userId, String slug, String handle) {
+        NetworkCommunity community = moderated(userId, slug);
+        NetworkMember member = members.findByHandle(handle.strip().toLowerCase(java.util.Locale.ROOT))
+            .orElseThrow(() -> new ResourceNotFoundException("No such member"));
+        memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
+            .filter(NetworkCommunityMember::isRemoved)
+            .ifPresent(memberships::delete);
+        memberships.flush();
+        return banned(userId, slug);
     }
 
     /** The members of a community, its moderators first; empty for non-members of a private community. */

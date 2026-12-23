@@ -94,7 +94,8 @@ class ApiTokenIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.PUT, "/users/profile", profile, Map.class);
         ResponseEntity<String> application = withToken(full, HttpMethod.GET, "/application-profile");
         assertThat(application.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(application.getBody()).contains("\"phone\":\"0612345678\"", "\"targetDailyRate\":650").doesNotContain("bio", "skills");
+        assertThat(application.getBody()).contains("\"phone\":\"0612345678\"", "\"targetDailyRate\":650", "\"bio\"", "\"skills\"")
+            .doesNotContain("password", "twoFactorSecret", "reversionRate");
         assertThat(withToken(secret, HttpMethod.GET, "/application-profile").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(call(alice, HttpMethod.POST, "/users/api-tokens", Map.of("name", "Odd", "scopes", List.of("NOT_A_SCOPE")), String.class)
             .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

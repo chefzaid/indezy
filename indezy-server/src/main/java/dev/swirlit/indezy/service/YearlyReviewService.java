@@ -9,20 +9,32 @@ import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.InvoiceKind;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.LostReason;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.model.enums.QuoteStatus;
+import dev.swirlit.indezy.model.enums.TestimonialStatus;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.pdf.YearlyReviewPdfRenderer;
+import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
+import dev.swirlit.indezy.repository.TestimonialRepository;
+import dev.swirlit.indezy.repository.TrainingRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -55,6 +67,21 @@ public class YearlyReviewService {
     private final YearlyReviewPdfRenderer pdfRenderer;
     private final Clock clock;
     private final Transactions transactions;
+    private InvoiceRepository invoices;
+    private ExpenseRepository expenses;
+    private QuoteRepository quotes;
+    private TrainingRepository trainings;
+    private TestimonialRepository testimonials;
+
+    @Autowired(required = false)
+    void setExtendedRepositories(InvoiceRepository invoiceRepo, ExpenseRepository expenseRepo, QuoteRepository quoteRepo,
+                                 TrainingRepository trainingRepo, TestimonialRepository testimonialRepo) {
+        this.invoices = invoiceRepo;
+        this.expenses = expenseRepo;
+        this.quotes = quoteRepo;
+        this.trainings = trainingRepo;
+        this.testimonials = testimonialRepo;
+    }
 
     public YearlyReviewDto review(Long freelanceId, int year) {
         return read(freelanceId, year);
@@ -80,7 +107,112 @@ public class YearlyReviewService {
                 (int) contacts.findByFreelanceId(freelanceId).stream().filter(contact -> inYear(contact, year)).count(),
                 (int) interactions.countByContactFreelanceIdAndOccurredOnBetween(freelanceId, LocalDate.of(year, 1, 1),
                     LocalDate.of(year, 12, 31))),
-            freelances.findBilledDaysTarget(freelanceId).orElse(null));
+            freelances.findBilledDaysTarget(freelanceId).orElse(null),
+            buildFinancials(freelanceId, year, all));
+    }
+
+    private YearlyReviewDto.Financials buildFinancials(Long freelanceId, int year, List<Project> allProjects) {
+        if (invoices == null && expenses == null && quotes == null && trainings == null && testimonials == null) {
+            return null;
+        }
+        Map<Long, OfferPricingKind> pricingByProject = allProjects.stream()
+            .filter(p -> p.getId() != null && p.getPricingKind() != null)
+            .collect(Collectors.toMap(Project::getId, Project::getPricingKind, (a, b) -> a));
+        BigDecimal invoicedHt = BigDecimal.ZERO;
+        BigDecimal paidTtc = BigDecimal.ZERO;
+        BigDecimal creditNotesHt = BigDecimal.ZERO;
+        BigDecimal forfaitInvoicedHt = BigDecimal.ZERO;
+        if (invoices != null) {
+            for (var invoice : invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+                if (invoice.getStatus() == InvoiceStatus.DRAFT || invoice.getIssueDate() == null ||
+                    invoice.getIssueDate().getYear() != year) {
+                    continue;
+                }
+                InvoiceTotals totals = InvoiceTotals.inEuros(invoice);
+                if (totals == null) {
+                    totals = InvoiceTotals.of(invoice.getLines());
+                }
+                if (invoice.getKind() == InvoiceKind.CREDIT_NOTE) {
+                    creditNotesHt = creditNotesHt.add(totals.excludingVat());
+                    invoicedHt = invoicedHt.subtract(totals.excludingVat());
+                } else {
+                    invoicedHt = invoicedHt.add(totals.excludingVat());
+                    if (invoice.getStatus() == InvoiceStatus.PAID) {
+                        paidTtc = paidTtc.add(totals.total());
+                    }
+                    if (invoice.getProjectId() != null &&
+                        pricingByProject.get(invoice.getProjectId()) == OfferPricingKind.FORFAIT) {
+                        forfaitInvoicedHt = forfaitInvoicedHt.add(totals.excludingVat());
+                    }
+                }
+            }
+        }
+        BigDecimal expensesHt = BigDecimal.ZERO;
+        BigDecimal expensesTtc = BigDecimal.ZERO;
+        if (expenses != null) {
+            for (var expense : expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(freelanceId)) {
+                if (expense.getSpentOn() != null && expense.getSpentOn().getYear() == year && expense.getAmount() != null) {
+                    expensesTtc = expensesTtc.add(expense.getAmount());
+                    BigDecimal vat = expense.getVat() == null ? BigDecimal.ZERO : expense.getVat();
+                    expensesHt = expensesHt.add(expense.getAmount().subtract(vat).max(BigDecimal.ZERO));
+                }
+            }
+        }
+        int quotesSent = 0;
+        int quotesAccepted = 0;
+        int quotesDecided = 0;
+        if (quotes != null) {
+            for (var quote : quotes.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+                LocalDate date = quote.getIssueDate() != null ? quote.getIssueDate() :
+                    (quote.getCreatedAt() == null ? null : quote.getCreatedAt().toLocalDate());
+                if (date == null || date.getYear() != year || quote.getStatus() == QuoteStatus.DRAFT) {
+                    continue;
+                }
+                quotesSent++;
+                if (quote.getStatus() == QuoteStatus.ACCEPTED) {
+                    quotesAccepted++;
+                    quotesDecided++;
+                } else if (quote.getStatus() == QuoteStatus.REFUSED) {
+                    quotesDecided++;
+                }
+            }
+        }
+        Integer quoteConversionRate = quotesDecided == 0 ? null : Math.round(quotesAccepted * 100f / quotesDecided);
+        int trainingsCount = 0;
+        int trainingHours = 0;
+        int certificationsEarned = 0;
+        if (trainings != null) {
+            for (var training : trainings.findByFreelanceIdOrderByStartsOnDescIdDesc(freelanceId)) {
+                boolean startedInYear = training.getStartsOn() != null && training.getStartsOn().getYear() == year;
+                if (startedInYear) {
+                    trainingsCount++;
+                    trainingHours += Objects.requireNonNullElse(training.getHours(), 0);
+                }
+                if (training.getCertifiedOn() != null && training.getCertifiedOn().getYear() == year &&
+                    training.getCertification() != null && !training.getCertification().isBlank()) {
+                    certificationsEarned++;
+                }
+            }
+        }
+        int testimonialsReceived = 0;
+        int testimonialsApproved = 0;
+        if (testimonials != null) {
+            for (var testimonial : testimonials.findByFreelanceIdOrderByIdDesc(freelanceId)) {
+                if (testimonial.getReceivedAt() != null &&
+                    testimonial.getReceivedAt().atZone(PARIS).getYear() == year) {
+                    testimonialsReceived++;
+                    if (testimonial.getStatus() == TestimonialStatus.APPROVED) {
+                        testimonialsApproved++;
+                    }
+                }
+            }
+        }
+        return new YearlyReviewDto.Financials(
+            invoicedHt, paidTtc, creditNotesHt, forfaitInvoicedHt, expensesHt, expensesTtc,
+            invoicedHt.subtract(expensesHt),
+            quotesSent, quotesAccepted, quoteConversionRate,
+            trainingsCount, trainingHours, certificationsEarned,
+            testimonialsReceived, testimonialsApproved);
     }
 
     /** The review as a PDF in {@code language}, named after its year: read in a short transaction, drawn after it with no connection held. */

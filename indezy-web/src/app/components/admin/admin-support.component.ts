@@ -8,20 +8,22 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { ReceivedSupportRequest, SupportAttachment } from '../../models';
+import { ReceivedSupportRequest, SUPPORT_KINDS, SupportAttachment, SupportKind } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { saveBlob } from '../../shared/utils/download-file';
 
 /**
- * **Admin → Support**: the members' requests and the visitors' from the Contact page, open ones first, each answered (and
- * closed) from here, which emails the member that an answer waits in the app, or the visitor the answer.
+ * **Admin → Support**: the members' requests and the visitors' from the Contact page, open ones first, filterable by
+ * status, kind and text, each answered, closed without reply, or reopened from here.
  */
 @Component({
   selector: 'app-admin-support',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, LoadFailedComponent, TranslateModule],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatProgressSpinnerModule, MatSelectModule, LoadFailedComponent, TranslateModule],
   template: `
     @if (loadFailed) {
       <app-load-failed messageKey="admin.support.loadError" (retry)="load()"></app-load-failed>
@@ -36,6 +38,20 @@ import { saveBlob } from '../../shared/utils/download-file';
             <mat-button-toggle value="ANSWERED">{{ 'support.statuses.ANSWERED' | translate }}</mat-button-toggle>
             <mat-button-toggle value="CLOSED">{{ 'support.statuses.CLOSED' | translate }}</mat-button-toggle>
           </mat-button-toggle-group>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="kind-filter">
+            <mat-label>{{ 'admin.support.kindFilter' | translate }}</mat-label>
+            <mat-select [(ngModel)]="kindFilter" data-admin-support-kind>
+              <mat-option value="ALL">{{ 'admin.support.filterAll' | translate }}</mat-option>
+              @for (kind of kinds; track kind) {
+                <mat-option [value]="kind">{{ 'support.kinds.' + kind | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-filter">
+            <mat-icon matPrefix>search</mat-icon>
+            <mat-label>{{ 'admin.support.search' | translate }}</mat-label>
+            <input matInput type="search" [(ngModel)]="searchQuery" maxlength="100" data-admin-support-search>
+          </mat-form-field>
         </div>
       }
       <div class="support-list">
@@ -80,6 +96,9 @@ import { saveBlob } from '../../shared/utils/download-file';
                   <textarea matInput rows="3" [(ngModel)]="drafts[entry.request.id]" maxlength="5000" data-admin-support-answer></textarea>
                 </mat-form-field>
                 <div class="actions">
+                  <button mat-button type="button" (click)="closeOnly(entry)" [disabled]="sending.has(entry.request.id)" data-admin-support-close-only>
+                    {{ 'admin.support.closeWithoutReply' | translate }}
+                  </button>
                   <button mat-stroked-button type="button" (click)="answer(entry, false)"
                     [disabled]="sending.has(entry.request.id) || !drafts[entry.request.id]?.trim()">
                     {{ 'admin.support.reply' | translate }}
@@ -87,6 +106,12 @@ import { saveBlob } from '../../shared/utils/download-file';
                   <button mat-flat-button color="primary" type="button" (click)="answer(entry, true)"
                     [disabled]="sending.has(entry.request.id) || !drafts[entry.request.id]?.trim()" data-admin-support-close>
                     {{ 'admin.support.replyAndClose' | translate }}
+                  </button>
+                </div>
+              } @else {
+                <div class="actions">
+                  <button mat-stroked-button type="button" (click)="reopen(entry)" [disabled]="sending.has(entry.request.id)" data-admin-support-reopen>
+                    {{ 'admin.support.reopen' | translate }}
                   </button>
                 </div>
               }
@@ -99,7 +124,9 @@ import { saveBlob } from '../../shared/utils/download-file';
     }
   `,
   styles: [`
-    .filter-bar { display: flex; flex-wrap: wrap; padding-top: 16px; }
+    .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 16px; }
+    .kind-filter { min-width: 160px; }
+    .search-filter { flex: 1 1 200px; }
     .support-list { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
     .status { padding: 2px 10px; border-radius: 999px; background: var(--app-chip-neutral-bg); color: var(--app-chip-neutral-text); font-size: .75rem; font-weight: 600; }
@@ -121,15 +148,26 @@ export class AdminSupportComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
 
+  readonly kinds: SupportKind[] = SUPPORT_KINDS;
   requests: ReceivedSupportRequest[] = [];
   statusFilter: 'ALL' | ReceivedSupportRequest['request']['status'] = 'ALL';
+  kindFilter: 'ALL' | SupportKind = 'ALL';
+  searchQuery = '';
   loading = true;
   loadFailed = false;
   readonly sending = new Set<number>();
   readonly drafts: Record<number, string> = {};
 
   get filteredRequests(): ReceivedSupportRequest[] {
-    return this.statusFilter === 'ALL' ? this.requests : this.requests.filter(entry => entry.request.status === this.statusFilter);
+    const q = this.searchQuery.trim().toLowerCase();
+    return this.requests.filter(entry =>
+      (this.statusFilter === 'ALL' || entry.request.status === this.statusFilter) &&
+      (this.kindFilter === 'ALL' || entry.request.kind === this.kindFilter) &&
+      (!q ||
+        entry.request.subject.toLowerCase().includes(q) ||
+        entry.request.description.toLowerCase().includes(q) ||
+        (entry.email ?? '').toLowerCase().includes(q))
+    );
   }
 
   ngOnInit(): void {
@@ -175,6 +213,48 @@ export class AdminSupportComponent implements OnInit {
         entry.request = request;
         delete this.drafts[request.id];
         this.notifications.success(entry.userId === null ? 'admin.support.answeredVisitor' : 'admin.support.answered');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.sending.delete(id);
+        this.notifications.error('admin.support.answerError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  closeOnly(entry: ReceivedSupportRequest): void {
+    const id = entry.request.id;
+    if (this.sending.has(id)) {
+      return;
+    }
+    this.sending.add(id);
+    this.support.close(id).subscribe({
+      next: request => {
+        this.sending.delete(id);
+        entry.request = request;
+        this.notifications.success('admin.support.closed');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.sending.delete(id);
+        this.notifications.error('admin.support.answerError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  reopen(entry: ReceivedSupportRequest): void {
+    const id = entry.request.id;
+    if (this.sending.has(id)) {
+      return;
+    }
+    this.sending.add(id);
+    this.support.reopen(id).subscribe({
+      next: request => {
+        this.sending.delete(id);
+        entry.request = request;
+        this.notifications.success('admin.support.reopened');
         this.changes.markForCheck();
       },
       error: () => {

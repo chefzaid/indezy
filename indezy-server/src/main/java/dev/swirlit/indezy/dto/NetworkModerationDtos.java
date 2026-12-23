@@ -84,6 +84,15 @@ public final class NetworkModerationDtos {
         }
     }
 
+    /** A network member who is currently banned or under an active suspension. */
+    public record SanctionedMember(Long accountId, String handle, String name, boolean banned, Instant bannedAt, Instant suspendedUntil) {
+
+        @Override
+        public String toString() {
+            return "SanctionedMember[accountId=" + accountId + ", banned=" + banned + "]";
+        }
+    }
+
     /** A company whose reviews were reported: its name, the reports still open and all of them. */
     public record ReportedCompany(String companyName, long open, long total) {
     }

@@ -236,6 +236,16 @@ export interface DashboardStatsDto {
   expiringCertifications?: ExpiringCertification[];
   /** Upcoming URSSAF declarations to declare and tax calendar deadlines within 30 days. */
   taxReminders?: TaxReminder[];
+  /** Booked recruiter calls in the next 7 days. */
+  upcomingBookings?: UpcomingBooking[];
+  /** Sent quotes approaching or just past their validity date. */
+  expiringQuotes?: ExpiringQuote[];
+  /** Active missions whose previous month's activity report is still missing or draft. */
+  unsubmittedReports?: UnsubmittedReport[];
+  /** Received client/colleague testimonials waiting for approval. */
+  pendingTestimonials?: PendingTestimonial[];
+  /** Year-to-date actual invoiced revenue, unpaid receivables, and expenses. */
+  ytdFinancials?: YtdFinancials | null;
   /** Running purchase orders with 80 % of a ceiling used or more, the most used first. */
   purchaseOrderAlerts?: PurchaseOrderAlert[];
   /** Interview steps planned in the next seven days, soonest first. */
@@ -256,6 +266,49 @@ export interface TaxReminder {
   monthOnly: boolean;
   amount: number | null;
   periodLabel: string | null;
+}
+
+export interface UpcomingBooking {
+  bookingId: number;
+  name: string;
+  company: string | null;
+  startsAt: string;
+  contactId: number | null;
+  projectId: number | null;
+}
+
+export interface ExpiringQuote {
+  quoteId: number;
+  number: string | null;
+  clientName: string | null;
+  total: number;
+  validUntil: string;
+  daysLeft: number;
+}
+
+export interface UnsubmittedReport {
+  projectId: number;
+  role: string;
+  clientName: string | null;
+  year: number;
+  month: number;
+  draft: boolean;
+}
+
+export interface PendingTestimonial {
+  testimonialId: number;
+  authorName: string | null;
+  authorTitle: string | null;
+  receivedAt: string | null;
+}
+
+export interface YtdFinancials {
+  year: number;
+  invoicedHt: number;
+  paidTtc: number;
+  unpaidTtc: number;
+  creditNotesHt: number;
+  expensesTtc: number;
 }
 
 export interface SourceRoi {

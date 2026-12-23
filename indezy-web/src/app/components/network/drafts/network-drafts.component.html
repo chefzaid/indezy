@@ -29,30 +29,59 @@
             {{ 'network.drafts.kept' | translate: { date: (draft.updatedAt | date:'medium') } }}
           }
         </p>
-        <p class="text">{{ draft.text }}</p>
-        @if (draft.details?.role || draft.details?.city || draft.details?.start) {
-          <p class="draft-meta" data-draft-details>
-            @if (draft.details?.role) { <span>{{ draft.details!.role }}</span> }
-            @if (draft.details?.city) { <span>· {{ draft.details!.city }}</span> }
-            @if (draft.details?.start) { <span>· {{ draft.details!.start | date:'mediumDate' }}</span> }
-          </p>
+        @if (editingId === draft.id) {
+          <form class="edit-form" (submit)="$event.preventDefault(); saveEdit(draft)" data-draft-edit-form>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+              <mat-label>{{ 'network.feed.compose' | translate }}</mat-label>
+              <textarea matInput [formControl]="editText" rows="3" maxlength="3000" data-draft-edit-text></textarea>
+            </mat-form-field>
+            <div class="schedule-row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="schedule-field">
+                <mat-label>{{ 'network.drafts.scheduleAt' | translate }}</mat-label>
+                <input matInput type="datetime-local" [formControl]="editScheduleAt" data-draft-edit-schedule>
+              </mat-form-field>
+              @if (editScheduleAt.value) {
+                <button mat-button type="button" (click)="clearSchedule()" data-draft-clear-schedule>
+                  {{ 'network.drafts.clearSchedule' | translate }}
+                </button>
+              }
+            </div>
+            <div class="actions">
+              <button mat-button type="button" (click)="cancelEdit()" data-draft-edit-cancel>{{ 'common.cancel' | translate }}</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="editText.invalid || saving" data-draft-edit-save>
+                {{ 'common.save' | translate }}
+              </button>
+            </div>
+          </form>
+        } @else {
+          <p class="text">{{ draft.text }}</p>
+          @if (draft.details?.role || draft.details?.city || draft.details?.start) {
+            <p class="draft-meta" data-draft-details>
+              @if (draft.details?.role) { <span>{{ draft.details!.role }}</span> }
+              @if (draft.details?.city) { <span>· {{ draft.details!.city }}</span> }
+              @if (draft.details?.start) { <span>· {{ draft.details!.start | date:'mediumDate' }}</span> }
+            </p>
+          }
+          @if (draft.poll?.choices?.length) {
+            <p class="draft-meta" data-draft-poll>
+              <mat-icon aria-hidden="true">poll</mat-icon>
+              {{ draft.poll!.choices.join(' · ') }}
+            </p>
+          }
+          @if (draft.files?.length) {
+            <p class="draft-meta" data-draft-files>
+              <mat-icon aria-hidden="true">attach_file</mat-icon>
+              {{ draft.files!.length }}
+            </p>
+          }
+          <div class="actions">
+            <button mat-button type="button" (click)="remove(draft)" data-draft-delete>{{ 'common.delete' | translate }}</button>
+            <button mat-stroked-button type="button" (click)="startEdit(draft)" [disabled]="publishing.has(draft.id)" data-draft-edit>
+              {{ 'common.edit' | translate }}
+            </button>
+            <button mat-flat-button color="primary" type="button" (click)="publish(draft)" [disabled]="publishing.has(draft.id)" data-draft-publish>{{ 'network.drafts.publish' | translate }}</button>
+          </div>
         }
-        @if (draft.poll?.choices?.length) {
-          <p class="draft-meta" data-draft-poll>
-            <mat-icon aria-hidden="true">poll</mat-icon>
-            {{ draft.poll!.choices.join(' · ') }}
-          </p>
-        }
-        @if (draft.files?.length) {
-          <p class="draft-meta" data-draft-files>
-            <mat-icon aria-hidden="true">attach_file</mat-icon>
-            {{ draft.files!.length }}
-          </p>
-        }
-        <div class="actions">
-          <button mat-button type="button" (click)="remove(draft)" data-draft-delete>{{ 'common.delete' | translate }}</button>
-          <button mat-flat-button color="primary" type="button" (click)="publish(draft)" [disabled]="publishing.has(draft.id)" data-draft-publish>{{ 'network.drafts.publish' | translate }}</button>
-        </div>
       </li>
     }
   </ul>

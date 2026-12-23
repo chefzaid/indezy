@@ -23,4 +23,13 @@ export interface GlobalSearchResult {
   quotes?: SearchHit[];
   expenses?: SearchHit[];
   sources?: SearchHit[];
+  purchaseOrders?: SearchHit[];
+  trainings?: SearchHit[];
+  documents?: SearchHit[];
+  interactions?: SearchHit[];
+  cvProfiles?: SearchHit[];
+  emailTemplates?: SearchHit[];
+  communities?: SearchHit[];
+  events?: SearchHit[];
+  ideas?: SearchHit[];
 }

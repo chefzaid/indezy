@@ -16,6 +16,9 @@ public interface NetworkCommunityMemberRepository extends JpaRepository<NetworkC
     /** The members in a community (those removed aside), the earliest first. */
     List<NetworkCommunityMember> findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(Long communityId);
 
+    /** The members removed/banned from a community, the newest first. */
+    List<NetworkCommunityMember> findByCommunityIdAndRemovedTrueOrderByUpdatedAtDesc(Long communityId);
+
     /** The communities a member is in. */
     List<NetworkCommunityMember> findByUserIdAndRemovedFalse(Long userId);
 
