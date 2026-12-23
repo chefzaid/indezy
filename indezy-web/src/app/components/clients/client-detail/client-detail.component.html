@@ -41,7 +41,7 @@
           {{ 'clients.detail.summary' | translate:{ projects: projects.length, contacts: contacts.length } }}
         </div>
         <app-payment-delay [clientId]="client.id"></app-payment-delay>
-        <app-company-health [clientId]="client.id" [name]="client.companyName"></app-company-health>
+        <app-company-health [clientId]="client.id" [name]="client.companyName" [showStatus]="true"></app-company-health>
         <app-company-scorecard [clientId]="client.id"></app-company-scorecard>
         @if (client.isFinal === false) {
           <app-members-scorecard [clientId]="client.id"></app-members-scorecard>

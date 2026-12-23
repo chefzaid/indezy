@@ -38,7 +38,7 @@
     }
     <ul class="posts">
       @for (post of posts; track post.id) {
-        <li><app-post-card [post]="post" (unsaved)="changed($event)"></app-post-card></li>
+        <li><app-post-card [post]="post" (unsaved)="changed($event)" (deleted)="removed($event)"></app-post-card></li>
       }
     </ul>
   }

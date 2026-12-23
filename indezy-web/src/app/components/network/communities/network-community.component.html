@@ -116,7 +116,7 @@
                   </button>
                 </div>
               }
-              <app-post-card [post]="post" [inCommunity]="true"></app-post-card>
+              <app-post-card [post]="post" [inCommunity]="true" (deleted)="removedPost($event)"></app-post-card>
             </li>
           }
         </ul>

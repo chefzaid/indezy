@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,7 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { filter, switchMap } from 'rxjs';
+import { Subscription, filter, switchMap } from 'rxjs';
 import { CvVersion } from '../../../models';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
@@ -128,7 +128,7 @@ import { CvShareData, CvShareDialogComponent } from '../../profile/cv-profiles/c
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class CvVersionsComponent implements OnInit {
+export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) projectId!: number;
 
   private readonly service = inject(CvVersionService);
@@ -150,14 +150,34 @@ export class CvVersionsComponent implements OnInit {
   isRenaming = false;
   /** Who each version was shared with by link, and how often those links were opened and downloaded. */
   shared: Record<number, { recipients: string; opens: number; downloads: number }> = {};
+  private listSub?: Subscription;
+  private sharedSub?: Subscription;
+  private initialized = false;
 
   ngOnInit(): void {
+    this.initialized = true;
     this.load();
     this.service.changed.pipe(filter(projectId => projectId === this.projectId), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
   }
 
+  ngOnChanges(changes: SimpleChanges): void {
+    if (this.initialized && changes['projectId'] && !changes['projectId'].firstChange) {
+      this.renaming = null;
+      this.load();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.listSub?.unsubscribe();
+    this.sharedSub?.unsubscribe();
+  }
+
   private load(): void {
-    this.service.list(this.projectId).subscribe({
+    this.listSub?.unsubscribe();
+    this.sharedSub?.unsubscribe();
+    this.versions = [];
+    this.shared = {};
+    this.listSub = this.service.list(this.projectId).subscribe({
       next: versions => {
         this.versions = versions;
         this.changes.markForCheck();
@@ -171,7 +191,8 @@ export class CvVersionsComponent implements OnInit {
 
   /** The links sharing the versions, read in the background: without them, the versions are listed as they are. */
   private loadShared(): void {
-    this.shares.list(true).subscribe({
+    this.sharedSub?.unsubscribe();
+    this.sharedSub = this.shares.list(true).subscribe({
       next: links => {
         const ids = new Set(this.versions.map(version => version.id));
         const shared: typeof this.shared = {};

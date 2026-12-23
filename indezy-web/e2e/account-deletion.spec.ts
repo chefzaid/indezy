@@ -32,11 +32,12 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await expect(confirm).toContainText(en ? 'Messages you sent stay with the members you wrote to' : 'Les messages que vous avez envoyés restent');
     await expect(page.locator('[data-account-delete-submit]')).toBeDisabled();
     await page.locator('[data-account-delete-email]').fill('workspace@example.test');
+    await page.locator('[data-account-delete-password]').fill('Password123!');
     const audit = await new AxeBuilder({ page }).include('[data-account-deletion]').include('[data-account-delete-confirm]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
     await page.locator('[data-account-delete-submit]').click();
-    await expect.poll(() => asked).toEqual([{ confirmation: 'workspace@example.test' }]);
+    await expect.poll(() => asked).toEqual([{ confirmation: 'workspace@example.test', currentPassword: 'Password123!' }]);
 
     // Signed out, on the sign-in page, which tells of the hold.
     await expect(page).toHaveURL(/\/login\?onHold=2026-12-17$/);

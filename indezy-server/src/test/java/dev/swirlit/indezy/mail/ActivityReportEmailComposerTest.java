@@ -16,8 +16,8 @@ class ActivityReportEmailComposerTest {
     private final ActivityReportEmailComposer composer = new ActivityReportEmailComposer(
         new MailProperties("re_test", "Indezy <noreply@swirlit.dev>", "https://indezy.example/", "https://api.resend.test"));
     private final Instant until = Instant.parse("2026-12-18T10:00:00Z");
-    private final LinkNotice notice = new LinkNotice("Jean", "jean@capgemini.example", "Zoé <Martin>", "zoe@martin.example",
-        "Développeur Java", "Capgemini", YearMonth.of(2026, 11), 19.5, new PdfFile("CRA.pdf", new byte[] {1, 2}));
+    private final LinkNotice notice = new LinkNotice("Jean", "Jean Dupont", "jean@capgemini.example", "Zoé <Martin>", "zoe@martin.example",
+        "Développeur Java", "Capgemini", YearMonth.of(2026, 11), 19.5, new PdfFile("CRA.pdf", new byte[] {1, 2}), DocumentLanguage.FR);
 
     @Test
     void asksTheValidatorInFrenchWithBothLinksAndThePdf_AnswersGoingToTheFreelancer() {
@@ -32,7 +32,7 @@ class ActivityReportEmailComposerTest {
         assertThat(email.senderName()).isEqualTo("Zoé <Martin>");
         assertThat(email.replyTo()).isEqualTo("zoe@martin.example");
         assertThat(email.attachments()).singleElement().satisfies(file -> {
-            assertThat(file.fileName()).isEqualTo("CRA-2026-11.pdf");
+            assertThat(file.fileName()).isEqualTo("CRA.pdf");
             assertThat(file.content()).containsExactly(1, 2);
         });
         assertThat(email.idempotencyKey()).isEqualTo("k-1");
@@ -40,8 +40,8 @@ class ActivityReportEmailComposerTest {
 
     @Test
     void asksInEnglish_GreetingAContactWithoutFirstName() {
-        LinkNotice nameless = new LinkNotice(null, "rh@acme.example", "Zoé Martin", null, "Java developer", "Acme", YearMonth.of(2026, 11),
-            1, new PdfFile("CRA.pdf", new byte[0]));
+        LinkNotice nameless = new LinkNotice(null, null, "rh@acme.example", "Zoé Martin", null, "Java developer", "Acme", YearMonth.of(2026, 11),
+            1, new PdfFile("CRA.pdf", new byte[0]), DocumentLanguage.EN);
 
         Email email = composer.validationRequest(nameless, DocumentLanguage.EN, "tok3n", until, "k-1");
 
@@ -51,12 +51,12 @@ class ActivityReportEmailComposerTest {
 
     @Test
     void tellsTheFreelancerOfTheValidation() {
-        Email email = composer.decision(new DecisionNotice("zoe@martin.example", "Développeur Java", "Capgemini", YearMonth.of(2026, 11), true,
+        Email email = composer.decision(new DecisionNotice(42L, "zoe@martin.example", "Développeur Java", "Capgemini", YearMonth.of(2026, 11), true,
             "Jean Dupont", null), DocumentLanguage.FR, "k-2");
 
         assertThat(email.to()).isEqualTo("zoe@martin.example");
         assertThat(email.subject()).isEqualTo("Jean Dupont a validé votre CRA de novembre 2026");
-        assertThat(email.text()).contains("facturer", "https://indezy.example/activity-reports");
+        assertThat(email.text()).contains("facturer", "https://indezy.example/projects/42");
         assertThat(email.replyTo()).isNull();
     }
 

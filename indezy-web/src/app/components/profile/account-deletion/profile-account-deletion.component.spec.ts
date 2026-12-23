@@ -17,10 +17,11 @@ describe('ProfileAccountDeletionComponent', () => {
   let fixture: ComponentFixture<ProfileAccountDeletionComponent>;
   let navigate: jasmine.Spy;
 
-  function create(email = 'camille@example.test'): HTMLElement {
+  function create(email = 'camille@example.test', sso = false): HTMLElement {
     api = jasmine.createSpyObj('AccountDeletionService', ['request']);
-    auth = jasmine.createSpyObj('AuthService', ['getUser', 'forgetSession']);
+    auth = jasmine.createSpyObj('AuthService', ['getUser', 'forgetSession', 'isSsoSession']);
     auth.getUser.and.returnValue(email ? { id: 1, email, firstName: 'Camille', lastName: 'Durand' } as never : null);
+    auth.isSsoSession.and.returnValue(sso);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     TestBed.configureTestingModule({
       imports: [ProfileAccountDeletionComponent, TranslateModule.forRoot()],
@@ -37,7 +38,7 @@ describe('ProfileAccountDeletionComponent', () => {
     return fixture.nativeElement;
   }
 
-  it("asks for the account's email, then puts it on hold and signs out", () => {
+  it("asks for the account's email and password, then puts it on hold and signs out", () => {
     const element = create();
     (element.querySelector('[data-account-delete]') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -52,10 +53,14 @@ describe('ProfileAccountDeletionComponent', () => {
     expect(api.request).not.toHaveBeenCalled();
     fixture.componentInstance.confirmation.setValue(' Camille@Example.test ');
     fixture.detectChanges();
+    // Still disabled until current password is entered on password sessions.
+    expect(submit.disabled).toBeTrue();
+    fixture.componentInstance.currentPassword.setValue('Password123!');
+    fixture.detectChanges();
     expect(submit.disabled).toBeFalse();
     api.request.and.returnValue(of({ purgeOn: '2026-12-17' }));
     submit.click();
-    expect(api.request).toHaveBeenCalledWith('Camille@Example.test');
+    expect(api.request).toHaveBeenCalledWith('Camille@Example.test', 'Password123!', undefined);
     expect(auth.forgetSession).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { onHold: '2026-12-17' } });
   });
@@ -64,6 +69,7 @@ describe('ProfileAccountDeletionComponent', () => {
     const element = create();
     fixture.componentInstance.ask(true);
     fixture.componentInstance.confirmation.setValue('camille@example.test');
+    fixture.componentInstance.currentPassword.setValue('Password123!');
     api.request.and.returnValue(throwError(() => new Error('down')));
     fixture.componentInstance.delete();
     expect(notifications.error).toHaveBeenCalledWith('profile.deletion.error');

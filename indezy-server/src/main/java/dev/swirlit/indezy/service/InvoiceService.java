@@ -615,8 +615,10 @@ public class InvoiceService {
         if (lines.stream().anyMatch(line -> line.quantity().signum() == 0)) {
             throw new IllegalArgumentException("A line's quantity cannot be zero");
         }
-        return lines.stream().map(line -> new InvoiceLine(line.description().strip(), line.quantity().setScale(2),
-            line.unitPrice().setScale(2), line.vatRate().setScale(2))).toList();
+        return lines.stream().map(line -> new InvoiceLine(line.description().strip(),
+            line.quantity().setScale(2, RoundingMode.HALF_UP),
+            line.unitPrice().setScale(2, RoundingMode.HALF_UP),
+            line.vatRate().setScale(2, RoundingMode.HALF_UP))).toList();
     }
 
     private Invoice invoice(Long freelanceId, Long id) {

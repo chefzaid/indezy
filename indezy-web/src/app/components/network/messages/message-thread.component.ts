@@ -207,7 +207,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         if (opening || (arrived && this.nearEnd())) {
           this.scrollDown = true;
         }
-        if (opening || (arrived && thread.conversation.unread > 0)) {
+        if ((opening || (arrived && thread.conversation.unread > 0)) && thread.conversation.closed !== 'REQUEST_RECEIVED') {
           // After this check, so the list beside follows without changing what was just shown.
           setTimeout(() => this.markRead());
         }

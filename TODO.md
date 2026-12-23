@@ -6,14 +6,14 @@ Second-pass deep audit of **already-existing features** (strictly prioritized ah
 
 ### Batch AA — Critical Subtle Bugs, Security/Privacy Leaks & Reliability Fixes
 
-- [ ] **Fix SSE JWT-Expiry Freeze, Non-Member Retry Loop & Live Refresh** (`network-stream.service.ts`, `network-notices.service.ts`, `network-notifications.component.ts`):
+- [x] **Fix SSE JWT-Expiry Freeze, Non-Member Retry Loop & Live Refresh** (`network-stream.service.ts`, `network-notices.service.ts`, `network-notifications.component.ts`):
   - Refresh expired JWT tokens before/on `401` in `NetworkStreamService` (or emit `connected$.next(false)` whenever stopping/refused so fallback polling never freezes); treat `409` (non-network member) as terminal without infinite backoff retries; reconnect immediately on `online`/`visibilitychange`; subscribe `NetworkNotificationsComponent` to `stream.events` (`type === 'notice'`).
-- [ ] **Fix Privacy & Access-Control Leaks in Weekly Digest, Testimonials, Messaging & Blocking** (`NetworkTagService`, `NetworkPostRepository`, `TestimonialService`, `NetworkFollowService`, `MessageThreadComponent`, `NetworkConversationService`):
+- [x] **Fix Privacy & Access-Control Leaks in Weekly Digest, Testimonials, Messaging & Blocking** (`NetworkTagService`, `NetworkPostRepository`, `TestimonialService`, `NetworkFollowService`, `MessageThreadComponent`, `NetworkConversationService`):
   - Apply `posts.closedCommunities(userId)` in `NetworkTagService.weekTop()` / `postRepository.taggedSince()` so private-community tagged posts never leak into non-members' Weekly Digest emails.
   - Enforce `User::isActive` fail-closed check in `TestimonialService.byToken()`.
   - Allow unblocking/unmuting (`on == false`) in `NetworkFollowService.restrict()` without requiring mutual `visible()` (fixes mutual-block deadlock).
   - Do not call `markRead()` / emit read receipts when opening an unaccepted message request in `MessageThreadComponent`.
-- [ ] **Fix Critical Runtime, Routing, Shortcut & Calculation Bugs** (`InvoiceService`, `saved-posts.component.html`, `network-community.component.html`, `tag-page.component.html`, `keyboard-shortcuts.service.ts`, `project-list.component.html`, `ProjectAttachmentsComponent`, `CvVersionsComponent`, `CvVersionService`, `DashboardStatsService`, `ActivityReportEmails`, `ActivityReportEmailComposer`, `ActivityReportCardComponent`, `ActivityReportValidationComponent`, `CompanyHealthService`, `CompanyHealthComponent`):
+- [x] **Fix Critical Runtime, Routing, Shortcut & Calculation Bugs** (`InvoiceService`, `saved-posts.component.html`, `network-community.component.html`, `tag-page.component.html`, `keyboard-shortcuts.service.ts`, `project-list.component.html`, `ProjectAttachmentsComponent`, `CvVersionsComponent`, `CvVersionService`, `DashboardStatsService`, `ActivityReportEmails`, `ActivityReportEmailComposer`, `ActivityReportCardComponent`, `ActivityReportValidationComponent`, `CompanyHealthService`, `CompanyHealthComponent`):
   - Specify `RoundingMode.HALF_UP` in `InvoiceService.lines()` `setScale(2)` calls so >2-decimal quantities/prices never throw HTTP 500 `ArithmeticException`.
   - Bind `(deleted)` on `<app-post-card>` in `saved-posts.component.html`, `network-community.component.html`, and `tag-page.component.html` so deleting your own post works on all screens.
   - Fix French AZERTY keyboard shortcuts in `KeyboardShortcutsService` (match `event.key` instead of physical `event.code === 'KeyM'`), add `[data-project-id]` on `/projects` rows, and make `Alt+Shift+F` focus the current list page's search input before redirecting.
@@ -21,7 +21,7 @@ Second-pass deep audit of **already-existing features** (strictly prioritized ah
   - Fix 2-validator CRA bugs: carry `contactFullName` on `LinkNotice` so `emailedTo` maps accurately when primary email is blank; use `templateOf(project).language()` for validator emails instead of freelancer language; use `notice.pdf().fileName()` (with mission role slug) on email attachments & downloads; link decision emails to `/projects/{id}` (so ended missions remain reachable).
   - Exclude `FORFAIT` / `dailyRate <= 0` from `DashboardStatsService` average rate, `RateTargetComponent`, and `estimatedBenchCost` calculations.
   - Stop caching transient 503/network failures in `CompanyHealthService` for 24h (never cache a false "all clear" when BODACC fails), add `?refresh=true` bypass, and show verified-healthy vs. unchecked status + Refresh action in `CompanyHealthComponent`.
-- [ ] **Harden Auth, Verification Links, Password Reset, SSO 2FA & Account Deletion** (`AccountEmailService`, `VerifyEmailComponent`, `ResetPasswordComponent`, `AuthService`, `AccountDeletionService`, `ProfileAccountDeletionComponent`):
+- [x] **Harden Auth, Verification Links, Password Reset, SSO 2FA & Account Deletion** (`AccountEmailService`, `VerifyEmailComponent`, `ResetPasswordComponent`, `AuthService`, `AccountDeletionService`, `ProfileAccountDeletionComponent`):
   - Add TTL (e.g. 24h) to `emailVerificationHash`, switch `VerifyEmailComponent` to click-to-confirm (protecting single-use tokens from mail link scanners), and add a **Resend verification** CTA on expired/invalid links.
   - Update `user.setLastPasswordChange(...)` in `AccountEmailService.reset()`; fix `ResetPasswordComponent` to route 2FA users cleanly to `/login` with guidance and only mark `expired = true` on actual token errors (not password validation 400s).
   - Surface `401 twoFactorRequired` cleanly during `AuthService.exchangeSsoSession()` instead of failing silently; clear `indezy_dashboard_view_mode`, `indezy.offers.marketOpen`, and `indezy.offers.suggestionsClosed` in `USER_STORAGE_KEYS` on logout.
@@ -885,6 +885,8 @@ Completed (all 19 items shipped 2026-12-05/06, modeled on BoondManager's CRA and
 ## Bugs to fix
 
 Bugs, failing checks, security findings and code smells found while working on another task. Fixed bugs are removed once verified (full history in Git).
+
+- [ ] **Parallel-fork test order flake in `NetworkModerationIntegrationTest.aReportedMessageIsRemovedForBothSides:165`** (`indezy-server/src/test/java/dev/swirlit/indezy/integration/NetworkModerationIntegrationTest.java`): under `-Dtest.forkCount=4`, `report(admin, "/network/messages/" + message + "/report", spam)` returned `404 NOT_FOUND` instead of `409 CONFLICT` (passes 2/2 standalone). Reproduce with `mvn test -Dtest.forkCount=4` and inspect `chief()`'s membership/network state isolation across tests in the shared Spring context.
 
 ## Needs Input
 

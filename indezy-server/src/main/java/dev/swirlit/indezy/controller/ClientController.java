@@ -51,9 +51,9 @@ public class ClientController {
     @Operation(summary = "Check a client is still in business",
         description = "Closed according to the public directory, or under insolvency proceedings according to BODACC")
     @GetMapping("/{id}/health")
-    public CompanyHealthDto getClientHealth(@PathVariable Long id) {
+    public CompanyHealthDto getClientHealth(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean refresh) {
         accessGuard.requireClient(id);
-        return companyHealthService.check(clientService.findById(id).getSiren());
+        return companyHealthService.check(clientService.findById(id).getSiren(), refresh);
     }
 
     @Operation(summary = "How a client or an ESN dealt with the workspace",

@@ -29,7 +29,8 @@ export class KeyboardShortcutsService {
 
   handle(event: KeyboardEvent): void {
     if (event.repeat || event.isComposing || event.defaultPrevented || !this.auth.isAuthenticated()) { return; }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === 'KeyK') {
+    const key = KeyboardShortcutsService.shortcutKey(event);
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === 'k') {
       if (this.document.querySelector(OPEN_PANELS)) { return; }
       event.preventDefault();
       void this.openSearch();
@@ -40,16 +41,23 @@ export class KeyboardShortcutsService {
     if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]')
         || this.document.querySelector(OPEN_PANELS)) { return; }
 
-    switch (event.code) {
-      case 'KeyN':
+    switch (key) {
+      case 'n':
         event.preventDefault();
         void this.router.navigate(['/projects/new']);
         break;
-      case 'KeyF':
+      case 'f': {
         event.preventDefault();
-        void this.router.navigate(['/projects']).then(() => this.searchRequests.next(true));
+        const searchInput = this.findPageSearchInput();
+        if (searchInput) {
+          searchInput.focus();
+          searchInput.select();
+        } else {
+          void this.router.navigate(['/projects']).then(() => this.searchRequests.next(true));
+        }
         break;
-      case 'KeyM': {
+      }
+      case 'm': {
         const button = this.document.querySelector<HTMLButtonElement>('[data-project-status]');
         const projectId = target?.closest('[data-project-id]')?.getAttribute('data-project-id');
         if (button && !button.disabled) {
@@ -62,15 +70,40 @@ export class KeyboardShortcutsService {
         }
         break;
       }
-      case 'KeyS':
+      case 's':
         event.preventDefault();
         void this.openSearch();
         break;
-      case 'KeyH':
+      case 'h':
         event.preventDefault();
         this.openHelp();
         break;
     }
+  }
+
+  /**
+   * Resolves the shortcut letter across layouts (e.g. French AZERTY where physical `M` has `code === 'Semicolon'`
+   * but `key === 'M'`), falling back to `event.code` when `event.key` is a dead/symbol char (macOS Option+Shift) or empty.
+   */
+  private static shortcutKey(event: KeyboardEvent): string | null {
+    const k = event.key?.toLowerCase();
+    if (k && /^[a-z]$/.test(k)) {
+      return k;
+    }
+    const code = event.code ?? '';
+    return code.startsWith('Key') && code.length === 4 ? code.slice(3).toLowerCase() : null;
+  }
+
+  private findPageSearchInput(): HTMLInputElement | null {
+    const candidates = this.document.querySelectorAll<HTMLInputElement>(
+      'input[type="search"], input[data-search-input], .filters-card input[matInput][type="text"], .filters-card input[matInput]:not([type])'
+    );
+    for (const input of Array.from(candidates)) {
+      if (!input.disabled && input.offsetParent !== null) {
+        return input;
+      }
+    }
+    return null;
   }
 
   /** The search through the whole workspace, at the top of the screen. */

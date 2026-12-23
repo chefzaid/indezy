@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,6 +11,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { COMMUNITY_NOTICES, MODERATION_NOTICES, NetworkNotificationType, NotificationGroup } from '../../../models';
 import { NetworkNoticesService } from '../../../services/network/network-notices.service';
+import { NetworkStreamService } from '../../../services/network/network-stream.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -55,6 +57,8 @@ export const NOTICE_FILTER_ICONS: Record<NoticeFilter, string> = {
 export class NetworkNotificationsComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly notices = inject(NetworkNoticesService);
+  private readonly stream = inject(NetworkStreamService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
 
@@ -69,6 +73,15 @@ export class NetworkNotificationsComponent implements OnInit {
   filter: NoticeFilter = 'all';
 
   ngOnInit(): void {
+    this.load(true);
+    this.stream.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      if (event.type === 'notice') {
+        this.load(false);
+      }
+    });
+  }
+
+  private load(opening: boolean): void {
     this.network.notifications().subscribe({
       next: groups => {
         this.groups = groups;
@@ -79,7 +92,11 @@ export class NetworkNotificationsComponent implements OnInit {
           this.network.readNotifications().subscribe({ next: () => this.notices.refresh(), error: () => undefined });
         }
       },
-      error: () => this.notifications.error('network.notices.loadError')
+      error: () => {
+        if (opening) {
+          this.notifications.error('network.notices.loadError');
+        }
+      }
     });
   }
 

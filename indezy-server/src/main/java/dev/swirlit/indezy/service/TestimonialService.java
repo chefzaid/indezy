@@ -6,10 +6,12 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Testimonial;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.TestimonialStatus;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +47,7 @@ public class TestimonialService {
     private final TestimonialRepository testimonials;
     private final ContactRepository contacts;
     private final FreelanceRepository freelances;
+    private final UserRepository users;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -168,7 +171,15 @@ public class TestimonialService {
         }
         return testimonials.findByTokenHash(Tokens.sha256Hex(token.strip()))
             .filter(testimonial -> testimonial.getExpiresAt().isAfter(clock.instant()) || testimonial.getStatus() != TestimonialStatus.REQUESTED)
+            .filter(testimonial -> ownerActive(testimonial.getFreelanceId()))
             .orElseThrow(() -> new ResourceNotFoundException(LINK_INVALID));
+    }
+
+    private boolean ownerActive(Long freelanceId) {
+        return freelances.findById(freelanceId)
+            .flatMap(freelance -> users.findByEmail(freelance.getEmail()))
+            .map(User::isActive)
+            .orElse(false);
     }
 
     private String freelancerName(Long freelanceId) {

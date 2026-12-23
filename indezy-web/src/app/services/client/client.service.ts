@@ -27,8 +27,9 @@ export class ClientService {
   }
 
   /** Whether the client is still in business, from its SIREN. */
-  getHealth(id: number): Observable<CompanyHealth> {
-    return this.http.get<CompanyHealth>(`${this.API_URL}/${id}/health`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  getHealth(id: number, refresh = false): Observable<CompanyHealth> {
+    const query = refresh ? '?refresh=true' : '';
+    return this.http.get<CompanyHealth>(`${this.API_URL}/${id}/health${query}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** How the company dealt with the workspace, from its own opportunities and exchanges. */

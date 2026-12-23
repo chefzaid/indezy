@@ -166,11 +166,14 @@ public class NetworkFollowService {
 
     private NetworkDtos.MemberPage restrict(Long viewerId, String handle, NetworkRestrictionKind kind, boolean on) {
         NetworkMember viewer = network.requireMember(viewerId);
-        NetworkMember member = visible(viewer, handle);
+        NetworkMember member = on ? visible(viewer, handle) : network.activeMember(handle);
         if (viewer.getUserId().equals(member.getUserId())) {
             throw new IllegalArgumentException("A member cannot mute or block themselves");
         }
         Optional<NetworkRestriction> existing = restrictions.findByOwnerIdAndTargetIdAndKind(viewerId, member.getUserId(), kind);
+        if (!on && existing.isEmpty() && restricted(member.getUserId(), viewerId, NetworkRestrictionKind.BLOCK)) {
+            throw new ResourceNotFoundException(NetworkService.NOT_FOUND);
+        }
         if (on && existing.isEmpty()) {
             NetworkRestriction restriction = new NetworkRestriction();
             restriction.setOwnerId(viewerId);

@@ -221,14 +221,19 @@ public class NetworkConversationService {
         return view(conversations.findById(conversationId).orElseThrow(), userId);
     }
 
-    /** Marks the conversation read up to now. */
+    /** Marks the conversation read up to now; pending message requests never emit read receipts before acceptance. */
     @Transactional
     public NetworkMessageDtos.Conversation read(Long userId, Long conversationId) {
         network.requireMember(userId);
-        shared.mine(userId, conversationId).setLastReadAt(shared.now());
+        NetworkConversationMember mine = shared.mine(userId, conversationId);
+        NetworkConversation conversation = conversations.findById(conversationId).orElseThrow();
+        if (conversation.getRequestStatus() == NetworkMessageRequestStatus.PENDING) {
+            return view(conversation, userId);
+        }
+        mine.setLastReadAt(shared.now());
         events.read(participants.findByConversationId(conversationId).stream().map(NetworkConversationMember::getUserId).toList(),
             conversationId);
-        return view(conversations.findById(conversationId).orElseThrow(), userId);
+        return view(conversation, userId);
     }
 
     /** The whole conversation as a PDF for its reader, in the language asked. */

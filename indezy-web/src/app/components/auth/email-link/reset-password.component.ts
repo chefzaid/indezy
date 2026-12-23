@@ -122,14 +122,20 @@ export class ResetPasswordComponent {
     }
     this.saving = true;
     this.auth.resetPassword(this.token, this.form.getRawValue().password).subscribe({
-      next: () => {
+      next: response => {
         this.saving = false;
-        this.notifications.success('auth.reset.saved');
-        void this.router.navigateByUrl('/dashboard');
+        if (response?.token) {
+          this.notifications.success('auth.reset.saved');
+          void this.router.navigateByUrl('/dashboard');
+        } else {
+          this.notifications.success('auth.reset.savedSignIn');
+          void this.router.navigateByUrl('/login');
+        }
       },
-      error: (error: { status?: number }) => {
+      error: (error: { status?: number; error?: { field?: string; fieldErrors?: Record<string, string> } }) => {
         this.saving = false;
-        if (error.status === 400) {
+        const passwordRejected = error.error?.field === 'password' || Boolean(error.error?.fieldErrors?.['password']);
+        if (error.status === 400 && !passwordRejected) {
           this.expired = true;
         } else {
           this.notifications.error('auth.reset.saveError');

@@ -225,8 +225,8 @@ public class ActivityReportService {
     }
 
     /** What the email asking the validator to answer says, and to whom; empty for a mission without a validator to email. */
-    public record LinkNotice(String contactFirstName, String contactEmail, String consultantName, String consultantEmail,
-                             String missionRole, String companyName, YearMonth month, double workedDays, PdfFile pdf) {
+    public record LinkNotice(String contactFirstName, String contactFullName, String contactEmail, String consultantName, String consultantEmail,
+                             String missionRole, String companyName, YearMonth month, double workedDays, PdfFile pdf, DocumentLanguage language) {
     }
 
     @Transactional(readOnly = true)
@@ -246,6 +246,7 @@ public class ActivityReportService {
         }
         ActivityReport report = requireReport(projectId, month);
         PdfFile pdf = renderPdf(report);
+        DocumentLanguage templateLanguage = templateOf(project).language();
         String consultantName = fullName(project.getFreelance());
         String consultantEmail = project.getFreelance().getEmail();
         String companyName = approverOf(project).getCompanyName();
@@ -255,16 +256,20 @@ public class ActivityReportService {
         for (Contact contact : recipients) {
             String email = contact.getEmail().strip();
             if (seenEmails.add(email.toLowerCase(Locale.ROOT))) {
-                notices.add(new LinkNotice(contact.getFirstName(), email, consultantName, consultantEmail,
-                    project.getRole(), companyName, month, workedDays, pdf));
+                notices.add(new LinkNotice(contact.getFirstName(), contact.getFullName(), email, consultantName, consultantEmail,
+                    project.getRole(), companyName, month, workedDays, pdf, templateLanguage));
             }
         }
         return notices;
     }
 
     /** What the freelancer is told of the validator's answer; empty when the link leads nowhere. */
-    public record DecisionNotice(String freelancerEmail, String missionRole, String companyName, YearMonth month, boolean approved,
+    public record DecisionNotice(Long projectId, String freelancerEmail, String missionRole, String companyName, YearMonth month, boolean approved,
                                  String validatorName, String comment) {
+        public DecisionNotice(String freelancerEmail, String missionRole, String companyName, YearMonth month, boolean approved,
+                              String validatorName, String comment) {
+            this(null, freelancerEmail, missionRole, companyName, month, approved, validatorName, comment);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -274,7 +279,7 @@ public class ActivityReportService {
         if (report.getStatus() != ActivityReportStatus.VALIDATED && report.getStatus() != ActivityReportStatus.REJECTED) {
             return Optional.empty();
         }
-        return Optional.of(new DecisionNotice(project.getFreelance().getEmail(), project.getRole(), approverOf(project).getCompanyName(),
+        return Optional.of(new DecisionNotice(project.getId(), project.getFreelance().getEmail(), project.getRole(), approverOf(project).getCompanyName(),
             report.getPeriod(), report.getStatus() == ActivityReportStatus.VALIDATED, report.getValidatorName(), report.getDecisionComment()));
     }
 

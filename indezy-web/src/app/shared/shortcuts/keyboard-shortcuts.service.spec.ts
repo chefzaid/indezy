@@ -102,6 +102,22 @@ describe('workspace keyboard shortcuts', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('supports AZERTY Alt+Shift+M (code Semicolon, key M) and focuses visible page search on Alt+Shift+F', () => {
+    surface.setAttribute('data-project-id', '77');
+    const child = document.createElement('button');
+    surface.append(child);
+    press('Semicolon', child, { key: 'M' });
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', '77'], { queryParams: { focus: 'status' } });
+
+    router.navigate.calls.reset();
+    const search = document.createElement('input');
+    search.type = 'search';
+    surface.append(search);
+    press('KeyF', surface, { key: 'F' });
+    expect(document.activeElement).toBe(search);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('does not interrupt editable fields or their nested content', () => {
     for (const html of ['<input>', '<textarea></textarea>', '<select></select>',
       '<div contenteditable="true"><span>Typing</span></div>', '<div role="combobox"></div>']) {

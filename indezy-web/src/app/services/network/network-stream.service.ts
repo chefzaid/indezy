@@ -34,6 +34,16 @@ export class NetworkStreamService implements OnDestroy {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private failures = 0;
 
+  private readonly onResume = (): void => {
+    if (this.retry !== null && (typeof document === 'undefined' || !document.hidden)) {
+      clearTimeout(this.retry);
+      this.retry = null;
+      this.failures = 0;
+      void this.connect();
+    }
+  };
+  private listening = false;
+
   readonly events: Observable<NetworkEvent> = this.event$.asObservable();
   readonly open: Observable<boolean> = this.connected$.asObservable();
 
@@ -44,12 +54,25 @@ export class NetworkStreamService implements OnDestroy {
 
   /** Opens the stream, unless it is open or opening. */
   start(): void {
-    if (this.controller === null && this.retry === null && typeof fetch === 'function' && typeof TextDecoder === 'function') {
+    if (typeof fetch !== 'function' || typeof TextDecoder !== 'function') {
+      return;
+    }
+    if (!this.listening && typeof window !== 'undefined' && typeof document !== 'undefined') {
+      this.listening = true;
+      window.addEventListener('online', this.onResume);
+      document.addEventListener('visibilitychange', this.onResume);
+    }
+    if (this.controller === null && this.retry === null) {
       void this.connect();
     }
   }
 
   stop(): void {
+    if (this.listening && typeof window !== 'undefined' && typeof document !== 'undefined') {
+      this.listening = false;
+      window.removeEventListener('online', this.onResume);
+      document.removeEventListener('visibilitychange', this.onResume);
+    }
     if (this.retry !== null) {
       clearTimeout(this.retry);
       this.retry = null;
@@ -67,17 +90,20 @@ export class NetworkStreamService implements OnDestroy {
   private async connect(): Promise<void> {
     const token = this.auth.getToken();
     if (!token) {
+      this.zone.run(() => this.connected$.next(false));
       return;
     }
     const controller = new AbortController();
     this.controller = controller;
-    // Signed out, away from the network, or the network turned off: not opened again until the next start.
+    // Signed out, away from the network (409), or the network turned off: not opened again until the next start.
     let refused = false;
+    let unauthorized = false;
     try {
       const response = await fetch(`${environment.apiUrl}/network/stream`, {
         headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal
       });
-      refused = [401, 403, 404].includes(response.status);
+      unauthorized = response.status === 401;
+      refused = [401, 403, 404, 409].includes(response.status);
       if (!response.ok || !response.body) {
         throw new Error(`stream ${response.status}`);
       }
@@ -87,18 +113,28 @@ export class NetworkStreamService implements OnDestroy {
     } catch {
       this.failures++;
     }
-    if (this.controller === controller && refused) {
-      this.controller = null;
-      this.failures = 0;
-    } else if (this.controller === controller) {
-      this.controller = null;
-      this.connected$.next(false);
-      const delay = this.failures === 0 ? 0 : Math.min(STREAM_RETRY_MAX_MS, STREAM_RETRY_MS * 2 ** (this.failures - 1));
-      this.retry = setTimeout(() => {
-        this.retry = null;
-        void this.connect();
-      }, delay);
+    if (this.controller !== controller) {
+      return;
     }
+    this.controller = null;
+    this.zone.run(() => this.connected$.next(false));
+    if (unauthorized) {
+      const latestToken = this.auth.getToken();
+      if (latestToken && latestToken !== token) {
+        this.failures = 0;
+        void this.connect();
+        return;
+      }
+    }
+    if (refused) {
+      this.failures = 0;
+      return;
+    }
+    const delay = this.failures === 0 ? 0 : Math.min(STREAM_RETRY_MAX_MS, STREAM_RETRY_MS * 2 ** (this.failures - 1));
+    this.retry = setTimeout(() => {
+      this.retry = null;
+      void this.connect();
+    }, delay);
   }
 
   /** Reads events until the stream ends: a name line, a data line, then a blank line; comments are heartbeats. */

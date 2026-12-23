@@ -67,28 +67,57 @@ public class CompanyHealthService {
 
     /** The company's health; unchecked without a valid SIREN. */
     public CompanyHealthDto check(String siren) {
+        return check(siren, false);
+    }
+
+    /** The company's health, optionally bypassing the 24h cache; transient source failures are never cached. */
+    public CompanyHealthDto check(String siren, boolean refresh) {
         String digits = siren == null ? "" : siren.replaceAll("\\s", "");
         if (!digits.matches("\\d{9}")) {
             return CompanyHealthDto.UNCHECKED;
         }
-        return answers.get(digits, clock.instant(), this::lookUp);
+        if (refresh) {
+            answers.forget(digits::equals);
+        }
+        CompanyHealthDto cached = answers.peek(digits, clock.instant());
+        if (cached != null) {
+            return cached;
+        }
+        Lookup result = lookUp(digits);
+        if (result.cacheable()) {
+            answers.put(digits, clock.instant(), result.health());
+        }
+        return result.health();
     }
 
-    private CompanyHealthDto lookUp(String siren) {
+    private record Lookup(CompanyHealthDto health, boolean cacheable) {
+    }
+
+    private Lookup lookUp(String siren) {
         Optional<CompanyDto> company = directory.search(siren).stream().filter(found -> siren.equals(found.siren())).findFirst();
-        Optional<Announcement> procedure = latestProcedure(siren);
-        if (company.isEmpty() && procedure.isEmpty()) {
-            return CompanyHealthDto.UNCHECKED;
+        BodaccResult bodacc = latestProcedure(siren);
+        if (company.isEmpty() && bodacc.announcement().isEmpty()) {
+            return new Lookup(CompanyHealthDto.UNCHECKED, false);
         }
-        return new CompanyHealthDto(true, company.map(CompanyDto::closed).orElse(false),
-            procedure.map(Announcement::procedure).orElse(null), procedure.map(Announcement::on).orElse(null));
+        boolean closed = company.map(CompanyDto::closed).orElse(false);
+        if (!bodacc.ok() && !closed && bodacc.announcement().isEmpty()) {
+            // BODACC failed while directory showed open: never cache a false "all clear" for 24h.
+            return new Lookup(CompanyHealthDto.UNCHECKED, false);
+        }
+        CompanyHealthDto health = new CompanyHealthDto(true, closed,
+            bodacc.announcement().map(Announcement::procedure).orElse(null),
+            bodacc.announcement().map(Announcement::on).orElse(null));
+        return new Lookup(health, bodacc.ok());
     }
 
     private record Announcement(Procedure procedure, LocalDate on) {
     }
 
-    /** The latest collective proceedings announcement of the last years; empty when none, or BODACC did not answer. */
-    private Optional<Announcement> latestProcedure(String siren) {
+    private record BodaccResult(Optional<Announcement> announcement, boolean ok) {
+    }
+
+    /** The latest collective proceedings announcement of the last years; {@code ok = false} when BODACC did not answer. */
+    private BodaccResult latestProcedure(String siren) {
         LocalDate since = LocalDate.now(clock.withZone(PARIS)).minusYears(PROCEDURE_YEARS);
         String where = "\"" + siren + "\" and familleavis=\"collective\" and dateparution>=date'" + since + "'";
         try {
@@ -105,18 +134,18 @@ public class CompanyHealthService {
             }
             JsonNode record = Json.parse(response.body()).path("results").path(0);
             if (record.isMissingNode()) {
-                return Optional.empty();
+                return new BodaccResult(Optional.empty(), true);
             }
             String judgement = Json.text(record.path("jugement"));
             String nature = judgement == null ? null : Json.text(Json.parse(judgement).path("nature"));
             String text = (nature != null ? nature : Json.text(record.path("familleavis_lib")));
-            return Optional.of(new Announcement(procedure(text), date(Json.text(record.path("dateparution")))));
+            return new BodaccResult(Optional.of(new Announcement(procedure(text), date(Json.text(record.path("dateparution"))))), true);
         } catch (IOException e) {
             log.warn("BODACC lookup failed: {}", e.getClass().getSimpleName());
-            return Optional.empty();
+            return new BodaccResult(Optional.empty(), false);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
+            return new BodaccResult(Optional.empty(), false);
         }
     }
 

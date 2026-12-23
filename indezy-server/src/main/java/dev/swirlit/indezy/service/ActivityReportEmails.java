@@ -45,15 +45,18 @@ public class ActivityReportEmails {
             link.getReport().getSecondaryValidatorContactName() != null ? link.getReport().getSecondaryValidatorContactName() : ""
         );
         List<String> delivered = new ArrayList<>();
-        DocumentLanguage lang = language(notices.getFirst().consultantEmail());
+        DocumentLanguage fallbackLang = language(notices.getFirst().consultantEmail());
         for (int index = 0; index < notices.size(); index++) {
             ActivityReportService.LinkNotice notice = notices.get(index);
+            DocumentLanguage lang = notice.language() != null ? notice.language() : fallbackLang;
             String key = index == 0 ? baseKey : baseKey + "-" + (index + 1);
             if (deliver(composer.validationRequest(notice, lang, link.getToken(), link.getExpiresAt(), key),
                 "the validation link of activity report " + link.getReport().getId())) {
-                String label = index < recipientNames.size() && !recipientNames.get(index).isBlank() ?
-                    recipientNames.get(index) :
-                    (notice.contactFirstName() != null && !notice.contactFirstName().isBlank() ? notice.contactFirstName() : notice.contactEmail());
+                String label = notice.contactFullName() != null && !notice.contactFullName().isBlank() ?
+                    notice.contactFullName().strip() :
+                    (index < recipientNames.size() && !recipientNames.get(index).isBlank() ?
+                        recipientNames.get(index) :
+                        (notice.contactFirstName() != null && !notice.contactFirstName().isBlank() ? notice.contactFirstName() : notice.contactEmail()));
                 delivered.add(label);
             }
         }

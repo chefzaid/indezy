@@ -45,6 +45,17 @@ public final class ExpiringCache<K, V> {
         return reads.compute(key, (k, read) -> read != null && isFresh(read, now) ? read : new Read<>(reader.apply(k), now)).value();
     }
 
+    /** Stores a freshly read value under {@code key}, pruning expired entries if the cache is full. */
+    public void put(K key, Instant now, V value) {
+        if (reads.size() >= maxKeys) {
+            reads.values().removeIf(read -> !isFresh(read, now));
+            if (reads.size() >= maxKeys) {
+                reads.clear();
+            }
+        }
+        reads.put(key, new Read<>(value, now));
+    }
+
     /** The key's value read less than the period before {@code now}, or null: nothing is read. */
     public V peek(K key, Instant now) {
         Read<V> current = reads.get(key);

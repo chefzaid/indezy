@@ -244,7 +244,7 @@
     </div>
     <div class="projects-grid">
       @for (project of pagedProjects; track project.id) {
-        <mat-card class="project-card">
+        <mat-card class="project-card" [attr.data-project-id]="project.id">
           <mat-card-header>
             <mat-card-title class="project-title">
               {{ project.role }}

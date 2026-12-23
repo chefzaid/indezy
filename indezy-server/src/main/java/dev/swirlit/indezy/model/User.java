@@ -287,9 +287,12 @@ public class User extends BaseEntity {
     @Column(name = "email_verified")
     private Boolean emailVerified;
 
-    /** The SHA-256, in hex, of the email confirmation link's secret; null once confirmed. */
+    /** The SHA-256, in hex, of the email confirmation link's secret, and until when it opens; null once confirmed. */
     @Column(name = "email_verification_hash", length = 64, unique = true)
     private String emailVerificationHash;
+
+    @Column(name = "email_verification_expires_at")
+    private java.time.Instant emailVerificationExpiresAt;
 
     /** The SHA-256, in hex, of the password reset link's secret, and until when it opens; null when none was asked. */
     @Column(name = "password_reset_hash", length = 64, unique = true)

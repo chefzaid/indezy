@@ -91,4 +91,10 @@ export class SavedPostsComponent implements OnInit {
       this.changes.markForCheck();
     }
   }
+
+  /** A post deleted by its author leaves the page. */
+  removed(post: NetworkPost): void {
+    this.posts = this.posts.filter(item => item.id !== post.id);
+    this.changes.markForCheck();
+  }
 }

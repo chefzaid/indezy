@@ -11,8 +11,15 @@ import { environment } from '../../../environments/environment';
 export class AccountDeletionService {
   private readonly http = inject(HttpClient);
 
-  /** Puts the account on hold, its email typed to confirm; answers the day it will be deleted. */
-  request(confirmation: string): Observable<{ purgeOn: string }> {
-    return this.http.post<{ purgeOn: string }>(`${environment.apiUrl}/users/me/deletion`, { confirmation });
+  /** Puts the account on hold, confirmed with its email (plus password/TOTP when applicable); answers the purge day. */
+  request(confirmation: string, currentPassword?: string, totpCode?: string): Observable<{ purgeOn: string }> {
+    const body: { confirmation: string; currentPassword?: string; totpCode?: string } = { confirmation };
+    if (currentPassword) {
+      body.currentPassword = currentPassword;
+    }
+    if (totpCode) {
+      body.totpCode = totpCode;
+    }
+    return this.http.post<{ purgeOn: string }>(`${environment.apiUrl}/users/me/deletion`, body);
   }
 }

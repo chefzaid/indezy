@@ -7,12 +7,16 @@ import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.SignInMethod;
+import dev.swirlit.indezy.repository.AccountSessionRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.AccountEventService;
 import dev.swirlit.indezy.service.AccountSessionService;
+import dev.swirlit.indezy.service.TotpService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -46,10 +50,20 @@ public class AccountDeletionService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private dev.swirlit.indezy.service.ApiTokenService apiTokens;
+    private PasswordEncoder passwords;
+    private TotpService totp;
+    private AccountSessionRepository sessionRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setApiTokens(dev.swirlit.indezy.service.ApiTokenService tokenService) {
         this.apiTokens = tokenService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSecurityDependencies(PasswordEncoder encoder, TotpService totpService, AccountSessionRepository sessionRepo) {
+        this.passwords = encoder;
+        this.totp = totpService;
+        this.sessionRepository = sessionRepo;
     }
 
     /** When an account on hold is deleted for good. */
@@ -68,12 +82,34 @@ public class AccountDeletionService {
      * goes once the hold is saved, outside the transaction.
      */
     public LocalDate request(Long userId, String confirmation) {
+        return request(userId, null, confirmation, null, null);
+    }
+
+    /**
+     * Puts the account on hold after verifying email confirmation, current password (for non-SSO sessions), and 2FA code
+     * when 2FA is enabled.
+     */
+    public LocalDate request(Long userId, Long sessionId, String confirmation, String currentPassword, String totpCode) {
         record Held(User user, LocalDate purgeOn) {
         }
         Held held = transactions.execute(status -> {
             User user = users.findById(userId).filter(User::isActive).orElseThrow(() -> new ResourceNotFoundException("User not found"));
             if (confirmation == null || !confirmation.strip().equalsIgnoreCase(user.getEmail())) {
                 throw new IllegalArgumentException("Type the account's email address to confirm");
+            }
+            boolean ssoSession = sessionId != null && sessionRepository != null && sessionRepository.findById(sessionId)
+                .map(session -> session.getMethod() == SignInMethod.KEYCLOAK).orElse(false);
+            if (!ssoSession && passwords != null && user.getPasswordHash() != null && !user.getPasswordHash().isBlank()) {
+                if (currentPassword == null || currentPassword.isBlank() || !passwords.matches(currentPassword, user.getPasswordHash())) {
+                    throw new IllegalArgumentException("Current password is invalid");
+                }
+            }
+            if (totp != null && Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null) {
+                var matched = totp.matchingStep(user.getTwoFactorSecret(), totpCode == null ? null : totpCode.trim(), user.getLastTotpStep());
+                if (matched.isEmpty()) {
+                    throw new IllegalArgumentException("Authenticator code is invalid");
+                }
+                user.setLastTotpStep(matched.getAsLong());
             }
             user.setDeletedAt(LocalDateTime.now(clock));
             users.save(user);

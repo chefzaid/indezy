@@ -120,10 +120,13 @@ class AccountDeletionIntegrationTest extends TwoAccountsIntegrationTest {
             List.of(Map.of("id", document))), Map.class);
         call(bob, HttpMethod.POST, "/network/conversations/" + conversation + "/messages", Map.of("text", "Merci Alice"), Map.class);
 
-        // Only the account's own email confirms; then it is on hold at once.
-        assertThat(call(alice, HttpMethod.POST, "/users/me/deletion", Map.of("confirmation", "someone@example.com"), Map.class)
+        // Only the account's own email + current password confirms; then it is on hold at once.
+        assertThat(call(alice, HttpMethod.POST, "/users/me/deletion", Map.of("confirmation", "someone@example.com", "currentPassword", PASSWORD), Map.class)
             .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        ResponseEntity<Map> held = call(alice, HttpMethod.POST, "/users/me/deletion", Map.of("confirmation", " " + aliceEmail.toUpperCase() + " "),
+        assertThat(call(alice, HttpMethod.POST, "/users/me/deletion", Map.of("confirmation", aliceEmail, "currentPassword", "WrongPassword!"), Map.class)
+            .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        ResponseEntity<Map> held = call(alice, HttpMethod.POST, "/users/me/deletion",
+            Map.of("confirmation", " " + aliceEmail.toUpperCase() + " ", "currentPassword", PASSWORD),
             Map.class);
         assertThat(held.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         assertThat(held.getBody().get("purgeOn")).isEqualTo(LocalDate.now(clock).plusDays(30).toString());
@@ -148,7 +151,7 @@ class AccountDeletionIntegrationTest extends TwoAccountsIntegrationTest {
             .contains("ACCOUNT_DELETION_REQUESTED", "ACCOUNT_RESTORED");
 
         // Asked again: nothing goes while the 30 days run; once over, everything does.
-        call(back, HttpMethod.POST, "/users/me/deletion", Map.of("confirmation", aliceEmail), Map.class);
+        call(back, HttpMethod.POST, "/users/me/deletion", Map.of("confirmation", aliceEmail, "currentPassword", PASSWORD), Map.class);
         deletion.purgeDue();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE id = ?", Integer.class, aliceId)).isOne();
         jdbcTemplate.update("UPDATE users SET deleted_at = DATEADD('DAY', -31, deleted_at) WHERE id = ?", aliceId);

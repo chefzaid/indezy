@@ -24,8 +24,12 @@ public class AccountDeletionController {
 
     private final AccountDeletionService deletion;
 
-    /** The account's email, typed to confirm. */
-    public record Request(@NotBlank String confirmation) {
+    /** The account's email, plus current password (for password-signed-in accounts) and TOTP code (when 2FA is active). */
+    public record Request(@NotBlank String confirmation, String currentPassword, String totpCode) {
+
+        public Request(String confirmation) {
+            this(confirmation, null, null);
+        }
 
         @Override
         public String toString() {
@@ -38,10 +42,11 @@ public class AccountDeletionController {
     }
 
     @Operation(summary = "Delete one's own account: on hold at once, deleted for good after 30 days",
-        description = "Ends every session; signing in within 30 days offers to restore it. 400 when the email typed is not the account's")
+        description = "Ends every session; signing in within 30 days offers to restore it. 400 when confirmation, password, or 2FA code is invalid")
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Hold request(@Valid @RequestBody Request request) {
-        return new Hold(deletion.request(SecurityUtils.getCurrentUserId(), request.confirmation()));
+        return new Hold(deletion.request(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentSessionId(),
+            request.confirmation(), request.currentPassword(), request.totpCode()));
     }
 }

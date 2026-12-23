@@ -459,10 +459,21 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       .subscribe({
         next: blob => {
           this.isBusy = false;
-          saveBlob(blob, `CRA-${this.year}-${month}.pdf`);
+          const slug = this.roleSlug(this.project.role);
+          saveBlob(blob, `CRA-${this.year}-${month}${slug ? `-${slug}` : ''}.pdf`);
         },
         error: (error: unknown) => this.fail('activityReports.pdfError', error)
       });
+  }
+
+  private roleSlug(role?: string | null): string {
+    const clean = (role ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (clean.length <= 40) {
+      return clean;
+    }
+    const cut = clean.lastIndexOf('-', 40);
+    return cut > 0 ? clean.slice(0, cut) : clean.slice(0, 40);
   }
 
   private loadMonth(): void {

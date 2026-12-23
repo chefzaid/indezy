@@ -34,7 +34,7 @@
         }
         <ul class="posts">
           @for (post of posts; track post.id) {
-            <li><app-post-card [post]="post"></app-post-card></li>
+            <li><app-post-card [post]="post" (deleted)="removedPost($event)"></app-post-card></li>
           }
         </ul>
         @if (page.posts.more) {

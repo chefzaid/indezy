@@ -103,6 +103,9 @@ export class LoginComponent implements OnInit {
     const params = this.route.snapshot.queryParamMap;
     this.onHold = params.get('onHold');
     this.heldThroughSso = this.onHold !== null && params.get('sso') === '1';
+    if (params.get('ssoTwoFactor') === '1') {
+      this.notificationService.info('auth.ssoTwoFactorRequired');
+    }
     // Redirect if already authenticated
     if (this.onHold === null && this.authService.isAuthenticated()) {
       this.openDestination();

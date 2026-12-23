@@ -125,6 +125,8 @@
     "forgotPassword": "Forgot your password?",
     "verification": {
       "title": "Confirm your email",
+      "confirmPrompt": "Click the button below to confirm your email address and open your Indezy account.",
+      "confirmAction": "Confirm my email",
       "checking": "Confirming your email…",
       "done": "Email confirmed: welcome to Indezy",
       "failed": "This link was already used or is not valid. Sign in, or ask for a new one.",
@@ -149,6 +151,7 @@
       "mismatch": "The two passwords differ",
       "save": "Save and sign in",
       "saved": "Password changed: your other sessions were closed",
+      "savedSignIn": "Password changed: sign in with your new password and authenticator code",
       "saveError": "The password could not be changed: try again",
       "expired": "This link has expired or was already used.",
       "askAgain": "Ask for a new link"
@@ -157,6 +160,7 @@
     "loginSubtitle": "Manage your freelance projects with ease",
     "login": "Sign in",
     "continueWithSso": "Continue with SSO",
+    "ssoTwoFactorRequired": "Two-factor authentication is enabled on your account. Please sign in with your email, password, and authenticator code.",
     "orSignInLocally": "or sign in locally",
     "loggingIn": "Signing in...",
     "loginSuccess": "Successfully signed in!",
@@ -936,6 +940,9 @@
       "closed": "{{name}} has closed, according to the public company directory.",
       "procedure": "{{name}} is under insolvency proceedings ({{procedure}}).",
       "announcedOn": "Announced in the BODACC on {{date}}.",
+      "verified": "Active in public directory & BODACC (no proceedings found).",
+      "unchecked": "Company health not checked (missing SIREN or registry temporarily unavailable).",
+      "refresh": "Re-check company health",
       "procedures": {
         "SAUVEGARDE": "safeguard",
         "REDRESSEMENT": "receivership",
@@ -2026,8 +2033,10 @@
       "restore": "Until then, signing in offers to restore the account as it was.",
       "messages": "Messages you sent stay with the members you wrote to, from a former member.",
       "typeEmail": "Type {{email}} to confirm",
+      "currentPassword": "Current password",
+      "totpCode": "Authenticator code (if 2FA is enabled)",
       "confirm": "Delete my account",
-      "error": "The account could not be deleted."
+      "error": "The account could not be deleted. Check your password or authenticator code and try again."
     },
     "privacy": {
       "intro": "Everything you agree to or refuse, in one place. Switches save at once; the other settings open in their tab.",

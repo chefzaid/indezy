@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,12 +30,14 @@ const ACCEPTED = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.odt,.txt,.md';
   styleUrls: ['./project-attachments.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class ProjectAttachmentsComponent implements OnInit {
+export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) projectId!: number;
 
   readonly accepted = ACCEPTED;
   attachments: ProjectAttachment[] = [];
   uploading = false;
+  private listSub?: Subscription;
+  private initialized = false;
 
   constructor(
     private readonly attachmentService: ProjectAttachmentService,
@@ -45,7 +48,24 @@ export class ProjectAttachmentsComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.attachmentService.list(this.projectId).subscribe({
+    this.initialized = true;
+    this.load();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (this.initialized && changes['projectId'] && !changes['projectId'].firstChange) {
+      this.load();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.listSub?.unsubscribe();
+  }
+
+  private load(): void {
+    this.listSub?.unsubscribe();
+    this.attachments = [];
+    this.listSub = this.attachmentService.list(this.projectId).subscribe({
       next: attachments => this.attachments = attachments,
       error: () => this.notificationService.error('projects.attachments.loadError')
     });

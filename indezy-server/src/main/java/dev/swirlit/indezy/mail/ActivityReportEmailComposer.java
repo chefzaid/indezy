@@ -61,7 +61,8 @@ public class ActivityReportEmailComposer {
             "</p>";
         String text = hello + "\n\n" + what + "\n\n" + approve + " : " + approveLink + "\n" + corrections + " : " + correctionsLink + "\n\n" +
             how + "\n";
-        String file = "CRA-" + notice.month() + ".pdf";
+        String file = notice.pdf() != null && notice.pdf().fileName() != null && !notice.pdf().fileName().isBlank() ?
+            notice.pdf().fileName() : "CRA-" + notice.month() + ".pdf";
         return new Email(notice.contactEmail(), subject, EmailHtml.document(html, language), text, Map.of(), key, notice.consultantName(),
             notice.consultantEmail(), List.of(new Email.Attachment(file, "application/pdf", notice.pdf().content())));
     }
@@ -88,8 +89,9 @@ public class ActivityReportEmailComposer {
             next = english ? "The report is open again: correct it, then send it once more." :
                 "Le compte rendu est rouvert : corrigez-le, puis renvoyez-le.";
         }
-        String action = english ? "Open my activity reports" : "Ouvrir mes CRA";
-        String link = properties.appUrl() + "/activity-reports";
+        String action = english ? "Open the mission" : "Ouvrir la mission";
+        String link = notice.projectId() != null ? properties.appUrl() + "/projects/" + notice.projectId() :
+            properties.appUrl() + "/activity-reports";
         String html = "<p>" + escape(what) + "</p><p>" + escape(next) + "</p><p><a href=\"" + escape(link) + "\">" + escape(action) + "</a></p>";
         String text = what + "\n\n" + next + "\n\n" + action + " : " + link + "\n";
         return new Email(notice.freelancerEmail(), subject, EmailHtml.document(html, language), text, Map.of(), key);

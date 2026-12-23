@@ -34,20 +34,26 @@ export class ProfileAccountDeletionComponent {
   private readonly changes = inject(ChangeDetectorRef);
 
   readonly confirmation = new FormControl('', { nonNullable: true });
+  readonly currentPassword = new FormControl('', { nonNullable: true });
+  readonly totpCode = new FormControl('', { nonNullable: true });
   readonly email = this.auth.getUser()?.email ?? '';
+  readonly requiresPassword = !(this.auth.isSsoSession?.() ?? false);
   /** The day the account would be deleted, were it put on hold today. */
   readonly purgeOn = new Date(Date.now() + HOLD_DAYS * 24 * 60 * 60 * 1000);
   asking = false;
   sending = false;
 
-  /** Whether the email typed is the account's (case and spaces aside). */
+  /** Whether the email typed is the account's (case and spaces aside) and password is filled when required. */
   get confirmed(): boolean {
-    return this.email !== '' && this.confirmation.value.trim().toLowerCase() === this.email.toLowerCase();
+    const emailMatches = this.email !== '' && this.confirmation.value.trim().toLowerCase() === this.email.toLowerCase();
+    return emailMatches && (!this.requiresPassword || this.currentPassword.value.trim() !== '');
   }
 
   ask(open: boolean): void {
     this.asking = open;
     this.confirmation.reset('');
+    this.currentPassword.reset('');
+    this.totpCode.reset('');
   }
 
   delete(): void {
@@ -55,7 +61,9 @@ export class ProfileAccountDeletionComponent {
       return;
     }
     this.sending = true;
-    this.api.request(this.confirmation.value.trim()).subscribe({
+    const password = this.requiresPassword ? this.currentPassword.value : undefined;
+    const totp = this.totpCode.value.trim() || undefined;
+    this.api.request(this.confirmation.value.trim(), password, totp).subscribe({
       next: hold => {
         this.auth.forgetSession();
         void this.router.navigate(['/login'], { queryParams: { onHold: hold.purgeOn } });

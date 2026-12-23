@@ -99,8 +99,11 @@ public class NetworkTagService {
         }
         Set<Long> blocked = new HashSet<>(restrictions.blockedEitherWay(userId));
         blocked.addAll(memberFollows.locked(userId));
+        Set<Long> closed = posts.closedCommunities(userId);
         List<NetworkPost> tagged = postRepository.taggedSince(tags, since).stream()
-            .filter(post -> !post.getAuthorId().equals(userId) && !blocked.contains(post.getAuthorId())).toList();
+            .filter(post -> !post.getAuthorId().equals(userId) && !blocked.contains(post.getAuthorId()))
+            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId()))
+            .toList();
         // The authors' cards read together, for every digest of the week.
         Map<Long, Optional<NetworkDtos.MemberCard>> authors = posts.authorCards(tagged.stream().map(NetworkPost::getAuthorId).toList());
         List<NetworkPost> found = tagged.stream().filter(post -> authors.getOrDefault(post.getAuthorId(), Optional.empty()).isPresent()).toList();

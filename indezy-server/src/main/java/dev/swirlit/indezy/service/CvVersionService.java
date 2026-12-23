@@ -133,10 +133,17 @@ public class CvVersionService {
     /** The wording looked over against the facts as they are now: the version is in step again, its texts with the same items. */
     @Transactional
     public Version reviewed(Long userId, Long freelanceId, Long projectId, Long id) {
+        return reviewed(userId, freelanceId, projectId, id, null);
+    }
+
+    /** Marks a CV version reviewed, checking optimistic-lock version when supplied and flushing so the returned version is current. */
+    @Transactional
+    public Version reviewed(Long userId, Long freelanceId, Long projectId, Long id, Long expectedVersion) {
         CvVersion version = owned(projectId, id);
+        OptimisticLocks.check(CvVersion.class, id, expectedVersion, version.getVersion());
         version.setWording(JSON.writeValueAsString(wording(version, anchors(freelanceId))));
         stamp(version, userId, freelanceId);
-        return dto(version, anchors(freelanceId), null);
+        return dto(versions.saveAndFlush(version), anchors(freelanceId), null);
     }
 
     /** The version's dossier, named or anonymized, as a PDF or a Word document, drawn from the profile's facts now. */

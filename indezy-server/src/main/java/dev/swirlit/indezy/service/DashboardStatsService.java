@@ -84,13 +84,13 @@ public class DashboardStatsService {
 
         long totalProjects = projects.size();
         double averageDailyRate = projects.stream()
-            .filter(p -> p.getDailyRate() != null)
+            .filter(DashboardStatsService::hasPositiveDailyRate)
             .mapToInt(Project::getDailyRate)
             .average()
             .orElse(0);
         long wonProjects = countWithStatus(projects, ProjectStatus.WON);
         OptionalDouble obtainedRate = projects.stream()
-            .filter(p -> ProjectStatus.WON.equals(p.getStatus()) && p.getDailyRate() != null)
+            .filter(p -> ProjectStatus.WON.equals(p.getStatus()) && hasPositiveDailyRate(p))
             .mapToInt(Project::getDailyRate)
             .average();
         long lostProjects = countWithStatus(projects, ProjectStatus.LOST) + countWithStatus(projects, ProjectStatus.WITHDRAWN);
@@ -222,12 +222,16 @@ public class DashboardStatsService {
             .toList();
     }
 
+    private static boolean hasPositiveDailyRate(Project project) {
+        return project.getPricingKind() != dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT &&
+            project.getDailyRate() != null && project.getDailyRate() > 0;
+    }
+
     private List<DashboardStatsDto.DailyRateRange> buildDailyRateRanges(List<Project> projects) {
         Map<Integer, Long> counts = new TreeMap<>();
         for (Project project : projects) {
-            Integer rate = project.getDailyRate();
-            if (rate != null && rate >= 0) {
-                counts.merge(rate, 1L, Long::sum);
+            if (hasPositiveDailyRate(project)) {
+                counts.merge(project.getDailyRate(), 1L, Long::sum);
             }
         }
         return counts.entrySet().stream()

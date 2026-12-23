@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import { CompanyHealth } from '../../../models/client.models';
 import { ClientService } from '../../../services/client/client.service';
 
-/** Warns that a client or an ESN has closed, or is under insolvency proceedings; says nothing otherwise. */
+/** Warns that a client or an ESN has closed, or is under insolvency proceedings; optionally shows verified/unchecked status with refresh. */
 @Component({
   selector: 'app-company-health',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DatePipe, MatIconModule, TranslateModule],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatTooltipModule, TranslateModule],
   template: `
     @if (health?.closed || health?.procedure) {
       <p class="warning" role="note" data-company-health>
@@ -25,6 +27,21 @@ import { ClientService } from '../../../services/client/client.service';
             }
           }
         </span>
+        @if (showStatus) {
+          <button mat-icon-button type="button" class="refresh" [disabled]="loading" (click)="refresh()"
+            [matTooltip]="'clients.health.refresh' | translate" [attr.aria-label]="'clients.health.refresh' | translate">
+            <mat-icon aria-hidden="true">refresh</mat-icon>
+          </button>
+        }
+      </p>
+    } @else if (showStatus && health) {
+      <p class="status" [class.ok]="health.checked" role="note" data-company-health-status>
+        <mat-icon aria-hidden="true">{{ health.checked ? 'verified_user' : 'help_outline' }}</mat-icon>
+        <span>{{ (health.checked ? 'clients.health.verified' : 'clients.health.unchecked') | translate }}</span>
+        <button mat-icon-button type="button" class="refresh" [disabled]="loading" (click)="refresh()"
+          [matTooltip]="'clients.health.refresh' | translate" [attr.aria-label]="'clients.health.refresh' | translate">
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+        </button>
       </p>
     }
   `,
@@ -33,7 +50,15 @@ import { ClientService } from '../../../services/client/client.service';
       display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 8px 12px; border-radius: 8px;
       background: var(--app-chip-danger-bg); color: var(--app-chip-danger-text);
     }
-    mat-icon { color: var(--app-danger); flex-shrink: 0; }
+    .warning mat-icon { color: var(--app-danger); flex-shrink: 0; }
+    .status {
+      display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 0; font-size: 0.85rem;
+      color: var(--app-text-muted);
+    }
+    .status.ok mat-icon { color: var(--app-success); font-size: 18px; width: 18px; height: 18px; }
+    .status:not(.ok) mat-icon { color: var(--app-text-muted); font-size: 18px; width: 18px; height: 18px; }
+    .refresh { width: 32px; height: 32px; padding: 4px; margin-left: auto; }
+    .refresh mat-icon { font-size: 18px; width: 18px; height: 18px; color: inherit; }
   `
 })
 export class CompanyHealthComponent implements OnChanges {
@@ -42,18 +67,34 @@ export class CompanyHealthComponent implements OnChanges {
 
   @Input({ required: true }) clientId!: number;
   @Input() name = '';
+  @Input() showStatus = false;
 
   health: CompanyHealth | null = null;
+  loading = false;
 
   ngOnChanges(): void {
     this.health = null;
-    this.clients.getHealth(this.clientId).subscribe({
+    this.fetch(false);
+  }
+
+  refresh(): void {
+    if (!this.loading) {
+      this.fetch(true);
+    }
+  }
+
+  private fetch(refresh: boolean): void {
+    this.loading = true;
+    const call = refresh ? this.clients.getHealth(this.clientId, true) : this.clients.getHealth(this.clientId);
+    call.subscribe({
       next: health => {
         this.health = health;
+        this.loading = false;
         this.changes.markForCheck();
       },
       error: () => {
         this.health = null;
+        this.loading = false;
         this.changes.markForCheck();
       }
     });

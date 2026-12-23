@@ -24,6 +24,9 @@ const USER_STORAGE_KEYS = [
   'indezy.reminders.dismissed',
   'indezy.offers.declinedBlocks',
   'indezy.offers.declinedWords',
+  'indezy.offers.marketOpen',
+  'indezy.offers.suggestionsClosed',
+  'indezy_dashboard_view_mode',
   'indezy-season'
 ];
 
@@ -133,6 +136,7 @@ export class AuthService {
 
   private async exchangeSsoSession(): Promise<void> {
     let held: string | null = null;
+    let twoFactorRequired = false;
     const sessionExchanged = await firstValueFrom(
       this.http.get<LoginResponse>(`${this.API_URL}/sso`).pipe(
         tap((response: LoginResponse) => {
@@ -140,8 +144,9 @@ export class AuthService {
           sessionStorage.removeItem(this.SSO_ATTEMPT_KEY);
         }),
         map(() => true),
-        catchError((error: { status?: number; error?: Partial<AccountOnHold> }) => {
+        catchError((error: { status?: number; error?: Partial<AccountOnHold> & { twoFactorRequired?: boolean } }) => {
           held = error?.status === 409 && error.error?.accountOnHold ? error.error.purgeOn ?? '' : null;
+          twoFactorRequired = error?.status === 401 && Boolean(error.error?.twoFactorRequired);
           return of(false);
         })
       )
@@ -151,6 +156,12 @@ export class AuthService {
     if (held !== null) {
       sessionStorage.removeItem(this.SSO_ATTEMPT_KEY);
       await this.router.navigate(['/login'], { queryParams: { onHold: held, sso: 1 } });
+      return;
+    }
+
+    if (twoFactorRequired) {
+      sessionStorage.removeItem(this.SSO_ATTEMPT_KEY);
+      await this.router.navigate(['/login'], { queryParams: { ssoTwoFactor: 1 } });
       return;
     }
 
@@ -222,6 +233,11 @@ export class AuthService {
         }
       })
     );
+  }
+
+  /** Whether the current session was opened through SSO (rather than local email & password). */
+  isSsoSession(): boolean {
+    return localStorage.getItem(this.SIGN_IN_KEY) === 'sso';
   }
 
   getToken(): string | null {

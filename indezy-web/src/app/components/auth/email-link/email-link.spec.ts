@@ -17,7 +17,7 @@ describe('Email link pages', () => {
   /** A link's token after `#` as emailed now, or in `?token=` as emailed before (`inQuery`). */
   function configure(token: string | null, inQuery = false): void {
     TestBed.resetTestingModule();
-    auth = jasmine.createSpyObj('AuthService', ['forgotPassword', 'resetPassword', 'verifyEmail']);
+    auth = jasmine.createSpyObj('AuthService', ['forgotPassword', 'resetPassword', 'verifyEmail', 'resendVerification']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -71,29 +71,53 @@ describe('Email link pages', () => {
     expect(auth.resetPassword).toHaveBeenCalledWith('abc', 'NewPassword1');
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/dashboard');
 
+    auth.resetPassword.and.returnValue(of({ token: '', user: { id: 1, email: 'lea@example.com', firstName: 'Léa', lastName: 'M' } }));
+    fixture.componentInstance.save();
+    expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/login');
+
+    auth.resetPassword.and.returnValue(throwError(() => ({ status: 400, error: { field: 'password' } })));
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.expired).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('auth.reset.saveError');
+
     auth.resetPassword.and.returnValue(throwError(() => ({ status: 400 })));
     fixture.componentInstance.save();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-reset-expired]')).not.toBeNull();
   });
 
-  it('confirms the email from its link and opens the account, or says the link no longer works', () => {
+  it('confirms the email on explicit click and offers resend when the link fails', () => {
     configure('xyz');
     auth.verifyEmail.and.returnValue(of({ token: 't', user: { id: 1, email: 'lea@example.com', firstName: 'Léa', lastName: 'M' } }));
-    TestBed.createComponent(VerifyEmailComponent).detectChanges();
+    const fixture = TestBed.createComponent(VerifyEmailComponent);
+    fixture.detectChanges();
+    // Never auto-consumes on page load (protects single-use links from mail scanners).
+    expect(auth.verifyEmail).not.toHaveBeenCalled();
+    fixture.componentInstance.confirm();
     expect(auth.verifyEmail).toHaveBeenCalledWith('xyz');
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/dashboard');
 
-    // A link emailed before, its token in the query, still works.
+    // A link emailed before, its token in the query, still works on click.
     configure('old', true);
     auth.verifyEmail.and.returnValue(of({ token: 't', user: { id: 1, email: 'lea@example.com', firstName: 'Léa', lastName: 'M' } }));
-    TestBed.createComponent(VerifyEmailComponent).detectChanges();
+    const oldFixture = TestBed.createComponent(VerifyEmailComponent);
+    oldFixture.detectChanges();
+    oldFixture.componentInstance.confirm();
     expect(auth.verifyEmail).toHaveBeenCalledWith('old');
 
     configure('used');
     auth.verifyEmail.and.returnValue(throwError(() => ({ status: 400 })));
+    auth.resendVerification.and.returnValue(of(undefined));
     const failed = TestBed.createComponent(VerifyEmailComponent);
     failed.detectChanges();
+    failed.componentInstance.confirm();
+    failed.detectChanges();
     expect((failed.nativeElement as HTMLElement).querySelector('[data-verify-failed]')).not.toBeNull();
+    failed.componentInstance.resendEmail.setValue('lea@example.com');
+    failed.componentInstance.resend();
+    failed.detectChanges();
+    expect(auth.resendVerification).toHaveBeenCalledWith('lea@example.com');
+    expect((failed.nativeElement as HTMLElement).querySelector('[data-verify-resent]')).not.toBeNull();
   });
 });

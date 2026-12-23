@@ -90,12 +90,20 @@ class CompanyHealthServiceTest {
     }
 
     @Test
-    void staysUncheckedWithoutASirenOrAnAnswer() {
+    void staysUncheckedWithoutASirenOrAnAnswerAndNeverCachesBodaccFailuresAsHealthy() {
         assertThat(service.check(null)).isEqualTo(CompanyHealthDto.UNCHECKED);
         assertThat(service.check("12345")).isEqualTo(CompanyHealthDto.UNCHECKED);
         status = 500;
+        when(directory.search(SIREN)).thenReturn(List.of(company(false)));
+        // BODACC 500 while directory says open: stays unchecked and is NOT cached so the next request recovers.
         assertThat(service.check(SIREN)).isEqualTo(CompanyHealthDto.UNCHECKED);
-        assertThat(wheres).hasSize(1);
+        status = 200;
+        assertThat(service.check(SIREN))
+            .isEqualTo(new CompanyHealthDto(true, false, Procedure.REDRESSEMENT, LocalDate.of(2026, 5, 3)));
+        assertThat(wheres).hasSize(2);
+        // Refresh bypasses the cache.
+        service.check(SIREN, true);
+        assertThat(wheres).hasSize(3);
     }
 
     @Test

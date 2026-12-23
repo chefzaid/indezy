@@ -150,7 +150,11 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
     this.reports.downloadPublicPdf(this.token).pipe(takeUntil(this.destroy$)).subscribe({
       next: blob => {
         this.downloadingPdf = false;
-        saveBlob(blob, `CRA-${this.view?.report.year}-${month}.pdf`);
+        const clean = (this.view?.missionRole ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const cut = clean.length > 40 ? clean.lastIndexOf('-', 40) : -1;
+        const slug = clean.length > 40 ? (cut > 0 ? clean.slice(0, cut) : clean.slice(0, 40)) : clean;
+        saveBlob(blob, `CRA-${this.view?.report.year}-${month}${slug ? `-${slug}` : ''}.pdf`);
       },
       error: () => {
         this.downloadingPdf = false;

@@ -22,6 +22,16 @@
       <mat-label>{{ 'profile.deletion.typeEmail' | translate: { email: email } }}</mat-label>
       <input matInput type="email" [formControl]="confirmation" autocomplete="off" data-account-delete-email>
     </mat-form-field>
+    @if (requiresPassword) {
+      <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+        <mat-label>{{ 'profile.deletion.currentPassword' | translate }}</mat-label>
+        <input matInput type="password" [formControl]="currentPassword" autocomplete="current-password" data-account-delete-password>
+      </mat-form-field>
+    }
+    <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+      <mat-label>{{ 'profile.deletion.totpCode' | translate }}</mat-label>
+      <input matInput type="text" inputmode="numeric" maxlength="6" [formControl]="totpCode" autocomplete="one-time-code" data-account-delete-totp>
+    </mat-form-field>
     <div class="buttons">
       <button mat-button type="button" (click)="ask(false)" data-account-delete-cancel>{{ 'common.cancel' | translate }}</button>
       <button mat-flat-button type="button" class="danger-filled" [disabled]="!confirmed || sending" (click)="delete()" data-account-delete-submit>

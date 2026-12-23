@@ -125,6 +125,8 @@
     "forgotPassword": "Mot de passe oublié ?",
     "verification": {
       "title": "Confirmez votre e-mail",
+      "confirmPrompt": "Cliquez sur le bouton ci-dessous pour confirmer votre adresse e-mail et ouvrir votre compte Indezy.",
+      "confirmAction": "Confirmer mon e-mail",
       "checking": "Confirmation de votre e-mail…",
       "done": "E-mail confirmé : bienvenue sur Indezy",
       "failed": "Ce lien a déjà servi ou n'est pas valide. Connectez-vous, ou demandez-en un nouveau.",
@@ -149,6 +151,7 @@
       "mismatch": "Les deux mots de passe diffèrent",
       "save": "Enregistrer et se connecter",
       "saved": "Mot de passe changé : vos autres sessions ont été fermées",
+      "savedSignIn": "Mot de passe changé : connectez-vous avec votre nouveau mot de passe et votre code d'authentification",
       "saveError": "Le mot de passe n'a pas pu être changé : réessayez",
       "expired": "Ce lien a expiré ou a déjà servi.",
       "askAgain": "Demander un nouveau lien"
@@ -157,6 +160,7 @@
     "loginSubtitle": "Gérez vos missions freelance en toute simplicité",
     "login": "Se connecter",
     "continueWithSso": "Continuer avec SSO",
+    "ssoTwoFactorRequired": "La double authentification est active sur votre compte. Connectez-vous avec votre e-mail, votre mot de passe et votre code d'authentification.",
     "orSignInLocally": "ou se connecter localement",
     "loggingIn": "Connexion...",
     "loginSuccess": "Connexion réussie !",
@@ -936,6 +940,9 @@
       "closed": "{{name}} est fermée, selon l'annuaire des entreprises.",
       "procedure": "{{name}} fait l'objet d'une procédure collective ({{procedure}}).",
       "announcedOn": "Annoncée au BODACC le {{date}}.",
+      "verified": "Active à l'annuaire et au BODACC (aucune procédure collective).",
+      "unchecked": "Santé de l'entreprise non vérifiée (SIREN manquant ou registre indisponible).",
+      "refresh": "Revérifier la santé de l'entreprise",
       "procedures": {
         "SAUVEGARDE": "sauvegarde",
         "REDRESSEMENT": "redressement judiciaire",
@@ -2026,8 +2033,10 @@
       "restore": "D’ici là, se connecter propose de restaurer le compte tel qu’il était.",
       "messages": "Les messages que vous avez envoyés restent chez les membres à qui vous avez écrit, signés d’un ancien membre.",
       "typeEmail": "Saisissez {{email}} pour confirmer",
+      "currentPassword": "Mot de passe actuel",
+      "totpCode": "Code d'authentification (si la 2FA est active)",
       "confirm": "Supprimer mon compte",
-      "error": "Le compte n’a pas pu être supprimé."
+      "error": "Le compte n'a pas pu être supprimé. Vérifiez votre mot de passe ou votre code d'authentification."
     },
     "privacy": {
       "intro": "Tout ce que vous acceptez ou refusez, en un seul endroit. Les interrupteurs s’enregistrent aussitôt ; les autres réglages s’ouvrent dans leur onglet.",

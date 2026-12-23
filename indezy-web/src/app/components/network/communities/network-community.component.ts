@@ -140,6 +140,12 @@ export class NetworkCommunityComponent implements OnInit {
     });
   }
 
+  /** A post deleted by its author leaves the community feed. */
+  removedPost(post: NetworkPost): void {
+    this.posts = this.posts.filter(item => item.id !== post.id);
+    this.changes.markForCheck();
+  }
+
   showMembers(): void {
     this.tab = 'members';
     this.membersFailed = false;

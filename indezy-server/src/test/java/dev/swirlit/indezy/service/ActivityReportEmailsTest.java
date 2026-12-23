@@ -38,8 +38,8 @@ class ActivityReportEmailsTest {
     private final UserRepository users = mock(UserRepository.class);
     private final ActivityReportEmails emails = new ActivityReportEmails(mailer, composer, reports, users);
     private final Instant expires = Instant.parse("2026-12-03T10:00:00Z");
-    private final LinkNotice notice = new LinkNotice("Jean", "jean@capgemini.example", "Zoé Martin", "zoe@martin.example", "Développeur",
-        "Capgemini", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]));
+    private final LinkNotice notice = new LinkNotice("Jean", "Jean Dupont", "jean@capgemini.example", "Zoé Martin", "zoe@martin.example",
+        "Développeur", "Capgemini", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]), null);
 
     private ActivityReportLinkDto link() {
         ActivityReportDto report = new ActivityReportDto();
@@ -66,8 +66,8 @@ class ActivityReportEmailsTest {
     @Test
     void sendLink_ShouldEmailBothDesignatedValidatorsWhenTwoAreSet() throws InterruptedException {
         when(mailer.configured()).thenReturn(true);
-        LinkNotice second = new LinkNotice("Claire", "claire@client.example", "Zoé Martin", "zoe@martin.example", "Développeur",
-            "Capgemini", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]));
+        LinkNotice second = new LinkNotice("Claire", "Claire Bernard", "claire@client.example", "Zoé Martin", "zoe@martin.example", "Développeur",
+            "Capgemini", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]), null);
         when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of(notice, second));
         when(users.findByEmail("zoe@martin.example")).thenReturn(Optional.empty());
         Email firstEmail = mock(Email.class);
@@ -81,6 +81,23 @@ class ActivityReportEmailsTest {
 
         assertThat(emails.sendLink(7L, NOVEMBER, dto).getEmailedTo()).isEqualTo("Jean Dupont, Claire Bernard");
         verify(mailer).send(firstEmail);
+        verify(mailer).send(secondEmail);
+    }
+
+    @Test
+    void sendLink_ShouldUseTemplateLanguageAndNoticeFullNameWhenPrimaryEmailIsBlank() throws InterruptedException {
+        when(mailer.configured()).thenReturn(true);
+        LinkNotice secondaryOnly = new LinkNotice("Claire", "Claire Bernard", "claire@client.example", "Zoé Martin", "zoe@martin.example",
+            "Développeur", "Capgemini", NOVEMBER, 20, new PdfFile("CRA-2026-11-developpeur.pdf", new byte[0]), DocumentLanguage.EN);
+        when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of(secondaryOnly));
+        Email secondEmail = mock(Email.class);
+        when(composer.validationRequest(secondaryOnly, DocumentLanguage.EN, "tok", expires, "activity-report-link-40-" + expires.toEpochMilli()))
+            .thenReturn(secondEmail);
+        ActivityReportLinkDto dto = link();
+        dto.getReport().setValidatorContactName("Jean Dupont");
+        dto.getReport().setSecondaryValidatorContactName("Claire Bernard");
+
+        assertThat(emails.sendLink(7L, NOVEMBER, dto).getEmailedTo()).isEqualTo("Claire Bernard");
         verify(mailer).send(secondEmail);
     }
 

@@ -69,7 +69,28 @@ class DashboardStatsServiceTest extends DashboardStatsTestSupport {
 
         assertThat(stats.getDailyRateRanges())
             .extracting(DashboardStatsDto.DailyRateRange::getLabel, DashboardStatsDto.DailyRateRange::getCount)
-            .containsExactly(tuple("0", 1L), tuple("550", 1L), tuple("600", 2L), tuple("650", 1L), tuple("1000", 1L));
+            .containsExactly(tuple("550", 1L), tuple("600", 2L), tuple("650", 1L), tuple("1000", 1L));
+    }
+
+    @Test
+    void getDashboardStats_ShouldExcludeForfaitAndZeroRatesFromRateAverages() {
+        Project regie = new Project();
+        regie.setStatus(ProjectStatus.WON);
+        regie.setDailyRate(700);
+        Project forfait = new Project();
+        forfait.setStatus(ProjectStatus.WON);
+        forfait.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfait.setDailyRate(0);
+        forfait.setFixedBudget(15_000);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(regie, forfait));
+
+        DashboardStatsDto stats = dashboardStatsService.getDashboardStats(1L, null);
+
+        assertThat(stats.getAverageDailyRate()).isEqualTo(700.0);
+        assertThat(stats.getAverageObtainedDailyRate()).isEqualTo(700.0);
+        assertThat(stats.getDailyRateRanges())
+            .extracting(DashboardStatsDto.DailyRateRange::getLabel, DashboardStatsDto.DailyRateRange::getCount)
+            .containsExactly(tuple("700", 1L));
     }
 
     @Test

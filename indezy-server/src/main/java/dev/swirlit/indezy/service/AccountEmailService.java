@@ -38,6 +38,7 @@ import java.util.Optional;
 @lombok.RequiredArgsConstructor
 public class AccountEmailService {
 
+    static final Duration VERIFICATION_VALID = Duration.ofHours(24);
     static final Duration RESET_VALID = Duration.ofHours(1);
     static final Duration RESEND_AFTER = Duration.ofMinutes(2);
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -94,14 +95,16 @@ public class AccountEmailService {
     public record Verified(Long userId, String session) {
     }
 
-    /** Confirms the address the link was sent to and opens a session; the link works once. */
+    /** Confirms the address the link was sent to and opens a session; the link works once within 24 hours. */
     @Transactional
     public Verified verify(String token) {
         User user = users.findByEmailVerificationHash(hash(token))
             .filter(User::isActive)
+            .filter(found -> found.getEmailVerificationExpiresAt() == null || found.getEmailVerificationExpiresAt().isAfter(clock.instant()))
             .orElseThrow(() -> new FieldRejectedException("token", "This link was already used or is not valid"));
         user.setEmailVerified(true);
         user.setEmailVerificationHash(null);
+        user.setEmailVerificationExpiresAt(null);
         events.record(user.getId(), AccountEventType.EMAIL_VERIFIED, null);
         return new Verified(user.getId(), sessions.open(user, dev.swirlit.indezy.model.enums.SignInMethod.EMAIL_LINK));
     }
@@ -131,11 +134,13 @@ public class AccountEmailService {
             .filter(found -> found.getPasswordResetExpiresAt() != null && found.getPasswordResetExpiresAt().isAfter(clock.instant()))
             .orElseThrow(() -> new FieldRejectedException("token", "This link has expired or was already used: ask for a new one"));
         user.setPasswordHash(passwords.encode(password));
+        user.setLastPasswordChange(java.time.LocalDateTime.now(clock));
         user.setPasswordResetHash(null);
         user.setPasswordResetExpiresAt(null);
         if (unverified(user)) {
             user.setEmailVerified(true);
             user.setEmailVerificationHash(null);
+            user.setEmailVerificationExpiresAt(null);
         }
         sessions.endAll(user.getId());
         ApiTokenService tokenService = this.apiTokens;
@@ -161,6 +166,7 @@ public class AccountEmailService {
     private Pending verification(User user) {
         String token = token();
         user.setEmailVerificationHash(hash(token));
+        user.setEmailVerificationExpiresAt(clock.instant().plus(VERIFICATION_VALID));
         return pending(composer.verification(user.getEmail(), user.getFirstName(), token, language(user)), user);
     }
 

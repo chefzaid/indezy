@@ -44,4 +44,29 @@ describe('CompanyHealthComponent', () => {
     expect(element.textContent).toContain('clients.health.procedure');
     expect(element.textContent).not.toContain('clients.health.announcedOn');
   });
+
+  it('shows verified/unchecked status and refreshes with refresh=true when showStatus is enabled', () => {
+    const clients = jasmine.createSpyObj('ClientService', ['getHealth']);
+    clients.getHealth.and.returnValues(
+      of({ checked: false, closed: false }),
+      of({ checked: true, closed: false })
+    );
+    TestBed.configureTestingModule({
+      imports: [CompanyHealthComponent, TranslateModule.forRoot()],
+      providers: [{ provide: ClientService, useValue: clients }]
+    });
+    fixture = TestBed.createComponent(CompanyHealthComponent);
+    fixture.componentRef.setInput('clientId', 3);
+    fixture.componentRef.setInput('name', 'Acme');
+    fixture.componentRef.setInput('showStatus', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-company-health-status]')?.textContent)
+      .toContain('clients.health.unchecked');
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    expect(clients.getHealth).toHaveBeenCalledWith(3, true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-company-health-status]')?.textContent)
+      .toContain('clients.health.verified');
+  });
 });

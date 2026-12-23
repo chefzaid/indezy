@@ -104,4 +104,23 @@ describe('NetworkStreamService', () => {
     await settle();
     expect(fetches).toHaveBeenCalledTimes(2);
   });
+
+  it('marks disconnected on 401/409 refusal and retries once if token refreshed on 401', async () => {
+    const fetches = spyOn(window, 'fetch').and.returnValues(
+      Promise.resolve(streamed(['event:ready\ndata:{}\n\n'])),
+      Promise.resolve(streamed([], 401)),
+      Promise.resolve(streamed([], 409)));
+    spyOn(Date, 'now').and.returnValues(0, 15 * 60 * 1000);
+    service.start();
+    await settle();
+    expect(service.connected).toBeFalse();
+    expect(fetches).toHaveBeenCalledTimes(2);
+
+    // Non-network member (409) stops without retrying and stays disconnected.
+    service.stop();
+    service.start();
+    await settle();
+    expect(service.connected).toBeFalse();
+    expect(fetches).toHaveBeenCalledTimes(3);
+  });
 });

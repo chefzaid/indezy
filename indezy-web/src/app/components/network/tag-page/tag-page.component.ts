@@ -146,6 +146,12 @@ export class TagPageComponent implements OnInit {
     });
   }
 
+  /** A post deleted by its author leaves the tag page. */
+  removedPost(post: NetworkPost): void {
+    this.posts = this.posts.filter(item => item.id !== post.id);
+    this.changes.markForCheck();
+  }
+
   toggleFollow(): void {
     const page = this.page!;
     this.network.followTag(page.tag, !page.followed).subscribe({

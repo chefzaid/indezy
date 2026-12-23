@@ -5,10 +5,12 @@ import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Testimonial;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.TestimonialStatus;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +33,8 @@ class TestimonialServiceTest {
     private final TestimonialRepository repository = mock(TestimonialRepository.class);
     private final ContactRepository contacts = mock(ContactRepository.class);
     private final FreelanceRepository freelances = mock(FreelanceRepository.class);
-    private final TestimonialService service = new TestimonialService(repository, contacts, freelances, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final UserRepository users = mock(UserRepository.class);
+    private final TestimonialService service = new TestimonialService(repository, contacts, freelances, users, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void setUp() {
@@ -39,7 +42,11 @@ class TestimonialServiceTest {
         Freelance alice = new Freelance();
         alice.setFirstName("Alice");
         alice.setLastName(" ");
+        alice.setEmail("alice@example.com");
         when(freelances.findById(1L)).thenReturn(Optional.of(alice));
+        User user = new User();
+        user.setEmail("alice@example.com");
+        when(users.findByEmail("alice@example.com")).thenReturn(Optional.of(user));
     }
 
     private Testimonial stored(String token, TestimonialStatus status, Instant expiresAt) {
@@ -93,6 +100,20 @@ class TestimonialServiceTest {
 
         testimonial.setFreelanceId(2L);
         when(freelances.findById(2L)).thenReturn(Optional.empty());
-        assertThat(service.open("open").freelancerName()).isEmpty();
+        assertThatThrownBy(() -> service.open("open")).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void refusesOpeningOrAnsweringWhenOwnerIsDisabledOrDeleted() {
+        stored("disabled", TestimonialStatus.REQUESTED, NOW.plusSeconds(60));
+        User disabled = new User();
+        disabled.setEmail("alice@example.com");
+        disabled.setDisabledAt(java.time.LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+        when(users.findByEmail("alice@example.com")).thenReturn(Optional.of(disabled));
+
+        assertThatThrownBy(() -> service.open("disabled")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.answer("disabled",
+            new TestimonialDtos.Answer("Léa Martin", null, "Un consultant rigoureux et très fiable.", true)))
+            .isInstanceOf(ResourceNotFoundException.class);
     }
 }
