@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.scraping;
 
+import dev.swirlit.indezy.service.OfferClusteringService;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import dev.swirlit.indezy.service.OfferSuspicionService;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,8 @@ class OfferSchedulerTest {
     private final OfferRelocation relocation = mock(OfferRelocation.class);
     private final OfferRateBenchmarkService benchmarks = mock(OfferRateBenchmarkService.class);
     private final OfferSuspicionService suspicions = mock(OfferSuspicionService.class);
-    private final OfferScheduler scheduler = new OfferScheduler(collector, retention, store, relocation, benchmarks, suspicions);
+    private final OfferClusteringService clustering = mock(OfferClusteringService.class);
+    private final OfferScheduler scheduler = new OfferScheduler(collector, retention, store, relocation, benchmarks, suspicions, clustering);
 
     @Test
     void keysStoredOffersBatchAfterBatchUntilOneIsNotFull() {
@@ -54,6 +56,7 @@ class OfferSchedulerTest {
         verify(suspicions).refresh();
         scheduler.flagSuspiciousOffers();
         verify(suspicions, times(2)).refresh();
+        verify(clustering).refresh();
 
         when(benchmarks.isEmpty()).thenReturn(false, true);
         scheduler.computeRateBenchmarksIfNone();

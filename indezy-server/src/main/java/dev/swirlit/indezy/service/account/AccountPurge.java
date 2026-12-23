@@ -50,7 +50,7 @@ public class AccountPurge {
      * invitations, kept as hashes only; and the failed sign-ins of the last 15 minutes, by the hash of the address tried.
      */
     static final Set<String> SHARED = Set.of("job_offers", "job_offer_skills", "job_offer_changes", "offer_appearances",
-        "offer_mentions", "offer_rate_benchmarks", "offer_rate_history", "offer_site_statuses", "offer_skips", "offer_terms",
+        "offer_clusters", "offer_mentions", "offer_rate_benchmarks", "offer_rate_history", "offer_site_statuses", "offer_skips", "offer_terms",
         "geo_places", "feature_flags", "network_conversations", "network_messages", "network_communities", "network_ideas",
         "network_invitation_opt_outs", "help_feedback_days", "login_failures");
 

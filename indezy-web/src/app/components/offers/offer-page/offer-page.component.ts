@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, LOCALE_ID, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,7 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Offer, OfferChange, OfferView } from '../../../models/offer.models';
+import { Offer, OfferChange, OfferClusterDetail, OfferClusterSibling, OfferView } from '../../../models/offer.models';
 import { describeOfferChange } from '../../../services/offer/offer-history';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
@@ -30,7 +30,7 @@ import { BackNavigationService } from '../../../shared/services/back-navigation.
  */
 @Component({
   selector: 'app-offer-page',
-  imports: [OfferVerdictComponent, OfferPackComponent, DatePipe, RouterModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
+  imports: [OfferVerdictComponent, OfferPackComponent, DatePipe, DecimalPipe, RouterModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
     OfferCardComponent, ShareToNetworkComponent],
   templateUrl: './offer-page.component.html',
   styleUrls: ['./offer-page.component.scss'],
@@ -40,6 +40,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   /** Names the browser tab after the record shown. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
   offer?: Offer;
+  clusterDetail?: OfferClusterDetail;
   loading = true;
   /** The offer is no longer collected (or never was). */
   missing = false;
@@ -82,6 +83,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
 
   load(): void {
     this.offer = undefined;
+    this.clusterDetail = undefined;
     this.missing = !this.id;
     this.failed = false;
     this.loading = !!this.id;
@@ -96,6 +98,15 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
         this.pageTitle.nameCurrentPage(offer.title, offer.company);
         this.loading = false;
         this.actions.markSeen(offer);
+        if (offer.clusterSummary) {
+          this.offerService.cluster(offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: detail => {
+              this.clusterDetail = detail;
+              this.changes.markForCheck();
+            },
+            error: () => undefined
+          });
+        }
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
@@ -109,6 +120,19 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
 
   describe(change: OfferChange): string {
     return describeOfferChange(change, this.translate, this.locale);
+  }
+
+  siblingRateLabel(s: OfferClusterSibling): string {
+    if (s.rateMin && s.rateMax && s.rateMin !== s.rateMax) {
+      return `${s.rateMin}–${s.rateMax} €/j`;
+    }
+    if (s.rateMax || s.rateMin) {
+      return `${s.rateMax ?? s.rateMin} €/j`;
+    }
+    if (s.budgetMax || s.budgetMin) {
+      return `${s.budgetMax ?? s.budgetMin} €`;
+    }
+    return '—';
   }
 
   /** The offer as a mission to pass on in the network, its publisher left out. */

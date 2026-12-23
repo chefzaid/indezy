@@ -76,6 +76,12 @@ public class OfferController {
     private final OfferPublisherInsightService publisherService;
     private final OfferMarketService marketService;
     private final AccessGuard accessGuard;
+    private dev.swirlit.indezy.service.OfferClusteringService clusteringService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClusteringService(dev.swirlit.indezy.service.OfferClusteringService service) {
+        this.clusteringService = service;
+    }
 
     @Operation(summary = "Search the offers, newest first by default")
     @GetMapping
@@ -134,6 +140,12 @@ public class OfferController {
     @GetMapping("/{id}")
     public OfferDto get(@PathVariable Long id, @RequestParam(required = false) Long freelanceId) {
         return searchService.get(accessGuard.resolveFreelanceId(freelanceId), id);
+    }
+
+    @Operation(summary = "Compare all intermediaries (ESNs) posting the same underlying mission, with rate spread and doublon detection")
+    @GetMapping("/{id}/cluster")
+    public dev.swirlit.indezy.dto.OfferClusterDtos.Detail cluster(@PathVariable Long id, @RequestParam(required = false) Long freelanceId) {
+        return clusteringService.detail(accessGuard.resolveFreelanceId(freelanceId), id);
     }
 
     @Operation(summary = "Save, hide or mark an offer as seen")

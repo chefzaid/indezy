@@ -47,6 +47,70 @@
       </a>
     </div>
     <app-offer-verdict [offerId]="offer.id"></app-offer-verdict>
+    @if (clusterDetail; as cluster) {
+      <mat-card class="cluster-panel" data-offer-cluster-panel>
+        <mat-card-header>
+          <mat-card-title>
+            <mat-icon aria-hidden="true">radar</mat-icon>
+            {{ 'offers.cluster.dialogTitle' | translate }}
+          </mat-card-title>
+          <mat-card-subtitle>
+            {{ 'offers.cluster.intermediaries' | translate: { count: cluster.publisherCount } }}
+            @if (cluster.minDailyRate && cluster.maxDailyRate) {
+              · {{ cluster.minDailyRate | number:'1.0-0' }} € – {{ cluster.maxDailyRate | number:'1.0-0' }} €/j
+            }
+          </mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          @if (cluster.alreadyInPipelineCompany) {
+            <div class="cluster-doublon" role="alert" data-offer-page-doublon>
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>{{ 'offers.cluster.doublonBody' | translate: { company: cluster.alreadyInPipelineCompany } }}</span>
+              @if (cluster.alreadyInPipelineProjectId) {
+                <a mat-stroked-button [routerLink]="['/projects', cluster.alreadyInPipelineProjectId]">{{ 'offers.cluster.viewOpportunity' | translate }}</a>
+              }
+            </div>
+          }
+          <div class="cluster-table-wrap">
+            <table class="cluster-table">
+              <thead>
+                <tr>
+                  <th>{{ 'offers.cluster.cols.intermediary' | translate }}</th>
+                  <th class="num">{{ 'offers.cluster.cols.rate' | translate }}</th>
+                  <th>{{ 'offers.cluster.cols.remote' | translate }}</th>
+                  <th>{{ 'offers.cluster.cols.published' | translate }}</th>
+                  <th>{{ 'offers.cluster.cols.scorecard' | translate }}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of cluster.siblings; track s.id) {
+                  <tr [class.current]="s.current">
+                    <td>
+                      @if (s.company) {
+                        <a [routerLink]="['/offers/publishers', s.company]">{{ s.company }}</a>
+                      } @else {
+                        <span>{{ s.siteName }}</span>
+                      }
+                      <small class="site">{{ s.siteName }}</small>
+                    </td>
+                    <td class="num strong">{{ siblingRateLabel(s) }}</td>
+                    <td>{{ s.workMode ? ('projects.workModes.' + s.workMode | translate) : '—' }}</td>
+                    <td>{{ s.publishedAt | date:'mediumDate' }}</td>
+                    <td>{{ s.scorecardOfferRate !== null && s.scorecardOfferRate !== undefined ? (s.scorecardOfferRate + '%') : '—' }}</td>
+                    <td>
+                      @if (!s.current) {
+                        <a mat-button [routerLink]="['/offers', s.id]">{{ 'offers.cluster.open' | translate }}</a>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    }
     <app-offer-pack [offerId]="offer.id" [importedProjectId]="offer.importedProjectId"></app-offer-pack>
     @if (offer.hidden) {
       <p class="hint" data-offer-hidden>{{ 'offers.page.hidden' | translate }}</p>

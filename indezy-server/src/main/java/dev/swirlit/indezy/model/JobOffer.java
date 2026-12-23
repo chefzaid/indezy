@@ -42,7 +42,8 @@ import java.util.Objects;
         @Index(name = "idx_job_offers_publisher_key", columnList = "publisher_key"),
         @Index(name = "idx_job_offers_opening_key", columnList = "opening_key"),
         @Index(name = "idx_job_offers_copy_group", columnList = "copy_group"),
-        @Index(name = "idx_job_offers_company_key", columnList = "company_key")
+        @Index(name = "idx_job_offers_company_key", columnList = "company_key"),
+        @Index(name = "idx_job_offers_cluster_key", columnList = "cluster_key")
     })
 @Getter
 @Setter
@@ -176,6 +177,10 @@ public class JobOffer extends BaseEntity {
     @Column(name = "mentions_indexed_at")
     @Setter(AccessLevel.NONE)
     private Instant mentionsIndexedAt;
+
+    /** Cross-ESN duplicate-mission cluster key computed asynchronously ({@code OfferClusteringService}); null if unique. */
+    @Column(name = "cluster_key", length = 64)
+    private String clusterKey;
 
     /** Title and publisher, hashed: one of the two keys that tell copies on other sites (see OfferFingerprint). */
     @Column(name = "publisher_key", length = 64)

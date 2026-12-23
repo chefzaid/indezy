@@ -7,6 +7,7 @@ import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -15,6 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Offer } from '../../../models/offer.models';
+import { OfferClusterDialogComponent } from '../offer-cluster-dialog/offer-cluster-dialog.component';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
 import { describeOfferChange } from '../../../services/offer/offer-history';
 import { relativeDay, relativeTime } from '../../../shared/utils/relative-time';
@@ -77,6 +79,29 @@ export class OfferCardComponent {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly share = inject(OfferShareService);
+  private readonly dialog = inject(MatDialog, { optional: true });
+
+  openClusterDialog(): void {
+    this.dialog?.open(OfferClusterDialogComponent, {
+      data: { offerId: this.offer.id, title: this.offer.title },
+      width: '760px',
+      maxWidth: '96vw'
+    });
+  }
+
+  get clusterPillLabel(): string {
+    const c = this.offer.clusterSummary;
+    if (!c) {
+      return '';
+    }
+    if (c.minDailyRate && c.maxDailyRate) {
+      const range = c.minDailyRate === c.maxDailyRate
+        ? `${c.minDailyRate} €`
+        : `${c.minDailyRate} €–${c.maxDailyRate} €`;
+      return this.translate.instant('offers.cluster.pillWithRate', { count: c.publisherCount, range });
+    }
+    return this.translate.instant('offers.cluster.pillNoRate', { count: c.publisherCount });
+  }
 
   /** Copies the address of the offer's own page. */
   copyLink(): void {

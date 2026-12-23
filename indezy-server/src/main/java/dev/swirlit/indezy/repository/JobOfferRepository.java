@@ -61,6 +61,26 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long>, JpaSp
     @Query("update JobOffer o set o.suspicion = :suspicion where o.id in :ids")
     int setSuspicion(@Param("suspicion") Integer suspicion, @Param("ids") Collection<Long> ids);
 
+    /** Open offers published since {@code since} with a publisher key, for cross-ESN duplicate clustering. */
+    @Query("select o from JobOffer o where o.publishedAt >= :since and (o.expiresAt is null or o.expiresAt > :now) and o.companyKey is not null")
+    List<JobOffer> findClusterCandidates(@Param("since") Instant since, @Param("now") Instant now);
+
+    List<JobOffer> findByClusterKey(String clusterKey);
+
+    List<JobOffer> findByClusterKeyIn(Collection<String> clusterKeys);
+
+    @Modifying
+    @Query("update JobOffer o set o.clusterKey = :clusterKey where o.id in :ids")
+    int setClusterKey(@Param("clusterKey") String clusterKey, @Param("ids") Collection<Long> ids);
+
+    @Modifying
+    @Query("update JobOffer o set o.clusterKey = null where o.clusterKey is not null and o.id not in :clusteredIds")
+    int clearStaleClusterKeys(@Param("clusteredIds") Collection<Long> clusteredIds);
+
+    @Modifying
+    @Query("update JobOffer o set o.clusterKey = null where o.clusterKey is not null")
+    int clearAllClusterKeys();
+
     /** The newest offers of {@code site} whose address holds {@code fragment}, case aside: the candidates for a pasted link. */
     List<JobOffer> findTop20BySiteAndUrlContainingIgnoreCaseOrderByIdDesc(OfferSite site, String fragment);
 

@@ -3423,6 +3423,28 @@
       "STARTS_TOO_EARLY": "Starts before you are free",
       "PORTAGE_REQUIRED": "Portage required",
       "PERMANENT_JOB": "Permanent job"
+    },
+    "cluster": {
+      "dialogTitle": "Intermediaries & rate spread",
+      "loadError": "Could not load intermediary comparison.",
+      "pillWithRate": "Posted by {{ count }} intermediaries · {{ range }}",
+      "pillNoRate": "Posted by {{ count }} intermediaries",
+      "intermediaries": "{{ count }} intermediaries detected on this mission",
+      "spread": "spread",
+      "doublonTitle": "Double-submission risk (doublon)",
+      "doublonBody": "You already added or applied to this mission through {{ company }}. Submitting via another intermediary can disqualify your profile.",
+      "doublonShort": "Doublon risk: already in pipeline via {{ company }}",
+      "viewOpportunity": "View opportunity",
+      "compare": "Compare",
+      "inPipeline": "In pipeline",
+      "open": "Open",
+      "cols": {
+        "intermediary": "Intermediary",
+        "rate": "Daily rate",
+        "remote": "Remote",
+        "published": "Published",
+        "scorecard": "Offer rate"
+      }
     }
   },
   "emailsUnsubscribe": {

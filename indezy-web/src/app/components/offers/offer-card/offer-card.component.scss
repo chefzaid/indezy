@@ -70,6 +70,39 @@
   color: var(--app-chip-accent-text);
 }
 
+.cluster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  background: var(--app-chip-indigo-bg);
+  color: var(--app-chip-indigo-text);
+  cursor: pointer;
+
+  mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+}
+
+.doublon-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.16);
+  font-size: 0.8125rem;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
 .new-badge {
   background: var(--app-chip-positive-bg);
   color: var(--app-chip-positive-text);

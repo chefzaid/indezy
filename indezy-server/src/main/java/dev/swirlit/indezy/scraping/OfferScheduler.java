@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.scraping;
 
+import dev.swirlit.indezy.service.OfferClusteringService;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import dev.swirlit.indezy.service.OfferSuspicionService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class OfferScheduler {
     private final OfferRelocation relocation;
     private final OfferRateBenchmarkService benchmarks;
     private final OfferSuspicionService suspicions;
+    private final OfferClusteringService clustering;
 
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "${indezy.offers.tick:PT5M}")
     public void collectDueSites() {
@@ -71,10 +73,11 @@ public class OfferScheduler {
         suspicions.refresh();
     }
 
-    /** Flags the offers collected since that look like fake or spam listings. */
+    /** Flags the offers collected since that look like fake or spam listings and refreshes cross-ESN duplicate clusters. */
     @Scheduled(initialDelayString = "PT3M", fixedDelayString = "PT1H")
     public void flagSuspiciousOffers() {
         suspicions.refresh();
+        clustering.refresh();
     }
 
     /** A server started before any night computes the medians once it is up. */

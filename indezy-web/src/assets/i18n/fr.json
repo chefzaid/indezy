@@ -3423,6 +3423,28 @@
       "STARTS_TOO_EARLY": "Démarre avant votre disponibilité",
       "PORTAGE_REQUIRED": "Portage obligatoire",
       "PERMANENT_JOB": "Poste en CDI"
+    },
+    "cluster": {
+      "dialogTitle": "Intermédiaires & écart de TJM",
+      "loadError": "Impossible de charger la comparaison des intermédiaires.",
+      "pillWithRate": "Publiée par {{ count }} intermédiaires · {{ range }}",
+      "pillNoRate": "Publiée par {{ count }} intermédiaires",
+      "intermediaries": "{{ count }} intermédiaires détectés sur cette mission",
+      "spread": "d'écart",
+      "doublonTitle": "Risque de doublon",
+      "doublonBody": "Vous avez déjà ajouté ou postulé à cette mission via {{ company }}. Passer par un autre intermédiaire risque de bloquer votre candidature chez le client final.",
+      "doublonShort": "Risque de doublon : déjà dans votre pipeline via {{ company }}",
+      "viewOpportunity": "Voir l'opportunité",
+      "compare": "Comparer",
+      "inPipeline": "Dans le pipeline",
+      "open": "Ouvrir",
+      "cols": {
+        "intermediary": "Intermédiaire",
+        "rate": "TJM",
+        "remote": "Télétravail",
+        "published": "Publiée",
+        "scorecard": "Taux d'offre"
+      }
     }
   },
   "emailsUnsubscribe": {

@@ -8,6 +8,7 @@ import {
   OfferAlerts,
   OfferApplicationRequest,
   OfferBulkImport,
+  OfferClusterDetail,
   OfferFacet,
   OfferLink,
   OfferMarket,
@@ -68,6 +69,11 @@ export class OfferService {
 
   get(id: number): Observable<Offer> {
     return this.http.get<Offer>(`${this.API_URL}/${id}`);
+  }
+
+  /** Cross-ESN margin radar comparison for all intermediaries posting the same mission. */
+  cluster(id: number): Observable<OfferClusterDetail> {
+    return this.http.get<OfferClusterDetail>(`${this.API_URL}/${id}/cluster`);
   }
 
   /** The offer read again in the background, after a change was refused and told: a failure says nothing more. */

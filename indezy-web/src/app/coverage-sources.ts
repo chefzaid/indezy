@@ -146,6 +146,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/offers/offer-block-suggestions/offer-block-suggestions.component',
   'components/offers/offer-brief-dialog/offer-brief-dialog.component',
   'components/offers/offer-card/offer-card.component',
+  'components/offers/offer-cluster-dialog/offer-cluster-dialog.component',
   'components/offers/offer-feed/offer-actions',
   'components/offers/offer-feed/offer-bulk-actions',
   'components/offers/offer-feed/offer-feed.component',

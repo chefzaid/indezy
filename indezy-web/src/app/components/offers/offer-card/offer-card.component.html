@@ -83,7 +83,20 @@
       @if (offer.publisherSpread; as spread) {
         <span class="spread" data-publisher-spread>· {{ spreadLabel }}</span>
       }
+      @if (offer.clusterSummary; as cluster) {
+        <button type="button" class="badge cluster-pill" data-offer-cluster-pill (click)="openClusterDialog()">
+          <mat-icon aria-hidden="true">radar</mat-icon>
+          <span>{{ clusterPillLabel }}</span>
+        </button>
+      }
     </p>
+  }
+  @if (offer.clusterSummary?.alreadyInPipelineCompany; as existingCompany) {
+    <div class="doublon-banner" role="alert" data-offer-doublon-warning>
+      <mat-icon aria-hidden="true">warning</mat-icon>
+      <span>{{ 'offers.cluster.doublonShort' | translate: { company: existingCompany } }}</span>
+      <button type="button" mat-button (click)="openClusterDialog()">{{ 'offers.cluster.compare' | translate }}</button>
+    </div>
   }
   @if (offer.dealBreakers?.length) {
     <p class="deal-breakers" data-offer-deal-breakers>

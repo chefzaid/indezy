@@ -79,7 +79,9 @@ public record OfferDto(
     Integer budgetMax,
     String budgetCurrency,
     /** Stored AI triage summary for this workspace (aggregated across copy-group siblings); null when not yet triaged. */
-    VerdictSummary verdict) {
+    VerdictSummary verdict,
+    /** Cross-ESN duplicate-mission cluster summary & doublon warning; null when not part of a multi-intermediary cluster. */
+    OfferClusterDtos.Summary clusterSummary) {
 
     public OfferDto {
         skills = skills == null ? List.of() : List.copyOf(skills);

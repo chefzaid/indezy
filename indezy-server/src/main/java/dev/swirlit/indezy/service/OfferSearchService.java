@@ -95,10 +95,16 @@ public class OfferSearchService {
     private OfferMentionIndexer mentions;
     private OfferRelationService relations;
     private OfferVerdictRepository verdicts;
+    private OfferClusteringService clustering;
 
     @Autowired(required = false)
     void setVerdicts(OfferVerdictRepository verdictRepository) {
         this.verdicts = verdictRepository;
+    }
+
+    @Autowired(required = false)
+    void setClustering(OfferClusteringService clusteringService) {
+        this.clustering = clusteringService;
     }
     private final ExpiringValue<Map<OfferSite, Long>> openBySite = new ExpiringValue<>(FACETS_KEEP_FOR, this::countOpenBySite);
     private final Map<OfferPricingKind, ExpiringValue<Map<OfferSite, Long>>> openBySiteAndKind = initOpenBySiteAndKind();
@@ -145,12 +151,15 @@ public class OfferSearchService {
         Set<OfferSite> excluded = excludedSites(freelanceId);
         Map<Long, OfferHistoryDto> histories = history.of(page.getContent(), copies, now);
         Map<Long, OfferDto.VerdictSummary> verdictSummaries = verdictsOf(freelanceId, page.getContent(), copies, histories);
+        Map<Long, dev.swirlit.indezy.dto.OfferClusterDtos.Summary> clusterSummaries = clustering == null ? Map.of() :
+            clustering.summariesFor(freelanceId, page.getContent());
         Map<String, OfferRelationDto> publishers = relationsOf(freelanceId);
         List<String> endClients = endClientsOf(freelanceId);
         List<OfferDto> content = page.getContent().stream()
             .map(offer -> toDto(offer, skills.get(offer.getId()), stateByOffer.get(offer.getId()),
                 alsoOn(offer, copies.getOrDefault(offer.getId(), List.of()), excluded, now).with(histories.get(offer.getId()))
-                    .relating(relation(publishers, offer, endClients)).verdict(verdictSummaries.get(offer.getId())), profile, now, false))
+                    .relating(relation(publishers, offer, endClients)).verdict(verdictSummaries.get(offer.getId()))
+                    .cluster(clusterSummaries.get(offer.getId())), profile, now, false))
             .toList();
         return new OfferPageDto(content, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
             profile.origin() != null, profile.canMatch());
@@ -165,9 +174,12 @@ public class OfferSearchService {
         Instant now = clock.instant();
         Map<Long, OfferHistoryDto> histories = history.of(List.of(offer), copies, now);
         Map<Long, OfferDto.VerdictSummary> verdictSummaries = verdictsOf(freelanceId, List.of(offer), copies, histories);
+        Map<Long, dev.swirlit.indezy.dto.OfferClusterDtos.Summary> clusterSummaries = clustering == null ? Map.of() :
+            clustering.summariesFor(freelanceId, List.of(offer));
         return toDto(offer, skillsOf(List.of(id)).get(id), statesOf(freelanceId, List.of(offer), copies).get(id),
             alsoOn(offer, copies.getOrDefault(id, List.of()), excludedSites(freelanceId), now).with(histories.get(id))
-                .relating(relation(relationsOf(freelanceId), offer, endClientsOf(freelanceId))).verdict(verdictSummaries.get(id)),
+                .relating(relation(relationsOf(freelanceId), offer, endClientsOf(freelanceId)))
+                .verdict(verdictSummaries.get(id)).cluster(clusterSummaries.get(id)),
             profile, now, true);
     }
 
@@ -388,18 +400,22 @@ public class OfferSearchService {
      * intermediaries' rates spread, and its history.
      */
     record Related(List<OfferCopyDto> alsoOn, OfferPublisherSpreadDto spread, OfferHistoryDto history, OfferRelationDto relation,
-                   OfferDto.VerdictSummary verdict) {
+                   OfferDto.VerdictSummary verdict, dev.swirlit.indezy.dto.OfferClusterDtos.Summary cluster) {
 
         Related with(OfferHistoryDto offerHistory) {
-            return new Related(alsoOn, spread, offerHistory, relation, verdict);
+            return new Related(alsoOn, spread, offerHistory, relation, verdict, cluster);
         }
 
         Related relating(OfferRelationDto publisherRelation) {
-            return new Related(alsoOn, spread, history, publisherRelation, verdict);
+            return new Related(alsoOn, spread, history, publisherRelation, verdict, cluster);
         }
 
         Related verdict(OfferDto.VerdictSummary summary) {
-            return new Related(alsoOn, spread, history, relation, summary);
+            return new Related(alsoOn, spread, history, relation, summary, cluster);
+        }
+
+        Related cluster(dev.swirlit.indezy.dto.OfferClusterDtos.Summary summary) {
+            return new Related(alsoOn, spread, history, relation, verdict, summary);
         }
     }
 
@@ -414,7 +430,7 @@ public class OfferSearchService {
             .sorted(Comparator.comparing(copy -> copy.getSite().getDisplayName()))
             .map(copy -> new OfferCopyDto(copy.getId(), copy.getSite(), copy.getSite().getDisplayName(), copy.getUrl()))
             .toList();
-        return new Related(alsoOn, spread(offer, open), null, null, null);
+        return new Related(alsoOn, spread(offer, open), null, null, null, null);
     }
 
     /** The intermediaries publishing the offer's mission (it and its open copies), when more than one does. */
@@ -521,7 +537,7 @@ public class OfferSearchService {
             OfferSuspicion.of(offer.getSuspicion()), related.spread(), related.history(), commute, related.relation(),
             dev.swirlit.indezy.model.enums.OfferDealBreaker.of(offer, match),
             offer.getPricingKind() == null ? dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE : offer.getPricingKind(),
-            offer.getBudgetMin(), offer.getBudgetMax(), offer.getBudgetCurrency(), related.verdict());
+            offer.getBudgetMin(), offer.getBudgetMax(), offer.getBudgetCurrency(), related.verdict(), related.cluster());
     }
 
     /** The description's beginning on one line, cut at a word and ended with an ellipsis. */

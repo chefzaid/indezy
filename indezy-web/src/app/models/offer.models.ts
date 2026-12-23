@@ -147,6 +147,54 @@ export interface Offer {
   dealBreakers?: OfferDealBreaker[];
   /** Stored AI triage summary for this workspace (aggregated across copy-group siblings). */
   verdict?: { goodFit: boolean; verdict: string; stale?: boolean } | null;
+  /** Cross-ESN duplicate-mission cluster summary and doublon warning, if posted by multiple intermediaries. */
+  clusterSummary?: OfferClusterSummary;
+}
+
+export interface OfferClusterSummary {
+  offerCount: number;
+  publisherCount: number;
+  minDailyRate?: number;
+  maxDailyRate?: number;
+  alreadyInPipelineCompany?: string;
+  alreadyInPipelineOfferId?: number;
+  alreadyInPipelineProjectId?: number;
+}
+
+export interface OfferClusterSibling {
+  id: number;
+  title: string;
+  company?: string;
+  site: OfferSite;
+  siteName: string;
+  url: string;
+  rateMin?: number;
+  rateMax?: number;
+  budgetMin?: number;
+  budgetMax?: number;
+  workMode?: WorkMode;
+  remoteDaysPerWeek?: number;
+  city?: string;
+  publishedAt: string;
+  current: boolean;
+  importedProjectId?: number;
+  appliedOn?: string;
+  scorecardOfferRate?: number;
+  scorecardMargin?: number;
+  scorecardAnswerDays?: number;
+}
+
+export interface OfferClusterDetail {
+  clusterKey: string;
+  offerCount: number;
+  publisherCount: number;
+  minDailyRate?: number;
+  maxDailyRate?: number;
+  rateSpread?: number;
+  alreadyInPipelineCompany?: string;
+  alreadyInPipelineOfferId?: number;
+  alreadyInPipelineProjectId?: number;
+  siblings: OfferClusterSibling[];
 }
 
 /** What can rule an offer out before it is opened. */
