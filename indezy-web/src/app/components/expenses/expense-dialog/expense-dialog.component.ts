@@ -16,8 +16,9 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
-  EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseReceiptReading, MAX_DISTANCE_KM, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
-  VAT_RATES, mileageAmount, needsReceipt, scaleFirstBand, scaleHorsepower, vatOf
+  EXPENSE_CATEGORY_GROUPS, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseReceiptReading, MAX_DISTANCE_KM,
+  MEAL_DAILY_CAP_2026, MEAL_HOME_VALUE_2026, ProjectDto, RECEIPT_TYPES, ScaleCar, USUAL_VAT_RATES,
+  VAT_RATES, mealDeductible2026, mileageAmount, needsReceipt, scaleFirstBand, scaleHorsepower, vatOf
 } from '../../../models';
 import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
 import { CommuteService } from '../../../services/commute/commute.service';
@@ -88,6 +89,16 @@ export class ExpenseDialogComponent implements OnInit {
   private readonly activityReports = inject(ActivityReportService);
   readonly categoryGroups = EXPENSE_CATEGORY_GROUPS;
   readonly vatRates = VAT_RATES;
+  readonly mealHomeValue = MEAL_HOME_VALUE_2026;
+  readonly mealDailyCap = MEAL_DAILY_CAP_2026;
+
+  get isSoloMeal(): boolean {
+    return this.form.controls.category.value === 'MEALS';
+  }
+
+  get soloMealDeductible(): number {
+    return mealDeductible2026(Number(this.form.controls.amount.value));
+  }
   readonly receiptTypes = RECEIPT_TYPES;
   readonly maxDistance = MAX_DISTANCE_KM;
 

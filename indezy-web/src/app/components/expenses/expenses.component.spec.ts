@@ -9,6 +9,7 @@ import en from '../../../assets/i18n/en.json';
 import { Expense, ExpenseSummary, ProjectDto, ProjectStatus, UserPreferences } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ExpenseService } from '../../services/expense/expense.service';
+import { RecurringExpenseService } from '../../services/expense/recurring-expense.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
 import { UserManagementService } from '../../services/user-management/user-management.service';
@@ -52,6 +53,7 @@ describe('ExpensesComponent', () => {
       providers: [
         provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ExpenseService, useValue: expenses },
+        { provide: RecurringExpenseService, useValue: { listRecurring: () => of([]), listForwarded: () => of([]), forwardingAddress: () => of({ enabled: false, address: '' }) } },
         { provide: ProjectService, useValue: { getByFreelanceId: () => of([{ id: 8, role: 'Java lead', status: ProjectStatus.WON },
           { id: 9, role: 'Lead', status: ProjectStatus.CONTACT }] as ProjectDto[]) } },
         { provide: AuthService, useValue: { getUser: () => ({ id: 7 }) } },

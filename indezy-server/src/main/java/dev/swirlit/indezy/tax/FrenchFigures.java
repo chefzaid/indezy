@@ -50,7 +50,24 @@ public final class FrenchFigures {
         2026, new Year(2026, new BigDecimal("83600"), new BigDecimal("37500"), new BigDecimal("41250"),
             new BigDecimal("25.6"), new BigDecimal("23.2"), new BigDecimal("21.2"), new BigDecimal("2.2"), new BigDecimal("1.7"))));
 
+    /** Official 2026 DGFiP/URSSAF flat value of a meal eaten at home (non-deductible floor). */
+    public static final BigDecimal MEAL_HOME_VALUE_2026 = new BigDecimal("5.45");
+    /** Official 2026 DGFiP/URSSAF maximum meal ceiling for a meal eaten alone away from home. */
+    public static final BigDecimal MEAL_DAILY_CAP_2026 = new BigDecimal("21.10");
+
     private FrenchFigures() {
+    }
+
+    /**
+     * Deductible share of a meal eaten alone on a working day away from home (frais supplémentaires de repas):
+     * {@code max(0, min(receiptTtc, cap) - homeValue)}.
+     */
+    public static BigDecimal mealDeductible(BigDecimal receiptTtc) {
+        if (receiptTtc == null || receiptTtc.compareTo(MEAL_HOME_VALUE_2026) <= 0) {
+            return BigDecimal.ZERO.setScale(2, java.math.RoundingMode.HALF_UP);
+        }
+        BigDecimal capped = receiptTtc.min(MEAL_DAILY_CAP_2026);
+        return capped.subtract(MEAL_HOME_VALUE_2026).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     /** The year's figures, or the closest known year's: the latest for a later year, the first for an earlier one. */

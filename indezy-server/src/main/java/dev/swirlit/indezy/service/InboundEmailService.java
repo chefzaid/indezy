@@ -45,6 +45,7 @@ public class InboundEmailService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern ADDRESS = Pattern.compile("reply\\+([0-9a-f]{40})@(.+)");
     private static final Pattern INBOX = Pattern.compile("inbox\\+([0-9a-f]{40})@(.+)");
+    private static final Pattern EXPENSE = Pattern.compile("expenses\\+([0-9a-f]{40})@(.+)");
 
     private final MailProperties properties;
     private final ResendMailer mailer;
@@ -56,6 +57,7 @@ public class InboundEmailService {
 
     private AnswerFollowThroughService followThrough;
     private InboxWatcherService watcher;
+    private RecurringExpenseService recurringExpenses;
     private dev.swirlit.indezy.repository.ContactRepository contacts;
 
     /** What sorts the answers with the AI and acts on them; without it, they stay unsorted. */
@@ -68,6 +70,12 @@ public class InboundEmailService {
     @Autowired(required = false)
     void setWatcher(InboxWatcherService inboxWatcher) {
         this.watcher = inboxWatcher;
+    }
+
+    /** Expense forwarding receiver for {@code expenses+<token>@<reply domain>} emails. */
+    @Autowired(required = false)
+    void setRecurringExpenses(RecurringExpenseService service) {
+        this.recurringExpenses = service;
     }
 
     /** Contacts repository used to flag bounced/complained addresses from Resend delivery webhooks. */
@@ -225,9 +233,20 @@ public class InboundEmailService {
     /** An email a member forwarded to their inbox watcher address, handed to the watcher once; ignored otherwise. */
     private Outcome forwarded(List<String> recipients, String emailId, String from) throws InterruptedException {
         InboxWatcherService inbox = watcher;
+        RecurringExpenseService expenseService = recurringExpenses;
         String domain = properties.replyDomain().strip().toLowerCase(Locale.ROOT);
         for (String recipient : recipients) {
-            Matcher match = INBOX.matcher(address(recipient));
+            String addr = address(recipient);
+            Matcher expMatch = EXPENSE.matcher(addr);
+            if (expenseService != null && expMatch.matches() && expMatch.group(2).equals(domain)) {
+                Optional<User> owner = users.findByExpenseForwardToken(expMatch.group(1));
+                if (owner.isPresent()) {
+                    ResendMailer.Received received = mailer.received(emailId);
+                    return expenseService.ingestForwardedEmail(owner.get(), emailId, from, received) ?
+                        Outcome.RECORDED : Outcome.IGNORED;
+                }
+            }
+            Matcher match = INBOX.matcher(addr);
             if (inbox != null && match.matches() && match.group(2).equals(domain)) {
                 Optional<User> owner = users.findByInboxToken(match.group(1));
                 if (owner.isPresent()) {

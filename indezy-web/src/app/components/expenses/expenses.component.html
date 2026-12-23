@@ -6,6 +6,8 @@
     </button>
   </app-page-header>
 
+  <app-recurring-expenses-panel (expenseConfirmed)="load()"></app-recurring-expenses-panel>
+
   <div class="year" data-expense-month>
     <button mat-icon-button type="button" (click)="changeMonth(-1)" [attr.aria-label]="'expenses.previousMonth' | translate">
       <mat-icon>chevron_left</mat-icon>

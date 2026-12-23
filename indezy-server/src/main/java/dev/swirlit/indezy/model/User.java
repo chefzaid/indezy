@@ -321,6 +321,10 @@ public class User extends BaseEntity {
     @Column(name = "inbox_token", length = 40, unique = true)
     private String inboxToken;
 
+    /** Dedicated email-to-expense forwarding token ({@code expenses+<token>@<reply domain>}); null until requested. */
+    @Column(name = "expense_forward_token", length = 40, unique = true)
+    private String expenseForwardToken;
+
     /** The member's own Anthropic key, encrypted (AiKeyCipher); null to use Indezy's within its limits. */
     @Column(name = "ai_api_key", length = 600)
     private String aiApiKey;

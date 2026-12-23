@@ -70,6 +70,12 @@ public class CashflowForecastService {
     private final TaxCalendarService taxCalendar;
     private final ContributionService contributions;
     private final Clock clock;
+    private RecurringExpenseService recurringExpenseService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRecurringExpenseService(RecurringExpenseService service) {
+        this.recurringExpenseService = service;
+    }
 
     @Transactional(readOnly = true)
     public CashflowForecast forecast(Long freelanceId, int months, BigDecimal startingBalance) {
@@ -283,15 +289,33 @@ public class CashflowForecastService {
         BigDecimal largeExp = req.plannedLargeExpense() == null ? ZERO : req.plannedLargeExpense().max(ZERO);
         YearMonth largeExpYm = parseYearMonth(req.plannedExpenseMonth(), ctx.startYm().plusMonths(1));
         BigDecimal monthlyDraw = req.monthlyRemunerationDraw() == null ? ZERO : req.monthlyRemunerationDraw().max(ZERO);
+        List<dev.swirlit.indezy.model.RecurringExpense> activeRecurring = recurringExpenseService == null ? List.of() :
+            recurringExpenseService.activeForCashflow(ctx.freelanceId());
 
+        int monthIdx = 0;
         for (Map.Entry<YearMonth, MonthAcc> entry : ctx.buckets().entrySet()) {
             YearMonth ym = entry.getKey();
             MonthAcc acc = entry.getValue();
-            if (avgMonthly.signum() > 0) {
+            if (!activeRecurring.isEmpty()) {
+                for (dev.swirlit.indezy.model.RecurringExpense rec : activeRecurring) {
+                    boolean hits = switch (rec.getFrequency()) {
+                        case MONTHLY -> true;
+                        case QUARTERLY -> monthIdx % 3 == 0;
+                        case ANNUAL -> monthIdx == 0;
+                    };
+                    if (hits && rec.getAmountTtc() != null && rec.getAmountTtc().signum() > 0) {
+                        acc.expensesOut = acc.expensesOut.add(rec.getAmountTtc());
+                        int day = Math.min(rec.getDayOfMonth(), ym.lengthOfMonth());
+                        acc.items.add(new CashflowItem("RECURRING_EXPENSE", rec.getLabel(), ym.atDay(day),
+                            rec.getAmountTtc().negate(), false, rec.getFrequency().name()));
+                    }
+                }
+            } else if (avgMonthly.signum() > 0) {
                 acc.expensesOut = acc.expensesOut.add(avgMonthly);
                 acc.items.add(new CashflowItem("EXPENSE_BASELINE", "Operating expenses avg", ym.atEndOfMonth(),
                     avgMonthly.negate(), false, null));
             }
+            monthIdx++;
             if (largeExp.signum() > 0 && ym.equals(largeExpYm)) {
                 acc.expensesOut = acc.expensesOut.add(largeExp);
                 acc.items.add(new CashflowItem("PLANNED_EXPENSE", "Planned large expense", ym.atDay(15),

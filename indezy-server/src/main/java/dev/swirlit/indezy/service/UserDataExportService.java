@@ -80,6 +80,7 @@ public class UserDataExportService {
     private dev.swirlit.indezy.simulator.SimulatorScenarioService simulatorScenarioService;
     private MissionPortalService missionPortalService;
     private MissionLogService missionLogService;
+    private RecurringExpenseService recurringExpenseService;
     private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
     private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
     private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
@@ -102,6 +103,11 @@ public class UserDataExportService {
     @Autowired(required = false)
     void setMissionLogService(MissionLogService service) {
         this.missionLogService = service;
+    }
+
+    @Autowired(required = false)
+    void setRecurringExpenseService(RecurringExpenseService service) {
+        this.recurringExpenseService = service;
     }
 
     @Autowired(required = false)
@@ -217,6 +223,11 @@ public class UserDataExportService {
         var logService = this.missionLogService;
         if (logService != null) {
             export.put("missionLogEntries", logService.export(freelanceId));
+        }
+        var recService = this.recurringExpenseService;
+        if (recService != null) {
+            export.put("recurringExpenses", recService.listRecurring(freelanceId));
+            export.put("forwardedExpenseDrafts", recService.exportForwarded(freelanceId));
         }
         exportDocumentSummaries(freelanceId, export);
     }

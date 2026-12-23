@@ -24,6 +24,7 @@ import { ConfirmDialogService } from '../../shared/services/confirm-dialog.servi
 import { saveBlob } from '../../shared/utils/download-file';
 import { dashedWords } from '../../shared/utils/dashed-words';
 import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expense-dialog/expense-dialog.component';
+import { RecurringExpensesPanelComponent } from './recurring-expenses-panel/recurring-expenses-panel.component';
 
 /**
  * The workspace's expense reports, month by month as the activity reports go: the month's expenses, and the year's
@@ -31,7 +32,7 @@ import { ExpenseDialogComponent, ExpenseDialogData, showReceipt } from './expens
  */
 @Component({
   selector: 'app-expenses',
-  imports: [PageHeaderComponent, LoadFailedComponent, DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule,
+  imports: [PageHeaderComponent, LoadFailedComponent, RecurringExpensesPanelComponent, DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule,
     MatProgressSpinnerModule, TranslateModule],
   templateUrl: './expenses.component.html',
   styleUrls: ['./expenses.component.scss'],

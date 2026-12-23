@@ -403,7 +403,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Toggle on `ActivityReportCardComponent` (*"Include monthly log summary on CRA PDF"*) and **"Copy to Dossier / CV"** action when ending a mission.
   - **Tests:** Include `MissionLogEntry` in GDPR export & account deletion; PDF single/two-page pagination tests in `ActivityReportPdfRendererTest`.
 
-- [ ] **Recurring Expenses (Abonnements), Email-to-Expense Forwarding & Meal Allowance Helper**
+- [x] **Recurring Expenses (Abonnements), Email-to-Expense Forwarding & Meal Allowance Helper**
   - **Goal:** Close the remaining manual-entry gaps in Notes de frais (building on shipped Receipt OCR and `KilometreScale` IK).
   - **Backend & data model:**
     - **Recurring expenses:** New `RecurringExpense` entity (`freelance_id`, `label`, `category`, `amount_ttc`, `vat_rate`, `frequency` `MONTHLY|QUARTERLY|ANNUAL`, `day_of_month`, `project_id` nullable, `rebillable`, `active`, `last_generated_month`, `@Version`). Nightly/monthly scheduler (advisory-locked) or on-load generator creates pending draft confirmations (not silently billed without receipt review); `GET/POST/PUT/DELETE /api/expenses/recurring` + `POST /api/expenses/recurring/{id}/confirm`.

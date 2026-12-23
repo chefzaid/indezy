@@ -103,6 +103,16 @@
       @if (vatTooHigh) {
         <p class="error" role="alert" data-vat-too-high>{{ 'expenses.vatTooHigh' | translate }}</p>
       }
+      @if (isSoloMeal && form.controls.amount.value) {
+        <p class="meal-hint" data-meal-deductible-hint>
+          <mat-icon aria-hidden="true">restaurant</mat-icon>
+          {{ 'expenses.mealDeductibleHint' | translate:{
+            deductible: (soloMealDeductible | number:'1.2-2'),
+            home: (mealHomeValue | number:'1.2-2'),
+            cap: (mealDailyCap | number:'1.2-2')
+          } }}
+        </p>
+      }
     }
     <mat-form-field appearance="outline" class="full">
       <mat-label>{{ 'expenses.mission' | translate }}</mat-label>
