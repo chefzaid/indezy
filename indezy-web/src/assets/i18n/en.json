@@ -7800,6 +7800,37 @@
       "ctaTitle": "Track your real billed days, URSSAF and Factur-X invoices for free",
       "ctaText": "Save scenarios, run full holding/ARE/IK optimizations and invoice clients in Factur-X on Indezy.",
       "ctaButton": "Create a free workspace"
+    },
+    "facturx": {
+      "pageTitle": "Free Factur-X & French Invoice Compliance Checker",
+      "title": "Factur-X & French Invoice Compliance Checker",
+      "subtitle": "Drop an invoice PDF to verify PDF/A-3 conformance, embedded Factur-X XML, totals math, and French mandatory mentions.",
+      "dropHint": "Drag and drop a PDF invoice here (max 5 MB, 20 pages)",
+      "choosePdf": "Choose PDF invoice",
+      "privacyNote": "Checked purely in memory and discarded immediately — nothing is stored or logged.",
+      "tooLarge": "File exceeds the 5 MB limit.",
+      "checkError": "Could not verify this PDF. Please ensure it is a valid, unencrypted PDF.",
+      "resultTitle": "Compliance report",
+      "profile": "Detected Factur-X profile: {{ profile }} · {{ pages }} pages",
+      "noProfile": "No Factur-X XML embedded · {{ pages }} pages",
+      "checks": {
+        "PDF_A3": "PDF/A-3 conformance",
+        "FACTURX_XML": "Embedded Factur-X XML",
+        "XML_WELL_FORMED": "XML structure & profile",
+        "XML_CORE_FIELDS": "Core EN 16931 invoice fields",
+        "MATH_CONSISTENCY": "Totals math consistency (HT + VAT = TTC)",
+        "FR_LATE_PENALTIES": "Late payment penalty mention (art. L441-10)",
+        "FR_RECOVERY_40": "€40 recovery indemnity mention",
+        "FR_VAT_MENTION": "VAT / exemption legal mention"
+      },
+      "fields": {
+        "number": "Invoice #",
+        "seller": "Seller",
+        "buyer": "Buyer"
+      },
+      "ctaTitle": "Generate compliant Factur-X invoices automatically from your CRAs",
+      "ctaText": "Indezy produces EN 16931 PDF/A-3 invoices, FEC exports, and URSSAF estimates for free.",
+      "ctaButton": "Try Indezy for free"
     }
   }
 }

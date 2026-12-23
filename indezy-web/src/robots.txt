@@ -11,6 +11,8 @@ Allow: /contact$
 Allow: /market-report$
 Allow: /calculateur-tjm$
 Allow: /en/tjm-calculator$
+Allow: /verificateur-facturx$
+Allow: /en/facturx-checker$
 Allow: /*.js$
 Allow: /*.css$
 Allow: /assets/

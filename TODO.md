@@ -532,7 +532,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Interactive controls (TJM or target net income toggle, billed days/year, expenses, optional stack/region benchmark prefill) + clean comparison table + subtle CTA (*"Track your real billed days, URSSAF & Factur-X invoices for free on Indezy"*).
   - **Tests:** Snapshot/unit tests against official 2026 figures; Lighthouse/SEO & axe accessibility tests on both FR and EN pages.
 
-- [ ] **Public Factur-X & French Invoice Compliance Checker (`/verificateur-facturx` & `/en/facturx-checker`)**
+- [x] **Public Factur-X & French Invoice Compliance Checker (`/verificateur-facturx` & `/en/facturx-checker`)**
   - **Goal:** Trust-building SEO tool ahead of the 2026–2027 French B2B e-invoicing mandate: any freelancer can drop an invoice PDF to verify Factur-X & French legal compliance instantly.
   - **Backend & data model:**
     - Stateless public endpoint `POST /api/public/tools/facturx-check` (strict IP rate limit e.g. 10/hour, max 5 MB PDF, ClamAV-scanned in memory, **never written to DB or disk**, zero logging of invoice contents).

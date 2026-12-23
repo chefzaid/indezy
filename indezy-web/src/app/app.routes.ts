@@ -129,6 +129,18 @@ export const routes: Routes = [
     data: { language: 'en' }
   },
   {
+    path: 'verificateur-facturx',
+    title: 'publicCalc.facturx.pageTitle',
+    loadComponent: () => import('./components/public-facturx-checker/public-facturx-checker.component').then(m => m.PublicFacturXCheckerComponent),
+    data: { language: 'fr' }
+  },
+  {
+    path: 'en/facturx-checker',
+    title: 'publicCalc.facturx.pageTitle',
+    loadComponent: () => import('./components/public-facturx-checker/public-facturx-checker.component').then(m => m.PublicFacturXCheckerComponent),
+    data: { language: 'en' }
+  },
+  {
     // The legal notice, terms of use and privacy policy, open without an account.
     path: 'legal/:document',
     title: 'legal.title',

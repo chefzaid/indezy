@@ -254,6 +254,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/projects/subcontracting-card/subcontracting-card.component',
   'components/projects/template-save-dialog/template-save-dialog.component',
   'components/projects/transition-playbook-card/transition-playbook-card.component',
+  'components/public-facturx-checker/public-facturx-checker.component',
   'components/public-profile/public-profile.component',
   'components/public-tjm-calculator/public-tjm-calculator.component',
   'components/quotes/quote-errors',

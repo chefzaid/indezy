@@ -7800,6 +7800,37 @@
       "ctaTitle": "Suivez vos jours facturés, l'URSSAF et vos factures Factur-X gratuitement",
       "ctaText": "Sauvegardez vos scénarios, optimisez vos dividendes/IK et facturez en Factur-X sur Indezy.",
       "ctaButton": "Créer mon espace gratuit"
+    },
+    "facturx": {
+      "pageTitle": "Vérificateur Factur-X et conformité facture française gratuit",
+      "title": "Vérificateur Factur-X & conformité facture (2026)",
+      "subtitle": "Déposez une facture PDF pour contrôler PDF/A-3, le XML Factur-X embarqué, la cohérence HT/TVA/TTC et les mentions obligatoires.",
+      "dropHint": "Glissez-déposez une facture PDF ici (max 5 Mo, 20 pages)",
+      "choosePdf": "Choisir une facture PDF",
+      "privacyNote": "Analysé uniquement en mémoire puis immédiatement supprimé — aucun fichier n'est stocké ni journalisé.",
+      "tooLarge": "Le fichier dépasse la limite de 5 Mo.",
+      "checkError": "Impossible de vérifier ce PDF. Assurez-vous qu'il est valide et non chiffré.",
+      "resultTitle": "Rapport de conformité",
+      "profile": "Profil Factur-X détecté : {{ profile }} · {{ pages }} pages",
+      "noProfile": "Aucun XML Factur-X embarqué · {{ pages }} pages",
+      "checks": {
+        "PDF_A3": "Conformité PDF/A-3",
+        "FACTURX_XML": "Fichier factur-x.xml embarqué",
+        "XML_WELL_FORMED": "Structure XML et profil",
+        "XML_CORE_FIELDS": "Champs essentiels EN 16931",
+        "MATH_CONSISTENCY": "Cohérence des totaux (HT + TVA = TTC)",
+        "FR_LATE_PENALTIES": "Mention des pénalités de retard (art. L441-10)",
+        "FR_RECOVERY_40": "Indemnité forfaitaire de recouvrement de 40 €",
+        "FR_VAT_MENTION": "Mention TVA ou exonération"
+      },
+      "fields": {
+        "number": "Numéro",
+        "seller": "Émetteur",
+        "buyer": "Client"
+      },
+      "ctaTitle": "Générez des factures Factur-X conformes automatiquement depuis vos CRA",
+      "ctaText": "Indezy génère vos factures PDF/A-3 EN 16931, exports FEC et estimations URSSAF gratuitement.",
+      "ctaButton": "Essayer Indezy gratuitement"
     }
   }
 }
