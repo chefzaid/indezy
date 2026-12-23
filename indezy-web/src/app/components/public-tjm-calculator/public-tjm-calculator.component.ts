@@ -1,0 +1,202 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, RouterModule } from '@angular/router';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { environment } from '../../../environments/environment';
+import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
+import { ComparisonResponse, ReverseTjmResult } from '../../models/simulator.models';
+
+export interface PublicTjmResponse {
+  taxYear: number;
+  comparison: ComparisonResponse;
+  reverse: ReverseTjmResult | null;
+}
+
+@Component({
+  selector: 'app-public-tjm-calculator',
+  standalone: true,
+  imports: [
+    CommonModule, FormsModule, RouterModule, MatCardModule, MatButtonModule, MatButtonToggleModule,
+    MatFormFieldModule, MatInputModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
+    PublicPageHeaderComponent
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-public-page-header></app-public-page-header>
+    <div class="calc-page" data-public-tjm-calculator>
+      <header class="hero">
+        <h1>{{ 'publicCalc.tjm.title' | translate }}</h1>
+        <p class="lead">{{ 'publicCalc.tjm.subtitle' | translate }}</p>
+      </header>
+
+      <mat-card class="controls-card">
+        <mat-card-content>
+          <div class="mode-row">
+            <mat-button-toggle-group [value]="mode()" (change)="mode.set($event.value); calculate()">
+              <mat-button-toggle value="forward">{{ 'publicCalc.tjm.modeForward' | translate }}</mat-button-toggle>
+              <mat-button-toggle value="reverse">{{ 'publicCalc.tjm.modeReverse' | translate }}</mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
+          <form class="inputs-grid" (ngSubmit)="calculate()">
+            @if (mode() === 'forward') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'publicCalc.tjm.dailyRate' | translate }}</mat-label>
+                <input matInput type="number" min="50" max="10000" [(ngModel)]="tjm" name="tjm">
+                <span matTextSuffix>€/j</span>
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'publicCalc.tjm.targetNet' | translate }}</mat-label>
+                <input matInput type="number" min="500" max="50000" [(ngModel)]="targetNetMonthly" name="targetNet">
+                <span matTextSuffix>€/m</span>
+              </mat-form-field>
+            }
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'publicCalc.tjm.billedDays' | translate }}</mat-label>
+              <input matInput type="number" min="20" max="300" [(ngModel)]="billedDays" name="billedDays">
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'publicCalc.tjm.annualExpenses' | translate }}</mat-label>
+              <input matInput type="number" min="0" max="200000" [(ngModel)]="annualExpenses" name="annualExpenses">
+              <span matTextSuffix>€</span>
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="submit" [disabled]="loading()" data-run-tjm-calc>
+              <mat-icon>calculate</mat-icon>
+              {{ 'publicCalc.tjm.calculate' | translate }}
+            </button>
+          </form>
+        </mat-card-content>
+      </mat-card>
+
+      @if (loading()) {
+        <div class="center-state"><mat-spinner diameter="32"></mat-spinner></div>
+      } @else if (result(); as res) {
+        @if (mode() === 'forward') {
+          <mat-card class="results-card" data-tjm-comparison-table>
+            <mat-card-header>
+              <mat-card-title>{{ 'publicCalc.tjm.resultsTitle' | translate:{ year: res.taxYear } }}</mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{{ 'publicCalc.tjm.colStatus' | translate }}</th>
+                      <th>{{ 'publicCalc.tjm.colRevenue' | translate }}</th>
+                      <th>{{ 'publicCalc.tjm.colNetMonthly' | translate }}</th>
+                      <th>{{ 'publicCalc.tjm.colNetAnnual' | translate }}</th>
+                      <th>{{ 'publicCalc.tjm.colEffectiveRate' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of res.comparison.results; track row.status) {
+                      <tr [class.best]="row.status === res.comparison.bestByCash">
+                        <td><strong>{{ 'simulators.statuses.' + row.status | translate }}</strong></td>
+                        <td>{{ row.annualRevenueHt | number:'1.0-0' }} €</td>
+                        <td><strong>{{ row.netImmediateCashMonthly | number:'1.0-0' }} €/m</strong></td>
+                        <td>{{ row.netImmediateCashAnnual | number:'1.0-0' }} €</td>
+                        <td>{{ row.effectiveRetentionPercent | number:'1.1-1' }} %</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        } @else if (res.reverse; as rev) {
+          <mat-card class="results-card" data-tjm-reverse-table>
+            <mat-card-header>
+              <mat-card-title>{{ 'publicCalc.tjm.reverseTitle' | translate:{ target: targetNetMonthly } }}</mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+              <ul class="reverse-list">
+                @for (item of rev.byStatus; track item.status) {
+                  <li>
+                    <strong>{{ 'simulators.statuses.' + item.status | translate }}</strong>
+                    <span>{{ item.requiredTjm | number:'1.0-0' }} €/j</span>
+                  </li>
+                }
+              </ul>
+            </mat-card-content>
+          </mat-card>
+        }
+      }
+
+      <mat-card class="cta-card">
+        <mat-card-content class="cta-row">
+          <div>
+            <h2>{{ 'publicCalc.tjm.ctaTitle' | translate }}</h2>
+            <p>{{ 'publicCalc.tjm.ctaText' | translate }}</p>
+          </div>
+          <a mat-flat-button color="primary" routerLink="/register">{{ 'publicCalc.tjm.ctaButton' | translate }}</a>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  `,
+  styles: [`
+    .calc-page { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 20px; }
+    .hero h1 { margin: 0 0 8px; font-size: 1.9rem; }
+    .lead { margin: 0; opacity: 0.8; }
+    .mode-row { margin-bottom: 16px; }
+    .inputs-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .center-state { display: flex; justify-content: center; padding: 32px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--app-border); }
+    tr.best { background: var(--app-subtle); }
+    .reverse-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .reverse-list li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--app-border); }
+    .cta-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .cta-row h2 { margin: 0 0 4px; font-size: 1.2rem; }
+    .cta-row p { margin: 0; opacity: 0.8; }
+  `]
+})
+export class PublicTjmCalculatorComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+  private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
+
+  readonly mode = signal<'forward' | 'reverse'>('forward');
+  readonly loading = signal(false);
+  readonly result = signal<PublicTjmResponse | null>(null);
+
+  tjm = 650;
+  billedDays = 210;
+  annualExpenses = 7200;
+  targetNetMonthly = 5000;
+
+  ngOnInit(): void {
+    const lang = this.route.snapshot.data['language'];
+    if (lang === 'en' || lang === 'fr') {
+      this.translate.use(lang);
+    }
+    this.calculate();
+  }
+
+  calculate(): void {
+    this.loading.set(true);
+    this.http.post<PublicTjmResponse>(`${environment.apiUrl}/public/calculators/tjm`, {
+      taxYear: 2026,
+      tjm: this.tjm,
+      billedDays: this.billedDays,
+      annualExpenses: this.annualExpenses,
+      sasuSalaryShare: 0.4,
+      targetNetMonthly: this.mode() === 'reverse' ? this.targetNetMonthly : null
+    }).subscribe({
+      next: (res) => {
+        this.result.set(res);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false)
+    });
+  }
+}

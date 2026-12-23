@@ -1,0 +1,50 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
+import { PublicTjmCalculatorComponent } from './public-tjm-calculator.component';
+import { environment } from '../../../environments/environment';
+
+describe('PublicTjmCalculatorComponent', () => {
+  let fixture: ComponentFixture<PublicTjmCalculatorComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PublicTjmCalculatorComponent, TranslateModule.forRoot()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { language: 'fr' } } } }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PublicTjmCalculatorComponent);
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('posts to /public/calculators/tjm and renders side-by-side status comparison', () => {
+    const req = httpMock.expectOne(`${environment.apiUrl}/public/calculators/tjm`);
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      taxYear: 2026,
+      comparison: {
+        taxYear: 2026,
+        bestByCash: 'EURL_IS',
+        bestByWealth: 'EURL_IS',
+        results: [
+          { status: 'EURL_IS', annualRevenueHt: 136500, netImmediateCashMonthly: 6200, netImmediateCashAnnual: 74400, effectiveRetentionPercent: 54.5 }
+        ]
+      },
+      reverse: null
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-tjm-comparison-table]')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('6,200');
+  });
+});

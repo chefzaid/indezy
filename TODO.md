@@ -522,7 +522,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - **Skill ROI** card on Dashboard Analytics / Yearly Review showing top 5 high-leverage adjacent skills (e.g., *"+75 €/day median · +38 matching offers"*) with a 1-click **"Find CPF trainings"** drawer and **"Plan training"** action feeding `TrainingService`.
   - **Tests:** Enforce minimum sample threshold (`>= 15` offers) so sparse outliers never show misleading rate lifts; verify query performance via `QueryCountIntegrationTest`.
 
-- [ ] **Public TJM ↔ Net-Income & Legal Status Simulator (`/calculateur-tjm` & `/en/tjm-calculator`)**
+- [x] **Public TJM ↔ Net-Income & Legal Status Simulator (`/calculateur-tjm` & `/en/tjm-calculator`)**
   - **Goal:** High-intent SEO acquisition wedge complementing `/market-report`, turning French freelancers searching *"calculateur TJM net SASU EURL micro"* into Indezy users. *(Reuses the core calculation engine from Wave 1 › **Simulators Tab (`/simulators`)**, exposing a streamlined public subset without requiring an account.)*
   - **Backend & data model:**
     - Public read-only endpoint `POST /api/public/calculators/tjm` (rate-limited, no account required) powered by Wave 1's `SimulatorEngine` + `TaxParametersRegistry` (built on `FrenchFigures`, `IndependentContributions`, `PresidentContributions`), plus optional skill/region lookup into `/market-report` medians.

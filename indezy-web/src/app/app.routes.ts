@@ -117,6 +117,18 @@ export const routes: Routes = [
     loadComponent: () => import('./components/market-report/market-report.component').then(m => m.MarketReportComponent)
   },
   {
+    path: 'calculateur-tjm',
+    title: 'publicCalc.tjm.pageTitle',
+    loadComponent: () => import('./components/public-tjm-calculator/public-tjm-calculator.component').then(m => m.PublicTjmCalculatorComponent),
+    data: { language: 'fr' }
+  },
+  {
+    path: 'en/tjm-calculator',
+    title: 'publicCalc.tjm.pageTitle',
+    loadComponent: () => import('./components/public-tjm-calculator/public-tjm-calculator.component').then(m => m.PublicTjmCalculatorComponent),
+    data: { language: 'en' }
+  },
+  {
     // The legal notice, terms of use and privacy policy, open without an account.
     path: 'legal/:document',
     title: 'legal.title',

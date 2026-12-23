@@ -7777,5 +7777,29 @@
     "baseline": "Basé sur {{ offers }} offres récentes correspondant à votre profil (TJM médian : {{ tjm }} €/j · seuil min {{ min }}).",
     "empty": "Pas encore assez d'offres comparables (minimum {{ min }} offres chiffrées par compétence adjacente).",
     "offers": "offres associées"
+  },
+  "publicCalc": {
+    "tjm": {
+      "pageTitle": "Calculateur TJM net et statuts juridiques (France 2026)",
+      "title": "Calculateur TJM ↔ Revenu Net & Statuts Freelance (2026)",
+      "subtitle": "Comparez le revenu net mensuel et annuel en Micro-entreprise, EI, EURL, SASU et Portage salarial — gratuit, sans compte.",
+      "modeForward": "TJM → Revenu net",
+      "modeReverse": "Net souhaité → TJM requis",
+      "dailyRate": "TJM (€ HT/jour)",
+      "targetNet": "Revenu net mensuel souhaité",
+      "billedDays": "Jours facturés / an",
+      "annualExpenses": "Frais annuels HT",
+      "calculate": "Calculer",
+      "resultsTitle": "Comparatif par statut (barème fiscal français {{ year }})",
+      "reverseTitle": "TJM requis pour {{ target }} € net/mois",
+      "colStatus": "Statut juridique",
+      "colRevenue": "CA annuel HT",
+      "colNetMonthly": "Net / mois",
+      "colNetAnnual": "Net / an",
+      "colEffectiveRate": "Taux global charges + impôts",
+      "ctaTitle": "Suivez vos jours facturés, l'URSSAF et vos factures Factur-X gratuitement",
+      "ctaText": "Sauvegardez vos scénarios, optimisez vos dividendes/IK et facturez en Factur-X sur Indezy.",
+      "ctaButton": "Créer mon espace gratuit"
+    }
   }
 }

@@ -99,14 +99,20 @@ export class PublicPageHeaderComponent implements OnInit {
     return getSavedLanguage();
   }
 
-  /** Maps localized public help URLs (/aide* <-> /en/help*) so language switches do not bounce back. */
+  /** Maps localized public URLs (/aide* <-> /en/help*, /calculateur-tjm <-> /en/tjm-calculator, /verificateur-facturx <-> /en/facturx-checker). */
   private localizedHelpTarget(language: AppLanguage): string | null {
     const url = this.router?.url ?? '';
     const match = /^\/(aide|en\/help)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/.exec(url);
-    if (!match) {
-      return null;
+    if (match) {
+      const prefix = language === 'en' ? '/en/help' : '/aide';
+      return `${prefix}${match[2] ?? ''}${match[3] ?? ''}${match[4] ?? ''}`;
     }
-    const prefix = language === 'en' ? '/en/help' : '/aide';
-    return `${prefix}${match[2] ?? ''}${match[3] ?? ''}${match[4] ?? ''}`;
+    if (/^\/(calculateur-tjm|en\/tjm-calculator)(\?[^#]*)?(#.*)?$/.test(url)) {
+      return language === 'en' ? '/en/tjm-calculator' : '/calculateur-tjm';
+    }
+    if (/^\/(verificateur-facturx|en\/facturx-checker)(\?[^#]*)?(#.*)?$/.test(url)) {
+      return language === 'en' ? '/en/facturx-checker' : '/verificateur-facturx';
+    }
+    return null;
   }
 }

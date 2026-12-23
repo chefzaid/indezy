@@ -7777,5 +7777,29 @@
     "baseline": "Based on {{ offers }} recent offers matching your stack (median TJM: {{ tjm }} €/day · min sample {{ min }}).",
     "empty": "Not enough matching market offers yet (minimum {{ min }} rated offers per adjacent skill).",
     "offers": "co-occurring offers"
+  },
+  "publicCalc": {
+    "tjm": {
+      "pageTitle": "TJM to Net Income Calculator (France 2026)",
+      "title": "French Freelance TJM ↔ Net-Income & Legal Status Calculator",
+      "subtitle": "Compare 2026 net take-home pay across Micro-entreprise, EI, EURL, SASU and Portage salarial — free, no account required.",
+      "modeForward": "TJM → Net Income",
+      "modeReverse": "Target Net → Required TJM",
+      "dailyRate": "Daily rate (TJM)",
+      "targetNet": "Target net monthly income",
+      "billedDays": "Billed days / year",
+      "annualExpenses": "Annual expenses (excl. VAT)",
+      "calculate": "Calculate",
+      "resultsTitle": "Side-by-side comparison ({{ year }} French tax rules)",
+      "reverseTitle": "Required TJM for {{ target }} €/month net",
+      "colStatus": "Legal status",
+      "colRevenue": "Annual revenue HT",
+      "colNetMonthly": "Net / month",
+      "colNetAnnual": "Net / year",
+      "colEffectiveRate": "Effective social + tax rate",
+      "ctaTitle": "Track your real billed days, URSSAF and Factur-X invoices for free",
+      "ctaText": "Save scenarios, run full holding/ARE/IK optimizations and invoice clients in Factur-X on Indezy.",
+      "ctaButton": "Create a free workspace"
+    }
   }
 }

@@ -9,6 +9,8 @@ Allow: /en/help
 Allow: /legal/
 Allow: /contact$
 Allow: /market-report$
+Allow: /calculateur-tjm$
+Allow: /en/tjm-calculator$
 Allow: /*.js$
 Allow: /*.css$
 Allow: /assets/
