@@ -117,6 +117,8 @@ public class ActivityReportController {
                                               @RequestParam(defaultValue = "false") boolean includeMissionLog) {
         log.debug("GET /projects/{}/activity-reports/{}/{}/pdf?includeMissionLog={}", projectId, year, month, includeMissionLog);
         accessGuard.requireProject(projectId);
-        return PdfResponses.attachment(activityReportService.renderPdf(projectId, YearMonth.of(year, month), includeMissionLog));
+        return PdfResponses.attachment(includeMissionLog ?
+            activityReportService.renderPdf(projectId, YearMonth.of(year, month), true) :
+            activityReportService.renderPdf(projectId, YearMonth.of(year, month)));
     }
 }

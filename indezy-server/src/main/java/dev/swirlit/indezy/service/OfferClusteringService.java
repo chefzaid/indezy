@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -76,7 +77,7 @@ public class OfferClusteringService {
             log.debug("Offer clustering skipped: another replica holds the advisory lock");
             return 0;
         }
-        Instant now = clock.instant();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         Instant since = now.minus(WINDOW);
         List<JobOffer> candidates = offers.findClusterCandidates(since, now).stream()
             .filter(o -> o.getDescription() != null && o.getDescription().strip().length() >= MIN_DESCRIPTION_LENGTH)
@@ -122,7 +123,7 @@ public class OfferClusteringService {
         } else {
             offers.clearStaleClusterKeys(allClusteredIds);
         }
-        clusters.saveAll(computedClusters);
+        clusters.saveAllAndFlush(computedClusters);
         clusters.deleteOlderThan(now);
         for (Map.Entry<String, List<Long>> entry : membersByKey.entrySet()) {
             List<Long> ids = entry.getValue();

@@ -665,7 +665,8 @@ public class ActivityReportService {
             project.getRole(), report.getPeriod(), report.getDays(), report.getComment(), report.getStatus(),
             report.getValidatorName(), report.getDecidedAt(), report.getDecisionComment(),
             company(project.getFreelance(), templateOf(project).language()));
-        return new PdfFile(fileName(project, report.getPeriod()), pdfRenderer.render(document, logBullets));
+        byte[] content = logBullets.isEmpty() ? pdfRenderer.render(document) : pdfRenderer.render(document, logBullets);
+        return new PdfFile(fileName(project, report.getPeriod()), content);
     }
 
     /** The freelancer's company as the invoices print it, from the same company settings, and their email and phone. */

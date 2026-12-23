@@ -272,9 +272,9 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(pdfText(emails.getAllValues().get(1).attachments().getFirst().content())).contains("Lead Kafka");
         assertThat(pdfText(emails.getAllValues().get(2).attachments().getFirst().content())).contains("Lead Angular").doesNotContain("Lead Bob");
         // Which CV works best: each email kept with the profile it carried, then what came of it.
+        Long frontId = jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front' AND freelance_id = ?", Long.class, alice.freelanceId());
         assertThat(jdbcTemplate.queryForList("SELECT cv_profile_id FROM contact_interactions WHERE contact_id = ? ORDER BY id", Long.class, contact))
-            .containsExactly(jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class), backend,
-                jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class));
+            .containsExactly(frontId, backend, frontId);
         // Each named in the exchanges by the profile it carried, the newest first.
         assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/contacts/" + contact + "/interactions", null, Map.class).getBody()
             .get("interactions")).extracting(exchange -> ((Map<String, Object>) exchange.get("email")).get("cv")).containsExactly(
@@ -299,12 +299,13 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
                 Map.of("contactId", (int) other, "id", (int) backend, "name", "Backend"));
         assertThat(call(bob, HttpMethod.GET, "/contacts/emails/cv-profiles?contactIds=" + contact, null, String.class).getStatusCode().is4xxClientError())
             .isTrue();
-        long front = jdbcTemplate.queryForObject("SELECT id FROM cv_profiles WHERE name = 'Front'", Long.class);
+        long front = frontId;
         call(alice, HttpMethod.POST, "/contacts/emails/scheduled", Map.of("emails", List.of(
             Map.of("contactId", contact, "subject", "Dispo", "body", "Bonjour Zoé,", "cvProfileId", front),
             Map.of("contactId", other, "subject", "Dispo", "body", "Bonjour Yann,")), "dossier", true, "language", "FR", "days", 1, "dailyMax", 5,
             "cvProfileId", backend), List.class);
-        assertThat(jdbcTemplate.queryForList("SELECT cv_profile_id FROM scheduled_contact_emails ORDER BY id", Long.class)).containsExactly(front, backend);
+        assertThat(jdbcTemplate.queryForList("SELECT cv_profile_id FROM scheduled_contact_emails WHERE freelance_id = ? ORDER BY id",
+            Long.class, alice.freelanceId())).containsExactly(front, backend);
         // Sent, it is kept for what it went out with: archived, not deleted.
         assertThat(call(alice, HttpMethod.DELETE, "/users/cv-profiles/" + backend, null, String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(call(alice, HttpMethod.PUT, "/users/cv-profiles/" + backend + "/archived", Map.of("archived", true), Map.class).getBody())
