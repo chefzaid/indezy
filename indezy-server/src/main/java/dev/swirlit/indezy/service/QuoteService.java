@@ -17,6 +17,7 @@ import dev.swirlit.indezy.model.Quote;
 import dev.swirlit.indezy.model.QuoteCounter;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DocumentTemplateKind;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.QuoteStatus;
@@ -143,6 +144,9 @@ public class QuoteService {
         LocalDate issued = request == null || request.issueDate() == null ? today : request.issueDate();
         if (issued.isAfter(today)) {
             throw new IllegalArgumentException("A quote cannot be sent at a later date");
+        }
+        if (Boolean.TRUE.equals(seller.vatExempt()) && quote.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
+            throw new InvalidStateException("A VAT-exempt seller cannot send a quote with VAT");
         }
         if (InvoiceTotals.of(quote.getLines()).total().signum() < 0) {
             throw new InvalidStateException("A quote cannot total less than zero");
@@ -299,6 +303,7 @@ public class QuoteService {
         quote.setProjectId(project == null ? null : project.getId());
         quote.setProjectRole(project == null ? null : project.getRole());
         quote.setLanguage(Objects.requireNonNullElse(draft.language(), DocumentLanguage.FR));
+        quote.setCurrency(Objects.requireNonNullElse(draft.currency(), InvoiceCurrency.EUR));
         quote.setValidityDays(Objects.requireNonNullElse(draft.validityDays(), DEFAULT_VALIDITY_DAYS));
         quote.setDepositPercent(draft.depositPercent());
         quote.setNotes(draft.notes() == null || draft.notes().isBlank() ? null : draft.notes().strip());
@@ -343,14 +348,20 @@ public class QuoteService {
         Long depositInvoiceId = billing.stream().filter(invoice -> invoice.isDeposit() && invoice.getStatus() != InvoiceStatus.CREDITED)
             .map(Invoice::getId).findFirst().orElse(null);
         InvoiceTotals totals = InvoiceTotals.of(quote.getLines());
+        java.math.BigDecimal depositedTotal = billing.stream()
+            .filter(invoice -> invoice.isDeposit() && invoice.getStatus() != InvoiceStatus.CREDITED)
+            .map(invoice -> InvoiceTotals.of(invoice.getLines()).total())
+            .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        boolean fullyDeposited = depositInvoiceId != null &&
+            (depositedTotal.compareTo(totals.total()) >= 0 || Integer.valueOf(100).equals(quote.getDepositPercent()));
         String clientName = quote.getBuyer() != null && quote.getBuyer().getName() != null ? quote.getBuyer().getName() :
             names != null ? names.get(quote.getClientId()) : clients.findById(quote.getClientId()).map(Client::getCompanyName).orElse(null);
         boolean expired = quote.getStatus() == QuoteStatus.SENT && quote.getValidUntil() != null && quote.getValidUntil().isBefore(today());
         return new QuoteDtos.Quote(quote.getId(), quote.getNumber(), quote.getStatus(), expired, quote.getClientId(), clientName,
             quote.getProjectId(), quote.getProjectRole(), quote.getIssueDate(), quote.getValidityDays(), quote.getValidUntil(),
             quote.getDepositPercent(), quote.getLanguage(), quote.getNotes(), quote.getLines().stream()
-            .map(line -> new InvoiceDtos.Line(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate())).toList(),
+            .map(line -> new InvoiceDtos.Line(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate(), line.getUnitCode())).toList(),
             totals.excludingVat(), totals.vat(), totals.total(), quote.getDecidedOn(), invoiceId, depositInvoiceId, quote.getCreatedAt(),
-            quote.getVersion());
+            quote.getVersion(), quote.getCurrency(), fullyDeposited);
     }
 }

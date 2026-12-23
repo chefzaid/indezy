@@ -99,18 +99,18 @@ Codebase-verified gaps where **already-existing features** stop one step short (
 
 ### Batch S — Invoicing, Credit Notes, Quotes & Factur-X Completeness
 
-- [ ] **Complete Credit Notes & Partial Payments UX on Invoices** (`InvoiceService`, `InvoiceDtos`, `invoices.component.{ts,html}`):
+- [x] **Complete Credit Notes & Partial Payments UX on Invoices** (`InvoiceService`, `InvoiceDtos`, `invoices.component.{ts,html}`):
   - Enable **Send by email** for issued `CREDIT_NOTE` invoices (backend `POST /api/invoices/{id}/email` already supports it) and localize email subjects by `InvoiceKind` (`Invoice`/`Facture`, `Credit note`/`Avoir`, `Deposit invoice`/`Facture d'acompte`).
   - Include issued credit notes in status filtering (dedicated `CREDIT_NOTE` filter or included under `ISSUED`) instead of hiding them under every filter except `ALL`.
   - Expose `creditedAmount` and `remainingAmount` on `InvoiceDtos.Invoice` for partially credited invoices (not only when overdue) and display net remaining amount on `/invoices`.
   - Add partial payment recording on `Invoice` (`InvoicePayment` or `paidAmount`/`paidOn` progression) so invoices aren't strictly binary paid/unpaid.
   - Extend invoice client-side search to match `quoteNumber` and `creditedNumber`, and pass `?q=<quoteNumber>` when linking from `/quotes` to `/invoices`.
-- [ ] **Fix Default Billing Notes Length Mismatch & Complete Quote Parity** (`BillingIdentity`, `Invoice`, `Quote`, `InvoiceDtos`, `QuoteDtos`, `QuoteService`, `quotes.component.html`):
+- [x] **Fix Default Billing Notes Length Mismatch & Complete Quote Parity** (`BillingIdentity`, `Invoice`, `Quote`, `InvoiceDtos`, `QuoteDtos`, `QuoteService`, `quotes.component.html`):
   - Align `Invoice.notes` / `Quote.notes` DB columns, DTO `@Size`, and `InvoiceDraftDialogComponent` max-length with `BillingIdentity.invoiceNotes`/`quoteNotes` (2,000 chars) so copying default notes into a new draft never fails validation or DB insert.
   - Add VAT-exempt guard in `QuoteService.send()` (matching `InvoiceService.issue()`) so VAT-exempt sellers cannot send a quote with VAT > 0%.
   - Hide **Invoice the balance** on `/quotes` once deposit invoices cover 100% of the quote (preventing €0 balance invoices).
   - Add `InvoiceCurrency` (`EUR`, `USD`, `GBP`, `CHF`) support on `Quote` so Quote → Deposit → Final Invoice works end to end for foreign-currency clients.
-- [ ] **Complete Factur-X XML Accuracy** (`FacturXml.java`, `Invoice`, `InvoiceService`):
+- [x] **Complete Factur-X XML Accuracy** (`FacturXml.java`, `Invoice`, `InvoiceService`):
   - Replace hardcoded `unitCode="DAY"` with line-appropriate UN/ECE Recommendation 20 unit codes (`DAY` for daily-rate CRA lines, `C62`/`HUR` for deposits, rebilled expenses, and fixed-price quote lines).
   - Fix `BuyerTradeParty`: avoid defaulting non-EU clients without an EU VAT number to `"FR"`, and support non-5-digit foreign postcodes (CH, BE, LU, UK).
   - Embed `quoteNumber` (`ContractReferencedDocument` / `AdditionalReferencedDocument`) and active `PurchaseOrder.number` (`BuyerOrderReferencedDocument`, BT-13) in `factur-x.xml`.

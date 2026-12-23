@@ -36,7 +36,12 @@ public final class InvoiceDtos {
         @NotBlank @Size(max = 300) String description,
         @NotNull @DecimalMin("-9999") @DecimalMax("9999") @Digits(integer = 4, fraction = 2) BigDecimal quantity,
         @NotNull @DecimalMin("0") @DecimalMax("999999") @Digits(integer = 6, fraction = 2) BigDecimal unitPrice,
-        @NotNull @DecimalMin("0") @DecimalMax("30") @Digits(integer = 2, fraction = 2) BigDecimal vatRate) {
+        @NotNull @DecimalMin("0") @DecimalMax("30") @Digits(integer = 2, fraction = 2) BigDecimal vatRate,
+        @Size(max = 10) String unitCode) {
+
+        public Line(String description, BigDecimal quantity, BigDecimal unitPrice, BigDecimal vatRate) {
+            this(description, quantity, unitPrice, vatRate, null);
+        }
     }
 
     public record Invoice(
@@ -45,7 +50,8 @@ public final class InvoiceDtos {
         String projectRole, Long activityReportId, LocalDate issueDate, LocalDate dueDate, LocalDate periodStart, LocalDate periodEnd,
         DocumentLanguage language, String notes, List<Line> lines, BigDecimal totalExcludingVat, BigDecimal vat, BigDecimal total,
         LocalDate paidOn, LocalDateTime createdAt, LateFees lateFees, InvoiceCurrency currency, BigDecimal exchangeRate,
-        BigDecimal totalExcludingVatInEuros, BigDecimal totalInEuros, LocalDate remindedOn, Long version) {
+        BigDecimal totalExcludingVatInEuros, BigDecimal totalInEuros, LocalDate remindedOn, Long version,
+        BigDecimal creditedAmount, BigDecimal paidAmount, BigDecimal remainingAmount) {
 
         public Invoice {
             lines = List.copyOf(lines);
@@ -71,7 +77,7 @@ public final class InvoiceDtos {
         LocalDate periodStart,
         LocalDate periodEnd,
         DocumentLanguage language,
-        @Size(max = 1000) String notes,
+        @Size(max = 2000) String notes,
         @NotEmpty @Size(max = 50) List<@Valid Line> lines,
         InvoiceCurrency currency,
         @DecimalMin(value = "0", inclusive = false) @Digits(integer = 8, fraction = 6) BigDecimal exchangeRate,
@@ -98,8 +104,14 @@ public final class InvoiceDtos {
     public record Issue(LocalDate issueDate) {
     }
 
-    /** The day it was paid; absent to say it is not paid after all. */
-    public record Payment(LocalDate paidOn) {
+    /** The day it was paid (absent to mark unpaid), and optional partial payment amount (absent for full settlement). */
+    public record Payment(
+        LocalDate paidOn,
+        @DecimalMin(value = "0", inclusive = false) @Digits(integer = 10, fraction = 2) BigDecimal amount) {
+
+        public Payment(LocalDate paidOn) {
+            this(paidOn, null);
+        }
     }
 
     /** A bank statement exported as CSV, to match its credits with the invoices awaiting payment. */

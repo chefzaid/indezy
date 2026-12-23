@@ -61,6 +61,11 @@ final class QuotePage extends BillingPage {
     }
 
     @Override
+    String currencyCode() {
+        return quote.getCurrency().name();
+    }
+
+    @Override
     java.util.Map<String, String> fields() {
         java.util.Map<String, String> fields = new java.util.LinkedHashMap<>();
         fields.put("title", heading());
@@ -140,7 +145,7 @@ final class QuotePage extends BillingPage {
         if (quote.getDepositPercent() != null) {
             // What its deposit invoice will bill, VAT by rate: not the percentage of the total, which can differ by a cent.
             BigDecimal deposit = InvoiceTotals.depositTotal(quote.getLines(), quote.getDepositPercent());
-            mentions.add(QuoteLabel.DEPOSIT.format(language, quote.getDepositPercent(), euros(deposit)));
+            mentions.add(QuoteLabel.DEPOSIT.format(language, quote.getDepositPercent(), money(deposit)));
         }
         if (paymentTermDays != null) {
             mentions.add(paymentTermDays <= 0 ? QuoteLabel.PAYMENT_ON_RECEIPT.in(language) :

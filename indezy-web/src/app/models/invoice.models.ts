@@ -11,6 +11,7 @@ export interface InvoiceLine {
   quantity: number;
   unitPrice: number;
   vatRate: number;
+  unitCode?: string | null;
 }
 
 /** The currencies an invoice can be written in; another than the euro needs its rate at the issue date. */
@@ -70,6 +71,12 @@ export interface Invoice {
   /** The totals in euros: null while an invoice in another currency has no rate. */
   totalExcludingVatInEuros?: number | null;
   totalInEuros?: number | null;
+  /** Total amount covered by issued credit notes on this invoice. */
+  creditedAmount?: number;
+  /** Cumulative amount paid so far on this invoice. */
+  paidAmount?: number;
+  /** Net amount remaining due (total minus credited and paid). */
+  remainingAmount?: number;
   createdAt: string;
   /** The version read, refused on save when another tab saved it meanwhile. */
   version?: number;

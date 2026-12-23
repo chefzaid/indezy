@@ -138,7 +138,7 @@ describe('InvoiceDraftDialogComponent', () => {
     component.form.patchValue({ depositPercent: null });
     component.save();
     expect(close).toHaveBeenCalledWith({ clientId: 3, projectId: null, language: 'FR', notes: null, validityDays: 30, depositPercent: null,
-      lines: [{ description: 'Audit', quantity: 1, unitPrice: 800, vatRate: 20 }] });
+      lines: [{ description: 'Audit', quantity: 1, unitPrice: 800, vatRate: 20 }], currency: 'EUR' });
   });
 
   it('changes a quote draft, keeping its validity and deposit', () => {

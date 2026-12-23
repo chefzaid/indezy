@@ -28,4 +28,12 @@ public class InvoiceLine {
 
     @Column(name = "vat_rate", nullable = false, precision = 5, scale = 2)
     private BigDecimal vatRate;
+
+    /** UN/ECE Rec 20 unit code (e.g. DAY, HUR, C62); null infers from the invoice kind. */
+    @Column(name = "unit_code", length = 10)
+    private String unitCode;
+
+    public InvoiceLine(String description, BigDecimal quantity, BigDecimal unitPrice, BigDecimal vatRate) {
+        this(description, quantity, unitPrice, vatRate, null);
+    }
 }

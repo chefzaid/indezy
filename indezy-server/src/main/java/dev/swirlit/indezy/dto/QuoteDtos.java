@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.QuoteStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -26,23 +27,24 @@ public final class QuoteDtos {
         LocalDate issueDate, int validityDays, LocalDate validUntil, Integer depositPercent, DocumentLanguage language, String notes,
         List<InvoiceDtos.Line> lines, BigDecimal totalExcludingVat, BigDecimal vat, BigDecimal total, LocalDate decidedOn, Long invoiceId,
         Long depositInvoiceId,
-        LocalDateTime createdAt, Long version) {
+        LocalDateTime createdAt, Long version, InvoiceCurrency currency, boolean fullyDeposited) {
 
         public Quote {
             lines = List.copyOf(lines);
         }
     }
 
-    /** A draft: the client, optionally its mission, the language, how long it holds, the deposit asked, notes and lines. */
+    /** A draft: the client, optionally its mission, the language, how long it holds, the deposit asked, notes, lines and currency. */
     public record Draft(
         @NotNull Long clientId,
         Long projectId,
         DocumentLanguage language,
         @Min(1) @Max(365) Integer validityDays,
         @Min(1) @Max(100) Integer depositPercent,
-        @Size(max = 1000) String notes,
+        @Size(max = 2000) String notes,
         @NotEmpty @Size(max = 50) List<InvoiceDtos.@Valid Line> lines,
-        Long version) {
+        Long version,
+        InvoiceCurrency currency) {
 
         public Draft {
             lines = lines == null ? null : List.copyOf(lines);

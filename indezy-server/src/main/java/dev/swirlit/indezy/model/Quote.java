@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.model;
 
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.QuoteStatus;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -89,7 +90,12 @@ public class Quote extends BaseEntity {
     @Column(name = "language", nullable = false, length = 2)
     private DocumentLanguage language = DocumentLanguage.FR;
 
-    @Column(name = "notes", length = 1000)
+    /** The currency of the lines and totals; a null column reads as the euro. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "currency", length = 3)
+    private InvoiceCurrency currency;
+
+    @Column(name = "notes", length = 2000)
     private String notes;
 
     /** The day it was accepted or refused. */
@@ -114,5 +120,9 @@ public class Quote extends BaseEntity {
 
     public void setLines(final List<InvoiceLine> lines) {
         this.lines = lines != null ? new ArrayList<>(lines) : new ArrayList<>();
+    }
+
+    public InvoiceCurrency getCurrency() {
+        return currency == null ? InvoiceCurrency.EUR : currency;
     }
 }

@@ -1,5 +1,5 @@
 import { DocumentLanguage } from './activity-report.models';
-import { InvoiceLine } from './invoice.models';
+import { InvoiceCurrency, InvoiceLine } from './invoice.models';
 
 export type QuoteStatus = 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REFUSED';
 
@@ -30,6 +30,9 @@ export interface Quote {
   /** The final invoice billing it once accepted, and its deposit invoice. */
   invoiceId: number | null;
   depositInvoiceId: number | null;
+  currency?: InvoiceCurrency;
+  /** True when active deposit invoices already cover 100% of the quote total. */
+  fullyDeposited?: boolean;
   createdAt: string;
   /** The version read, refused on save when another tab saved it meanwhile. */
   version?: number;
@@ -44,6 +47,7 @@ export interface QuoteDraft {
   depositPercent?: number | null;
   notes?: string | null;
   lines: InvoiceLine[];
+  currency?: InvoiceCurrency;
   /** The version read, refused on save when another tab saved it meanwhile. */
   version?: number;
 }

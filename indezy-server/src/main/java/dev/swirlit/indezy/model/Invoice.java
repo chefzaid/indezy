@@ -83,6 +83,10 @@ public class Invoice extends BaseEntity {
     @Column(name = "quote_number", length = 30)
     private String quoteNumber;
 
+    /** Active purchase order number frozen at issue for Factur-X BT-13 (BuyerOrderReferencedDocument). */
+    @Column(name = "purchase_order_number", length = 60)
+    private String purchaseOrderNumber;
+
     /** Given when issued: prefix, year and a number that follows the last one with no gap ("F2026-0007"). */
     @Column(name = "number", length = 30)
     private String number;
@@ -107,11 +111,15 @@ public class Invoice extends BaseEntity {
     @Column(name = "language", nullable = false, length = 2)
     private DocumentLanguage language = DocumentLanguage.FR;
 
-    @Column(name = "notes", length = 1000)
+    @Column(name = "notes", length = 2000)
     private String notes;
 
     @Column(name = "paid_on")
     private LocalDate paidOn;
+
+    /** Cumulative amount paid so far (in invoice currency) for partial-payment tracking; null until a payment is recorded. */
+    @Column(name = "paid_amount", precision = 12, scale = 2)
+    private BigDecimal paidAmount;
 
     /** The day the client was last reminded of it from Indezy, while overdue; null when never. */
     @Column(name = "reminded_on")

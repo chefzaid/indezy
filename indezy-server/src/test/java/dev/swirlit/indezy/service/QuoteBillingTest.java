@@ -128,4 +128,23 @@ class QuoteBillingTest {
         assertThatThrownBy(() -> InvoiceService.lines(List.of(new InvoiceDtos.Line("Nothing", BigDecimal.ZERO, BigDecimal.TEN, BigDecimal.ZERO))))
             .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void carriesQuoteCurrencyToDepositAndRefusesZeroBalanceAfterFullDeposit() {
+        quote.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.CHF);
+        InvoiceDtos.Invoice draftedDeposit = quoteService.deposit(1L, 5L);
+        assertThat(draftedDeposit.currency()).isEqualTo(dev.swirlit.indezy.model.enums.InvoiceCurrency.CHF);
+
+        Invoice fullDeposit = new Invoice();
+        fullDeposit.setKind(InvoiceKind.DEPOSIT);
+        fullDeposit.setStatus(InvoiceStatus.ISSUED);
+        fullDeposit.setNumber("F2026-0099");
+        fullDeposit.setIssueDate(LocalDate.of(2026, 11, 2));
+        fullDeposit.setLines(quote.getLines());
+        when(invoiceRepository.findByQuoteId(5L)).thenReturn(List.of(fullDeposit));
+
+        assertThatThrownBy(() -> quoteService.invoice(1L, 5L))
+            .isInstanceOf(InvalidStateException.class)
+            .hasMessageContaining("already covers the full quote");
+    }
 }

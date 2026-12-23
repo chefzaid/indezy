@@ -12,6 +12,8 @@ const REFUSALS: [RegExp, string][] = [
   [/^The quote asks no deposit/, 'quotes.errors.noDeposit'],
   [/^The deposit of this quote is already invoiced/, 'quotes.errors.depositInvoiced'],
   [/^Issue the deposit invoice before invoicing the balance/, 'quotes.errors.depositDraft'],
+  [/^The deposit already covers the full quote/, 'quotes.errors.fullyDeposited'],
+  [/^A VAT-exempt seller cannot send a quote with VAT/, 'quotes.errors.vatExempt'],
   [/^A quote cannot total less than zero/, 'quotes.errors.negative'],
   [/^This record changed meanwhile/, 'errors.recordChangedMeanwhile']
 ];

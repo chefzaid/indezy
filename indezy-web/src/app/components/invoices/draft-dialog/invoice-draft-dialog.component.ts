@@ -79,7 +79,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
     exchangeRate: [null as number | null, [Validators.min(0.000001), Validators.max(99999999)]],
     validityDays: [30, [Validators.required, Validators.min(1), Validators.max(365)]],
     depositPercent: [null as number | null, [Validators.min(1), Validators.max(100)]],
-    notes: ['', Validators.maxLength(1000)],
+    notes: ['', Validators.maxLength(2000)],
     lines: this.fb.array<FormGroup>([])
   });
 
@@ -126,7 +126,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
       const written: QuoteDraft = this.data.quoteDraft ?? quote!;
       this.form.patchValue({
         clientId: written.clientId, projectId: written.projectId, language: written.language, notes: written.notes ?? '',
-        validityDays: written.validityDays, depositPercent: written.depositPercent
+        validityDays: written.validityDays, depositPercent: written.depositPercent, currency: written.currency ?? 'EUR'
       });
       written.lines.forEach(line => this.addLine(line));
       if (!written.lines.length) {
@@ -202,7 +202,8 @@ export class InvoiceDraftDialogComponent implements OnInit {
     if (this.data.forQuote) {
       this.dialogRef.close({
         clientId: value.clientId!, projectId: value.projectId, language: value.language ?? 'FR', notes,
-        validityDays: Number(value.validityDays), depositPercent: value.depositPercent ? Number(value.depositPercent) : null, lines
+        validityDays: Number(value.validityDays), depositPercent: value.depositPercent ? Number(value.depositPercent) : null, lines,
+        currency: value.currency ?? 'EUR'
       });
       return;
     }

@@ -19,7 +19,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, Subject, debounceTime, forkJoin } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
-import { BillingIdentity, ClientDto, Invoice, Quote, QuoteDraft } from '../../models';
+import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Invoice, Quote, QuoteDraft } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { BillingService } from '../../services/billing/billing.service';
 import { ClientService } from '../../services/client/client.service';
@@ -182,6 +182,7 @@ export class QuotesComponent implements OnInit {
       clientId: quote.clientId,
       projectId: quote.projectId,
       language: quote.language,
+      currency: quote.currency,
       validityDays: quote.validityDays,
       depositPercent: quote.depositPercent,
       notes: quote.notes,
@@ -308,7 +309,7 @@ export class QuotesComponent implements OnInit {
     const number = quote.number ?? `#${quote.id}`;
     const en = quote.language === 'EN';
     const locale = en ? 'en-US' : 'fr-FR';
-    const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(quote.total);
+    const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: quote.currency ?? 'EUR' }).format(quote.total);
     const validUntil = quote.validUntil ?
       new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${quote.validUntil}T12:00:00`)) : '';
     const roleSuffix = quote.projectRole ? ` — ${quote.projectRole}` : '';
@@ -422,5 +423,10 @@ export class QuotesComponent implements OnInit {
 
   private sorted(clients: ClientDto[]): ClientDto[] {
     return [...clients].sort((a, b) => a.companyName.localeCompare(b.companyName));
+  }
+
+  /** The symbol of the quote's currency. */
+  symbol(quote: Quote): string {
+    return CURRENCY_SYMBOLS[quote.currency ?? 'EUR'];
   }
 }

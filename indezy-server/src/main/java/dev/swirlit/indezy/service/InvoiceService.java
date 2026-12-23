@@ -15,6 +15,7 @@ import dev.swirlit.indezy.model.InvoiceCounter;
 import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.PurchaseOrder;
 import dev.swirlit.indezy.model.Quote;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
@@ -30,6 +31,7 @@ import dev.swirlit.indezy.repository.InvoiceCounterRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.PurchaseOrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -84,11 +86,18 @@ public class InvoiceService {
     private final ExpenseRepository expenses;
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private DocumentTemplateService templates;
+    private PurchaseOrderRepository purchaseOrders;
 
     /** The Word templates; without them, as in unit tests, Word copies take the built-in layout. */
     @Autowired(required = false)
     void setTemplates(DocumentTemplateService templates) {
         this.templates = templates;
+    }
+
+    /** Purchase orders for Factur-X BT-13 (BuyerOrderReferencedDocument). */
+    @Autowired(required = false)
+    void setPurchaseOrders(PurchaseOrderRepository purchaseOrders) {
+        this.purchaseOrders = purchaseOrders;
     }
 
     /** Tells the workspace's webhooks of the changes; none until Spring sets it (unit tests build the service by hand). */
@@ -105,12 +114,10 @@ public class InvoiceService {
         clients.findAllById(found.stream().filter(invoice -> invoice.getBuyer() == null || invoice.getBuyer().getName() == null)
             .map(Invoice::getClientId).filter(Objects::nonNull).distinct().toList())
             .forEach(client -> names.put(client.getId(), client.getCompanyName()));
-        LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        List<Long> overdueIds = found.stream()
-            .filter(invoice -> !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED &&
-                invoice.getDueDate() != null && invoice.getDueDate().isBefore(today))
+        List<Long> creditableIds = found.stream()
+            .filter(invoice -> !invoice.isCreditNote() && invoice.getStatus() != InvoiceStatus.DRAFT)
             .map(Invoice::getId).toList();
-        Map<Long, BigDecimal> credited = creditedTotals(overdueIds);
+        Map<Long, BigDecimal> credited = creditedTotals(creditableIds);
         return found.stream().map(invoice -> toDto(invoice, names, credited)).toList();
     }
 
@@ -218,7 +225,7 @@ public class InvoiceService {
         List<InvoiceLine> lines = new ArrayList<>(List.of(new InvoiceLine(description,
             BigDecimal.valueOf(report.getWorkedDays()).setScale(2, RoundingMode.HALF_UP),
             BigDecimal.valueOf(project.getDailyRate()).setScale(2, RoundingMode.HALF_UP),
-            vatRate.setScale(2, RoundingMode.HALF_UP))));
+            vatRate.setScale(2, RoundingMode.HALF_UP), "DAY")));
         List<Expense> rebilled = expenses.findToRebill(project.getId(), month.atDay(1), month.atEndOfMonth());
         rebilled.forEach(expense -> lines.add(rebilling(expense, language, seller.vatExempt(), vatRate)));
         invoice.setLines(lines);
@@ -238,7 +245,7 @@ public class InvoiceService {
         String description = language == DocumentLanguage.EN ? "Expense rebilled: " + what + ", " + date :
             "Frais refacturés : " + what + " du " + date;
         BigDecimal price = vatExempt ? expense.getAmount() : expense.getAmount().subtract(expense.getVat());
-        return new InvoiceLine(description, BigDecimal.ONE.setScale(2), price.setScale(2, RoundingMode.HALF_UP), vatRate.setScale(2));
+        return new InvoiceLine(description, BigDecimal.ONE.setScale(2), price.setScale(2, RoundingMode.HALF_UP), vatRate.setScale(2), "C62");
     }
 
     /**
@@ -252,7 +259,10 @@ public class InvoiceService {
         if (deposits.stream().anyMatch(deposit -> deposit.getStatus() == InvoiceStatus.DRAFT)) {
             throw new InvalidStateException("Issue the deposit invoice before invoicing the balance");
         }
-        List<InvoiceLine> lines = new ArrayList<>(quote.getLines());
+        List<InvoiceLine> lines = new ArrayList<>(quote.getLines().stream()
+            .map(line -> new InvoiceLine(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate(),
+                line.getUnitCode() == null ? "C62" : line.getUnitCode()))
+            .toList());
         boolean english = quote.getLanguage() == DocumentLanguage.EN;
         for (Invoice deposit : deposits) {
             String date = deposit.getIssueDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(quote.getLanguage().locale()));
@@ -260,7 +270,10 @@ public class InvoiceService {
                 "Acompte facturé N° " + deposit.getNumber() + " du " + date;
             deposit.getLines().forEach(line -> lines.add(new InvoiceLine(description,
                 line.getQuantity().negate().setScale(2, RoundingMode.HALF_UP), line.getUnitPrice(),
-                line.getVatRate())));
+                line.getVatRate(), "C62")));
+        }
+        if (InvoiceTotals.of(lines).total().signum() <= 0) {
+            throw new InvalidStateException("The deposit already covers the full quote");
         }
         return toDto(invoices.save(billing(freelanceId, quote, InvoiceKind.INVOICE, lines)));
     }
@@ -277,7 +290,7 @@ public class InvoiceService {
             "Acompte de " + quote.getDepositPercent() + " % sur le devis N° " + quote.getNumber();
         List<InvoiceLine> lines = byRate.entrySet().stream().map(rate -> new InvoiceLine(byRate.size() == 1 ? description :
                 description + (english ? " — VAT " : " — TVA ") + rate.getKey().stripTrailingZeros().toPlainString() + " %",
-            BigDecimal.ONE.setScale(2), rate.getValue(), rate.getKey())).toList();
+            BigDecimal.ONE.setScale(2), rate.getValue(), rate.getKey(), "C62")).toList();
         return toDto(invoices.save(billing(freelanceId, quote, InvoiceKind.DEPOSIT, lines)));
     }
 
@@ -291,6 +304,7 @@ public class InvoiceService {
         invoice.setProjectId(quote.getProjectId());
         invoice.setProjectRole(quote.getProjectRole());
         invoice.setLanguage(quote.getLanguage());
+        invoice.setCurrency(quote.getCurrency());
         invoice.setLines(lines);
         freelances.findById(freelanceId)
             .map(BillingIdentityService::toDto)
@@ -404,6 +418,9 @@ public class InvoiceService {
         invoice.setDueDate(invoice.isCreditNote() ? null : issued.plusDays(seller.paymentTermDays()));
         invoice.setSeller(seller(seller));
         invoice.setBuyer(buyer(client));
+        if (invoice.getPurchaseOrderNumber() == null) {
+            invoice.setPurchaseOrderNumber(activePurchaseOrderNumber(invoice, issued));
+        }
         invoice.setStatus(InvoiceStatus.ISSUED);
         if (credited != null && creditedTotal(credited).compareTo(InvoiceTotals.of(credited.getLines()).total()) >= 0) {
             credited.setStatus(InvoiceStatus.CREDITED);
@@ -414,7 +431,7 @@ public class InvoiceService {
         return toDto(invoice);
     }
 
-    /** Records the payment of an issued invoice, or takes it back. */
+    /** Records a full or partial payment of an issued invoice, or clears payments when {@code paidOn} is null. */
     @Transactional
     public InvoiceDtos.Invoice pay(Long freelanceId, Long id, InvoiceDtos.Payment payment) {
         Invoice invoice = invoice(freelanceId, id);
@@ -425,20 +442,68 @@ public class InvoiceService {
             throw new InvalidStateException("A credit note, or an invoice it cancelled, is not paid");
         }
         LocalDate paidOn = payment == null ? null : payment.paidOn();
-        if (paidOn != null) {
-            if (invoice.getIssueDate() != null && paidOn.isBefore(invoice.getIssueDate())) {
-                throw new IllegalArgumentException("The payment date cannot be before the invoice issue date");
-            }
-            if (paidOn.isAfter(LocalDate.now(clock.withZone(PARIS)))) {
-                throw new IllegalArgumentException("The payment date cannot be in the future");
-            }
+        if (paidOn == null) {
+            invoice.setPaidOn(null);
+            invoice.setPaidAmount(null);
+            invoice.setStatus(InvoiceStatus.ISSUED);
+            return toDto(invoice);
         }
-        invoice.setPaidOn(paidOn);
-        invoice.setStatus(paidOn == null ? InvoiceStatus.ISSUED : InvoiceStatus.PAID);
-        if (paidOn != null) {
+        if (invoice.getIssueDate() != null && paidOn.isBefore(invoice.getIssueDate())) {
+            throw new IllegalArgumentException("The payment date cannot be before the invoice issue date");
+        }
+        if (paidOn.isAfter(LocalDate.now(clock.withZone(PARIS)))) {
+            throw new IllegalArgumentException("The payment date cannot be in the future");
+        }
+        BigDecimal netTotal = InvoiceTotals.of(invoice.getLines()).total().subtract(creditedTotal(invoice)).max(BigDecimal.ZERO);
+        BigDecimal amount = payment.amount();
+        if (amount == null) {
+            invoice.setPaidAmount(netTotal);
+            invoice.setPaidOn(paidOn);
+            invoice.setStatus(InvoiceStatus.PAID);
             webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
+            return toDto(invoice);
+        }
+        BigDecimal alreadyPaid = Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO);
+        BigDecimal nextPaid = alreadyPaid.add(amount.setScale(2, RoundingMode.HALF_UP));
+        if (nextPaid.compareTo(netTotal) > 0) {
+            throw new IllegalArgumentException("Payment exceeds the remaining amount due: " + netTotal.subtract(alreadyPaid).max(BigDecimal.ZERO));
+        }
+        invoice.setPaidAmount(nextPaid);
+        invoice.setPaidOn(paidOn);
+        if (nextPaid.compareTo(netTotal) >= 0) {
+            invoice.setStatus(InvoiceStatus.PAID);
+            webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
+        } else {
+            invoice.setStatus(InvoiceStatus.ISSUED);
         }
         return toDto(invoice);
+    }
+
+    /** Finds the active purchase order number for the invoice's mission and period/issue date, for Factur-X BT-13. */
+    private String activePurchaseOrderNumber(Invoice invoice, LocalDate onDate) {
+        if (purchaseOrders == null || invoice.getProjectId() == null) {
+            return null;
+        }
+        List<PurchaseOrder> orders = purchaseOrders.findByProjectIdOrderByIdAsc(invoice.getProjectId());
+        if (orders.isEmpty()) {
+            return null;
+        }
+        LocalDate ref = invoice.getPeriodStart() != null ? invoice.getPeriodStart() : onDate;
+        List<PurchaseOrder> roots = orders.stream().filter(order -> !order.isAmendment()).toList();
+        for (int i = roots.size() - 1; i >= 0; i--) {
+            PurchaseOrder po = roots.get(i);
+            boolean afterStart = po.getPeriodStart() == null || ref == null || !ref.isBefore(po.getPeriodStart());
+            LocalDate effectiveEnd = orders.stream()
+                .filter(amend -> po.getId().equals(amend.getAmendsId()) && amend.getPeriodEnd() != null)
+                .map(PurchaseOrder::getPeriodEnd)
+                .max(LocalDate::compareTo)
+                .orElse(po.getPeriodEnd());
+            boolean beforeEnd = effectiveEnd == null || ref == null || !ref.isAfter(effectiveEnd);
+            if (afterStart && beforeEnd) {
+                return po.getNumber();
+            }
+        }
+        return roots.isEmpty() ? orders.get(orders.size() - 1).getNumber() : roots.get(roots.size() - 1).getNumber();
     }
 
     /** Records that the client was reminded of an overdue invoice today, from Indezy. */
@@ -621,7 +686,8 @@ public class InvoiceService {
         return lines.stream().map(line -> new InvoiceLine(line.description().strip(),
             line.quantity().setScale(2, RoundingMode.HALF_UP),
             line.unitPrice().setScale(2, RoundingMode.HALF_UP),
-            line.vatRate().setScale(2, RoundingMode.HALF_UP))).toList();
+            line.vatRate().setScale(2, RoundingMode.HALF_UP),
+            line.unitCode() == null || line.unitCode().isBlank() ? null : line.unitCode().strip())).toList();
     }
 
     private Invoice invoice(Long freelanceId, Long id) {
@@ -724,18 +790,25 @@ public class InvoiceService {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         boolean overdue = !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getDueDate() != null &&
             invoice.getDueDate().isBefore(today);
-        BigDecimal creditedAmount = !overdue ? BigDecimal.ZERO :
+        BigDecimal creditedAmount = invoice.isCreditNote() || invoice.getStatus() == InvoiceStatus.DRAFT ? BigDecimal.ZERO :
             credited != null ? credited.getOrDefault(invoice.getId(), BigDecimal.ZERO) : creditedTotal(invoice);
+        BigDecimal netTotal = totals.total().subtract(creditedAmount).max(BigDecimal.ZERO);
+        BigDecimal paidAmount = invoice.isCreditNote() || invoice.getStatus() == InvoiceStatus.DRAFT || invoice.getStatus() == InvoiceStatus.CREDITED ?
+            BigDecimal.ZERO : invoice.getStatus() == InvoiceStatus.PAID ? netTotal :
+            Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO);
+        BigDecimal remainingAmount = invoice.isCreditNote() || invoice.getStatus() == InvoiceStatus.CREDITED || invoice.getStatus() == InvoiceStatus.PAID ?
+            BigDecimal.ZERO : invoice.getStatus() == InvoiceStatus.DRAFT ? totals.total() :
+            netTotal.subtract(paidAmount).max(BigDecimal.ZERO);
         return new InvoiceDtos.Invoice(invoice.getId(), Objects.requireNonNullElse(invoice.getKind(), InvoiceKind.INVOICE),
             invoice.getNumber(), invoice.getStatus(), overdue, invoice.getCreditedInvoiceId(), invoice.getCreditedNumber(), invoice.getQuoteId(),
             invoice.getQuoteNumber(), invoice.getClientId(), clientName,
             invoice.getProjectId(), invoice.getProjectRole(), invoice.getActivityReportId(), invoice.getIssueDate(), invoice.getDueDate(),
             invoice.getPeriodStart(), invoice.getPeriodEnd(), invoice.getLanguage(), invoice.getNotes(), invoice.getLines().stream()
-            .map(line -> new InvoiceDtos.Line(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate())).toList(),
+            .map(line -> new InvoiceDtos.Line(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate(), line.getUnitCode())).toList(),
             totals.excludingVat(), totals.vat(), totals.total(), invoice.getPaidOn(), invoice.getCreatedAt(),
-            overdue ? lateFees(invoice, totals.total().subtract(creditedAmount), today) : null, invoice.getCurrency(),
+            overdue ? lateFees(invoice, remainingAmount, today) : null, invoice.getCurrency(),
             invoice.getExchangeRate(), euros == null ? null : euros.excludingVat(), euros == null ? null : euros.total(), invoice.getRemindedOn(),
-            invoice.getVersion());
+            invoice.getVersion(), creditedAmount, paidAmount, remainingAmount);
     }
 
     /** An amount of the invoice's currency in euros, at its rate. */

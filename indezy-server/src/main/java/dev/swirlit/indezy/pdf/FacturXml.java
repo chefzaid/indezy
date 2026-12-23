@@ -33,7 +33,27 @@ final class FacturXml {
     static final String FRANCHISE_CODE = "VATEX-FR-FRANCHISE";
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
-    private static final Pattern POSTCODE_CITY = Pattern.compile("^(\\d{5})\\s++(.+)$");
+    private static final Pattern POSTCODE_FIVE = Pattern.compile("^(\\d{5})\\s++(.+)$");
+    private static final Pattern POSTCODE_FOUR = Pattern.compile("^(?:(?:CH|BE|LU|AT|DK|NO|B|L)-)?(\\d{4})\\s++(.+)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern POSTCODE_NL = Pattern.compile("^(\\d{4}\\s?[A-Z]{2})\\s++(.+)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern POSTCODE_UK_FIRST = Pattern.compile("^([A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2})\\s++(.+)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern POSTCODE_UK_LAST = Pattern.compile("^(.+?)[,\\s]+([A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern POSTCODE_UK_ANY = Pattern.compile("\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b", Pattern.CASE_INSENSITIVE);
+    private static final Map<String, String> COUNTRY_NAMES = Map.ofEntries(
+        Map.entry("france", "FR"),
+        Map.entry("switzerland", "CH"), Map.entry("suisse", "CH"), Map.entry("schweiz", "CH"),
+        Map.entry("belgium", "BE"), Map.entry("belgique", "BE"), Map.entry("belgie", "BE"),
+        Map.entry("luxembourg", "LU"),
+        Map.entry("united kingdom", "GB"), Map.entry("royaume-uni", "GB"), Map.entry("uk", "GB"), Map.entry("england", "GB"),
+        Map.entry("germany", "DE"), Map.entry("allemagne", "DE"), Map.entry("deutschland", "DE"),
+        Map.entry("spain", "ES"), Map.entry("espagne", "ES"), Map.entry("espana", "ES"),
+        Map.entry("italy", "IT"), Map.entry("italie", "IT"), Map.entry("italia", "IT"),
+        Map.entry("netherlands", "NL"), Map.entry("pays-bas", "NL"), Map.entry("nederland", "NL"),
+        Map.entry("ireland", "IE"), Map.entry("irlande", "IE"),
+        Map.entry("united states", "US"), Map.entry("usa", "US"), Map.entry("etats-unis", "US"), Map.entry("états-unis", "US"),
+        Map.entry("canada", "CA"),
+        Map.entry("portugal", "PT"),
+        Map.entry("austria", "AT"), Map.entry("autriche", "AT"));
 
     private final StringBuilder xml = new StringBuilder();
 
@@ -66,14 +86,23 @@ final class FacturXml {
         open("rsm:SupplyChainTradeTransaction");
         int number = 0;
         for (InvoiceLine line : invoice.getLines()) {
-            line(++number, line, exempt);
+            line(++number, invoice, line, exempt);
         }
         open("ram:ApplicableHeaderTradeAgreement");
         // A seller under the VAT franchise has no VAT number: its SIREN is its tax registration (BT-32, rule BR-E-02).
         String taxRegistration = exempt && seller.getVatNumber() == null && seller.getSiret() != null && seller.getSiret().length() >= 9 ?
             seller.getSiret().substring(0, 9) : null;
         party("ram:SellerTradeParty", seller.getName(), seller.getSiret(), seller.getAddress(), seller.getVatNumber(), taxRegistration, "FR");
-        party("ram:BuyerTradeParty", buyer.getName(), buyer.getSiren(), buyer.getAddress(), buyer.getVatNumber(), null, countryOf(buyer.getVatNumber()));
+        party("ram:BuyerTradeParty", buyer.getName(), buyer.getSiren(), buyer.getAddress(), buyer.getVatNumber(), null,
+            countryOf(buyer.getVatNumber(), buyer.getAddress()));
+        if (invoice.getPurchaseOrderNumber() != null && !invoice.getPurchaseOrderNumber().isBlank()) {
+            open("ram:BuyerOrderReferencedDocument").text("ram:IssuerAssignedID", invoice.getPurchaseOrderNumber().strip())
+                .close("ram:BuyerOrderReferencedDocument");
+        }
+        if (invoice.getQuoteNumber() != null && !invoice.getQuoteNumber().isBlank()) {
+            open("ram:ContractReferencedDocument").text("ram:IssuerAssignedID", invoice.getQuoteNumber().strip())
+                .close("ram:ContractReferencedDocument");
+        }
         close("ram:ApplicableHeaderTradeAgreement");
         xml.append("<ram:ApplicableHeaderTradeDelivery/>\n");
 
@@ -130,15 +159,15 @@ final class FacturXml {
         return this;
     }
 
-    private void line(int number, InvoiceLine line, boolean exempt) {
+    private void line(int number, Invoice invoice, InvoiceLine line, boolean exempt) {
         open("ram:IncludedSupplyChainTradeLineItem")
             .open("ram:AssociatedDocumentLineDocument").text("ram:LineID", String.valueOf(number)).close("ram:AssociatedDocumentLineDocument")
             .open("ram:SpecifiedTradeProduct").text("ram:Name", line.getDescription()).close("ram:SpecifiedTradeProduct")
             .open("ram:SpecifiedLineTradeAgreement").open("ram:NetPriceProductTradePrice")
             .text("ram:ChargeAmount", amount(line.getUnitPrice())).close("ram:NetPriceProductTradePrice").close("ram:SpecifiedLineTradeAgreement")
             .open("ram:SpecifiedLineTradeDelivery");
-        // DAY (UN/ECE recommendation 20): the quantity billed is days of work.
-        xml.append("<ram:BilledQuantity unitCode=\"DAY\">").append(line.getQuantity().stripTrailingZeros().toPlainString())
+        xml.append("<ram:BilledQuantity unitCode=\"").append(escape(unitCode(invoice, line))).append("\">")
+            .append(line.getQuantity().stripTrailingZeros().toPlainString())
             .append("</ram:BilledQuantity>\n");
         close("ram:SpecifiedLineTradeDelivery").open("ram:SpecifiedLineTradeSettlement").open("ram:ApplicableTradeTax")
             .text("ram:TypeCode", "VAT").text("ram:CategoryCode", category(line.getVatRate(), exempt))
@@ -146,6 +175,21 @@ final class FacturXml {
             .open("ram:SpecifiedTradeSettlementLineMonetarySummation").text("ram:LineTotalAmount", amount(InvoiceTotals.lineAmount(line)))
             .close("ram:SpecifiedTradeSettlementLineMonetarySummation").close("ram:SpecifiedLineTradeSettlement")
             .close("ram:IncludedSupplyChainTradeLineItem");
+    }
+
+    /** UN/ECE Recommendation 20 unit code: explicit line unit, else C62 for deposits/expenses/quotes and DAY for daily lines. */
+    static String unitCode(Invoice invoice, InvoiceLine line) {
+        if (line.getUnitCode() != null && !line.getUnitCode().isBlank()) {
+            return line.getUnitCode().strip().toUpperCase(java.util.Locale.ROOT);
+        }
+        if (invoice.isDeposit() || invoice.getQuoteId() != null) {
+            return "C62";
+        }
+        String desc = line.getDescription() == null ? "" : line.getDescription().strip().toLowerCase(java.util.Locale.ROOT);
+        if (desc.startsWith("frais ") || desc.startsWith("expense") || desc.startsWith("acompte") || desc.startsWith("deposit")) {
+            return "C62";
+        }
+        return "DAY";
     }
 
     /** A party: its name, legal identifier (SIRET or SIREN, scheme 0002), address, VAT number or tax registration. */
@@ -170,16 +214,40 @@ final class FacturXml {
         close(element);
     }
 
-    /** The typed address split as well as it can be: a last line "75002 Paris" gives the postcode and the city. */
+    /** The typed address split as well as it can be: supports FR 5-digit, CH/BE/LU 4-digit, NL and UK postcodes. */
     private void address(String address, String countryId) {
-        List<String> lines = address == null ? List.of() : Arrays.stream(address.split("\\R")).map(String::strip)
+        List<String> rawLines = address == null ? List.of() : Arrays.stream(address.split("\\R")).map(String::strip)
             .filter(line -> !line.isEmpty()).toList();
+        List<String> lines = rawLines;
+        if (lines.size() > 1 && COUNTRY_NAMES.containsKey(lines.get(lines.size() - 1).toLowerCase(java.util.Locale.ROOT))) {
+            lines = lines.subList(0, lines.size() - 1);
+        }
         open("ram:PostalTradeAddress");
         String city = lines.isEmpty() ? "" : lines.get(lines.size() - 1);
-        Matcher postcodeCity = POSTCODE_CITY.matcher(city);
-        if (postcodeCity.matches()) {
-            text("ram:PostcodeCode", postcodeCity.group(1));
-            city = postcodeCity.group(2);
+        String postcode = null;
+        Matcher five = POSTCODE_FIVE.matcher(city);
+        Matcher nl = POSTCODE_NL.matcher(city);
+        Matcher four = POSTCODE_FOUR.matcher(city);
+        Matcher ukFirst = POSTCODE_UK_FIRST.matcher(city);
+        Matcher ukLast = POSTCODE_UK_LAST.matcher(city);
+        if (five.matches()) {
+            postcode = five.group(1);
+            city = five.group(2);
+        } else if (nl.matches()) {
+            postcode = nl.group(1).toUpperCase(java.util.Locale.ROOT);
+            city = nl.group(2);
+        } else if (four.matches()) {
+            postcode = four.group(1);
+            city = four.group(2);
+        } else if (ukFirst.matches()) {
+            postcode = ukFirst.group(1).toUpperCase(java.util.Locale.ROOT);
+            city = ukFirst.group(2);
+        } else if (ukLast.matches()) {
+            city = ukLast.group(1).strip();
+            postcode = ukLast.group(2).toUpperCase(java.util.Locale.ROOT);
+        }
+        if (postcode != null) {
+            text("ram:PostcodeCode", postcode);
         }
         if (lines.size() > 1) {
             text("ram:LineOne", String.join(", ", lines.subList(0, lines.size() - 1)));
@@ -187,15 +255,49 @@ final class FacturXml {
         text("ram:CityName", city).text("ram:CountryID", countryId).close("ram:PostalTradeAddress");
     }
 
-    /** Infers the ISO 3166-1 alpha-2 country code from an EU/international VAT number prefix, defaulting to FR. */
+    /** Infers the ISO 3166-1 alpha-2 country code from an EU/international VAT number prefix or buyer address, falling back to FR. */
     static String countryOf(String vatNumber) {
-        if (vatNumber == null) {
-            return "FR";
+        return countryOf(vatNumber, null);
+    }
+
+    static String countryOf(String vatNumber, String address) {
+        if (vatNumber != null) {
+            String trimmed = vatNumber.strip().toUpperCase(java.util.Locale.ROOT);
+            if (trimmed.startsWith("CHE")) {
+                return "CH";
+            }
+            if (trimmed.length() >= 2 && Character.isLetter(trimmed.charAt(0)) && Character.isLetter(trimmed.charAt(1))) {
+                String prefix = trimmed.substring(0, 2);
+                return "EL".equals(prefix) ? "GR" : prefix;
+            }
         }
-        String trimmed = vatNumber.strip().toUpperCase(java.util.Locale.ROOT);
-        if (trimmed.length() >= 2 && Character.isLetter(trimmed.charAt(0)) && Character.isLetter(trimmed.charAt(1))) {
-            String prefix = trimmed.substring(0, 2);
-            return "EL".equals(prefix) ? "GR" : prefix;
+        if (address != null && !address.isBlank()) {
+            List<String> lines = Arrays.stream(address.split("\\R")).map(String::strip).filter(line -> !line.isEmpty()).toList();
+            for (int i = lines.size() - 1; i >= 0; i--) {
+                String lower = lines.get(i).toLowerCase(java.util.Locale.ROOT);
+                String direct = COUNTRY_NAMES.get(lower);
+                if (direct != null) {
+                    return direct;
+                }
+                for (Map.Entry<String, String> entry : COUNTRY_NAMES.entrySet()) {
+                    if (lower.endsWith(", " + entry.getKey()) || lower.endsWith(" " + entry.getKey())) {
+                        return entry.getValue();
+                    }
+                }
+            }
+            String upper = address.toUpperCase(java.util.Locale.ROOT);
+            if (upper.contains("CH-")) {
+                return "CH";
+            }
+            if (upper.contains("LU-") || upper.matches("(?s).*\\bL-\\d{4}\\b.*")) {
+                return "LU";
+            }
+            if (upper.contains("BE-") || upper.matches("(?s).*\\bB-\\d{4}\\b.*")) {
+                return "BE";
+            }
+            if (POSTCODE_UK_ANY.matcher(upper).find()) {
+                return "GB";
+            }
         }
         return "FR";
     }

@@ -54,27 +54,25 @@
         </mat-select>
       </mat-form-field>
     </div>
-    @if (!data.forQuote) {
-      <div class="row">
-        <mat-form-field appearance="outline" class="grow" data-invoice-currency>
-          <mat-label>{{ 'invoices.currency' | translate }}</mat-label>
-          <mat-select formControlName="currency">
-            @for (currency of currencies; track currency) {
-              <mat-option [value]="currency">{{ 'invoices.currencies.' + currency | translate }}</mat-option>
-            }
-          </mat-select>
+    <div class="row">
+      <mat-form-field appearance="outline" class="grow" data-invoice-currency>
+        <mat-label>{{ 'invoices.currency' | translate }}</mat-label>
+        <mat-select formControlName="currency">
+          @for (currency of currencies; track currency) {
+            <mat-option [value]="currency">{{ 'invoices.currencies.' + currency | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (foreign) {
+        <mat-form-field appearance="outline" class="grow" data-exchange-rate>
+          <mat-label>{{ 'invoices.exchangeRate' | translate: { currency: form.controls.currency.value } }}</mat-label>
+          <input matInput type="number" formControlName="exchangeRate" min="0" step="0.0001">
+          <span matTextSuffix>€</span>
+          <mat-hint>{{ 'invoices.exchangeRateHint' | translate }}</mat-hint>
+          <mat-error>{{ 'invoices.exchangeRateError' | translate }}</mat-error>
         </mat-form-field>
-        @if (foreign) {
-          <mat-form-field appearance="outline" class="grow" data-exchange-rate>
-            <mat-label>{{ 'invoices.exchangeRate' | translate: { currency: form.controls.currency.value } }}</mat-label>
-            <input matInput type="number" formControlName="exchangeRate" min="0" step="0.0001">
-            <span matTextSuffix>€</span>
-            <mat-hint>{{ 'invoices.exchangeRateHint' | translate }}</mat-hint>
-            <mat-error>{{ 'invoices.exchangeRateError' | translate }}</mat-error>
-          </mat-form-field>
-        }
-      </div>
-    }
+      }
+    </div>
 
     <h3 class="lines-title">{{ 'invoices.lines' | translate }}</h3>
     <div formArrayName="lines">
@@ -125,7 +123,7 @@
 
     <mat-form-field appearance="outline" class="full">
       <mat-label>{{ (data.forQuote ? 'quotes.notes' : 'invoices.notes') | translate }}</mat-label>
-      <textarea matInput formControlName="notes" rows="2" maxlength="1000"></textarea>
+      <textarea matInput formControlName="notes" rows="2" maxlength="2000"></textarea>
     </mat-form-field>
   </form>
 </mat-dialog-content>

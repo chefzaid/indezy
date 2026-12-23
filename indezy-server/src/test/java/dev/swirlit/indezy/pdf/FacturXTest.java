@@ -185,6 +185,31 @@ class FacturXTest {
         assertThat(FacturXml.escape("a<b>&\"c'\u0001\td")).isEqualTo("a&lt;b&gt;&amp;&quot;c&apos;\td");
     }
 
+    @Test
+    void writesAppropriateUnitCodesForeignBuyerCountryAndPoAndQuoteReferences() throws Exception {
+        Invoice invoice = invoice();
+        invoice.setQuoteNumber("D2026-0005");
+        invoice.setPurchaseOrderNumber("PO-998877");
+        invoice.setLines(List.of(
+            new InvoiceLine("Prestation conseil", new BigDecimal("5.00"), new BigDecimal("700.00"), BigDecimal.ZERO, "DAY"),
+            new InvoiceLine("Frais refacturés : train", BigDecimal.ONE, new BigDecimal("85.00"), BigDecimal.ZERO, "C62")));
+        InvoiceBuyer foreignBuyer = new InvoiceBuyer();
+        foreignBuyer.setName("Helvetia Bank AG");
+        foreignBuyer.setAddress("Bahnhofstrasse 42\nCH-8001 Zurich\nSwitzerland");
+
+        try (PDDocument document = Loader.loadPDF(renderer.render(invoice, seller(true), foreignBuyer))) {
+            XPath xpath = xpath();
+            Document xml = parse(embedded(document).getEmbeddedFile().toByteArray());
+            assertThat(value(xpath, xml, "//ram:IncludedSupplyChainTradeLineItem[1]//ram:BilledQuantity/@unitCode")).isEqualTo("DAY");
+            assertThat(value(xpath, xml, "//ram:IncludedSupplyChainTradeLineItem[2]//ram:BilledQuantity/@unitCode")).isEqualTo("C62");
+            assertThat(value(xpath, xml, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID")).isEqualTo("CH");
+            assertThat(value(xpath, xml, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:PostcodeCode")).isEqualTo("8001");
+            assertThat(value(xpath, xml, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CityName")).isEqualTo("Zurich");
+            assertThat(value(xpath, xml, "//ram:BuyerOrderReferencedDocument/ram:IssuerAssignedID")).isEqualTo("PO-998877");
+            assertThat(value(xpath, xml, "//ram:ContractReferencedDocument/ram:IssuerAssignedID")).isEqualTo("D2026-0005");
+        }
+    }
+
     private static PDComplexFileSpecification embedded(PDDocument document) throws Exception {
         PDDocumentNameDictionary names = document.getDocumentCatalog().getNames();
         return names.getEmbeddedFiles().getNames().get("factur-x.xml");

@@ -111,7 +111,7 @@
           <span class="badge" [class]="quote.expired ? 'EXPIRED' : quote.status">
             {{ 'quotes.statuses.' + (quote.expired ? 'EXPIRED' : quote.status) | translate }}
           </span>
-          <span class="amount">{{ quote.total | number:'1.2-2' }} €</span>
+          <span class="amount">{{ quote.total | number:'1.2-2' }} {{ symbol(quote) }}</span>
           <button mat-icon-button type="button" [matMenuTriggerFor]="actions"
             [attr.aria-label]="'quotes.actions' | translate: { name: quote.number ?? ('invoices.draft' | translate) }">
             <mat-icon>more_vert</mat-icon>
@@ -133,11 +133,11 @@
             @if (quote.status === 'ACCEPTED' && quote.depositPercent && !quote.depositInvoiceId && !quote.invoiceId) {
               <button mat-menu-item type="button" (click)="deposit(quote)" data-deposit-quote><mat-icon>savings</mat-icon>{{ 'quotes.invoiceDeposit' | translate }}</button>
             }
-            @if (quote.status === 'ACCEPTED' && !quote.invoiceId) {
+            @if (quote.status === 'ACCEPTED' && !quote.invoiceId && !quote.fullyDeposited && !(quote.depositPercent === 100 && quote.depositInvoiceId)) {
               <button mat-menu-item type="button" (click)="invoice(quote)" data-invoice-quote><mat-icon>receipt_long</mat-icon>{{ 'quotes.invoice' | translate }}</button>
             }
             @if (quote.invoiceId || quote.depositInvoiceId) {
-              <a mat-menu-item routerLink="/invoices"><mat-icon>receipt_long</mat-icon>{{ 'quotes.openInvoices' | translate }}</a>
+              <a mat-menu-item routerLink="/invoices" [queryParams]="quote.number ? { q: quote.number } : null"><mat-icon>receipt_long</mat-icon>{{ 'quotes.openInvoices' | translate }}</a>
             }
             <button mat-menu-item type="button" (click)="duplicate(quote)" data-quote-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
             <button mat-menu-item type="button" (click)="download(quote)"><mat-icon>picture_as_pdf</mat-icon>{{ 'invoices.pdf' | translate }}</button>

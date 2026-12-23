@@ -88,8 +88,9 @@ export class InvoiceService {
     return this.http.post<BankMatch[]>(`${this.API_URL}/reconciliation`, { content });
   }
 
-  setPaid(id: number, paidOn: string | null): Observable<Invoice> {
-    return this.http.put<Invoice>(`${this.API_URL}/${id}/payment`, { paidOn });
+  setPaid(id: number, paidOn: string | null, amount?: number | null): Observable<Invoice> {
+    const body = amount !== null && amount !== undefined ? { paidOn, amount } : { paidOn };
+    return this.http.put<Invoice>(`${this.API_URL}/${id}/payment`, body);
   }
 
   /** A year of issued invoices for the accountant; the register's headings and numbers follow the language. */
