@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -17,19 +18,42 @@ export type EndKind = 'past' | 'day' | 'next';
  */
 @Component({
   selector: 'app-revenue-ceilings',
-  imports: [DatePipe, DecimalPipe, MatCardModule, MatIconModule, TranslateModule],
+  imports: [DatePipe, DecimalPipe, MatButtonModule, MatCardModule, MatIconModule, TranslateModule],
   templateUrl: './revenue-ceilings.component.html',
   styleUrls: ['./revenue-ceilings.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class RevenueCeilingsComponent implements OnInit {
+export class RevenueCeilingsComponent implements OnInit, OnChanges {
   private readonly invoices = inject(InvoiceService);
   private readonly changes = inject(ChangeDetectorRef);
 
+  /** Incremented by the parent page when invoices change so figures refresh immediately. */
+  @Input() refreshKey = 0;
+
+  readonly currentYear = new Date().getFullYear();
+  selectedYear: number | undefined = undefined;
   ceilings: RevenueCeilings | null = null;
+  private initialized = false;
 
   ngOnInit(): void {
-    this.invoices.ceilings().subscribe({
+    this.initialized = true;
+    this.load();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (this.initialized && changes['refreshKey']) {
+      this.load();
+    }
+  }
+
+  selectYear(year: number): void {
+    this.selectedYear = year;
+    this.load();
+  }
+
+  private load(): void {
+    const req = this.selectedYear !== undefined ? this.invoices.ceilings(this.selectedYear) : this.invoices.ceilings();
+    req.subscribe({
       next: ceilings => {
         this.ceilings = ceilings.micro || ceilings.vat ? ceilings : null;
         this.changes.markForCheck();

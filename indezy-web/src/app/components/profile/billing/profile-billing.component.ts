@@ -107,6 +107,8 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   saving = false;
   /** Whether the billing identity could not be read: its form stays locked, saved empty it would clear it. */
   unread = false;
+  /** Optimistic locking version read from the server, sent back on save. */
+  private version?: number;
 
   get company(): boolean {
     return COMPANIES.includes(this.form.controls.legalForm.value as LegalForm);
@@ -190,7 +192,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       next: identity => {
         this.uploadingLogo = false;
         this.showLogo(identity.logoId ?? null);
-        this.termsFileId = identity.quoteTermsFileId ?? null;
+        this.version = identity.version;
         this.notifications.success('profile.billing.logoSaved');
       },
       error: () => {
@@ -214,6 +216,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     this.billing.uploadTermsFile(file).subscribe({
       next: identity => {
         this.termsFileId = identity.quoteTermsFileId ?? null;
+        this.version = identity.version;
         this.notifications.success('profile.billing.termsFileSaved');
       },
       error: () => this.notifications.error('profile.billing.termsFileRefused')
@@ -234,6 +237,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     this.billing.uploadLetterhead(file).subscribe({
       next: identity => {
         this.letterheadId = identity.letterheadId ?? null;
+        this.version = identity.version;
         this.notifications.success('profile.billing.letterheadSaved');
       },
       error: (error: HttpErrorResponse) => {
@@ -256,14 +260,20 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   removeLetterhead(): void {
     this.removeConfirmed(() => this.billing.removeLetterhead().subscribe({
-      next: () => this.letterheadId = null,
+      next: identity => {
+        this.letterheadId = null;
+        this.version = identity?.version;
+      },
       error: () => this.notifications.error('common.deleteError')
     }));
   }
 
   removeTermsFile(): void {
     this.removeConfirmed(() => this.billing.removeTermsFile().subscribe({
-      next: () => this.termsFileId = null,
+      next: identity => {
+        this.termsFileId = null;
+        this.version = identity?.version;
+      },
       error: () => this.notifications.error('common.deleteError')
     }));
   }
@@ -298,6 +308,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
         this.uploadingFont = false;
         this.fontFamily = identity.fontFamily ?? null;
         this.letterheadId = identity.letterheadId ?? null;
+        this.version = identity.version;
         this.form.patchValue({ font: identity.font ?? 'CUSTOM' });
         this.notifications.success('profile.billing.fontSaved', undefined, { family: this.fontFamily });
       },
@@ -314,6 +325,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     this.removeConfirmed(() => this.billing.removeFont().subscribe({
       next: identity => {
         this.fontFamily = null;
+        this.version = identity?.version;
         this.form.patchValue({ font: identity.font ?? 'SANS' });
       },
       error: () => this.notifications.error('common.deleteError')
@@ -332,7 +344,10 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   removeLogo(): void {
     this.removeConfirmed(() => this.billing.removeLogo().subscribe({
-      next: () => this.showLogo(null),
+      next: identity => {
+        this.version = identity?.version;
+        this.showLogo(null);
+      },
       error: () => this.notifications.error('common.deleteError')
     }));
   }
@@ -533,8 +548,14 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
         this.saving = false;
         this.notifications.success('profile.billing.saved');
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving = false;
+        if (error instanceof HttpErrorResponse && error.status === 409 && typeof this.notifications.errorWithAction === 'function') {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000).subscribe(() => {
+            this.billing.identity().subscribe({ next: refreshed => this.show(refreshed), error: () => undefined });
+          });
+          return;
+        }
         this.notifications.error('profile.billing.saveError');
       }
     });
@@ -622,12 +643,15 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       logoPlacement: value.logoPlacement ?? 'LEFT',
       logoSize: value.logoSize ?? 'MEDIUM',
       invoiceNotes: value.invoiceNotes?.trim() || null,
-      quoteNotes: value.quoteNotes?.trim() || null
+      quoteNotes: value.quoteNotes?.trim() || null,
+      ...(this.version !== undefined ? { version: this.version } : {})
     };
   }
 
   private show(identity: BillingIdentity): void {
     this.complete = !!identity.complete;
+    this.version = identity.version;
+    this.termsFileId = identity.quoteTermsFileId ?? null;
     this.fontFamily = identity.fontFamily ?? null;
     this.letterheadId = identity.letterheadId ?? null;
     this.ownQuoteStyle = !!(identity.quoteTheme || identity.quoteAccentColor);

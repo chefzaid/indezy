@@ -66,6 +66,9 @@ public class DashboardStatsDto {
     private List<ExpiringDocument> expiringDocuments;
     /** Trainings whose funding is still to ask with its deadline within 14 days or past, the soonest first. */
     private List<TrainingFundingDue> trainingFundingDue;
+    /** Upcoming URSSAF declarations to declare and tax calendar deadlines within 30 days. */
+    @Builder.Default
+    private List<TaxReminder> taxReminders = new ArrayList<>();
     /** Purchase orders running today with 80 % of a ceiling used or more, the most used first. */
     private List<PurchaseOrderAlert> purchaseOrderAlerts;
     /** Interview steps planned in the next seven days, soonest first. */
@@ -73,6 +76,19 @@ public class DashboardStatsDto {
     private List<SkillTrend> skillTrends;
     private List<ProcessDuration> processDurations;
     private List<ActivityDay> activityHeatmap;
+
+    /** An upcoming URSSAF declaration (TO_DECLARE) or tax calendar deadline within 30 days. */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TaxReminder {
+        private String kind;
+        private LocalDate dueOn;
+        private boolean monthOnly;
+        private BigDecimal amount;
+        private String periodLabel;
+    }
 
     /** One exact daily rate, in ascending numeric order; the label is its euro amount. */
     @Data

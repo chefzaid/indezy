@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { ContributionEstimate, ContributionPeriod } from '../../../models';
@@ -14,19 +16,42 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
  */
 @Component({
   selector: 'app-contributions',
-  imports: [DatePipe, DecimalPipe, RouterLink, MatCardModule, TranslateModule],
+  imports: [DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, TranslateModule],
   templateUrl: './contributions.component.html',
   styleUrls: ['./contributions.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class ContributionsComponent implements OnInit {
+export class ContributionsComponent implements OnInit, OnChanges {
   private readonly invoices = inject(InvoiceService);
   private readonly changes = inject(ChangeDetectorRef);
 
+  /** Incremented by the parent page when invoices change so figures refresh immediately. */
+  @Input() refreshKey = 0;
+
+  readonly currentYear = new Date().getFullYear();
+  selectedYear: number | undefined = undefined;
   estimate: ContributionEstimate | null = null;
+  private initialized = false;
 
   ngOnInit(): void {
-    this.invoices.contributions().subscribe({
+    this.initialized = true;
+    this.load();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (this.initialized && changes['refreshKey']) {
+      this.load();
+    }
+  }
+
+  selectYear(year: number): void {
+    this.selectedYear = year;
+    this.load();
+  }
+
+  private load(): void {
+    const req = this.selectedYear !== undefined ? this.invoices.contributions(this.selectedYear) : this.invoices.contributions();
+    req.subscribe({
       next: estimate => {
         // A micro-entreprise always, another form with a rate, or an EI past the official table (asked for its own rate).
         this.estimate = estimate.legalForm === 'MICRO_ENTREPRISE' || estimate.rate !== null || (estimate.profit !== null && estimate.profit !== undefined) ? estimate : null;

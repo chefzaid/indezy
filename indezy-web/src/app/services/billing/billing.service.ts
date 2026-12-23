@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { BillingIdentity, DocumentTemplate, DocumentTemplateKind } from '../../models';
+import { getSavedLanguage } from '../../shared/locale/app-locale';
 
 /** A page of a style's preview, and how many pages the document has. */
 export interface PreviewPage {
@@ -123,9 +124,10 @@ export class BillingService {
   }
 
   /** The first page of an invoice in the style of these settings, saved or not, as an image. */
-  stylePreview(identity: BillingIdentity, quote = false, page = 1): Observable<PreviewPage> {
+  stylePreview(identity: BillingIdentity, quote = false, page = 1,
+               language: 'FR' | 'EN' = getSavedLanguage() === 'en' ? 'EN' : 'FR'): Observable<PreviewPage> {
     return this.http.post(`${environment.apiUrl}/invoices/style-preview`, identity,
-      { params: { quote, page }, responseType: 'blob', observe: 'response' })
+      { params: { quote, page, language }, responseType: 'blob', observe: 'response' })
       .pipe(map(response => ({ image: response.body ?? new Blob(), pages: Number(response.headers.get('X-Preview-Pages')) || 1 })));
   }
 

@@ -117,19 +117,19 @@ Codebase-verified gaps where **already-existing features** stop one step short (
 
 ### Batch T — Bank CSV Reconciliation, Tax/URSSAF, FEC & Document Templates Completeness
 
-- [ ] **Harden Bank CSV Reconciliation & Manual Matching** (`BankReconciliationService`, `BankStatementCsv`, `InvoiceBankDialogComponent`):
+- [x] **Harden Bank CSV Reconciliation & Manual Matching** (`BankReconciliationService`, `BankStatementCsv`, `InvoiceBankDialogComponent`):
   - Subtract issued partial credit notes in `BankReconciliationService.sameAmount()` so partially credited invoices match cleanly.
   - Allow a small configurable FX/wire-fee tolerance on foreign-currency invoice matches (especially on exact `Reason.NUMBER` match).
   - Upgrade `BankStatementCsv` to parse ISO/datetime timestamps (`2026-10-15 14:23:00` from Qonto, Shine, Wise, Revolut), combine separate `Contrepartie`/`Tiers` + `Référence` label columns, honor explicit `credit`/`debit` (`sens`/`side`) columns, strip `£`/`GBP`/`USD`/`CHF` currency markers, and handle multi-line quoted CSV cells.
   - Add a manual open-invoice selector on unmatched credit rows in `InvoiceBankDialogComponent`.
-- [ ] **Complete Tax Calendar, URSSAF, Ceilings & FEC / Register Exports** (`TaxCalendarService`, `RevenueCeilingService`, `ContributionService`, `AccountingExportService`, `InvoicesComponent`, `RevenueCeilingsComponent`, `ContributionsComponent`, `TaxCalendarComponent`, `DashboardStatsService`):
+- [x] **Complete Tax Calendar, URSSAF, Ceilings & FEC / Register Exports** (`TaxCalendarService`, `RevenueCeilingService`, `ContributionService`, `AccountingExportService`, `InvoicesComponent`, `RevenueCeilingsComponent`, `ContributionsComponent`, `TaxCalendarComponent`, `DashboardStatsService`):
   - Inject `ExpenseRepository` into `TaxCalendarService` so CA3 (`VAT_PERIOD_RETURN`), CA12 (`VAT_RETURN`), and simplified VAT instalments deduct recoverable expense VAT (`445660`), and subtract the 55% + 40% instalments from the CA12 annual balance.
   - Subtract post-payment partial credit notes (`issueDate > paidOn`) in `RevenueCeilingService.payments()` so ceilings, URSSAF, and VAT stay accurate.
   - Fix `ContributionService` lines 125 & 131 using `IndependentContributions.YEAR` instead of `PresidentContributions.YEAR` for `SASU`.
   - Auto-refresh `RevenueCeilingsComponent`, `ContributionsComponent`, and `TaxCalendarComponent` when invoices are paid/unpaid/credited/reconciled on `/invoices`, and add a `?year=` selector to Ceilings & URSSAF (so Dec/Q4 declarations due 31 Jan stay accessible in January).
   - Surface `TO_DECLARE` URSSAF periods and upcoming Tax Calendar deadlines in `DashboardStatsService` reminders.
   - Fall back to `expense.getNotes()` (merchant/OCR text) in `AccountingExportService.fec()` `AC` journal entries since `expense.label` was removed from the form; include payment-only (`BQ`) and expense-only (`AC`) years in `InvoicesComponent.exportYears`; label `InvoiceKind.DEPOSIT` as `"Facture d'acompte"`/`"Deposit invoice"` and include `exchangeRate` + `(EUR)` column headers in `AccountingExportService.register()`.
-- [ ] **Fix Document Style, Billing Optimistic Locking & Word/PDF Template Gaps** (`ProfileBillingComponent`, `BillingIdentityService`, `InvoiceService`, `DocxTemplate`, `PdfFormTemplate`, `BillingTemplatesComponent`):
+- [x] **Fix Document Style, Billing Optimistic Locking & Word/PDF Template Gaps** (`ProfileBillingComponent`, `BillingIdentityService`, `InvoiceService`, `DocxTemplate`, `PdfFormTemplate`, `BillingTemplatesComponent`):
   - Fix `ProfileBillingComponent.show(identity)` to assign `this.termsFileId = identity.quoteTermsFileId ?? null` (removing the erroneous assignment in `uploadLogo`) so uploaded Quote CGV PDFs remain visible after reload.
   - Store and send `version` in `ProfileBillingComponent.formIdentity()` with 409 conflict handling to enforce optimistic locking in `BillingIdentityService.update()`.
   - Pass current UI language and uploaded `quoteTermsFileId` PDF into `InvoiceService.stylePreview()` (stop hardcoding `DocumentLanguage.FR`).

@@ -11,6 +11,7 @@ import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
@@ -125,7 +126,15 @@ public final class PdfFormTemplate {
 
     /** The form filled for one invoice or quote, flattened. */
     static byte[] fill(byte[] pdf, BillingPage page) {
-        return fill(pdf, DocxTemplate.values(page, null));
+        return fill(pdf, page, null);
+    }
+
+    /** The form filled for one invoice or quote, with its logo drawn in any {@code logo} field, flattened. */
+    static byte[] fill(byte[] pdf, BillingPage page, byte[] logo) {
+        return fill(pdf, DocxTemplate.values(page, logo));
+    }
+
+    private record LogoPlacement(PDPage page, PDRectangle rect) {
     }
 
     static byte[] fill(byte[] pdf, DocxTemplate.Values values) {
@@ -138,12 +147,23 @@ public final class PdfFormTemplate {
             form.setDefaultResources(resources);
             form.setNeedAppearances(false);
             int rows = 0;
+            List<LogoPlacement> logoPlacements = new ArrayList<>();
             for (PDField field : form.getFieldTree()) {
                 String key = key(field.getFullyQualifiedName());
                 if (key == null) {
                     continue;
                 }
-                if (field instanceof PDCheckBox box && "vatExempt".equals(key)) {
+                if ("logo".equals(key)) {
+                    for (PDAnnotationWidget widget : field.getWidgets()) {
+                        PDPage page = widget.getPage() != null ? widget.getPage() : document.getNumberOfPages() > 0 ? document.getPage(0) : null;
+                        if (page != null && widget.getRectangle() != null) {
+                            logoPlacements.add(new LogoPlacement(page, widget.getRectangle()));
+                        }
+                    }
+                    if (field instanceof PDTextField text) {
+                        text.setValue("");
+                    }
+                } else if (field instanceof PDCheckBox box && "vatExempt".equals(key)) {
                     if (Boolean.TRUE.equals(values.cases().get("vatExempt"))) {
                         box.check();
                     } else {
@@ -161,6 +181,9 @@ public final class PdfFormTemplate {
                 }
             }
             form.flatten();
+            if (values.logo() != null && !logoPlacements.isEmpty()) {
+                drawLogos(document, values.logo(), logoPlacements);
+            }
             List<String> extra = extra(values, analysis.missing(), rows);
             if (!extra.isEmpty()) {
                 addPage(document, font, extra);
@@ -170,6 +193,25 @@ public final class PdfFormTemplate {
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException("Could not fill the PDF form", e);
+        }
+    }
+
+    private static void drawLogos(PDDocument document, byte[] logoBytes, List<LogoPlacement> placements) throws IOException {
+        PDImageXObject image = PDImageXObject.createFromByteArray(document, logoBytes, "logo");
+        if (image.getWidth() <= 0 || image.getHeight() <= 0) {
+            return;
+        }
+        for (LogoPlacement placement : placements) {
+            PDRectangle box = placement.rect();
+            float scale = Math.min(box.getWidth() / image.getWidth(), box.getHeight() / image.getHeight());
+            float drawW = image.getWidth() * scale;
+            float drawH = image.getHeight() * scale;
+            float x = box.getLowerLeftX();
+            float y = box.getLowerLeftY() + (box.getHeight() - drawH) / 2f;
+            try (PDPageContentStream stream = new PDPageContentStream(document, placement.page(),
+                    PDPageContentStream.AppendMode.APPEND, true, true)) {
+                stream.drawImage(image, x, y, drawW, drawH);
+            }
         }
     }
 
@@ -205,31 +247,83 @@ public final class PdfFormTemplate {
     }
 
     private static void addPage(PDDocument document, PDFont font, List<String> lines) throws IOException {
+        float maxWidth = PDRectangle.A4.getWidth() - 2 * MARGIN;
         PDPageContentStream content = null;
         float y = 0;
         try {
-            for (String line : lines) {
-                if (content == null || y < MARGIN) {
-                    if (content != null) {
-                        content.close();
+            for (String rawLine : lines) {
+                for (String wrapped : wrap(font, printable(font, rawLine), maxWidth)) {
+                    if (content == null || y < MARGIN) {
+                        if (content != null) {
+                            content.close();
+                        }
+                        PDPage page = new PDPage(PDRectangle.A4);
+                        document.addPage(page);
+                        content = new PDPageContentStream(document, page);
+                        y = PDRectangle.A4.getHeight() - MARGIN;
                     }
-                    PDPage page = new PDPage(PDRectangle.A4);
-                    document.addPage(page);
-                    content = new PDPageContentStream(document, page);
-                    y = PDRectangle.A4.getHeight() - MARGIN;
+                    content.beginText();
+                    content.setFont(font, SIZE);
+                    content.newLineAtOffset(MARGIN, y);
+                    content.showText(wrapped);
+                    content.endText();
+                    y -= LEADING;
                 }
-                content.beginText();
-                content.setFont(font, SIZE);
-                content.newLineAtOffset(MARGIN, y);
-                content.showText(printable(font, line));
-                content.endText();
-                y -= LEADING;
             }
         } finally {
             if (content != null) {
                 content.close();
             }
         }
+    }
+
+    /** Wraps text on word boundaries to fit within {@code maxWidth} points. */
+    static List<String> wrap(PDFont font, String text, float maxWidth) throws IOException {
+        if (text.isEmpty() || widthOf(font, text) <= maxWidth) {
+            return List.of(text);
+        }
+        List<String> wrapped = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        for (String word : text.split("\\s+")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            String candidate = current.isEmpty() ? word : current + " " + word;
+            if (widthOf(font, candidate) <= maxWidth) {
+                current.setLength(0);
+                current.append(candidate);
+            } else {
+                if (!current.isEmpty()) {
+                    wrapped.add(current.toString());
+                    current.setLength(0);
+                }
+                if (widthOf(font, word) <= maxWidth) {
+                    current.append(word);
+                } else {
+                    // Split an oversized single token across lines.
+                    StringBuilder chunk = new StringBuilder();
+                    for (int i = 0; i < word.length(); i++) {
+                        String next = chunk.toString() + word.charAt(i);
+                        if (!chunk.isEmpty() && widthOf(font, next) > maxWidth) {
+                            wrapped.add(chunk.toString());
+                            chunk.setLength(0);
+                        }
+                        chunk.append(word.charAt(i));
+                    }
+                    if (!chunk.isEmpty()) {
+                        current.append(chunk);
+                    }
+                }
+            }
+        }
+        if (!current.isEmpty()) {
+            wrapped.add(current.toString());
+        }
+        return wrapped.isEmpty() ? List.of(text) : wrapped;
+    }
+
+    private static float widthOf(PDFont font, String text) throws IOException {
+        return font.getStringWidth(text) / 1000f * SIZE;
     }
 
     /** The line with the characters the font cannot draw left out. */
@@ -261,7 +355,7 @@ public final class PdfFormTemplate {
         }
         String canonical = DocxTemplate.canonical(base);
         boolean line = canonical.startsWith("line.");
-        if (line != row.matches() || !DocxTemplate.PLACEHOLDERS.contains(canonical) || canonical.equals("logo")) {
+        if (line != row.matches() || !DocxTemplate.PLACEHOLDERS.contains(canonical)) {
             return null;
         }
         return canonical;

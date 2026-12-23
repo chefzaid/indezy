@@ -2,6 +2,16 @@
   <mat-card class="contributions" data-contributions>
     <mat-card-header>
       <mat-card-title>{{ 'invoices.contributions.title' | translate:{ year: figures.year } }}</mat-card-title>
+      <div class="year-switcher" data-contributions-year-switcher>
+        <button mat-icon-button type="button" (click)="selectYear(figures.year - 1)"
+          [attr.aria-label]="'invoices.ceilings.previousYear' | translate">
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <button mat-icon-button type="button" (click)="selectYear(figures.year + 1)" [disabled]="figures.year >= currentYear"
+          [attr.aria-label]="'invoices.ceilings.nextYear' | translate">
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
     </mat-card-header>
     <mat-card-content>
       @if (figures.rate !== null) {

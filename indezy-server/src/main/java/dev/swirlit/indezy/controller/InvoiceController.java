@@ -218,9 +218,11 @@ public class InvoiceController {
     @PostMapping(value = "/style-preview", produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> stylePreview(@Valid @RequestBody BillingIdentityDto identity,
                                                @RequestParam(defaultValue = "false") boolean quote,
-                                               @RequestParam(defaultValue = "1") @Min(1) @Max(50) int page) {
+                                               @RequestParam(defaultValue = "1") @Min(1) @Max(50) int page,
+                                               @RequestParam(defaultValue = "FR") DocumentLanguage language) {
         Long workspace = workspace();
-        dev.swirlit.indezy.pdf.PagePreview preview = invoices.stylePreview(workspace, billingIdentity.previewed(workspace, identity), quote, page);
+        dev.swirlit.indezy.pdf.PagePreview preview = invoices.stylePreview(workspace, billingIdentity.previewed(workspace, identity),
+            quote, page, language);
         return ResponseEntity.ok().header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "no-store")
             .header("X-Preview-Pages", String.valueOf(preview.pages())).contentType(MediaType.IMAGE_PNG).body(preview.png());
     }

@@ -59,10 +59,10 @@ public class AccountingExportService {
     private static final String[] FEC_COLUMNS = {"JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib",
         "CompAuxNum", "CompAuxLib", "PieceRef", "PieceDate", "EcritureLib", "Debit", "Credit", "EcritureLet", "DateLet", "ValidDate",
         "Montantdevise", "Idevise"};
-    private static final String[] REGISTER_FR = {"Numéro", "Type", "Date", "Client", "SIREN", "N° TVA", "Mission", "Total HT", "TVA",
-        "Total TTC", "Échéance", "Payée le", "Statut", "Facture créditée", "Devise", "Total TTC en devise"};
-    private static final String[] REGISTER_EN = {"Number", "Type", "Date", "Client", "SIREN", "VAT number", "Mission", "Excluding VAT",
-        "VAT", "Total", "Due date", "Paid on", "Status", "Credited invoice", "Currency", "Total in currency"};
+    private static final String[] REGISTER_FR = {"Numéro", "Type", "Date", "Client", "SIREN", "N° TVA", "Mission", "Total HT (EUR)", "TVA (EUR)",
+        "Total TTC (EUR)", "Échéance", "Payée le", "Statut", "Facture créditée", "Devise", "Total TTC en devise", "Taux de change"};
+    private static final String[] REGISTER_EN = {"Number", "Type", "Date", "Client", "SIREN", "VAT number", "Mission", "Excluding VAT (EUR)",
+        "VAT (EUR)", "Total (EUR)", "Due date", "Paid on", "Status", "Credited invoice", "Currency", "Total in currency", "Exchange rate"};
 
     private static final String CLIENTS = "411000";
     private static final String SUPPLIERS = "401000";
@@ -162,8 +162,10 @@ public class AccountingExportService {
             postings.add(Posting.of(mileage ? OWNER_ACCOUNT : SUPPLIERS,
                 mileage ? "Indemnités kilométriques" : "Fournisseurs", null, total, true));
             String piece = "NDF-" + (expense.getId() != null ? expense.getId() : expense.getSpentOn().format(FEC_DATE));
-            String label = expense.getLabel() != null && !expense.getLabel().isBlank() ?
-                expense.getLabel() : chargeAccount[1];
+            String rawLabel = expense.getLabel() != null && !expense.getLabel().isBlank() ? expense.getLabel() :
+                expense.getNotes() != null && !expense.getNotes().isBlank() ? expense.getNotes().lines().findFirst().orElse("").strip() :
+                    chargeAccount[1];
+            String label = rawLabel.length() > 120 ? rawLabel.substring(0, 120) : rawLabel;
             entries.add(new Entry(expense.getSpentOn(), "AC", piece, expense.getSpentOn(), label, postings));
         }
         entries.sort(Comparator.comparing(Entry::date).thenComparing(Entry::journal, Comparator.reverseOrder()).thenComparing(Entry::piece));
@@ -238,10 +240,11 @@ public class AccountingExportService {
                 CsvText.text(invoice.getProjectRole()), amount(amounts[0], english), amount(amounts[1], english), amount(amounts[2], english),
                 date(invoice.getDueDate(), english), date(invoice.getPaidOn(), english), status(invoice, english),
                 CsvText.text(Objects.requireNonNullElse(invoice.getCreditedNumber(), "")), foreign ? invoice.getCurrency().name() : "",
-                foreign ? amount(original.total().multiply(sign), english) : "")).append(CRLF);
+                foreign ? amount(original.total().multiply(sign), english) : "",
+                foreign && invoice.getExchangeRate() != null ? exchangeRate(invoice.getExchangeRate(), english) : "")).append(CRLF);
         }
         csv.append(CsvText.row(separator, "Total", "", "", "", "", "", "", amount(sums[0], english), amount(sums[1], english),
-            amount(sums[2], english), "", "", "", "", "", "")).append(CRLF);
+            amount(sums[2], english), "", "", "", "", "", "", "")).append(CRLF);
         return csv.toString();
     }
 
@@ -255,7 +258,15 @@ public class AccountingExportService {
         if (invoice.isCreditNote()) {
             return english ? "Credit note" : "Avoir";
         }
+        if (invoice.isDeposit()) {
+            return english ? "Deposit invoice" : "Facture d'acompte";
+        }
         return english ? "Invoice" : "Facture";
+    }
+
+    private static String exchangeRate(BigDecimal rate, boolean english) {
+        String plain = rate.stripTrailingZeros().toPlainString();
+        return english ? plain : plain.replace('.', ',');
     }
 
     private static String status(Invoice invoice, boolean english) {

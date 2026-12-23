@@ -21,6 +21,7 @@ import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-int
 
 import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
+import { ExpenseService } from '../../services/expense/expense.service';
 import { BillingService } from '../../services/billing/billing.service';
 import { ClientService } from '../../services/client/client.service';
 import { AccountingExportFormat, InvoiceService } from '../../services/invoice/invoice.service';
@@ -33,7 +34,7 @@ import { ClientSharesComponent } from './client-shares/client-shares.component';
 import { RevenueCeilingsComponent } from './revenue-ceilings/revenue-ceilings.component';
 import { ContributionsComponent } from './contributions/contributions.component';
 import { TaxCalendarComponent } from './tax-calendar/tax-calendar.component';
-import { InvoiceBankDialogComponent } from './bank-dialog/invoice-bank-dialog.component';
+import { InvoiceBankDialogComponent, InvoiceBankDialogData } from './bank-dialog/invoice-bank-dialog.component';
 import { InvoiceDateDialogComponent, InvoiceDateDialogData, InvoicePaymentDialogResult } from './date-dialog/invoice-date-dialog.component';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from './draft-dialog/invoice-draft-dialog.component';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
@@ -60,6 +61,7 @@ export class InvoicesComponent implements OnInit {
   readonly countKey = countKey;
 
   private readonly invoiceService = inject(InvoiceService);
+  private readonly expenseService = inject(ExpenseService, { optional: true });
   private readonly billingService = inject(BillingService);
   private readonly clientService = inject(ClientService);
   private readonly projectService = inject(ProjectService);
@@ -112,6 +114,9 @@ export class InvoicesComponent implements OnInit {
   safePageIndex = 0;
   filterYears: number[] = [];
   exportYears: number[] = [];
+  expenseYears: number[] = [];
+  /** Incremented when invoices change so Ceilings, URSSAF, and Tax Calendar reload automatically. */
+  taxRefreshKey = 0;
   outstanding = 0;
   overdue = 0;
   hasActiveFilters = false;
@@ -123,8 +128,22 @@ export class InvoicesComponent implements OnInit {
     this.filterYears = [...new Set(all
       .map(invoice => Number((invoice.issueDate ?? invoice.periodStart ?? invoice.createdAt ?? '').slice(0, 4)))
       .filter(year => year > 0))].sort((a, b) => b - a);
-    this.exportYears = [...new Set(all.filter(invoice => invoice.number && invoice.issueDate)
-      .map(invoice => Number(invoice.issueDate!.slice(0, 4))))].sort((a, b) => b - a);
+    const years = new Set<number>(this.expenseYears);
+    for (const invoice of all) {
+      if (invoice.number && invoice.issueDate) {
+        const issueYear = Number(invoice.issueDate.slice(0, 4));
+        if (issueYear > 0) {
+          years.add(issueYear);
+        }
+      }
+      if (invoice.number && invoice.paidOn) {
+        const paidYear = Number(invoice.paidOn.slice(0, 4));
+        if (paidYear > 0) {
+          years.add(paidYear);
+        }
+      }
+    }
+    this.exportYears = [...years].sort((a, b) => b - a);
     this.outstanding = this.due(all.filter(invoice => invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED'));
     this.overdue = this.due(all.filter(invoice => invoice.overdue));
     this.recomputeView();
@@ -214,6 +233,7 @@ export class InvoicesComponent implements OnInit {
         this.loadFailed = false;
         this.invoices = invoices;
         this.loadInvoiceable();
+        this.loadExpenseYears();
       },
       error: () => {
         this.loading = false;
@@ -292,12 +312,17 @@ export class InvoicesComponent implements OnInit {
 
   /** Matches a bank statement with the invoices awaiting payment, then shows those marked paid from it. */
   matchStatement(): void {
-    this.dialog.open(InvoiceBankDialogComponent, { width: '680px', maxWidth: '95vw', autoFocus: false })
+    const data: InvoiceBankDialogData = {
+      openInvoices: this.invoices.filter(inv => inv.status === 'ISSUED' && inv.kind !== 'CREDIT_NOTE' && !!inv.number)
+    };
+    this.dialog.open(InvoiceBankDialogComponent, { data, width: '680px', maxWidth: '95vw', autoFocus: false })
       .afterClosed().subscribe((paid?: Invoice[]) => {
         if (paid?.length) {
           const byId = new Map(paid.map(invoice => [invoice.id, invoice]));
           this.invoices = this.invoices.map(item => byId.get(item.id) ?? item);
+          this.taxRefreshKey++;
           this.notifications.success(countKey('invoices.bank.done', paid.length), 4000, { count: paid.length });
+          this.cdr.markForCheck();
         }
       });
   }
@@ -506,12 +531,27 @@ export class InvoicesComponent implements OnInit {
     });
   }
 
+  /** Includes expense-only (AC journal) years in FEC/accounting export options without failing if expenses are unavailable. */
+  private loadExpenseYears(): void {
+    if (!this.expenseService || typeof this.expenseService.list !== 'function') {
+      return;
+    }
+    this.expenseService.list(undefined, true).subscribe({
+      next: expenses => {
+        this.expenseYears = [...new Set(expenses.map(e => Number((e.spentOn ?? '').slice(0, 4))).filter(y => y > 0))];
+        this.recompute();
+      },
+      error: () => undefined
+    });
+  }
+
   /** Shows the invoice as the server answered, first in the list when new; a refusal says why when the server does. */
   private apply(request: Observable<Invoice>, successKey: string, saved?: () => void, failed?: (error: HttpErrorResponse) => void): void {
     request.subscribe({
       next: invoice => {
         const known = this.invoices.some(item => item.id === invoice.id);
         this.invoices = known ? this.invoices.map(item => item.id === invoice.id ? invoice : item) : [invoice, ...this.invoices];
+        this.taxRefreshKey++;
         this.notifications.success(successKey);
         saved?.();
       },

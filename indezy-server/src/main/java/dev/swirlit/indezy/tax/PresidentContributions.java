@@ -17,6 +17,9 @@ import java.util.List;
  */
 public final class PresidentContributions {
 
+    /** The year the payroll rates below hold for. */
+    public static final int YEAR = 2026;
+
     private static final BigDecimal PASS = IndependentContributions.PASS_2026;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     /** The CSG and CRDS are on 98.25 % of the pay up to four PASS (the 1.75 % allowance for expenses), all of it beyond. */

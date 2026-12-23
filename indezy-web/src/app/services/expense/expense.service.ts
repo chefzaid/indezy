@@ -13,8 +13,11 @@ export class ExpenseService {
   private readonly http = inject(HttpClient);
   private readonly API_URL = `${environment.apiUrl}/expenses`;
 
-  list(year: number): Observable<Expense[]> {
-    return this.http.get<Expense[]>(this.API_URL, { params: { year } });
+  list(year?: number, silent = false): Observable<Expense[]> {
+    return this.http.get<Expense[]>(this.API_URL, {
+      ...(year !== undefined ? { params: { year } } : {}),
+      ...(silent ? { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) } : {})
+    });
   }
 
   summary(year: number): Observable<ExpenseSummary> {

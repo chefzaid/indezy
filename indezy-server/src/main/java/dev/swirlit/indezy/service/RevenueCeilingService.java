@@ -110,8 +110,9 @@ public class RevenueCeilingService {
 
     private static List<Payment> payments(List<Invoice> all, Map<Long, List<Invoice>> notes) {
         return all.stream().filter(invoice -> !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.PAID && invoice.getPaidOn() != null)
-            .map(invoice -> new Payment(invoice.getPaidOn(), net(invoice, notes, invoice.getPaidOn(), false),
-                net(invoice, notes, invoice.getPaidOn(), true)))
+            // Subtract all issued credit notes on the invoice (including post-payment partial credit notes).
+            .map(invoice -> new Payment(invoice.getPaidOn(), net(invoice, notes, null, false),
+                net(invoice, notes, null, true)))
             .sorted(Comparator.comparing(Payment::on)).toList();
     }
 

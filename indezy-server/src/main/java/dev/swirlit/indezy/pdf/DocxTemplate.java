@@ -34,15 +34,17 @@ public final class DocxTemplate {
 
     /** The placeholders known, as they are written, {@code invoice.} and {@code quote.} standing for {@code document.}. */
     public static final List<String> PLACEHOLDERS = List.of("document.title", "document.number", "document.issueDate", "document.dueDate",
-        "document.period", "document.validUntil", "document.draft", "seller.name", "seller.details", "seller.address", "seller.siret",
-        "seller.vatNumber", "seller.iban", "seller.bic", "client.name", "client.details", "client.address", "client.siren", "client.vatNumber",
-        "#lines", "line.description", "line.quantity", "line.unitPrice", "line.vatRate", "line.amount", "/lines", "totals.excludingVat",
-        "totals.vat", "totals.toPay", "mentions", "notes", "acceptance", "logo", "#vatExempt", "^vatExempt", "/vatExempt");
+        "document.period", "document.validUntil", "document.draft", "document.currency", "document.exchangeRate", "seller.name", "seller.details",
+        "seller.address", "seller.siret", "seller.vatNumber", "seller.iban", "seller.bic", "client.name", "client.details", "client.address",
+        "client.siren", "client.vatNumber", "#lines", "line.description", "line.quantity", "line.unitPrice", "line.vatRate", "line.amount",
+        "/lines", "totals.excludingVat", "totals.vat", "totals.toPay", "totals.excludingVatInEuros", "totals.vatInEuros", "totals.toPayInEuros",
+        "mentions", "notes", "acceptance", "logo", "#vatExempt", "^vatExempt", "/vatExempt");
     /** The cases a part of the template can be shown in, between {@code {{#case}}} (or {@code {{^case}}} for its opposite) and {@code {{/case}}}. */
     static final List<String> KNOWN_CASES = List.of("vatExempt");
     /** The mentions a document must carry, each satisfied by any of its placeholders. */
     static final Map<String, List<String>> REQUIRED = requiredMentions();
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{\\s*([#/^]?[A-Za-z]+(?:\\.[A-Za-z]+)?)\\s*}}");
+    private static final Pattern LOGO_PLACEHOLDER = Pattern.compile("\\{\\{\\s*logo\\s*}}");
     private static final Pattern PARAGRAPH = Pattern.compile("<w:p[ >].*?</w:p>", Pattern.DOTALL);
     private static final Pattern TEXT = Pattern.compile("(<w:t(?: [^>]*)?>)(.*?)(</w:t>)", Pattern.DOTALL);
     private static final Pattern EMPTY_TEXT = Pattern.compile("<w:t/>");
@@ -113,14 +115,15 @@ public final class DocxTemplate {
     static byte[] fill(byte[] docx, Values values) {
         Map<String, byte[]> parts = parts(docx);
         Analysis analysis = analyse(docx);
-        boolean logoUsed = false;
+        List<String> logoParts = new ArrayList<>();
         for (String name : textParts(parts)) {
             String xml = merged(new String(parts.get(name), StandardCharsets.UTF_8));
             xml = cases(xml, values.cases());
             xml = repeatLines(xml, values.lines());
-            if (values.logo() != null && xml.contains("{{logo}}") && name.equals(DOCUMENT)) {
-                xml = xml.replace("{{logo}}", "</w:t></w:r>" + logoRun(values) + "<w:r><w:t xml:space=\"preserve\">");
-                logoUsed = true;
+            if (values.logo() != null && LOGO_PLACEHOLDER.matcher(xml).find()) {
+                String run = "</w:t></w:r>" + logoRun(values) + "<w:r><w:t xml:space=\"preserve\">";
+                xml = LOGO_PLACEHOLDER.matcher(xml).replaceAll(Matcher.quoteReplacement(run));
+                logoParts.add(name);
             }
             xml = substitute(xml, values.fields());
             if (name.equals(DOCUMENT) && !analysis.missing().isEmpty()) {
@@ -128,8 +131,8 @@ public final class DocxTemplate {
             }
             parts.put(name, xml.getBytes(StandardCharsets.UTF_8));
         }
-        if (logoUsed) {
-            addLogo(parts, values.logo());
+        if (!logoParts.isEmpty()) {
+            addLogo(parts, values.logo(), logoParts);
         }
         return zip(parts);
     }
@@ -138,6 +141,8 @@ public final class DocxTemplate {
     static Values values(BillingPage page, byte[] logo) {
         Map<String, String> fields = new LinkedHashMap<>();
         page.fields().forEach((key, value) -> fields.put("document." + key, value));
+        fields.put("document.currency", page.currencyCode());
+        fields.put("document.exchangeRate", page.exchangeRateText());
         fields.put("seller.name", page.sellerName());
         fields.put("seller.details", String.join("\n", page.sellerLines()));
         fields.put("seller.address", nullToEmpty(page.seller.getAddress()));
@@ -154,6 +159,13 @@ public final class DocxTemplate {
         fields.put("totals.excludingVat", totals.getFirst()[1]);
         fields.put("totals.vat", totals.size() > 2 ? totals.get(1)[1] : "");
         fields.put("totals.toPay", totals.getLast()[1]);
+        dev.swirlit.indezy.service.InvoiceTotals euroTotals = page.euroTotals();
+        fields.put("totals.excludingVatInEuros", euroTotals == null ? "" :
+            page.euros(page.negative() ? euroTotals.excludingVat().negate() : euroTotals.excludingVat()));
+        fields.put("totals.vatInEuros", euroTotals == null ? "" :
+            page.euros(page.negative() ? euroTotals.vat().negate() : euroTotals.vat()));
+        fields.put("totals.toPayInEuros", euroTotals == null ? "" :
+            page.euros(page.negative() ? euroTotals.total().negate() : euroTotals.total()));
         fields.put("mentions", String.join("\n", page.documentMentions()));
         fields.put("notes", nullToEmpty(page.notes()));
         fields.put("acceptance", nullToEmpty(page.acceptance()));
@@ -352,19 +364,24 @@ public final class DocxTemplate {
             "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>";
     }
 
-    /** The logo stored in the package, related from the document and its type declared. */
-    private static void addLogo(Map<String, byte[]> parts, byte[] logo) {
+    /** The logo stored in the package, related from every part (document, headers, footers) that uses it, and its type declared. */
+    private static void addLogo(Map<String, byte[]> parts, byte[] logo, List<String> logoParts) {
         boolean png = logo.length > 3 && (logo[0] & 0xFF) == 0x89 && logo[1] == 'P';
         String extension = png ? "png" : "jpeg";
         parts.put("word/media/indezy-logo." + extension, logo.clone());
-        String relsName = "word/_rels/document.xml.rels";
-        String rels = parts.containsKey(relsName) ? new String(parts.get(relsName), StandardCharsets.UTF_8) :
-            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships " +
-                "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>";
-        rels = rels.replace("</Relationships>", "<Relationship Id=\"rIdIndezyLogo\" " +
-            "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/indezy-logo." + extension +
-            "\"/></Relationships>");
-        parts.put(relsName, rels.getBytes(StandardCharsets.UTF_8));
+        for (String partName : logoParts) {
+            int slash = partName.lastIndexOf('/');
+            String relsName = (slash < 0 ? "" : partName.substring(0, slash + 1)) + "_rels/" + partName.substring(slash + 1) + ".rels";
+            String rels = parts.containsKey(relsName) ? new String(parts.get(relsName), StandardCharsets.UTF_8) :
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships " +
+                    "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>";
+            if (!rels.contains("Id=\"rIdIndezyLogo\"")) {
+                rels = rels.replace("</Relationships>", "<Relationship Id=\"rIdIndezyLogo\" " +
+                    "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/indezy-logo." + extension +
+                    "\"/></Relationships>");
+                parts.put(relsName, rels.getBytes(StandardCharsets.UTF_8));
+            }
+        }
         String types = new String(parts.get("[Content_Types].xml"), StandardCharsets.UTF_8);
         if (!types.toLowerCase(Locale.ROOT).contains("extension=\"" + extension + "\"")) {
             types = types.replace("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">",

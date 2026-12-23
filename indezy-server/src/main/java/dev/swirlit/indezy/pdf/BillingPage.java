@@ -591,6 +591,16 @@ abstract class BillingPage {
         return "EUR";
     }
 
+    /** Formatted exchange rate for foreign-currency invoices; empty for EUR documents and quotes. */
+    String exchangeRateText() {
+        return "";
+    }
+
+    /** Euro-equivalent totals for foreign-currency invoices; null for EUR documents and quotes. */
+    InvoiceTotals euroTotals() {
+        return null;
+    }
+
     /** An amount of the document's currency. */
     String money(BigDecimal amount) {
         return amount(amount, currencyCode());

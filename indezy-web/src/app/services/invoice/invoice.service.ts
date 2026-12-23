@@ -44,13 +44,19 @@ export class InvoiceService {
   }
 
   /** The year's revenue received against the micro-entreprise ceiling and the VAT franchise thresholds. */
-  ceilings(): Observable<RevenueCeilings> {
-    return this.http.get<RevenueCeilings>(`${this.API_URL}/ceilings`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  ceilings(year?: number): Observable<RevenueCeilings> {
+    return this.http.get<RevenueCeilings>(`${this.API_URL}/ceilings`, {
+      ...(year !== undefined ? { params: { year } } : {}),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true)
+    });
   }
 
   /** The year's URSSAF contributions on the revenue received, with each declaration's deadline for a micro-entreprise. */
-  contributions(): Observable<ContributionEstimate> {
-    return this.http.get<ContributionEstimate>(`${this.API_URL}/contributions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  contributions(year?: number): Observable<ContributionEstimate> {
+    return this.http.get<ContributionEstimate>(`${this.API_URL}/contributions`, {
+      ...(year !== undefined ? { params: { year } } : {}),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true)
+    });
   }
 
   /** The CFE and VAT deadlines of the next twelve months, the VAT estimated from the payments received. */

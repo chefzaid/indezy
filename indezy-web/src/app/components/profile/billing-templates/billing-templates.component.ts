@@ -154,7 +154,11 @@ export class BillingTemplatesComponent implements OnInit {
   }
 
   missingNames(missing: string[]): string {
-    return missing.join(', ');
+    return missing.map(name => {
+      const key = `billingTemplates.missingMentions.${name}`;
+      const translated = this.translate.instant(key);
+      return translated === key ? name : translated;
+    }).join(', ');
   }
 
   upload(kind: DocumentTemplateKind, event: Event): void {

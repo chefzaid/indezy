@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.InvoiceDtos;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.util.BankStatementCsv;
@@ -40,6 +41,12 @@ public class BankReconciliationService {
     public record Match(LocalDate date, String label, BigDecimal amount, Long invoiceId, String invoiceNumber, String clientName,
                         Reason reason) {
     }
+
+    /** Maximum FX / wire-fee tolerance for foreign-currency invoices matched by exact invoice number. */
+    private static final BigDecimal FX_NUMBER_RATIO = new BigDecimal("0.03");
+    private static final BigDecimal FX_NUMBER_FLOOR = new BigDecimal("25.00");
+    /** Tighter FX tolerance for foreign-currency invoices matched by client name or amount alone. */
+    private static final BigDecimal FX_OTHER_RATIO = new BigDecimal("0.015");
 
     private final InvoiceService invoices;
 
@@ -82,16 +89,54 @@ public class BankReconciliationService {
 
     private static boolean fits(InvoiceDtos.Invoice invoice, BankStatementCsv.Credit credit, Reason reason) {
         return switch (reason) {
-            case NUMBER -> sameAmount(invoice, credit.amount()) && compact(credit.label()).contains(compact(invoice.number()));
-            case CLIENT -> sameAmount(invoice, credit.amount()) && namesClient(credit.label(), invoice.clientName());
-            default -> sameAmount(invoice, credit.amount());
+            case NUMBER -> sameAmount(invoice, credit.amount(), Reason.NUMBER) && compact(credit.label()).contains(compact(invoice.number()));
+            case CLIENT -> sameAmount(invoice, credit.amount(), Reason.CLIENT) && namesClient(credit.label(), invoice.clientName());
+            default -> sameAmount(invoice, credit.amount(), Reason.AMOUNT);
         };
     }
 
-    /** The amount the bank receives: the total, in euros for an invoice in another currency. */
+    /** The amount the bank receives: net of issued credit notes & prior payments, in euros, with FX tolerance for foreign currencies. */
     private static boolean sameAmount(InvoiceDtos.Invoice invoice, BigDecimal amount) {
-        BigDecimal total = invoice.totalInEuros() != null ? invoice.totalInEuros() : invoice.total();
-        return total != null && total.compareTo(amount) == 0;
+        return sameAmount(invoice, amount, Reason.AMOUNT);
+    }
+
+    private static boolean sameAmount(InvoiceDtos.Invoice invoice, BigDecimal amount, Reason reason) {
+        BigDecimal expected = expectedEuros(invoice);
+        if (expected == null || amount == null) {
+            return false;
+        }
+        BigDecimal diff = expected.subtract(amount).abs();
+        if (diff.signum() == 0) {
+            return true;
+        }
+        boolean foreign = invoice.currency() != null && invoice.currency() != InvoiceCurrency.EUR;
+        if (!foreign) {
+            return false;
+        }
+        BigDecimal tolerance = reason == Reason.NUMBER ?
+            expected.multiply(FX_NUMBER_RATIO).max(FX_NUMBER_FLOOR) :
+            expected.multiply(FX_OTHER_RATIO);
+        return diff.compareTo(tolerance) <= 0;
+    }
+
+    /** Net remaining amount expected in euros (total minus issued partial credit notes and any prior partial payments). */
+    private static BigDecimal expectedEuros(InvoiceDtos.Invoice invoice) {
+        BigDecimal net = invoice.remainingAmount() != null ? invoice.remainingAmount() :
+            invoice.total() == null ? null :
+                invoice.total().subtract(invoice.creditedAmount() == null ? BigDecimal.ZERO : invoice.creditedAmount());
+        if (net == null) {
+            return null;
+        }
+        boolean foreign = invoice.currency() != null && invoice.currency() != InvoiceCurrency.EUR;
+        if (foreign) {
+            if (invoice.exchangeRate() != null) {
+                return InvoiceTotals.euros(net, invoice.exchangeRate());
+            }
+            if (invoice.totalInEuros() != null && invoice.creditedAmount() == null && invoice.paidAmount() == null) {
+                return invoice.totalInEuros();
+            }
+        }
+        return net;
     }
 
     private static String compact(String text) {

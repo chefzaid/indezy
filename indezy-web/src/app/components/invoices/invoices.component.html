@@ -64,9 +64,9 @@
     </mat-card>
   </div>
 
-  <app-revenue-ceilings></app-revenue-ceilings>
-  <app-contributions></app-contributions>
-  <app-tax-calendar></app-tax-calendar>
+  <app-revenue-ceilings [refreshKey]="taxRefreshKey"></app-revenue-ceilings>
+  <app-contributions [refreshKey]="taxRefreshKey"></app-contributions>
+  <app-tax-calendar [refreshKey]="taxRefreshKey"></app-tax-calendar>
   <app-client-shares [invoices]="invoices"></app-client-shares>
 
   <div class="filter-bar">

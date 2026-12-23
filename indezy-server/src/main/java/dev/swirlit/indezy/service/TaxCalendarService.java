@@ -1,13 +1,16 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.enums.DeclarationFrequency;
 import dev.swirlit.indezy.model.enums.LegalForm;
 import dev.swirlit.indezy.model.enums.VatRegime;
+import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.util.FrenchPublicHolidays;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +62,12 @@ public class TaxCalendarService {
     private final FreelanceRepository freelances;
     private final RevenueCeilingService revenue;
     private final Clock clock;
+    private ExpenseRepository expenses;
+
+    @Autowired(required = false)
+    void setExpenses(ExpenseRepository expenses) {
+        this.expenses = expenses;
+    }
 
     /** What is due: the CFE, a VAT instalment or the annual VAT return. */
     public enum Kind {
@@ -90,6 +99,7 @@ public class TaxCalendarService {
         BillingIdentity billing = freelance.map(Freelance::getBilling).orElseGet(BillingIdentity::new);
         boolean chargesVat = Boolean.FALSE.equals(billing.getVatExempt());
         List<RevenueCeilingService.Payment> payments = chargesVat ? revenue.payments(freelanceId) : List.of();
+        List<Expense> allExpenses = chargesVat && expenses != null ? expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(freelanceId) : List.of();
         List<Deadline> deadlines = new ArrayList<>();
         // The income tax on a micro-entreprise's or an EI's revenue is paid in instalments, unless paid with the contributions.
         LegalForm form = billing.getLegalForm();
@@ -103,18 +113,23 @@ public class TaxCalendarService {
         VatRegime regime = billing.getVatRegime() == null ? VatRegime.SIMPLIFIED : billing.getVatRegime();
         if (chargesVat && regime != VatRegime.SIMPLIFIED) {
             Integer day = returnDay(billing, freelance.map(Freelance::getLastName).orElse(null));
-            deadlines.addAll(periodReturns(today, regime == VatRegime.NORMAL_QUARTERLY, day, payments));
+            deadlines.addAll(periodReturns(today, regime == VatRegime.NORMAL_QUARTERLY, day, payments, allExpenses));
         }
         for (int year = today.getYear(); year <= until.getYear(); year++) {
             if (cfe) {
                 deadlines.add(new Deadline(Kind.CFE, workingDayFrom(LocalDate.of(year, Month.DECEMBER, CFE_DAY)), false, null));
             }
             if (chargesVat && regime == VatRegime.SIMPLIFIED) {
-                BigDecimal lastYear = vat(payments, year - 1);
-                deadlines.add(new Deadline(Kind.VAT_RETURN, secondWorkingDayAfterFirstMay(year), false, lastYear));
-                deadlines.add(new Deadline(Kind.VAT_INSTALMENT, YearMonth.of(year, Month.JULY).atEndOfMonth(), true, share(lastYear, JULY_SHARE)));
+                BigDecimal lastYear = netVat(payments, allExpenses, year - 1);
+                BigDecimal twoYearsAgo = netVat(payments, allExpenses, year - 2).max(BigDecimal.ZERO);
+                BigDecimal instalmentsPaid = share(twoYearsAgo, JULY_SHARE).add(share(twoYearsAgo, DECEMBER_SHARE));
+                BigDecimal ca12Balance = lastYear.subtract(instalmentsPaid).max(BigDecimal.ZERO.setScale(2));
+                BigDecimal instalmentBase = lastYear.max(BigDecimal.ZERO.setScale(2));
+                deadlines.add(new Deadline(Kind.VAT_RETURN, secondWorkingDayAfterFirstMay(year), false, ca12Balance));
+                deadlines.add(new Deadline(Kind.VAT_INSTALMENT, YearMonth.of(year, Month.JULY).atEndOfMonth(), true,
+                    share(instalmentBase, JULY_SHARE)));
                 deadlines.add(new Deadline(Kind.VAT_INSTALMENT, YearMonth.of(year, Month.DECEMBER).atEndOfMonth(), true,
-                    share(lastYear, DECEMBER_SHARE)));
+                    share(instalmentBase, DECEMBER_SHARE)));
             }
         }
         return deadlines.stream().filter(deadline -> !deadline.dueOn().isBefore(today) && !deadline.dueOn().isAfter(until))
@@ -148,6 +163,11 @@ public class TaxCalendarService {
      * none for a period not begun.
      */
     static List<Deadline> periodReturns(LocalDate today, boolean quarterly, Integer day, List<RevenueCeilingService.Payment> payments) {
+        return periodReturns(today, quarterly, day, payments, List.of());
+    }
+
+    static List<Deadline> periodReturns(LocalDate today, boolean quarterly, Integer day, List<RevenueCeilingService.Payment> payments,
+                                        List<Expense> expenses) {
         int length = quarterly ? QUARTER : 1;
         YearMonth now = YearMonth.from(today);
         YearMonth period = quarterly ? YearMonth.of(now.getYear(), (now.getMonthValue() - 1) / QUARTER * QUARTER + 1).minusMonths(QUARTER) :
@@ -159,9 +179,19 @@ public class TaxCalendarService {
             LocalDate dueOn = day == null ? dueMonth.atEndOfMonth() : workingDayFrom(dueMonth.atDay(day));
             if (!dueOn.isBefore(today)) {
                 YearMonth first = period;
-                BigDecimal amount = period.isAfter(now) ? null : payments.stream()
-                    .filter(payment -> !YearMonth.from(payment.on()).isBefore(first) && YearMonth.from(payment.on()).isBefore(first.plusMonths(length)))
-                    .map(RevenueCeilingService.Payment::vat).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+                BigDecimal amount = null;
+                if (!period.isAfter(now)) {
+                    BigDecimal collected = payments.stream()
+                        .filter(payment -> !YearMonth.from(payment.on()).isBefore(first) &&
+                            YearMonth.from(payment.on()).isBefore(first.plusMonths(length)))
+                        .map(RevenueCeilingService.Payment::vat).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+                    BigDecimal deductible = expenses.stream()
+                        .filter(expense -> expense.getSpentOn() != null &&
+                            !YearMonth.from(expense.getSpentOn()).isBefore(first) &&
+                            YearMonth.from(expense.getSpentOn()).isBefore(first.plusMonths(length)))
+                        .map(TaxCalendarService::recoverableVat).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+                    amount = collected.subtract(deductible).max(BigDecimal.ZERO.setScale(2));
+                }
                 returns.add(new Deadline(Kind.VAT_PERIOD_RETURN, dueOn, day == null, amount, period, length));
             }
             period = period.plusMonths(length);
@@ -205,9 +235,20 @@ public class TaxCalendarService {
         return prefix <= 68 ? 19 : prefix <= 78 ? 20 : 21;
     }
 
-    private static BigDecimal vat(List<RevenueCeilingService.Payment> payments, int year) {
-        return payments.stream().filter(payment -> payment.on().getYear() == year).map(RevenueCeilingService.Payment::vat)
-            .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+    private static BigDecimal netVat(List<RevenueCeilingService.Payment> payments, List<Expense> expenses, int year) {
+        BigDecimal collected = payments.stream().filter(payment -> payment.on().getYear() == year)
+            .map(RevenueCeilingService.Payment::vat).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+        BigDecimal deductible = expenses.stream().filter(expense -> expense.getSpentOn() != null && expense.getSpentOn().getYear() == year)
+            .map(TaxCalendarService::recoverableVat).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+        return collected.subtract(deductible);
+    }
+
+    private static BigDecimal recoverableVat(Expense expense) {
+        if (expense.getVat() == null || expense.getVat().signum() <= 0) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        BigDecimal cap = expense.getAmount() == null ? expense.getVat() : expense.getAmount();
+        return expense.getVat().min(cap).setScale(2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal share(BigDecimal amount, BigDecimal share) {

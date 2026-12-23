@@ -57,6 +57,8 @@ public class DashboardStatsService {
     private final BilledDaysService billedDaysService;
     private OfferRateBenchmarkService benchmarks;
     private TrainingService trainings;
+    private ContributionService contributionService;
+    private TaxCalendarService taxCalendarService;
     private Clock clock = Clock.systemUTC();
     private dev.swirlit.indezy.repository.ContactInteractionRepository contactInteractionRepository;
     private dev.swirlit.indezy.repository.ProjectNoteRepository projectNoteRepository;
@@ -66,6 +68,12 @@ public class DashboardStatsService {
         if (clockBean != null) {
             this.clock = clockBean;
         }
+    }
+
+    @Autowired(required = false)
+    void setTaxServices(ContributionService contributions, TaxCalendarService taxCalendar) {
+        this.contributionService = contributions;
+        this.taxCalendarService = taxCalendar;
     }
 
     @Autowired(required = false)
@@ -206,6 +214,7 @@ public class DashboardStatsService {
             .purchaseOrderAlerts(purchaseOrderService.alerts(freelanceId))
             .expiringDocuments(complianceDocumentService.expiring(freelanceId))
             .trainingFundingDue(trainings == null ? List.of() : trainings.fundingDue(freelanceId))
+            .taxReminders(buildTaxReminders(freelanceId, today))
             .skillTrends(DashboardAnalytics.buildSkillTrends(projects))
             .processDurations(DashboardAnalytics.buildProcessDurations(projects, signatures))
             .trends(DashboardTrends.build(projects, heatmapSteps, signatures, today))
@@ -247,6 +256,35 @@ public class DashboardStatsService {
     private static boolean hasPositiveDailyRate(Project project) {
         return project.getPricingKind() != dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT &&
             project.getDailyRate() != null && project.getDailyRate() > 0;
+    }
+
+    /** Collects TO_DECLARE URSSAF periods and tax calendar deadlines falling within the next 30 days. */
+    private List<DashboardStatsDto.TaxReminder> buildTaxReminders(Long freelanceId, LocalDate today) {
+        java.util.ArrayList<DashboardStatsDto.TaxReminder> reminders = new java.util.ArrayList<>();
+        if (contributionService != null) {
+            List<Integer> years = today.getMonthValue() == 1 ? List.of(today.getYear() - 1, today.getYear()) : List.of(today.getYear());
+            for (int year : years) {
+                ContributionService.Estimate estimate = contributionService.estimate(freelanceId, year);
+                for (ContributionService.Period period : estimate.periods()) {
+                    if (period.state() == ContributionService.PeriodState.TO_DECLARE) {
+                        String label = period.from().toString() + ".." + period.to().toString();
+                        reminders.add(new DashboardStatsDto.TaxReminder("URSSAF", period.dueOn(), false, period.contributions(), label));
+                    }
+                }
+            }
+        }
+        if (taxCalendarService != null) {
+            LocalDate horizon = today.plusDays(30);
+            for (TaxCalendarService.Deadline deadline : taxCalendarService.upcoming(freelanceId)) {
+                if (!deadline.dueOn().isAfter(horizon)) {
+                    String label = deadline.covers() == null ? null : deadline.covers().toString();
+                    reminders.add(new DashboardStatsDto.TaxReminder(deadline.kind().name(), deadline.dueOn(), deadline.monthOnly(),
+                        deadline.amount(), label));
+                }
+            }
+        }
+        reminders.sort(java.util.Comparator.comparing(DashboardStatsDto.TaxReminder::getDueOn));
+        return reminders;
     }
 
     private List<DashboardStatsDto.DailyRateRange> buildDailyRateRanges(List<Project> projects) {

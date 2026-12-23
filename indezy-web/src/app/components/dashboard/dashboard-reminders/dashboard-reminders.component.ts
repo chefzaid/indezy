@@ -12,7 +12,7 @@ import { ProjectService } from '../../../services/project/project.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import {
   DashboardStatsDto, MissionEndingSoon, StaleOpportunity, UpcomingRenewal, OnThisDayItem, DormantContact, FollowUpDue, OverdueInvoice,
-  PurchaseOrderAlert, ExpiringDocument, TrainingFundingDue, StatusSuggestion,
+  PurchaseOrderAlert, ExpiringDocument, TrainingFundingDue, TaxReminder, StatusSuggestion,
   UpcomingInterview
 } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -110,7 +110,7 @@ export class DashboardRemindersComponent {
     return !!this.stats?.benchPlan || this.getUpcomingInterviews().length + this.getMissionsEndingSoon().length + this.getUpcomingRenewals().length +
       this.getOnThisDay().length + this.getDormantContacts().length + this.getStaleOpportunities().length +
       this.getFollowUpsDue().length + this.getStatusSuggestions().length + this.getOverdueInvoices().length + this.getPurchaseOrderAlerts().length +
-      this.getExpiringDocuments().length + this.getTrainingFundingDue().length > 0;
+      this.getExpiringDocuments().length + this.getTrainingFundingDue().length + this.getTaxReminders().length > 0;
   }
 
   /** The share of this week's goal reached, for the bar. */
@@ -177,6 +177,10 @@ export class DashboardRemindersComponent {
 
   getTrainingFundingDue(): TrainingFundingDue[] {
     return this.stats?.trainingFundingDue ?? [];
+  }
+
+  getTaxReminders(): TaxReminder[] {
+    return this.stats?.taxReminders ?? [];
   }
 
   getDormantContacts(): DormantContact[] {

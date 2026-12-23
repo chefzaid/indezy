@@ -143,4 +143,26 @@ class TaxCalendarServiceTest {
         identity.setLegalForm(dev.swirlit.indezy.model.enums.LegalForm.OTHER);
         assertThat(TaxCalendarService.returnDay(identity, "Martin")).isNull();
     }
+
+    @Test
+    void deductsExpenseVatAndPreviousYearInstalmentsFromCa12Return() {
+        billing.setVatExempt(false);
+        dev.swirlit.indezy.repository.ExpenseRepository expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dev.swirlit.indezy.model.Expense laptop = new dev.swirlit.indezy.model.Expense();
+        laptop.setSpentOn(LocalDate.of(2026, 4, 10));
+        laptop.setAmount(new BigDecimal("1200.00"));
+        laptop.setVat(new BigDecimal("200.00"));
+        when(expenseRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(7L)).thenReturn(List.of(laptop));
+        when(revenue.payments(7L)).thenReturn(List.of(
+            new RevenueCeilingService.Payment(LocalDate.of(2025, 6, 1), new BigDecimal("5000.00"), new BigDecimal("1000.00")),
+            new RevenueCeilingService.Payment(LocalDate.of(2026, 3, 2), new BigDecimal("10000.00"), new BigDecimal("2000.00")),
+            new RevenueCeilingService.Payment(LocalDate.of(2026, 9, 1), new BigDecimal("5000.00"), new BigDecimal("1000.00"))));
+        calendar.setExpenses(expenseRepo);
+
+        List<TaxCalendarService.Deadline> deadlines = calendar.upcoming(7L);
+        TaxCalendarService.Deadline ca12 = deadlines.stream()
+            .filter(d -> d.kind() == TaxCalendarService.Kind.VAT_RETURN).findFirst().orElseThrow();
+        // 2026 net VAT = 3000 - 200 = 2800; 2026 instalments paid (55% + 40% of 2025's 1000) = 950; balance = 1850.
+        assertThat(ca12.amount()).isEqualByComparingTo("1850.00");
+    }
 }

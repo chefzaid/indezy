@@ -50,6 +50,21 @@ final class InvoicePage extends BillingPage {
         return invoice.getCurrency().name();
     }
 
+    @Override
+    String exchangeRateText() {
+        if (invoice.getCurrency() == InvoiceCurrency.EUR || invoice.getExchangeRate() == null) {
+            return "";
+        }
+        NumberFormat rate = NumberFormat.getNumberInstance(language.locale());
+        rate.setMaximumFractionDigits(6);
+        return plainSpaces(rate.format(invoice.getExchangeRate()));
+    }
+
+    @Override
+    InvoiceTotals euroTotals() {
+        return invoice.getCurrency() == InvoiceCurrency.EUR ? null : InvoiceTotals.inEuros(invoice);
+    }
+
     private String signedEuros(BigDecimal amount) {
         return euros(negative() ? amount.negate() : amount);
     }

@@ -128,4 +128,6 @@ export interface BillingIdentity {
   accidentRate?: number | null;
   /** Read-only: whether invoices can be issued. */
   complete?: boolean;
+  /** Optimistic locking version of the workspace's billing identity. */
+  version?: number;
 }

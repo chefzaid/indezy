@@ -151,11 +151,14 @@ public class BillingIdentityService {
      */
     @Transactional(readOnly = true)
     public byte[] starterExample(Long freelanceId, DocumentTemplateKind kind, DocumentLanguage language, DocumentTheme theme) {
-        InvoiceSeller seller = sellerOf(freelanceId, kind);
+        BillingIdentityDto identity = toDto(freelance(freelanceId));
+        InvoiceSeller seller = kind == DocumentTemplateKind.QUOTE ? InvoiceService.quoteSeller(identity) : InvoiceService.seller(identity);
         byte[] starter = StarterTemplate.write(kind, language, seller, theme);
         boolean english = language == DocumentLanguage.EN;
+        BigDecimal vatRate = Boolean.TRUE.equals(identity.vatExempt()) ? BigDecimal.ZERO :
+            BigDecimal.valueOf(Objects.requireNonNullElse(identity.vatRate(), DEFAULT_VAT_RATE));
         List<InvoiceLine> lines = List.of(new InvoiceLine(english ? "Consulting (example)" : "Prestation de conseil (exemple)",
-            BigDecimal.valueOf(5), BigDecimal.valueOf(600), BigDecimal.valueOf(20)));
+            BigDecimal.valueOf(5), BigDecimal.valueOf(600), vatRate));
         LocalDate today = LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
         if (kind == DocumentTemplateKind.QUOTE) {
             Quote quote = new Quote();
@@ -164,15 +167,16 @@ public class BillingIdentityService {
             quote.setNumber("D" + today.getYear() + "-0001");
             quote.setIssueDate(today);
             quote.setLines(lines);
-            BillingIdentityDto identity = toDto(freelance(freelanceId));
             return quotePdf.renderDocx(quote, seller, InvoiceService.sampleBuyer(), identity.paymentTermDays(), null, false, starter);
         }
         Invoice invoice = new Invoice();
         invoice.setLanguage(language);
         invoice.setStatus(InvoiceStatus.ISSUED);
-        invoice.setNumber(DEFAULT_PREFIX + today.getYear() + "-0001");
+        String prefix = Objects.requireNonNullElse(identity.invoicePrefix(), DEFAULT_PREFIX);
+        int termDays = Objects.requireNonNullElse(identity.paymentTermDays(), DEFAULT_PAYMENT_TERM_DAYS);
+        invoice.setNumber(prefix + today.getYear() + "-0001");
         invoice.setIssueDate(today);
-        invoice.setDueDate(today.plusDays(DEFAULT_PAYMENT_TERM_DAYS));
+        invoice.setDueDate(today.plusDays(termDays));
         invoice.setLines(lines);
         return invoicePdf.renderDocx(invoice, seller, InvoiceService.sampleBuyer(), starter);
     }

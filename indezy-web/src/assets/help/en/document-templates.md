@@ -22,6 +22,8 @@ The PDF keeps the built-in layout and its style; the Word file is a copy to read
 | `{{document.dueDate}}` | An invoice's due date | 17 December 2026 |
 | `{{document.period}}` | An invoice's period | Period: 1 November 2026 to 30 November 2026 |
 | `{{document.validUntil}}` | When a quote stops holding | 17 December 2026 |
+| `{{document.currency}}` | The document's currency code | EUR |
+| `{{document.exchangeRate}}` | Exchange rate to euros for a foreign-currency invoice | 1.0800 |
 | `{{document.draft}}` | What a draft says it is not, empty once issued | DRAFT — this document is not an invoice |
 
 ## You, the seller
@@ -68,6 +70,9 @@ Put `{{#lines}}` at the start of a table row and `{{/lines}}` at its end: that r
 | `{{totals.excludingVat}}` | The total before VAT | €12,025.00 |
 | `{{totals.vat}}` | The VAT, empty when VAT does not apply | €2,405.00 |
 | `{{totals.toPay}}` | The amount to pay | €14,430.00 |
+| `{{totals.excludingVatInEuros}}` | Total before VAT converted to euros (foreign currency) | €11,134.26 |
+| `{{totals.vatInEuros}}` | VAT converted to euros (foreign currency) | €2,226.85 |
+| `{{totals.toPayInEuros}}` | Amount to pay converted to euros (foreign currency) | €13,361.11 |
 | `{{mentions}}` | The mentions French law requires: VAT or its exemption, the payment term and bank details, no discount, the late penalties and the €40 recovery indemnity (a quote's validity and deposit) | Payment within 30 days… |
 | `{{notes}}` | The document's notes | Purchase order 4500012345 |
 | `{{acceptance}}` | A quote's words above the client's signature | Approved — date, signature and stamp… |

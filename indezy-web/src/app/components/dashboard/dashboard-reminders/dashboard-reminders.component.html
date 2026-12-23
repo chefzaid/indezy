@@ -51,6 +51,29 @@
         }
       </section>
     }
+    @if (getTaxReminders().length > 0) {
+      <section class="reminder-card accent-orange" data-tax-reminders>
+        <h3 class="reminder-title">
+          <mat-icon>account_balance</mat-icon>
+          {{ 'dashboard.charts.taxReminders' | translate }}
+          <span class="count">{{ getTaxReminders().length }}</span>
+        </h3>
+        @for (reminder of visible(getTaxReminders(), 'taxReminders'); track reminder.kind + reminder.dueOn + (reminder.periodLabel ?? '')) {
+          <a class="reminder-row" routerLink="/invoices">
+            <span class="primary">{{ (reminder.kind === 'URSSAF' ? 'dashboard.charts.urssafToDeclare' : 'invoices.taxCalendar.kinds.' + reminder.kind) | translate }}</span>
+            @if (reminder.amount !== null) {
+              <span class="secondary">≈ {{ reminder.amount | number:'1.0-0' }} €</span>
+            }
+            <span class="meta">{{ reminder.monthOnly ? (reminder.dueOn | date:'MMMM y') : (reminder.dueOn | date:'mediumDate') }}</span>
+          </a>
+        }
+        @if (getTaxReminders().length > collapsedSize) {
+          <button type="button" class="toggle-btn" (click)="toggle('taxReminders')">
+            {{ isExpanded('taxReminders') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getTaxReminders().length }) }}
+          </button>
+        }
+      </section>
+    }
     @if (getExpiringDocuments().length > 0) {
       <section class="reminder-card accent-brown" data-expiring-documents>
         <h3 class="reminder-title">

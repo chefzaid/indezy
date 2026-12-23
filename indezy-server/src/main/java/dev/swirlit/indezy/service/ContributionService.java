@@ -125,13 +125,13 @@ public class ContributionService {
             return new Estimate(year, IndependentContributions.YEAR, form, activity, discharge, frequency, null, false, received, null,
                 List.of(), profit, null, List.of(), List.of(), null, null);
         }
-        if (form == LegalForm.SASU && own == null && year >= IndependentContributions.YEAR && billing.getManagerPay() != null) {
+        if (form == LegalForm.SASU && own == null && year >= PresidentContributions.YEAR && billing.getManagerPay() != null) {
             BigDecimal gross = BigDecimal.valueOf(billing.getManagerPay()).setScale(2, RoundingMode.HALF_UP);
             PresidentContributions.Payslip payslip = PresidentContributions.of(gross,
                 billing.getAccidentRate() == null ? null : BigDecimal.valueOf(billing.getAccidentRate()));
             BigDecimal total = payslip.employer().add(payslip.employee());
             BigDecimal share = received.signum() == 0 ? null : total.multiply(HUNDRED).divide(received, 2, RoundingMode.HALF_UP);
-            return new Estimate(year, IndependentContributions.YEAR, form, activity, discharge, frequency, share, true, received, total,
+            return new Estimate(year, PresidentContributions.YEAR, form, activity, discharge, frequency, share, true, received, total,
                 List.of(), gross, null, List.of(), payslip.lines(), payslip.employer(), payslip.employee());
         }
         return new Estimate(year, figures.year(), form, activity, discharge, frequency, rate, own == null && official != null, received,

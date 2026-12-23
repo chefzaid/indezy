@@ -87,6 +87,7 @@ public class InvoiceService {
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private DocumentTemplateService templates;
     private PurchaseOrderRepository purchaseOrders;
+    private dev.swirlit.indezy.repository.DocumentTermsFileRepository termsFiles;
 
     /** The Word templates; without them, as in unit tests, Word copies take the built-in layout. */
     @Autowired(required = false)
@@ -98,6 +99,12 @@ public class InvoiceService {
     @Autowired(required = false)
     void setPurchaseOrders(PurchaseOrderRepository purchaseOrders) {
         this.purchaseOrders = purchaseOrders;
+    }
+
+    /** Terms and conditions PDFs for quote style previews. */
+    @Autowired(required = false)
+    void setTermsFiles(dev.swirlit.indezy.repository.DocumentTermsFileRepository termsFiles) {
+        this.termsFiles = termsFiles;
     }
 
     /** Tells the workspace's webhooks of the changes; none until Spring sets it (unit tests build the service by hand). */
@@ -537,28 +544,41 @@ public class InvoiceService {
      */
     @Transactional(readOnly = true)
     public dev.swirlit.indezy.pdf.PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page) {
+        return stylePreview(freelanceId, identity, quote, page, DocumentLanguage.FR);
+    }
+
+    @Transactional(readOnly = true)
+    public dev.swirlit.indezy.pdf.PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page,
+                                                           DocumentLanguage language) {
+        DocumentLanguage lang = Objects.requireNonNullElse(language, DocumentLanguage.FR);
+        boolean english = lang == DocumentLanguage.EN;
         Invoice sample = new Invoice();
         sample.setStatus(InvoiceStatus.ISSUED);
-        sample.setLanguage(DocumentLanguage.FR);
+        sample.setLanguage(lang);
         java.util.Optional<Invoice> latest = invoices.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
         InvoiceBuyer buyer = latest.map(invoice -> invoice.getStatus() == InvoiceStatus.DRAFT ? clients.findById(invoice.getClientId())
             .map(InvoiceService::buyer).orElseGet(InvoiceService::sampleBuyer) : invoice.getBuyer()).orElseGet(InvoiceService::sampleBuyer);
+        BigDecimal sampleVat = Boolean.TRUE.equals(identity.vatExempt()) ? BigDecimal.ZERO :
+            BigDecimal.valueOf(Objects.requireNonNullElse(identity.vatRate(), 20.0));
         sample.setLines(latest.map(invoice -> List.copyOf(invoice.getLines())).filter(lines -> !lines.isEmpty())
-            .orElse(List.of(new InvoiceLine("Prestation de conseil (exemple)", BigDecimal.valueOf(5), BigDecimal.valueOf(600), BigDecimal.valueOf(20)))));
+            .orElse(List.of(new InvoiceLine(english ? "Consulting (example)" : "Prestation de conseil (exemple)",
+                BigDecimal.valueOf(5), BigDecimal.valueOf(600), sampleVat))));
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         sample.setNumber(Objects.requireNonNullElse(identity.invoicePrefix(), "F") + today.getYear() + "-0042");
         sample.setIssueDate(today);
         sample.setDueDate(today.plusDays(Objects.requireNonNullElse(identity.paymentTermDays(), 30)));
         if (quote && quotePdf != null) {
             Quote sampleQuote = new Quote();
-            sampleQuote.setLanguage(DocumentLanguage.FR);
+            sampleQuote.setLanguage(lang);
             sampleQuote.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.SENT);
             sampleQuote.setNumber("D" + today.getYear() + "-0042");
             sampleQuote.setIssueDate(today);
             sampleQuote.setNotes(identity.quoteNotes());
             sampleQuote.setLines(sample.getLines());
+            byte[] termsPdf = identity.quoteTermsFileId() == null || termsFiles == null ? null :
+                termsFiles.findById(identity.quoteTermsFileId()).map(dev.swirlit.indezy.model.DocumentTermsFile::getContent).orElse(null);
             return dev.swirlit.indezy.pdf.PagePreview.of(quotePdf.render(sampleQuote, quoteSeller(identity), buyer, identity.paymentTermDays(),
-                identity.quoteTerms()), page);
+                identity.quoteTerms(), termsPdf), page);
         }
         sample.setNotes(identity.invoiceNotes());
         return dev.swirlit.indezy.pdf.PagePreview.of(pdf.render(sample, quote ? quoteSeller(identity) : seller(identity), buyer), page);

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { TranslateModule } from '@ngx-translate/core';
@@ -90,13 +90,28 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class TaxCalendarComponent implements OnInit {
+export class TaxCalendarComponent implements OnInit, OnChanges {
   private readonly invoices = inject(InvoiceService);
   private readonly changes = inject(ChangeDetectorRef);
 
+  /** Incremented by the parent page when invoices change so deadlines refresh immediately. */
+  @Input() refreshKey = 0;
+
   deadlines: TaxDeadline[] = [];
+  private initialized = false;
 
   ngOnInit(): void {
+    this.initialized = true;
+    this.load();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (this.initialized && changes['refreshKey']) {
+      this.load();
+    }
+  }
+
+  private load(): void {
     this.invoices.taxCalendar().subscribe({
       next: deadlines => {
         this.deadlines = Array.isArray(deadlines) ? deadlines : [];

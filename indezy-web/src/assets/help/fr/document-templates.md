@@ -22,6 +22,8 @@ Le PDF garde la mise en page intégrée et son style ; le fichier Word est une c
 | `{{document.dueDate}}` | L'échéance d'une facture | 17 décembre 2026 |
 | `{{document.period}}` | La période d'une facture | Période : du 1 novembre 2026 au 30 novembre 2026 |
 | `{{document.validUntil}}` | La fin de validité d'un devis | 17 décembre 2026 |
+| `{{document.currency}}` | Le code devise du document | EUR |
+| `{{document.exchangeRate}}` | Le taux de change en euros pour une facture en devise | 1,0800 |
 | `{{document.draft}}` | Ce qu'un brouillon dit ne pas être, vide une fois émis | BROUILLON — ce document n'est pas une facture |
 
 ## Vous, le vendeur
@@ -68,6 +70,9 @@ Mettez `{{#lines}}` au début d'une ligne de tableau et `{{/lines}}` à sa fin :
 | `{{totals.excludingVat}}` | Le total HT | 12 025,00 € |
 | `{{totals.vat}}` | La TVA, vide en franchise | 2 405,00 € |
 | `{{totals.toPay}}` | Le montant à payer | 14 430,00 € |
+| `{{totals.excludingVatInEuros}}` | Le total HT converti en euros (facture en devise) | 11 134,26 € |
+| `{{totals.vatInEuros}}` | La TVA convertie en euros (facture en devise) | 2 226,85 € |
+| `{{totals.toPayInEuros}}` | Le montant à payer converti en euros (facture en devise) | 13 361,11 € |
 | `{{mentions}}` | Les mentions qu'exige la loi : TVA ou franchise, délai et coordonnées de paiement, absence d'escompte, pénalités de retard et indemnité de 40 € (pour un devis, sa validité et son acompte) | Paiement à 30 jours… |
 | `{{notes}}` | Les notes du document | Bon de commande 4500012345 |
 | `{{acceptance}}` | Les mots d'un devis au-dessus de la signature du client | Bon pour accord — date, signature et cachet… |

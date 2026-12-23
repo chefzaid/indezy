@@ -231,6 +231,8 @@ export interface DashboardStatsDto {
   expiringDocuments?: ExpiringDocument[];
   /** Trainings whose funding is still to ask with its deadline within 14 days or past, the soonest first. */
   trainingFundingDue?: TrainingFundingDue[];
+  /** Upcoming URSSAF declarations to declare and tax calendar deadlines within 30 days. */
+  taxReminders?: TaxReminder[];
   /** Running purchase orders with 80 % of a ceiling used or more, the most used first. */
   purchaseOrderAlerts?: PurchaseOrderAlert[];
   /** Interview steps planned in the next seven days, soonest first. */
@@ -243,6 +245,14 @@ export interface DashboardStatsDto {
 export interface DailyRateRange {
   label: string;
   count: number;
+}
+
+export interface TaxReminder {
+  kind: string;
+  dueOn: string;
+  monthOnly: boolean;
+  amount: number | null;
+  periodLabel: string | null;
 }
 
 export interface SourceRoi {
