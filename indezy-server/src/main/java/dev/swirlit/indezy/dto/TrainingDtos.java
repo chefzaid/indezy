@@ -26,7 +26,7 @@ public final class TrainingDtos {
     public record Training(Long id, String title, String provider, LocalDate startsOn, LocalDate endsOn, Integer hours, BigDecimal cost,
                            String certification, LocalDate certifiedOn, LocalDate certificationExpiresOn,
                            ComplianceDtos.Validity certificationValidity, TrainingFund fund, FundingStatus fundingStatus,
-                           LocalDate fundingDeadline, boolean fundingDue, BigDecimal fundedAmount, String notes) {
+                           LocalDate fundingDeadline, boolean fundingDue, BigDecimal fundedAmount, String notes, Long version) {
     }
 
     /** A training as written; only its title is required. */

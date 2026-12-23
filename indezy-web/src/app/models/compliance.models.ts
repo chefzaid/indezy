@@ -73,6 +73,8 @@ export interface PublicComplianceDocument {
   fileName: string;
   issuedOn: string | null;
   expiresOn: string | null;
+  sizeBytes?: number;
+  validity?: ComplianceValidity | null;
 }
 
 /** A document to renew among the dashboard's reminders; negative days once expired. */

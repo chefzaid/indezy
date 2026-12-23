@@ -217,15 +217,25 @@ export class ExpenseDialogComponent implements OnInit {
     this.form.controls.distanceKm.markAsDirty();
   }
 
+  /** The vehicle used for pricing: the expense's recorded vehicle when editing an existing mileage allowance, else the profile's vehicle. */
+  get effectiveCar(): ScaleCar | null {
+    const existing = this.data.expense;
+    if (existing?.category === 'MILEAGE' && existing.distanceKm !== null &&
+        (existing.vehicleType !== undefined || existing.vehicleHorsepower !== null)) {
+      return { type: existing.vehicleType ?? 'CAR', horsepower: existing.vehicleHorsepower, electric: existing.vehicleElectric };
+    }
+    return this.data.car ?? null;
+  }
+
   /** The vehicle's horsepower as the scale reads it: a car's 3 to 7, a motorcycle's band; null for a moped or without a vehicle. */
   get carHorsepower(): number | null {
-    const car = this.data.car;
+    const car = this.effectiveCar;
     return car ? scaleHorsepower(car.type, car.horsepower) : null;
   }
 
   /** The vehicle as the hint names it, as a translation key and its parameters. */
   get carLabel(): { key: string; params?: Record<string, string> } | null {
-    const car = this.data.car;
+    const car = this.effectiveCar;
     if (!car) {
       return null;
     }
@@ -239,7 +249,7 @@ export class ExpenseDialogComponent implements OnInit {
 
   /** The distance past which the vehicle's rate per kilometre falls, as the language writes it. */
   get carBand(): string {
-    return scaleFirstBand(this.data.car?.type).toLocaleString(this.locale);
+    return scaleFirstBand(this.effectiveCar?.type).toLocaleString(this.locale);
   }
 
   /**
@@ -247,7 +257,7 @@ export class ExpenseDialogComponent implements OnInit {
    * prices it again on saving, with the year's other allowances. Null without a car or a distance.
    */
   get mileageEstimate(): number | null {
-    const car = this.data.car;
+    const car = this.effectiveCar;
     const distance = Number(this.form.controls.distanceKm.value);
     if (!car || !distance || distance < 1 || distance > MAX_DISTANCE_KM) {
       return null;
@@ -272,7 +282,7 @@ export class ExpenseDialogComponent implements OnInit {
     return this.needsReceipt && !this.receipt;
   }
 
-  /** Adds the file picked as the receipt, replacing the one before. */
+  /** Adds the file picked as the receipt, transcoding WebP to PNG when possible so PDF reports always embed it. */
   pickReceipt(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -282,6 +292,15 @@ export class ExpenseDialogComponent implements OnInit {
     }
     this.isUploading = true;
     this.receiptError = null;
+    const isWebp = file.type === 'image/webp' || /\.webp$/i.test(file.name);
+    if (isWebp && typeof createImageBitmap === 'function') {
+      void this.transcodeWebp(file).then(converted => this.sendReceipt(converted));
+      return;
+    }
+    this.sendReceipt(file);
+  }
+
+  private sendReceipt(file: File): void {
     this.expenses.uploadReceipt(file).subscribe({
       next: receipt => {
         this.receipt = receipt;
@@ -294,6 +313,30 @@ export class ExpenseDialogComponent implements OnInit {
         this.receiptError = error.status === 409 ? 'expenses.receiptTooMany' : 'expenses.receiptRefused';
       }
     });
+  }
+
+  private async transcodeWebp(file: File): Promise<File> {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        bitmap.close();
+        return file;
+      }
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) {
+        return file;
+      }
+      const pngName = file.name.replace(/\.webp$/i, '.png') || 'receipt.png';
+      return new File([blob], pngName, { type: 'image/png' });
+    } catch {
+      return file;
+    }
   }
 
   /**
@@ -399,7 +442,7 @@ export class ExpenseDialogComponent implements OnInit {
 
   save(): void {
     this.triedSaving = true;
-    if (this.form.invalid || this.vatTooHigh || this.isUploading || this.receiptMissing || (this.driven && !this.data.car)) {
+    if (this.form.invalid || this.vatTooHigh || this.isUploading || this.receiptMissing || (this.driven && !this.effectiveCar)) {
       this.form.markAllAsTouched();
       return;
     }

@@ -50,6 +50,9 @@ public class ActivityReportDto {
     private Instant decidedAt;
     @ToString.Exclude
     private String decisionComment;
+    /** Active (non-credited) invoice linked to this month's report, if already invoiced. */
+    private Long invoiceId;
+    private String invoiceNumber;
     private LocalDateTime updatedAt;
     private Long version;
 }

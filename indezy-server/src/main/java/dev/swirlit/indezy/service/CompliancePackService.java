@@ -16,13 +16,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Packs of compliance documents shared through one link (see docs/features.md#compliance-documents): the link's token
@@ -86,13 +94,55 @@ public class CompliancePackService {
     public ComplianceDtos.PublicPack open(String token) {
         CompliancePack pack = valid(token);
         packs.opened(pack.getId(), clock.instant());
+        LocalDate today = LocalDate.now(clock.withZone(ZoneId.of("Europe/Paris")));
         List<ComplianceDtos.PublicDocument> shared = pack.getDocumentIds().isEmpty() ? List.of() :
             documents.findSummaries(pack.getFreelanceId(), pack.getDocumentIds()).stream()
                 .map(summary -> new ComplianceDtos.PublicDocument(summary.getId(), summary.getType(), summary.getLabel(), summary.getFileName(),
-                    summary.getIssuedOn(), summary.getExpiresOn()))
+                    summary.getIssuedOn(), summary.getExpiresOn(), summary.getSizeBytes(),
+                    ComplianceDocumentService.validity(summary.getExpiresOn(), today)))
                 .toList();
         String sharedBy = freelances.findById(pack.getFreelanceId()).map(CompliancePackService::name).orElse("");
         return new ComplianceDtos.PublicPack(sharedBy, pack.getRecipient(), pack.getExpiresAt(), shared);
+    }
+
+    /** All documents still in the pack bundled as one ZIP archive. */
+    @Transactional(readOnly = true)
+    public ComplianceDocumentService.StoredFile zip(String token) {
+        CompliancePack pack = valid(token);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Set<String> usedNames = new HashSet<>();
+        try (ZipOutputStream zos = new ZipOutputStream(out)) {
+            for (Long docId : pack.getDocumentIds().stream().sorted().toList()) {
+                documents.findByIdAndFreelanceId(docId, pack.getFreelanceId()).ifPresent(doc -> {
+                    String entryName = uniqueEntryName(doc.getFileName(), usedNames);
+                    try {
+                        zos.putNextEntry(new ZipEntry(entryName));
+                        zos.write(doc.getContent());
+                        zos.closeEntry();
+                    } catch (IOException e) {
+                        throw new UncheckedIOException("Could not write compliance pack zip entry", e);
+                    }
+                });
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not build compliance pack zip", e);
+        }
+        return new ComplianceDocumentService.StoredFile("compliance-pack.zip", "application/zip", out.toByteArray());
+    }
+
+    private static String uniqueEntryName(String raw, Set<String> used) {
+        String base = raw == null || raw.isBlank() ? "document" : raw.replace('/', '_').replace('\\', '_');
+        if (used.add(base)) {
+            return base;
+        }
+        int dot = base.lastIndexOf('.');
+        String stem = dot > 0 ? base.substring(0, dot) : base;
+        String ext = dot > 0 ? base.substring(dot) : "";
+        int index = 2;
+        while (!used.add(stem + "-" + index + ext)) {
+            index++;
+        }
+        return stem + "-" + index + ext;
     }
 
     /** One of the pack's documents, through its link. */

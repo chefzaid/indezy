@@ -42,6 +42,10 @@ export class ComplianceShareDialogComponent {
   });
   noneChosen = false;
 
+  get hasExpiredSelected(): boolean {
+    return this.data.documents.some(document => document.validity === 'EXPIRED' && this.selected.has(document.id));
+  }
+
   toggle(id: number, checked: boolean): void {
     if (checked) {
       this.selected.add(id);

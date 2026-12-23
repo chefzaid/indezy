@@ -24,6 +24,7 @@ export interface TrainingDetails {
   fundingDeadline?: string | null;
   fundedAmount?: number | null;
   notes?: string | null;
+  version?: number;
 }
 
 /** A training as shown: its certification's validity, and whether its funding request is due within 14 days or late. */

@@ -69,6 +69,15 @@ public class ExpenseController {
         return PdfResponses.attachment(reports.report(workspace(), YearMonth.of(year, month), language, projectId));
     }
 
+    @Operation(summary = "A year's or month's expenses exported as a spreadsheet-safe CSV register")
+    @GetMapping("/export/csv")
+    public ResponseEntity<byte[]> exportCsv(@RequestParam @Min(2000) @Max(2100) int year,
+                                            @RequestParam(required = false) @Min(1) @Max(12) Integer month,
+                                            @RequestParam(defaultValue = "FR") DocumentLanguage language) {
+        var file = expenses.exportCsv(workspace(), year, month, language);
+        return DocumentResponses.of(file.fileName(), "text/csv;charset=UTF-8", file.content(), false);
+    }
+
     @Operation(summary = "Record an expense")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

@@ -26,6 +26,9 @@
         }
       </mat-select>
     </mat-form-field>
+    @if (hasExpiredSelected) {
+      <p class="form-error" role="status" data-expired-warning>{{ 'compliance.shareExpiredWarning' | translate }}</p>
+    }
     @if (noneChosen) {
       <p class="form-error" role="alert">{{ 'compliance.noneChosen' | translate }}</p>
     }

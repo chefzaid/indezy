@@ -61,6 +61,13 @@ export class ExpenseService {
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
+  /** Exports a year's (or single month's) expenses as a spreadsheet-safe CSV register. */
+  exportCsv(year: number, month?: number | null, language: 'FR' | 'EN' = 'FR'): Observable<Blob> {
+    const params: Record<string, string | number> = month ? { year, month, language } : { year, language };
+    return this.http.get(`${this.API_URL}/export/csv`, { params, responseType: 'blob',
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/${id}`);
   }

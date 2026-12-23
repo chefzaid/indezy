@@ -62,13 +62,15 @@ class InvoiceIntegrationTest extends TwoAccountsIntegrationTest {
             "projectId", project, "rebillable", true, "receiptId", receipt(alice)), Map.class);
         assertThat(call(alice, HttpMethod.POST, "/expenses", Map.of("spentOn", "2026-10-07", "category", "PARKING", "amount", 12,
             "rebillable", true, "receiptId", receipt(alice)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        // Paid back by the client, the rebillable ones cost nothing: only the hotel's 100 € before VAT does, at the reversion rate.
-        Map<String, Object> summary = call(alice, HttpMethod.GET, "/expenses/summary/2026", null, Map.class).getBody();
-        double reversionRate = ((Number) summary.get("reversionRate")).doubleValue();
-        assertThat(summary).containsEntry("total", 224.0).containsEntry("rebilled", 114.0).containsEntry("deductible", 203.63)
-            .containsEntry("netCost", reversionRate);
+        // Unbilled rebillable expenses are tracked in toRebill until attached to an invoice; only invoiced ones leave netCost.
+        Map<String, Object> summaryBefore = call(alice, HttpMethod.GET, "/expenses/summary/2026", null, Map.class).getBody();
+        assertThat(summaryBefore).containsEntry("total", 224.0).containsEntry("rebilled", 0.0).containsEntry("toRebill", 114.0)
+            .containsEntry("deductible", 203.63);
         Map<String, Object> fromReport = Map.of("projectId", project, "year", 2026, "month", 10);
         Map<String, Object> draft = call(alice, HttpMethod.POST, "/invoices/from-report", fromReport, Map.class).getBody();
+        // Once attached to the draft invoice, the 84 € train expense moves from toRebill to rebilled.
+        Map<String, Object> summaryAfter = call(alice, HttpMethod.GET, "/expenses/summary/2026", null, Map.class).getBody();
+        assertThat(summaryAfter).containsEntry("rebilled", 84.0).containsEntry("toRebill", 30.0);
         assertThat(draft).containsEntry("language", "FR").containsEntry("totalExcludingVat", 1476.36);
         assertThat((List<Map<String, Object>>) draft.get("lines")).satisfiesExactly(line -> assertThat(line)
             .containsEntry("description", "Prestation : Architecte — octobre 2026").containsEntry("quantity", 2.0)

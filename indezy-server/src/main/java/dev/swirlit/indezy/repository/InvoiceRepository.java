@@ -32,11 +32,15 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     Optional<Invoice> findFirstByActivityReportIdAndStatusNot(Long activityReportId, InvoiceStatus status);
 
+    List<Invoice> findByActivityReportIdInAndStatusNot(java.util.Collection<Long> activityReportIds, InvoiceStatus status);
+
     boolean existsByActivityReportIdAndStatusNot(Long activityReportId, InvoiceStatus status);
 
     boolean existsByClientId(Long clientId);
 
     boolean existsByProjectId(Long projectId);
+
+    List<Invoice> findByProjectId(Long projectId);
 
     List<Invoice> findByCreditedInvoiceIdAndNumberIsNotNull(Long creditedInvoiceId);
 

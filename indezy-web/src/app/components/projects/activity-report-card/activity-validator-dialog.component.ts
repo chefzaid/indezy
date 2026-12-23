@@ -158,6 +158,10 @@ const NEW_CONTACT = -1;
         <button mat-stroked-button type="button" (click)="sendWithout()" [disabled]="isSaving" data-validator-without>
           {{ 'activityReports.validator.sendWithout' | translate }}
         </button>
+      } @else if (data.contactId) {
+        <button mat-stroked-button type="button" (click)="clearValidator()" [disabled]="isSaving" data-validator-clear>
+          {{ 'activityReports.validator.clear' | translate }}
+        </button>
       }
       <button mat-flat-button color="primary" type="button" (click)="confirm()" [disabled]="!canConfirm || isSaving" data-validator-confirm>
         {{ (data.sending ? 'activityReports.validator.send' : 'activityReports.validator.save') | translate }}
@@ -257,6 +261,10 @@ export class ActivityValidatorDialogComponent implements OnInit {
 
   sendWithout(): void {
     this.dialogRef.close({ contactId: null });
+  }
+
+  clearValidator(): void {
+    this.dialogRef.close({ contactId: null, secondaryContactId: null });
   }
 
   confirm(): void {

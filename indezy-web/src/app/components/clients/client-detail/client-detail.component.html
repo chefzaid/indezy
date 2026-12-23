@@ -130,6 +130,33 @@
             </mat-card-content>
           </mat-card>
 
+          @if (nonSolicitationClauses.length > 0) {
+            <mat-card class="info-card" data-client-non-solicitation>
+              <mat-card-content>
+                <h2 class="card-title"><mat-icon>gavel</mat-icon>{{ 'projects.form.nonSolicitation' | translate }}</h2>
+                @for (clause of nonSolicitationClauses; track clause.projectId; let last = $last) {
+                  <div class="info-item">
+                    <span class="info-label">
+                      <a [routerLink]="['/projects', clause.projectId]">{{ clause.role }}</a>
+                      @if (clause.counterparty) {
+                        <span> ({{ clause.counterparty }})</span>
+                      }
+                    </span>
+                    <span class="info-value">
+                      {{ clause.months }} {{ 'common.months' | translate }}
+                      @if (clause.endsOn) {
+                        · {{ 'projects.nonSolicitation.until' | translate:{ date: (clause.endsOn | date:'mediumDate') } }}
+                      }
+                    </span>
+                  </div>
+                  @if (!last) {
+                    <mat-divider></mat-divider>
+                  }
+                }
+              </mat-card-content>
+            </mat-card>
+          }
+
           @if (hasCustomActivityReportTemplate()) {
             <mat-card class="info-card" data-client-cra-template>
               <mat-card-content>

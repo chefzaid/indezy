@@ -51,6 +51,27 @@
         }
       </section>
     }
+    @if (getExpiringCertifications().length > 0) {
+      <section class="reminder-card accent-brown" data-expiring-certifications>
+        <h3 class="reminder-title">
+          <mat-icon>workspace_premium</mat-icon>
+          {{ 'dashboard.charts.expiringCertifications' | translate }}
+          <span class="count">{{ getExpiringCertifications().length }}</span>
+        </h3>
+        @for (cert of visible(getExpiringCertifications(), 'certifications'); track cert.trainingId) {
+          <a class="reminder-row" routerLink="/documents">
+            <span class="primary">{{ cert.certification }}</span>
+            <span class="secondary">{{ cert.title }}</span>
+            <span class="meta">{{ (cert.daysLeft < 0 ? countKey('dashboard.charts.expiredDaysAgo', -cert.daysLeft) : countKey('dashboard.charts.expiresInDays', cert.daysLeft, true)) | translate:{ days: (cert.daysLeft < 0 ? -cert.daysLeft : cert.daysLeft) } }}</span>
+          </a>
+        }
+        @if (getExpiringCertifications().length > collapsedSize) {
+          <button type="button" class="toggle-btn" (click)="toggle('certifications')">
+            {{ isExpanded('certifications') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getExpiringCertifications().length }) }}
+          </button>
+        }
+      </section>
+    }
     @if (getTaxReminders().length > 0) {
       <section class="reminder-card accent-orange" data-tax-reminders>
         <h3 class="reminder-title">
@@ -106,16 +127,57 @@
         </h3>
         @for (alert of visible(getPurchaseOrderAlerts(), 'purchaseOrders'); track alert.orderId) {
           <a class="reminder-row" [routerLink]="['/projects', alert.projectId]">
-            <span class="primary">{{ alert.number }} · {{ 'dashboard.charts.percentUsed' | translate:{ percent: alert.percentUsed } }}</span>
+            <span class="primary">{{ alert.number }}@if (alert.percentUsed > 0) { · {{ 'dashboard.charts.percentUsed' | translate:{ percent: alert.percentUsed } }} }</span>
             <span class="secondary">{{ alert.projectRole }}</span>
             @if (alert.daysLeft !== null) {
               <span class="meta">{{ countKey(alert.exceeded ? 'purchaseOrders.daysOver' : 'purchaseOrders.daysLeft', alert.daysLeft < 0 ? -alert.daysLeft : alert.daysLeft) | translate:{ days: (alert.daysLeft < 0 ? -alert.daysLeft : alert.daysLeft) } }}</span>
+            } @else if (alert.daysUntilEnd !== null && alert.daysUntilEnd !== undefined && alert.daysUntilEnd >= 0) {
+              <span class="meta">{{ countKey('dashboard.charts.expiresInDays', alert.daysUntilEnd, true) | translate:{ days: alert.daysUntilEnd } }}</span>
             }
           </a>
         }
         @if (getPurchaseOrderAlerts().length > collapsedSize) {
           <button type="button" class="toggle-btn" (click)="toggle('purchaseOrders')">
             {{ isExpanded('purchaseOrders') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getPurchaseOrderAlerts().length }) }}
+          </button>
+        }
+      </section>
+    }
+    @if (getPendingReferrals().length > 0) {
+      <section class="reminder-card accent-teal" data-referrals-summary>
+        <h3 class="reminder-title">
+          <mat-icon>handshake</mat-icon>
+          {{ 'dashboard.charts.referralsTitle' | translate }}
+          <span class="count">{{ getPendingReferrals().length }}</span>
+        </h3>
+        @if (referralSummary && (referralSummary.toPay > 0 || referralSummary.toReceive > 0)) {
+          <p class="bench-meta">
+            @if (referralSummary.toReceive > 0) {
+              <span>{{ 'dashboard.charts.referralsToReceive' | translate:{ amount: (referralSummary.toReceive | number:'1.0-0') } }}</span>
+            }
+            @if (referralSummary.toReceive > 0 && referralSummary.toPay > 0) {
+              <span> · </span>
+            }
+            @if (referralSummary.toPay > 0) {
+              <span>{{ 'dashboard.charts.referralsToPay' | translate:{ amount: (referralSummary.toPay | number:'1.0-0') } }}</span>
+            }
+          </p>
+        }
+        @for (item of visible(getPendingReferrals(), 'referrals'); track item.projectId) {
+          <a class="reminder-row" [routerLink]="['/projects', item.projectId]">
+            <span class="primary">{{ item.referral.referrer }} · {{ 'referral.directions.' + item.referral.direction | translate }}</span>
+            <span class="secondary">{{ item.role }}@if (item.clientName) { · {{ item.clientName }} }</span>
+            <span class="meta">
+              @if (item.bonus !== null) {
+                {{ item.bonus | number:'1.0-0' }} € ·
+              }
+              {{ 'referral.statuses.' + item.referral.status | translate }}
+            </span>
+          </a>
+        }
+        @if (getPendingReferrals().length > collapsedSize) {
+          <button type="button" class="toggle-btn" (click)="toggle('referrals')">
+            {{ isExpanded('referrals') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getPendingReferrals().length }) }}
           </button>
         }
       </section>

@@ -238,7 +238,7 @@
             }
             @case ('REMINDERS') {
               @if (dashboardStats) {
-                <app-dashboard-reminders [stats]="dashboardStats"></app-dashboard-reminders>
+                <app-dashboard-reminders [stats]="dashboardStats" [referralSummary]="referralSummary"></app-dashboard-reminders>
               }
             }
             @case ('OFFERS') {

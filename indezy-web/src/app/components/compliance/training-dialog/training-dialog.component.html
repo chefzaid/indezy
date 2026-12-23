@@ -82,7 +82,10 @@
     </mat-form-field>
     @if (form.touched && form.invalid) {
       <p class="form-error" role="alert" data-training-error>
-        {{ (form.hasError('endsBeforeStart') ? 'trainings.endsBeforeStart' : 'trainings.invalid') | translate }}
+        {{ (form.hasError('endsBeforeStart') ? 'trainings.endsBeforeStart'
+          : form.hasError('certificationRequiredForDates') ? 'trainings.certificationRequiredForDates'
+            : form.hasError('certExpiresBeforeCertified') ? 'trainings.certExpiresBeforeCertified'
+              : 'trainings.invalid') | translate }}
       </p>
     }
   </mat-dialog-content>

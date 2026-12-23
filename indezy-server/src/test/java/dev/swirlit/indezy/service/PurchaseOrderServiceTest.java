@@ -86,19 +86,21 @@ class PurchaseOrderServiceTest {
 
     @Test
     void alertsOnlyOnOrdersRunningToday() {
-        // All used in full (EXCEEDED needs more than the ceiling), but one starts tomorrow and one ended yesterday.
+        // Exceeded orders stay alerted even past periodEnd; non-exceeded ended orders and future orders do not alert.
         PurchaseOrder full = order(1L, LocalDate.of(2026, 10, 1), null, "4", null);
         PurchaseOrder future = order(2L, TODAY.plusDays(1), null, "1", null);
-        PurchaseOrder ended = order(3L, LocalDate.of(2026, 10, 1), TODAY.minusDays(1), "1", null);
+        PurchaseOrder endedExceeded = order(3L, LocalDate.of(2026, 10, 1), TODAY.minusDays(1), "1", null);
         PurchaseOrder endsToday = order(4L, LocalDate.of(2026, 10, 1), TODAY, "3", null);
-        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(full, future, ended, endsToday));
+        PurchaseOrder endedNear = order(5L, LocalDate.of(2026, 10, 1), TODAY.minusDays(1), "4", null);
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(full, future, endedExceeded, endsToday, endedNear));
 
         List<DashboardStatsDto.PurchaseOrderAlert> alerts = service.alerts(7L);
 
-        assertThat(alerts).extracting(DashboardStatsDto.PurchaseOrderAlert::getOrderId).containsExactly(4L, 1L);
+        assertThat(alerts).extracting(DashboardStatsDto.PurchaseOrderAlert::getOrderId).containsExactly(3L, 4L, 1L);
         assertThat(alerts.get(0).isExceeded()).isTrue();
-        assertThat(alerts.get(1).isExceeded()).isFalse();
-        assertThat(alerts.get(1).getPercentUsed()).isEqualTo(100);
+        assertThat(alerts.get(1).isExceeded()).isTrue();
+        assertThat(alerts.get(2).isExceeded()).isFalse();
+        assertThat(alerts.get(2).getPercentUsed()).isEqualTo(100);
     }
 
     @Test

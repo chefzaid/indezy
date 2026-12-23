@@ -19,7 +19,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, debounceTime, forkJoin } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
-import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
+import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ExpenseService } from '../../services/expense/expense.service';
 import { BillingService } from '../../services/billing/billing.service';
@@ -115,6 +115,7 @@ export class InvoicesComponent implements OnInit {
   filterYears: number[] = [];
   exportYears: number[] = [];
   expenseYears: number[] = [];
+  rebillableExpenses: Expense[] = [];
   /** Incremented when invoices change so Ceilings, URSSAF, and Tax Calendar reload automatically. */
   taxRefreshKey = 0;
   outstanding = 0;
@@ -255,7 +256,8 @@ export class InvoicesComponent implements OnInit {
         this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0,
-          defaultNotes: !invoice && !draft ? this.billing?.invoiceNotes ?? null : null };
+          defaultNotes: !invoice && !draft ? this.billing?.invoiceNotes ?? null : null,
+          rebillableExpenses: invoice?.kind === 'CREDIT_NOTE' ? [] : this.rebillableExpenses };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
           .afterClosed().subscribe((draft?: InvoiceDraft) => {
             if (draft) {
@@ -539,6 +541,7 @@ export class InvoicesComponent implements OnInit {
     this.expenseService.list(undefined, true).subscribe({
       next: expenses => {
         this.expenseYears = [...new Set(expenses.map(e => Number((e.spentOn ?? '').slice(0, 4))).filter(y => y > 0))];
+        this.rebillableExpenses = expenses.filter(e => e.rebillable && !e.invoiceId);
         this.recompute();
       },
       error: () => undefined
@@ -552,6 +555,7 @@ export class InvoicesComponent implements OnInit {
         const known = this.invoices.some(item => item.id === invoice.id);
         this.invoices = known ? this.invoices.map(item => item.id === invoice.id ? invoice : item) : [invoice, ...this.invoices];
         this.taxRefreshKey++;
+        this.loadExpenseYears();
         this.notifications.success(successKey);
         saved?.();
       },

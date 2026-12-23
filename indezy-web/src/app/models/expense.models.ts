@@ -224,6 +224,8 @@ export interface ExpenseSummary {
   reversionRate: number;
   months: number[];
   byCategory: Partial<Record<ExpenseCategory, number>>;
-  /** Rebilled to clients, VAT included: paid back, left out of the net cost. */
+  /** Rebilled to clients on an invoice, VAT included: paid back, left out of the net cost. */
   rebilled: number;
+  /** Marked rebillable but not yet attached to any invoice, VAT included. */
+  toRebill?: number;
 }

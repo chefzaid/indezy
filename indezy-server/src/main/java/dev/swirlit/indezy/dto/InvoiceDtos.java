@@ -81,10 +81,12 @@ public final class InvoiceDtos {
         @NotEmpty @Size(max = 50) List<@Valid Line> lines,
         InvoiceCurrency currency,
         @DecimalMin(value = "0", inclusive = false) @Digits(integer = 8, fraction = 6) BigDecimal exchangeRate,
-        Long version) {
+        Long version,
+        List<@NotNull Long> expenseIds) {
 
         public Draft {
             lines = lines == null ? null : List.copyOf(lines);
+            expenseIds = expenseIds == null ? null : List.copyOf(expenseIds);
         }
     }
 

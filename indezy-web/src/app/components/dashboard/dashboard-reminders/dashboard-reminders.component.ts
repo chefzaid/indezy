@@ -12,8 +12,8 @@ import { ProjectService } from '../../../services/project/project.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import {
   DashboardStatsDto, MissionEndingSoon, StaleOpportunity, UpcomingRenewal, OnThisDayItem, DormantContact, FollowUpDue, OverdueInvoice,
-  PurchaseOrderAlert, ExpiringDocument, TrainingFundingDue, TaxReminder, StatusSuggestion,
-  UpcomingInterview
+  PurchaseOrderAlert, ExpiringDocument, TrainingFundingDue, ExpiringCertification, TaxReminder, StatusSuggestion,
+  UpcomingInterview, ProjectReferralSummary, ProjectReferralView
 } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { ClientEmailDialogComponent } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
@@ -48,6 +48,7 @@ export class DashboardRemindersComponent {
   readonly countKey = countKey;
 
   @Input() stats: DashboardStatsDto | null = null;
+  @Input() referralSummary: ProjectReferralSummary | null = null;
 
   /** Reminder lists show this many rows until the user expands them. */
   static readonly COLLAPSED_SIZE = 5;
@@ -110,7 +111,12 @@ export class DashboardRemindersComponent {
     return !!this.stats?.benchPlan || this.getUpcomingInterviews().length + this.getMissionsEndingSoon().length + this.getUpcomingRenewals().length +
       this.getOnThisDay().length + this.getDormantContacts().length + this.getStaleOpportunities().length +
       this.getFollowUpsDue().length + this.getStatusSuggestions().length + this.getOverdueInvoices().length + this.getPurchaseOrderAlerts().length +
-      this.getExpiringDocuments().length + this.getTrainingFundingDue().length + this.getTaxReminders().length > 0;
+      this.getExpiringDocuments().length + this.getTrainingFundingDue().length + this.getExpiringCertifications().length +
+      this.getTaxReminders().length + this.getPendingReferrals().length > 0;
+  }
+
+  getPendingReferrals(): ProjectReferralView[] {
+    return (this.referralSummary?.referrals ?? []).filter(item => item.referral.status !== 'PAID');
   }
 
   /** The share of this week's goal reached, for the bar. */
@@ -177,6 +183,10 @@ export class DashboardRemindersComponent {
 
   getTrainingFundingDue(): TrainingFundingDue[] {
     return this.stats?.trainingFundingDue ?? [];
+  }
+
+  getExpiringCertifications(): ExpiringCertification[] {
+    return this.stats?.expiringCertifications ?? [];
   }
 
   getTaxReminders(): TaxReminder[] {

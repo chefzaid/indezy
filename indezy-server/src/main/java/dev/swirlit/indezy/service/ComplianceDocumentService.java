@@ -87,15 +87,34 @@ public class ComplianceDocumentService {
         return replaceFile(freelanceId, id, file, null);
     }
 
+    public ComplianceDtos.Document replaceFile(Long freelanceId, Long id, MultipartFile file, Long expectedVersion) throws IOException {
+        return replaceFile(freelanceId, id, file, expectedVersion, null, null);
+    }
+
     /**
      * Replaces the stored file of an existing compliance document in place (validating and scanning outside any DB
-     * transaction, checking optimistic-lock version when supplied) so active share packs serve the updated file.
+     * transaction, checking optimistic-lock version when supplied), optionally updating renewal dates atomically so
+     * active share packs serve the renewed document immediately.
      */
-    public ComplianceDtos.Document replaceFile(Long freelanceId, Long id, MultipartFile file, Long expectedVersion) throws IOException {
+    public ComplianceDtos.Document replaceFile(Long freelanceId, Long id, MultipartFile file, Long expectedVersion,
+                                               LocalDate issuedOn, LocalDate expiresOn) throws IOException {
         ValidatedFile validated = validateAndScan(freelanceId, file);
         return transactions.write(() -> {
             ComplianceDocument document = document(freelanceId, id);
             OptimisticLocks.check(ComplianceDocument.class, id, expectedVersion, document.getVersion());
+            if (issuedOn != null || expiresOn != null) {
+                LocalDate effectiveIssued = issuedOn != null ? issuedOn : document.getIssuedOn();
+                LocalDate effectiveExpires = expiresOn;
+                Integer months = document.getType() == null ? null : document.getType().getValidityMonths();
+                if (effectiveExpires == null && issuedOn != null && months != null) {
+                    effectiveExpires = issuedOn.plusMonths(months);
+                }
+                if (effectiveExpires != null && effectiveIssued != null && effectiveExpires.isBefore(effectiveIssued)) {
+                    throw new FieldRejectedException("expiresOn", "The document expires before it was issued");
+                }
+                document.setIssuedOn(effectiveIssued);
+                document.setExpiresOn(effectiveExpires);
+            }
             document.setFileName(validated.name());
             document.setContentType(validated.type().contentType());
             document.setSizeBytes(validated.content().length);

@@ -111,6 +111,20 @@
       <mat-icon>add</mat-icon>
       {{ 'invoices.addLine' | translate }}
     </button>
+    @if (availableRebillableExpenses.length > 0 && canAddLine) {
+      <mat-form-field appearance="outline" class="full" data-attach-rebillable>
+        <mat-label>{{ 'invoices.attachRebillableExpense' | translate }}</mat-label>
+        <mat-select [value]="null" (selectionChange)="attachExpense($event.value); $event.source.value = null">
+          @for (expense of availableRebillableExpenses; track expense.id) {
+            <mat-option [value]="expense">
+              {{ expense.spentOn }} · {{ expense.label || ('expenses.categories.' + expense.category | translate) }}
+              @if (expense.projectRole) { ({{ expense.projectRole }}) }
+              — {{ expense.amount | number:'1.2-2' }} €
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
 
     <dl class="totals" data-draft-totals>
       <div><dt>{{ 'invoices.totalExcludingVat' | translate }}</dt><dd>{{ totals.excludingVat | number:'1.2-2' }} {{ symbol }}</dd></div>

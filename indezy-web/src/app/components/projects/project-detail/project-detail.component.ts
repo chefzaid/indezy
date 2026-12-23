@@ -21,6 +21,7 @@ import { NetworkShare, ShareToNetworkComponent } from '../../network/share/share
 import { milestoneShare, projectShare } from '../../network/share/network-shares';
 
 import { ProjectService } from '../../../services/project/project.service';
+import { missionLastDay } from '../../../services/project/project-filter.util';
 import {
   InterviewStepDto,
   DEFAULT_DAYS_PER_YEAR,
@@ -550,6 +551,26 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     const date = fromIsoDate(dateString);
     if (!date) { return this.translate.instant('common.notSpecified'); }
     return formatDate(date, 'mediumDate', this.locale);
+  }
+
+  onContractChecksChanged(updated: ProjectDto): void {
+    if (this.project) {
+      this.project = { ...this.project, contractChecks: updated.contractChecks, version: updated.version ?? this.project.version };
+    }
+  }
+
+  /** Computed expiry date (ISO yyyy-MM-dd) of the mission's non-solicitation clause when its last day is known. */
+  nonSolicitationEndsOn(): string | null {
+    const months = this.project?.nonSolicitationMonths;
+    const last = this.project ? missionLastDay(this.project) : undefined;
+    if (!months || !last) {
+      return null;
+    }
+    const [y, m, d] = last.split('-').map(Number);
+    const target = new Date(Date.UTC(y, m - 1 + months, 1));
+    const maxDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+    target.setUTCDate(Math.min(d, maxDay));
+    return target.toISOString().slice(0, 10);
   }
 
   calculateTotalRevenue(): number {

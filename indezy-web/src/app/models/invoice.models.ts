@@ -95,6 +95,8 @@ export interface InvoiceDraft {
   exchangeRate?: number | null;
   /** The version read, refused on save when another tab saved it meanwhile. */
   version?: number;
+  /** Optional unbilled rebillable expense IDs attached to this draft invoice. */
+  expenseIds?: number[];
 }
 
 /** A month's activity report that can be invoiced: days worked, not rejected, not invoiced yet. */

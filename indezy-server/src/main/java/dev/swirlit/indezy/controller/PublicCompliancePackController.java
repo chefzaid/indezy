@@ -43,4 +43,11 @@ public class PublicCompliancePackController {
         ComplianceDocumentService.StoredFile file = packs.document(token, id);
         return DocumentResponses.of(file.fileName(), file.contentType(), file.content(), false);
     }
+
+    @Operation(summary = "All shared documents bundled as a ZIP archive")
+    @GetMapping("/zip")
+    public ResponseEntity<byte[]> zip(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
+        ComplianceDocumentService.StoredFile file = packs.zip(token);
+        return DocumentResponses.of(file.fileName(), file.contentType(), file.content(), false);
+    }
 }

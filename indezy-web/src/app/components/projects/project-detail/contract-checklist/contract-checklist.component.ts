@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -24,6 +24,7 @@ export class ContractChecklistComponent implements OnChanges {
   private readonly changes = inject(ChangeDetectorRef);
 
   @Input({ required: true }) project!: ProjectDto;
+  @Output() readonly changed = new EventEmitter<ProjectDto>();
 
   checks: ContractCheck[] = [];
 
@@ -56,7 +57,8 @@ export class ContractChecklistComponent implements OnChanges {
       .map(check => ({ point: check.point, checked: check.checked, note: check.note?.trim() || null }));
     this.projectService.replaceContractChecks(this.project.id!, checks).subscribe({
       next: project => {
-        this.project = { ...this.project, contractChecks: project.contractChecks ?? [] };
+        this.project = { ...this.project, contractChecks: project.contractChecks ?? [], version: project.version ?? this.project.version };
+        this.changed.emit(this.project);
         this.changes.markForCheck();
       },
       error: () => {

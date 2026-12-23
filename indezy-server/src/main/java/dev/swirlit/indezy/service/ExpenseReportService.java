@@ -51,7 +51,7 @@ public class ExpenseReportService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile report(Long freelanceId, YearMonth month, DocumentLanguage language, Long projectId) {
         ExpenseReportDocument document = transactions.read(() -> document(freelanceId, month, language, projectId));
-        return new ActivityReportService.PdfFile(fileName(month, language), renderer.render(document));
+        return new ActivityReportService.PdfFile(fileName(month, language, document.missionRole()), renderer.render(document));
     }
 
     private ExpenseReportDocument document(Long freelanceId, YearMonth month, DocumentLanguage language, Long projectId) {
@@ -101,6 +101,29 @@ public class ExpenseReportService {
 
     /** {@code note-de-frais-2026-11.pdf}, or {@code expense-report-2026-11.pdf} in English. */
     static String fileName(YearMonth month, DocumentLanguage language) {
-        return (language == DocumentLanguage.EN ? "expense-report-" : "note-de-frais-") + month + ".pdf";
+        return fileName(month, language, null);
+    }
+
+    /** Includes a normalized ASCII mission slug when scoped to a single mission. */
+    static String fileName(YearMonth month, DocumentLanguage language, String missionRole) {
+        String base = (language == DocumentLanguage.EN ? "expense-report-" : "note-de-frais-") + month;
+        String slug = slug(missionRole);
+        return base + (slug.isEmpty() ? "" : "-" + slug) + ".pdf";
+    }
+
+    private static String slug(String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        String clean = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "")
+            .toLowerCase(java.util.Locale.ROOT)
+            .replaceAll("[^a-z0-9]+", "-")
+            .replaceAll("(?:^-)|(?:-$)", "");
+        if (clean.length() <= 40) {
+            return clean;
+        }
+        int cut = clean.lastIndexOf('-', 40);
+        return cut > 0 ? clean.substring(0, cut) : clean.substring(0, 40);
     }
 }

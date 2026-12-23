@@ -10,7 +10,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../services/auth/auth.service';
 import { ProjectService } from '../../services/project/project.service';
-import { User, ProjectDto, DashboardStatsDto, PROJECT_STATUS_COLORS } from '../../models';
+import { ProjectReferralService } from '../../services/project/project-referral.service';
+import { User, ProjectDto, DashboardStatsDto, PROJECT_STATUS_COLORS, ProjectReferralSummary } from '../../models';
 import { DashboardRemindersComponent } from './dashboard-reminders/dashboard-reminders.component';
 import { DailyRateChartComponent } from './daily-rate-chart/daily-rate-chart.component';
 import { DashboardOffersComponent } from './dashboard-offers/dashboard-offers.component';
@@ -25,7 +26,7 @@ import { SeasonPickerComponent } from '../seasons/season-picker/season-picker.co
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { Season } from '../../models/season.models';
-import { forkJoin, of, skip, Subscription } from 'rxjs';
+import { catchError, forkJoin, of, skip, Subscription } from 'rxjs';
 import { Chart, ChartConfiguration } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../shared/charts/chart-theme';
 import { registerAppCharts } from '../../shared/charts/register-charts';
@@ -70,6 +71,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   recentProjects: ProjectDto[] = [];
   viewMode: ViewMode = 'overview';
   dashboardStats: DashboardStatsDto | null = null;
+  referralSummary: ProjectReferralSummary | null = null;
   loadFailed = false;
 
   /** Season whose dashboard is shown; null shows every opportunity. */
@@ -97,6 +99,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private statusChart: Chart | null = null;
   private workModeChart: Chart | null = null;
   private readonly users = inject(UserManagementService);
+  private readonly referralService = inject(ProjectReferralService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly theme = inject(ThemeService);
@@ -177,12 +180,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.statsSubscription?.unsubscribe();
     this.statsSubscription = forkJoin({
       stats: this.projectService.getDashboardStats(freelanceId, seasonId),
-      global: seasonId === null ? of(null) : this.projectService.getDashboardStats(freelanceId)
+      global: seasonId === null ? of(null) : this.projectService.getDashboardStats(freelanceId),
+      referrals: this.referralService.summary(freelanceId).pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ stats, global }) => {
+      next: ({ stats, global, referrals }) => {
         this.loadFailed = false;
         this.dashboardStats = stats;
         this.globalStats = global;
+        this.referralSummary = referrals;
         this.stats = {
           totalProjects: stats.totalProjects,
           averageDailyRate: stats.averageDailyRate,

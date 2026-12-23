@@ -47,17 +47,26 @@ public record ActivityReportDocument(
      * name, its header line and address, its legal mentions (legal form and capital, registration, SIRET, VAT number),
      * its logo ({@code DocumentLogo}, null for none) and how to reach the freelancer (null for nothing).
      */
-    public record Company(String name, List<String> addressLines, List<String> legalLines, Long logoId, String contact) {
+    public record Company(String name, List<String> addressLines, List<String> legalLines, Long logoId, String contact,
+                          String accentColor, dev.swirlit.indezy.model.enums.DocumentFont font, Long fontFileId,
+                          dev.swirlit.indezy.model.enums.DocumentTheme theme, Long letterheadId,
+                          Integer letterheadTopMm, Integer letterheadBottomMm) {
 
         public Company {
             addressLines = List.copyOf(addressLines);
             legalLines = List.copyOf(legalLines);
         }
 
+        public Company(String name, List<String> addressLines, List<String> legalLines, Long logoId, String contact) {
+            this(name, addressLines, legalLines, logoId, contact, null, null, null, null, null, null, null);
+        }
+
         /** The seller's name and lines as the invoices print them in this language. */
         public static Company of(InvoiceSeller seller, String contact, DocumentLanguage language) {
             return new Company(BillingPage.sellerName(seller, language), BillingPage.sellerAddressLines(seller),
-                BillingPage.sellerLegalLines(seller, language), seller.getLogoId(), contact);
+                BillingPage.sellerLegalLines(seller, language), seller.getLogoId(), contact,
+                seller.getAccentColor(), seller.getFont(), seller.getFontFileId(), seller.getTheme(),
+                seller.getLetterheadId(), seller.getLetterheadTopMm(), seller.getLetterheadBottomMm());
         }
     }
 

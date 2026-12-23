@@ -53,6 +53,9 @@
             @if (summary.rebilled > 0) {
               <p data-expense-rebilled-total>{{ 'expenses.rebilledNote' | translate: { rebilled: (summary.rebilled | number:'1.2-2') } }}</p>
             }
+            @if (summary.toRebill && summary.toRebill > 0) {
+              <p data-expense-to-rebill-total>{{ 'expenses.toRebillNote' | translate: { toRebill: (summary.toRebill | number:'1.2-2') } }}</p>
+            }
             @if (summary.treatment === 'RECORDED') {
               <a mat-button routerLink="/profile" [queryParams]="{ tab: 'billing' }">{{ 'expenses.setStatus' | translate }}</a>
             }
@@ -124,6 +127,21 @@
             </button>
           }
         }
+      }
+      @if (summary && summary.total > 0) {
+        <button mat-stroked-button type="button" [matMenuTriggerFor]="csvMenu" [disabled]="isDownloadingReport" data-expense-csv>
+          <mat-icon>table_view</mat-icon>
+          {{ 'expenses.exportCsv' | translate }}
+          <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+        </button>
+        <mat-menu #csvMenu="matMenu">
+          <button mat-menu-item type="button" (click)="downloadCsv(false)" data-expense-csv-month>
+            {{ 'expenses.exportCsvMonth' | translate }}
+          </button>
+          <button mat-menu-item type="button" (click)="downloadCsv(true)" data-expense-csv-year>
+            {{ 'expenses.exportCsvYear' | translate: { year } }}
+          </button>
+        </mat-menu>
       }
     </div>
     @if (monthExpenses.length === 0) {

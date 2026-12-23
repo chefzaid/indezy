@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -115,7 +116,8 @@ export class ReferralCardComponent implements OnChanges {
     const value = this.form.getRawValue();
     const referral: ProjectReferral = { referrer: value.referrer.trim(), direction: value.direction, bonusKind: value.bonusKind,
       bonusAmount: value.bonusAmount, status: value.status, paidOn: value.status === 'PAID' && value.paidOn ? value.paidOn : null,
-      note: value.note.trim() || null };
+      note: value.note.trim() || null,
+      ...(this.view?.referral.version !== undefined ? { version: this.view.referral.version } : {}) };
     this.saving = true;
     this.referrals.save(this.project.id!, referral).subscribe({
       next: view => {
@@ -125,8 +127,17 @@ export class ReferralCardComponent implements OnChanges {
         this.notifications.success('referral.saved');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.saving = false;
+        if (error?.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .subscribe(() => {
+              this.editing = false;
+              this.ngOnChanges();
+            });
+          this.changes.markForCheck();
+          return;
+        }
         this.notifications.error('referral.saveError');
         this.changes.markForCheck();
       }

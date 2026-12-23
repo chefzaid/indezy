@@ -230,13 +230,28 @@
             {{ 'activityReports.downloadPdf' | translate }}
           </button>
         }
-        @if (report.id && report.workedDays > 0 && report.status !== 'REJECTED') {
-          <button mat-button type="button" (click)="invoice()" [disabled]="isBusy" data-invoice-report>
+        @if (isInvoiced) {
+          <a mat-button routerLink="/invoices" [queryParams]="report.invoiceNumber ? { q: report.invoiceNumber } : null"
+            data-report-invoiced-link>
             <mat-icon>receipt_long</mat-icon>
-            {{ 'activityReports.invoice' | translate }}
-          </button>
+            {{ report.invoiceNumber
+              ? ('activityReports.invoicedNumber' | translate:{ number: report.invoiceNumber })
+              : ('activityReports.invoicedDraft' | translate) }}
+          </a>
+        } @else if (report.id && report.workedDays > 0 && report.status !== 'REJECTED') {
+          @if (isForfaitWithoutRate) {
+            <a mat-button routerLink="/quotes" [queryParams]="{ newForProject: project.id }" data-forfait-billing-link>
+              <mat-icon>request_quote</mat-icon>
+              {{ 'activityReports.forfaitBillingLink' | translate }}
+            </a>
+          } @else {
+            <button mat-button type="button" (click)="invoice()" [disabled]="isBusy" data-invoice-report>
+              <mat-icon>receipt_long</mat-icon>
+              {{ 'activityReports.invoice' | translate }}
+            </button>
+          }
         }
-        @if (!editable) {
+        @if (!editable && !isInvoiced) {
           <button mat-button type="button" (click)="reopen()" [disabled]="isBusy">
             <mat-icon>lock_open</mat-icon>
             {{ 'activityReports.reopen' | translate }}

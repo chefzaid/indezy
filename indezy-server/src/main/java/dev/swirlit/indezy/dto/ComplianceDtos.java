@@ -66,6 +66,10 @@ public final class ComplianceDtos {
     }
 
     public record PublicDocument(Long id, ComplianceDocumentType type, String label, String fileName, LocalDate issuedOn,
-                                 LocalDate expiresOn) {
+                                 LocalDate expiresOn, long sizeBytes, Validity validity) {
+        public PublicDocument(Long id, ComplianceDocumentType type, String label, String fileName, LocalDate issuedOn,
+                              LocalDate expiresOn) {
+            this(id, type, label, fileName, issuedOn, expiresOn, 0L, null);
+        }
     }
 }

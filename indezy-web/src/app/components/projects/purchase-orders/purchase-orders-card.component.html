@@ -80,6 +80,9 @@
                 @if (amendment.periodEnd) {
                   · {{ 'purchaseOrders.until' | translate:{ date: (amendment.periodEnd | date:'mediumDate') } }}
                 }
+                @if (amendment.notes) {
+                  <span class="amendment-notes" data-amendment-notes> — {{ amendment.notes }}</span>
+                }
               </span>
               <button mat-icon-button type="button" (click)="editAmendment(order, amendment)"
                 [attr.aria-label]="'purchaseOrders.editAmendment' | translate:{ number: amendment.number }">

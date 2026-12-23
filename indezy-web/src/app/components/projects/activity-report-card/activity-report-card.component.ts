@@ -22,7 +22,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, Subject, of, switchMap, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { invoiceErrorKey } from '../../invoices/invoice-errors';
 
@@ -84,6 +84,7 @@ const BRUSH_ICONS: Record<DayBrush, string> = {
     MatInputModule,
     MatProgressBarModule,
     MatTooltipModule,
+    RouterLink,
     TranslateModule,
     ActivityCalendarComponent
   ],
@@ -162,8 +163,16 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     return ABSENCE_BRUSHES.includes(this.brush);
   }
 
+  get isInvoiced(): boolean {
+    return !!this.report?.invoiceId;
+  }
+
+  get isForfaitWithoutRate(): boolean {
+    return this.project.pricingKind === 'FORFAIT' && !this.project.dailyRate;
+  }
+
   get editable(): boolean {
-    return this.report?.status === 'DRAFT' || this.report?.status === 'REJECTED';
+    return !this.isInvoiced && (this.report?.status === 'DRAFT' || this.report?.status === 'REJECTED');
   }
 
   get monthLabel(): string {
@@ -303,13 +312,15 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     });
   }
 
-  /** Chooses or changes who validates the mission's reports (1 or 2 contacts), kept for the months to come. */
+  /** Chooses, changes or clears who validates the mission's reports (1 or 2 contacts), kept for the months to come. */
   chooseValidator(): void {
     this.askValidator(false).pipe(
-      switchMap(choice => choice?.contactId
-        ? (choice.secondaryContactId !== undefined
-          ? this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId, choice.secondaryContactId)
-          : this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId))
+      switchMap(choice => choice
+        ? (choice.contactId === null
+          ? this.reports.setValidator(this.project.id!, this.year, this.month, null, null)
+          : (choice.secondaryContactId !== undefined
+            ? this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId, choice.secondaryContactId)
+            : this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId)))
         : of(null)),
       takeUntil(this.destroy$)
     ).subscribe({

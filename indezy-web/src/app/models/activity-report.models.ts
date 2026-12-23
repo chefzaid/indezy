@@ -71,6 +71,8 @@ export interface ActivityReport {
   validatorName?: string;
   decidedAt?: string;
   decisionComment?: string;
+  invoiceId?: number | null;
+  invoiceNumber?: string | null;
   version?: number;
 }
 

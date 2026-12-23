@@ -66,6 +66,9 @@ public class DashboardStatsDto {
     private List<ExpiringDocument> expiringDocuments;
     /** Trainings whose funding is still to ask with its deadline within 14 days or past, the soonest first. */
     private List<TrainingFundingDue> trainingFundingDue;
+    /** Certifications expired or expiring within 30 days, the soonest first. */
+    @Builder.Default
+    private List<ExpiringCertification> expiringCertifications = new ArrayList<>();
     /** Upcoming URSSAF declarations to declare and tax calendar deadlines within 30 days. */
     @Builder.Default
     private List<TaxReminder> taxReminders = new ArrayList<>();
@@ -289,7 +292,7 @@ public class DashboardStatsDto {
         private long daysLeft;
     }
 
-    /** A purchase order close to its ceiling, or over it. */
+    /** A purchase order close to its ceiling, over it, or expiring soon on an active mission. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -303,6 +306,15 @@ public class DashboardStatsDto {
         /** Days left before the ceiling, negative once over it; empty when it cannot be told in days. */
         private BigDecimal daysLeft;
         private boolean exceeded;
+        /** Effective end date of the purchase order (including amendments), when set. */
+        private LocalDate periodEnd;
+        /** Days until periodEnd (null when open-ended). */
+        private Long daysUntilEnd;
+
+        public PurchaseOrderAlert(Long orderId, Long projectId, String projectRole, String number, int percentUsed,
+                                  BigDecimal daysLeft, boolean exceeded) {
+            this(orderId, projectId, projectRole, number, percentUsed, daysLeft, exceeded, null, null);
+        }
     }
 
     /** A stage to update, from an exchange in which a contact turned an opportunity down or asked for an interview. */
@@ -445,5 +457,9 @@ public class DashboardStatsDto {
 
     /** A training's funding request to send: its title and the fund's deadline. */
     public record TrainingFundingDue(Long trainingId, String title, LocalDate deadline) {
+    }
+
+    /** A training certification expired or expiring within 30 days. */
+    public record ExpiringCertification(Long trainingId, String title, String certification, LocalDate expiresOn, long daysLeft) {
     }
 }

@@ -194,6 +194,30 @@ export class ExpensesComponent implements OnInit {
     });
   }
 
+  /** Downloads the current month's or year's expenses register as CSV. */
+  downloadCsv(wholeYear: boolean): void {
+    if (this.isDownloadingReport) {
+      return;
+    }
+    const english = this.translate.currentLang === 'en';
+    const monthParam = wholeYear ? null : this.month + 1;
+    const period = wholeYear ? `${this.year}` : `${this.year}-${String(this.month + 1).padStart(2, '0')}`;
+    this.isDownloadingReport = true;
+    this.cdr.markForCheck();
+    this.expenseService.exportCsv(this.year, monthParam, english ? 'EN' : 'FR').subscribe({
+      next: blob => {
+        this.isDownloadingReport = false;
+        saveBlob(blob, `${english ? 'expenses' : 'depenses'}-${period}.csv`);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.isDownloadingReport = false;
+        this.notifications.error('expenses.reportError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
   /** An expense that should hold a receipt and holds none, written before receipts were asked. */
   lacksReceipt(expense: Expense): boolean {
     return !expense.receipt && needsReceipt(expense.category);

@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>{{ (data.document ? 'compliance.editTitle' : 'compliance.addTitle') | translate }}</h2>
+<h2 mat-dialog-title>{{ (data.replaceFile ? 'compliance.replaceFile' : data.document ? 'compliance.editTitle' : 'compliance.addTitle') | translate }}</h2>
 <form [formGroup]="form" (ngSubmit)="save()">
   <mat-dialog-content class="fields">
     <mat-form-field appearance="outline">
@@ -26,7 +26,7 @@
         }
       </mat-form-field>
     </div>
-    @if (!data.document) {
+    @if (!data.document || data.replaceFile) {
       <label class="file">
         <span>{{ 'compliance.file' | translate }}</span>
         <input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" (change)="pick($event)" data-document-file>

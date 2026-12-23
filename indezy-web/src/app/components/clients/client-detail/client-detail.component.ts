@@ -15,6 +15,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ClientService } from '../../../services/client/client.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { ProjectService } from '../../../services/project/project.service';
+import { missionLastDay } from '../../../services/project/project-filter.util';
 import { ClientDto, ContactDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus, contactName } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -241,6 +242,25 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
 
   getProjectStatusColor(project: ProjectDto): string {
     return this.statusColors[project.status ?? ProjectStatus.CONTACT];
+  }
+
+  /** Non-solicitation clauses on accepted missions involving this company (as final client or ESN). */
+  get nonSolicitationClauses(): { projectId: number; role: string; counterparty: string; months: number; endsOn: string | null }[] {
+    return this.projects
+      .filter(p => p.status === ProjectStatus.WON && !!p.nonSolicitationMonths && p.nonSolicitationMonths > 0)
+      .map(p => {
+        const last = missionLastDay(p);
+        let endsOn: string | null = null;
+        if (last && p.nonSolicitationMonths) {
+          const [y, m, d] = last.split('-').map(Number);
+          const target = new Date(Date.UTC(y, m - 1 + p.nonSolicitationMonths, 1));
+          const maxDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+          target.setUTCDate(Math.min(d, maxDay));
+          endsOn = target.toISOString().slice(0, 10);
+        }
+        const counterparty = this.isIntermediaryFor(p) ? (p.clientName ?? '') : (p.middlemanName ?? '');
+        return { projectId: p.id!, role: p.role, counterparty, months: p.nonSolicitationMonths!, endsOn };
+      });
   }
 
   /** Whether any custom activity report PDF template field is configured on this company. */

@@ -126,9 +126,9 @@ public class ActivityReportService {
     @Transactional(readOnly = true)
     public List<ActivityReportDto> getReports(Long projectId) {
         Project project = findProject(projectId);
-        return activityReportRepository.findByProjectIdOrderByReportYearDescReportMonthDesc(projectId).stream()
-            .map(report -> toDto(project, report, true))
-            .toList();
+        List<ActivityReport> found = activityReportRepository.findByProjectIdOrderByReportYearDescReportMonthDesc(projectId);
+        Map<Long, dev.swirlit.indezy.model.Invoice> invoices = invoicesByReport(found);
+        return found.stream().map(report -> toDto(project, report, true, invoices.get(report.getId()))).toList();
     }
 
     /** The month's report, or an empty draft with the month's calendar when nothing was saved yet. */
@@ -401,9 +401,27 @@ public class ActivityReportService {
     /** Every report of a workspace, for the account data export. */
     @Transactional(readOnly = true)
     public List<ActivityReportDto> findByFreelanceId(Long freelanceId) {
-        return activityReportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
-            .map(report -> toDto(report.getProject(), report, true))
-            .toList();
+        List<ActivityReport> found = activityReportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId);
+        Map<Long, dev.swirlit.indezy.model.Invoice> invoices = invoicesByReport(found);
+        return found.stream().map(report -> toDto(report.getProject(), report, true, invoices.get(report.getId()))).toList();
+    }
+
+    private Map<Long, dev.swirlit.indezy.model.Invoice> invoicesByReport(List<ActivityReport> reports) {
+        InvoiceRepository invRepo = this.invoiceRepository;
+        if (invRepo == null || reports.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = reports.stream().map(ActivityReport::getId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, dev.swirlit.indezy.model.Invoice> map = new java.util.HashMap<>();
+        for (dev.swirlit.indezy.model.Invoice inv : invRepo.findByActivityReportIdInAndStatusNot(ids, InvoiceStatus.CREDITED)) {
+            if (inv.getActivityReportId() != null) {
+                map.putIfAbsent(inv.getActivityReportId(), inv);
+            }
+        }
+        return map;
     }
 
     private ActivityReportLinkDto issueLink(Project project, ActivityReport report) {
@@ -535,6 +553,15 @@ public class ActivityReportService {
     }
 
     private ActivityReportDto toDto(Project project, ActivityReport report, boolean forFreelance) {
+        dev.swirlit.indezy.model.Invoice linked = null;
+        if (forFreelance && report.getId() != null && this.invoiceRepository != null) {
+            linked = this.invoiceRepository.findFirstByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED).orElse(null);
+        }
+        return toDto(project, report, forFreelance, linked);
+    }
+
+    private ActivityReportDto toDto(Project project, ActivityReport report, boolean forFreelance,
+                                    dev.swirlit.indezy.model.Invoice linkedInvoice) {
         ActivityReportDto dto = calendar(project, report.getPeriod(), forFreelance);
         dto.setStatus(report.getStatus());
         dto.setComment(report.getComment());
@@ -553,6 +580,10 @@ public class ActivityReportService {
             dto.setId(report.getId());
             dto.setAmount(project.getDailyRate() != null ? report.getWorkedDays() * project.getDailyRate() : null);
             dto.setLinkExpiresAt(report.getValidationExpiresAt());
+            if (linkedInvoice != null) {
+                dto.setInvoiceId(linkedInvoice.getId());
+                dto.setInvoiceNumber(linkedInvoice.getNumber());
+            }
             dto.setUpdatedAt(report.getUpdatedAt());
             dto.setVersion(report.getVersion());
         }

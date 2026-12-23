@@ -5,12 +5,17 @@ import dev.swirlit.indezy.dto.PurchaseOrderDtos;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ActivityDay;
+import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.PurchaseOrder;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.PurchaseOrderRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +24,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +34,8 @@ import java.util.stream.Stream;
 
 /**
  * A mission's purchase orders and their amendments (see docs/features.md#purchase-orders), with what its activity
- * reports used of each: the days worked over the order's period, their amount at the mission's daily rate, and an
- * alert from 80 % of the closest ceiling.
+ * reports used of each: the days worked over the order's period, their amount at the mission's daily rate (or invoiced
+ * amount on forfait missions), and an alert from 80 % of the closest ceiling or when expiring soon.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,11 +43,18 @@ public class PurchaseOrderService {
 
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final BigDecimal NEAR = new BigDecimal("0.8");
+    private static final int EXPIRING_DAYS = 30;
 
     private final PurchaseOrderRepository orders;
     private final ProjectRepository projects;
     private final ActivityReportRepository reports;
     private final Clock clock;
+    private InvoiceRepository invoices;
+
+    @Autowired(required = false)
+    void setInvoices(InvoiceRepository invoiceRepository) {
+        this.invoices = invoiceRepository;
+    }
 
     @Transactional(readOnly = true)
     public List<PurchaseOrderDtos.Order> list(Long freelanceId, Long projectId) {
@@ -94,21 +107,49 @@ public class PurchaseOrderService {
         orders.delete(order);
     }
 
-    /** The workspace's orders running today that used 80 % of a ceiling or more, the most used first. */
+    /** The workspace's orders running today with 80%+ used, any exceeded order (even past periodEnd), or expiring soon on active WON missions. */
     @Transactional(readOnly = true)
     public List<DashboardStatsDto.PurchaseOrderAlert> alerts(Long freelanceId) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
+        LocalDate expiringHorizon = today.plusDays(EXPIRING_DAYS);
         Map<Project, List<PurchaseOrder>> byProject = orders.findByProjectFreelanceIdOrderByIdAsc(freelanceId).stream()
             .collect(Collectors.groupingBy(PurchaseOrder::getProject));
         return byProject.entrySet().stream()
-            .flatMap(entry -> views(entry.getKey(), entry.getValue()).stream()
-                .filter(order -> order.usage().level() != PurchaseOrderDtos.Level.OK && !order.periodStart().isAfter(today) &&
-                    (order.usage().periodEnd() == null || !order.usage().periodEnd().isBefore(today)))
-                .map(order -> new DashboardStatsDto.PurchaseOrderAlert(order.id(), entry.getKey().getId(), entry.getKey().getRole(),
-                    order.number(), order.usage().share().multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.DOWN).intValue(),
-                    order.usage().daysLeft(), order.usage().level() == PurchaseOrderDtos.Level.EXCEEDED)))
-            .sorted(Comparator.comparing(DashboardStatsDto.PurchaseOrderAlert::getPercentUsed).reversed())
+            .flatMap(entry -> {
+                Project project = entry.getKey();
+                boolean activeWon = project.getStatus() == ProjectStatus.WON && project.getEndedOn() == null && project.getArchivedAt() == null;
+                return views(project, entry.getValue()).stream()
+                    .filter(order -> shouldAlert(order, today, expiringHorizon, activeWon))
+                    .map(order -> {
+                        LocalDate end = order.usage().periodEnd();
+                        Long daysUntilEnd = end == null ? null : ChronoUnit.DAYS.between(today, end);
+                        int percent = order.usage().share() == null ? 0 :
+                            order.usage().share().multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.DOWN).intValue();
+                        return new DashboardStatsDto.PurchaseOrderAlert(order.id(), project.getId(), project.getRole(),
+                            order.number(), percent, order.usage().daysLeft(), order.usage().level() == PurchaseOrderDtos.Level.EXCEEDED,
+                            end, daysUntilEnd);
+                    });
+            })
+            .sorted(Comparator.comparing(DashboardStatsDto.PurchaseOrderAlert::isExceeded).reversed()
+                .thenComparing(Comparator.comparing(DashboardStatsDto.PurchaseOrderAlert::getPercentUsed).reversed())
+                .thenComparing(alert -> alert.getDaysUntilEnd() == null ? Long.MAX_VALUE : alert.getDaysUntilEnd()))
             .toList();
+    }
+
+    private static boolean shouldAlert(PurchaseOrderDtos.Order order, LocalDate today, LocalDate expiringHorizon, boolean activeWon) {
+        if (order.periodStart().isAfter(today)) {
+            return false;
+        }
+        PurchaseOrderDtos.Level level = order.usage().level();
+        LocalDate end = order.usage().periodEnd();
+        if (level == PurchaseOrderDtos.Level.EXCEEDED) {
+            return true;
+        }
+        boolean running = end == null || !end.isBefore(today);
+        if (level != PurchaseOrderDtos.Level.OK && running) {
+            return true;
+        }
+        return activeWon && end != null && !end.isBefore(today) && !end.isAfter(expiringHorizon);
     }
 
     private void apply(PurchaseOrder order, PurchaseOrderDtos.Write write) {
@@ -152,12 +193,14 @@ public class PurchaseOrderService {
             .collect(Collectors.groupingBy(PurchaseOrder::getAmendsId));
         List<ActivityDay> days = all.isEmpty() ? List.of() : reports.findByProjectIdOrderByReportYearDescReportMonthDesc(project.getId())
             .stream().flatMap(report -> report.getDays().stream()).toList();
+        boolean needsInvoices = !all.isEmpty() && (project.getDailyRate() == null || project.getDailyRate() <= 0) && invoices != null;
+        List<Invoice> projectInvoices = needsInvoices ? invoices.findByProjectId(project.getId()) : List.of();
         return all.stream().filter(order -> !order.isAmendment())
-            .map(order -> view(project, order, amendments.getOrDefault(order.getId(), List.of()), days)).toList();
+            .map(order -> view(project, order, amendments.getOrDefault(order.getId(), List.of()), days, projectInvoices)).toList();
     }
 
     private static PurchaseOrderDtos.Order view(Project project, PurchaseOrder order, List<PurchaseOrder> amendments,
-                                                List<ActivityDay> days) {
+                                                List<ActivityDay> days, List<Invoice> projectInvoices) {
         List<PurchaseOrder> parts = Stream.concat(Stream.of(order), amendments.stream()).toList();
         BigDecimal dayCeiling = sum(parts.stream().map(PurchaseOrder::getDayCeiling));
         BigDecimal amountCeiling = sum(parts.stream().map(PurchaseOrder::getAmountCeiling));
@@ -167,7 +210,9 @@ public class PurchaseOrderService {
             .mapToDouble(ActivityDay::getWorkedDuration).sum()).setScale(2, RoundingMode.HALF_UP);
         BigDecimal rate = project.getDailyRate() == null || project.getDailyRate() <= 0 ?
             null : BigDecimal.valueOf(project.getDailyRate());
-        BigDecimal amount = rate == null ? null : worked.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+        boolean forfait = project.getPricingKind() == dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT;
+        BigDecimal amount = rate != null ? worked.multiply(rate).setScale(2, RoundingMode.HALF_UP) :
+            (forfait && amountCeiling != null ? invoicedAmount(projectInvoices, order.getPeriodStart(), end) : null);
 
         BigDecimal share = null;
         BigDecimal daysLeft = null;
@@ -191,10 +236,30 @@ public class PurchaseOrderService {
         }
         List<PurchaseOrderDtos.Amendment> amendmentViews = amendments.stream().map(amendment -> new PurchaseOrderDtos.Amendment(
             amendment.getId(), amendment.getNumber(), amendment.getPeriodEnd(), amendment.getDayCeiling(), amendment.getAmountCeiling(),
-            amendment.getNotes())).toList();
+            amendment.getNotes(), amendment.getVersion())).toList();
         return new PurchaseOrderDtos.Order(order.getId(), project.getId(), order.getNumber(), order.getPeriodStart(), order.getPeriodEnd(),
             order.getDayCeiling(), order.getAmountCeiling(), order.getNotes(), amendmentViews,
             new PurchaseOrderDtos.Usage(dayCeiling, amountCeiling, end, worked, amount, share, daysLeft, level), order.getVersion());
+    }
+
+    /** Net excluding-VAT amount invoiced on a forfait mission during the purchase order's period. */
+    private static BigDecimal invoicedAmount(List<Invoice> projectInvoices, LocalDate start, LocalDate end) {
+        if (projectInvoices == null || projectInvoices.isEmpty()) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal sum = BigDecimal.ZERO;
+        for (Invoice invoice : projectInvoices) {
+            if (invoice.getStatus() == InvoiceStatus.DRAFT || invoice.getStatus() == InvoiceStatus.CREDITED) {
+                continue;
+            }
+            LocalDate ref = invoice.getPeriodStart() != null ? invoice.getPeriodStart() : invoice.getIssueDate();
+            if (ref == null || ref.isBefore(start) || (end != null && ref.isAfter(end))) {
+                continue;
+            }
+            BigDecimal ht = InvoiceTotals.of(invoice.getLines()).excludingVat();
+            sum = invoice.isCreditNote() ? sum.subtract(ht) : sum.add(ht);
+        }
+        return sum.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** As stored: to the hundredth. */

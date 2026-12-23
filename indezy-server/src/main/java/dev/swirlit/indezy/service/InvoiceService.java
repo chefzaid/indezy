@@ -161,7 +161,9 @@ public class InvoiceService {
         if (draft.notes() == null && !invoice.isCreditNote()) {
             invoice.setNotes(freelances.findById(freelanceId).map(BillingIdentityService::toDto).map(BillingIdentityDto::invoiceNotes).orElse(null));
         }
-        return toDto(invoices.save(invoice));
+        Invoice saved = invoices.save(invoice);
+        attachExpenses(freelanceId, saved, draft.expenseIds());
+        return toDto(saved);
     }
 
     /**
@@ -236,7 +238,14 @@ public class InvoiceService {
         List<Expense> rebilled = expenses.findToRebill(project.getId(), month.atDay(1), month.atEndOfMonth());
         rebilled.forEach(expense -> lines.add(rebilling(expense, language, seller.vatExempt(), vatRate)));
         invoice.setLines(lines);
-        invoice.setNotes(seller.invoiceNotes());
+        String poNumber = activePurchaseOrderNumber(invoice, month.atDay(1));
+        invoice.setPurchaseOrderNumber(poNumber);
+        String notes = seller.invoiceNotes();
+        if (poNumber != null && (notes == null || !notes.contains(poNumber))) {
+            String poLine = (language == DocumentLanguage.EN ? "Purchase order: " : "Bon de commande : ") + poNumber;
+            notes = notes == null || notes.isBlank() ? poLine : poLine + "\n" + notes;
+        }
+        invoice.setNotes(notes);
         Invoice saved = invoices.save(invoice);
         rebilled.forEach(expense -> expense.setInvoiceId(saved.getId()));
         return toDto(saved);
@@ -370,7 +379,21 @@ public class InvoiceService {
         if (previousProjectId != null && !Objects.equals(previousProjectId, invoice.getProjectId())) {
             expenses.release(invoice.getId());
         }
-        return toDto(invoices.saveAndFlush(invoice));
+        Invoice saved = invoices.saveAndFlush(invoice);
+        attachExpenses(freelanceId, saved, draft.expenseIds());
+        return toDto(saved);
+    }
+
+    /** Links selected unbilled rebillable expenses from any month/project onto this draft invoice. */
+    private void attachExpenses(Long freelanceId, Invoice saved, List<Long> expenseIds) {
+        if (saved.isCreditNote() || expenseIds == null || expenseIds.isEmpty()) {
+            return;
+        }
+        for (Long expenseId : expenseIds) {
+            expenses.findByIdAndFreelanceId(expenseId, freelanceId)
+                .filter(e -> e.isRebillable() && (e.getInvoiceId() == null || saved.getId().equals(e.getInvoiceId())))
+                .ifPresent(e -> e.setInvoiceId(saved.getId()));
+        }
     }
 
     @Transactional

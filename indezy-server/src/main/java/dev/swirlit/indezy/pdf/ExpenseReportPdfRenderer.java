@@ -126,21 +126,77 @@ public final class ExpenseReportPdfRenderer {
         }
     }
 
-    /** The image as PDFBox draws it (PNG, JPEG, GIF), or read by the JDK first; null when neither can. */
+    /** The image as PDFBox draws it (PNG, JPEG, GIF), read by ImageIO, or transcoded from WebP to PNG; null when unreadable. */
     private static PDImageXObject image(PDDocument document, byte[] content) {
         try {
             dev.swirlit.indezy.media.ImageDimensions.checkMaxPixels(content, dev.swirlit.indezy.media.ImageDimensions.MAX_PIXELS);
         } catch (IllegalArgumentException tooLarge) {
             return null;
         }
+        byte[] bytes = isWebp(content) ? transcodeWebpToPng(content) : content;
+        if (bytes == null) {
+            return null;
+        }
         try {
-            return PDImageXObject.createFromByteArray(document, content, "receipt");
+            return PDImageXObject.createFromByteArray(document, bytes, "receipt");
         } catch (IOException | IllegalArgumentException notDrawn) {
             try {
-                BufferedImage read = ImageIO.read(new ByteArrayInputStream(content));
+                BufferedImage read = ImageIO.read(new ByteArrayInputStream(bytes));
                 return read == null ? null : LosslessFactory.createFromImage(document, read);
             } catch (IOException unreadable) {
                 return null;
+            }
+        }
+    }
+
+    private static boolean isWebp(byte[] content) {
+        return content != null && content.length >= 12 &&
+            content[0] == 'R' && content[1] == 'I' && content[2] == 'F' && content[3] == 'F' &&
+            content[8] == 'W' && content[9] == 'E' && content[10] == 'B' && content[11] == 'P';
+    }
+
+    /** Transcodes WebP bytes into PNG via ImageIO (when a WebP plugin is present) or dwebp/ffmpeg if installed. */
+    private static byte[] transcodeWebpToPng(byte[] webp) {
+        try {
+            BufferedImage read = ImageIO.read(new ByteArrayInputStream(webp));
+            if (read != null) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                ImageIO.write(read, "png", out);
+                return out.toByteArray();
+            }
+        } catch (IOException ignored) {
+            // Fall through to CLI transcoder when available.
+        }
+        for (String[] command : new String[][] {
+            {"dwebp", "-o", "-", "--", "-"},
+            {"ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "webp_pipe", "-i", "pipe:0", "-f", "image2pipe", "-vcodec", "png", "pipe:1"}
+        }) {
+            byte[] converted = runTranscoder(command, webp);
+            if (converted != null && converted.length > 8) {
+                return converted;
+            }
+        }
+        return null;
+    }
+
+    private static byte[] runTranscoder(String[] command, byte[] input) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).redirectErrorStream(false).start();
+            try (var stdin = process.getOutputStream()) {
+                stdin.write(input);
+            }
+            byte[] output = process.getInputStream().readAllBytes();
+            boolean finished = process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
+            return finished && process.exitValue() == 0 ? output : null;
+        } catch (IOException | InterruptedException ignored) {
+            if (ignored instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        } finally {
+            if (process != null) {
+                process.destroyForcibly();
             }
         }
     }

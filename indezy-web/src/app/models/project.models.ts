@@ -231,6 +231,8 @@ export interface DashboardStatsDto {
   expiringDocuments?: ExpiringDocument[];
   /** Trainings whose funding is still to ask with its deadline within 14 days or past, the soonest first. */
   trainingFundingDue?: TrainingFundingDue[];
+  /** Certifications expired or expiring within 30 days, the soonest first. */
+  expiringCertifications?: ExpiringCertification[];
   /** Upcoming URSSAF declarations to declare and tax calendar deadlines within 30 days. */
   taxReminders?: TaxReminder[];
   /** Running purchase orders with 80 % of a ceiling used or more, the most used first. */
@@ -522,6 +524,15 @@ export interface TrainingFundingDue {
   deadline: string;
 }
 
+/** A training certification expired or expiring within 30 days. */
+export interface ExpiringCertification {
+  trainingId: number;
+  title: string;
+  certification: string;
+  expiresOn: string;
+  daysLeft: number;
+}
+
 /** Who pays a co-optation bonus: the freelancer to who referred the mission, or someone to the freelancer. */
 export type ReferralDirection = 'I_PAY' | 'I_RECEIVE';
 /** How a co-optation bonus is counted: fixed, per day worked, or a share of what the mission earns. */
@@ -538,6 +549,7 @@ export interface ProjectReferral {
   status: ReferralStatus;
   paidOn: string | null;
   note: string | null;
+  version?: number;
 }
 
 /** A mission's co-optation as read: with the days worked, what the mission earned, and the bonus that comes of it. */
@@ -549,4 +561,11 @@ export interface ProjectReferralView {
   workedDays: number;
   earned: number;
   bonus: number | null;
+}
+
+/** Cross-mission co-optation summary for a workspace, with bonuses still to pay and to receive. */
+export interface ProjectReferralSummary {
+  referrals: ProjectReferralView[];
+  toPay: number;
+  toReceive: number;
 }

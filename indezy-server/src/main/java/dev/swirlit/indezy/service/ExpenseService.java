@@ -274,6 +274,7 @@ public class ExpenseService {
         BigDecimal vat = BigDecimal.ZERO.setScale(2);
         BigDecimal rebilled = BigDecimal.ZERO.setScale(2);
         BigDecimal rebilledVat = BigDecimal.ZERO.setScale(2);
+        BigDecimal toRebill = BigDecimal.ZERO.setScale(2);
         for (Expense expense : expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, LocalDate.of(year, 1, 1),
                 LocalDate.of(year, 12, 31))) {
             int month = expense.getSpentOn().getMonthValue() - 1;
@@ -282,8 +283,12 @@ public class ExpenseService {
             total = total.add(expense.getAmount());
             vat = vat.add(expense.getVat());
             if (expense.isRebillable()) {
-                rebilled = rebilled.add(expense.getAmount());
-                rebilledVat = rebilledVat.add(expense.getVat());
+                if (expense.getInvoiceId() != null) {
+                    rebilled = rebilled.add(expense.getAmount());
+                    rebilledVat = rebilledVat.add(expense.getVat());
+                } else {
+                    toRebill = toRebill.add(expense.getAmount());
+                }
             }
         }
         // Without VAT to charge, the VAT paid is not recovered: it is part of the cost.
@@ -292,14 +297,89 @@ public class ExpenseService {
             case DEDUCTIBLE, REIMBURSED -> excludingRecovered;
             case FLAT_ALLOWANCE, RECORDED -> BigDecimal.ZERO.setScale(2);
         };
-        // The expenses rebilled to a client are paid back: only the others cost anything.
+        // Only expenses already rebilled on an invoice are counted as paid back; unbilled rebillables still cost until invoiced.
         BigDecimal kept = excludingRecovered.subtract(recoversVat ? rebilled.subtract(rebilledVat) : rebilled);
         BigDecimal netCost = switch (treatment) {
             // What is deducted or reimbursed would otherwise have been paid out at the reversion rate.
             case DEDUCTIBLE, REIMBURSED -> kept.multiply(BigDecimal.valueOf(reversion)).divide(HUNDRED, 2, RoundingMode.HALF_UP);
             case FLAT_ALLOWANCE, RECORDED -> kept;
         };
-        return new ExpenseDtos.Summary(year, form, treatment, total, vat, deductible, netCost, reversion, months, byCategory, rebilled);
+        return new ExpenseDtos.Summary(year, form, treatment, total, vat, deductible, netCost, reversion, months, byCategory, rebilled, toRebill);
+    }
+
+    /** Exports a year's (or one month's) expenses as UTF-8 CSV with BOM, formula-safe for spreadsheets. */
+    @Transactional(readOnly = true)
+    public ActivityReportService.PdfFile exportCsv(Long freelanceId, int year, Integer month,
+                                                   dev.swirlit.indezy.model.enums.DocumentLanguage language) {
+        LocalDate from = month == null ? LocalDate.of(year, 1, 1) : LocalDate.of(year, month, 1);
+        LocalDate to = month == null ? LocalDate.of(year, 12, 31) : java.time.YearMonth.of(year, month).atEndOfMonth();
+        List<Expense> rows = expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, from, to)
+            .stream().sorted(java.util.Comparator.comparing(Expense::getSpentOn).thenComparing(Expense::getId)).toList();
+        boolean french = language != dev.swirlit.indezy.model.enums.DocumentLanguage.EN;
+        String sep = french ? ";" : ",";
+        java.time.format.DateTimeFormatter dateFmt = french ?
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy") :
+            java.time.format.DateTimeFormatter.ISO_LOCAL_DATE;
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        csv.append(String.join(sep, french ?
+            List.of("Date", "Catégorie", "Libellé / Notes", "Mission", "Montant HT (EUR)", "TVA (EUR)", "Montant TTC (EUR)",
+                "Taux TVA", "Refacturable", "Refacturé", "Distance (km)") :
+            List.of("Date", "Category", "Label / Notes", "Mission", "Excl. VAT (EUR)", "VAT (EUR)", "Incl. VAT (EUR)",
+                "VAT rate", "Rebillable", "Rebilled", "Distance (km)"))).append("\r\n");
+        BigDecimal totalHt = BigDecimal.ZERO;
+        BigDecimal totalVat = BigDecimal.ZERO;
+        BigDecimal totalTtc = BigDecimal.ZERO;
+        for (Expense expense : rows) {
+            BigDecimal vatAmount = Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO);
+            BigDecimal ht = expense.getAmount().subtract(vatAmount);
+            totalHt = totalHt.add(ht);
+            totalVat = totalVat.add(vatAmount);
+            totalTtc = totalTtc.add(expense.getAmount());
+            String note = Stream.of(expense.getLabel(), expense.getNotes())
+                .filter(s -> s != null && !s.isBlank()).map(String::strip).distinct().collect(Collectors.joining(" — "));
+            csv.append(String.join(sep,
+                csvCell(expense.getSpentOn().format(dateFmt), sep),
+                csvCell(expense.getCategory().label(language), sep),
+                csvCell(note, sep),
+                csvCell(expense.getProjectRole(), sep),
+                csvAmount(ht, french),
+                csvAmount(vatAmount, french),
+                csvAmount(expense.getAmount(), french),
+                expense.getVatRate() == null ? "" : csvAmount(expense.getVatRate(), french),
+                expense.isRebillable() ? (french ? "Oui" : "Yes") : (french ? "Non" : "No"),
+                expense.getInvoiceId() != null ? (french ? "Oui" : "Yes") : (french ? "Non" : "No"),
+                expense.getDistanceKm() == null ? "" : expense.getDistanceKm().toString()
+            )).append("\r\n");
+        }
+        csv.append(String.join(sep,
+            "Total", "", "", "",
+            csvAmount(totalHt, french),
+            csvAmount(totalVat, french),
+            csvAmount(totalTtc, french),
+            "", "", "", "")).append("\r\n");
+        String period = month == null ? String.valueOf(year) : String.format("%d-%02d", year, month);
+        String name = (french ? "depenses-" : "expenses-") + period + ".csv";
+        return new ActivityReportService.PdfFile(name, csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static String csvAmount(BigDecimal value, boolean french) {
+        String text = value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return french ? text.replace('.', ',') : text;
+    }
+
+    private static String csvCell(String value, String sep) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        String safe = value.replace('\r', ' ').replace('\n', ' ');
+        char first = safe.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@') {
+            safe = "'" + safe;
+        }
+        if (safe.contains(sep) || safe.contains("\"")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\"";
+        }
+        return safe;
     }
 
     /** An expense rebilled on an invoice stays as invoiced: deleting the draft frees it. */

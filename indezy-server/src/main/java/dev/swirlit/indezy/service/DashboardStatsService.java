@@ -214,6 +214,7 @@ public class DashboardStatsService {
             .purchaseOrderAlerts(purchaseOrderService.alerts(freelanceId))
             .expiringDocuments(complianceDocumentService.expiring(freelanceId))
             .trainingFundingDue(trainings == null ? List.of() : trainings.fundingDue(freelanceId))
+            .expiringCertifications(trainings == null ? List.of() : trainings.expiringCertifications(freelanceId))
             .taxReminders(buildTaxReminders(freelanceId, today))
             .skillTrends(DashboardAnalytics.buildSkillTrends(projects))
             .processDurations(DashboardAnalytics.buildProcessDurations(projects, signatures))

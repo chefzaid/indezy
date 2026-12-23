@@ -79,9 +79,18 @@ export class TrainingDialogComponent {
     });
   }
 
-  /** A training ends on or after its start. */
+  /** Validates training end >= start, certification expiry >= certifiedOn, and no orphan certification dates. */
   private static endsAfterStart(control: AbstractControl): ValidationErrors | null {
-    const { startsOn, endsOn } = control.value;
-    return startsOn && endsOn && endsOn < startsOn ? { endsBeforeStart: true } : null;
+    const { startsOn, endsOn, certification, certifiedOn, certificationExpiresOn } = control.value;
+    if (startsOn && endsOn && endsOn < startsOn) {
+      return { endsBeforeStart: true };
+    }
+    if (!certification?.trim() && (certifiedOn || certificationExpiresOn)) {
+      return { certificationRequiredForDates: true };
+    }
+    if (certifiedOn && certificationExpiresOn && certificationExpiresOn < certifiedOn) {
+      return { certExpiresBeforeCertified: true };
+    }
+    return null;
   }
 }

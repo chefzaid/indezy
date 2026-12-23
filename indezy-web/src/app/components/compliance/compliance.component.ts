@@ -144,17 +144,38 @@ export class ComplianceComponent implements OnInit {
 
   readonly replacingIds = new Set<number>();
 
-  /** Triggers the hidden file input to replace a document's file in place without breaking share links. */
+  /** Opens the renewal dialog to pick a replacement file and optionally update issuedOn/expiresOn dates in one step. */
   startReplaceFile(document: ComplianceDocument): void {
     if (this.replacingIds.has(document.id)) {
       return;
     }
-    this.replacingDocument = document;
-    const input = this.replaceFileInput?.nativeElement;
-    if (input) {
-      input.value = '';
-      input.click();
-    }
+    this.openDocument({ document, replaceFile: true }).subscribe(result => {
+      if (!result?.file) {
+        return;
+      }
+      this.replacingIds.add(document.id);
+      this.compliance.replaceFile(
+        document.id, result.file, document.version, result.details.issuedOn, result.details.expiresOn
+      ).subscribe({
+        next: saved => {
+          this.replacingIds.delete(document.id);
+          this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
+          this.notifications.success('compliance.fileReplaced');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.replacingIds.delete(document.id);
+          if (error.status === 409) {
+            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .subscribe(() => this.load());
+            return;
+          }
+          const key = error.status === 413 ? 'compliance.tooLarge'
+            : error.status === 503 ? 'compliance.scanUnavailable'
+              : error.status === 400 ? 'compliance.refused' : 'compliance.saveError';
+          this.notifications.error(key);
+        }
+      });
+    });
   }
 
   onReplaceFileSelected(event: Event): void {

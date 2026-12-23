@@ -12,6 +12,7 @@ import { DashboardStatsDto, ProjectDto, User } from '../../models';
 import { Season } from '../../models/season.models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ProjectService } from '../../services/project/project.service';
+import { ProjectReferralService } from '../../services/project/project-referral.service';
 import { ThemeService } from '../../shared/theme/theme.service';
 import { KanbanBoardComponent } from '../kanban-board/kanban-board.component';
 import { SeasonPickerComponent } from '../seasons/season-picker/season-picker.component';
@@ -104,6 +105,7 @@ describe('DashboardComponent', () => {
       providers: [
         provideRouter([]),
         { provide: ProjectService, useValue: projects },
+        { provide: ProjectReferralService, useValue: { summary: () => of({ referrals: [], toPay: 0, toReceive: 0 }) } },
         { provide: AuthService, useValue: auth },
         { provide: UserManagementService, useValue: users },
         { provide: MatDialog, useValue: dialog },

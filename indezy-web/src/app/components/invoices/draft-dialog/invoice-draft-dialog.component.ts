@@ -11,7 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 
 import {
-  CURRENCY_SYMBOLS, ClientDto, DocumentLanguage, INVOICE_CURRENCIES, Invoice, InvoiceCurrency, InvoiceDraft, InvoiceLine, ProjectDto, Quote,
+  CURRENCY_SYMBOLS, ClientDto, DocumentLanguage, Expense, INVOICE_CURRENCIES, Invoice, InvoiceCurrency, InvoiceDraft, InvoiceLine, ProjectDto, Quote,
   QuoteDraft
 } from '../../../models';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
@@ -34,6 +34,8 @@ export interface InvoiceDraftDialogData {
   quoteDraft?: QuoteDraft;
   /** Default billing notes prefilled visibly on a brand-new draft so the user can edit or intentionally clear them. */
   defaultNotes?: string | null;
+  /** Unbilled rebillable expenses across any month/project available to attach to this draft invoice. */
+  rebillableExpenses?: Expense[];
 }
 
 const MAX_LINES = 50;
@@ -68,6 +70,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   readonly languages: DocumentLanguage[] = ['FR', 'EN'];
   readonly currencies = INVOICE_CURRENCIES;
+  readonly attachedExpenseIds = new Set<number>();
 
   readonly form = this.fb.group({
     clientId: [null as number | null, Validators.required],
@@ -89,6 +92,35 @@ export class InvoiceDraftDialogComponent implements OnInit {
 
   get canAddLine(): boolean {
     return this.lines.length < MAX_LINES;
+  }
+
+  /** Unbilled rebillable expenses not yet attached to this draft (filtered to selected project if one is chosen, or all). */
+  get availableRebillableExpenses(): Expense[] {
+    if (this.data.forQuote || this.data.invoice?.kind === 'CREDIT_NOTE') {
+      return [];
+    }
+    const all = (this.data.rebillableExpenses ?? []).filter(e => e.rebillable && !e.invoiceId && !this.attachedExpenseIds.has(e.id));
+    const projectId = this.form.controls.projectId.value;
+    if (!projectId) {
+      return all;
+    }
+    // Show matching project's expenses first, then any other mission's rebillable expenses.
+    return [...all].sort((a, b) => (a.projectId === projectId ? 0 : 1) - (b.projectId === projectId ? 0 : 1));
+  }
+
+  /** Appends an unbilled rebillable expense as a line item and marks its ID for server linking. */
+  attachExpense(expense: Expense): void {
+    if (!this.canAddLine || this.attachedExpenseIds.has(expense.id)) {
+      return;
+    }
+    const vatRate = this.data.vatRate;
+    const unitPrice = vatRate === 0 ? expense.amount : Math.round((expense.amount - expense.vat) * 100) / 100;
+    const isEn = this.form.controls.language.value === 'EN';
+    const detail = [expense.label, expense.notes, expense.projectRole].filter(Boolean).join(' · ');
+    const description = `${isEn ? 'Expense rebilled' : 'Frais refacturés'} (${expense.spentOn})${detail ? ': ' + detail : ''}`.slice(0, 300);
+    this.addLine({ description, quantity: 1, unitPrice, vatRate });
+    this.attachedExpenseIds.add(expense.id);
+    this.form.markAsDirty();
   }
 
   /** The missions of the chosen client, as client or as ESN. */
@@ -216,7 +248,8 @@ export class InvoiceDraftDialogComponent implements OnInit {
       notes,
       lines,
       currency: value.currency ?? 'EUR',
-      exchangeRate: value.currency && value.currency !== 'EUR' && value.exchangeRate ? Number(value.exchangeRate) : null
+      exchangeRate: value.currency && value.currency !== 'EUR' && value.exchangeRate ? Number(value.exchangeRate) : null,
+      ...(this.attachedExpenseIds.size > 0 ? { expenseIds: [...this.attachedExpenseIds] } : {})
     });
   }
 }

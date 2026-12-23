@@ -52,7 +52,7 @@ export interface PurchaseOrderWrite {
   notes: string | null;
 }
 
-/** A running order close to its ceiling, or over it, among the dashboard's reminders. */
+/** A running order close to its ceiling, over it, or expiring soon, among the dashboard's reminders. */
 export interface PurchaseOrderAlert {
   orderId: number;
   projectId: number;
@@ -61,4 +61,6 @@ export interface PurchaseOrderAlert {
   percentUsed: number;
   daysLeft: number | null;
   exceeded: boolean;
+  periodEnd?: string | null;
+  daysUntilEnd?: number | null;
 }

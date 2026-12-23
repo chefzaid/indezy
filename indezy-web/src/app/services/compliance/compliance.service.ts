@@ -39,12 +39,18 @@ export class ComplianceService {
     return this.http.put<ComplianceDocument>(`${this.API_URL}/compliance-documents/${id}`, details);
   }
 
-  /** Replaces the stored file in place so active share packs serve the new file automatically. */
-  replaceFile(id: number, file: File, version?: number): Observable<ComplianceDocument> {
+  /** Replaces the stored file in place (and optionally updates renewal dates) so active share packs serve the new file automatically. */
+  replaceFile(id: number, file: File, version?: number, issuedOn?: string | null, expiresOn?: string | null): Observable<ComplianceDocument> {
     const form = new FormData();
     form.append('file', file);
     if (version !== undefined) {
       form.append('version', String(version));
+    }
+    if (issuedOn) {
+      form.append('issuedOn', issuedOn);
+    }
+    if (expiresOn) {
+      form.append('expiresOn', expiresOn);
     }
     return this.http.put<ComplianceDocument>(`${this.API_URL}/compliance-documents/${id}/file`, form);
   }
@@ -76,6 +82,10 @@ export class ComplianceService {
 
   publicDocument(token: string, id: number): Observable<Blob> {
     return this.http.get(`${this.API_URL}/public/compliance-packs/documents/${id}`, { headers: linkHeaders(token), responseType: 'blob' });
+  }
+
+  publicZip(token: string): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/public/compliance-packs/zip`, { headers: linkHeaders(token), responseType: 'blob' });
   }
 }
 

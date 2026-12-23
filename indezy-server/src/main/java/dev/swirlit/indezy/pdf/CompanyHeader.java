@@ -35,8 +35,16 @@ final class CompanyHeader {
         throws IOException {
         float top = writer.cursor();
         float rightWidth = 0;
-        for (Right line : right) {
+        String accent = company.accentColor();
+        for (int index = 0; index < right.size(); index++) {
+            Right line = right.get(index);
+            if (index == 0 && accent != null) {
+                writer.color(accent);
+            }
             writer.textRight(writer.right(), top - line.drop(), line.text(), line.bold(), line.size());
+            if (index == 0 && accent != null) {
+                writer.color(null);
+            }
             rightWidth = Math.max(rightWidth, writer.textWidth(line.text(), line.bold(), line.size()));
         }
         float x = writer.left();
@@ -58,7 +66,13 @@ final class CompanyHeader {
             writer.text(x, baseline, line, false, SMALL);
         }
         writer.moveDown(Math.max(Math.max(logoHeight, top - baseline + 3), minHeight) + 6);
+        if (accent != null) {
+            writer.color(accent);
+        }
         writer.line(writer.left(), writer.cursor(), writer.right(), writer.cursor());
+        if (accent != null) {
+            writer.color(null);
+        }
     }
 
     /** What a document prints small on every page: the company's legal mentions, as on the invoices; null for none. */

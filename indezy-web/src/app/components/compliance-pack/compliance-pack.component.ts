@@ -37,6 +37,7 @@ export class CompliancePackComponent implements OnInit {
   /** The link could not be read (offline, a server error), not that it leads nowhere: worth trying again. */
   failed = false;
   readonly downloading = new Set<number>();
+  downloadingZip = false;
   private token = '';
 
   ngOnInit(): void {
@@ -78,5 +79,35 @@ export class CompliancePackComponent implements OnInit {
         this.notifications.error('compliance.pack.downloadError');
       }
     });
+  }
+
+  downloadAll(): void {
+    if (this.downloadingZip || !this.pack?.documents.length) {
+      return;
+    }
+    this.downloadingZip = true;
+    this.compliance.publicZip(this.token).subscribe({
+      next: blob => {
+        this.downloadingZip = false;
+        saveBlob(blob, 'compliance-pack.zip');
+      },
+      error: () => {
+        this.downloadingZip = false;
+        this.notifications.error('compliance.pack.downloadError');
+      }
+    });
+  }
+
+  formatSize(bytes?: number): string {
+    if (!bytes || bytes <= 0) {
+      return '';
+    }
+    if (bytes < 1024) {
+      return `${bytes} B`;
+    }
+    if (bytes < 1024 * 1024) {
+      return `${Math.round(bytes / 1024)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 }

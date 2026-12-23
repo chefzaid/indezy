@@ -79,6 +79,21 @@ public class TrainingService {
             .toList();
     }
 
+    /** Certifications expired or expiring within {@value #EXPIRING_DAYS} days, soonest first. */
+    @Transactional(readOnly = true)
+    public List<DashboardStatsDto.ExpiringCertification> expiringCertifications(Long freelanceId) {
+        LocalDate today = today();
+        LocalDate horizon = today.plusDays(EXPIRING_DAYS);
+        return trainings.findByFreelanceIdOrderByStartsOnDescIdDesc(freelanceId).stream()
+            .filter(training -> training.getCertification() != null && training.getCertificationExpiresOn() != null &&
+                !training.getCertificationExpiresOn().isAfter(horizon))
+            .sorted(Comparator.comparing(Training::getCertificationExpiresOn))
+            .map(training -> new DashboardStatsDto.ExpiringCertification(training.getId(), training.getTitle(),
+                training.getCertification(), training.getCertificationExpiresOn(),
+                java.time.temporal.ChronoUnit.DAYS.between(today, training.getCertificationExpiresOn())))
+            .toList();
+    }
+
     /** The certifications still valid, for the public profile: name and end, most recent first. */
     @Transactional(readOnly = true)
     public List<String> validCertifications(Long freelanceId) {
@@ -99,13 +114,21 @@ public class TrainingService {
         if (details.startsOn() != null && details.endsOn() != null && details.endsOn().isBefore(details.startsOn())) {
             throw new IllegalArgumentException("A training ends on or after its start");
         }
+        String certification = blankToNull(details.certification());
+        if (certification == null && (details.certifiedOn() != null || details.certificationExpiresOn() != null)) {
+            throw new IllegalArgumentException("Certification dates require a certification name");
+        }
+        if (details.certifiedOn() != null && details.certificationExpiresOn() != null &&
+            details.certificationExpiresOn().isBefore(details.certifiedOn())) {
+            throw new IllegalArgumentException("Certification expiry must be on or after the certification date");
+        }
         training.setTitle(details.title().strip());
         training.setProvider(blankToNull(details.provider()));
         training.setStartsOn(details.startsOn());
         training.setEndsOn(details.endsOn());
         training.setHours(details.hours());
         training.setCost(details.cost());
-        training.setCertification(blankToNull(details.certification()));
+        training.setCertification(certification);
         training.setCertifiedOn(details.certifiedOn());
         training.setCertificationExpiresOn(details.certificationExpiresOn());
         training.setFund(details.fund());
@@ -122,7 +145,7 @@ public class TrainingService {
         return new TrainingDtos.Training(training.getId(), training.getTitle(), training.getProvider(), training.getStartsOn(),
             training.getEndsOn(), training.getHours(), training.getCost(), training.getCertification(), training.getCertifiedOn(),
             training.getCertificationExpiresOn(), validity(training, today), training.getFund(), training.getFundingStatus(),
-            training.getFundingDeadline(), fundingDue, training.getFundedAmount(), training.getNotes());
+            training.getFundingDeadline(), fundingDue, training.getFundedAmount(), training.getNotes(), training.getVersion());
     }
 
     private static ComplianceDtos.Validity validity(Training training, LocalDate today) {

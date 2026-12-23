@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -55,10 +56,17 @@ export class TrainingsSectionComponent implements OnInit {
     const shown = written ? { ...(training ?? {}), ...written } as Training : training;
     this.open(shown).pipe(
       tap(details => sent = details),
-      switchMap(details => training ? this.trainingService.update(training.id, details) : this.trainingService.create(details))
+      switchMap(details => training
+        ? this.trainingService.update(training.id, training.version !== undefined ? { ...details, version: training.version } : details)
+        : this.trainingService.create(details))
     ).subscribe({
       next: saved => this.show(training ? this.trainings.map(each => each.id === saved.id ? saved : each) : [saved, ...this.trainings]),
-      error: () => {
+      error: (error: HttpErrorResponse) => {
+        if (error?.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .subscribe(() => this.ngOnInit());
+          return;
+        }
         this.notifications.error('trainings.saveError');
         if (sent) {
           this.write(training, sent);

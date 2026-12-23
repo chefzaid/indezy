@@ -18,13 +18,35 @@
         <h1>{{ 'compliance.pack.title' | translate }}</h1>
         <p class="intro">{{ 'compliance.pack.intro' | translate:{ sharedBy: pack.sharedBy, recipient: pack.recipient } }}</p>
         <p class="until">{{ 'compliance.pack.until' | translate:{ date: (pack.expiresAt | date:'medium') } }}</p>
+        @if (pack.documents.length > 1) {
+          <div class="pack-actions">
+            <button mat-flat-button color="primary" type="button" [disabled]="downloadingZip" (click)="downloadAll()" data-download-zip>
+              @if (downloadingZip) {
+                <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+              } @else {
+                <mat-icon>folder_zip</mat-icon>
+              }
+              {{ 'compliance.pack.downloadAll' | translate }}
+            </button>
+          </div>
+        }
         <ul class="documents">
           @for (document of pack.documents; track document.id) {
             <li [attr.data-pack-document]="document.id">
               <div class="text">
-                <strong>{{ 'compliance.types.' + document.type | translate }}{{ document.label ? ' · ' + document.label : '' }}</strong>
+                <strong>
+                  {{ 'compliance.types.' + document.type | translate }}{{ document.label ? ' · ' + document.label : '' }}
+                  @if (document.validity && document.validity !== 'NO_EXPIRY') {
+                    <span class="validity" [class]="'validity validity-' + document.validity.toLowerCase()" data-pack-validity>
+                      {{ 'compliance.validity.' + document.validity | translate }}
+                    </span>
+                  }
+                </strong>
                 <span>
                   {{ document.fileName }}
+                  @if (formatSize(document.sizeBytes); as size) {
+                    · {{ size }}
+                  }
                   @if (document.expiresOn) {
                     · {{ 'compliance.expires' | translate:{ date: (document.expiresOn | date:'mediumDate') } }}
                   }

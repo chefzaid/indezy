@@ -15,6 +15,8 @@ import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 export interface ComplianceDocumentDialogData {
   /** The document to change; none to store a new one, which needs its file. */
   document?: ComplianceDocument;
+  /** True when replacing an existing document's file (with optional renewal dates update). */
+  replaceFile?: boolean;
   /** What was written, and the file chosen, when it could not be stored: the dialog opens with them again. */
   written?: ComplianceDocumentDialogResult;
 }
@@ -77,7 +79,7 @@ export class ComplianceDocumentDialogComponent {
   }
 
   save(): void {
-    if (!this.data.document && !this.file) {
+    if ((!this.data.document || this.data.replaceFile) && !this.file) {
       this.fileError = 'required';
     }
     if (this.form.invalid || this.fileError) {

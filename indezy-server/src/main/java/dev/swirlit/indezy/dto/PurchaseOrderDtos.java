@@ -40,7 +40,11 @@ public final class PurchaseOrderDtos {
     }
 
     /** An amendment as listed under its order. */
-    public record Amendment(Long id, String number, LocalDate periodEnd, BigDecimal dayCeiling, BigDecimal amountCeiling, String notes) {
+    public record Amendment(Long id, String number, LocalDate periodEnd, BigDecimal dayCeiling, BigDecimal amountCeiling, String notes,
+                            Long version) {
+        public Amendment(Long id, String number, LocalDate periodEnd, BigDecimal dayCeiling, BigDecimal amountCeiling, String notes) {
+            this(id, number, periodEnd, dayCeiling, amountCeiling, notes, null);
+        }
     }
 
     /**

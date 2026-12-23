@@ -77,7 +77,7 @@ public final class ExpenseDtos {
      */
     public record Summary(int year, LegalForm legalForm, ExpenseTreatment treatment, BigDecimal total, BigDecimal vat,
                           BigDecimal deductible, BigDecimal netCost, double reversionRate, List<BigDecimal> months,
-                          Map<ExpenseCategory, BigDecimal> byCategory, BigDecimal rebilled) {
+                          Map<ExpenseCategory, BigDecimal> byCategory, BigDecimal rebilled, BigDecimal toRebill) {
 
         public Summary {
             months = List.copyOf(months);
