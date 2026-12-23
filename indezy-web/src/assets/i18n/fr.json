@@ -77,7 +77,9 @@
     "loadError": "Impossible de charger cette section. Veuillez réessayer.",
     "yes": "Oui",
     "no": "Non",
-    "copy": "Copier"
+    "copy": "Copier",
+    "print": "Imprimer",
+    "downloadError": "Échec du téléchargement."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -7507,6 +7509,52 @@
       "draw": "Rémun.",
       "net": "Net",
       "balance": "Solde"
+    }
+  },
+  "missionPortal": {
+    "modules": {
+      "cras": "CRA",
+      "invoices": "Factures",
+      "purchaseOrders": "Bons de commande",
+      "compliance": "Documents légaux",
+      "testimonial": "Témoignage"
+    },
+    "card": {
+      "title": "Portail Mission Client / ESN",
+      "subtitle": "Partagez un lien magique unique pour les CRA, factures, suivi de bon de commande et documents légaux à jour.",
+      "copyOnce": "Lien magique prêt (affiché une seule fois — copiez-le maintenant) :",
+      "label": "Nom du portail (ex. Client final / Admin ESN)",
+      "recipientEmail": "E-mail du destinataire (facultatif)",
+      "sendByEmail": "Envoyer le lien par e-mail",
+      "create": "Créer un lien portail",
+      "created": "Lien portail mission créé.",
+      "createError": "Impossible de créer le lien portail.",
+      "updateError": "Impossible de mettre à jour le lien portail.",
+      "rotated": "Lien renouvelé (l'ancien lien est désactivé).",
+      "revokedSuccess": "Lien portail révoqué.",
+      "active": "Actif",
+      "revoked": "Révoqué",
+      "opens": "{{ count }} consultations",
+      "rotate": "Renouveler",
+      "revoke": "Révoquer"
+    },
+    "public": {
+      "pageTitle": "Portail Mission",
+      "invalidTitle": "Lien portail indisponible",
+      "invalidBody": "Ce lien de portail mission est invalide, expiré ou a été révoqué.",
+      "noCras": "Aucun CRA soumis ou validé pour le moment.",
+      "noInvoices": "Aucune facture émise pour cette mission.",
+      "noPos": "Aucun bon de commande rattaché à cette mission.",
+      "noCompliance": "Aucun document de conformité actif partagé.",
+      "days": "jours",
+      "validateOrComment": "Valider / commenter",
+      "validatorName": "Votre nom complet",
+      "comment": "Commentaire (facultatif)",
+      "approve": "Valider le CRA",
+      "requestCorrections": "Demander une correction",
+      "decisionSaved": "Votre décision a bien été enregistrée.",
+      "decisionError": "Impossible d'enregistrer votre décision.",
+      "validUntil": "Valide jusqu'au"
     }
   }
 }

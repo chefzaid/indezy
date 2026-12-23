@@ -34,7 +34,7 @@ class UserDataExportTablesTest {
         entry("scheduled_contact_emails", "scheduledEmails"), entry("sources", "sources"), entry("activity_reports", "activityReports"),
         entry("activity_report_days", "activityReports"), entry("purchase_orders", "purchaseOrders"),
         entry("compliance_documents", "complianceDocuments"), entry("trainings", "trainings"),
-        entry("simulation_scenarios", "simulationScenarios"), entry("profile_experiences", "experiences"),
+        entry("simulation_scenarios", "simulationScenarios"), entry("mission_portal_links", "missionPortalLinks"), entry("profile_experiences", "experiences"),
         entry("profile_educations", "educations"), entry("profile_cvs", "cv"), entry("cv_profiles", "cvProfiles"),
         entry("cv_profile_revisions", "cvProfileRevisions"), entry("cv_versions", "cvVersions"), entry("testimonials", "testimonials"),
         entry("compliance_packs", "compliancePacks"), entry("compliance_pack_documents", "compliancePacks"), entry("booking_pages", "bookingPage"),

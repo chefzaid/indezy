@@ -78,6 +78,7 @@ public class UserDataExportService {
     private final SupportService supportService;
     private final JsonMapper jsonMapper;
     private dev.swirlit.indezy.simulator.SimulatorScenarioService simulatorScenarioService;
+    private MissionPortalService missionPortalService;
     private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
     private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
     private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
@@ -90,6 +91,11 @@ public class UserDataExportService {
     @Autowired(required = false)
     void setSimulatorScenarioService(dev.swirlit.indezy.simulator.SimulatorScenarioService service) {
         this.simulatorScenarioService = service;
+    }
+
+    @Autowired(required = false)
+    void setMissionPortalService(MissionPortalService service) {
+        this.missionPortalService = service;
     }
 
     @Autowired(required = false)
@@ -197,6 +203,10 @@ public class UserDataExportService {
         var simulatorService = this.simulatorScenarioService;
         if (simulatorService != null) {
             export.put("simulationScenarios", simulatorService.list(freelanceId));
+        }
+        var portalService = this.missionPortalService;
+        if (portalService != null) {
+            export.put("missionPortalLinks", portalService.export(freelanceId));
         }
         exportDocumentSummaries(freelanceId, export);
     }

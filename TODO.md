@@ -349,7 +349,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - New `/cashflow` route (grouped under Finance in sidenav alongside Invoices/Quotes/Expenses) with: (a) KPI strip (Net cash next 30/90 days, Tax reserve, Runway in months), (b) stacked bar + net-balance line `<canvas>` chart (`role="img"`, accessible summary table toggle), (c) expandable monthly ledger showing exact invoices/missions/taxes behind each month, and (d) side-by-side "What-if" simulator panel (sliders for TJM, bench weeks, monthly draw).
   - **Edge cases & tests:** Respect `vatExempt` (zero VAT reserve), `PORTAGE` (no CFE/VAT), and `FORFAIT` missions (no daily-rate extrapolation); unit tests for payment-delay shifting, PO-ceiling capping, and VAT/URSSAF provisioning across `MICRO_ENTREPRISE`, `EI`, `EURL`, `SASU`, and `PORTAGE`.
 
-- [ ] **Unified Client / ESN Mission Portal (Single Magic Link)**
+- [x] **Unified Client / ESN Mission Portal (Single Magic Link)**
   - **Goal:** Replace juggling separate links for CRAs, invoices, PO balance, compliance documents, and testimonials with one branded, passwordless per-mission link sent once at mission kickoff.
   - **Backend & data model:**
     - New `MissionPortalLink` entity (`project_id`, `freelance_id`, `token_hash` SHA-256 unique, `label`, `recipient_email`, `expires_at` nullable, `revoked_at`, `show_cras`, `show_invoices`, `show_compliance_pack`, `show_purchase_orders`, `allow_testimonial`, `last_opened_at`, `open_count`, `@Version`).

@@ -62,6 +62,13 @@ export const routes: Routes = [
       .then(m => m.ActivityReportValidationComponent)
   },
   {
+    // Unified Client / ESN Mission Portal opened via a single magic link, without an account.
+    path: 'mission-portal/:token',
+    title: 'missionPortal.public.pageTitle',
+    loadComponent: () => import('./components/mission-portal/mission-portal-page.component')
+      .then(m => m.MissionPortalPageComponent)
+  },
+  {
     // An invitation to the network, opened from its email without an account.
     path: 'network-invitation',
     title: 'networkInvitation.pageTitle',

@@ -77,7 +77,9 @@
     "loadError": "Could not load this section. Please try again.",
     "yes": "Yes",
     "no": "No",
-    "copy": "Copy"
+    "copy": "Copy",
+    "print": "Print",
+    "downloadError": "Download failed."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -7507,6 +7509,52 @@
       "draw": "Draw",
       "net": "Net",
       "balance": "Balance"
+    }
+  },
+  "missionPortal": {
+    "modules": {
+      "cras": "Timesheets (CRA)",
+      "invoices": "Invoices",
+      "purchaseOrders": "Purchase Orders",
+      "compliance": "Compliance Vault",
+      "testimonial": "Testimonial"
+    },
+    "card": {
+      "title": "Client / ESN Mission Portal",
+      "subtitle": "Share one branded magic link for timesheets, invoices, PO balance and live compliance documents.",
+      "copyOnce": "Magic link ready (shown once — copy it now):",
+      "label": "Portal label (e.g. Client Ops / ESN Admin)",
+      "recipientEmail": "Recipient email (optional)",
+      "sendByEmail": "Send link by email",
+      "create": "Create portal link",
+      "created": "Mission portal link created.",
+      "createError": "Could not create portal link.",
+      "updateError": "Could not update portal link.",
+      "rotated": "Link token rotated (previous link invalidated).",
+      "revokedSuccess": "Portal link revoked.",
+      "active": "Active",
+      "revoked": "Revoked",
+      "opens": "{{ count }} views",
+      "rotate": "Rotate link",
+      "revoke": "Revoke"
+    },
+    "public": {
+      "pageTitle": "Mission Portal",
+      "invalidTitle": "Portal link unavailable",
+      "invalidBody": "This mission portal link is invalid, expired or has been revoked.",
+      "noCras": "No submitted or validated timesheets yet.",
+      "noInvoices": "No issued invoices for this mission yet.",
+      "noPos": "No purchase orders attached to this mission.",
+      "noCompliance": "No active compliance documents shared.",
+      "days": "days",
+      "validateOrComment": "Validate / comment",
+      "validatorName": "Your full name",
+      "comment": "Comment (optional)",
+      "approve": "Validate CRA",
+      "requestCorrections": "Request corrections",
+      "decisionSaved": "Your decision has been recorded.",
+      "decisionError": "Could not record your decision.",
+      "validUntil": "Valid until"
     }
   }
 }
