@@ -62,8 +62,8 @@ class BilledDaysServiceTest {
 
         DashboardStatsDto.BilledDays days = service.ofYear(1L, LocalDate.of(2026, 4, 10));
 
-        // April's report counts as billed but not in the pace: the month is not over.
-        assertThat(days).isEqualTo(new DashboardStatsDto.BilledDays(2026, 42.5, 200, 154));
+        // April's report counts as billed but not in the pace: the month is not over; March submitted is tracked separately.
+        assertThat(days).isEqualTo(new DashboardStatsDto.BilledDays(2026, 42.5, 200, 154, 20.0));
     }
 
     @Test
@@ -73,6 +73,27 @@ class BilledDaysServiceTest {
         when(freelances.findBilledDaysTarget(1L)).thenReturn(Optional.empty());
 
         assertThat(service.ofYear(1L, LocalDate.of(2026, 1, 20)))
-            .isEqualTo(new DashboardStatsDto.BilledDays(2026, 5, null, null));
+            .isEqualTo(new DashboardStatsDto.BilledDays(2026, 5, null, null, 0.0));
+    }
+
+    @Test
+    void includesValidatedDecemberInLateDecemberProjection() {
+        when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(
+            report(2026, 12, ActivityReportStatus.VALIDATED, 15, false),
+            report(2026, 11, ActivityReportStatus.VALIDATED, 20, false)));
+        when(freelances.findBilledDaysTarget(1L)).thenReturn(Optional.of(200));
+
+        assertThat(service.ofYear(1L, LocalDate.of(2026, 12, 28)))
+            .isEqualTo(new DashboardStatsDto.BilledDays(2026, 35, 200, 35, 0.0));
+    }
+
+    @Test
+    void avoidsFalseZeroProjectionInEarlyFebruaryBeforeJanuaryIsValidated() {
+        when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(
+            report(2026, 1, ActivityReportStatus.SUBMITTED, 20, false)));
+        when(freelances.findBilledDaysTarget(1L)).thenReturn(Optional.of(200));
+
+        assertThat(service.ofYear(1L, LocalDate.of(2026, 2, 4)))
+            .isEqualTo(new DashboardStatsDto.BilledDays(2026, 0, 200, null, 20.0));
     }
 }

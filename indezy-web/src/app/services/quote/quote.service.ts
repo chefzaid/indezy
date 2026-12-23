@@ -40,6 +40,12 @@ export class QuoteService {
     return this.http.put<Quote>(`${this.API_URL}/${id}/decision`, { accepted }, { context: silent() });
   }
 
+  /** Extends a sent or expired quote's validity from today. */
+  extend(id: number, validityDays?: number): Observable<Quote> {
+    const query = validityDays ? `?validityDays=${validityDays}` : '';
+    return this.http.post<Quote>(`${this.API_URL}/${id}/extend${query}`, null, { context: silent() });
+  }
+
   /** The draft deposit invoice of an accepted quote that asks one. */
   deposit(id: number): Observable<Invoice> {
     return this.http.post<Invoice>(`${this.API_URL}/${id}/deposit`, null, { context: silent() });

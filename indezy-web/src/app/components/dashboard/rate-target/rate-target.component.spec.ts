@@ -13,11 +13,12 @@ describe('RateTargetComponent', () => {
     fixture.componentRef.setInput('target', 650);
   });
 
-  it('compares the target with the obtained daily rate, formatted in euros', () => {
+  it('compares the target with the obtained daily rate, delta, and net estimate formatted in euros', () => {
     fixture.componentRef.setInput('obtained', 625);
+    fixture.componentRef.setInput('reversionRate', 60);
     fixture.detectChanges();
-    const values = [...fixture.nativeElement.querySelectorAll('dd')].map(element => element.textContent.trim());
-    expect(values).toEqual(['€650', '€625']);
+    const values = [...fixture.nativeElement.querySelectorAll('dd')].map(element => element.textContent.replace(/\s+/g, ' ').trim());
+    expect(values).toEqual(['€650', '€625', '-€25 (-4 %)', '€375']);
   });
 
   it('shares the rate obtained against the objective, once there is one', () => {

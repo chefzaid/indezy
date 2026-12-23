@@ -63,5 +63,7 @@ public class FreelanceDto {
     private String fullName;
     private Integer totalProjects;
     private Double averageDailyRate;
+    /** Annual billed-days objective from the linked user profile, when configured. */
+    private Integer billedDaysTarget;
     private Long version;
 }

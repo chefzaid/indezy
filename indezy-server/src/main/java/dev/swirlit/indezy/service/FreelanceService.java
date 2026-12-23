@@ -26,7 +26,9 @@ public class FreelanceService {
         log.debug("Finding freelance by id: {}", id);
         Freelance freelance = freelanceRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.FREELANCE_NOT_FOUND, id)));
-        return freelanceMapper.toDto(freelance);
+        FreelanceDto dto = freelanceMapper.toDto(freelance);
+        freelanceRepository.findBilledDaysTarget(id).ifPresent(dto::setBilledDaysTarget);
+        return dto;
     }
 
     public FreelanceDto update(Long id, FreelanceDto freelanceDto) {
@@ -40,7 +42,9 @@ public class FreelanceService {
         Freelance updatedFreelance = freelanceRepository.saveAndFlush(existingFreelance);
         
         log.info("Updated freelance with id: {}", updatedFreelance.getId());
-        return freelanceMapper.toDto(updatedFreelance);
+        FreelanceDto dto = freelanceMapper.toDto(updatedFreelance);
+        freelanceRepository.findBilledDaysTarget(id).ifPresent(dto::setBilledDaysTarget);
+        return dto;
     }
 
 }

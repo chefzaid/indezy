@@ -118,5 +118,13 @@
     &.status-RECEIVED {
       color: var(--app-link);
     }
+
+    &.status-EXPIRED {
+      color: var(--app-warning);
+    }
+  }
+
+  .expired {
+    color: var(--app-warning);
   }
 }

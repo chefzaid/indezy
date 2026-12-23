@@ -73,7 +73,9 @@
     "copyError": "The text could not be copied: select it and copy it by hand.",
     "loadFailedTitle": "This page could not be loaded",
     "loadFailedMessage": "Check your connection, then try again.",
-    "loadError": "Could not load this section. Please try again."
+    "loadError": "Could not load this section. Please try again.",
+    "yes": "Yes",
+    "no": "No"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -383,7 +385,9 @@
       "short": "{{days}} days short of your target at this pace.",
       "shortOne": "1 day short of your target at this pace.",
       "ahead": "{{days}} days above your target at this pace.",
-      "aheadOne": "1 day above your target at this pace."
+      "aheadOne": "1 day above your target at this pace.",
+      "submitted": "Pending validation",
+      "setTarget": "Set a yearly billed-days objective in Profile"
     },
     "commute": {
       "title": "Commute",
@@ -440,7 +444,9 @@
       "dismiss": "Leave it",
       "applied": "Stage updated.",
       "error": "The stage could not be changed: try again."
-    }
+    },
+    "rateDelta": "Difference",
+    "estimatedNetRate": "Estimated net rate"
   },
   "projects": {
     "title": "Opportunities",
@@ -698,7 +704,8 @@
       "net": "net",
       "netTooltip": "Net daily rate after applying reversion rate",
       "perMonth": "/month",
-      "perYear": "/year"
+      "perYear": "/year",
+      "unsaved": "Unsaved changes"
     },
     "resultsCount": "{{count}} projects",
     "resultsCountOne": "{{count}} project",
@@ -1906,7 +1913,8 @@
         "REQUESTED": "Asked",
         "RECEIVED": "To review",
         "APPROVED": "Shown",
-        "HIDDEN": "Hidden"
+        "HIDDEN": "Hidden",
+        "EXPIRED": "Expired"
       },
       "externalHint": "They will receive a personal link by email to write their recommendation, without creating an account.",
       "firstName": "First name",
@@ -1917,7 +1925,12 @@
       "emailInvalid": "Enter a valid email address.",
       "emailed": "An email with their personal link was sent to {{email}}.",
       "notEmailed": "The email to {{email}} could not go: send them the link below.",
-      "askLimit": "Too many recommendations asked: 50 at most waiting, and 20 emailed a day."
+      "askLimit": "Too many recommendations asked: 50 at most waiting, and 20 emailed a day.",
+      "expired": "Link expired on {{date}}.",
+      "renew": "Renew link",
+      "resend": "Resend link",
+      "renewed": "New testimonial link generated.",
+      "renewError": "The testimonial link could not be renewed."
     },
     "network": {
       "intro": "Join the member network of freelancers on Indezy: members see your card, and soon follow you and read your posts. You choose what your card shows, and leaving hides it at once.",
@@ -2192,7 +2205,8 @@
       "skillsOver": "Your profile holds {{max}} skills at most: choose {{room}} of these {{count}}.",
       "skillsHere": "Already in your profile: {{skills}}",
       "languagesLeftOut": "Left out, not among the profile's languages: {{languages}}"
-    }
+    },
+    "reversionRateHint": "Used to estimate net income on opportunities and expenses."
   },
   "errors": {
     "notFoundTitle": "404 - Page not found",
@@ -3395,7 +3409,8 @@
     "esns": "New ESNs",
     "contacts": "New contacts",
     "exchanges": "Exchanges recorded",
-    "share": "A year of freelancing, {{year}}: {{missions}} missions, {{days}} days worked. Skills most asked for: {{skills}}"
+    "share": "A year of freelancing, {{year}}: {{missions}} missions, {{days}} days worked. Skills most asked for: {{skills}}",
+    "daysTarget": "Objective: {{target}} d ({{share}}%)"
   },
   "onboarding": {
     "pageTitle": "Welcome",
@@ -4474,6 +4489,9 @@
     "saved": "Quote saved",
     "sent": "Quote sent",
     "acceptedDone": "Quote accepted",
+    "acceptExpiredConfirm": "This quote has expired. Mark it as accepted anyway?",
+    "extend": "Extend validity",
+    "extended": "Quote validity extended from today",
     "refusedDone": "Quote refused",
     "invoiced": "Invoice drafted from the quote: review and issue it",
     "deleted": "Quote deleted",
@@ -5743,7 +5761,8 @@
       "FEES": "Professional fees (accountant, lawyer)",
       "POSTAGE": "Postage",
       "OTHER": "Other"
-    }
+    },
+    "editReversionRate": "Adjust reversion rate"
   },
   "inboxWatcher": {
     "title": "Inbox watcher (AI)",
@@ -6477,9 +6496,18 @@
       "pdf": "Download the PDF",
       "word": "Download as Word (.docx)",
       "downloadError": "The CV could not be downloaded",
-      "pageTitle": "Shared CV"
+      "pageTitle": "Shared CV",
+      "preview": "Preview PDF",
+      "hidePreview": "Hide preview"
     },
-    "leak": "Not shared: the anonymized CV still names {{names}}. Change its wording (Check this CV says where), or share it named."
+    "leak": "Not shared: the anonymized CV still names {{names}}. Change its wording (Check this CV says where), or share it named.",
+    "emailLink": "Email link",
+    "emailSubject": "Shared CV — {{name}}",
+    "emailBody": "Hello {{recipient}},\n\nYou can view and download my CV here:\n{{url}}\n\nBest regards,",
+    "createAnother": "Create another link",
+    "lastOpened": "last opened {{date}}",
+    "deleteConfirm": "Delete the link for {{recipient}} from history?",
+    "deleteError": "The link could not be deleted"
   },
   "cvAudit": {
     "open": "Check this CV",

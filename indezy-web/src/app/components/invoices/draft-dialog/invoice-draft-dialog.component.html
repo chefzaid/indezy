@@ -82,7 +82,7 @@
         <div class="line" [formGroupName]="index" [attr.data-line]="index">
           <mat-form-field appearance="outline" class="description">
             <mat-label>{{ 'invoices.description' | translate }}</mat-label>
-            <input matInput formControlName="description" maxlength="300" required>
+            <textarea matInput cdkTextareaAutosize cdkAutosizeMinRows="1" cdkAutosizeMaxRows="4" formControlName="description" maxlength="300" required></textarea>
             <mat-error>{{ 'common.required' | translate }}</mat-error>
           </mat-form-field>
           <mat-form-field appearance="outline" class="number">

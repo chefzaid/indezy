@@ -42,7 +42,7 @@ describe('QuotesComponent', () => {
   const refusal = (message: string) => new HttpErrorResponse({ status: 409, error: { message } });
 
   function create(list = of([draft, sent, expired, accepted, refused])): ComponentFixture<QuotesComponent> {
-    quoteService = jasmine.createSpyObj('QuoteService', ['list', 'create', 'update', 'delete', 'send', 'decide', 'deposit', 'invoice',
+    quoteService = jasmine.createSpyObj('QuoteService', ['list', 'create', 'update', 'delete', 'send', 'extend', 'decide', 'deposit', 'invoice',
       'downloadPdf', 'downloadDocx']);
     quoteService.list.and.returnValue(list);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
@@ -90,7 +90,7 @@ describe('QuotesComponent', () => {
     expect(element.querySelector('[data-quote="4"]')?.textContent).toContain('accepted');
     expect(element.querySelector('[data-quote="5"]')?.textContent).toContain('refused');
     component.filter = 'SENT';
-    expect(component.shown.map(item => item.id)).toEqual([2, 3]);
+    expect(component.shown.map(item => item.id)).toEqual([2]);
     component.filter = 'ACCEPTED';
     fixture.detectChanges();
     expect(element.querySelectorAll('[data-quote]').length).toBe(1);

@@ -28,14 +28,32 @@ public class BilledDaysService {
 
     @Transactional(readOnly = true)
     public DashboardStatsDto.BilledDays ofYear(Long freelanceId, LocalDate today) {
-        List<ActivityReport> validated = reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
-            .filter(report -> report.getReportYear() == today.getYear() && report.getStatus() == ActivityReportStatus.VALIDATED)
+        List<ActivityReport> yearReports = reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
+            .filter(report -> report.getReportYear() == today.getYear())
+            .toList();
+        List<ActivityReport> validated = yearReports.stream()
+            .filter(report -> report.getStatus() == ActivityReportStatus.VALIDATED)
             .toList();
         double billed = validated.stream().mapToDouble(report -> ActivityDay.workedDays(report.getDays())).sum();
+        double submitted = yearReports.stream()
+            .filter(report -> report.getStatus() == ActivityReportStatus.SUBMITTED)
+            .mapToDouble(report -> ActivityDay.workedDays(report.getDays()))
+            .sum();
         int completedMonths = today.getMonthValue() - 1;
-        double completed = validated.stream().filter(report -> report.getReportMonth() <= completedMonths)
-            .mapToDouble(report -> ActivityDay.workedDays(report.getDays())).sum();
-        Integer projected = completedMonths == 0 ? null : (int) Math.round(completed / completedMonths * MONTHS);
-        return new DashboardStatsDto.BilledDays(today.getYear(), billed, freelances.findBilledDaysTarget(freelanceId).orElse(null), projected);
+        boolean decemberValidated = today.getMonthValue() == MONTHS &&
+            validated.stream().anyMatch(report -> report.getReportMonth() == MONTHS);
+        Integer projected;
+        if (completedMonths == 0) {
+            projected = null;
+        } else if (decemberValidated) {
+            projected = (int) Math.round(billed);
+        } else {
+            double completed = validated.stream().filter(report -> report.getReportMonth() <= completedMonths)
+                .mapToDouble(report -> ActivityDay.workedDays(report.getDays())).sum();
+            // Avoid a misleading 0-day projection in early February before January's CRA is validated.
+            projected = completedMonths == 1 && completed == 0 ? null : (int) Math.round(completed / completedMonths * MONTHS);
+        }
+        return new DashboardStatsDto.BilledDays(today.getYear(), billed, freelances.findBilledDaysTarget(freelanceId).orElse(null),
+            projected, submitted);
     }
 }

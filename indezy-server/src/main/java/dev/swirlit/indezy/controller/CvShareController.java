@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,5 +46,12 @@ public class CvShareController {
     @PutMapping("/users/cv-shares/{id}/revoke")
     public CvShareDtos.Share revoke(@PathVariable Long id) {
         return shares.revoke(accessGuard.requireWorkspace(null), id);
+    }
+
+    @Operation(summary = "Delete a revoked or expired link from history")
+    @DeleteMapping("/users/cv-shares/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        shares.delete(accessGuard.requireWorkspace(null), id);
     }
 }

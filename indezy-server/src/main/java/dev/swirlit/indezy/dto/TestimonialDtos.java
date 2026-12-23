@@ -18,7 +18,7 @@ public final class TestimonialDtos {
 
     /** A testimonial as its freelancer sees it. */
     public record Testimonial(Long id, Long contactId, String recipientName, String recipientEmail, TestimonialStatus status,
-                              Instant expiresAt, String authorName, String authorTitle, String text, Instant receivedAt) {
+                              Instant expiresAt, String authorName, String authorTitle, String text, Instant receivedAt, Long version) {
     }
 
     /**
@@ -60,8 +60,11 @@ public final class TestimonialDtos {
         }
     }
 
-    /** What the author sees behind the link: who asks, of whom, and whether it was already written. */
-    public record PublicRequest(String freelancerName, String recipientName, boolean answered) {
+    /** What the author sees behind the link: who asks, of whom, optional prefilled title, and whether it was already written. */
+    public record PublicRequest(String freelancerName, String recipientName, boolean answered, String authorTitle) {
+        public PublicRequest(String freelancerName, String recipientName, boolean answered) {
+            this(freelancerName, recipientName, answered, null);
+        }
     }
 
     /** The author's testimonial; they agree to be named with it on the freelancer's public profile. */

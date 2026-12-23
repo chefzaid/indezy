@@ -130,6 +130,50 @@
             </mat-card-content>
           </mat-card>
 
+          @if (hasCustomActivityReportTemplate()) {
+            <mat-card class="info-card" data-client-cra-template>
+              <mat-card-content>
+                <h2 class="card-title"><mat-icon>description</mat-icon>{{ 'clients.form.activityReport.section' | translate }}</h2>
+                @if (client.activityReportTitle) {
+                  <div class="info-item">
+                    <span class="info-label">{{ 'clients.form.activityReport.title' | translate }}</span>
+                    <span class="info-value">{{ client.activityReportTitle }}</span>
+                  </div>
+                  <mat-divider></mat-divider>
+                }
+                @if (client.activityReportLayout) {
+                  <div class="info-item">
+                    <span class="info-label">{{ 'clients.form.activityReport.layout' | translate }}</span>
+                    <span class="info-value">{{ 'clients.form.activityReport.layouts.' + client.activityReportLayout | translate }}</span>
+                  </div>
+                  <mat-divider></mat-divider>
+                }
+                @if (client.activityReportLanguage) {
+                  <div class="info-item">
+                    <span class="info-label">{{ 'clients.form.activityReport.language' | translate }}</span>
+                    <span class="info-value">{{ 'clients.form.activityReport.languages.' + client.activityReportLanguage | translate }}</span>
+                  </div>
+                  <mat-divider></mat-divider>
+                }
+                @if (client.activityReportShowsLocation !== undefined && client.activityReportShowsLocation !== null) {
+                  <div class="info-item">
+                    <span class="info-label">{{ 'clients.form.activityReport.showsLocation' | translate }}</span>
+                    <span class="info-value">{{ (client.activityReportShowsLocation ? 'common.yes' : 'common.no') | translate }}</span>
+                  </div>
+                  @if (client.activityReportFooter) {
+                    <mat-divider></mat-divider>
+                  }
+                }
+                @if (client.activityReportFooter) {
+                  <div class="info-item">
+                    <span class="info-label">{{ 'clients.form.activityReport.footer' | translate }}</span>
+                    <span class="info-value">{{ client.activityReportFooter }}</span>
+                  </div>
+                }
+              </mat-card-content>
+            </mat-card>
+          }
+
           @if (client.notes || client.blacklistReason) {
             <mat-card class="info-card wide">
               <mat-card-content>

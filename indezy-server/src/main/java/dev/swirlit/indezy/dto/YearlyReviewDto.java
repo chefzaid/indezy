@@ -18,7 +18,8 @@ public record YearlyReviewDto(
     Totals previousYear,
     Pipeline pipeline,
     List<SkillCount> topSkills,
-    Network network) {
+    Network network,
+    Integer billedDaysTarget) {
 
     public YearlyReviewDto {
         missions = List.copyOf(missions);

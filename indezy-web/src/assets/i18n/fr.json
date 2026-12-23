@@ -73,7 +73,9 @@
     "copyError": "Le texte n'a pas pu être copié : sélectionnez-le et copiez-le à la main.",
     "loadFailedTitle": "Cette page n'a pas pu être chargée",
     "loadFailedMessage": "Vérifiez votre connexion, puis réessayez.",
-    "loadError": "Impossible de charger cette section. Veuillez réessayer."
+    "loadError": "Impossible de charger cette section. Veuillez réessayer.",
+    "yes": "Oui",
+    "no": "Non"
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -383,7 +385,9 @@
       "short": "{{days}} jours sous votre objectif à ce rythme.",
       "shortOne": "1 jour sous votre objectif à ce rythme.",
       "ahead": "{{days}} jours au-dessus de votre objectif à ce rythme.",
-      "aheadOne": "1 jour au-dessus de votre objectif à ce rythme."
+      "aheadOne": "1 jour au-dessus de votre objectif à ce rythme.",
+      "submitted": "En attente de validation",
+      "setTarget": "Définir un objectif annuel dans le profil"
     },
     "commute": {
       "title": "Trajets",
@@ -440,7 +444,9 @@
       "dismiss": "Laisser",
       "applied": "Étape mise à jour.",
       "error": "L'étape n'a pas pu être changée : réessayez."
-    }
+    },
+    "rateDelta": "Écart",
+    "estimatedNetRate": "TJM net estimé"
   },
   "projects": {
     "title": "Opportunités",
@@ -698,7 +704,8 @@
       "net": "net",
       "netTooltip": "Taux journalier net après application du taux de réversion",
       "perMonth": "/mois",
-      "perYear": "/an"
+      "perYear": "/an",
+      "unsaved": "Modifications non enregistrées"
     },
     "resultsCount": "{{count}} missions",
     "resultsCountOne": "{{count}} mission",
@@ -1906,7 +1913,8 @@
         "REQUESTED": "Demandée",
         "RECEIVED": "À relire",
         "APPROVED": "Affichée",
-        "HIDDEN": "Masquée"
+        "HIDDEN": "Masquée",
+        "EXPIRED": "Expirée"
       },
       "externalHint": "Elle recevra par e-mail un lien personnel pour écrire sa recommandation, sans créer de compte.",
       "firstName": "Prénom",
@@ -1917,7 +1925,12 @@
       "emailInvalid": "Saisissez une adresse e-mail valide.",
       "emailed": "Un e-mail avec son lien personnel a été envoyé à {{email}}.",
       "notEmailed": "L'e-mail à {{email}} n'a pas pu partir : envoyez-lui le lien ci-dessous.",
-      "askLimit": "Trop de recommandations demandées : 50 au plus en attente, et 20 envoyées par e-mail par jour."
+      "askLimit": "Trop de recommandations demandées : 50 au plus en attente, et 20 envoyées par e-mail par jour.",
+      "expired": "Lien expiré le {{date}}.",
+      "renew": "Renouveler le lien",
+      "resend": "Renvoyer le lien",
+      "renewed": "Nouveau lien de recommandation généré.",
+      "renewError": "Le lien de recommandation n’a pas pu être renouvelé."
     },
     "network": {
       "intro": "Rejoignez le réseau des freelances d'Indezy : les membres voient votre carte, et bientôt vous suivent et lisent vos publications. Vous choisissez ce que montre votre carte, et la quitter la masque aussitôt.",
@@ -2192,7 +2205,8 @@
       "skillsOver": "Votre profil compte {{max}} compétences au plus : choisissez-en {{room}} parmi ces {{count}}.",
       "skillsHere": "Déjà dans votre profil : {{skills}}",
       "languagesLeftOut": "Écartées, absentes des langues du profil : {{languages}}"
-    }
+    },
+    "reversionRateHint": "Utilisé pour estimer le net sur vos opportunités et notes de frais."
   },
   "errors": {
     "notFoundTitle": "404 - Page non trouvée",
@@ -3395,7 +3409,8 @@
     "esns": "Nouvelles ESN",
     "contacts": "Nouveaux contacts",
     "exchanges": "Échanges enregistrés",
-    "share": "Un an de freelance, {{year}} : {{missions}} missions, {{days}} jours travaillés. Compétences les plus demandées : {{skills}}"
+    "share": "Un an de freelance, {{year}} : {{missions}} missions, {{days}} jours travaillés. Compétences les plus demandées : {{skills}}",
+    "daysTarget": "Objectif : {{target}} j ({{share}} %)"
   },
   "onboarding": {
     "pageTitle": "Bienvenue",
@@ -4474,6 +4489,9 @@
     "saved": "Devis enregistré",
     "sent": "Devis envoyé",
     "acceptedDone": "Devis accepté",
+    "acceptExpiredConfirm": "Ce devis est expiré. Le marquer comme accepté malgré tout ?",
+    "extend": "Prolonger la validité",
+    "extended": "Validité du devis prolongée à partir d'aujourd'hui",
     "refusedDone": "Devis refusé",
     "invoiced": "Facture rédigée à partir du devis : relisez-la et émettez-la",
     "deleted": "Devis supprimé",
@@ -5743,7 +5761,8 @@
       "FEES": "Honoraires (comptable, avocat)",
       "POSTAGE": "Affranchissement",
       "OTHER": "Autre"
-    }
+    },
+    "editReversionRate": "Ajuster le taux de réversion"
   },
   "inboxWatcher": {
     "title": "Veille de la boîte mail (IA)",
@@ -6477,9 +6496,18 @@
       "pdf": "Télécharger le PDF",
       "word": "Télécharger en Word (.docx)",
       "downloadError": "Le CV n'a pas pu être téléchargé",
-      "pageTitle": "CV partagé"
+      "pageTitle": "CV partagé",
+      "preview": "Aperçu PDF",
+      "hidePreview": "Masquer l’aperçu"
     },
-    "leak": "Non partagé : le CV anonymisé nomme encore {{names}}. Changez sa formulation (Vérifier ce CV indique où), ou partagez-le nominatif."
+    "leak": "Non partagé : le CV anonymisé nomme encore {{names}}. Changez sa formulation (Vérifier ce CV indique où), ou partagez-le nominatif.",
+    "emailLink": "Envoyer par e-mail",
+    "emailSubject": "CV partagé — {{name}}",
+    "emailBody": "Bonjour {{recipient}},\n\nVous pouvez consulter et télécharger mon CV ici :\n{{url}}\n\nCordialement,",
+    "createAnother": "Créer un autre lien",
+    "lastOpened": "dernière ouverture le {{date}}",
+    "deleteConfirm": "Supprimer le lien pour {{recipient}} de l’historique ?",
+    "deleteError": "Le lien n’a pas pu être supprimé"
   },
   "cvAudit": {
     "open": "Vérifier ce CV",

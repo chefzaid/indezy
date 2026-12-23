@@ -96,6 +96,8 @@ export interface PublicActivityReport {
   middlemanName?: string;
   missionRole: string;
   showsLocation: boolean;
+  /** Designated validator contact full names for quick prefill/selection. */
+  validatorNames?: string[];
   report: ActivityReport;
 }
 

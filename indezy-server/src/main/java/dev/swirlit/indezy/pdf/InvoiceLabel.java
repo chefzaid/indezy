@@ -29,6 +29,7 @@ enum InvoiceLabel {
     COLUMN_AMOUNT("Montant HT", "Amount"),
     TOTAL_EXCLUDING("Total HT", "Total excl. VAT"),
     TOTAL_VAT("TVA", "VAT"),
+    TOTAL_VAT_RATE("TVA %s %% (sur %s)", "VAT %s%% (on %s)"),
     TOTAL("Total TTC", "Total incl. VAT"),
     TOTAL_EXEMPT("Net à payer", "Amount due"),
     VAT_EXEMPT("TVA non applicable, art. 293 B du CGI", "VAT not applicable, art. 293 B of the French General Tax Code"),

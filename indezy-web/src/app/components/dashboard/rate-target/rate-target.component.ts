@@ -25,6 +25,23 @@ import { MatIconModule } from '@angular/material/icon';
           <dt>{{ 'dashboard.averageObtainedDailyRate' | translate }}</dt>
           <dd>{{ obtained == null ? '—' : (obtained | currency:'EUR':'symbol':'1.0-0') }}</dd>
         </div>
+        @if (delta() !== null) {
+          <div>
+            <dt>{{ 'dashboard.rateDelta' | translate }}</dt>
+            <dd [class.positive]="delta()! >= 0" [class.negative]="delta()! < 0" data-rate-delta>
+              {{ delta()! >= 0 ? '+' : '' }}{{ delta() | currency:'EUR':'symbol':'1.0-0' }}
+              @if (deltaPercent() !== null) {
+                ({{ deltaPercent()! >= 0 ? '+' : '' }}{{ deltaPercent() }} %)
+              }
+            </dd>
+          </div>
+        }
+        @if (netEstimate() !== null) {
+          <div>
+            <dt>{{ 'dashboard.estimatedNetRate' | translate }}</dt>
+            <dd data-rate-net>{{ netEstimate() | currency:'EUR':'symbol':'1.0-0' }}</dd>
+          </div>
+        }
       </dl>
     </section>
   `,
@@ -36,12 +53,33 @@ import { MatIconModule } from '@angular/material/icon';
     dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 8px 0; }
     dt { color: var(--app-text-muted); }
     dd { margin: 0; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+    dd.positive { color: var(--app-positive); }
+    dd.negative { color: var(--app-danger); }
   `
 })
 export class RateTargetComponent {
   @Input({ required: true }) target!: number;
   @Input() obtained: number | null | undefined = null;
+  @Input() reversionRate: number | null | undefined = null;
   private readonly translate = inject(TranslateService);
+
+  delta(): number | null {
+    return this.obtained === null || this.obtained === undefined ? null : Math.round(this.obtained - this.target);
+  }
+
+  deltaPercent(): number | null {
+    return this.obtained === null || this.obtained === undefined || this.target <= 0
+      ? null
+      : Math.round((this.obtained - this.target) * 100 / this.target);
+  }
+
+  netEstimate(): number | null {
+    if (this.reversionRate === null || this.reversionRate === undefined || this.reversionRate <= 0) {
+      return null;
+    }
+    const base = this.obtained ?? this.target;
+    return base > 0 ? Math.round(base * this.reversionRate / 100) : null;
+  }
 
   /** The average rate obtained against the objective, as a post to read again before publishing. */
   readonly share = (): NetworkShare => ({ text: this.translate.instant('dashboard.rateShare', { obtained: Math.round(this.obtained ?? 0),

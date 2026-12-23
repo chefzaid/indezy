@@ -9,7 +9,6 @@ import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.mapper.UserMapper;
 import dev.swirlit.indezy.media.NetworkImages;
 import dev.swirlit.indezy.util.DashboardLayout;
-import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.UserRepository;
@@ -63,7 +62,11 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
         UserDto profile = userMapper.toDto(user);
-        freelances.findByEmail(user.getEmail()).map(Freelance::getAvailabilityDate).ifPresent(profile::setAvailabilityDate);
+        freelances.findByEmail(user.getEmail()).ifPresent(freelance -> {
+            profile.setAvailabilityDate(freelance.getAvailabilityDate());
+            profile.setReversionRate(freelance.getReversionRate());
+            profile.setIncomeTaxRate(freelance.getIncomeTaxRate());
+        });
         return profile;
     }
 
@@ -91,8 +94,16 @@ public class UserService {
             freelance.setAddress(savedUser.getAddress());
             freelance.setCity(savedUser.getCity());
             freelance.setAvailabilityDate(userDto.getAvailabilityDate());
+            if (userDto.getReversionRate() != null) {
+                freelance.setReversionRate(userDto.getReversionRate());
+            }
+            if (userDto.getIncomeTaxRate() != null) {
+                freelance.setIncomeTaxRate(userDto.getIncomeTaxRate());
+            }
             freelances.save(freelance);
             profile.setAvailabilityDate(freelance.getAvailabilityDate());
+            profile.setReversionRate(freelance.getReversionRate());
+            profile.setIncomeTaxRate(freelance.getIncomeTaxRate());
         });
         return profile;
     }

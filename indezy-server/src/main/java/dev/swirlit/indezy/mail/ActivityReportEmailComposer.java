@@ -97,6 +97,35 @@ public class ActivityReportEmailComposer {
         return new Email(notice.freelancerEmail(), subject, EmailHtml.document(html, language), text, Map.of(), key);
     }
 
+    /** To a co-validator when another designated validator already approved or requested corrections on the report. */
+    public Email coValidatorDecision(DecisionNotice notice, String toEmail, DocumentLanguage language, String key) {
+        boolean english = language == DocumentLanguage.EN;
+        String month = month(notice.month(), english);
+        String who = notice.validatorName();
+        String consultant = notice.consultantName() != null && !notice.consultantName().isBlank() ?
+            notice.consultantName() : notice.missionRole();
+        String mission = notice.missionRole() + ", " + notice.companyName();
+        String subject;
+        String what;
+        if (notice.approved()) {
+            subject = english ? "Activity report for " + month + " already validated (" + consultant + ")" :
+                "CRA de " + month + " déjà validé (" + consultant + ")";
+            what = english ? who + " already validated " + consultant + "'s activity report for " + month + " (" + mission + ")." :
+                who + " a déjà validé le compte rendu d'activité de " + consultant + " pour " + month + " (" + mission + ").";
+        } else {
+            subject = english ? "Corrections requested on " + month + " activity report (" + consultant + ")" :
+                "Corrections demandées sur le CRA de " + month + " (" + consultant + ")";
+            what = english ? who + " requested corrections on " + consultant + "'s activity report for " + month + " (" + mission + "): " +
+                notice.comment() :
+                who + " a demandé des corrections sur le compte rendu d'activité de " + consultant + " pour " + month + " (" + mission + ") : " +
+                notice.comment();
+        }
+        String note = english ? "No further action is required on your side." : "Aucune action supplémentaire n'est requise de votre part.";
+        String html = "<p>" + escape(what) + "</p><p>" + escape(note) + "</p>";
+        String text = what + "\n\n" + note + "\n";
+        return new Email(toEmail, subject, EmailHtml.document(html, language), text, Map.of(), key);
+    }
+
     private String link(String decision, String token) {
         return properties.appUrl() + "/activity-report?decision=" + decision + "#" + token;
     }

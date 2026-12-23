@@ -95,6 +95,12 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
     return this.review && before > 0 ? Math.round((this.review.totals.revenue - before) * 100 / before) : undefined;
   }
 
+  /** Share of the profile's annual billed-days target reached this year, in whole percents. */
+  get billedDaysShare(): number | undefined {
+    const target = this.review?.billedDaysTarget;
+    return this.review && target && target > 0 ? Math.round(this.review.totals.days * 100 / target) : undefined;
+  }
+
   get hasEstimates(): boolean {
     return !!this.review?.missions.some(mission => !mission.reported);
   }

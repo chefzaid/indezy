@@ -231,7 +231,8 @@ export class InvoicesComponent implements OnInit {
       next: ({ clients, projects }) => {
         this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
-          vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
+          vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0,
+          defaultNotes: !invoice && !draft ? this.billing?.invoiceNotes ?? null : null };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
           .afterClosed().subscribe((draft?: InvoiceDraft) => {
             if (draft) {
@@ -340,22 +341,48 @@ export class InvoicesComponent implements OnInit {
       { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
-  /** Opens a new invoice draft prefilled with the client, mission, language, notes, and lines of an existing invoice. */
+  /** Opens a new invoice draft prefilled from an existing invoice (preserving exchange rate, shifting period +1 month, stripping deposit deductions). */
   duplicate(invoice: Invoice): void {
-    const draft: InvoiceDraft = {
-      clientId: invoice.clientId,
-      projectId: invoice.projectId,
-      language: invoice.language,
-      currency: invoice.currency,
-      notes: invoice.notes,
-      lines: invoice.lines.map(line => ({
+    const shifted = this.shiftPeriodOneMonth(invoice.periodStart, invoice.periodEnd);
+    const lines = invoice.lines
+      .filter(line => !(invoice.quoteId && line.quantity < 0))
+      .map(line => ({
         description: line.description,
         quantity: line.quantity,
         unitPrice: line.unitPrice,
         vatRate: line.vatRate
+      }));
+    const draft: InvoiceDraft = {
+      clientId: invoice.clientId,
+      projectId: invoice.projectId,
+      periodStart: shifted.start,
+      periodEnd: shifted.end,
+      language: invoice.language,
+      currency: invoice.currency,
+      exchangeRate: invoice.exchangeRate ?? null,
+      notes: invoice.notes,
+      lines: lines.length ? lines : invoice.lines.map(line => ({
+        description: line.description, quantity: line.quantity, unitPrice: line.unitPrice, vatRate: line.vatRate
       }))
     };
     this.write(undefined, draft);
+  }
+
+  private shiftPeriodOneMonth(start?: string | null, end?: string | null): { start: string | null; end: string | null } {
+    if (!start || !end) {
+      return { start: null, end: null };
+    }
+    const [sy, sm] = start.split('-').map(Number);
+    const [ey, em] = end.split('-').map(Number);
+    if (!sy || !sm || !ey || !em) {
+      return { start: null, end: null };
+    }
+    const nextStart = new Date(Date.UTC(sy, sm, 1));
+    const nextEnd = new Date(Date.UTC(ey, em + 1, 0));
+    return {
+      start: nextStart.toISOString().slice(0, 10),
+      end: nextEnd.toISOString().slice(0, 10)
+    };
   }
 
   markPaid(invoice: Invoice): void {
@@ -421,7 +448,13 @@ export class InvoicesComponent implements OnInit {
 
   private fileName(invoice: Invoice): string {
     const english = invoice.language === 'EN';
-    return invoice.kind === 'CREDIT_NOTE' ? (english ? 'credit-note' : 'avoir') : (english ? 'invoice' : 'facture');
+    if (invoice.kind === 'CREDIT_NOTE') {
+      return english ? 'credit-note' : 'avoir';
+    }
+    if (invoice.kind === 'DEPOSIT') {
+      return english ? 'deposit-invoice' : 'facture-acompte';
+    }
+    return english ? 'invoice' : 'facture';
   }
 
   private saveDraft(invoice: Invoice | undefined, draft: InvoiceDraft): void {

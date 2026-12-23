@@ -104,18 +104,51 @@ const NEW_CONTACT = -1;
             }
           </div>
         }
-        @if (secondaryCandidates.length) {
-          <mat-form-field appearance="outline" class="secondary-field">
-            <mat-label>{{ 'activityReports.validator.secondaryLabel' | translate }}</mat-label>
-            <mat-select formControlName="secondaryContactId" data-validator-secondary>
-              <mat-option [value]="null">{{ 'activityReports.validator.secondaryNone' | translate }}</mat-option>
-              @for (contact of secondaryCandidates; track contact.id) {
-                <mat-option [value]="contact.id">
-                  {{ contact.firstName }} {{ contact.lastName }} · {{ contact.email }} · {{ contact.clientName }}
-                </mat-option>
+        <mat-form-field appearance="outline" class="secondary-field">
+          <mat-label>{{ 'activityReports.validator.secondaryLabel' | translate }}</mat-label>
+          <mat-select formControlName="secondaryContactId" data-validator-secondary>
+            <mat-option [value]="null">{{ 'activityReports.validator.secondaryNone' | translate }}</mat-option>
+            @for (contact of secondaryCandidates; track contact.id) {
+              <mat-option [value]="contact.id">
+                {{ contact.firstName }} {{ contact.lastName }} · {{ contact.email }} · {{ contact.clientName }}
+              </mat-option>
+            }
+            <mat-option [value]="newContact" data-validator-secondary-new>{{ 'activityReports.validator.newContact' | translate }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (form.controls.secondaryContactId.value === newContact) {
+          <div class="new-contact" formGroupName="addedSecondary" data-validator-secondary-form>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'activityReports.validator.firstName' | translate }}</mat-label>
+              <input matInput formControlName="firstName" autocomplete="off" maxlength="100" required data-validator-secondary-first-name>
+              @if (form.controls.addedSecondary.controls.firstName.invalid) {
+                <mat-error>{{ 'common.required' | translate }}</mat-error>
               }
-            </mat-select>
-          </mat-form-field>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'activityReports.validator.lastName' | translate }}</mat-label>
+              <input matInput formControlName="lastName" autocomplete="off" maxlength="100">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'activityReports.validator.email' | translate }}</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="off" maxlength="255" required data-validator-secondary-email>
+              @if (form.controls.addedSecondary.controls.email.hasError('required')) {
+                <mat-error>{{ 'common.required' | translate }}</mat-error>
+              } @else if (form.controls.addedSecondary.controls.email.invalid) {
+                <mat-error>{{ 'common.invalidEmail' | translate }}</mat-error>
+              }
+            </mat-form-field>
+            @if (data.companies.length > 1) {
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'activityReports.validator.company' | translate }}</mat-label>
+                <mat-select formControlName="clientId">
+                  @for (company of data.companies; track company.id) {
+                    <mat-option [value]="company.id">{{ company.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+          </div>
         }
       </form>
     </mat-dialog-content>
@@ -164,13 +197,19 @@ export class ActivityValidatorDialogComponent implements OnInit {
       lastName: [''],
       email: ['', [trimmed(Validators.required), trimmedEmail]],
       clientId: [this.data.companies[0]?.id ?? 0, Validators.required]
+    }),
+    addedSecondary: inject(FormBuilder).nonNullable.group({
+      firstName: ['', trimmed(Validators.required)],
+      lastName: [''],
+      email: ['', [trimmed(Validators.required), trimmedEmail]],
+      clientId: [this.data.companies[0]?.id ?? 0, Validators.required]
     })
   });
 
   constructor() {
-    askBeforeClosing(this.dialogRef, () => !this.isSaving && this.form.controls.added.dirty);
+    askBeforeClosing(this.dialogRef, () => !this.isSaving && (this.form.controls.added.dirty || this.form.controls.addedSecondary.dirty));
     this.form.controls.contactId.valueChanges.subscribe(primary => {
-      if (primary !== null && primary === this.form.controls.secondaryContactId.value) {
+      if (primary !== null && primary !== NEW_CONTACT && primary === this.form.controls.secondaryContactId.value) {
         this.form.controls.secondaryContactId.setValue(null);
       }
     });
@@ -210,7 +249,10 @@ export class ActivityValidatorDialogComponent implements OnInit {
 
   get canConfirm(): boolean {
     const chosen = this.form.controls.contactId.value;
-    return chosen !== null && (chosen !== NEW_CONTACT || this.form.controls.added.valid);
+    const secondary = this.form.controls.secondaryContactId.value;
+    const primaryOk = chosen !== null && (chosen !== NEW_CONTACT || this.form.controls.added.valid);
+    const secondaryOk = secondary !== NEW_CONTACT || this.form.controls.addedSecondary.valid;
+    return primaryOk && secondaryOk;
   }
 
   sendWithout(): void {
@@ -223,31 +265,52 @@ export class ActivityValidatorDialogComponent implements OnInit {
       return;
     }
     const rawSecondary = this.form.controls.secondaryContactId.value;
-    const secondaryId = rawSecondary && rawSecondary !== chosen ? rawSecondary : null;
-    const secondaryContact = secondaryId ? this.contacts.find(candidate => candidate.id === secondaryId) : undefined;
-    const secondaryPayload = secondaryId
-      ? { secondaryContactId: secondaryId, secondaryName: [secondaryContact?.firstName, secondaryContact?.lastName].filter(Boolean).join(' ') }
-      : (this.data.secondaryContactId ? { secondaryContactId: null } : {});
-    if (chosen !== NEW_CONTACT) {
-      const contact = this.contacts.find(candidate => candidate.id === chosen);
-      this.dialogRef.close({ contactId: chosen, name: [contact?.firstName, contact?.lastName].filter(Boolean).join(' '), ...secondaryPayload });
+    const creatingPrimary = chosen === NEW_CONTACT;
+    const creatingSecondary = rawSecondary === NEW_CONTACT;
+    const freelanceId = this.auth.getUser()?.id;
+
+    const primary$: Observable<{ contactId: number; name: string }> = creatingPrimary
+      ? this.contactService.create({
+          firstName: this.form.controls.added.controls.firstName.value.trim(),
+          lastName: this.form.controls.added.controls.lastName.value.trim() || null,
+          email: this.form.controls.added.controls.email.value.trim(),
+          clientId: this.form.controls.added.controls.clientId.value,
+          freelanceId
+        }).pipe(map(created => ({ contactId: created.id!, name: [created.firstName, created.lastName].filter(Boolean).join(' ') })))
+      : of(((): { contactId: number; name: string } => {
+          const contact = this.contacts.find(candidate => candidate.id === chosen);
+          return { contactId: chosen, name: [contact?.firstName, contact?.lastName].filter(Boolean).join(' ') };
+        })());
+
+    const secondary$: Observable<{ secondaryContactId?: number | null; secondaryName?: string }> = creatingSecondary
+      ? this.contactService.create({
+          firstName: this.form.controls.addedSecondary.controls.firstName.value.trim(),
+          lastName: this.form.controls.addedSecondary.controls.lastName.value.trim() || null,
+          email: this.form.controls.addedSecondary.controls.email.value.trim(),
+          clientId: this.form.controls.addedSecondary.controls.clientId.value,
+          freelanceId
+        }).pipe(map(created => ({ secondaryContactId: created.id!, secondaryName: [created.firstName, created.lastName].filter(Boolean).join(' ') })))
+      : of(((): { secondaryContactId?: number | null; secondaryName?: string } => {
+          const secondaryId = rawSecondary && rawSecondary !== chosen ? rawSecondary : null;
+          const secondaryContact = secondaryId ? this.contacts.find(candidate => candidate.id === secondaryId) : undefined;
+          return secondaryId
+            ? { secondaryContactId: secondaryId, secondaryName: [secondaryContact?.firstName, secondaryContact?.lastName].filter(Boolean).join(' ') }
+            : (this.data.secondaryContactId ? { secondaryContactId: null } : {});
+        })());
+
+    if (!creatingPrimary && !creatingSecondary) {
+      forkJoin({ primary: primary$, secondary: secondary$ }).subscribe(({ primary, secondary }) =>
+        this.dialogRef.close({ ...primary, ...secondary }));
       return;
     }
-    const { firstName, lastName, email, clientId } = this.form.controls.added.getRawValue();
     this.isSaving = true;
-    this.contactService.create({ firstName: firstName.trim(), lastName: lastName.trim() || null, email: email.trim(), clientId,
-      freelanceId: this.auth.getUser()?.id })
-      .subscribe({
-        next: created => this.dialogRef.close({
-          contactId: created.id!,
-          name: [created.firstName, created.lastName].filter(Boolean).join(' '),
-          ...secondaryPayload
-        }),
-        error: () => {
-          this.isSaving = false;
-          this.notifications.error('activityReports.validator.contactError');
-          this.changes.markForCheck();
-        }
-      });
+    forkJoin({ primary: primary$, secondary: secondary$ }).subscribe({
+      next: ({ primary, secondary }) => this.dialogRef.close({ ...primary, ...secondary }),
+      error: () => {
+        this.isSaving = false;
+        this.notifications.error('activityReports.validator.contactError');
+        this.changes.markForCheck();
+      }
+    });
   }
 }

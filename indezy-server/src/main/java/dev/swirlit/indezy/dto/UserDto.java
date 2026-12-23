@@ -122,6 +122,16 @@ public class UserDto {
     /** When the workspace is next available (its freelance record's), which offers' start dates are matched against. */
     private LocalDate availabilityDate;
 
+    /** Reversion rate (%) synced with the workspace freelance record. */
+    @DecimalMin("0")
+    @DecimalMax("100")
+    private Double reversionRate;
+
+    /** Income tax rate (%) synced with the workspace freelance record. */
+    @DecimalMin("0")
+    @DecimalMax("50")
+    private Double incomeTaxRate;
+
     // Computed fields
     private String fullName;
     private UserNotificationSettingsDto notifications;

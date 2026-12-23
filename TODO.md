@@ -29,19 +29,19 @@ Second-pass deep audit of **already-existing features** (strictly prioritized ah
 
 ### Batch AB — Invoice/Quote PDF & DOCX, CRA, Shared CV, Testimonials, Reversion & Yearly Review Polish
 
-- [ ] **Complete Invoice & Quote PDF/DOCX Layout, Duplication & Expiration Flows** (`BillingPage`, `BillingDocx`, `DocxDocument`, `QuotePage`, `InvoiceService`, `QuoteService`, `InvoiceDraftDialogComponent`, `InvoicesComponent`, `QuotesComponent`):
+- [x] **Complete Invoice & Quote PDF/DOCX Layout, Duplication & Expiration Flows** (`BillingPage`, `BillingDocx`, `DocxDocument`, `QuotePage`, `InvoiceService`, `QuoteService`, `InvoiceDraftDialogComponent`, `InvoicesComponent`, `QuotesComponent`):
   - Print a per-VAT-rate base/VAT breakdown in `BillingPage.totalRows()` for mixed-VAT documents (French CGI art. 242 nonies A); align credit-note line amounts & total signs; widen/guard the Amount column against 6-digit overflow into VAT.
   - Repeat table headers across multi-page line tables in PDF (`BillingPage.lines()`) and DOCX (`<w:tblHeader/>` + `<w:cantSplit/>`), and render `DocumentTheme.MODERN` & `CLASSIC` styling faithfully in `BillingDocx`.
   - Fix built-in PDF details: red `draftMark`, `" EI"` suffix on `{{seller.name}}`, `{{document.validUntil}}` placeholder, `QuotePage` acceptance label alignment with centered/right signature box, and avoid duplicating city on buyer addresses already containing it.
   - Use an auto-growing `<textarea>` for line descriptions in `InvoiceDraftDialogComponent` (with optional % discount helper), prefill default billing notes visibly (allowing users to edit or intentionally clear them), preserve `exchangeRate` & offer "+1 month" shift in `InvoicesComponent.duplicate()` (and disable/strip deposit deduction lines when duplicating), and use `facture-acompte-`/`deposit-invoice-` filenames for deposits.
   - Exclude expired quotes from the `SENT` filter on `/quotes`, warn before accepting an expired quote, and add a **Renew / Extend validity** action.
-- [ ] **Complete CRA PDF/UI, 2-Validator Flow, Shared CV & Testimonials Polish** (`ActivityReportPage`, `ActivityReportService`, `ActivityValidatorDialogComponent`, `ActivityReportValidationComponent`, `ClientDetailComponent`, `CvShareService`, `SharedCvComponent`, `CvShareDialogComponent`, `TestimonialService`, `TestimonialDtos`, `TestimonialsSectionComponent`, `TestimonialWritingComponent`):
+- [x] **Complete CRA PDF/UI, 2-Validator Flow, Shared CV & Testimonials Polish** (`ActivityReportPage`, `ActivityReportService`, `ActivityValidatorDialogComponent`, `ActivityReportValidationComponent`, `ClientDetailComponent`, `CvShareService`, `SharedCvComponent`, `CvShareDialogComponent`, `TestimonialService`, `TestimonialDtos`, `TestimonialsSectionComponent`, `TestimonialWritingComponent`):
   - Hide `S/T` location legend when `showsLocation` is false in `ActivityReportPage`, guard footer with `ensureSpace()`, refine half-day/holiday/mixed-`WORKED` totals & remarks, and display configured CRA template settings on `ClientDetailComponent`.
   - Expose designated validator names on `PublicActivityReportDto` for prefill/selection, notify validator #2 when validator #1 submits a decision, and allow inline "New contact" creation for the secondary validator in `ActivityValidatorDialogComponent`.
   - Subscribe to `route.fragment` (instead of one-shot `snapshot.fragment`) on `ActivityReportValidationComponent`, `SharedCvComponent`, and `TestimonialWritingComponent`.
   - On `/shared-cv` & `CvShareDialog`: show `language`/`layout` metadata and inline PDF preview, preserve `profileName`/`projectId` on revoke, block sharing archived CV profiles, display `lastOpenedAt`, and add "Create another", "Email link", and delete revoked links.
   - On Testimonials: expose `version` on `TestimonialDtos.Testimonial` (wire optimistic locking + 409), email the freelancer when a testimonial is submitted, prefill `authorTitle` from linked Contact's `jobTitle` + company, distinguish expired `REQUESTED` rows, and add `POST /testimonials/{id}/renew`.
-- [ ] **Complete Reversion Calculator, Billed Days Objective & Yearly Review Accuracy** (`BilledDaysService`, `BilledDaysComponent`, `RateTargetComponent`, `ProjectListComponent`, `ExpensesComponent`, `YearlyReviewService`):
+- [x] **Complete Reversion Calculator, Billed Days Objective & Yearly Review Accuracy** (`BilledDaysService`, `BilledDaysComponent`, `RateTargetComponent`, `ProjectListComponent`, `ExpensesComponent`, `YearlyReviewService`):
   - Fix `BilledDaysService` late-December exclusion and early-February false-0 projection, include a secondary `SUBMITTED` (pending validation) breakdown, and add a progress bar + Profile link when target is unset; add €/percentage delta and net estimate to `RateTargetComponent`.
   - Make Reversion Rate settings accessible from `/expenses` and Profile (not only `/projects`), support `FORFAIT` `fixedBudget` and `freelance.billedDaysTarget`, stop `onIncomeTaxRateChange` from overwriting custom reversion rates with `100 - 40 - tax`, and add unsaved-changes indication.
   - Fix `YearlyReviewService.missions()` to count only `VALIDATED` CRAs (not `DRAFT`/`REJECTED`), avoid collapsing a full year to 1 month when partial CRAs exist, include `WON` missions lacking `startDate` that have CRAs in that year, and compare against `billedDaysTarget`.
@@ -885,8 +885,6 @@ Completed (all 19 items shipped 2026-12-05/06, modeled on BoondManager's CRA and
 ## Bugs to fix
 
 Bugs, failing checks, security findings and code smells found while working on another task. Fixed bugs are removed once verified (full history in Git).
-
-- [ ] **Parallel-fork test order flake in `NetworkModerationIntegrationTest.aReportedMessageIsRemovedForBothSides:165`** (`indezy-server/src/test/java/dev/swirlit/indezy/integration/NetworkModerationIntegrationTest.java`): under `-Dtest.forkCount=4`, `report(admin, "/network/messages/" + message + "/report", spam)` returned `404 NOT_FOUND` instead of `409 CONFLICT` (passes 2/2 standalone). Reproduce with `mvn test -Dtest.forkCount=4` and inspect `chief()`'s membership/network state isolation across tests in the shared Spring context.
 
 ## Needs Input
 

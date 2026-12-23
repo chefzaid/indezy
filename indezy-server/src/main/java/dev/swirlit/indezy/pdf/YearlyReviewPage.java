@@ -67,9 +67,12 @@ final class YearlyReviewPage {
         String change = before.revenue() > 0 ?
             YearlyReviewLabel.VERSUS.format(language, percent(totals.revenue(), before.revenue()), review.year() - 1) :
             YearlyReviewLabel.NO_COMPARISON.format(language, review.year() - 1);
+        String daysNote = review.billedDaysTarget() != null && review.billedDaysTarget() > 0 ?
+            YearlyReviewLabel.DAYS_TARGET.format(language, review.billedDaysTarget(),
+                Math.round(totals.days() * 100.0 / review.billedDaysTarget())) : "";
         String[][] figures = {
             {YearlyReviewLabel.REVENUE.in(language), euros(totals.revenue()), change},
-            {YearlyReviewLabel.DAYS.in(language), days(totals.days()), ""},
+            {YearlyReviewLabel.DAYS.in(language), days(totals.days()), daysNote},
             {YearlyReviewLabel.AVERAGE_RATE.in(language), totals.averageDailyRate() == null ? "—" : euros(totals.averageDailyRate()), ""},
             {YearlyReviewLabel.MISSIONS.in(language), String.valueOf(totals.missions()), ""}
         };

@@ -132,6 +132,9 @@ export class ProjectListComponent implements OnInit {
   reversionRate = 55;
   incomeTaxRate = 5;
   useCustomRate = false;
+  /** Last saved values so the UI can flag unsaved changes to the reversion calculator. */
+  private savedReversionRate = 55;
+  private savedIncomeTaxRate = 5;
   readonly DEFAULT_DAYS_PER_YEAR = DEFAULT_DAYS_PER_YEAR;
   /** Social charges taken from the gross, with the income tax, when deriving the reversion rate, without an official rate. */
   static readonly SOCIAL_CHARGES_RATE = 40;
@@ -483,7 +486,13 @@ export class ProjectListComponent implements OnInit {
           this.reversionRate = Math.max(0, 100 - this.socialChargesRate - this.incomeTaxRate);
         }
       }
+      this.savedReversionRate = this.reversionRate;
+      this.savedIncomeTaxRate = this.incomeTaxRate;
     });
+  }
+
+  get reversionDirty(): boolean {
+    return this.reversionRate !== this.savedReversionRate || this.incomeTaxRate !== this.savedIncomeTaxRate;
   }
 
   onReversionRateChange(value: string | number): void {
@@ -501,8 +510,10 @@ export class ProjectListComponent implements OnInit {
       return;
     }
     this.incomeTaxRate = tax;
-    // What is left once the social charges and the income tax are taken: a higher tax lowers it.
-    this.reversionRate = Math.max(0, 100 - this.socialChargesRate - tax);
+    // Derive reversion rate from social charges + tax only when the member has not set a custom reversion rate.
+    if (!this.useCustomRate) {
+      this.reversionRate = Math.max(0, 100 - this.socialChargesRate - tax);
+    }
   }
 
   /** Parses a percentage typed in a number input, rejecting values outside [0, max]. */
@@ -522,6 +533,8 @@ export class ProjectListComponent implements OnInit {
     this.freelanceService.update(this.currentUser.id, updated).subscribe({
       next: (saved) => {
         this.freelanceProfile = saved;
+        this.savedReversionRate = this.reversionRate;
+        this.savedIncomeTaxRate = this.incomeTaxRate;
         this.notificationService.success('projects.reversion.saved', 2000);
       },
       error: (error: unknown) => {
@@ -542,13 +555,24 @@ export class ProjectListComponent implements OnInit {
     return Math.round(project.dailyRate * this.reversionRate / 100);
   }
 
+  getNetForfait(project: ProjectDto): number {
+    if (!project.fixedBudget) {
+      return 0;
+    }
+    return Math.round(project.fixedBudget * this.reversionRate / 100);
+  }
+
+  private effectiveDaysPerYear(project: ProjectDto): number {
+    return project.daysPerYear || this.freelanceProfile?.billedDaysTarget || this.DEFAULT_DAYS_PER_YEAR;
+  }
+
   getNetMonthly(project: ProjectDto): number {
-    const daysPerYear = project.daysPerYear || this.DEFAULT_DAYS_PER_YEAR;
+    const daysPerYear = this.effectiveDaysPerYear(project);
     return Math.round(this.getNetDailyRate(project) * daysPerYear / 12);
   }
 
   getNetYearly(project: ProjectDto): number {
-    const daysPerYear = project.daysPerYear || this.DEFAULT_DAYS_PER_YEAR;
+    const daysPerYear = this.effectiveDaysPerYear(project);
     return Math.round(this.getNetDailyRate(project) * daysPerYear);
   }
 }

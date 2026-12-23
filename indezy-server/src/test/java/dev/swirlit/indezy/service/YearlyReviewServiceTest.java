@@ -7,6 +7,7 @@ import dev.swirlit.indezy.model.ActivityReport;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
+import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.LostReason;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import org.junit.jupiter.api.Test;
@@ -38,15 +39,41 @@ class YearlyReviewServiceTest {
     }
 
     @Test
-    void takesTheDaysFromTheActivityReportsWhenThereAreSome() {
-        Project kafka = mission(2L, "Kafka", LocalDate.of(2026, 7, 1), null, 700, null);
-        ActivityReport july = report(kafka, 2026, 7, 15);
-        ActivityReport august = report(kafka, 2026, 8, 3);
-        ActivityReport lastYear = report(kafka, 2025, 12, 20);
+    void takesTheDaysFromValidatedActivityReportsWhenAllCoveredMonthsAreReported() {
+        Project kafka = mission(2L, "Kafka", LocalDate.of(2026, 7, 1), 2, 700, null);
+        ActivityReport july = report(kafka, 2026, 7, 15, ActivityReportStatus.VALIDATED);
+        ActivityReport august = report(kafka, 2026, 8, 3, ActivityReportStatus.VALIDATED);
+        ActivityReport lastYear = report(kafka, 2025, 12, 20, ActivityReportStatus.VALIDATED);
 
         List<Mission> missions = YearlyReviewService.missions(List.of(kafka), List.of(july, august, lastYear), 2026);
 
         assertThat(missions).extracting(Mission::days, Mission::reported, Mission::revenue).containsExactly(tuple(18.0, true, 12_600L));
+    }
+
+    @Test
+    void ignoresUnvalidatedReportsAndCombinesPartialValidatedReportsWithEstimates() {
+        Project yearLong = mission(10L, "Platform", LocalDate.of(2026, 1, 1), 12, 600, 218);
+        ActivityReport janValidated = report(yearLong, 2026, 1, 20, ActivityReportStatus.VALIDATED);
+        ActivityReport febDraft = report(yearLong, 2026, 2, 5, ActivityReportStatus.DRAFT);
+        ActivityReport marRejected = report(yearLong, 2026, 3, 2, ActivityReportStatus.REJECTED);
+
+        List<Mission> missions = YearlyReviewService.missions(List.of(yearLong), List.of(janValidated, febDraft, marRejected), 2026);
+
+        assertThat(missions).hasSize(1);
+        // January validated (20d) + Feb–Dec estimated (~199.5d), never collapsed to 20d, and marked partial (reported=false)
+        assertThat(missions.getFirst().days()).isGreaterThan(200.0);
+        assertThat(missions.getFirst().reported()).isFalse();
+    }
+
+    @Test
+    void includesWonMissionWithoutStartDateWhenValidatedReportsExistInYear() {
+        Project undated = mission(11L, "Advisory", null, null, 800, null);
+        ActivityReport march = report(undated, 2026, 3, 10, ActivityReportStatus.VALIDATED);
+
+        List<Mission> missions = YearlyReviewService.missions(List.of(undated), List.of(march), 2026);
+
+        assertThat(missions).extracting(Mission::role, Mission::start, Mission::end, Mission::days, Mission::reported, Mission::revenue)
+            .containsExactly(tuple("Advisory", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31), 10.0, true, 8_000L));
     }
 
     @Test
@@ -102,11 +129,12 @@ class YearlyReviewServiceTest {
         return project;
     }
 
-    private static ActivityReport report(Project project, int year, int month, int workedDays) {
+    private static ActivityReport report(Project project, int year, int month, int workedDays, ActivityReportStatus status) {
         ActivityReport report = new ActivityReport();
         report.setProject(project);
         report.setReportYear(year);
         report.setReportMonth(month);
+        report.setStatus(status);
         report.setDays(java.util.stream.IntStream.rangeClosed(1, workedDays)
             .mapToObj(day -> new ActivityDay(LocalDate.of(year, month, day), ActivityDayType.ONSITE, false)).toList());
         return report;

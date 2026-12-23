@@ -14,6 +14,7 @@ export interface Testimonial {
   authorTitle?: string | null;
   text?: string | null;
   receivedAt?: string | null;
+  version?: number;
 }
 
 /** The asked testimonial and its link's token, shown once, and whether the link went by email. */
@@ -36,6 +37,7 @@ export interface PublicTestimonialRequest {
   freelancerName: string;
   recipientName: string;
   answered: boolean;
+  authorTitle?: string | null;
 }
 
 /** The author's testimonial; they agree to be named with it on the public profile. */

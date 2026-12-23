@@ -1,12 +1,14 @@
 package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.TestimonialDtos;
+import dev.swirlit.indezy.service.TestimonialRequestEmails;
 import dev.swirlit.indezy.service.TestimonialService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,6 +30,12 @@ public class PublicTestimonialController {
     private static final String TOKEN_DESCRIPTION = "Token of the testimonial link, from the part of the link after #";
 
     private final TestimonialService testimonials;
+    private TestimonialRequestEmails emails;
+
+    @Autowired(required = false)
+    void setEmails(TestimonialRequestEmails emailSender) {
+        this.emails = emailSender;
+    }
 
     @Operation(summary = "Who asks the testimonial, and whether it was already written")
     @GetMapping
@@ -39,6 +47,11 @@ public class PublicTestimonialController {
     @PostMapping
     public TestimonialDtos.PublicRequest answer(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token,
                                                 @Valid @RequestBody TestimonialDtos.Answer answer) {
-        return testimonials.answer(token, answer);
+        TestimonialDtos.PublicRequest response = testimonials.answer(token, answer);
+        TestimonialRequestEmails sender = this.emails;
+        if (sender != null) {
+            testimonials.receivedNotice(token).ifPresent(sender::notifyReceived);
+        }
+        return response;
     }
 }

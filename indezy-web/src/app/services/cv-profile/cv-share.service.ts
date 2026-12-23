@@ -29,6 +29,11 @@ export class CvShareService {
     return this.http.put<CvShare>(`${this.url}/users/cv-shares/${id}/revoke`, null, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
+  /** Removes a revoked or expired link from the workspace history. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/users/cv-shares/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
   /** What the link shows; the token travels in a header, never in the address. The page tells a failure itself. */
   open(token: string): Observable<PublicCvShare> {
     return this.http.get<PublicCvShare>(`${this.url}/public/cv-shares`, { headers: new HttpHeaders({ [CV_TOKEN_HEADER]: token }),

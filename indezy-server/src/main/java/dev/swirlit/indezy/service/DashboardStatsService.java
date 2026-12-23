@@ -119,11 +119,12 @@ public class DashboardStatsService {
 
         long[] bench = DashboardAnalytics.buildBenchStats(projects);
 
-        // Notice period drives how early upcoming contract renewals are surfaced
-        int noticePeriodInDays = freelanceRepository.findById(freelanceId)
-            .map(Freelance::getNoticePeriodInDays)
-            .filter(days -> days > 0)
-            .orElse(DEFAULT_NOTICE_PERIOD_DAYS);
+        // Notice period drives how early upcoming contract renewals are surfaced; reversion rate powers net target estimates
+        Freelance workspaceFreelance = freelanceRepository.findById(freelanceId).orElse(null);
+        int noticePeriodInDays = workspaceFreelance != null && workspaceFreelance.getNoticePeriodInDays() != null &&
+            workspaceFreelance.getNoticePeriodInDays() > 0 ?
+            workspaceFreelance.getNoticePeriodInDays() : DEFAULT_NOTICE_PERIOD_DAYS;
+        Double reversionRate = workspaceFreelance != null ? workspaceFreelance.getReversionRate() : null;
 
         List<Contact> contacts = contactRepository.findByFreelanceId(freelanceId);
         int inactivityDays = freelanceRepository.findInactivityDays(freelanceId)
@@ -146,6 +147,7 @@ public class DashboardStatsService {
             .totalProjects(totalProjects)
             .averageDailyRate(averageDailyRate)
             .targetDailyRate(freelanceRepository.findTargetDailyRate(freelanceId).orElse(null))
+            .reversionRate(reversionRate)
             .billedDays(billedDaysService.ofYear(freelanceId, today))
             .averageObtainedDailyRate(obtainedRate.isPresent() ? obtainedRate.getAsDouble() : null)
             .totalEstimatedRevenue(totalRevenue)

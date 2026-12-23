@@ -51,8 +51,8 @@ class ActivityReportEmailComposerTest {
 
     @Test
     void tellsTheFreelancerOfTheValidation() {
-        Email email = composer.decision(new DecisionNotice(42L, "zoe@martin.example", "Développeur Java", "Capgemini", YearMonth.of(2026, 11), true,
-            "Jean Dupont", null), DocumentLanguage.FR, "k-2");
+        Email email = composer.decision(new DecisionNotice(42L, "zoe@martin.example", "Zoé Martin", "Développeur Java", "Capgemini",
+            YearMonth.of(2026, 11), true, "Jean Dupont", null, DocumentLanguage.FR, java.util.List.of()), DocumentLanguage.FR, "k-2");
 
         assertThat(email.to()).isEqualTo("zoe@martin.example");
         assertThat(email.subject()).isEqualTo("Jean Dupont a validé votre CRA de novembre 2026");

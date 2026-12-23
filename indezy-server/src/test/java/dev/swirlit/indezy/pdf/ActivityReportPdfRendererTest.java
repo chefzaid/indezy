@@ -95,7 +95,7 @@ class ActivityReportPdfRendererTest {
 
         assertThat(table.text()).contains("Brouillon", "Jours travaillés : 18,5", "Nom, date et signature")
             .doesNotContain("Sur site", "Télétravail", "dont 16", "Lieu", "Validé électroniquement");
-        assertThat(grid.text()).doesNotContain("Lieu").contains("Absence");
+        assertThat(grid.text()).doesNotContain("Lieu", "S : sur site", "T : télétravail").contains("Absence", "F : jour férié");
     }
 
     @Test
@@ -108,8 +108,8 @@ class ActivityReportPdfRendererTest {
         ActivityReportDocument none = new ActivityReportDocument(template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
             "Zoé", "Acme", null, "Développeur", NOVEMBER, days.subList(0, 2), null, ActivityReportStatus.DRAFT, null, null, null, null);
 
-        // The split tells only the days that say where; a month that says it of none has none, and no place in its grid.
-        assertThat(render(some).text()).contains("Jours travaillés : 2,5", "dont 1 sur site et 0 en télétravail");
+        // The split accounts for unspecified worked days too when mixed with onsite/remote days.
+        assertThat(render(some).text()).contains("Jours travaillés : 2,5", "dont 1 sur site, 0 en télétravail et 1,5 non précisé");
         assertThat(render(none).text()).contains("Jours travaillés : 1,5").doesNotContain("dont", "Sur site", "Télétravail");
     }
 
@@ -124,8 +124,8 @@ class ActivityReportPdfRendererTest {
         ActivityReportDocument grid = new ActivityReportDocument(template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
             "Zoé", "Acme", null, "Développeur", NOVEMBER, days, null, ActivityReportStatus.DRAFT, null, null, null, null);
 
-        assertThat(render(table).text()).contains("Sur site / Télétravail", "Absence (demi-journée)", "Jours travaillés : 1,5",
-            "dont 0,5 sur site et 0,5 en télétravail", "Absences : 0,5");
+        assertThat(render(table).text()).contains("Sur site / Télétravail", "Absence (demi-journée, après-midi)", "Jours travaillés : 1,5",
+            "dont 0,5 sur site, 0,5 en télétravail et 0,5 non précisé", "Absences : 0,5");
         assertThat(render(grid).text()).contains("S/T");
     }
 

@@ -100,7 +100,7 @@ public class QuoteService {
         Quote quote = new Quote();
         quote.setFreelanceId(freelanceId);
         write(quote, draft);
-        if (quote.getNotes() == null) {
+        if (draft.notes() == null) {
             quote.setNotes(identity(freelanceId).quoteNotes());
         }
         return toDto(quotes.save(quote));
@@ -158,6 +158,22 @@ public class QuoteService {
         quote.setStatus(QuoteStatus.SENT);
         log.info("Workspace {} sent quote {}", freelanceId, quote.getId());
         return toDto(quote);
+    }
+
+    /** Extends the validity of a sent quote from today by {@code validityDays} (defaulting to the quote's own validityDays). */
+    @Transactional
+    public QuoteDtos.Quote extend(Long freelanceId, Long id, Integer validityDays) {
+        Quote quote = quote(freelanceId, id);
+        if (quote.getStatus() != QuoteStatus.SENT) {
+            throw new InvalidStateException("Only a sent quote can have its validity extended");
+        }
+        int days = validityDays != null ? validityDays : (quote.getValidityDays() > 0 ? quote.getValidityDays() : 30);
+        if (days < 1 || days > 365) {
+            throw new IllegalArgumentException("Validity must be between 1 and 365 days");
+        }
+        quote.setValidityDays(days);
+        quote.setValidUntil(today().plusDays(days));
+        return toDto(quotes.saveAndFlush(quote));
     }
 
     /** Records the client's answer to a sent quote, on the day it is given. */

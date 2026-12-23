@@ -81,6 +81,16 @@
               @if (intent === 'corrections') {
                 <p class="notice" data-corrections-asked>{{ 'activityReports.validation.correctionsAsked' | translate }}</p>
               }
+              @if ((view.validatorNames?.length ?? 0) > 1) {
+                <div class="validator-picks" data-validator-picks>
+                  @for (name of view.validatorNames; track name) {
+                    <button mat-stroked-button type="button" (click)="selectValidatorName(name)"
+                      [class.selected]="form.controls.validatorName.value.trim() === name">
+                      {{ name }}
+                    </button>
+                  }
+                </div>
+              }
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'activityReports.validation.yourName' | translate }}</mat-label>
                 <input #nameInput matInput formControlName="validatorName" maxlength="120" autocomplete="name">

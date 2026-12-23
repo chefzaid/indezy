@@ -77,16 +77,23 @@
               <span class="to">{{ testimonial.recipientEmail }}</span>
             }
           </span>
-          <span class="status" [class]="'status status-' + testimonial.status" data-testimonial-status>
-            {{ 'profile.testimonials.statuses.' + testimonial.status | translate }}
+          <span class="status" [class]="'status status-' + (isExpired(testimonial) ? 'EXPIRED' : testimonial.status)" data-testimonial-status>
+            {{ 'profile.testimonials.statuses.' + (isExpired(testimonial) ? 'EXPIRED' : testimonial.status) | translate }}
           </span>
         </div>
         @if (testimonial.text) {
           <blockquote>{{ testimonial.text }}</blockquote>
+        } @else if (isExpired(testimonial)) {
+          <p class="hint expired" data-testimonial-expired>{{ 'profile.testimonials.expired' | translate:{ date: (testimonial.expiresAt | date:'mediumDate') } }}</p>
         } @else {
           <p class="hint">{{ 'profile.testimonials.waiting' | translate:{ date: (testimonial.expiresAt | date:'mediumDate') } }}</p>
         }
         <div class="actions">
+          @if (testimonial.status === 'REQUESTED') {
+            <button mat-stroked-button type="button" (click)="renew(testimonial)" [disabled]="renewingId === testimonial.id" data-renew-testimonial>
+              <mat-icon>refresh</mat-icon>{{ (isExpired(testimonial) ? 'profile.testimonials.renew' : 'profile.testimonials.resend') | translate }}
+            </button>
+          }
           @if (testimonial.status === 'RECEIVED' || testimonial.status === 'HIDDEN') {
             <button mat-flat-button color="primary" type="button" (click)="setStatus(testimonial, 'APPROVED')" data-approve-testimonial>
               <mat-icon>visibility</mat-icon>{{ 'profile.testimonials.approve' | translate }}

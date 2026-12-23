@@ -21,5 +21,6 @@ export interface FreelanceDto {
   fullName?: string;
   totalProjects?: number;
   averageDailyRate?: number;
+  billedDaysTarget?: number | null;
 }
 

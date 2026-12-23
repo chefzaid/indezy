@@ -172,8 +172,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     const description = this.translate.instant('home.meta.description');
     const isEn = this.language === 'en';
     const image = `${origin}/assets/brand/${isEn ? 'og-image-en.png' : 'og-image.png'}`;
-    // The static page's own tags (scripts/prerender-home.mjs) give way to these.
-    this.document.head.querySelectorAll('[data-prerendered]').forEach(element => element.remove());
+    // The static page's own tags (scripts/prerender-home.mjs) and any previous public route's SEO tags give way to these.
+    this.document.head.querySelectorAll('[data-prerendered], [data-seo]').forEach(element => element.remove());
     this.previousTitle = this.title.getTitle();
     this.title.setTitle(title);
     this.meta.updateTag({ name: 'description', content: description });

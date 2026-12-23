@@ -51,6 +51,11 @@
       <mat-card class="figure">
         <span class="figure-label">{{ 'review.daysWorked' | translate }}</span>
         <span class="figure-value" data-figure-days>{{ review.totals.days | number:'1.0-1' }}</span>
+        @if (review.billedDaysTarget && billedDaysShare !== undefined) {
+          <span class="figure-note" [class.up]="billedDaysShare >= 100" [class.down]="billedDaysShare < 100" data-figure-days-target>
+            {{ 'review.daysTarget' | translate:{ target: review.billedDaysTarget, share: billedDaysShare } }}
+          </span>
+        }
       </mat-card>
       <mat-card class="figure">
         <span class="figure-label">{{ 'review.averageRate' | translate }}</span>

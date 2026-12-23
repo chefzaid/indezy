@@ -389,8 +389,8 @@ describe('ProjectListComponent filters, commute and reversion rate', () => {
       expect(component.getNetDailyRate(missions[0])).toBe(240);
     });
 
-    it('derives the reversion rate from the income tax typed in, a higher tax lowering it', () => {
-      const fixture = create();
+    it('derives the reversion rate from the income tax only when no custom reversion rate is set', () => {
+      const fixture = create({ id: 7, reversionRate: undefined, incomeTaxRate: undefined } as FreelanceDto);
       const component = fixture.componentInstance;
       const taxInput: HTMLInputElement = fixture.nativeElement.querySelectorAll('.reversion-field input')[1];
 
@@ -398,11 +398,18 @@ describe('ProjectListComponent filters, commute and reversion rate', () => {
       taxInput.dispatchEvent(new Event('change'));
       expect(component.incomeTaxRate).toBe(12);
       expect(component.reversionRate).toBe(48);
+      expect(component.reversionDirty).toBeTrue();
 
       component.onIncomeTaxRateChange('7.5');
       expect(component.reversionRate).toBe(52.5);
       component.onIncomeTaxRateChange(60);
       expect(component.incomeTaxRate).toBe(7.5);
+
+      // Once a custom reversion rate is entered, changing income tax no longer overwrites it.
+      component.onReversionRateChange(68);
+      component.onIncomeTaxRateChange(15);
+      expect(component.incomeTaxRate).toBe(15);
+      expect(component.reversionRate).toBe(68);
     });
 
     it('saves the rates on the freelance profile', () => {

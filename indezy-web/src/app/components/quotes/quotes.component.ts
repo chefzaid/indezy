@@ -128,7 +128,8 @@ export class QuotesComponent implements OnInit {
     const q = this.searchQuery.trim().toLowerCase();
     this.hasActiveFilters = this.filter !== 'ALL' || !!q || this.selectedYear !== '' || !!this.selectedClient;
     this.shown = this._quotes.filter(quote => {
-      const statusOk = this.filter === 'ALL' || (this.filter === 'EXPIRED' ? quote.expired : quote.status === this.filter);
+      const statusOk = this.filter === 'ALL'
+        || (this.filter === 'EXPIRED' ? quote.expired : this.filter === 'SENT' ? quote.status === 'SENT' && !quote.expired : quote.status === this.filter);
       if (!statusOk) {
         return false;
       }
@@ -273,7 +274,8 @@ export class QuotesComponent implements OnInit {
       next: ({ clients, projects }) => {
         this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, quote, quoteDraft: written, forQuote: true,
-          vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0 };
+          vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0,
+          defaultNotes: !quote && !written ? this.billing?.quoteNotes ?? null : null };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
           .afterClosed().subscribe((draft?: QuoteDraft) => {
             if (draft) {
@@ -337,7 +339,20 @@ export class QuotesComponent implements OnInit {
   }
 
   decide(quote: Quote, accepted: boolean): void {
+    if (accepted && quote.expired) {
+      this.confirm.confirm({ messageKey: 'quotes.acceptExpiredConfirm', confirmKey: 'quotes.accept' }).subscribe(confirmed => {
+        if (confirmed) {
+          this.apply(this.quoteService.decide(quote.id, true), 'quotes.acceptedDone');
+        }
+      });
+      return;
+    }
     this.apply(this.quoteService.decide(quote.id, accepted), accepted ? 'quotes.acceptedDone' : 'quotes.refusedDone');
+  }
+
+  /** Extends an expired or sent quote's validity from today. */
+  extend(quote: Quote): void {
+    this.apply(this.quoteService.extend(quote.id), 'quotes.extended');
   }
 
   /** Drafts the final invoice of an accepted quote, less its issued deposit, then opens the invoices to review and issue it. */

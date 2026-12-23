@@ -171,7 +171,10 @@ final class QuotePage extends BillingPage {
             case CENTER -> writer.left() + half / 2;
             case RIGHT -> writer.left() + half;
         };
-        writer.paragraph(acceptance(), true, SMALL, writer.width());
+        for (String line : writer.wrap(acceptance(), true, SMALL, half)) {
+            writer.moveDown(LINE);
+            writer.text(left, writer.cursor(), line, true, SMALL);
+        }
         writer.moveDown(height + 6);
         writer.box(left, writer.cursor(), half, height);
     }

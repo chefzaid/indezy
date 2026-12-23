@@ -12,6 +12,7 @@ enum YearlyReviewLabel {
     MISSIONS("Missions", "Missions"),
     VERSUS("%s par rapport à %d", "%s on %d"),
     NO_COMPARISON("Pas de chiffre en %d", "Nothing in %d"),
+    DAYS_TARGET("Objectif : %d j (%d %%)", "Target: %d d (%d%%)"),
     MISSIONS_TITLE("Missions de l'année", "Missions of the year"),
     NO_MISSIONS("Aucune mission signée sur l'année.", "No mission signed in the year."),
     COLUMN_MISSION("Mission", "Mission"),

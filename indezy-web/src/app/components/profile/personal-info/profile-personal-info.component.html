@@ -161,6 +161,22 @@
           <mat-error>{{ 'profile.billedDaysTargetError' | translate }}</mat-error>
         </mat-form-field>
 
+        @if (form.get('reversionRate') && form.get('incomeTaxRate')) {
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="half-width" subscriptSizing="dynamic">
+              <mat-label>{{ 'projects.reversion.rate' | translate }}</mat-label>
+              <input matInput type="number" min="0" max="100" step="0.5" formControlName="reversionRate" data-profile-reversion-rate>
+              <span matTextSuffix>%</span>
+              <mat-hint>{{ 'profile.reversionRateHint' | translate }}</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="half-width" subscriptSizing="dynamic">
+              <mat-label>{{ 'projects.reversion.incomeTax' | translate }}</mat-label>
+              <input matInput type="number" min="0" max="50" step="0.5" formControlName="incomeTaxRate" data-profile-income-tax>
+              <span matTextSuffix>%</span>
+            </mat-form-field>
+          </div>
+        }
+
         <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>{{ 'profile.maxDriveMinutes' | translate }}</mat-label>
           <input matInput type="number" min="1" max="600" step="1" formControlName="maxDriveMinutes" data-max-drive>

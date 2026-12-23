@@ -47,6 +47,10 @@ export interface UserProfile {
   transitPassMonthly?: number | null;
   /** ISO day (yyyy-MM-dd) the workspace is next available from, which offers' start dates are matched against. */
   availabilityDate?: string | null;
+  /** Reversion rate (%) synced with the freelance workspace record. */
+  reversionRate?: number | null;
+  /** Income tax rate (%) synced with the freelance workspace record. */
+  incomeTaxRate?: number | null;
   notifications?: UserNotificationSettings;
   preferences?: UserPreferences;
   version?: number;

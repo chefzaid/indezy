@@ -143,7 +143,8 @@ public class InvoiceService {
         Invoice invoice = new Invoice();
         invoice.setFreelanceId(freelanceId);
         write(invoice, draft);
-        if (invoice.getNotes() == null && !invoice.isCreditNote()) {
+        // Only fill default notes when the caller omitted notes (null), not when intentionally cleared ("").
+        if (draft.notes() == null && !invoice.isCreditNote()) {
             invoice.setNotes(freelances.findById(freelanceId).map(BillingIdentityService::toDto).map(BillingIdentityDto::invoiceNotes).orElse(null));
         }
         return toDto(invoices.save(invoice));
@@ -540,7 +541,9 @@ public class InvoiceService {
         InvoiceBuyer buyer = draft ? clients.findById(invoice.getClientId()).map(InvoiceService::buyer).orElseGet(InvoiceBuyer::new) :
             invoice.getBuyer();
         boolean english = invoice.getLanguage() == DocumentLanguage.EN;
-        String name = invoice.isCreditNote() ? (english ? "credit-note" : "avoir") : (english ? "invoice" : "facture");
+        String name = invoice.isCreditNote() ? (english ? "credit-note" : "avoir") :
+            invoice.isDeposit() ? (english ? "deposit-invoice" : "facture-acompte") :
+                (english ? "invoice" : "facture");
         String fileName = name + "-" + (draft ? (invoice.getLanguage() == DocumentLanguage.EN ? "draft-" : "brouillon-") + invoice.getId() :
             invoice.getNumber()) + (word ? ".docx" : ".pdf");
         byte[] template = word && templates != null ? templates.content(freelanceId, DocumentTemplateKind.INVOICE).orElse(null) : null;
@@ -683,7 +686,11 @@ public class InvoiceService {
     static InvoiceBuyer buyer(Client client) {
         InvoiceBuyer buyer = new InvoiceBuyer();
         buyer.setName(client.getCompanyName());
-        buyer.setAddress(Stream.of(client.getAddress(), client.getCity()).filter(part -> part != null && !part.isBlank())
+        String address = client.getAddress() == null ? null : client.getAddress().strip();
+        String city = client.getCity() == null ? null : client.getCity().strip();
+        boolean cityAlreadyInAddress = address != null && city != null && !city.isBlank() &&
+            address.toLowerCase(java.util.Locale.ROOT).contains(city.toLowerCase(java.util.Locale.ROOT));
+        buyer.setAddress(Stream.of(address, cityAlreadyInAddress ? null : city).filter(part -> part != null && !part.isBlank())
             .collect(Collectors.joining("\n")));
         buyer.setSiren(client.getSiren());
         buyer.setVatNumber(client.getVatNumber());

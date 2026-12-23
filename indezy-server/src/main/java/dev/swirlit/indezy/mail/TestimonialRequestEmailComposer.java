@@ -49,4 +49,23 @@ public class TestimonialRequestEmailComposer {
         String text = hello + "\n\n" + ask + "\n\n" + action + " : " + link + "\n\n" + how + "\n\n" + ignore + "\n";
         return new Email(to, subject, EmailHtml.document(html, language), text, Map.of(), key);
     }
+
+    /** To the freelancer: a contact submitted a recommendation, ready to review and publish. */
+    public Email received(String to, String authorName, String authorTitle, String excerpt, DocumentLanguage language, String key) {
+        boolean english = language == DocumentLanguage.EN;
+        String who = authorTitle != null && !authorTitle.isBlank() ? authorName + " (" + authorTitle + ")" : authorName;
+        String subject = english ? "New recommendation received from " + authorName :
+            "Nouvelle recommandation reçue de " + authorName;
+        String intro = english ? who + " just wrote a recommendation for your public profile:" :
+            who + " vient d'écrire une recommandation pour votre page publique :";
+        String snippet = excerpt == null ? "" : (excerpt.length() > 280 ? excerpt.substring(0, 277) + "..." : excerpt);
+        String next = english ? "Review it in Indezy to publish it on your public profile or keep it hidden." :
+            "Relisez-la dans Indezy pour l'afficher sur votre page publique ou la garder masquée.";
+        String action = english ? "Review recommendation" : "Consulter la recommandation";
+        String link = properties.appUrl() + "/profile?tab=public";
+        String html = "<p>" + escape(intro) + "</p><blockquote>" + escape(snippet) + "</blockquote><p>" + escape(next) +
+            "</p><p><a href=\"" + escape(link) + "\">" + escape(action) + "</a></p>";
+        String text = intro + "\n\n\"" + snippet + "\"\n\n" + next + "\n\n" + action + " : " + link + "\n";
+        return new Email(to, subject, EmailHtml.document(html, language), text, Map.of(), key);
+    }
 }

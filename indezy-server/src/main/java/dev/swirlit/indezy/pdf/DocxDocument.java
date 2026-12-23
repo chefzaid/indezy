@@ -160,7 +160,11 @@ final class DocxDocument {
         for (int index = 0; index < rows.size(); index++) {
             boolean first = index == 0 && header;
             boolean last = index == rows.size() - 1 && ruled;
-            bodyXml.append("<w:tr>");
+            bodyXml.append("<w:tr><w:trPr><w:cantSplit/>");
+            if (first) {
+                bodyXml.append("<w:tblHeader/>");
+            }
+            bodyXml.append("</w:trPr>");
             List<Cell> cells = rows.get(index);
             for (int column = 0; column < cells.size(); column++) {
                 bodyXml.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(widths[column]).append("\" w:type=\"dxa\"/>");

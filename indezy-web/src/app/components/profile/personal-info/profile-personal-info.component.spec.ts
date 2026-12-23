@@ -35,6 +35,8 @@ describe('ProfilePersonalInfoComponent', () => {
       position: [''],
       targetDailyRate: [null],
       billedDaysTarget: [null],
+      reversionRate: [null],
+      incomeTaxRate: [null],
       maxDriveMinutes: [null],
       maxTransitMinutes: [null],
       matchWeightSkills: [1],

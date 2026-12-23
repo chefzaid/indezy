@@ -7,6 +7,7 @@ import dev.swirlit.indezy.model.ActivityReport;
 import dev.swirlit.indezy.model.BaseEntity;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.LostReason;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
@@ -77,7 +79,8 @@ public class YearlyReviewService {
                 (int) newClients.stream().filter(client -> Boolean.FALSE.equals(client.getIsFinal())).count(),
                 (int) contacts.findByFreelanceId(freelanceId).stream().filter(contact -> inYear(contact, year)).count(),
                 (int) interactions.countByContactFreelanceIdAndOccurredOnBetween(freelanceId, LocalDate.of(year, 1, 1),
-                    LocalDate.of(year, 12, 31))));
+                    LocalDate.of(year, 12, 31))),
+            freelances.findBilledDaysTarget(freelanceId).orElse(null));
     }
 
     /** The review as a PDF in {@code language}, named after its year: read in a short transaction, drawn after it with no connection held. */
@@ -88,26 +91,72 @@ public class YearlyReviewService {
         return new ActivityReportService.PdfFile((language == DocumentLanguage.EN ? "indezy-year-in-review-" : "indezy-bilan-") + year + ".pdf", content);
     }
 
-    /** The won missions worked in {@code year}, earliest first. */
+    /**
+     * The won missions worked in {@code year}, earliest first. Uses only VALIDATED activity reports; when a dated
+     * mission has validated reports for only part of its active months in {@code year}, combines reported months with
+     * estimated remaining months rather than collapsing the full year to a single month. Also includes WON missions
+     * without a {@code startDate} when they have validated activity reports in {@code year}.
+     */
     static List<Mission> missions(List<Project> projects, List<ActivityReport> reports, int year) {
         LocalDate first = LocalDate.of(year, 1, 1);
         LocalDate last = LocalDate.of(year, 12, 31);
-        Map<Long, Double> reported = reports.stream()
-            .filter(report -> report.getReportYear() == year && report.getProject() != null)
-            .collect(Collectors.groupingBy(report -> report.getProject().getId(), Collectors.summingDouble(ActivityReport::getWorkedDays)));
+        Map<Long, Map<Integer, Double>> validatedByProject = reports.stream()
+            .filter(report -> report.getReportYear() == year && report.getProject() != null &&
+                report.getStatus() == ActivityReportStatus.VALIDATED)
+            .collect(Collectors.groupingBy(report -> report.getProject().getId(),
+                Collectors.groupingBy(ActivityReport::getReportMonth, Collectors.summingDouble(ActivityReport::getWorkedDays))));
         return projects.stream()
-            .filter(project -> project.getStatus() == ProjectStatus.WON && project.getStartDate() != null)
-            .filter(project -> !project.getStartDate().isAfter(last) && (end(project) == null || !end(project).isBefore(first)))
-            .sorted(Comparator.comparing(Project::getStartDate))
-            .map(project -> {
-                boolean fromReports = reported.containsKey(project.getId());
-                double days = fromReports ? reported.get(project.getId()) : estimatedDays(project, first, last);
-                Long revenue = project.getDailyRate() == null ? null : Math.round(days * project.getDailyRate());
-                return new Mission(project.getId(), project.getRole(),
-                    project.getClient() == null ? null : project.getClient().getCompanyName(), project.getDailyRate(),
-                    project.getStartDate(), end(project), days, fromReports, revenue);
-            })
+            .filter(project -> project.getStatus() == ProjectStatus.WON)
+            .filter(project -> coversYear(project, first, last) || validatedByProject.containsKey(project.getId()))
+            .map(project -> toMission(project, validatedByProject.getOrDefault(project.getId(), Map.of()), year, first, last))
+            .sorted(Comparator.comparing(Mission::start))
             .toList();
+    }
+
+    private static boolean coversYear(Project project, LocalDate first, LocalDate last) {
+        return project.getStartDate() != null && !project.getStartDate().isAfter(last) &&
+            (end(project) == null || !end(project).isBefore(first));
+    }
+
+    private static Mission toMission(Project project, Map<Integer, Double> reportedByMonth, int year, LocalDate first, LocalDate last) {
+        LocalDate start = project.getStartDate();
+        LocalDate end = end(project);
+        double days;
+        boolean fullyReported;
+        if (start == null) {
+            int firstMonth = reportedByMonth.keySet().stream().mapToInt(Integer::intValue).min().orElse(1);
+            int lastMonth = reportedByMonth.keySet().stream().mapToInt(Integer::intValue).max().orElse(firstMonth);
+            start = YearMonth.of(year, firstMonth).atDay(1);
+            end = YearMonth.of(year, lastMonth).atEndOfMonth();
+            days = reportedByMonth.values().stream().mapToDouble(Double::doubleValue).sum();
+            fullyReported = true;
+        } else if (reportedByMonth.isEmpty()) {
+            days = estimatedDays(project, first, last);
+            fullyReported = false;
+        } else {
+            LocalDate from = start.isAfter(first) ? start : first;
+            LocalDate to = end == null || end.isAfter(last) ? last : end;
+            int perYear = Objects.requireNonNullElse(project.getDaysPerYear(), DEFAULT_DAYS_PER_YEAR);
+            double sum = 0;
+            boolean allCovered = true;
+            for (int month = from.getMonthValue(); month <= to.getMonthValue(); month++) {
+                if (reportedByMonth.containsKey(month)) {
+                    sum += reportedByMonth.get(month);
+                } else {
+                    allCovered = false;
+                    YearMonth ym = YearMonth.of(year, month);
+                    LocalDate segStart = from.isAfter(ym.atDay(1)) ? from : ym.atDay(1);
+                    LocalDate segEnd = to.isBefore(ym.atEndOfMonth()) ? to : ym.atEndOfMonth();
+                    sum += estimatedDaysForRange(segStart, segEnd, first.lengthOfYear(), perYear);
+                }
+            }
+            days = Math.round(sum * 2) / 2.0;
+            fullyReported = allCovered;
+        }
+        Long revenue = project.getDailyRate() == null ? null : Math.round(days * project.getDailyRate());
+        return new Mission(project.getId(), project.getRole(),
+            project.getClient() == null ? null : project.getClient().getCompanyName(), project.getDailyRate(),
+            start, end, days, fullyReported, revenue);
     }
 
     /** The mission's last day: the day it was ended, else its start plus its duration, or none while it is open-ended. */
@@ -120,9 +169,13 @@ public class YearlyReviewService {
         LocalDate from = project.getStartDate().isAfter(first) ? project.getStartDate() : first;
         LocalDate end = end(project);
         LocalDate to = end == null || end.isAfter(last) ? last : end;
-        double covered = ChronoUnit.DAYS.between(from, to) + 1;
         int perYear = Objects.requireNonNullElse(project.getDaysPerYear(), DEFAULT_DAYS_PER_YEAR);
-        return Math.round(covered / first.lengthOfYear() * perYear * 2) / 2.0;
+        return estimatedDaysForRange(from, to, first.lengthOfYear(), perYear);
+    }
+
+    private static double estimatedDaysForRange(LocalDate from, LocalDate to, int yearLength, int perYear) {
+        double covered = ChronoUnit.DAYS.between(from, to) + 1;
+        return Math.round(covered / yearLength * perYear * 2) / 2.0;
     }
 
     static Totals totals(List<Mission> missions) {

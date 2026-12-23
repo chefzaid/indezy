@@ -105,6 +105,18 @@ h2 {
   }
 }
 
+.validator-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  button.selected {
+    border-color: var(--app-link);
+    color: var(--app-link);
+  }
+}
+
 .notice {
   margin: 0 0 12px;
   font-size: 0.85rem;

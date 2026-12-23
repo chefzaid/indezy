@@ -9,13 +9,14 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CvShare, CvShareTarget } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
+import { mailtoLink } from '../../../shared/utils/email-template';
 
 
 /** What the dialog shares, and the name it is shown under. */
@@ -43,7 +44,11 @@ export interface CvShareData {
             <mat-label>{{ 'cvShares.link' | translate }}</mat-label>
             <input matInput [value]="link.url" readonly data-cv-share-url>
           </mat-form-field>
-          <button mat-stroked-button type="button" (click)="copy()" data-cv-share-copy><mat-icon>content_copy</mat-icon>{{ 'cvShares.copy' | translate }}</button>
+          <div class="link-actions">
+            <button mat-stroked-button type="button" (click)="copy()" data-cv-share-copy><mat-icon>content_copy</mat-icon>{{ 'cvShares.copy' | translate }}</button>
+            <a mat-stroked-button [href]="mailto(link)" data-cv-share-email><mat-icon>mail</mat-icon>{{ 'cvShares.emailLink' | translate }}</a>
+            <button mat-button type="button" (click)="createAnother()" data-cv-share-another><mat-icon>add_link</mat-icon>{{ 'cvShares.createAnother' | translate }}</button>
+          </div>
         </div>
       } @else {
         <mat-form-field appearance="outline" class="wide">
@@ -83,10 +88,17 @@ export interface CvShareData {
                     {{ (share.revokedAt ? 'cvShares.revoked' : 'cvShares.expired') | translate }}
                   }
                   · {{ 'cvShares.seen' | translate:{ opens: share.openCount, downloads: share.downloadCount } }}
+                  @if (share.lastOpenedAt) {
+                    · {{ 'cvShares.lastOpened' | translate:{ date: (share.lastOpenedAt | date:'short') } }}
+                  }
                 </span>
               </div>
               @if (share.active) {
                 <button mat-button type="button" (click)="revoke(share)" [attr.data-cv-share-revoke]="share.id">{{ 'cvShares.revoke' | translate }}</button>
+              } @else {
+                <button mat-icon-button type="button" (click)="remove(share)" [attr.aria-label]="'common.delete' | translate" [attr.data-cv-share-delete]="share.id">
+                  <mat-icon>delete</mat-icon>
+                </button>
               }
             </li>
           }
@@ -110,6 +122,7 @@ export interface CvShareData {
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     .link { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; align-items: flex-start; }
     .link p { margin: 0; }
+    .link-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     h3 { margin: 16px 0 4px; font-size: 1rem; }
     .shares { list-style: none; margin: 0; padding: 0; }
     .leak { color: var(--app-danger); }
@@ -123,6 +136,7 @@ export class CvShareDialogComponent {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly copier = inject(CopyService);
+  private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialogRef = inject(MatDialogRef<CvShareDialogComponent>, { optional: true });
   readonly data = inject<CvShareData>(MAT_DIALOG_DATA);
@@ -187,6 +201,18 @@ export class CvShareDialogComponent {
     }
   }
 
+  mailto(link: { recipient: string; url: string }): string {
+    return mailtoLink(null, this.translate.instant('cvShares.emailSubject', { name: this.data.name }),
+      this.translate.instant('cvShares.emailBody', { recipient: link.recipient, url: link.url }));
+  }
+
+  createAnother(): void {
+    this.link = null;
+    this.recipient = '';
+    this.leak = null;
+    this.changes.markForCheck();
+  }
+
   /** Revokes a link once confirmed: it stops working at once, and only a new link shares the CV again. */
   revoke(share: CvShare): void {
     this.confirm.confirm({ messageKey: 'cvShares.revokeConfirm', messageParams: { recipient: share.recipient }, confirmKey: 'cvShares.revoke',
@@ -195,6 +221,19 @@ export class CvShareDialogComponent {
         this.service.revoke(share.id).subscribe({
           next: () => this.load(),
           error: () => this.notifications.error('cvShares.revokeError')
+        });
+      }
+    });
+  }
+
+  /** Removes a revoked or expired link from the history list. */
+  remove(share: CvShare): void {
+    this.confirm.confirm({ messageKey: 'cvShares.deleteConfirm', messageParams: { recipient: share.recipient }, confirmKey: 'common.delete',
+      danger: true }).subscribe(confirmed => {
+      if (confirmed) {
+        this.service.delete(share.id).subscribe({
+          next: () => this.load(),
+          error: () => this.notifications.error('cvShares.deleteError')
         });
       }
     });

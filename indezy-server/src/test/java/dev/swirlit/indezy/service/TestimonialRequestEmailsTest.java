@@ -36,7 +36,7 @@ class TestimonialRequestEmailsTest {
 
     private TestimonialDtos.Link link(String recipientEmail) {
         return new TestimonialDtos.Link("tok", new TestimonialDtos.Testimonial(4L, 9L, "Jean Dupont", recipientEmail, TestimonialStatus.REQUESTED,
-            expires, null, null, null, null));
+            expires, null, null, null, null, 0L));
     }
 
     private Freelance freelance() {

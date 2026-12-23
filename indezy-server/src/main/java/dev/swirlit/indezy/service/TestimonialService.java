@@ -25,6 +25,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -123,6 +124,29 @@ public class TestimonialService {
         return dto(testimonials.saveAndFlush(testimonial));
     }
 
+    /** What the freelancer is emailed when an author submits a testimonial. */
+    public record ReceivedNotice(Long testimonialId, Long freelanceId, String authorName, String authorTitle, String text) {
+    }
+
+    /** Renews an unanswered testimonial request: rotates the token and extends expiration by 30 days. */
+    @Transactional
+    public TestimonialDtos.Link renew(Long freelanceId, Long id) {
+        Testimonial testimonial = owned(freelanceId, id);
+        if (testimonial.getStatus() != TestimonialStatus.REQUESTED) {
+            throw new InvalidStateException("Only a pending testimonial request can be renewed");
+        }
+        if (testimonial.getRecipientEmail() != null && testimonials.countByFreelanceIdAndRecipientEmailIsNotNullAndCreatedAtAfter(freelanceId,
+            LocalDateTime.ofInstant(clock.instant().minus(Duration.ofDays(1)), ZoneId.systemDefault())) >= MAX_EMAILED_A_DAY) {
+            throw new InvalidStateException("At most " + MAX_EMAILED_A_DAY + " testimonials can be emailed a day");
+        }
+        String token = Tokens.random();
+        testimonial.setTokenHash(Tokens.sha256Hex(token));
+        testimonial.setExpiresAt(clock.instant().plus(LINK_VALIDITY));
+        Testimonial saved = testimonials.saveAndFlush(testimonial);
+        log.info("Renewed testimonial request {}", saved.getId());
+        return new TestimonialDtos.Link(token, dto(saved));
+    }
+
     @Transactional
     public void delete(Long freelanceId, Long id) {
         testimonials.delete(owned(freelanceId, id));
@@ -132,8 +156,9 @@ public class TestimonialService {
     @Transactional(readOnly = true)
     public TestimonialDtos.PublicRequest open(String token) {
         Testimonial testimonial = byToken(token);
+        String authorTitle = testimonial.getAuthorTitle() != null ? testimonial.getAuthorTitle() : defaultAuthorTitle(testimonial);
         return new TestimonialDtos.PublicRequest(freelancerName(testimonial.getFreelanceId()), testimonial.getRecipientName(),
-            testimonial.getStatus() != TestimonialStatus.REQUESTED);
+            testimonial.getStatus() != TestimonialStatus.REQUESTED, authorTitle);
     }
 
     /** The author writes the testimonial, once; the freelancer then decides whether to show it. */
@@ -150,7 +175,19 @@ public class TestimonialService {
         testimonial.setReceivedAt(clock.instant());
         testimonials.save(testimonial);
         log.info("Received testimonial {}", testimonial.getId());
-        return new TestimonialDtos.PublicRequest(freelancerName(testimonial.getFreelanceId()), testimonial.getRecipientName(), true);
+        return new TestimonialDtos.PublicRequest(freelancerName(testimonial.getFreelanceId()), testimonial.getRecipientName(), true,
+            testimonial.getAuthorTitle());
+    }
+
+    /** Notification details for a received testimonial, read after the answer transaction commits. */
+    @Transactional(readOnly = true)
+    public Optional<ReceivedNotice> receivedNotice(String token) {
+        Testimonial testimonial = byToken(token);
+        if (testimonial.getStatus() != TestimonialStatus.RECEIVED) {
+            return Optional.empty();
+        }
+        return Optional.of(new ReceivedNotice(testimonial.getId(), testimonial.getFreelanceId(), testimonial.getAuthorName(),
+            testimonial.getAuthorTitle(), testimonial.getText()));
     }
 
     /** The approved testimonials, for the public profile, the latest first. */
@@ -198,10 +235,26 @@ public class TestimonialService {
         return String.join(" ", Stream.of(first, last).filter(Objects::nonNull).map(String::strip).filter(part -> !part.isEmpty()).toList());
     }
 
+    private String defaultAuthorTitle(Testimonial testimonial) {
+        if (testimonial.getContactId() == null) {
+            return null;
+        }
+        return contacts.findById(testimonial.getContactId())
+            .map(contact -> {
+                String job = blankToNull(contact.getJobTitle());
+                String company = contact.getClient() == null ? null : blankToNull(contact.getClient().getCompanyName());
+                if (job != null && company != null) {
+                    return job + ", " + company;
+                }
+                return job != null ? job : company;
+            })
+            .orElse(null);
+    }
+
     private static TestimonialDtos.Testimonial dto(Testimonial testimonial) {
         return new TestimonialDtos.Testimonial(testimonial.getId(), testimonial.getContactId(), testimonial.getRecipientName(),
             testimonial.getRecipientEmail(), testimonial.getStatus(), testimonial.getExpiresAt(), testimonial.getAuthorName(), testimonial.getAuthorTitle(),
-            testimonial.getText(), testimonial.getReceivedAt());
+            testimonial.getText(), testimonial.getReceivedAt(), testimonial.getVersion());
     }
 
     private static String blankToNull(String value) {

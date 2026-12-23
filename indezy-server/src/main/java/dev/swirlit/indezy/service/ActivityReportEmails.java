@@ -66,14 +66,25 @@ public class ActivityReportEmails {
         return link;
     }
 
-    /** Tells the freelancer of the validator's answer. */
+    /** Tells the freelancer (and any other designated validator) of the validator's answer. */
     public void sendDecision(String token) {
         if (!mailer.configured()) {
             return;
         }
-        reports.decisionNotice(token).filter(notice -> notice.freelancerEmail() != null).ifPresent(notice -> deliver(composer.decision(notice,
-            language(notice.freelancerEmail()), "activity-report-decision-" + Integer.toHexString(token.hashCode()) + "-" + notice.month()),
-            "the answer on an activity report of " + notice.month()));
+        reports.decisionNotice(token).ifPresent(notice -> {
+            String baseKey = "activity-report-decision-" + Integer.toHexString(token.hashCode()) + "-" + notice.month();
+            DocumentLanguage freelancerLang = language(notice.freelancerEmail());
+            if (notice.freelancerEmail() != null) {
+                deliver(composer.decision(notice, freelancerLang, baseKey),
+                    "the answer on an activity report of " + notice.month());
+            }
+            DocumentLanguage coValidatorLang = notice.language() != null ? notice.language() : freelancerLang;
+            List<String> others = notice.otherValidatorEmails();
+            for (int index = 0; index < others.size(); index++) {
+                deliver(composer.coValidatorDecision(notice, others.get(index), coValidatorLang, baseKey + "-co-" + (index + 1)),
+                    "the co-validator notice on an activity report of " + notice.month());
+            }
+        });
     }
 
     private boolean deliver(Email email, String what) {

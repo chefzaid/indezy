@@ -39,4 +39,5 @@ export interface YearlyReview {
   pipeline: YearlyReviewPipeline;
   topSkills: { skill: string; count: number }[];
   network: { clients: number; esns: number; contacts: number; exchanges: number };
+  billedDaysTarget?: number | null;
 }

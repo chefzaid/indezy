@@ -192,7 +192,7 @@
               <button mat-menu-item type="button" (click)="sendByEmail(invoice)" data-invoice-send-email><mat-icon>mail</mat-icon>{{ 'invoices.sendByEmail' | translate }}</button>
               <button mat-menu-item type="button" (click)="creditNote(invoice)"><mat-icon>undo</mat-icon>{{ 'invoices.createCreditNote' | translate }}</button>
             }
-            @if (invoice.kind !== 'CREDIT_NOTE') {
+            @if (invoice.kind === 'INVOICE') {
               <button mat-menu-item type="button" (click)="duplicate(invoice)" data-invoice-duplicate><mat-icon>content_copy</mat-icon>{{ 'invoices.duplicate' | translate }}</button>
             }
             @if (invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED') {

@@ -181,10 +181,13 @@ export interface BilledDays {
   billed: number;
   target: number | null;
   projected: number | null;
+  /** Days submitted and awaiting client validation. */
+  submitted?: number;
 }
 
 export interface DashboardStatsDto {
   targetDailyRate?: number | null;
+  reversionRate?: number | null;
   billedDays?: BilledDays | null;
   averageObtainedDailyRate?: number | null;
   totalProjects: number;

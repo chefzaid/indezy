@@ -103,6 +103,12 @@ public class QuoteController {
             new Email.Attachment(pdf.fileName(), MediaType.APPLICATION_PDF_VALUE, pdf.content()));
     }
 
+    @Operation(summary = "Extend the validity of a sent or expired quote from today")
+    @PostMapping("/{id}/extend")
+    public QuoteDtos.Quote extend(@PathVariable Long id, @RequestParam(required = false) Integer validityDays) {
+        return quotes.extend(workspace(), id, validityDays);
+    }
+
     @Operation(summary = "Record that the client accepted or refused a sent quote")
     @PutMapping("/{id}/decision")
     public QuoteDtos.Quote decide(@PathVariable Long id, @Valid @RequestBody QuoteDtos.Decision decision) {

@@ -22,6 +22,8 @@ public class DashboardStatsDto {
     private long totalProjects;
     private double averageDailyRate;
     private Integer targetDailyRate;
+    /** Saved reversion rate (%) from the freelance profile, used for net rate estimates. */
+    private Double reversionRate;
     /** This year's billed days against the profile's target. */
     private BilledDays billedDays;
     /** Average recorded daily rate of accepted missions; null before any accepted rate is known. */
@@ -413,10 +415,14 @@ public class DashboardStatsDto {
     }
 
     /**
-     * The days of this year's validated activity reports, the profile's target (null when none) and the year at the
-     * pace of its completed months (null in January).
+     * The days of this year's validated activity reports, the profile's target (null when none), the year at the
+     * pace of its completed months (null in January or early February with no validated days yet), and the days
+     * submitted awaiting client validation.
      */
-    public record BilledDays(int year, double billed, Integer target, Integer projected) {
+    public record BilledDays(int year, double billed, Integer target, Integer projected, double submitted) {
+        public BilledDays(int year, double billed, Integer target, Integer projected) {
+            this(year, billed, target, projected, 0.0);
+        }
     }
 
     /** A training's funding request to send: its title and the fund's deadline. */

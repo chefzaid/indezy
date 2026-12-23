@@ -67,12 +67,10 @@ export class TestimonialsSectionComponent implements OnInit {
   asked: AskedLink | null = null;
   readonly EXTERNAL = EXTERNAL;
   asking = false;
+  renewingId: number | null = null;
 
   ngOnInit(): void {
-    this.testimonialService.list().subscribe({
-      next: testimonials => this.show(testimonials),
-      error: () => this.notifications.error('profile.testimonials.loadError')
-    });
+    this.load();
     this.contactService.getForCurrentFreelance().subscribe({
       next: contacts => {
         this.contacts = contacts;
@@ -80,6 +78,17 @@ export class TestimonialsSectionComponent implements OnInit {
       },
       error: () => this.contacts = []
     });
+  }
+
+  private load(): void {
+    this.testimonialService.list().subscribe({
+      next: testimonials => this.show(testimonials),
+      error: () => this.notifications.error('profile.testimonials.loadError')
+    });
+  }
+
+  isExpired(testimonial: Testimonial): boolean {
+    return testimonial.status === 'REQUESTED' && new Date(testimonial.expiresAt).getTime() <= Date.now();
   }
 
   ask(): void {
@@ -123,9 +132,38 @@ export class TestimonialsSectionComponent implements OnInit {
   }
 
   setStatus(testimonial: Testimonial, status: 'APPROVED' | 'HIDDEN'): void {
-    this.testimonialService.setStatus(testimonial.id, status).subscribe({
+    this.testimonialService.setStatus(testimonial.id, status, testimonial.version).subscribe({
       next: saved => this.show(this.testimonials.map(each => each.id === saved.id ? saved : each)),
-      error: () => this.notifications.error('profile.testimonials.saveError')
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('profile.testimonials.saveError');
+        }
+      }
+    });
+  }
+
+  renew(testimonial: Testimonial): void {
+    if (this.renewingId !== null) {
+      return;
+    }
+    this.renewingId = testimonial.id;
+    this.changes.markForCheck();
+    this.testimonialService.renew(testimonial.id).subscribe({
+      next: link => {
+        this.renewingId = null;
+        this.asked = { recipient: link.testimonial.recipientName, url: `${globalThis.location.origin}/testimonial#${link.token}`,
+          email: link.testimonial.recipientEmail ?? null, emailed: link.emailed };
+        this.show(this.testimonials.map(each => each.id === link.testimonial.id ? link.testimonial : each));
+        this.notifications.success('profile.testimonials.renewed');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.renewingId = null;
+        this.notifications.error(error.status === 409 ? 'profile.testimonials.askLimit' : 'profile.testimonials.renewError');
+        this.changes.markForCheck();
+      }
     });
   }
 

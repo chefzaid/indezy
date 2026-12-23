@@ -3,6 +3,7 @@ package dev.swirlit.indezy.pdf;
 import dev.swirlit.indezy.model.BlockStyle;
 import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.enums.BodyBlock;
+import dev.swirlit.indezy.model.enums.DocumentTheme;
 import dev.swirlit.indezy.model.enums.LogoPlacement;
 import dev.swirlit.indezy.model.enums.LogoSize;
 
@@ -19,8 +20,8 @@ final class BillingDocx {
     private static final String SHADE = "EDEDED";
 
     private static final int[] HEADER = {DocxDocument.CONTENT_WIDTH / 2, DocxDocument.CONTENT_WIDTH - DocxDocument.CONTENT_WIDTH / 2};
-    private static final int[] LINES = columns(0.56, 0.10, 0.14, 0.08, 0.12);
-    private static final int[] TOTALS = columns(0.60, 0.25, 0.15);
+    private static final int[] LINES = columns(0.50, 0.09, 0.15, 0.10, 0.16);
+    private static final int[] TOTALS = columns(0.56, 0.28, 0.16);
     private static final int[] SIGNATURE = columns(0.5, 0.5);
     private static final int SIGNATURE_LINES = 5;
 
@@ -29,10 +30,19 @@ final class BillingDocx {
 
     static byte[] render(BillingPage page, byte[] logo, String title) {
         String accent = page.accent() == null ? null : page.accent().substring(1).toUpperCase(java.util.Locale.ROOT);
+        String band = page.bandColor().substring(1).toUpperCase(java.util.Locale.ROOT);
+        DocumentTheme theme = page.theme();
         DocxDocument docx = new DocxDocument(BillingFonts.family(page.seller), page.zones());
+        if (theme == DocumentTheme.MODERN) {
+            docx.table(new int[] {DocxDocument.CONTENT_WIDTH}, List.of(List.of(
+                new DocxDocument.Cell(List.of(List.of(new DocxDocument.Run(page.heading(), true, DocxDocument.TITLE, "FFFFFF"))),
+                    DocxDocument.Align.RIGHT, band))), false, false, false, band);
+            docx.paragraph("", false, DocxDocument.SMALL, DocxDocument.Align.LEFT);
+        }
         if (logo != null) {
             LogoSize size = page.seller.getLogoSize() == null ? LogoSize.MEDIUM : page.seller.getLogoSize();
-            LogoPlacement placement = page.seller.getLogoPlacement() == null ? LogoPlacement.LEFT : page.seller.getLogoPlacement();
+            LogoPlacement placement = theme == DocumentTheme.CLASSIC ? LogoPlacement.CENTER :
+                page.seller.getLogoPlacement() == null ? LogoPlacement.LEFT : page.seller.getLogoPlacement();
             docx.picture(logo, size.width(), size.height(), switch (placement) {
                 case LEFT -> DocxDocument.Align.LEFT;
                 case CENTER -> DocxDocument.Align.CENTER;
@@ -43,13 +53,18 @@ final class BillingDocx {
         seller.add(List.of(new DocxDocument.Run(page.sellerName(), true, DocxDocument.NAME, null)));
         page.sellerLines().forEach(line -> seller.add(List.of(plain(line))));
         List<List<DocxDocument.Run>> heading = new ArrayList<>();
-        heading.add(List.of(new DocxDocument.Run(page.heading(), true, DocxDocument.TITLE, accent)));
+        if (theme != DocumentTheme.MODERN) {
+            heading.add(List.of(new DocxDocument.Run(page.heading(), true, DocxDocument.TITLE, accent)));
+        }
         page.headingLines().forEach(line -> heading.add(List.of(plain(line))));
         if (page.draftMark() != null) {
-            heading.add(List.of(new DocxDocument.Run(page.draftMark(), true, DocxDocument.BODY, null)));
+            heading.add(List.of(new DocxDocument.Run(page.draftMark(), true, DocxDocument.BODY, "B71C1C")));
         }
         docx.table(HEADER, List.of(List.of(new DocxDocument.Cell(seller, DocxDocument.Align.LEFT),
             new DocxDocument.Cell(heading, DocxDocument.Align.RIGHT))), false, false, false, accent);
+        if (theme == DocumentTheme.CLASSIC) {
+            docx.rule(accent);
+        }
         docx.paragraph("", false, DocxDocument.BODY, DocxDocument.Align.LEFT);
         docx.paragraph(page.buyerLabel(), false, DocxDocument.SMALL, DocxDocument.Align.LEFT);
         docx.paragraph(List.of(new DocxDocument.Run(page.buyer.getName(), true, DocxDocument.NAME, null)), DocxDocument.Align.LEFT, 20);
@@ -78,16 +93,18 @@ final class BillingDocx {
     /** The lines, then the totals under them. */
     private static void lines(DocxDocument docx, BillingPage page, String accent) {
         BlockStyle style = BlockStyle.of(page.blockStyles(), BodyBlock.LINES);
+        DocumentTheme theme = page.theme();
+        String band = page.bandColor().substring(1).toUpperCase(java.util.Locale.ROOT);
         List<List<DocxDocument.Cell>> rows = new ArrayList<>();
-        if (style.framed()) {
-            String band = page.bandColor().substring(1).toUpperCase(java.util.Locale.ROOT);
+        if (theme == DocumentTheme.MODERN || style.framed()) {
             rows.add(row(page.columnHeadings(), true, "FFFFFF", band));
         } else {
             rows.add(row(page.columnHeadings(), true, accent, null));
         }
         int line = 0;
+        boolean shaded = theme == DocumentTheme.CLASSIC || style.shaded();
         for (InvoiceLine item : page.documentLines()) {
-            rows.add(row(page.cells(item), false, null, style.shaded() && line++ % 2 != 0 ? SHADE : null));
+            rows.add(row(page.cells(item), false, null, shaded && line++ % 2 != 0 ? SHADE : null));
         }
         docx.table(LINES, rows, true, true, false, accent);
 
@@ -96,9 +113,11 @@ final class BillingDocx {
         for (int index = 0; index < totalRows.size(); index++) {
             boolean strong = index == totalRows.size() - 1;
             int size = strong ? DocxDocument.NAME : DocxDocument.BODY;
+            String fill = strong && theme == DocumentTheme.MODERN ? band : null;
+            String fg = fill != null ? "FFFFFF" : null;
             totals.add(List.of(new DocxDocument.Cell(List.of(), DocxDocument.Align.LEFT),
-                new DocxDocument.Cell(List.of(List.of(new DocxDocument.Run(totalRows.get(index)[0], strong, size, null))), DocxDocument.Align.LEFT),
-                new DocxDocument.Cell(List.of(List.of(new DocxDocument.Run(totalRows.get(index)[1], strong, size, null))), DocxDocument.Align.RIGHT)));
+                new DocxDocument.Cell(List.of(List.of(new DocxDocument.Run(totalRows.get(index)[0], strong, size, fg))), DocxDocument.Align.LEFT, fill),
+                new DocxDocument.Cell(List.of(List.of(new DocxDocument.Run(totalRows.get(index)[1], strong, size, fg))), DocxDocument.Align.RIGHT, fill)));
         }
         docx.table(TOTALS, totals, false, false, false, accent);
     }

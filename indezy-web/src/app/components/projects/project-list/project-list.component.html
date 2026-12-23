@@ -213,6 +213,9 @@
             [matTooltip]="'projects.reversion.saveTooltip' | translate" [attr.aria-label]="'projects.reversion.saveTooltip' | translate">
             <mat-icon>save</mat-icon>
           </button>
+          @if (reversionDirty) {
+            <span class="reversion-unsaved" data-reversion-dirty>{{ 'projects.reversion.unsaved' | translate }}</span>
+          }
         </div>
         <div class="reversion-info">
           {{ 'projects.reversion.formula' | translate:{ rate: reversionRate, charges: socialChargesRate } }}
@@ -267,6 +270,9 @@
                 <div class="detail-item" data-forfait-budget>
                   <mat-icon>euro</mat-icon>
                   <span>{{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.card.forfaitBudget' | translate }})</span>
+                  <span class="net-rate" [matTooltip]="'projects.reversion.netTooltip' | translate">
+                    ({{ 'projects.reversion.net' | translate }} : {{ getNetForfait(project) | number:'1.0-0' }} €)
+                  </span>
                 </div>
               } @else if (project.dailyRate) {
                 <div class="detail-item">

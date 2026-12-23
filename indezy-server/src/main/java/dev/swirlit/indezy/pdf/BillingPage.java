@@ -126,19 +126,27 @@ abstract class BillingPage {
             InvoiceLabel.COLUMN_PRICE.in(language), InvoiceLabel.COLUMN_VAT.in(language), InvoiceLabel.COLUMN_AMOUNT.in(language)};
     }
 
-    /** A line's cells: description, quantity, unit price, VAT rate and amount. */
+    /** A line's cells: description, quantity, unit price, VAT rate and amount (signed on credit notes to match totals). */
     String[] cells(InvoiceLine line) {
         return new String[] {line.getDescription(), number(line.getQuantity()), money(line.getUnitPrice()), number(line.getVatRate()) + " %",
-            money(InvoiceTotals.lineAmount(line))};
+            signed(InvoiceTotals.lineAmount(line))};
     }
 
-    /** The totals as label and amount: before VAT, of VAT (unless exempt) and to pay, the last one strong. */
+    /** The totals as label and amount: before VAT, of VAT (broken down by rate when mixed, unless exempt) and to pay. */
     List<String[]> totalRows() {
         InvoiceTotals totals = InvoiceTotals.of(documentLines());
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[] {InvoiceLabel.TOTAL_EXCLUDING.in(language), signed(totals.excludingVat())});
         if (!vatExempt()) {
-            rows.add(new String[] {InvoiceLabel.TOTAL_VAT.in(language), signed(totals.vat())});
+            java.util.Map<BigDecimal, InvoiceTotals.RateBreakdown> byRate = InvoiceTotals.vatByRate(documentLines());
+            if (byRate.size() > 1) {
+                byRate.forEach((rate, breakdown) -> rows.add(new String[] {
+                    InvoiceLabel.TOTAL_VAT_RATE.format(language, number(rate), signed(breakdown.excludingVat())),
+                    signed(breakdown.vat())
+                }));
+            } else {
+                rows.add(new String[] {InvoiceLabel.TOTAL_VAT.in(language), signed(totals.vat())});
+            }
         }
         rows.add(new String[] {totalLabel(), signed(totals.total())});
         return rows;
@@ -201,7 +209,8 @@ abstract class BillingPage {
         values.put("document.number", fields.get("number"));
         values.put("document.issueDate", fields.get("issueDate"));
         values.put("document.dueDate", fields.get("dueDate"));
-        values.put("seller.name", seller.getName());
+        values.put("document.validUntil", fields.get("validUntil"));
+        values.put("seller.name", sellerName());
         values.put("seller.siret", seller.getSiret());
         values.put("seller.vatNumber", seller.getVatNumber());
         String text = zone;
@@ -296,7 +305,9 @@ abstract class BillingPage {
         }
         if (draftMark != null) {
             writer.moveDown(LINE);
+            writer.color("#B71C1C");
             writer.textRight(right, writer.cursor(), draftMark, true, BODY);
+            writer.color(null);
         }
     }
 
@@ -347,23 +358,15 @@ abstract class BillingPage {
     }
 
     void lines(List<InvoiceLine> lines) throws IOException {
-        float[] columns = {0, 0.56f, 0.66f, 0.8f, 0.88f};
+        float[] columns = {0, 0.50f, 0.59f, 0.74f, 0.84f};
         dev.swirlit.indezy.model.BlockStyle style = dev.swirlit.indezy.model.BlockStyle.of(blockStyles(), BodyBlock.LINES);
-        writer.moveDown(ROW);
-        if (theme() == DocumentTheme.MODERN || style.framed()) {
-            writer.fill(writer.left() - 4, writer.cursor() - 6, writer.width() + 8, ROW, bandColor());
-            writer.white();
-            row(columns, columnHeadings(), true);
-        } else {
-            writer.color(accent());
-            row(columns, columnHeadings(), true);
-            writer.line(writer.left(), writer.cursor() - 5, writer.right(), writer.cursor() - 5);
-        }
-        writer.color(null);
+        drawLinesHeader(columns, style);
         int index = 0;
         for (InvoiceLine line : lines) {
             List<String> description = writer.wrap(line.getDescription(), false, BODY, writer.width() * (columns[1] - 0.02f));
-            writer.ensureSpace(ROW + LINE * (description.size() - 1));
+            if (writer.ensureSpace(ROW + LINE * (description.size() - 1))) {
+                drawLinesHeader(columns, style);
+            }
             writer.moveDown(ROW);
             if ((theme() == DocumentTheme.CLASSIC || style.shaded()) && index++ % 2 != 0) {
                 writer.shade(writer.left() - 4, writer.cursor() - 5 - LINE * (description.size() - 1), writer.width() + 8,
@@ -379,6 +382,20 @@ abstract class BillingPage {
         }
         writer.color(accent());
         writer.line(writer.left(), writer.cursor() - 6, writer.right(), writer.cursor() - 6);
+        writer.color(null);
+    }
+
+    private void drawLinesHeader(float[] columns, dev.swirlit.indezy.model.BlockStyle style) throws IOException {
+        writer.moveDown(ROW);
+        if (theme() == DocumentTheme.MODERN || style.framed()) {
+            writer.fill(writer.left() - 4, writer.cursor() - 6, writer.width() + 8, ROW, bandColor());
+            writer.white();
+            row(columns, columnHeadings(), true);
+        } else {
+            writer.color(accent());
+            row(columns, columnHeadings(), true);
+            writer.line(writer.left(), writer.cursor() - 5, writer.right(), writer.cursor() - 5);
+        }
         writer.color(null);
     }
 

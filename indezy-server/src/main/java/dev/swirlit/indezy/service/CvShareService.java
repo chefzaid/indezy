@@ -73,6 +73,9 @@ public class CvShareService {
         CvProfileDtos.Profile profile = request.profileId() == null ? null : profiles.list(freelanceId).stream()
             .filter(candidate -> candidate.id().equals(request.profileId())).findFirst()
             .orElseThrow(() -> new ResourceNotFoundException("CV profile not found"));
+        if (profile != null && profile.archived()) {
+            throw new InvalidStateException("An archived CV profile cannot be shared");
+        }
         CvVersionService.Version version = request.versionId() == null ? null : versions.find(freelanceId, request.versionId());
         if (list(freelanceId).stream().filter(CvShareDtos.Share::active).count() >= MAX_ACTIVE) {
             throw new InvalidStateException("Up to " + MAX_ACTIVE + " links can be open at once: revoke one first");
@@ -109,7 +112,26 @@ public class CvShareService {
         if (share.getRevokedAt() == null) {
             share.setRevokedAt(clock.instant());
         }
-        return dto(share, new Names(Map.of(), Map.of()));
+        return dto(share, namesFor(freelanceId, share));
+    }
+
+    /** Deletes a revoked or expired link from the workspace history; active links must be revoked first. */
+    @Transactional
+    public void delete(Long freelanceId, Long id) {
+        CvShare share = shares.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Link not found"));
+        if (share.getRevokedAt() == null && share.getExpiresAt().isAfter(clock.instant())) {
+            throw new InvalidStateException("Revoke an active share link before deleting it");
+        }
+        shares.delete(share);
+    }
+
+    private Names namesFor(Long freelanceId, CvShare share) {
+        if (share.getVersionId() != null) {
+            return new Names(Map.of(), versions.named(freelanceId));
+        }
+        Map<Long, String> profileNames = profiles.list(freelanceId).stream()
+            .collect(Collectors.toMap(CvProfileDtos.Profile::id, CvProfileDtos.Profile::name, (first, second) -> first));
+        return new Names(profileNames, Map.of());
     }
 
     /** What the link shows, counted as an opening. */
@@ -156,7 +178,9 @@ public class CvShareService {
     }
 
     private CvProfileDtos.Profile profile(CvShare share) {
-        return profiles.list(share.getFreelanceId()).stream().filter(profile -> profile.id().equals(share.getProfileId())).findFirst()
+        return profiles.list(share.getFreelanceId()).stream()
+            .filter(candidate -> candidate.id().equals(share.getProfileId()) && !candidate.archived())
+            .findFirst()
             .orElseThrow(() -> new ResourceNotFoundException("Link invalid or expired"));
     }
 

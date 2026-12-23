@@ -46,6 +46,14 @@ public class TestimonialController {
         return emails.send(freelanceId, testimonials.request(freelanceId, request));
     }
 
+    @Operation(summary = "Renew a pending testimonial request", description = "Rotates its link token, extends validity by 30 days, and re-emails when an address is known")
+    @PostMapping("/testimonials/{id}/renew")
+    public TestimonialDtos.Link renew(@PathVariable Long id) {
+        Long freelanceId = workspace();
+        TestimonialDtos.Link renewed = testimonials.renew(freelanceId, id);
+        return emails.send(freelanceId, renewed, "-renew-" + renewed.testimonial().expiresAt().toEpochMilli());
+    }
+
     @Operation(summary = "Show a received testimonial on the public profile, or hide it")
     @PutMapping("/testimonials/{id}/status")
     public TestimonialDtos.Testimonial setStatus(@PathVariable Long id, @Valid @RequestBody TestimonialDtos.StatusChange change) {

@@ -79,13 +79,29 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   private token = '';
 
   ngOnInit(): void {
-    this.token = (this.route.snapshot.fragment ?? '').trim();
-    if (!this.token) {
-      this.isLoading = false;
-      this.invalidLink = true;
-      return;
+    const applyFragment = (fragment: string | null): void => {
+      const next = (fragment ?? '').trim();
+      if (next === this.token && (this.view || this.invalidLink)) {
+        return;
+      }
+      this.token = next;
+      this.view = undefined;
+      this.invalidLink = false;
+      this.loadFailed = false;
+      this.answered = false;
+      this.form.reset({ validatorName: '', comment: '' });
+      if (!this.token) {
+        this.isLoading = false;
+        this.invalidLink = true;
+        return;
+      }
+      this.load();
+    };
+    if (this.route.fragment) {
+      this.route.fragment.pipe(takeUntil(this.destroy$)).subscribe(applyFragment);
+    } else {
+      applyFragment(this.route.snapshot.fragment);
     }
-    this.load();
   }
 
   load(): void {
@@ -95,6 +111,10 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
       next: view => {
         this.view = view;
         this.isLoading = false;
+        const names = view.validatorNames ?? [];
+        if (view.report.status === 'SUBMITTED' && names.length === 1 && !this.form.controls.validatorName.value.trim()) {
+          this.form.controls.validatorName.setValue(names[0]);
+        }
         if (view.report.status === 'SUBMITTED' && (this.intent === 'approve' || this.intent === 'corrections')) {
           afterNextRender(() => (this.intent === 'corrections' ? this.commentInput() : this.nameInput())?.nativeElement.focus(),
             { injector: this.injector });
@@ -106,6 +126,11 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
         this.loadFailed = !this.invalidLink;
       }
     });
+  }
+
+  selectValidatorName(name: string): void {
+    this.form.controls.validatorName.setValue(name);
+    this.form.controls.validatorName.markAsDirty();
   }
 
   ngOnDestroy(): void {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subject, takeUntil } from 'rxjs';
 import { SIGN_UP_OPEN } from '../../shared/utils/sign-up';
 
 import { PublicTestimonialRequest } from '../../models';
@@ -33,11 +34,12 @@ import { trimmed } from '../../shared/utils/trimmed-email';
   styleUrls: ['./testimonial-writing.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class TestimonialWritingComponent implements OnInit, LeavesUnsaved {
+export class TestimonialWritingComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private readonly route = inject(ActivatedRoute);
   private readonly testimonials = inject(TestimonialService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroy$ = new Subject<void>();
 
   readonly form = inject(FormBuilder).nonNullable.group({
     authorName: ['', [trimmed(Validators.required), Validators.maxLength(120)]],
@@ -66,22 +68,43 @@ export class TestimonialWritingComponent implements OnInit, LeavesUnsaved {
   private token = '';
 
   ngOnInit(): void {
-    this.token = (this.route.snapshot.fragment ?? '').trim();
-    if (!this.token) {
-      this.isLoading = false;
-      this.invalidLink = true;
-      return;
+    const applyFragment = (fragment: string | null): void => {
+      const next = (fragment ?? '').trim();
+      if (next === this.token && (this.request || this.invalidLink)) {
+        return;
+      }
+      this.token = next;
+      this.request = undefined;
+      this.invalidLink = false;
+      this.loadFailed = false;
+      this.form.reset({ authorName: '', authorTitle: '', text: '', consent: false });
+      if (!this.token) {
+        this.isLoading = false;
+        this.invalidLink = true;
+        this.changes.markForCheck();
+        return;
+      }
+      this.load();
+    };
+    if (this.route.fragment) {
+      this.route.fragment.pipe(takeUntil(this.destroy$)).subscribe(applyFragment);
+    } else {
+      applyFragment(this.route.snapshot.fragment);
     }
-    this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   load(): void {
     this.isLoading = true;
     this.loadFailed = false;
-    this.testimonials.open(this.token).subscribe({
+    this.testimonials.open(this.token).pipe(takeUntil(this.destroy$)).subscribe({
       next: request => {
         this.request = request;
-        this.form.patchValue({ authorName: request.recipientName });
+        this.form.patchValue({ authorName: request.recipientName, authorTitle: request.authorTitle ?? '' });
         this.isLoading = false;
         this.changes.markForCheck();
       },

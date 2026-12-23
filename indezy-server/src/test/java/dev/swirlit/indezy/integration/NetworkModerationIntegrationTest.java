@@ -160,9 +160,12 @@ class NetworkModerationIntegrationTest extends TwoAccountsIntegrationTest {
             Map.class).getBody().get("id");
 
         // Only a member of the conversation reports it, never its sender, once while open.
+        Account outsider = register("outsider");
         Map<String, Object> spam = Map.of("reason", "SPAM");
         assertThat(report(alice, "/network/messages/" + message + "/report", spam)).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(report(admin, "/network/messages/" + message + "/report", spam)).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(report(outsider, "/network/messages/" + message + "/report", spam)).isEqualTo(HttpStatus.CONFLICT);
+        join(outsider);
+        assertThat(report(outsider, "/network/messages/" + message + "/report", spam)).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(report(bob, "/network/messages/" + message + "/report", spam)).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(report(bob, "/network/messages/" + message + "/report", spam)).isEqualTo(HttpStatus.CONFLICT);
         assertThat(report(bob, "/network/messages/999999999/report", spam)).isEqualTo(HttpStatus.NOT_FOUND);

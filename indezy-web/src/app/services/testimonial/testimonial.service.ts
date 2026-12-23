@@ -23,8 +23,12 @@ export class TestimonialService {
     return this.http.post<TestimonialLink>(this.url, request);
   }
 
-  setStatus(id: number, status: Extract<TestimonialStatus, 'APPROVED' | 'HIDDEN'>): Observable<Testimonial> {
-    return this.http.put<Testimonial>(`${this.url}/${id}/status`, { status });
+  setStatus(id: number, status: Extract<TestimonialStatus, 'APPROVED' | 'HIDDEN'>, version?: number): Observable<Testimonial> {
+    return this.http.put<Testimonial>(`${this.url}/${id}/status`, version === undefined ? { status } : { status, version });
+  }
+
+  renew(id: number): Observable<TestimonialLink> {
+    return this.http.post<TestimonialLink>(`${this.url}/${id}/renew`, null);
   }
 
   delete(id: number): Observable<void> {

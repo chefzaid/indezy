@@ -263,12 +263,17 @@ public class ActivityReportService {
         return notices;
     }
 
-    /** What the freelancer is told of the validator's answer; empty when the link leads nowhere. */
-    public record DecisionNotice(Long projectId, String freelancerEmail, String missionRole, String companyName, YearMonth month, boolean approved,
-                                 String validatorName, String comment) {
+    /** What the freelancer (and any other designated validator) is told of the validator's answer; empty when the link leads nowhere. */
+    public record DecisionNotice(Long projectId, String freelancerEmail, String consultantName, String missionRole, String companyName,
+                                 YearMonth month, boolean approved, String validatorName, String comment, DocumentLanguage language,
+                                 List<String> otherValidatorEmails) {
+        public DecisionNotice {
+            otherValidatorEmails = otherValidatorEmails == null ? List.of() : List.copyOf(otherValidatorEmails);
+        }
+
         public DecisionNotice(String freelancerEmail, String missionRole, String companyName, YearMonth month, boolean approved,
                               String validatorName, String comment) {
-            this(null, freelancerEmail, missionRole, companyName, month, approved, validatorName, comment);
+            this(null, freelancerEmail, null, missionRole, companyName, month, approved, validatorName, comment, null, List.of());
         }
     }
 
@@ -279,8 +284,38 @@ public class ActivityReportService {
         if (report.getStatus() != ActivityReportStatus.VALIDATED && report.getStatus() != ActivityReportStatus.REJECTED) {
             return Optional.empty();
         }
-        return Optional.of(new DecisionNotice(project.getId(), project.getFreelance().getEmail(), project.getRole(), approverOf(project).getCompanyName(),
-            report.getPeriod(), report.getStatus() == ActivityReportStatus.VALIDATED, report.getValidatorName(), report.getDecisionComment()));
+        String freelancerEmail = project.getFreelance().getEmail();
+        List<String> otherValidators = otherValidatorEmails(project, report.getValidatorName(), freelancerEmail);
+        return Optional.of(new DecisionNotice(project.getId(), freelancerEmail, fullName(project.getFreelance()), project.getRole(),
+            approverOf(project).getCompanyName(), report.getPeriod(), report.getStatus() == ActivityReportStatus.VALIDATED,
+            report.getValidatorName(), report.getDecisionComment(), templateOf(project).language(), otherValidators));
+    }
+
+    /** Emails of designated validators other than the one who submitted the decision (when two validators are configured). */
+    private static List<String> otherValidatorEmails(Project project, String decidedBy, String freelancerEmail) {
+        List<Contact> designated = Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
+            .filter(contact -> contact != null && contact.getEmail() != null && !contact.getEmail().isBlank())
+            .toList();
+        if (designated.size() < 2) {
+            return List.of();
+        }
+        String actor = decidedBy == null ? "" : decidedBy.strip().toLowerCase(Locale.ROOT);
+        String exclude = freelancerEmail == null ? "" : freelancerEmail.strip().toLowerCase(Locale.ROOT);
+        List<String> recipients = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Contact contact : designated) {
+            String full = contact.getFullName() == null ? "" : contact.getFullName().strip().toLowerCase(Locale.ROOT);
+            String first = contact.getFirstName() == null ? "" : contact.getFirstName().strip().toLowerCase(Locale.ROOT);
+            if (!actor.isEmpty() && (actor.equals(full) || actor.equals(first))) {
+                continue;
+            }
+            String email = contact.getEmail().strip();
+            String lower = email.toLowerCase(Locale.ROOT);
+            if (!lower.equals(exclude) && seen.add(lower)) {
+                recipients.add(email);
+            }
+        }
+        return recipients;
     }
 
     /** Who validates the month: the ESN when the mission has one, else the client. */
@@ -532,6 +567,12 @@ public class ActivityReportService {
         dto.setMiddlemanName(project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null);
         dto.setMissionRole(project.getRole());
         dto.setShowsLocation(templateOf(project).showsLocation());
+        dto.setValidatorNames(Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
+            .filter(Objects::nonNull)
+            .map(Contact::getFullName)
+            .filter(name -> name != null && !name.isBlank())
+            .distinct()
+            .toList());
         dto.setReport(toDto(project, report, false));
         return dto;
     }

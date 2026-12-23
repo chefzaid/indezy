@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
+import { TextFieldModule } from '@angular/cdk/text-field';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -31,6 +32,8 @@ export interface InvoiceDraftDialogData {
   quote?: Quote;
   /** The quote written and not saved: the dialog opens with it again. */
   quoteDraft?: QuoteDraft;
+  /** Default billing notes prefilled visibly on a brand-new draft so the user can edit or intentionally clear them. */
+  defaultNotes?: string | null;
 }
 
 const MAX_LINES = 50;
@@ -46,7 +49,7 @@ function nonZero(control: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-invoice-draft-dialog',
-  imports: [ReactiveFormsModule, DecimalPipe, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
+  imports: [ReactiveFormsModule, DecimalPipe, TextFieldModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatSelectModule, TranslateModule],
   templateUrl: './invoice-draft-dialog.component.html',
   styleUrls: ['./invoice-draft-dialog.component.scss'],
@@ -147,6 +150,9 @@ export class InvoiceDraftDialogComponent implements OnInit {
         this.form.controls.exchangeRate.disable();
       }
     } else {
+      if (this.data.defaultNotes) {
+        this.form.controls.notes.setValue(this.data.defaultNotes);
+      }
       this.addLine();
     }
   }
@@ -191,9 +197,11 @@ export class InvoiceDraftDialogComponent implements OnInit {
     const lines = (value.lines as InvoiceLine[]).map(line => ({
       description: line.description.trim(), quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), vatRate: Number(line.vatRate)
     }));
+    const trimmedNotes = value.notes?.trim() ?? '';
+    const notes = trimmedNotes || (this.data.defaultNotes ? '' : null);
     if (this.data.forQuote) {
       this.dialogRef.close({
-        clientId: value.clientId!, projectId: value.projectId, language: value.language ?? 'FR', notes: value.notes?.trim() || null,
+        clientId: value.clientId!, projectId: value.projectId, language: value.language ?? 'FR', notes,
         validityDays: Number(value.validityDays), depositPercent: value.depositPercent ? Number(value.depositPercent) : null, lines
       });
       return;
@@ -204,7 +212,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
       periodStart: value.periodStart || null,
       periodEnd: value.periodEnd || null,
       language: value.language ?? 'FR',
-      notes: value.notes?.trim() || null,
+      notes,
       lines,
       currency: value.currency ?? 'EUR',
       exchangeRate: value.currency && value.currency !== 'EUR' && value.exchangeRate ? Number(value.exchangeRate) : null

@@ -243,6 +243,16 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     return this.statusColors[project.status ?? ProjectStatus.CONTACT];
   }
 
+  /** Whether any custom activity report PDF template field is configured on this company. */
+  hasCustomActivityReportTemplate(): boolean {
+    const c = this.client;
+    if (!c) {
+      return false;
+    }
+    return Boolean(c.activityReportTitle || c.activityReportLayout || c.activityReportLanguage ||
+      c.activityReportFooter || c.activityReportShowsLocation !== undefined && c.activityReportShowsLocation !== null);
+  }
+
   /** External link for the client's website, tolerating values typed without a scheme. */
   websiteUrl(): string | null {
     const value = this.client?.domain?.trim();

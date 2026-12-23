@@ -69,6 +69,26 @@ public record InvoiceTotals(BigDecimal excludingVat, BigDecimal vat, BigDecimal 
             .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
 
+    /** Base excluding VAT and VAT amount for one VAT rate. */
+    public record RateBreakdown(BigDecimal excludingVat, BigDecimal vat) {
+    }
+
+    /** Breakdown of base excluding VAT and VAT amount grouped by distinct VAT rate (ascending). */
+    public static Map<BigDecimal, RateBreakdown> vatByRate(List<InvoiceLine> lines) {
+        Map<BigDecimal, BigDecimal> bases = new TreeMap<>();
+        Map<BigDecimal, BigDecimal> vats = new TreeMap<>();
+        for (InvoiceLine line : lines) {
+            BigDecimal rate = line.getVatRate().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal amount = lineAmount(line);
+            bases.merge(rate, amount, BigDecimal::add);
+            vats.merge(rate, amount.multiply(rate).divide(HUNDRED, 2, RoundingMode.HALF_UP), BigDecimal::add);
+        }
+        Map<BigDecimal, RateBreakdown> result = new TreeMap<>();
+        bases.forEach((rate, base) -> result.put(rate, new RateBreakdown(base.setScale(2, RoundingMode.HALF_UP),
+            vats.getOrDefault(rate, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP))));
+        return result;
+    }
+
     /** Quantity times unit price, to the cent. */
     public static BigDecimal lineAmount(InvoiceLine line) {
         return line.getQuantity().multiply(line.getUnitPrice()).setScale(2, RoundingMode.HALF_UP);
