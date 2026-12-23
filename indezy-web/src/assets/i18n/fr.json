@@ -7753,5 +7753,22 @@
     "saving": "Enregistrement...",
     "unsaved": "Modifications non enregistrées",
     "saved": "Enregistré"
+  },
+  "unavailability": {
+    "title": "Congés et indisponibilités",
+    "subtitle": "Bloque votre lien de prise de RDV, ajuste les jours facturables prévus et s'exporte dans votre flux .ics.",
+    "startDate": "Date de début",
+    "endDate": "Date de fin",
+    "kind": "Type",
+    "label": "Libellé (optionnel)",
+    "blockBooking": "Bloquer la prise de RDV",
+    "prefillCra": "Pré-remplir absence CRA",
+    "add": "Ajouter une indisponibilité",
+    "workingDays": "jours ouvrés",
+    "kinds": {
+      "VACATION": "Congés",
+      "TRAINING": "Formation",
+      "PERSONAL": "Personnel"
+    }
   }
 }

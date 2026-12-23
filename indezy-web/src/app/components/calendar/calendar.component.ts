@@ -20,6 +20,7 @@ import { saveBlob } from '../../shared/utils/download-file';
 import { Booking, InterviewStepDto, STEP_STATUS_COLORS, StepStatus } from '../../models';
 import { BookingService } from '../../services/booking/booking.service';
 import { BookingConvertRoleDialogComponent, BookingLinkComponent } from './booking-link/booking-link.component';
+import { UnavailabilityPanelComponent } from './unavailability-panel/unavailability-panel.component';
 import { AuthService } from '../../services/auth/auth.service';
 import { InterviewStepService } from '../../services/interview-step/interview-step.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -41,7 +42,7 @@ export type CalendarStatusFilter = 'ALL' | 'BOOKINGS' | StepStatus;
 @Component({
   selector: 'app-calendar',
   imports: [PageHeaderComponent, LoadFailedComponent, DatePipe, RouterModule, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatIconModule, MatMenuModule, MatProgressBarModule, MatSelectModule, MatTooltipModule, TranslateModule,
-    BookingLinkComponent],
+    BookingLinkComponent, UnavailabilityPanelComponent],
   templateUrl: './calendar.component.html',
   styleUrls: ['./calendar.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager

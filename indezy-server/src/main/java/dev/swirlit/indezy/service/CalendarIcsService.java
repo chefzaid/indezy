@@ -49,11 +49,17 @@ public class CalendarIcsService {
     private final FreelanceRepository freelances;
     private final UserRepository users;
     private BookingPageRepository bookingPages;
+    private dev.swirlit.indezy.repository.UnavailabilityPeriodRepository unavailability;
     private Clock clock = Clock.systemUTC();
 
     @Autowired(required = false)
     void setBookingPages(BookingPageRepository repository) {
         this.bookingPages = repository;
+    }
+
+    @Autowired(required = false)
+    void setUnavailability(dev.swirlit.indezy.repository.UnavailabilityPeriodRepository repository) {
+        this.unavailability = repository;
     }
 
     @Autowired(required = false)
@@ -127,8 +133,28 @@ public class CalendarIcsService {
                 appendBooking(ics, booking, null, location, stamp);
             }
         }
+        if (unavailability != null) {
+            for (dev.swirlit.indezy.model.UnavailabilityPeriod period : unavailability.findByFreelanceIdOrderByStartDateAscIdAsc(freelanceId)) {
+                appendUnavailability(ics, period, stamp);
+            }
+        }
         endCalendar(ics);
         return ics.toString();
+    }
+
+    private static void appendUnavailability(StringBuilder ics, dev.swirlit.indezy.model.UnavailabilityPeriod period, Instant stamp) {
+        DateTimeFormatter basicDate = DateTimeFormatter.BASIC_ISO_DATE;
+        String summary = period.getLabel() != null && !period.getLabel().isBlank() ?
+            period.getLabel() : period.getKind().name();
+        line(ics, "BEGIN:VEVENT");
+        line(ics, "UID:indezy-unavailability-" + period.getId() + "@indezy");
+        line(ics, "DTSTAMP:" + UTC.format(stamp));
+        line(ics, "DTSTART;VALUE=DATE:" + basicDate.format(period.getStartDate()));
+        line(ics, "DTEND;VALUE=DATE:" + basicDate.format(period.getEndDate().plusDays(1)));
+        line(ics, "TRANSP:OPAQUE");
+        line(ics, "SUMMARY:" + escape(summary));
+        line(ics, "STATUS:CONFIRMED");
+        line(ics, "END:VEVENT");
     }
 
     /** Exports a single interview step as a standalone {@code .ics} event. */

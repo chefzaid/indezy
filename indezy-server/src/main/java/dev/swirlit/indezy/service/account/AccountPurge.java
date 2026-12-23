@@ -41,7 +41,7 @@ public class AccountPurge {
         "saved_offer_searches", "trainings", "simulation_scenarios", "mission_portal_links", "mission_log_entry_tags", "mission_log_entries",
         "mission_transition_plans", "project_milestones", "project_time_entries", "subcontractor_entries", "project_subcontractors", "profile_experiences",
         "profile_educations", "profile_cvs", "cv_shares", "cv_profile_revisions", "cv_profiles",
-        "cv_versions", "booking_windows", "bookings", "booking_pages", "compliance_pack_documents",
+        "cv_versions", "booking_windows", "bookings", "booking_pages", "unavailability_periods", "compliance_pack_documents",
         "compliance_packs", "compliance_documents", "document_logos", "document_terms_files", "document_font_files", "document_templates", "document_letterheads",
         "freelances", "api_token_scopes", "api_tokens", "account_sessions",
         "account_events", "user_skills", "user_skill_details", "user_languages", "users");
@@ -217,7 +217,7 @@ public class AccountPurge {
         for (String table : List.of("clients", "sources", "seasons", "email_templates", "offer_board_visits", "offer_publisher_blocks",
             "offer_site_exclusions", "offer_suggestion_dismissals", "saved_offer_searches", "trainings", "simulation_scenarios",
             "mission_portal_links", "profile_experiences", "profile_educations", "profile_cvs",
-            "cv_shares", "cv_profile_revisions", "cv_profiles", "cv_versions", "bookings", "booking_pages",
+            "cv_shares", "cv_profile_revisions", "cv_profiles", "cv_versions", "bookings", "booking_pages", "unavailability_periods",
             "compliance_packs", "compliance_documents", "document_logos", "document_terms_files", "document_font_files", "document_templates", "document_letterheads")) {
             rows += jdbc.update("DELETE FROM " + table + " WHERE freelance_id = ?", f);
         }

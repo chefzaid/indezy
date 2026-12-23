@@ -85,6 +85,7 @@ public class UserDataExportService {
     private SubcontractingService subcontractingService;
     private ProspectionSequenceService prospectionSequenceService;
     private MissionTransitionService missionTransitionService;
+    private UnavailabilityService unavailabilityService;
     private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
     private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
     private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
@@ -132,6 +133,11 @@ public class UserDataExportService {
     @Autowired(required = false)
     void setMissionTransitionService(MissionTransitionService service) {
         this.missionTransitionService = service;
+    }
+
+    @Autowired(required = false)
+    void setUnavailabilityService(UnavailabilityService service) {
+        this.unavailabilityService = service;
     }
 
     @Autowired(required = false)
@@ -270,6 +276,10 @@ public class UserDataExportService {
         var transitionService = this.missionTransitionService;
         if (transitionService != null) {
             export.put("missionTransitionPlans", transitionService.export(freelanceId));
+        }
+        var unavailService = this.unavailabilityService;
+        if (unavailService != null) {
+            export.put("unavailabilityPeriods", unavailService.list(freelanceId));
         }
         exportDocumentSummaries(freelanceId, export);
     }

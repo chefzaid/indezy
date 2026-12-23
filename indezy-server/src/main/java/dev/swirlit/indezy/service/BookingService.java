@@ -94,6 +94,7 @@ public class BookingService {
     private ProjectService projectService;
     private ResendMailer mailer;
     private BookingEmailComposer emailComposer;
+    private dev.swirlit.indezy.repository.UnavailabilityPeriodRepository unavailability;
     private final RecentAttempts byAddress = new RecentAttempts(PER_ADDRESS_PER_HOUR, Duration.ofHours(1), 1_000);
 
     /** Tells the workspace's webhooks of the calls booked; none until Spring sets it (unit tests build the service by hand). */
@@ -124,6 +125,11 @@ public class BookingService {
     void setMailDependencies(ResendMailer mailSender, BookingEmailComposer composer) {
         this.mailer = mailSender;
         this.emailComposer = composer;
+    }
+
+    @Autowired(required = false)
+    void setUnavailability(dev.swirlit.indezy.repository.UnavailabilityPeriodRepository repo) {
+        this.unavailability = repo;
     }
 
     @Transactional(readOnly = true)
@@ -398,7 +404,7 @@ public class BookingService {
         Instant now = clock.instant();
         LocalDateTime from = LocalDateTime.ofInstant(now.minus(STEP_LENGTH), BookingSlots.PARIS);
         LocalDateTime to = LocalDateTime.ofInstant(now.plus(Duration.ofDays(page.getMaxDaysAhead() + 2L)), BookingSlots.PARIS);
-        List<BookingSlots.Busy> busy = Stream.concat(
+        List<BookingSlots.Busy> busy = new ArrayList<>(Stream.concat(
             bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(page.getFreelanceId(), now).stream()
                 .filter(booking -> booking.getCancelledAt() == null)
                 .map(booking -> new BookingSlots.Busy(booking.getStartsAt(), booking.getEndsAt())),
@@ -408,7 +414,16 @@ public class BookingService {
                     Instant start = step.getDate().atZone(BookingSlots.PARIS).toInstant();
                     return new BookingSlots.Busy(start, start.plus(STEP_LENGTH));
                 }))
-            .toList();
+            .toList());
+        var unavailRepo = this.unavailability;
+        if (unavailRepo != null) {
+            unavailRepo.findByFreelanceIdAndEndDateGreaterThanEqualAndStartDateLessThanEqualOrderByStartDateAsc(
+                    page.getFreelanceId(), from.toLocalDate(), to.toLocalDate()).stream()
+                .filter(dev.swirlit.indezy.model.UnavailabilityPeriod::isBlockBooking)
+                .forEach(p -> busy.add(new BookingSlots.Busy(
+                    p.getStartDate().atStartOfDay(BookingSlots.PARIS).toInstant(),
+                    p.getEndDate().plusDays(1).atStartOfDay(BookingSlots.PARIS).toInstant())));
+        }
         return BookingSlots.free(page, now, busy);
     }
 

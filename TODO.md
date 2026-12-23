@@ -492,7 +492,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Cross-border VAT treatment selector with automatic buyer-VAT validation + DES summary drawer on `/invoices` Tax Calendar.
   - **Tests:** Validate `AE` and `G`/`O` invoices with Mustang Factur-X / EN 16931 rules; unit tests for ECB XML parsing, weekend rate fallback, and 10th-working-day DES calculation.
 
-- [ ] **Global Unavailability / Vacation Planner**
+- [x] **Global Unavailability / Vacation Planner**
   - **Goal:** Enter planned vacations or unavailable days once and have Booking, CRAs, Billed-Days projections, and Network availability stay automatically in sync.
   - **Backend & data model:**
     - New `UnavailabilityPeriod` entity (`freelance_id`, `start_date`, `end_date`, `kind` `VACATION|TRAINING|PERSONAL`, `label`, `block_booking` boolean default `true`, `prefill_cra_absence` boolean default `true`, `@Version`).

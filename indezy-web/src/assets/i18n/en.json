@@ -7753,5 +7753,22 @@
     "saving": "Saving...",
     "unsaved": "Unsaved changes",
     "saved": "All changes saved"
+  },
+  "unavailability": {
+    "title": "Planned time off & unavailability",
+    "subtitle": "Block booking slots, adjust projected billable days, and export opaque events to your .ics feed.",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "kind": "Category",
+    "label": "Label (optional)",
+    "blockBooking": "Block booking link",
+    "prefillCra": "Prefill CRA absence",
+    "add": "Add time off",
+    "workingDays": "working days",
+    "kinds": {
+      "VACATION": "Vacation",
+      "TRAINING": "Training",
+      "PERSONAL": "Personal"
+    }
   }
 }

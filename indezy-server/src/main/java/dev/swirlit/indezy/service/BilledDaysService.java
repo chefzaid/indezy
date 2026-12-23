@@ -25,6 +25,12 @@ public class BilledDaysService {
 
     private final ActivityReportRepository reports;
     private final FreelanceRepository freelances;
+    private UnavailabilityService unavailability;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setUnavailability(UnavailabilityService service) {
+        this.unavailability = service;
+    }
 
     @Transactional(readOnly = true)
     public DashboardStatsDto.BilledDays ofYear(Long freelanceId, LocalDate today) {
@@ -52,6 +58,11 @@ public class BilledDaysService {
                 .mapToDouble(report -> ActivityDay.workedDays(report.getDays())).sum();
             // Avoid a misleading 0-day projection in early February before January's CRA is validated.
             projected = completedMonths == 1 && completed == 0 ? null : (int) Math.round(completed / completedMonths * MONTHS);
+            if (projected != null && unavailability != null) {
+                LocalDate endOfYear = LocalDate.of(today.getYear(), 12, 31);
+                int plannedOff = unavailability.unavailableWorkingDays(freelanceId, today.plusDays(1), endOfYear);
+                projected = Math.max((int) Math.round(billed), projected - plannedOff);
+            }
         }
         return new DashboardStatsDto.BilledDays(today.getYear(), billed, freelances.findBilledDaysTarget(freelanceId).orElse(null),
             projected, submitted);
