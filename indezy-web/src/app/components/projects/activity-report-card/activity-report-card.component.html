@@ -225,6 +225,9 @@
 
       <div class="actions footer-actions">
         @if (report.id) {
+          <mat-checkbox [(ngModel)]="includeMissionLogInPdf" [disabled]="isBusy" data-cra-include-log>
+            {{ 'activityReports.includeMissionLog' | translate }}
+          </mat-checkbox>
           <button mat-button type="button" (click)="downloadPdf()" [disabled]="isBusy">
             <mat-icon>picture_as_pdf</mat-icon>
             {{ 'activityReports.downloadPdf' | translate }}

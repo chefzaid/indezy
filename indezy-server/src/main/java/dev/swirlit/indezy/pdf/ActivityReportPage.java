@@ -50,8 +50,9 @@ final class ActivityReportPage {
     private final SortedMap<LocalDate, PublicHoliday> holidays;
     /** The company's logo; null for none. */
     private final byte[] logo;
+    private final List<String> missionLogBullets;
 
-    ActivityReportPage(PdfPageWriter writer, ActivityReportDocument report, byte[] logo) {
+    ActivityReportPage(PdfPageWriter writer, ActivityReportDocument report, byte[] logo, List<String> missionLogBullets) {
         this.writer = writer;
         this.report = report;
         this.template = report.template();
@@ -60,6 +61,7 @@ final class ActivityReportPage {
         this.days = report.daysByDate();
         this.holidays = FrenchPublicHolidays.in(report.month());
         this.logo = logo == null ? null : logo.clone();
+        this.missionLogBullets = missionLogBullets == null ? List.of() : List.copyOf(missionLogBullets);
     }
 
     /** The document title: the client's own, or the standard one. */
@@ -82,6 +84,7 @@ final class ActivityReportPage {
         }
         totals();
         comment();
+        missionLog();
         signatures();
         footer();
     }
@@ -286,6 +289,20 @@ final class ActivityReportPage {
         writer.moveDown(ROW + 4);
         writer.text(writer.left(), writer.cursor(), ActivityReportLabel.COMMENT.in(language), true, 10);
         writer.paragraph(report.comment(), false, BODY, writer.width());
+    }
+
+    private void missionLog() throws IOException {
+        if (missionLogBullets.isEmpty()) {
+            return;
+        }
+        writer.ensureSpace(ROW * 3);
+        writer.moveDown(ROW + 4);
+        String heading = language == DocumentLanguage.EN ? "Key accomplishments" : "Travaux réalisés";
+        writer.text(writer.left(), writer.cursor(), heading, true, 10);
+        for (String bullet : missionLogBullets) {
+            writer.ensureSpace(ROW * 2);
+            writer.paragraph("• " + bullet, false, BODY, writer.width());
+        }
     }
 
     private void signatures() throws IOException {

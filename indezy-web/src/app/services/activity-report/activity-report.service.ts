@@ -61,8 +61,9 @@ export class ActivityReportService {
     return this.http.post<ActivityReport>(`${this.monthUrl(projectId, year, month)}/reopen`, null);
   }
 
-  downloadPdf(projectId: number, year: number, month: number): Observable<Blob> {
-    return this.http.get(`${this.monthUrl(projectId, year, month)}/pdf`, { responseType: 'blob' });
+  downloadPdf(projectId: number, year: number, month: number, includeMissionLog = false): Observable<Blob> {
+    const query = includeMissionLog ? '?includeMissionLog=true' : '';
+    return this.http.get(`${this.monthUrl(projectId, year, month)}/pdf${query}`, { responseType: 'blob' });
   }
 
   /** The report a validation link opens; the page tells a failure itself. */

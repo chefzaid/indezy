@@ -2701,6 +2701,7 @@
     "reopened": "Compte rendu rouvert",
     "reopenError": "Impossible de rouvrir le compte rendu",
     "downloadPdf": "Télécharger le PDF",
+    "includeMissionLog": "Inclure le résumé du journal de mission",
     "pdfError": "Impossible de générer le PDF",
     "validatedBy": "Validé par {{name}} le {{date}}",
     "rejectedBy": "Corrections demandées par {{name}} le {{date}}",
@@ -7595,5 +7596,26 @@
     "saved": "Éléments enregistrés dans le CRM.",
     "parseError": "Impossible d'analyser la note.",
     "saveError": "Impossible d'enregistrer dans le CRM."
+  },
+  "missionLog": {
+    "title": "Journal de mission hebdomadaire",
+    "hint": "Notez vos réalisations de la semaine pour alimenter vos CRA PDF, revues de TJM et mises à jour de CV.",
+    "weekStart": "Semaine du",
+    "tags": "Tags d'impact (séparés par virgule)",
+    "tagsPlaceholder": "Ex. : Architecture, Performance, Livraison",
+    "summary": "Réalisations clés",
+    "summaryPlaceholder": "Qu'avez-vous livré ou débloqué cette semaine ?",
+    "includeInCra": "Inclure dans le CRA PDF mensuel",
+    "add": "Ajouter la semaine",
+    "empty": "Aucune entrée hebdomadaire enregistrée.",
+    "saved": "Entrée du journal enregistrée.",
+    "saveError": "Impossible d'enregistrer l'entrée.",
+    "deleteError": "Impossible de supprimer l'entrée.",
+    "synthesize": "Synthétiser pour CV / renouvellement",
+    "synthesisTitle": "Points d'impact clés",
+    "copyForCv": "Copier les points",
+    "copied": "Points d'impact copiés.",
+    "copyFailed": "Impossible de copier les points.",
+    "synthError": "Impossible de synthétiser le journal."
   }
 }

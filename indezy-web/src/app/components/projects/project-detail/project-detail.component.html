@@ -148,6 +148,7 @@
         @if (project.status === 'WON') {
           <app-purchase-orders-card [projectId]="project.id!"></app-purchase-orders-card>
           <app-mission-portal-card [project]="project"></app-mission-portal-card>
+          <app-mission-log-card [projectId]="project.id!"></app-mission-log-card>
         }
         <app-project-commute [projectId]="project.id!" [dailyRate]="project.dailyRate"></app-project-commute>
         <app-referral-card [project]="project"></app-referral-card>

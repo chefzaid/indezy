@@ -2701,6 +2701,7 @@
     "reopened": "Activity report reopened",
     "reopenError": "Could not reopen the activity report",
     "downloadPdf": "Download PDF",
+    "includeMissionLog": "Include monthly mission log summary",
     "pdfError": "Could not generate the PDF",
     "validatedBy": "Approved by {{name}} on {{date}}",
     "rejectedBy": "Corrections requested by {{name}} on {{date}}",
@@ -7595,5 +7596,26 @@
     "saved": "CRM records saved.",
     "parseError": "Could not analyze note.",
     "saveError": "Could not save CRM records."
+  },
+  "missionLog": {
+    "title": "Weekly Mission Log",
+    "hint": "Log key weekly accomplishments to auto-populate monthly CRA PDFs, renewal reviews and CV updates.",
+    "weekStart": "Week of",
+    "tags": "Impact tags (comma-separated)",
+    "tagsPlaceholder": "e.g., Architecture, Performance, Delivery",
+    "summary": "Key accomplishments",
+    "summaryPlaceholder": "What did you deliver or unblock this week?",
+    "includeInCra": "Include in monthly CRA PDF",
+    "add": "Add week",
+    "empty": "No weekly entries logged yet.",
+    "saved": "Weekly log entry saved.",
+    "saveError": "Could not save mission log entry.",
+    "deleteError": "Could not delete mission log entry.",
+    "synthesize": "Synthesize for CV / renewal",
+    "synthesisTitle": "Impact highlights",
+    "copyForCv": "Copy bullets",
+    "copied": "Impact bullets copied.",
+    "copyFailed": "Could not copy bullets.",
+    "synthError": "Could not synthesize mission log."
   }
 }

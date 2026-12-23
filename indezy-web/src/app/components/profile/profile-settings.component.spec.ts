@@ -7,6 +7,9 @@ describe('ProfileComponent settings', () => {
   const bed = profileTestBed();
 
   describe('preferences', () => {
+    beforeEach(() => localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr'));
+    afterEach(() => localStorage.removeItem(LANGUAGE_STORAGE_KEY));
+
     it('keeps the preferences from being changed until they are read, saying when they cannot be', () => {
       const read = new Subject<typeof preferences>();
       const fixture = bed.create(undefined, read);

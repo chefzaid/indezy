@@ -12,6 +12,7 @@ import { DOCUMENT, DecimalPipe, Location, formatDate, formatNumber } from '@angu
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -78,6 +79,7 @@ const BRUSH_ICONS: Record<DayBrush, string> = {
     FormsModule,
     MatCardModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
     MatMenuModule,
     MatFormFieldModule,
@@ -119,6 +121,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   /** The days being edited, saved with the comment. */
   days: ActivityReportDay[] = [];
   comment = '';
+  includeMissionLogInPdf = false;
   savedReports: ActivityReport[] = [];
   /** A day worked without saying where, unless a place is picked. */
   brush: DayBrush = 'WORKED';
@@ -464,7 +467,9 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     this.isBusy = true;
     this.saveChanges()
       .pipe(
-        switchMap(() => this.reports.downloadPdf(this.project.id!, this.year, this.month)),
+        switchMap(() => this.includeMissionLogInPdf
+          ? this.reports.downloadPdf(this.project.id!, this.year, this.month, true)
+          : this.reports.downloadPdf(this.project.id!, this.year, this.month)),
         takeUntil(this.destroy$)
       )
       .subscribe({

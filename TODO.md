@@ -392,7 +392,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
 
 ### Wave 2 — Mission Execution & Expense Automation
 
-- [ ] **Weekly Mission Log ("Journal de mission") & Auto-Summary**
+- [x] **Weekly Mission Log ("Journal de mission") & Auto-Summary**
   - **Goal:** Capture concise accomplishments during a mission so monthly CRA summaries, renewal rate reviews, and end-of-mission CV updates write themselves.
   - **Backend & data model:**
     - New `MissionLogEntry` entity (`project_id`, `freelance_id`, `week_start` `LocalDate`, `summary` text max 2,000 chars, `impact_tags` `@CollectionTable`, `include_in_cra` boolean default `true`, `@Version`, indexed on `(project_id, week_start)`).

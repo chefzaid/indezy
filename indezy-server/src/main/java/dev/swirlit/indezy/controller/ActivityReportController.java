@@ -113,9 +113,10 @@ public class ActivityReportController {
     @Operation(summary = "Download the report as PDF", description = "Printed with the template of the mission's ESN or client")
     @GetMapping("/{year}/{month}/pdf")
     public ResponseEntity<byte[]> downloadPdf(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
-                                              @PathVariable @Min(1) @Max(12) int month) {
-        log.debug("GET /projects/{}/activity-reports/{}/{}/pdf", projectId, year, month);
+                                              @PathVariable @Min(1) @Max(12) int month,
+                                              @RequestParam(defaultValue = "false") boolean includeMissionLog) {
+        log.debug("GET /projects/{}/activity-reports/{}/{}/pdf?includeMissionLog={}", projectId, year, month, includeMissionLog);
         accessGuard.requireProject(projectId);
-        return PdfResponses.attachment(activityReportService.renderPdf(projectId, YearMonth.of(year, month)));
+        return PdfResponses.attachment(activityReportService.renderPdf(projectId, YearMonth.of(year, month), includeMissionLog));
     }
 }

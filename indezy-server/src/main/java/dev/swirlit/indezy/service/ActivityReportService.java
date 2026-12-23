@@ -361,8 +361,13 @@ public class ActivityReportService {
 
     @Transactional(readOnly = true)
     public PdfFile renderPdf(Long projectId, YearMonth month) {
+        return renderPdf(projectId, month, false);
+    }
+
+    @Transactional(readOnly = true)
+    public PdfFile renderPdf(Long projectId, YearMonth month, boolean includeMissionLog) {
         findProject(projectId);
-        return renderPdf(requireReport(projectId, month));
+        return renderPdf(requireReport(projectId, month), includeMissionLog);
     }
 
     /** The report behind a validation link, as the validator sees it. */
@@ -640,14 +645,27 @@ public class ActivityReportService {
         return dto;
     }
 
+    private MissionLogService missionLogService;
+
+    @Autowired(required = false)
+    void setMissionLogService(MissionLogService service) {
+        this.missionLogService = service;
+    }
+
     private PdfFile renderPdf(ActivityReport report) {
+        return renderPdf(report, false);
+    }
+
+    private PdfFile renderPdf(ActivityReport report, boolean includeMissionLog) {
         Project project = report.getProject();
+        List<String> logBullets = includeMissionLog && missionLogService != null ?
+            missionLogService.monthlyCraBullets(project.getId(), report.getPeriod()) : List.of();
         ActivityReportDocument document = new ActivityReportDocument(templateOf(project), fullName(project.getFreelance()),
             project.getClient().getCompanyName(), project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null,
             project.getRole(), report.getPeriod(), report.getDays(), report.getComment(), report.getStatus(),
             report.getValidatorName(), report.getDecidedAt(), report.getDecisionComment(),
             company(project.getFreelance(), templateOf(project).language()));
-        return new PdfFile(fileName(project, report.getPeriod()), pdfRenderer.render(document));
+        return new PdfFile(fileName(project, report.getPeriod()), pdfRenderer.render(document, logBullets));
     }
 
     /** The freelancer's company as the invoices print it, from the same company settings, and their email and phone. */

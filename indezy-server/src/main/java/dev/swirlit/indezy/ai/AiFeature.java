@@ -29,5 +29,7 @@ public enum AiFeature {
     /** A client/ESN contract or Purchase Order PDF/DOCX analyzed for terms and risk clauses. */
     CONTRACT_ANALYSIS,
     /** A short dictated or pasted call note structured into CRM records. */
-    VOICE_CAPTURE
+    VOICE_CAPTURE,
+    /** Weekly mission log entries synthesized into impact bullets for renewal or CV updates. */
+    MISSION_LOG_SYNTHESIS
 }

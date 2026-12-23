@@ -19,6 +19,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 
 /**
  * Renders activity reports as PDF with Apache PDFBox (ADR 0008): A4 portrait for the daily table, A4 landscape for the
@@ -54,6 +55,10 @@ public final class ActivityReportPdfRenderer {
     }
 
     public byte[] render(ActivityReportDocument report) {
+        return render(report, List.of());
+    }
+
+    public byte[] render(ActivityReportDocument report, List<String> missionLogBullets) {
         boolean grid = report.template().layout() == ActivityReportLayout.CALENDAR_GRID;
         ActivityReportDocument.Company company = report.company();
         byte[] letterheadPdf = !grid ? letterheadOf(company) : null;
@@ -67,7 +72,7 @@ public final class ActivityReportPdfRenderer {
                 new PdfPageWriter.Margins(PdfPageWriter.MARGIN, PdfPageWriter.MARGIN);
             ActivityReportPage page;
             try (PdfPageWriter writer = new PdfPageWriter(document, grid ? LANDSCAPE : PDRectangle.A4, regular, bold, margins)) {
-                page = new ActivityReportPage(writer, report, logoOf(company));
+                page = new ActivityReportPage(writer, report, logoOf(company), missionLogBullets);
                 writer.zones(page.zones());
                 page.write();
             }
