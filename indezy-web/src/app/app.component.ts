@@ -153,6 +153,7 @@ export class AppComponent implements OnInit {
     { labelKey: 'nav.review', route: '/review', icon: 'auto_graph', feature: 'YEARLY_REVIEW', dividerBefore: true },
     { labelKey: 'nav.activityReports', route: '/activity-reports', icon: 'edit_calendar' },
     { labelKey: 'nav.expenses', route: '/expenses', icon: 'payments' },
+    { labelKey: 'nav.cashflow', route: '/cashflow', icon: 'account_balance_wallet' },
     { labelKey: 'nav.simulators', route: '/simulators', icon: 'calculate' },
     { labelKey: 'nav.invoices', route: '/invoices', icon: 'receipt_long' },
     { labelKey: 'nav.quotes', route: '/quotes', icon: 'request_quote' },

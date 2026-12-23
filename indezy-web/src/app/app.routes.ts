@@ -284,6 +284,12 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'cashflow',
+    title: 'cashflow.title',
+    loadComponent: () => import('./components/cashflow/cashflow.component').then(m => m.CashflowComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'simulators',
     title: 'simulators.title',
     loadComponent: () => import('./components/simulators/simulators.component').then(m => m.SimulatorsComponent),

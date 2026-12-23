@@ -104,7 +104,8 @@
     "network": "Réseau",
     "help": "Aide",
     "expenses": "Notes de frais",
-    "simulators": "Simulateurs"
+    "simulators": "Simulateurs",
+    "cashflow": "Trésorerie"
   },
   "archive": {
     "title": "Archives",
@@ -6044,6 +6045,10 @@
       "simulators": {
         "title": "Simulateurs financiers & fiscaux",
         "summary": "Comparez les statuts juridiques, optimisez salaire et dividendes, modélisez Holding/SCI, ARE vs ARCE et exportez vos dossiers expert-comptable."
+      },
+      "cashflow": {
+        "title": "Trésorerie & runway (12 mois)",
+        "summary": "Projection glissante de trésorerie, provision TVA/URSSAF et simulateur de runway."
       }
     },
     "panel": {
@@ -7445,6 +7450,63 @@
       "aiTraps": "Points de vigilance & risques",
       "aiCpaQuestions": "Questions à poser à votre expert-comptable",
       "aiNextActions": "Prochaines actions recommandées"
+    }
+  },
+  "cashflow": {
+    "title": "Trésorerie & Runway",
+    "subtitle": "Projection glissante sur 12 mois, provision fiscale et simulateur de runway à partir de vos factures, missions et échéances.",
+    "startingBalance": "Solde initial",
+    "horizon": "Horizon",
+    "monthsUnit": "mois",
+    "refresh": "Actualiser",
+    "loadError": "Impossible de charger la prévision de trésorerie.",
+    "simulateError": "Impossible de lancer la simulation de trésorerie.",
+    "kpis": {
+      "safeToPay": "Disponible net",
+      "taxReserve": "Provision fiscale",
+      "net30d": "Net à 30 jours",
+      "net90d": "À 90 jours",
+      "runway": "Runway estimé",
+      "minBalance": "Point bas",
+      "vatReserve": "TVA nette à reverser"
+    },
+    "chart": {
+      "title": "Flux mensuels et solde cumulé",
+      "inflows": "Encaissements",
+      "outflows": "Décaissements",
+      "balance": "Solde fin de mois",
+      "showChart": "Afficher le graphique",
+      "showTable": "Tableau accessible"
+    },
+    "whatIf": {
+      "title": "Simulateur « Et si… »",
+      "subtitle": "Testez un intercontrat, un nouveau TJM ou une rémunération mensuelle sans modifier vos données.",
+      "rateOverride": "Nouveau TJM",
+      "monthlyDraw": "Rémunération / mois",
+      "benchWeeks": "Semaines d'intercontrat",
+      "vacationWeeks": "Semaines de congés",
+      "renewalShift": "Décalage fin mission (mois)",
+      "largeExpense": "Dépense exceptionnelle",
+      "run": "Simuler",
+      "reset": "Réinitialiser",
+      "deltaLabel": "Impact sur le solde final",
+      "runwayDelta": "Variation du runway"
+    },
+    "ledger": {
+      "title": "Détail mensuel (cliquez sur un mois pour voir les écritures)"
+    },
+    "cols": {
+      "month": "Mois",
+      "cashIn": "Entrées",
+      "cashOut": "Sorties",
+      "invoices": "Factures",
+      "missions": "Missions",
+      "taxes": "Impôts / TVA",
+      "contributions": "URSSAF",
+      "expenses": "Frais",
+      "draw": "Rémun.",
+      "net": "Net",
+      "balance": "Solde"
     }
   }
 }

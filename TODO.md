@@ -337,7 +337,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Prominent *doublon* warning banner when the user has already added or applied to another offer in the same cluster (showing which ESN/opportunity is already in the pipeline).
   - **Edge cases & tests:** Never cluster generic/short descriptions (< 120 chars) or offers missing skills; preserve `OfferSearchLoadTest` p95 latency by precomputing cluster aggregates rather than joining at search time; unit tests for clustering precision/recall + integration test on `GET /api/offers/{id}/cluster`.
 
-- [ ] **12-Month Rolling Cashflow, Tax Provisioning & Runway Simulator**
+- [x] **12-Month Rolling Cashflow, Tax Provisioning & Runway Simulator**
   - **Goal:** Turn Indezy's existing billing, mission, expense, and tax records into a daily operational financial cockpit answering *"How much cash is actually mine?"* and *"What happens to my treasury if I take 4 weeks of bench or switch missions?"* *(Complements `/simulators` above: `/cashflow` projects operational 12-month treasury from live invoices, CRAs, expenses, and tax deadlines, while `/simulators` models strategic status comparisons, fiscal optimizations, ARE/ARCE, Holding/SCI, and 3–10 year wealth; both share `TaxParametersRegistry` under the Finance sidenav group.)*
   - **Backend & data model:**
     - New `CashflowForecastService` + `GET /api/finance/cashflow?months=12` (read-only aggregation) combining:

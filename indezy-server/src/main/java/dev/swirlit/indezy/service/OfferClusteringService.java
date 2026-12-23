@@ -56,7 +56,7 @@ public class OfferClusteringService {
     static final double MIN_TEXT_SIMILARITY = 0.65;
     private static final long ADVISORY_LOCK_KEY = 71042913L;
     private static final int UPDATE_CHUNK = 500;
-    private static final int MAX_BUCKET_SIZE = 400;
+    private static final int MAX_BUCKET_SIZE = 1000;
 
     private final JobOfferRepository offers;
     private final OfferClusterRepository clusters;

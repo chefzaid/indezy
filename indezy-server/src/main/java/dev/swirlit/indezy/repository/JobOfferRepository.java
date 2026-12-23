@@ -61,8 +61,9 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long>, JpaSp
     @Query("update JobOffer o set o.suspicion = :suspicion where o.id in :ids")
     int setSuspicion(@Param("suspicion") Integer suspicion, @Param("ids") Collection<Long> ids);
 
-    /** Open offers published since {@code since} with a publisher key, for cross-ESN duplicate clustering. */
-    @Query("select o from JobOffer o where o.publishedAt >= :since and (o.expiresAt is null or o.expiresAt > :now) and o.companyKey is not null")
+    /** Open offers published since {@code since} with a publisher key, newest first, for cross-ESN duplicate clustering. */
+    @Query("select o from JobOffer o where o.publishedAt >= :since and (o.expiresAt is null or o.expiresAt > :now) " +
+        "and o.companyKey is not null order by o.publishedAt desc, o.id desc")
     List<JobOffer> findClusterCandidates(@Param("since") Instant since, @Param("now") Instant now);
 
     List<JobOffer> findByClusterKey(String clusterKey);

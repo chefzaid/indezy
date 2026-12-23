@@ -104,7 +104,8 @@
     "network": "Network",
     "help": "Help",
     "expenses": "Expense reports",
-    "simulators": "Simulators"
+    "simulators": "Simulators",
+    "cashflow": "Cashflow"
   },
   "archive": {
     "title": "Archive",
@@ -6044,6 +6045,10 @@
       "simulators": {
         "title": "Financial & tax simulators",
         "summary": "Compare French legal statuses, optimize salary vs dividends, model Holding/SCI, ARE vs ARCE and export CPA briefings."
+      },
+      "cashflow": {
+        "title": "12-month cashflow & runway",
+        "summary": "Rolling treasury projection, VAT/URSSAF tax reserve and what-if runway simulator."
       }
     },
     "panel": {
@@ -7445,6 +7450,63 @@
       "aiTraps": "Compliance traps to check",
       "aiCpaQuestions": "Questions to ask your accountant",
       "aiNextActions": "Recommended next actions"
+    }
+  },
+  "cashflow": {
+    "title": "Cashflow & Runway",
+    "subtitle": "Rolling 12-month treasury projection, tax reserve and what-if runway simulator from live invoices, missions and tax deadlines.",
+    "startingBalance": "Starting balance",
+    "horizon": "Horizon",
+    "monthsUnit": "mo",
+    "refresh": "Refresh",
+    "loadError": "Could not load cashflow forecast.",
+    "simulateError": "Could not run cashflow simulation.",
+    "kpis": {
+      "safeToPay": "Safe to pay yourself",
+      "taxReserve": "Tax reserve",
+      "net30d": "Net cash next 30d",
+      "net90d": "Next 90d",
+      "runway": "Projected runway",
+      "minBalance": "Lowest point",
+      "vatReserve": "Net VAT reserve"
+    },
+    "chart": {
+      "title": "Monthly cashflow and running balance",
+      "inflows": "Inflows",
+      "outflows": "Outflows",
+      "balance": "Ending balance",
+      "showChart": "Show chart",
+      "showTable": "Accessible table"
+    },
+    "whatIf": {
+      "title": "What-if simulator",
+      "subtitle": "Test bench weeks, rate changes or monthly draws without changing your data.",
+      "rateOverride": "TJM override",
+      "monthlyDraw": "Monthly draw",
+      "benchWeeks": "Bench weeks",
+      "vacationWeeks": "Vacation weeks",
+      "renewalShift": "End date shift (mo)",
+      "largeExpense": "Planned large expense",
+      "run": "Simulate",
+      "reset": "Reset",
+      "deltaLabel": "Ending balance impact",
+      "runwayDelta": "Runway change"
+    },
+    "ledger": {
+      "title": "Monthly cashflow ledger (click a row for line items)"
+    },
+    "cols": {
+      "month": "Month",
+      "cashIn": "Cash in",
+      "cashOut": "Cash out",
+      "invoices": "Invoices",
+      "missions": "Missions",
+      "taxes": "Taxes",
+      "contributions": "URSSAF",
+      "expenses": "Expenses",
+      "draw": "Draw",
+      "net": "Net",
+      "balance": "Balance"
     }
   }
 }

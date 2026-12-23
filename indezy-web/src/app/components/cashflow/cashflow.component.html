@@ -1,0 +1,210 @@
+<div class="cashflow-page">
+  <app-page-header icon="account_balance_wallet" [title]="'cashflow.title' | translate" [subtitle]="'cashflow.subtitle' | translate">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="balance-field">
+      <mat-label>{{ 'cashflow.startingBalance' | translate }}</mat-label>
+      <input matInput type="number" min="0" step="500" [(ngModel)]="startingBalance" autocomplete="off" data-cashflow-balance>
+      <span matTextSuffix>€</span>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="months-field">
+      <mat-label>{{ 'cashflow.horizon' | translate }}</mat-label>
+      <mat-select [(ngModel)]="months" (selectionChange)="loadForecast()">
+        <mat-option [value]="6">6 {{ 'cashflow.monthsUnit' | translate }}</mat-option>
+        <mat-option [value]="12">12 {{ 'cashflow.monthsUnit' | translate }}</mat-option>
+        <mat-option [value]="18">18 {{ 'cashflow.monthsUnit' | translate }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <button mat-flat-button color="primary" type="button" (click)="loadForecast()" [disabled]="loading" data-cashflow-refresh>
+      <mat-icon>refresh</mat-icon>
+      {{ 'cashflow.refresh' | translate }}
+    </button>
+  </app-page-header>
+
+  @if (loading && !activeForecast) {
+    <div class="loading-box"><mat-spinner diameter="36"></mat-spinner></div>
+  } @else if (activeForecast; as cf) {
+    <div class="kpi-strip" data-cashflow-kpis>
+      <mat-card class="kpi safe">
+        <span class="k-label">{{ 'cashflow.kpis.safeToPay' | translate }}</span>
+        <strong class="k-val" data-cashflow-safe>{{ cf.taxReserve.safeToPayYourself | number:'1.0-0' }} €</strong>
+        <small>{{ 'cashflow.kpis.taxReserve' | translate }}: {{ cf.taxReserve.totalTaxReserve | number:'1.0-0' }} €</small>
+      </mat-card>
+      <mat-card class="kpi">
+        <span class="k-label">{{ 'cashflow.kpis.net30d' | translate }}</span>
+        <strong class="k-val">{{ cf.netCashNext30d | number:'1.0-0' }} €</strong>
+        <small>{{ 'cashflow.kpis.net90d' | translate }}: {{ cf.netCashNext90d | number:'1.0-0' }} €</small>
+      </mat-card>
+      <mat-card class="kpi">
+        <span class="k-label">{{ 'cashflow.kpis.runway' | translate }}</span>
+        <strong class="k-val" data-cashflow-runway>{{ cf.runwayMonths }} {{ 'cashflow.monthsUnit' | translate }}</strong>
+        <small>{{ 'cashflow.kpis.minBalance' | translate }}: {{ cf.minProjectedBalance | number:'1.0-0' }} € ({{ cf.minBalanceMonth }})</small>
+      </mat-card>
+      <mat-card class="kpi">
+        <span class="k-label">{{ 'cashflow.kpis.vatReserve' | translate }}</span>
+        <strong class="k-val">{{ cf.taxReserve.netVatReserve | number:'1.0-0' }} €</strong>
+        <small>URSSAF: {{ cf.taxReserve.accruedContributions | number:'1.0-0' }} € · 90j: {{ cf.taxReserve.upcomingTaxes90d | number:'1.0-0' }} €</small>
+      </mat-card>
+    </div>
+
+    <div class="main-grid">
+      <mat-card class="chart-card">
+        <mat-card-header>
+          <mat-card-title>{{ 'cashflow.chart.title' | translate }}</mat-card-title>
+          <div class="chart-actions">
+            <span class="legend"><i class="dot in"></i>{{ 'cashflow.chart.inflows' | translate }}</span>
+            <span class="legend"><i class="dot out"></i>{{ 'cashflow.chart.outflows' | translate }}</span>
+            <span class="legend"><i class="dot bal"></i>{{ 'cashflow.chart.balance' | translate }}</span>
+            <button mat-stroked-button type="button" (click)="showTableView = !showTableView">
+              <mat-icon>{{ showTableView ? 'show_chart' : 'table_chart' }}</mat-icon>
+              {{ (showTableView ? 'cashflow.chart.showChart' : 'cashflow.chart.showTable') | translate }}
+            </button>
+          </div>
+        </mat-card-header>
+        <mat-card-content>
+          @if (!showTableView) {
+            <canvas #cashflowCanvas class="cashflow-canvas" role="img" [attr.aria-label]="'cashflow.chart.title' | translate"></canvas>
+          } @else {
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>{{ 'cashflow.cols.month' | translate }}</th>
+                    <th class="num">{{ 'cashflow.cols.cashIn' | translate }}</th>
+                    <th class="num">{{ 'cashflow.cols.cashOut' | translate }}</th>
+                    <th class="num">{{ 'cashflow.cols.net' | translate }}</th>
+                    <th class="num">{{ 'cashflow.cols.balance' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of cf.timeline; track m.month) {
+                    <tr>
+                      <td>{{ m.month }}</td>
+                      <td class="num">{{ m.cashIn | number:'1.0-0' }} €</td>
+                      <td class="num">{{ totalOut(m) | number:'1.0-0' }} €</td>
+                      <td class="num">{{ m.netCashflow | number:'1.0-0' }} €</td>
+                      <td class="num strong">{{ m.endingBalance | number:'1.0-0' }} €</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <!-- What-if Simulator -->
+      <mat-card class="whatif-card" data-cashflow-whatif>
+        <mat-card-header>
+          <mat-card-title>{{ 'cashflow.whatIf.title' | translate }}</mat-card-title>
+          <mat-card-subtitle>{{ 'cashflow.whatIf.subtitle' | translate }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content class="form-stack">
+          <div class="two-col">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'cashflow.whatIf.rateOverride' | translate }}</mat-label>
+              <input matInput type="number" min="0" step="20" [(ngModel)]="simRequest.dailyRateOverride" autocomplete="off">
+              <span matTextSuffix>€/j</span>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'cashflow.whatIf.monthlyDraw' | translate }}</mat-label>
+              <input matInput type="number" min="0" step="250" [(ngModel)]="simRequest.monthlyRemunerationDraw" autocomplete="off" data-cashflow-draw>
+              <span matTextSuffix>€/m</span>
+            </mat-form-field>
+          </div>
+          <div class="two-col">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'cashflow.whatIf.benchWeeks' | translate }}</mat-label>
+              <input matInput type="number" min="0" max="52" [(ngModel)]="simRequest.benchWeeks" autocomplete="off" data-cashflow-bench>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'cashflow.whatIf.vacationWeeks' | translate }}</mat-label>
+              <input matInput type="number" min="0" max="20" [(ngModel)]="simRequest.vacationWeeks" autocomplete="off">
+            </mat-form-field>
+          </div>
+          <div class="two-col">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'cashflow.whatIf.renewalShift' | translate }}</mat-label>
+              <input matInput type="number" min="-12" max="24" [(ngModel)]="simRequest.renewalShiftMonths" autocomplete="off">
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'cashflow.whatIf.largeExpense' | translate }}</mat-label>
+              <input matInput type="number" min="0" step="500" [(ngModel)]="simRequest.plannedLargeExpense" autocomplete="off">
+              <span matTextSuffix>€</span>
+            </mat-form-field>
+          </div>
+          <div class="sim-buttons">
+            <button mat-flat-button color="primary" type="button" (click)="runSimulation()" [disabled]="simulating" data-cashflow-run-sim>
+              <mat-icon>science</mat-icon>
+              {{ 'cashflow.whatIf.run' | translate }}
+            </button>
+            @if (simulation) {
+              <button mat-stroked-button type="button" (click)="resetSimulation()">{{ 'cashflow.whatIf.reset' | translate }}</button>
+            }
+          </div>
+          @if (simulation; as sim) {
+            <div class="sim-delta" [class.negative]="sim.endBalanceDelta < 0" data-cashflow-sim-delta>
+              <strong>{{ 'cashflow.whatIf.deltaLabel' | translate }}: {{ sim.endBalanceDelta >= 0 ? '+' : '' }}{{ sim.endBalanceDelta | number:'1.0-0' }} €</strong>
+              <span>{{ 'cashflow.whatIf.runwayDelta' | translate }}: {{ sim.runwayDeltaMonths >= 0 ? '+' : '' }}{{ sim.runwayDeltaMonths }} {{ 'cashflow.monthsUnit' | translate }}</span>
+            </div>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <!-- Expandable Monthly Ledger -->
+    <mat-card class="ledger-card">
+      <mat-card-header><mat-card-title>{{ 'cashflow.ledger.title' | translate }}</mat-card-title></mat-card-header>
+      <mat-card-content class="table-wrap">
+        <table class="data-table" data-cashflow-ledger>
+          <thead>
+            <tr>
+              <th>{{ 'cashflow.cols.month' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.invoices' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.missions' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.taxes' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.contributions' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.expenses' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.draw' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.net' | translate }}</th>
+              <th class="num">{{ 'cashflow.cols.balance' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of cf.timeline; track m.month) {
+              <tr class="clickable" [class.expanded]="expandedMonth === m.month" (click)="toggleMonth(m)">
+                <td>
+                  <span class="month-cell">
+                    <mat-icon aria-hidden="true">{{ expandedMonth === m.month ? 'expand_less' : 'expand_more' }}</mat-icon>
+                    <strong>{{ m.month }}</strong>
+                  </span>
+                </td>
+                <td class="num">{{ m.invoicesIn | number:'1.0-0' }} €</td>
+                <td class="num">{{ m.projectedBillingIn | number:'1.0-0' }} €</td>
+                <td class="num">{{ m.taxOut | number:'1.0-0' }} €</td>
+                <td class="num">{{ m.contributionsOut | number:'1.0-0' }} €</td>
+                <td class="num">{{ m.expensesOut | number:'1.0-0' }} €</td>
+                <td class="num">{{ m.remunerationOut | number:'1.0-0' }} €</td>
+                <td class="num" [class.neg]="m.netCashflow < 0">{{ m.netCashflow | number:'1.0-0' }} €</td>
+                <td class="num strong" [class.neg]="m.endingBalance < 0">{{ m.endingBalance | number:'1.0-0' }} €</td>
+              </tr>
+              @if (expandedMonth === m.month && m.items.length) {
+                <tr class="detail-row">
+                  <td colspan="9">
+                    <ul class="items-list">
+                      @for (item of m.items; track $index) {
+                        <li>
+                          <span class="it-date">{{ item.expectedOn | date:'mediumDate' }}</span>
+                          <span class="it-label">{{ item.label }} @if (item.reference) { <small>({{ item.reference }})</small> }</span>
+                          <strong class="it-amt" [class.neg]="!item.inflow">{{ item.amount | number:'1.0-0' }} €</strong>
+                        </li>
+                      }
+                    </ul>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </mat-card-content>
+    </mat-card>
+  }
+</div>
