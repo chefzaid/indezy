@@ -6,6 +6,7 @@ import dev.swirlit.indezy.dto.InvoiceDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.service.ActivityReportService;
 import dev.swirlit.indezy.service.AccessGuard;
@@ -13,6 +14,7 @@ import dev.swirlit.indezy.service.AccountingExportService;
 import dev.swirlit.indezy.service.BankReconciliationService;
 import dev.swirlit.indezy.service.BillingIdentityService;
 import dev.swirlit.indezy.service.ContactEmailService;
+import dev.swirlit.indezy.service.EcbExchangeRateService;
 import dev.swirlit.indezy.service.InvoicePaymentDelays;
 import dev.swirlit.indezy.service.ContributionService;
 import dev.swirlit.indezy.service.InvoiceService;
@@ -62,10 +64,16 @@ public class InvoiceController {
     private final ContributionService contributions;
     private final TaxCalendarService taxCalendar;
     private ContactEmailService contactEmails;
+    private EcbExchangeRateService ecbRates;
 
     @Autowired(required = false)
     void setContactEmails(ContactEmailService service) {
         this.contactEmails = service;
+    }
+
+    @Autowired(required = false)
+    void setEcbRates(EcbExchangeRateService service) {
+        this.ecbRates = service;
     }
 
     /** Request to email a rendered invoice/quote PDF to a contact through Indezy. */
@@ -120,6 +128,25 @@ public class InvoiceController {
     @GetMapping("/tax-calendar")
     public List<TaxCalendarService.Deadline> taxCalendar() {
         return taxCalendar.upcoming(workspace());
+    }
+
+    @Operation(summary = "ECB reference exchange rate (1 unit of currency in EUR)")
+    @GetMapping("/exchange-rate")
+    public InvoiceDtos.ExchangeRateQuote exchangeRate(@RequestParam InvoiceCurrency currency,
+                                                      @RequestParam(required = false) java.time.LocalDate date) {
+        accessGuard.requireWorkspace(null);
+        EcbExchangeRateService service = this.ecbRates;
+        if (service == null) {
+            return new InvoiceDtos.ExchangeRateQuote(currency, date != null ? date : java.time.LocalDate.now(), java.math.BigDecimal.ONE, "FALLBACK");
+        }
+        return service.quote(currency, date);
+    }
+
+    @Operation(summary = "Monthly Déclaration Européenne de Services (DES) summary for EU reverse-charge invoices")
+    @GetMapping("/des/{year}/{month}")
+    public InvoiceDtos.DesSummary desSummary(@PathVariable @Min(2000) @Max(2100) int year,
+                                             @PathVariable @Min(1) @Max(12) int month) {
+        return invoices.desSummary(workspace(), year, month);
     }
 
     @Operation(summary = "How each client pays: its paid invoices, average days to payment and past the due date")

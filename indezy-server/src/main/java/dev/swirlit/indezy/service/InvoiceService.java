@@ -23,6 +23,7 @@ import dev.swirlit.indezy.model.enums.DocumentTemplateKind;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.pdf.InvoicePdfRenderer;
 import dev.swirlit.indezy.repository.ClientRepository;
@@ -439,6 +440,18 @@ public class InvoiceService {
         if (Boolean.TRUE.equals(seller.vatExempt()) && invoice.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
             throw new InvalidStateException("A VAT-exempt seller cannot issue an invoice with VAT");
         }
+        if (invoice.getVatTreatment() == VatTreatment.EU_REVERSE_CHARGE) {
+            if (client.getVatNumber() == null || client.getVatNumber().isBlank()) {
+                throw new InvalidStateException("An intra-EU reverse-charge invoice requires the buyer's EU VAT number");
+            }
+            if (invoice.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
+                throw new InvalidStateException("An intra-EU reverse-charge invoice must have 0% VAT on all lines");
+            }
+        }
+        if (invoice.getVatTreatment() == VatTreatment.NON_EU_EXPORT &&
+                invoice.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
+            throw new InvalidStateException("A non-EU export invoice must have 0% VAT on all lines");
+        }
         if (!invoice.isCreditNote() && InvoiceTotals.of(invoice.getLines()).total().signum() < 0) {
             throw new InvalidStateException("An invoice cannot total less than zero: issue a credit note instead");
         }
@@ -767,6 +780,7 @@ public class InvoiceService {
             InvoiceCurrency currency = Objects.requireNonNullElse(draft.currency(), InvoiceCurrency.EUR);
             invoice.setCurrency(currency);
             invoice.setExchangeRate(currency == InvoiceCurrency.EUR ? null : draft.exchangeRate());
+            invoice.setVatTreatment(draft.vatTreatment());
         }
     }
 
@@ -900,7 +914,49 @@ public class InvoiceService {
             totals.excludingVat(), totals.vat(), totals.total(), invoice.getPaidOn(), invoice.getCreatedAt(),
             overdue ? lateFees(invoice, remainingAmount, today) : null, invoice.getCurrency(),
             invoice.getExchangeRate(), euros == null ? null : euros.excludingVat(), euros == null ? null : euros.total(), invoice.getRemindedOn(),
-            invoice.getVersion(), creditedAmount, paidAmount, remainingAmount);
+            invoice.getVersion(), creditedAmount, paidAmount, remainingAmount, invoice.getVatTreatment());
+    }
+
+    /** Monthly Déclaration Européenne de Services (DES) summary aggregating intra-EU reverse-charge invoices in EUR by buyer VAT. */
+    @Transactional(readOnly = true)
+    public InvoiceDtos.DesSummary desSummary(Long freelanceId, int year, int month) {
+        YearMonth ym = YearMonth.of(year, month);
+        LocalDate dueOn = TaxCalendarService.tenthWorkingDay(ym.plusMonths(1));
+        Map<String, Object[]> byBuyerVat = new java.util.LinkedHashMap<>();
+        for (Invoice inv : invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+            if (inv.getStatus() == InvoiceStatus.DRAFT || inv.getStatus() == InvoiceStatus.CREDITED) {
+                continue;
+            }
+            if (inv.getVatTreatment() != VatTreatment.EU_REVERSE_CHARGE || inv.getIssueDate() == null) {
+                continue;
+            }
+            if (!YearMonth.from(inv.getIssueDate()).equals(ym)) {
+                continue;
+            }
+            String vatNum = inv.getBuyer() != null && inv.getBuyer().getVatNumber() != null ?
+                inv.getBuyer().getVatNumber().strip().toUpperCase(java.util.Locale.ROOT) : "UNKNOWN";
+            String buyerName = inv.getBuyer() != null && inv.getBuyer().getName() != null ? inv.getBuyer().getName() : "";
+            String country = vatNum.length() >= 2 ? vatNum.substring(0, 2) : "EU";
+            BigDecimal eur = inEuros(inv, InvoiceTotals.of(inv.getLines()).excludingVat());
+            if (inv.isCreditNote()) {
+                eur = eur.negate();
+            }
+            byBuyerVat.merge(vatNum, new Object[]{buyerName, country, eur, 1}, (a, b) -> new Object[]{
+                a[0], a[1], ((BigDecimal) a[2]).add((BigDecimal) b[2]), (Integer) a[3] + (Integer) b[3]
+            });
+        }
+        List<InvoiceDtos.DesLine> lines = byBuyerVat.entrySet().stream()
+            .map(e -> new InvoiceDtos.DesLine(
+                (String) e.getValue()[0],
+                e.getKey(),
+                (String) e.getValue()[1],
+                ((BigDecimal) e.getValue()[2]).setScale(2, RoundingMode.HALF_UP),
+                (Integer) e.getValue()[3]))
+            .filter(l -> l.amountEur().signum() != 0)
+            .toList();
+        BigDecimal totalEur = lines.stream().map(InvoiceDtos.DesLine::amountEur)
+            .reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add);
+        return new InvoiceDtos.DesSummary(year, month, dueOn, lines, totalEur);
     }
 
     /** An amount of the invoice's currency in euros, at its rate. */

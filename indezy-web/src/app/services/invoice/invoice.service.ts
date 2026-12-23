@@ -3,7 +3,7 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { BankMatch, ContributionEstimate, TaxDeadline, Invoice, InvoiceDraft, InvoiceableReport, PaymentDelay, RevenueCeilings } from '../../models';
+import { BankMatch, ContributionEstimate, DesSummary, ExchangeRateQuote, InvoiceCurrency, TaxDeadline, Invoice, InvoiceDraft, InvoiceableReport, PaymentDelay, RevenueCeilings } from '../../models';
 
 /** An accountant's export: the FEC journal entries, or the register of invoices and credit notes as CSV. */
 export type AccountingExportFormat = 'FEC' | 'REGISTER';
@@ -62,6 +62,21 @@ export class InvoiceService {
   /** The CFE and VAT deadlines of the next twelve months, the VAT estimated from the payments received. */
   taxCalendar(): Observable<TaxDeadline[]> {
     return this.http.get<TaxDeadline[]>(`${this.API_URL}/tax-calendar`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  /** Fetches the daily ECB reference rate (1 foreign currency unit in EUR). */
+  exchangeRate(currency: InvoiceCurrency, date?: string): Observable<ExchangeRateQuote> {
+    return this.http.get<ExchangeRateQuote>(`${this.API_URL}/exchange-rate`, {
+      params: date ? { currency, date } : { currency },
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true)
+    });
+  }
+
+  /** Monthly Déclaration Européenne de Services (DES) summary for EU reverse-charge invoices. */
+  desSummary(year: number, month: number): Observable<DesSummary> {
+    return this.http.get<DesSummary>(`${this.API_URL}/des/${year}/${month}`, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true)
+    });
   }
 
   /** The months of activity reports with days worked, not rejected and not invoiced yet, latest first; silent read again in the background. */

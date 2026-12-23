@@ -4208,10 +4208,14 @@
         "CFE": "CFE (cotisation foncière des entreprises), à payer au plus tard ce jour",
         "VAT_INSTALMENT": "Acompte de TVA (l'avis indique le jour)",
         "VAT_PERIOD_RETURN": "Déclaration de TVA (CA3)",
-        "VAT_RETURN": "Déclaration annuelle de TVA (CA12), avec le solde"
+        "VAT_RETURN": "Déclaration annuelle de TVA (CA12), avec le solde",
+        "DES": "Déclaration Européenne de Services (DES)"
       },
       "monthReturn": "Déclaration de TVA (CA3) de {{month}}",
       "quarterReturn": "Déclaration de TVA (CA3) du trimestre commençant en {{month}}",
+      "desReturn": "DES (autoliquidation UE) de {{month}}",
+      "desView": "Voir le récapitulatif",
+      "desTitle": "Récapitulatif DES ({{month}}/{{year}}) — prêt pour douane.gouv.fr",
       "basis": "Les douze prochains mois. La TVA est estimée d'après la TVA sur les paiements reçus, avant celle de vos dépenses ; le montant de la CFE figure sur votre avis. Au régime simplifié de TVA, exercice clos le 31 décembre ; au réel normal, le jour de la CA3 dépend de votre adresse de facturation, de votre forme juridique et de votre nom ou SIREN (impots.gouv.fr), seul son mois s'affiche quand l'un d'eux manque."
     },
     "ceilings": {
@@ -4253,6 +4257,17 @@
     },
     "exchangeRate": "Valeur de 1 {{currency}} en euros",
     "exchangeRateHint": "Le taux à la date d'émission, celui de votre banque ou de la BCE ; nécessaire pour émettre.",
+    "fetchEcbRate": "Récupérer le taux BCE du jour",
+    "vatTreatment": {
+      "label": "Régime de TVA",
+      "auto": "Automatique (selon profil de facturation)",
+      "options": {
+        "STANDARD_FR": "TVA française standard",
+        "VAT_EXEMPT_FRANCHISE": "Franchise en base (art. 293 B CGI)",
+        "EU_REVERSE_CHARGE": "Autoliquidation UE (art. 283-2 CGI, DES)",
+        "NON_EU_EXPORT": "Export hors UE (art. 259-1 CGI)"
+      }
+    },
     "exchangeRateError": "Un taux supérieur à zéro",
     "inEuros": "En euros",
     "bank": {

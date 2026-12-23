@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { TaxDeadline } from '../../../models';
+import { DesSummary, TaxDeadline } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 
 /**
@@ -13,7 +14,7 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
  */
 @Component({
   selector: 'app-tax-calendar',
-  imports: [DatePipe, DecimalPipe, MatCardModule, TranslateModule],
+  imports: [DatePipe, DecimalPipe, MatButtonModule, MatCardModule, TranslateModule],
   template: `
     @if (deadlines.length) {
       <mat-card class="tax-calendar" data-tax-calendar>
@@ -25,7 +26,14 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
             @for (deadline of deadlines; track deadline.kind + deadline.dueOn) {
               <li [attr.data-tax-deadline]="deadline.kind">
                 <span class="when">{{ deadline.monthOnly ? (deadline.dueOn | date:'MMMM y') : (deadline.dueOn | date:'d MMMM y') }}</span>
-                @if (deadline.covers) {
+                @if (deadline.kind === 'DES' && deadline.covers) {
+                  <span class="what">
+                    {{ 'invoices.taxCalendar.desReturn' | translate:{ month: (deadline.covers + '-01' | date:'MMMM y') } }}
+                    <button mat-button type="button" (click)="openDes(deadline.covers!)" data-open-des>
+                      {{ 'invoices.taxCalendar.desView' | translate }}
+                    </button>
+                  </span>
+                } @else if (deadline.covers) {
                   <span class="what">{{ (deadline.months === 3 ? 'invoices.taxCalendar.quarterReturn' : 'invoices.taxCalendar.monthReturn') |
                     translate:{ month: (deadline.covers + '-01' | date:'MMMM y') } }}</span>
                 } @else {
@@ -37,6 +45,19 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
               </li>
             }
           </ul>
+          @if (desSummary; as des) {
+            <div class="des-box" data-des-summary>
+              <strong>{{ 'invoices.taxCalendar.desTitle' | translate:{ year: des.year, month: des.month } }}</strong>
+              <ul>
+                @for (row of des.lines; track row.buyerVatNumber) {
+                  <li>
+                    <span>{{ row.buyerVatNumber }} ({{ row.buyerName }})</span>
+                    <span>{{ row.amountEur | number:'1.2-2' }} €</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
           <p class="note">{{ 'invoices.taxCalendar.basis' | translate }}</p>
         </mat-card-content>
       </mat-card>
@@ -98,7 +119,20 @@ export class TaxCalendarComponent implements OnInit, OnChanges {
   @Input() refreshKey = 0;
 
   deadlines: TaxDeadline[] = [];
+  desSummary: DesSummary | null = null;
   private initialized = false;
+
+  openDes(covers: string): void {
+    const [y, m] = covers.split('-').map(Number);
+    if (!y || !m || !this.invoices.desSummary) { return; }
+    this.invoices.desSummary(y, m).subscribe({
+      next: (summary) => {
+        this.desSummary = summary;
+        this.changes.markForCheck();
+      },
+      error: () => undefined
+    });
+  }
 
   ngOnInit(): void {
     this.initialized = true;

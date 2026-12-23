@@ -6,6 +6,7 @@ import dev.swirlit.indezy.model.InvoiceBuyer;
 import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.service.InvoiceTotals;
 import dev.swirlit.indezy.util.BillingText;
@@ -143,7 +144,11 @@ final class InvoicePage extends BillingPage {
     @Override
     List<String> documentMentions() {
         List<String> mentions = new ArrayList<>();
-        if (vatExempt()) {
+        if (invoice.getVatTreatment() == VatTreatment.EU_REVERSE_CHARGE) {
+            mentions.add(InvoiceLabel.VAT_REVERSE_CHARGE.in(language));
+        } else if (invoice.getVatTreatment() == VatTreatment.NON_EU_EXPORT) {
+            mentions.add(InvoiceLabel.VAT_EXPORT.in(language));
+        } else if (vatExempt()) {
             mentions.add(InvoiceLabel.VAT_EXEMPT.in(language));
         }
         InvoiceTotals euros = invoice.getCurrency() == InvoiceCurrency.EUR ? null : InvoiceTotals.inEuros(invoice);

@@ -143,7 +143,7 @@ final class WorkspaceExtendedImportRun {
             }
             Long mappedProject = inv.projectId() == null ? null : projectIds.get(inv.projectId());
             InvoiceDtos.Draft draft = new InvoiceDtos.Draft(mappedClient, mappedProject, inv.periodStart(), inv.periodEnd(),
-                inv.language(), inv.notes(), inv.lines(), inv.currency(), inv.exchangeRate(), null, null);
+                inv.language(), inv.notes(), inv.lines(), inv.currency(), inv.exchangeRate(), null, null, inv.vatTreatment());
             String err = violations(draft);
             if (!err.isEmpty()) {
                 section.invalid(label, err);

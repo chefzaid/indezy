@@ -8,6 +8,7 @@ import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSName;
@@ -213,6 +214,39 @@ class FacturXTest {
     private static PDComplexFileSpecification embedded(PDDocument document) throws Exception {
         PDDocumentNameDictionary names = document.getDocumentCatalog().getNames();
         return names.getEmbeddedFiles().getNames().get("factur-x.xml");
+    }
+
+    @Test
+    void encodesEuReverseChargeAndNonEuExportCategories() throws Exception {
+        Invoice euInv = invoice();
+        euInv.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        euInv.setLines(List.of(new InvoiceLine("EU Architecture", new BigDecimal("5.00"), new BigDecimal("800.00"), BigDecimal.ZERO)));
+        InvoiceBuyer euBuyer = buyer();
+        euBuyer.setVatNumber("BE0123456789");
+        euBuyer.setAddress("Avenue Louise 10\n1050 Bruxelles\nBelgique");
+        byte[] euPdf = renderer.render(euInv, seller(false), euBuyer);
+        try (PDDocument doc = Loader.loadPDF(euPdf)) {
+            Document xml = parse(embedded(doc).getEmbeddedFile().toByteArray());
+            XPath xpath = xpath();
+            assertThat(value(xpath, xml, "//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:CategoryCode")).isEqualTo("AE");
+            assertThat(value(xpath, xml, "//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:ExemptionReasonCode"))
+                .isEqualTo("VATEX-EU-AE");
+        }
+
+        Invoice exportInv = invoice();
+        exportInv.setVatTreatment(VatTreatment.NON_EU_EXPORT);
+        exportInv.setLines(List.of(new InvoiceLine("Swiss Advisory", new BigDecimal("5.00"), new BigDecimal("900.00"), BigDecimal.ZERO)));
+        InvoiceBuyer chBuyer = buyer();
+        chBuyer.setVatNumber("CHE-123.456.789");
+        chBuyer.setAddress("Bahnhofstrasse 1\n8001 Zurich\nSwitzerland");
+        byte[] chPdf = renderer.render(exportInv, seller(false), chBuyer);
+        try (PDDocument doc = Loader.loadPDF(chPdf)) {
+            Document xml = parse(embedded(doc).getEmbeddedFile().toByteArray());
+            XPath xpath = xpath();
+            assertThat(value(xpath, xml, "//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:CategoryCode")).isEqualTo("G");
+            assertThat(value(xpath, xml, "//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:ExemptionReasonCode"))
+                .isEqualTo("VATEX-EU-G");
+        }
     }
 
     private static Invoice invoice() {

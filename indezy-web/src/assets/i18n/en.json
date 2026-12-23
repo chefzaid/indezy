@@ -4208,10 +4208,14 @@
         "CFE": "CFE (business property tax), paid by this day",
         "VAT_INSTALMENT": "VAT instalment (the notice gives the day)",
         "VAT_PERIOD_RETURN": "VAT return (CA3)",
-        "VAT_RETURN": "Annual VAT return (CA12), with the balance"
+        "VAT_RETURN": "Annual VAT return (CA12), with the balance",
+        "DES": "European Services Declaration (DES)"
       },
       "monthReturn": "VAT return (CA3) for {{month}}",
       "quarterReturn": "VAT return (CA3) for the quarter from {{month}}",
+      "desReturn": "DES (EU reverse charge) for {{month}}",
+      "desView": "View summary",
+      "desTitle": "DES summary ({{month}}/{{year}}) — ready for douane.gouv.fr",
       "basis": "The next twelve months. The VAT is estimated from the VAT on the payments received, before the VAT on your expenses; the CFE amount is on your notice. Under the simplified VAT regime, a year closed on 31 December; under the normal regime, the CA3's day comes from your billing address, your legal form and your last name or SIREN (impots.gouv.fr), only its month when one is missing."
     },
     "ceilings": {
@@ -4253,6 +4257,17 @@
     },
     "exchangeRate": "Value of 1 {{currency}} in euros",
     "exchangeRateHint": "The rate at the issue date, as your bank or the ECB gives it; needed to issue.",
+    "fetchEcbRate": "Fetch ECB daily rate",
+    "vatTreatment": {
+      "label": "VAT regime",
+      "auto": "Automatic (from billing profile)",
+      "options": {
+        "STANDARD_FR": "Standard French VAT",
+        "VAT_EXEMPT_FRANCHISE": "VAT franchise (art. 293 B CGI)",
+        "EU_REVERSE_CHARGE": "EU reverse charge (art. 283-2 CGI, DES)",
+        "NON_EU_EXPORT": "Non-EU export (art. 259-1 CGI)"
+      }
+    },
     "exchangeRateError": "A rate above zero",
     "inEuros": "In euros",
     "bank": {

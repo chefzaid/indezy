@@ -5,6 +5,7 @@ import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -51,7 +52,7 @@ public final class InvoiceDtos {
         DocumentLanguage language, String notes, List<Line> lines, BigDecimal totalExcludingVat, BigDecimal vat, BigDecimal total,
         LocalDate paidOn, LocalDateTime createdAt, LateFees lateFees, InvoiceCurrency currency, BigDecimal exchangeRate,
         BigDecimal totalExcludingVatInEuros, BigDecimal totalInEuros, LocalDate remindedOn, Long version,
-        BigDecimal creditedAmount, BigDecimal paidAmount, BigDecimal remainingAmount) {
+        BigDecimal creditedAmount, BigDecimal paidAmount, BigDecimal remainingAmount, VatTreatment vatTreatment) {
 
         public Invoice {
             lines = List.copyOf(lines);
@@ -82,7 +83,8 @@ public final class InvoiceDtos {
         InvoiceCurrency currency,
         @DecimalMin(value = "0", inclusive = false) @Digits(integer = 8, fraction = 6) BigDecimal exchangeRate,
         Long version,
-        List<@NotNull Long> expenseIds) {
+        List<@NotNull Long> expenseIds,
+        VatTreatment vatTreatment) {
 
         public Draft {
             lines = lines == null ? null : List.copyOf(lines);
@@ -122,5 +124,20 @@ public final class InvoiceDtos {
 
     /** How a client pays: over how many paid invoices, the average days from issue to payment and past the due date. */
     public record PaymentDelay(Long clientId, int paidInvoices, long averageDays, long averageDaysLate) {
+    }
+
+    /** ECB daily exchange rate quote expressed as euros per one unit of the requested currency. */
+    public record ExchangeRateQuote(InvoiceCurrency currency, LocalDate date, BigDecimal rateToEur, String source) {
+    }
+
+    /** One buyer row for the monthly Déclaration Européenne de Services (DES). */
+    public record DesLine(String buyerName, String buyerVatNumber, String countryCode, BigDecimal amountEur, int invoiceCount) {
+    }
+
+    /** Monthly DES summary for intra-EU reverse-charge B2B service invoices. */
+    public record DesSummary(int year, int month, LocalDate dueOn, List<DesLine> lines, BigDecimal totalEur) {
+        public DesSummary {
+            lines = List.copyOf(lines);
+        }
     }
 }

@@ -6,6 +6,7 @@ import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import dev.swirlit.indezy.service.InvoiceTotals;
 
 import java.math.BigDecimal;
@@ -31,6 +32,8 @@ final class FacturXml {
     static final String FILE_NAME = "factur-x.xml";
     static final String PROFILE = "urn:cen.eu:en16931:2017";
     static final String FRANCHISE_CODE = "VATEX-FR-FRANCHISE";
+    static final String REVERSE_CHARGE_CODE = "VATEX-EU-AE";
+    static final String EXPORT_CODE = "VATEX-EU-G";
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
     private static final Pattern POSTCODE_FIVE = Pattern.compile("^(\\d{5})\\s++(.+)$");
@@ -124,7 +127,7 @@ final class FacturXml {
             close("ram:SpecifiedTradeSettlementPaymentMeans");
         }
         for (Map.Entry<BigDecimal, BigDecimal[]> rate : byRate(invoice.getLines()).entrySet()) {
-            tax(rate.getKey(), rate.getValue()[0], rate.getValue()[1], exempt);
+            tax(rate.getKey(), rate.getValue()[0], rate.getValue()[1], exempt, invoice.getVatTreatment());
         }
         if (invoice.getPeriodStart() != null && invoice.getPeriodEnd() != null) {
             open("ram:BillingSpecifiedPeriod");
@@ -170,7 +173,7 @@ final class FacturXml {
             .append(line.getQuantity().stripTrailingZeros().toPlainString())
             .append("</ram:BilledQuantity>\n");
         close("ram:SpecifiedLineTradeDelivery").open("ram:SpecifiedLineTradeSettlement").open("ram:ApplicableTradeTax")
-            .text("ram:TypeCode", "VAT").text("ram:CategoryCode", category(line.getVatRate(), exempt))
+            .text("ram:TypeCode", "VAT").text("ram:CategoryCode", category(line.getVatRate(), exempt, invoice.getVatTreatment()))
             .text("ram:RateApplicablePercent", amount(line.getVatRate())).close("ram:ApplicableTradeTax")
             .open("ram:SpecifiedTradeSettlementLineMonetarySummation").text("ram:LineTotalAmount", amount(InvoiceTotals.lineAmount(line)))
             .close("ram:SpecifiedTradeSettlementLineMonetarySummation").close("ram:SpecifiedLineTradeSettlement")
@@ -302,16 +305,29 @@ final class FacturXml {
         return "FR";
     }
 
-    /** One rate of the VAT breakdown: its basis and amount; a zero rate is exempt, with the franchise reason when it applies. */
-    private void tax(BigDecimal rate, BigDecimal basis, BigDecimal vat, boolean exempt) {
+    /** One rate of the VAT breakdown: its basis and amount; handles franchise (E), EU reverse charge (AE) and export (G). */
+    private void tax(BigDecimal rate, BigDecimal basis, BigDecimal vat, boolean exempt, VatTreatment treatment) {
         open("ram:ApplicableTradeTax").text("ram:CalculatedAmount", amount(vat)).text("ram:TypeCode", "VAT");
         boolean zero = rate.signum() == 0;
+        String cat = category(rate, exempt, treatment);
         if (zero) {
-            text("ram:ExemptionReason", exempt ? "TVA non applicable, art. 293 B du CGI" : "Exonération de TVA");
+            if ("AE".equals(cat)) {
+                text("ram:ExemptionReason", "Autoliquidation — Art. 283-2 du CGI");
+            } else if ("G".equals(cat)) {
+                text("ram:ExemptionReason", "TVA non applicable — Art. 259-1 du CGI");
+            } else {
+                text("ram:ExemptionReason", exempt ? "TVA non applicable, art. 293 B du CGI" : "Exonération de TVA");
+            }
         }
-        text("ram:BasisAmount", amount(basis)).text("ram:CategoryCode", category(rate, exempt));
-        if (zero && exempt) {
-            text("ram:ExemptionReasonCode", FRANCHISE_CODE);
+        text("ram:BasisAmount", amount(basis)).text("ram:CategoryCode", cat);
+        if (zero) {
+            if ("AE".equals(cat)) {
+                text("ram:ExemptionReasonCode", REVERSE_CHARGE_CODE);
+            } else if ("G".equals(cat)) {
+                text("ram:ExemptionReasonCode", EXPORT_CODE);
+            } else if (exempt) {
+                text("ram:ExemptionReasonCode", FRANCHISE_CODE);
+            }
         }
         text("ram:RateApplicablePercent", amount(rate)).close("ram:ApplicableTradeTax");
     }
@@ -328,7 +344,13 @@ final class FacturXml {
         return rates;
     }
 
-    private static String category(BigDecimal rate, boolean exempt) {
+    private static String category(BigDecimal rate, boolean exempt, VatTreatment treatment) {
+        if (treatment == VatTreatment.EU_REVERSE_CHARGE && rate.signum() == 0) {
+            return "AE";
+        }
+        if (treatment == VatTreatment.NON_EU_EXPORT && rate.signum() == 0) {
+            return "G";
+        }
         return rate.signum() == 0 || exempt ? "E" : "S";
     }
 

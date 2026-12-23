@@ -479,7 +479,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
 
 ### Wave 4 — Cross-Border Billing & Global Schedule
 
-- [ ] **Cross-Border & Multi-Currency Billing Polish (ECB Rates, EU Reverse-Charge & DES)**
+- [x] **Cross-Border & Multi-Currency Billing Polish (ECB Rates, EU Reverse-Charge & DES)**
   - **Goal:** Build on existing `InvoiceCurrency` (`EUR`, `USD`, `GBP`, `CHF`) so billing Swiss, Belgian, Luxembourgish, UK, or US clients is 100% compliant with French tax rules out of the box.
   - **Backend & data model:**
     - **ECB daily exchange rates:** New `EcbExchangeRateService` fetching daily ECB reference XML (`ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`, cached 24h in DB/memory, configurable URL, graceful fallback to manual rate when offline) + `GET /api/invoices/exchange-rate?currency=CHF&date=YYYY-MM-DD` pre-filling the invoice exchange rate on issue date.

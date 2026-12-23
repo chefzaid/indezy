@@ -17,6 +17,33 @@ export interface InvoiceLine {
 /** The currencies an invoice can be written in; another than the euro needs its rate at the issue date. */
 export type InvoiceCurrency = 'EUR' | 'USD' | 'GBP' | 'CHF';
 
+export type VatTreatment = 'STANDARD_FR' | 'VAT_EXEMPT_FRANCHISE' | 'EU_REVERSE_CHARGE' | 'NON_EU_EXPORT';
+
+export const VAT_TREATMENTS: VatTreatment[] = ['STANDARD_FR', 'VAT_EXEMPT_FRANCHISE', 'EU_REVERSE_CHARGE', 'NON_EU_EXPORT'];
+
+export interface ExchangeRateQuote {
+  currency: InvoiceCurrency;
+  date: string;
+  rateToEur: number;
+  source: string;
+}
+
+export interface DesLine {
+  buyerName: string;
+  buyerVatNumber: string;
+  countryCode: string;
+  amountEur: number;
+  invoiceCount: number;
+}
+
+export interface DesSummary {
+  year: number;
+  month: number;
+  dueOn: string;
+  lines: DesLine[];
+  totalEur: number;
+}
+
 export const INVOICE_CURRENCIES: InvoiceCurrency[] = ['EUR', 'USD', 'GBP', 'CHF'];
 
 export const CURRENCY_SYMBOLS: Record<InvoiceCurrency, string> = { EUR: '€', USD: '$', GBP: '£', CHF: 'CHF' };
@@ -80,6 +107,7 @@ export interface Invoice {
   createdAt: string;
   /** The version read, refused on save when another tab saved it meanwhile. */
   version?: number;
+  vatTreatment?: VatTreatment | null;
 }
 
 /** A draft written by hand. */
@@ -97,6 +125,7 @@ export interface InvoiceDraft {
   version?: number;
   /** Optional unbilled rebillable expense IDs attached to this draft invoice. */
   expenseIds?: number[];
+  vatTreatment?: VatTreatment | null;
 }
 
 /** A month's activity report that can be invoiced: days worked, not rejected, not invoiced yet. */
@@ -201,7 +230,7 @@ export interface ContributionLine {
 
 /** A tax deadline of the next twelve months: the CFE, a VAT instalment (its month only known) or the annual VAT return. */
 export interface TaxDeadline {
-  kind: 'CFE' | 'INCOME_TAX_INSTALMENT' | 'VAT_INSTALMENT' | 'VAT_RETURN' | 'VAT_PERIOD_RETURN';
+  kind: 'CFE' | 'INCOME_TAX_INSTALMENT' | 'VAT_INSTALMENT' | 'VAT_RETURN' | 'VAT_PERIOD_RETURN' | 'DES';
   dueOn: string;
   monthOnly: boolean;
   /** Estimated from the VAT on the payments received; null when it cannot be (the CFE, a period not begun). */

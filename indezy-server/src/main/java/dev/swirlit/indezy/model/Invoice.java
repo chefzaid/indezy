@@ -4,6 +4,7 @@ import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -133,6 +134,11 @@ public class Invoice extends BaseEntity {
     /** Euros for one unit of {@link #currency}, as typed for the issue date; null in euros. */
     @Column(name = "exchange_rate", precision = 14, scale = 6)
     private BigDecimal exchangeRate;
+
+    /** Explicit VAT treatment (standard FR, franchise, intra-EU reverse charge, non-EU export); null infers from seller vatExempt. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vat_treatment", length = 30)
+    private VatTreatment vatTreatment;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"),

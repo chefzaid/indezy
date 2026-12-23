@@ -3,11 +3,16 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.enums.DeclarationFrequency;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.LegalForm;
 import dev.swirlit.indezy.model.enums.VatRegime;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.util.FrenchPublicHolidays;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,10 +68,16 @@ public class TaxCalendarService {
     private final RevenueCeilingService revenue;
     private final Clock clock;
     private ExpenseRepository expenses;
+    private InvoiceRepository invoices;
 
     @Autowired(required = false)
     void setExpenses(ExpenseRepository expenses) {
         this.expenses = expenses;
+    }
+
+    @Autowired(required = false)
+    void setInvoices(InvoiceRepository invoices) {
+        this.invoices = invoices;
     }
 
     /** What is due: the CFE, a VAT instalment or the annual VAT return. */
@@ -77,7 +88,9 @@ public class TaxCalendarService {
         VAT_INSTALMENT,
         VAT_RETURN,
         /** The normal regime's VAT return (CA3) of a month or a quarter ({@code covers}, its first month). */
-        VAT_PERIOD_RETURN
+        VAT_PERIOD_RETURN,
+        /** Monthly Déclaration Européenne de Services (DES), due on the 10th working day of the following month. */
+        DES
     }
 
     /**
@@ -132,8 +145,38 @@ public class TaxCalendarService {
                     share(instalmentBase, DECEMBER_SHARE)));
             }
         }
+        if (invoices != null) {
+            deadlines.addAll(desDeadlines(freelanceId, today, until));
+        }
         return deadlines.stream().filter(deadline -> !deadline.dueOn().isBefore(today) && !deadline.dueOn().isAfter(until))
             .sorted(Comparator.comparing(Deadline::dueOn)).toList();
+    }
+
+    private List<Deadline> desDeadlines(Long freelanceId, LocalDate today, LocalDate until) {
+        java.util.Map<YearMonth, BigDecimal> byMonth = new java.util.TreeMap<>();
+        for (Invoice inv : invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+            if (inv.getStatus() == InvoiceStatus.DRAFT || inv.getStatus() == InvoiceStatus.CREDITED ||
+                    inv.getVatTreatment() != VatTreatment.EU_REVERSE_CHARGE || inv.getIssueDate() == null) {
+                continue;
+            }
+            YearMonth ym = YearMonth.from(inv.getIssueDate());
+            LocalDate dueOn = tenthWorkingDay(ym.plusMonths(1));
+            if (dueOn.isBefore(today) || dueOn.isAfter(until)) {
+                continue;
+            }
+            BigDecimal ht = InvoiceTotals.of(inv.getLines()).excludingVat();
+            BigDecimal eur = inv.getCurrency() == InvoiceCurrency.EUR || inv.getExchangeRate() == null ? ht :
+                InvoiceTotals.euros(ht, inv.getExchangeRate());
+            byMonth.merge(ym, inv.isCreditNote() ? eur.negate() : eur, BigDecimal::add);
+        }
+        List<Deadline> result = new ArrayList<>();
+        for (var entry : byMonth.entrySet()) {
+            if (entry.getValue().signum() > 0) {
+                result.add(new Deadline(Kind.DES, tenthWorkingDay(entry.getKey().plusMonths(1)), false,
+                    entry.getValue().setScale(2, RoundingMode.HALF_UP), entry.getKey(), 1));
+            }
+        }
+        return result;
     }
 
     /**
@@ -273,6 +316,22 @@ public class TaxCalendarService {
             if (working(date)) {
                 found++;
             }
+        }
+        return date;
+    }
+
+    /** The 10th French working day of the given month (DES deadline on douane.gouv.fr). */
+    public static LocalDate tenthWorkingDay(YearMonth month) {
+        LocalDate date = month.atDay(1);
+        int found = 0;
+        while (found < 10) {
+            if (working(date)) {
+                found++;
+                if (found == 10) {
+                    return date;
+                }
+            }
+            date = date.plusDays(1);
         }
         return date;
     }

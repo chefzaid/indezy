@@ -12,8 +12,9 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import {
   CURRENCY_SYMBOLS, ClientDto, DocumentLanguage, Expense, INVOICE_CURRENCIES, Invoice, InvoiceCurrency, InvoiceDraft, InvoiceLine, ProjectDto, Quote,
-  QuoteDraft
+  QuoteDraft, VAT_TREATMENTS, VatTreatment
 } from '../../../models';
+import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 import { roundHalfUp } from '../../../shared/utils/money';
 
@@ -68,9 +69,12 @@ export class InvoiceDraftDialogComponent implements OnInit {
   }
 
   private readonly fb = inject(FormBuilder);
+  private readonly invoiceService = inject(InvoiceService, { optional: true });
   readonly languages: DocumentLanguage[] = ['FR', 'EN'];
   readonly currencies = INVOICE_CURRENCIES;
+  readonly vatTreatments = VAT_TREATMENTS;
   readonly attachedExpenseIds = new Set<number>();
+  fetchingRate = false;
 
   readonly form = this.fb.group({
     clientId: [null as number | null, Validators.required],
@@ -80,6 +84,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
     language: ['FR' as DocumentLanguage],
     currency: ['EUR' as InvoiceCurrency],
     exchangeRate: [null as number | null, [Validators.min(0.000001), Validators.max(99999999)]],
+    vatTreatment: [null as VatTreatment | null],
     validityDays: [30, [Validators.required, Validators.min(1), Validators.max(365)]],
     depositPercent: [null as number | null, [Validators.min(1), Validators.max(100)]],
     notes: ['', Validators.maxLength(2000)],
@@ -169,7 +174,8 @@ export class InvoiceDraftDialogComponent implements OnInit {
       this.form.patchValue({
         clientId: written.clientId, projectId: written.projectId, periodStart: written.periodStart ?? '',
         periodEnd: written.periodEnd ?? '', language: written.language, notes: written.notes ?? '',
-        currency: written.currency ?? 'EUR', exchangeRate: written.exchangeRate ?? null
+        currency: written.currency ?? 'EUR', exchangeRate: written.exchangeRate ?? null,
+        vatTreatment: written.vatTreatment ?? null
       });
       written.lines.forEach(line => this.addLine(line));
       if (!written.lines.length) {
@@ -220,6 +226,28 @@ export class InvoiceDraftDialogComponent implements OnInit {
     }
   }
 
+  fetchEcbRate(): void {
+    const currency = this.form.controls.currency.value;
+    if (!currency || currency === 'EUR' || !this.invoiceService) { return; }
+    this.fetchingRate = true;
+    this.invoiceService.exchangeRate(currency).subscribe({
+      next: (quote) => {
+        this.form.controls.exchangeRate.setValue(quote.rateToEur);
+        this.form.markAsDirty();
+        this.fetchingRate = false;
+      },
+      error: () => { this.fetchingRate = false; }
+    });
+  }
+
+  onVatTreatmentChange(treatment: VatTreatment | null): void {
+    if (treatment === 'EU_REVERSE_CHARGE' || treatment === 'NON_EU_EXPORT' || treatment === 'VAT_EXEMPT_FRANCHISE') {
+      for (const line of this.lines.controls) {
+        line.get('vatRate')?.setValue(0);
+      }
+    }
+  }
+
   save(): void {
     if (this.form.invalid || this.lines.length === 0) {
       this.form.markAllAsTouched();
@@ -249,6 +277,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
       lines,
       currency: value.currency ?? 'EUR',
       exchangeRate: value.currency && value.currency !== 'EUR' && value.exchangeRate ? Number(value.exchangeRate) : null,
+      ...(value.vatTreatment ? { vatTreatment: value.vatTreatment } : {}),
       ...(this.attachedExpenseIds.size > 0 ? { expenseIds: [...this.attachedExpenseIds] } : {})
     });
   }

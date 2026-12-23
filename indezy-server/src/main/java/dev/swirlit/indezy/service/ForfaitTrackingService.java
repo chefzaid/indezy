@@ -174,7 +174,7 @@ public class ForfaitTrackingService {
         InvoiceDtos.Draft draft = new InvoiceDtos.Draft(
             billTo.getId(), project.getId(), null, null, DocumentLanguage.FR, null,
             List.of(new InvoiceDtos.Line(desc, BigDecimal.ONE, m.getAmountHt(), vatRate)),
-            InvoiceCurrency.EUR, null, null, null);
+            InvoiceCurrency.EUR, null, null, null, null);
         InvoiceDtos.Invoice created = invoiceService.create(freelanceId, draft);
 
         m.setInvoiceId(created.id());
