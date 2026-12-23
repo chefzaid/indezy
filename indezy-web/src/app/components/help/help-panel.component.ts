@@ -25,6 +25,7 @@ const ARTICLE_BY_PATH: readonly [RegExp, string][] = [
   [/^\/calendar/, 'calendar'],
   [/^\/activity-reports/, 'activity-reports'],
   [/^\/(invoices|quotes|expenses)/, 'invoices-quotes'],
+  [/^\/simulators/, 'simulators'],
   [/^\/documents/, 'documents'],
   [/^\/(network|m\/)/, 'network'],
   [/^\/(profile|welcome)/, 'account'],

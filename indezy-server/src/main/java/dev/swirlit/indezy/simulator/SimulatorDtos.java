@@ -1,0 +1,468 @@
+package dev.swirlit.indezy.simulator;
+
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** Input, output and persistence DTOs for the comprehensive French freelance Simulators suite. */
+public final class SimulatorDtos {
+
+    private SimulatorDtos() {
+    }
+
+    public enum LegalStatus {
+        MICRO_BNC,
+        MICRO_BNC_CIPAV,
+        MICRO_BIC_SERVICES,
+        EI_IR,
+        EI_IS,
+        EURL_IS,
+        EURL_IR,
+        SARL_MINORITAIRE,
+        SASU_IS,
+        SASU_IR,
+        PORTAGE,
+        CAE,
+        CUMUL_MICRO_SASU,
+        CUMUL_PORTAGE_MICRO,
+        HOLDING_SASU_IS,
+        HOLDING_EURL_IS
+    }
+
+    public enum OptimizationObjective {
+        MAX_NET_CASH,
+        MAX_TOTAL_WEALTH,
+        MAX_NET_SAFE_PROTECTION,
+        MAX_NET_UNDER_ARE
+    }
+
+    public enum AreMode {
+        NONE,
+        MAINTIEN,
+        ARCE
+    }
+
+    public record HouseholdInput(
+        Boolean married,
+        Integer children,
+        BigDecimal spouseTaxableIncome,
+        BigDecimal otherPersonalIncome,
+        Boolean impatriateRegime,
+        BigDecimal customPfuRate,
+        Boolean applyCdhr,
+        Boolean microVersementLiberatoire
+    ) {
+        public static final HouseholdInput DEFAULT = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, false);
+
+        public boolean isMarried() {
+            return Boolean.TRUE.equals(married);
+        }
+
+        public int childCount() {
+            return children == null ? 0 : Math.max(0, children);
+        }
+
+        public BigDecimal spouseIncome() {
+            return spouseTaxableIncome == null ? BigDecimal.ZERO : spouseTaxableIncome.max(BigDecimal.ZERO);
+        }
+
+        public BigDecimal otherIncome() {
+            return otherPersonalIncome == null ? BigDecimal.ZERO : otherPersonalIncome.max(BigDecimal.ZERO);
+        }
+    }
+
+    public record ExpensesInput(
+        BigDecimal accountant,
+        BigDecimal bankAndInsurance,
+        BigDecimal cfe,
+        BigDecimal saasAndHardware,
+        BigDecimal officeAndCoworking,
+        BigDecimal travelAndMeals,
+        BigDecimal otherDeductible,
+        BigDecimal subcontracting,
+        Integer kmPerYear,
+        Integer vehicleHorsepower,
+        Boolean vehicleElectric,
+        BigDecimal companyVehicleAnnualCost,
+        BigDecimal companyVehicleAndCap,
+        BigDecimal companyBikeLeaseAnnual,
+        BigDecimal homeOfficeRentMonthly,
+        BigDecimal homeOfficeUtilitiesAnnual,
+        Integer grandDeplacementDays,
+        Boolean grandDeplacementParis,
+        Integer grandDeplacementMonthNumber,
+        Integer mealAloneDays
+    ) {
+        public static final ExpensesInput DEFAULT = new ExpensesInput(
+            new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
+            BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
+            0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            0, true, 1, 0);
+
+        public BigDecimal baseOperatingTotal() {
+            return nz(accountant).add(nz(bankAndInsurance)).add(nz(cfe)).add(nz(saasAndHardware))
+                .add(nz(officeAndCoworking)).add(nz(travelAndMeals)).add(nz(otherDeductible)).add(nz(subcontracting));
+        }
+
+        private static BigDecimal nz(BigDecimal v) {
+            return v == null ? BigDecimal.ZERO : v.max(BigDecimal.ZERO);
+        }
+    }
+
+    public record RemunerationInput(
+        @DecimalMin("0") @DecimalMax("1") BigDecimal salaryShare,
+        Boolean distributeDividends,
+        Boolean preferBaremeForDividends,
+        BigDecimal shareCapital,
+        BigDecimal ccaBalance,
+        BigDecimal ccaInterestRate,
+        BigDecimal accidentWorkRate,
+        BigDecimal portageFeeRate,
+        BigDecimal portageFeeMonthlyCap,
+        BigDecimal portageExpenseShare,
+        Boolean acreEligible,
+        BigDecimal acreRateOverride,
+        BigDecimal areDailyAmount,
+        Integer areRemainingDays,
+        AreMode areMode,
+        Boolean hasEmployee,
+        BigDecimal employeeAnnualGross
+    ) {
+        public static final RemunerationInput DEFAULT = new RemunerationInput(
+            new BigDecimal("0.55"), true, null, new BigDecimal("1000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            new BigDecimal("1.0"), new BigDecimal("5.0"), null, new BigDecimal("0.08"),
+            false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+
+        public BigDecimal effectiveSalaryShare() {
+            return salaryShare == null ? new BigDecimal("0.55") : salaryShare.max(BigDecimal.ZERO).min(BigDecimal.ONE);
+        }
+
+        public boolean shouldDistributeDividends() {
+            return !Boolean.FALSE.equals(distributeDividends);
+        }
+    }
+
+    public record OptimizationsInput(
+        Boolean mayCseEnabled,
+        BigDecimal maySaasMonthly,
+        Integer chequesCadeauxEvents,
+        BigDecimal chequesCultureAnnual,
+        Integer titresRestaurantDays,
+        BigDecimal cesuAnnual,
+        BigDecimal ancvAnnual,
+        BigDecimal fmdAnnual,
+        BigDecimal transitPassAnnual,
+        Integer remoteDaysPerWeek,
+        BigDecimal crecheAnnual,
+        BigDecimal peeEmployerAbondement,
+        BigDecimal percolEmployerAbondement,
+        BigDecimal interessementAmount,
+        BigDecimal ppvAmount,
+        BigDecimal perIndividuelContribution,
+        Integer rachatTrimestresCount,
+        BigDecimal rachatTrimestresCostPerQuarter,
+        BigDecimal madelinMutuellePrevoyance,
+        BigDecimal artPurchaseAnnual,
+        BigDecimal mecenatAnnual,
+        BigDecimal cirEligibleExpenses,
+        BigDecimal ciiEligibleExpenses,
+        BigDecimal trademarkRoyaltyRate,
+        BigDecimal ipBoxEligibleProfit,
+        Boolean holdingEnabled,
+        Boolean holdingIntegrationFiscale,
+        BigDecimal holdingOverheadAnnual,
+        BigDecimal sciPurchasePrice,
+        BigDecimal sciGrossYieldPercent,
+        Boolean sciIsMode,
+        BigDecimal usufruitAmount,
+        BigDecimal personalNichesAmount,
+        BigDecimal girardinAmount
+    ) {
+        public static final OptimizationsInput DEFAULT = new OptimizationsInput(
+            false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, 0, new BigDecimal("4500"), BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
+            BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    public record SimulationInput(
+        @Min(2025) @Max(2035) Integer taxYear,
+        @DecimalMin("0") @DecimalMax("50000") BigDecimal tjm,
+        @Min(0) @Max(365) Integer billedDays,
+        BigDecimal forfaitRevenue,
+        Boolean vatOptIn,
+        LegalStatus status,
+        HouseholdInput household,
+        ExpensesInput expenses,
+        RemunerationInput remuneration,
+        OptimizationsInput optimizations
+    ) {
+        public int effectiveYear() {
+            return taxYear == null ? 2026 : taxYear;
+        }
+
+        public BigDecimal annualRevenueHt() {
+            BigDecimal daily = (tjm == null ? new BigDecimal("600") : tjm.max(BigDecimal.ZERO))
+                .multiply(BigDecimal.valueOf(billedDays == null ? 210 : Math.max(0, billedDays)));
+            BigDecimal forfait = forfaitRevenue == null ? BigDecimal.ZERO : forfaitRevenue.max(BigDecimal.ZERO);
+            return daily.add(forfait);
+        }
+
+        public HouseholdInput safeHousehold() {
+            return household == null ? HouseholdInput.DEFAULT : household;
+        }
+
+        public ExpensesInput safeExpenses() {
+            return expenses == null ? ExpensesInput.DEFAULT : expenses;
+        }
+
+        public RemunerationInput safeRemuneration() {
+            return remuneration == null ? RemunerationInput.DEFAULT : remuneration;
+        }
+
+        public OptimizationsInput safeOptimizations() {
+            return optimizations == null ? OptimizationsInput.DEFAULT : optimizations;
+        }
+    }
+
+    public record FormulaLine(String category, String label, BigDecimal base, BigDecimal ratePercent, BigDecimal amount, String reference) {
+    }
+
+    public record ComplianceAlert(String severity, String code, String message, String reference) {
+    }
+
+    public record SocialProtectionScore(
+        int retirementQuarters,
+        BigDecimal estimatedAnnualPensionPoints,
+        boolean unemploymentCovered,
+        boolean dailyAllowancesCovered,
+        boolean pumaTriggered,
+        BigDecimal pumaAmount
+    ) {
+    }
+
+    public record OptimizationDelta(String code, String label, BigDecimal netGainAnnual, boolean eligible, String note) {
+    }
+
+    public record SimulationResult(
+        LegalStatus status,
+        int taxYear,
+        BigDecimal annualRevenueHt,
+        BigDecimal operatingExpenses,
+        BigDecimal socialContributions,
+        BigDecimal corporateTax,
+        BigDecimal incomeTax,
+        BigDecimal flatTaxAndPs,
+        BigDecimal pumaTax,
+        BigDecimal netImmediateCashAnnual,
+        BigDecimal netImmediateCashMonthly,
+        BigDecimal taxFreePerksAnnual,
+        BigDecimal retirementAndSavingsAnnual,
+        BigDecimal retainedCompanyCashAnnual,
+        BigDecimal totalNetWealthAnnual,
+        BigDecimal effectiveRetentionPercent,
+        BigDecimal cdiEquivalentGrossAnnual,
+        BigDecimal salaryGross,
+        BigDecimal salaryNetBeforeIr,
+        BigDecimal dividendsGross,
+        BigDecimal dividendsNet,
+        SocialProtectionScore socialProtection,
+        List<FormulaLine> formulaTrail,
+        List<ComplianceAlert> alerts,
+        List<OptimizationDelta> optimizationDeltas
+    ) {
+        public SimulationResult {
+            formulaTrail = List.copyOf(formulaTrail);
+            alerts = List.copyOf(alerts);
+            optimizationDeltas = List.copyOf(optimizationDeltas);
+        }
+    }
+
+    public record CompareRequest(SimulationInput input, List<LegalStatus> statuses) {
+    }
+
+    public record ComparisonResponse(
+        int taxYear,
+        List<SimulationResult> results,
+        LegalStatus bestByCash,
+        LegalStatus bestByWealth
+    ) {
+        public ComparisonResponse {
+            results = List.copyOf(results);
+        }
+    }
+
+    public record OptimizeRequest(SimulationInput input, OptimizationObjective objective) {
+    }
+
+    public record OptimizeResponse(
+        OptimizationObjective objective,
+        BigDecimal optimalSalaryShare,
+        Boolean optimalBaremeDividends,
+        SimulationResult baseline,
+        SimulationResult optimized,
+        BigDecimal wealthGainAnnual
+    ) {
+    }
+
+    public record ReverseRequest(SimulationInput input, @DecimalMin("500") @DecimalMax("100000") BigDecimal targetNetMonthly) {
+    }
+
+    public record StatusTjm(LegalStatus status, BigDecimal requiredTjm, BigDecimal requiredAnnualCaHt, BigDecimal effectiveRetentionPercent) {
+    }
+
+    public record ReverseTjmResult(BigDecimal targetNetMonthly, int billedDays, List<StatusTjm> byStatus) {
+        public ReverseTjmResult {
+            byStatus = List.copyOf(byStatus);
+        }
+    }
+
+    public record AreArceRequest(SimulationInput input, @Min(12) @Max(36) Integer horizonMonths) {
+    }
+
+    public record AreArceComparison(
+        int horizonMonths,
+        BigDecimal arceGrossCapital,
+        BigDecimal arceNetCashTotal,
+        BigDecimal arceReliquatRights,
+        BigDecimal maintienAreReceived,
+        BigDecimal maintienCorporateRetained,
+        BigDecimal maintienTotalWealth,
+        BigDecimal arceTotalWealth,
+        String recommended,
+        List<FormulaLine> arceTrail,
+        List<FormulaLine> maintienTrail,
+        List<ComplianceAlert> alerts
+    ) {
+        public AreArceComparison {
+            arceTrail = List.copyOf(arceTrail);
+            maintienTrail = List.copyOf(maintienTrail);
+            alerts = List.copyOf(alerts);
+        }
+    }
+
+    public record StaffRoiResult(
+        BigDecimal employeeGrossAnnual,
+        BigDecimal employeeTotalEmployerCost,
+        BigDecimal unlockedPerksAndSavings,
+        BigDecimal unlockedTaxSavings,
+        BigDecimal netFinancialImpact,
+        boolean netPositive,
+        List<FormulaLine> trail
+    ) {
+        public StaffRoiResult {
+            trail = List.copyOf(trail);
+        }
+    }
+
+    public record HoldingProjection(
+        BigDecimal operatingProfitBeforeIs,
+        BigDecimal operatingIs,
+        BigDecimal upstreamDividend,
+        BigDecimal holdingQpfcTax,
+        BigDecimal holdingOverhead,
+        BigDecimal netCashInHolding,
+        BigDecimal personalIfDistributedNow,
+        BigDecimal holdingTaxDeferralGain,
+        BigDecimal breakEvenSurplus,
+        BigDecimal sciYear1Cashflow,
+        BigDecimal sci10YrEquity,
+        List<FormulaLine> trail,
+        List<ComplianceAlert> alerts
+    ) {
+        public HoldingProjection {
+            trail = List.copyOf(trail);
+            alerts = List.copyOf(alerts);
+        }
+    }
+
+    public record MultiYearStep(int yearOffset, LegalStatus status, BigDecimal tjm, Integer billedDays, Boolean acreEligible, AreMode areMode) {
+    }
+
+    public record MultiYearRequest(SimulationInput baseInput, List<MultiYearStep> steps) {
+    }
+
+    public record YearProjection(
+        int calendarYear,
+        LegalStatus status,
+        BigDecimal annualRevenueHt,
+        BigDecimal netImmediateCash,
+        BigDecimal perksAndSavings,
+        BigDecimal retainedCash,
+        BigDecimal totalWealthYear,
+        BigDecimal cumulativeWealth,
+        int retirementQuarters
+    ) {
+    }
+
+    public record MultiYearProjection(
+        List<YearProjection> years,
+        BigDecimal cumulativeCash,
+        BigDecimal cumulativeRetained,
+        BigDecimal cumulativePerksAndSavings,
+        BigDecimal cumulativeTotalWealth,
+        int totalRetirementQuarters
+    ) {
+        public MultiYearProjection {
+            years = List.copyOf(years);
+        }
+    }
+
+    public record PrefillResponse(
+        BigDecimal tjm,
+        int billedDays,
+        BigDecimal annualExpenses,
+        int kmPerYear,
+        int vehicleHorsepower,
+        boolean vehicleElectric,
+        String legalForm,
+        boolean vatExempt,
+        BigDecimal accidentWorkRate
+    ) {
+    }
+
+    public record ScenarioRequest(
+        @NotBlank @Size(max = 120) String name,
+        @Size(max = 500) String description,
+        @Min(2025) @Max(2035) Integer taxYear,
+        Boolean favorite,
+        SimulationInput input,
+        Long version
+    ) {
+    }
+
+    public record ScenarioDto(
+        Long id,
+        String name,
+        String description,
+        int taxYear,
+        boolean favorite,
+        SimulationInput input,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt,
+        Long version
+    ) {
+        @Override
+        public String toString() {
+            return "ScenarioDto[id=" + id + "]";
+        }
+    }
+
+    public record AiReviewResponse(String summary, List<String> traps, List<String> cpaQuestions, List<String> nextActions) {
+        public AiReviewResponse {
+            traps = List.copyOf(traps);
+            cpaQuestions = List.copyOf(cpaQuestions);
+            nextActions = List.copyOf(nextActions);
+        }
+    }
+}

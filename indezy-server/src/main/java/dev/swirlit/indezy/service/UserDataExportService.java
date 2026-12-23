@@ -77,6 +77,7 @@ public class UserDataExportService {
     private final BookingService bookingService;
     private final SupportService supportService;
     private final JsonMapper jsonMapper;
+    private dev.swirlit.indezy.simulator.SimulatorScenarioService simulatorScenarioService;
     private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
     private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
     private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
@@ -85,6 +86,11 @@ public class UserDataExportService {
     private dev.swirlit.indezy.repository.DocumentLetterheadRepository documentLetterheads;
     private dev.swirlit.indezy.repository.DocumentTermsFileRepository documentTermsFiles;
     private dev.swirlit.indezy.repository.NetworkNotificationRepository networkNotifications;
+
+    @Autowired(required = false)
+    void setSimulatorScenarioService(dev.swirlit.indezy.simulator.SimulatorScenarioService service) {
+        this.simulatorScenarioService = service;
+    }
 
     @Autowired(required = false)
     void setExtraExportRepositories(dev.swirlit.indezy.repository.PushSubscriptionRepository pushRepo,
@@ -188,6 +194,10 @@ public class UserDataExportService {
         export.put("webhooks", webhookService.list(freelanceId));
         export.put("cvShares", cvShareService.list(freelanceId));
         export.put("ai", aiDataExport.export(freelanceId));
+        var simulatorService = this.simulatorScenarioService;
+        if (simulatorService != null) {
+            export.put("simulationScenarios", simulatorService.list(freelanceId));
+        }
         exportDocumentSummaries(freelanceId, export);
     }
 

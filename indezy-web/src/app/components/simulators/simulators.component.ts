@@ -1,0 +1,890 @@
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  ViewChild,
+  inject
+} from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSliderModule } from '@angular/material/slider';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+  ALL_LEGAL_STATUSES,
+  AiReviewResponse,
+  AreArceComparison,
+  AreMode,
+  CORE_COMPARE_STATUSES,
+  ComparisonResponse,
+  HoldingProjection,
+  LegalStatus,
+  MultiYearProjection,
+  MultiYearStep,
+  OptimizationObjective,
+  OptimizeResponse,
+  ReverseTjmResult,
+  SimulationInput,
+  SimulationResult,
+  SimulationScenario,
+  StaffRoiResult,
+  defaultSimulationInput
+} from '../../models';
+import { SimulatorService } from '../../services/simulator/simulator.service';
+import { NotificationService } from '../../services/notification/notification.service';
+import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { saveBlob } from '../../shared/utils/download-file';
+
+export type SimulatorView = 'compare' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
+export type DisclosureTier = 'essential' | 'optimized' | 'expert';
+
+interface SimulatorPreset {
+  id: string;
+  labelKey: string;
+  apply: (base: SimulationInput) => SimulationInput;
+}
+
+const VIEWS: readonly SimulatorView[] = ['compare', 'lab', 'holding', 'reverse', 'projection', 'scenarios'];
+
+@Component({
+  selector: 'app-simulators',
+  imports: [
+    DecimalPipe,
+    FormsModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCardModule,
+    MatCheckboxModule,
+    MatChipsModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSelectModule,
+    MatSlideToggleModule,
+    MatSliderModule,
+    MatTabsModule,
+    MatTooltipModule,
+    TranslateModule,
+    PageHeaderComponent
+  ],
+  templateUrl: './simulators.component.html',
+  styleUrls: ['./simulators.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class SimulatorsComponent implements OnInit {
+  private readonly api = inject(SimulatorService);
+  private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  @ViewChild('compareChart') compareChartRef?: ElementRef<HTMLCanvasElement>;
+
+  readonly allStatuses = ALL_LEGAL_STATUSES;
+  readonly areModes: readonly AreMode[] = ['NONE', 'MAINTIEN', 'ARCE'];
+  readonly objectives: readonly OptimizationObjective[] = [
+    'MAX_NET_CASH',
+    'MAX_TOTAL_WEALTH',
+    'MAX_NET_SAFE_PROTECTION',
+    'MAX_NET_UNDER_ARE'
+  ];
+
+  readonly presets: readonly SimulatorPreset[] = [
+    {
+      id: 'micro-acre',
+      labelKey: 'simulators.presets.microAcre',
+      apply: base => ({
+        ...base,
+        tjm: 450,
+        billedDays: 160,
+        status: 'MICRO_BNC',
+        remuneration: { ...base.remuneration, acreEligible: true, areMode: 'NONE' }
+      })
+    },
+    {
+      id: 'sasu-are',
+      labelKey: 'simulators.presets.sasuAre',
+      apply: base => ({
+        ...base,
+        tjm: 650,
+        billedDays: 210,
+        status: 'SASU_IS',
+        remuneration: {
+          ...base.remuneration,
+          salaryShare: 0,
+          distributeDividends: false,
+          acreEligible: true,
+          areDailyAmount: 75,
+          areRemainingDays: 540,
+          areMode: 'MAINTIEN'
+        }
+      })
+    },
+    {
+      id: 'sasu-arce',
+      labelKey: 'simulators.presets.sasuArce',
+      apply: base => ({
+        ...base,
+        tjm: 650,
+        billedDays: 210,
+        status: 'SASU_IS',
+        remuneration: {
+          ...base.remuneration,
+          salaryShare: 0.45,
+          distributeDividends: true,
+          acreEligible: true,
+          areDailyAmount: 75,
+          areRemainingDays: 540,
+          areMode: 'ARCE'
+        }
+      })
+    },
+    {
+      id: 'eurl-madelin',
+      labelKey: 'simulators.presets.eurlMadelin',
+      apply: base => ({
+        ...base,
+        tjm: 650,
+        billedDays: 210,
+        status: 'EURL_IS',
+        remuneration: { ...base.remuneration, salaryShare: 0.85, distributeDividends: true },
+        optimizations: {
+          ...base.optimizations,
+          cesuAnnual: 2591,
+          perIndividuelContribution: 6000,
+          madelinMutuellePrevoyance: 3600
+        }
+      })
+    },
+    {
+      id: 'portage-may-pee',
+      labelKey: 'simulators.presets.portageMayPee',
+      apply: base => ({
+        ...base,
+        tjm: 680,
+        billedDays: 205,
+        status: 'PORTAGE',
+        expenses: { ...base.expenses, grandDeplacementDays: 80, grandDeplacementParis: true },
+        optimizations: {
+          ...base.optimizations,
+          mayCseEnabled: true,
+          chequesCadeauxEvents: 4,
+          chequesCultureAnnual: 500,
+          titresRestaurantDays: 180,
+          cesuAnnual: 2591,
+          peeEmployerAbondement: 3500,
+          percolEmployerAbondement: 4000
+        }
+      })
+    },
+    {
+      id: 'sasu-spouse',
+      labelKey: 'simulators.presets.sasuSpouse',
+      apply: base => ({
+        ...base,
+        tjm: 750,
+        billedDays: 210,
+        status: 'SASU_IS',
+        household: { ...base.household, married: true, spouseTaxableIncome: 12000 },
+        remuneration: {
+          ...base.remuneration,
+          salaryShare: 0.35,
+          hasEmployee: true,
+          employeeAnnualGross: 6000
+        },
+        optimizations: {
+          ...base.optimizations,
+          mayCseEnabled: true,
+          chequesCadeauxEvents: 4,
+          titresRestaurantDays: 180,
+          cesuAnnual: 2591,
+          peeEmployerAbondement: 3800,
+          percolEmployerAbondement: 6500,
+          interessementAmount: 8000
+        }
+      })
+    },
+    {
+      id: 'cumul-micro-sasu',
+      labelKey: 'simulators.presets.cumulMicroSasu',
+      apply: base => ({
+        ...base,
+        tjm: 750,
+        billedDays: 215,
+        status: 'CUMUL_MICRO_SASU'
+      })
+    },
+    {
+      id: 'holding-sci',
+      labelKey: 'simulators.presets.holdingSci',
+      apply: base => ({
+        ...base,
+        tjm: 900,
+        billedDays: 215,
+        status: 'HOLDING_SASU_IS',
+        remuneration: { ...base.remuneration, salaryShare: 0.25, distributeDividends: true },
+        optimizations: {
+          ...base.optimizations,
+          holdingEnabled: true,
+          holdingIntegrationFiscale: false,
+          holdingOverheadAnnual: 2500,
+          sciPurchasePrice: 280000,
+          sciGrossYieldPercent: 6.5,
+          sciIsMode: true
+        }
+      })
+    }
+  ];
+
+  view: SimulatorView = 'compare';
+  disclosureTier: DisclosureTier = 'essential';
+  showAllStatuses = false;
+  showChartTable = false;
+
+  input: SimulationInput = defaultSimulationInput(2026);
+  selectedPresetId: string | null = null;
+
+  // Compare & Lab state
+  loadingCompare = false;
+  comparison: ComparisonResponse | null = null;
+  inspectedResult: SimulationResult | null = null;
+
+  loadingLab = false;
+  labResult: SimulationResult | null = null;
+  objective: OptimizationObjective = 'MAX_TOTAL_WEALTH';
+  optimizeResult: OptimizeResponse | null = null;
+
+  // Holding state
+  loadingHolding = false;
+  holdingResult: HoldingProjection | null = null;
+
+  // Reverse TJM, ARE/ARCE & Staff ROI state
+  targetNetMonthly = 5000;
+  loadingReverse = false;
+  reverseResult: ReverseTjmResult | null = null;
+  areHorizonMonths = 24;
+  loadingAre = false;
+  areResult: AreArceComparison | null = null;
+  loadingStaff = false;
+  staffRoiResult: StaffRoiResult | null = null;
+
+  // Multi-Year Trajectory state
+  loadingProjection = false;
+  multiYearSteps: MultiYearStep[] = [
+    { yearOffset: 0, status: 'MICRO_BNC', tjm: 550, billedDays: 180, acreEligible: true, areMode: 'NONE' },
+    { yearOffset: 1, status: 'SASU_IS', tjm: 620, billedDays: 205, acreEligible: false, areMode: 'MAINTIEN' },
+    { yearOffset: 2, status: 'EURL_IS', tjm: 680, billedDays: 210, acreEligible: false, areMode: 'NONE' },
+    { yearOffset: 3, status: 'HOLDING_SASU_IS', tjm: 750, billedDays: 210, acreEligible: false, areMode: 'NONE' }
+  ];
+  multiYearResult: MultiYearProjection | null = null;
+
+  // Saved Scenarios, Diff & AI Review state
+  scenarios: SimulationScenario[] = [];
+  loadingScenarios = false;
+  savingScenario = false;
+  scenarioName = '';
+  scenarioDescription = '';
+  editingScenarioId: number | null = null;
+  editingScenarioVersion: number | undefined;
+  selectedDiffIds: number[] = [];
+  diffResults: { scenario: SimulationScenario; result: SimulationResult }[] = [];
+  exportingId: number | null = null;
+  aiLoadingId: number | null = null;
+  aiReview: AiReviewResponse | null = null;
+  aiReviewScenarioName = '';
+  prefilling = false;
+
+  get activeTabIndex(): number {
+    return Math.max(0, VIEWS.indexOf(this.view));
+  }
+
+  get annualRevenuePreview(): number {
+    return (this.input.tjm || 0) * (this.input.billedDays || 0) + (this.input.forfaitRevenue || 0);
+  }
+
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const requested = params.get('view') as SimulatorView | null;
+      if (requested && VIEWS.includes(requested)) {
+        this.view = requested;
+      }
+      this.ensureViewLoaded();
+      this.cdr.markForCheck();
+    });
+    this.runCompare();
+    this.loadScenarios();
+  }
+
+  onTabChange(index: number): void {
+    const next = VIEWS[index] ?? 'compare';
+    this.view = next;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view: next },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+    this.ensureViewLoaded();
+  }
+
+  private ensureViewLoaded(): void {
+    if (this.view === 'lab' && !this.labResult) {
+      this.runLab();
+    } else if (this.view === 'holding' && !this.holdingResult) {
+      this.runHolding();
+    } else if (this.view === 'reverse') {
+      if (!this.reverseResult) {
+        this.runReverse();
+      }
+      if (!this.areResult) {
+        this.runAreArce();
+      }
+      if (!this.staffRoiResult) {
+        this.runStaffRoi();
+      }
+    } else if (this.view === 'projection' && !this.multiYearResult) {
+      this.runMultiYear();
+    }
+  }
+
+  applyPreset(preset: SimulatorPreset): void {
+    this.selectedPresetId = preset.id;
+    this.input = preset.apply(defaultSimulationInput(this.input.taxYear));
+    this.optimizeResult = null;
+    this.runCompare();
+    if (this.view === 'lab') {
+      this.runLab();
+    } else if (this.view === 'holding') {
+      this.runHolding();
+    } else if (this.view === 'reverse') {
+      this.runReverse();
+      this.runAreArce();
+      this.runStaffRoi();
+    }
+    this.cdr.markForCheck();
+  }
+
+  prefillFromWorkspace(): void {
+    this.prefilling = true;
+    this.cdr.markForCheck();
+    this.api.prefill().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: p => {
+        this.prefilling = false;
+        this.input = {
+          ...this.input,
+          tjm: p.tjm || this.input.tjm,
+          billedDays: p.billedDays || this.input.billedDays,
+          vatOptIn: !p.vatExempt,
+          status: this.mapLegalForm(p.legalForm) ?? this.input.status,
+          expenses: {
+            ...this.input.expenses,
+            otherDeductible: p.annualExpenses || this.input.expenses.otherDeductible,
+            kmPerYear: p.kmPerYear || 0,
+            vehicleHorsepower: p.vehicleHorsepower || 5,
+            vehicleElectric: p.vehicleElectric
+          },
+          remuneration: {
+            ...this.input.remuneration,
+            accidentWorkRate: p.accidentWorkRate || 1.0
+          }
+        };
+        this.notifications.success('simulators.prefillSuccess');
+        this.runCompare();
+        if (this.view === 'lab') {
+          this.runLab();
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.prefilling = false;
+        this.notifications.error('simulators.prefillError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private mapLegalForm(legalForm: string | null): LegalStatus | null {
+    switch (legalForm) {
+      case 'MICRO_ENTREPRISE':
+        return 'MICRO_BNC';
+      case 'EI':
+        return 'EI_IR';
+      case 'EURL':
+        return 'EURL_IS';
+      case 'SASU':
+      case 'SAS':
+        return 'SASU_IS';
+      case 'SARL':
+        return 'SARL_MINORITAIRE';
+      case 'PORTAGE':
+        return 'PORTAGE';
+      default:
+        return null;
+    }
+  }
+
+  runCompare(): void {
+    this.loadingCompare = true;
+    const statuses = this.showAllStatuses ? ALL_LEGAL_STATUSES : CORE_COMPARE_STATUSES;
+    this.cdr.markForCheck();
+    this.api.compare(this.input, statuses).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.comparison = res;
+        this.loadingCompare = false;
+        if (this.inspectedResult) {
+          this.inspectedResult = res.results.find(r => r.status === this.inspectedResult?.status) ?? res.results[0] ?? null;
+        } else {
+          this.inspectedResult = res.results.find(r => r.status === this.input.status) ?? res.results[0] ?? null;
+        }
+        this.cdr.markForCheck();
+        setTimeout(() => this.drawCompareChart(), 0);
+      },
+      error: () => {
+        this.loadingCompare = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  inspectRow(result: SimulationResult): void {
+    this.inspectedResult = result;
+    this.cdr.markForCheck();
+  }
+
+  toggleAllStatuses(): void {
+    this.showAllStatuses = !this.showAllStatuses;
+    this.runCompare();
+  }
+
+  runLab(): void {
+    this.loadingLab = true;
+    this.cdr.markForCheck();
+    this.api.simulate(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.labResult = res;
+        this.loadingLab = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingLab = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runAutoOptimize(): void {
+    this.loadingLab = true;
+    this.cdr.markForCheck();
+    this.api.optimize(this.input, this.objective).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.optimizeResult = res;
+        this.labResult = res.optimized;
+        this.input = {
+          ...this.input,
+          remuneration: {
+            ...this.input.remuneration,
+            salaryShare: res.optimalSalaryShare,
+            preferBaremeForDividends: res.optimalBaremeDividends
+          }
+        };
+        this.loadingLab = false;
+        this.notifications.success('simulators.optimizeSuccess');
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingLab = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runHolding(): void {
+    this.loadingHolding = true;
+    this.cdr.markForCheck();
+    this.api.holding(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.holdingResult = res;
+        this.loadingHolding = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingHolding = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runReverse(): void {
+    this.loadingReverse = true;
+    this.cdr.markForCheck();
+    this.api.reverse(this.input, this.targetNetMonthly).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.reverseResult = res;
+        this.loadingReverse = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingReverse = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runAreArce(): void {
+    this.loadingAre = true;
+    const effectiveInput: SimulationInput = {
+      ...this.input,
+      remuneration: {
+        ...this.input.remuneration,
+        areDailyAmount: this.input.remuneration.areDailyAmount > 0 ? this.input.remuneration.areDailyAmount : 75,
+        areRemainingDays: this.input.remuneration.areRemainingDays > 0 ? this.input.remuneration.areRemainingDays : 540
+      }
+    };
+    this.input = effectiveInput;
+    this.cdr.markForCheck();
+    this.api.areArce(effectiveInput, this.areHorizonMonths).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.areResult = res;
+        this.loadingAre = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingAre = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runStaffRoi(): void {
+    this.loadingStaff = true;
+    const effectiveInput: SimulationInput = {
+      ...this.input,
+      remuneration: {
+        ...this.input.remuneration,
+        hasEmployee: true,
+        employeeAnnualGross: this.input.remuneration.employeeAnnualGross > 0 ? this.input.remuneration.employeeAnnualGross : 6000
+      }
+    };
+    this.input = effectiveInput;
+    this.cdr.markForCheck();
+    this.api.staffRoi(effectiveInput).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.staffRoiResult = res;
+        this.loadingStaff = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingStaff = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  addProjectionYear(): void {
+    if (this.multiYearSteps.length >= 10) {
+      return;
+    }
+    const last = this.multiYearSteps[this.multiYearSteps.length - 1];
+    this.multiYearSteps = [
+      ...this.multiYearSteps,
+      {
+        yearOffset: this.multiYearSteps.length,
+        status: last?.status ?? 'SASU_IS',
+        tjm: last?.tjm ?? this.input.tjm,
+        billedDays: last?.billedDays ?? this.input.billedDays,
+        acreEligible: false,
+        areMode: 'NONE'
+      }
+    ];
+    this.cdr.markForCheck();
+  }
+
+  removeProjectionYear(index: number): void {
+    if (this.multiYearSteps.length <= 2) {
+      return;
+    }
+    this.multiYearSteps = this.multiYearSteps
+      .filter((_, i) => i !== index)
+      .map((step, i) => ({ ...step, yearOffset: i }));
+    this.cdr.markForCheck();
+  }
+
+  runMultiYear(): void {
+    this.loadingProjection = true;
+    this.cdr.markForCheck();
+    this.api.project(this.input, this.multiYearSteps).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.multiYearResult = res;
+        this.loadingProjection = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingProjection = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  loadScenarios(): void {
+    this.loadingScenarios = true;
+    this.cdr.markForCheck();
+    this.api.listScenarios().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => {
+        this.scenarios = list;
+        this.loadingScenarios = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingScenarios = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  saveScenario(): void {
+    const trimmed = this.scenarioName.trim();
+    if (!trimmed) {
+      this.notifications.error('simulators.scenarios.nameRequired');
+      return;
+    }
+    this.savingScenario = true;
+    this.cdr.markForCheck();
+    const request = {
+      name: trimmed,
+      description: this.scenarioDescription.trim() || null,
+      taxYear: this.input.taxYear,
+      favorite: false,
+      input: this.input,
+      version: this.editingScenarioVersion
+    };
+    const obs$ = this.editingScenarioId
+      ? this.api.updateScenario(this.editingScenarioId, request)
+      : this.api.createScenario(request);
+    obs$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: saved => {
+        this.savingScenario = false;
+        this.editingScenarioId = saved.id;
+        this.editingScenarioVersion = saved.version;
+        this.notifications.success('simulators.scenarios.saved');
+        this.loadScenarios();
+      },
+      error: () => {
+        this.savingScenario = false;
+        this.notifications.error('simulators.scenarios.saveError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  loadScenarioIntoEditor(scenario: SimulationScenario): void {
+    this.input = structuredClone(scenario.input);
+    this.scenarioName = scenario.name;
+    this.scenarioDescription = scenario.description ?? '';
+    this.editingScenarioId = scenario.id;
+    this.editingScenarioVersion = scenario.version;
+    this.notifications.success('simulators.scenarios.loaded');
+    this.runCompare();
+    this.runLab();
+    this.cdr.markForCheck();
+  }
+
+  toggleFavorite(scenario: SimulationScenario): void {
+    this.api.updateScenario(scenario.id, {
+      name: scenario.name,
+      description: scenario.description,
+      taxYear: scenario.taxYear,
+      favorite: !scenario.favorite,
+      input: scenario.input,
+      version: scenario.version
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.loadScenarios(),
+      error: () => this.notifications.error('simulators.scenarios.saveError')
+    });
+  }
+
+  deleteScenario(scenario: SimulationScenario): void {
+    this.api.deleteScenario(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (this.editingScenarioId === scenario.id) {
+          this.editingScenarioId = null;
+          this.editingScenarioVersion = undefined;
+        }
+        this.selectedDiffIds = this.selectedDiffIds.filter(id => id !== scenario.id);
+        this.notifications.success('simulators.scenarios.deleted');
+        this.loadScenarios();
+      },
+      error: () => this.notifications.error('simulators.scenarios.deleteError')
+    });
+  }
+
+  toggleDiffSelection(id: number): void {
+    if (this.selectedDiffIds.includes(id)) {
+      this.selectedDiffIds = this.selectedDiffIds.filter(v => v !== id);
+    } else if (this.selectedDiffIds.length < 4) {
+      this.selectedDiffIds = [...this.selectedDiffIds, id];
+    }
+    this.refreshDiff();
+  }
+
+  private refreshDiff(): void {
+    const chosen = this.scenarios.filter(s => this.selectedDiffIds.includes(s.id));
+    if (chosen.length < 2) {
+      this.diffResults = [];
+      this.cdr.markForCheck();
+      return;
+    }
+    const collected: { scenario: SimulationScenario; result: SimulationResult }[] = [];
+    for (const s of chosen) {
+      this.api.simulate(s.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: res => {
+          collected.push({ scenario: s, result: res });
+          if (collected.length === chosen.length) {
+            this.diffResults = chosen
+              .map(item => collected.find(c => c.scenario.id === item.id))
+              .filter((v): v is { scenario: SimulationScenario; result: SimulationResult } => !!v);
+            this.cdr.markForCheck();
+          }
+        }
+      });
+    }
+  }
+
+  exportScenarioPdf(scenario: SimulationScenario): void {
+    this.exportingId = scenario.id;
+    const lang = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
+    this.cdr.markForCheck();
+    this.api.exportPdf(scenario.id, lang).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => {
+        this.exportingId = null;
+        saveBlob(blob, `indezy-simulation-${scenario.id}.pdf`);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.exportingId = null;
+        this.notifications.error('simulators.scenarios.exportError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  exportScenarioCsv(scenario: SimulationScenario): void {
+    this.exportingId = scenario.id;
+    this.cdr.markForCheck();
+    this.api.exportCsv(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => {
+        this.exportingId = null;
+        saveBlob(blob, `indezy-simulation-${scenario.id}.csv`);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.exportingId = null;
+        this.notifications.error('simulators.scenarios.exportError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runAiReview(scenario: SimulationScenario): void {
+    this.aiLoadingId = scenario.id;
+    this.aiReview = null;
+    this.aiReviewScenarioName = scenario.name;
+    this.cdr.markForCheck();
+    this.api.aiReview(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: review => {
+        this.aiReview = review;
+        this.aiLoadingId = null;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.aiLoadingId = null;
+        this.notifications.error('simulators.scenarios.aiError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  statusLabel(status: LegalStatus): string {
+    return this.translate.instant(`simulators.statuses.${status}`);
+  }
+
+  private drawCompareChart(): void {
+    const canvas = this.compareChartRef?.nativeElement;
+    if (!canvas || !this.comparison?.results.length) {
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+    const results = this.comparison.results;
+    const width = canvas.clientWidth || 720;
+    const rowHeight = 36;
+    const height = Math.max(180, results.length * rowHeight + 48);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.height = `${height}px`;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const maxCa = Math.max(...results.map(r => r.annualRevenueHt), 1);
+    const labelWidth = 150;
+    const barArea = Math.max(120, width - labelWidth - 80);
+
+    results.forEach((r, idx) => {
+      const y = 16 + idx * rowHeight;
+      ctx.fillStyle = getComputedStyle(canvas).color || '#1f2937';
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      const label = this.statusLabel(r.status);
+      ctx.fillText(label.slice(0, 22), 4, y + 12);
+
+      let x = labelWidth;
+      const segments: { value: number; color: string }[] = [
+        { value: r.netImmediateCashAnnual, color: '#10b981' },
+        { value: r.taxFreePerksAnnual + r.retirementAndSavingsAnnual, color: '#6366f1' },
+        { value: r.retainedCompanyCashAnnual, color: '#0ea5e9' },
+        { value: r.socialContributions, color: '#f59e0b' },
+        { value: r.corporateTax + r.incomeTax + r.flatTaxAndPs + r.pumaTax, color: '#ef4444' }
+      ];
+      for (const seg of segments) {
+        const w = Math.max(0, (seg.value / maxCa) * barArea);
+        if (w > 0.5) {
+          ctx.fillStyle = seg.color;
+          ctx.fillRect(x, y + 4, w, 16);
+          x += w;
+        }
+      }
+      ctx.fillStyle = getComputedStyle(canvas).color || '#1f2937';
+      ctx.fillText(`${r.effectiveRetentionPercent.toFixed(1)}%`, labelWidth + barArea + 8, y + 12);
+    });
+  }
+}

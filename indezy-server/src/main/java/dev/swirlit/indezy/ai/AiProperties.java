@@ -35,7 +35,8 @@ public record AiProperties(
     public static final Map<AiFeature, String> BY_TASK = Map.ofEntries(Map.entry(AiFeature.POSTING, HAIKU), Map.entry(AiFeature.TRIAGE, HAIKU),
         Map.entry(AiFeature.MESSAGE, SONNET), Map.entry(AiFeature.DOSSIER, SONNET), Map.entry(AiFeature.RATE, SONNET),
         Map.entry(AiFeature.FIT, OPUS), Map.entry(AiFeature.CHAT, OPUS), Map.entry(AiFeature.NEGOTIATION, OPUS),
-        Map.entry(AiFeature.INTERVIEW, OPUS), Map.entry(AiFeature.SEARCH, SONNET), Map.entry(AiFeature.RECEIPT, HAIKU));
+        Map.entry(AiFeature.INTERVIEW, OPUS), Map.entry(AiFeature.SEARCH, SONNET), Map.entry(AiFeature.RECEIPT, HAIKU),
+        Map.entry(AiFeature.FISCAL_SIMULATION, SONNET));
 
     @ConstructorBinding
     public AiProperties {

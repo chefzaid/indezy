@@ -1,0 +1,369 @@
+package dev.swirlit.indezy.simulator;
+
+import dev.swirlit.indezy.model.enums.VehicleType;
+import dev.swirlit.indezy.simulator.SimulatorDtos.ComplianceAlert;
+import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesInput;
+import dev.swirlit.indezy.simulator.SimulatorDtos.FormulaLine;
+import dev.swirlit.indezy.simulator.SimulatorDtos.LegalStatus;
+import dev.swirlit.indezy.simulator.SimulatorDtos.OptimizationDelta;
+import dev.swirlit.indezy.simulator.SimulatorDtos.OptimizationsInput;
+import dev.swirlit.indezy.simulator.SimulatorDtos.RemunerationInput;
+import dev.swirlit.indezy.tax.KilometreScale;
+import dev.swirlit.indezy.tax.TaxYearRules;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Evaluates all statutory French freelance tax and remuneration optimization levers, enforcing strict legal
+ * eligibility rules per status (solo vs. >=1 employee vs. Portage vs. Micro).
+ */
+final class SimulatorOptimizations {
+
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+    private static final BigDecimal TWELVE = BigDecimal.valueOf(12);
+
+    private SimulatorOptimizations() {
+    }
+
+    /** Aggregated effect of all enabled optimization levers for one simulation run. */
+    record Bundle(
+        BigDecimal deductibleCompanyExpenses,
+        BigDecimal taxFreePerksToFounder,
+        BigDecimal savingsAndRetirementToFounder,
+        BigDecimal corporateTaxCredits,
+        BigDecimal personalIrBaseDeduction,
+        BigDecimal personalIrTaxReduction,
+        BigDecimal trademarkRoyaltyExpense,
+        BigDecimal trademarkNetPersonalIncome,
+        BigDecimal ipBoxTaxSavings,
+        List<FormulaLine> trail,
+        List<ComplianceAlert> alerts,
+        List<OptimizationDelta> deltas
+    ) {
+        static final Bundle EMPTY = new Bundle(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of(), List.of());
+    }
+
+    private static final class Acc {
+        BigDecimal deductible = BigDecimal.ZERO;
+        BigDecimal perks = BigDecimal.ZERO;
+        BigDecimal savings = BigDecimal.ZERO;
+        BigDecimal isCredits = BigDecimal.ZERO;
+        BigDecimal irDeduction = BigDecimal.ZERO;
+        BigDecimal irReduction = BigDecimal.ZERO;
+        BigDecimal royaltyExpense = BigDecimal.ZERO;
+        BigDecimal royaltyPersonalNet = BigDecimal.ZERO;
+        BigDecimal ipBoxSavings = BigDecimal.ZERO;
+        final List<FormulaLine> trail = new ArrayList<>();
+        final List<ComplianceAlert> alerts = new ArrayList<>();
+        final List<OptimizationDelta> deltas = new ArrayList<>();
+    }
+
+    static boolean isMicro(LegalStatus status) {
+        return status == LegalStatus.MICRO_BNC || status == LegalStatus.MICRO_BNC_CIPAV || status == LegalStatus.MICRO_BIC_SERVICES;
+    }
+
+    static boolean isCompany(LegalStatus status) {
+        return status == LegalStatus.EURL_IS || status == LegalStatus.EURL_IR || status == LegalStatus.SARL_MINORITAIRE ||
+            status == LegalStatus.SASU_IS || status == LegalStatus.SASU_IR ||
+            status == LegalStatus.HOLDING_SASU_IS || status == LegalStatus.HOLDING_EURL_IS ||
+            status == LegalStatus.EI_IS;
+    }
+
+    static boolean isPortageLike(LegalStatus status) {
+        return status == LegalStatus.PORTAGE || status == LegalStatus.CAE;
+    }
+
+    /** Whether employee-benefit / épargne salariale levers (May/CSE, PEE, PERCOL, intéressement) are legally unlocked. */
+    static boolean hasEmployeeBenefitEligibility(LegalStatus status, RemunerationInput rem) {
+        return isPortageLike(status) || (isCompany(status) && Boolean.TRUE.equals(rem.hasEmployee()));
+    }
+
+    static Bundle evaluate(LegalStatus status, BigDecimal annualCaHt, BigDecimal grossSalaryOrRem,
+                           ExpensesInput exp, RemunerationInput rem, OptimizationsInput opt, TaxYearRules rules) {
+        Acc acc = new Acc();
+        boolean realExpensesAllowed = !isMicro(status);
+        boolean employeeEligible = hasEmployeeBenefitEligibility(status, rem);
+
+        applyMobilityAndHome(acc, status, realExpensesAllowed, exp, rules);
+        applyBenefitsAndMay(acc, status, realExpensesAllowed, employeeEligible, opt, rules);
+        applySavingsAndRetirement(acc, status, realExpensesAllowed, employeeEligible, grossSalaryOrRem, opt, rules);
+        applyInnovationIpAndNiches(acc, status, annualCaHt, opt, rules);
+
+        return new Bundle(acc.deductible, acc.perks, acc.savings, acc.isCredits, acc.irDeduction, acc.irReduction,
+            acc.royaltyExpense, acc.royaltyPersonalNet, acc.ipBoxSavings, acc.trail, acc.alerts, acc.deltas);
+    }
+
+    private static void applyMobilityAndHome(Acc acc, LegalStatus status, boolean realExpensesAllowed,
+                                             ExpensesInput exp, TaxYearRules rules) {
+        int km = exp.kmPerYear() == null ? 0 : Math.max(0, exp.kmPerYear());
+        if (km > 0) {
+            BigDecimal ik = KilometreScale.amount(VehicleType.CAR, exp.vehicleHorsepower(), BigDecimal.valueOf(km),
+                Boolean.TRUE.equals(exp.vehicleElectric()));
+            if (realExpensesAllowed) {
+                acc.deductible = acc.deductible.add(ik);
+                acc.perks = acc.perks.add(ik);
+                acc.trail.add(new FormulaLine("MOBILITY", "Indemnités kilométriques (IK)", BigDecimal.valueOf(km), null, ik, "BOI-BAREME-000001"));
+                acc.deltas.add(new OptimizationDelta("IK", "Indemnités kilométriques",
+                    ik.multiply(new BigDecimal("0.45")).setScale(2, RoundingMode.HALF_UP), true, "0% charges & 0% IR"));
+            } else {
+                acc.deltas.add(new OptimizationDelta("IK", "Indemnités kilométriques", BigDecimal.ZERO, false, "Non déductible en Micro-entreprise"));
+            }
+        }
+
+        BigDecimal bikeLease = nz(exp.companyBikeLeaseAnnual());
+        if (bikeLease.signum() > 0 && isCompany(status)) {
+            acc.deductible = acc.deductible.add(bikeLease);
+            acc.perks = acc.perks.add(bikeLease);
+            BigDecimal bikeCredit = pct(bikeLease, rules.vehicles().companyBikeTaxCreditPercent());
+            acc.isCredits = acc.isCredits.add(bikeCredit);
+            acc.trail.add(new FormulaLine("MOBILITY", "Vélo de fonction (0% AEN + 25% IS)", bikeLease,
+                rules.vehicles().companyBikeTaxCreditPercent(), bikeCredit, "art. 220 undecies A CGI"));
+            acc.deltas.add(new OptimizationDelta("COMPANY_BIKE", "Vélo de fonction LLD",
+                bikeLease.multiply(new BigDecimal("0.40")).add(bikeCredit).setScale(2, RoundingMode.HALF_UP), true, "0% AEN + 25% réduction IS"));
+        }
+
+        int gdDays = exp.grandDeplacementDays() == null ? 0 : Math.max(0, exp.grandDeplacementDays());
+        if (gdDays > 0 && (isPortageLike(status) || status == LegalStatus.SASU_IS ||
+                status == LegalStatus.SARL_MINORITAIRE || status == LegalStatus.HOLDING_SASU_IS)) {
+            BigDecimal dailyLodging = Boolean.FALSE.equals(exp.grandDeplacementParis()) ?
+                rules.grandDeplacement().lodgingProvince() : rules.grandDeplacement().lodgingParisIdf();
+            BigDecimal dailyTotal = rules.grandDeplacement().mealAllowance().multiply(BigDecimal.valueOf(2)).add(dailyLodging);
+            int monthNum = exp.grandDeplacementMonthNumber() == null ? 1 : Math.max(1, exp.grandDeplacementMonthNumber());
+            BigDecimal factor = monthNum >= 25 ?
+                BigDecimal.ONE.subtract(rules.grandDeplacement().discountAfterMonth24Percent().divide(HUNDRED, 4, RoundingMode.HALF_UP)) :
+                monthNum >= 4 ?
+                BigDecimal.ONE.subtract(rules.grandDeplacement().discountAfterMonth3Percent().divide(HUNDRED, 4, RoundingMode.HALF_UP)) :
+                BigDecimal.ONE;
+            BigDecimal gdAmount = dailyTotal.multiply(BigDecimal.valueOf(gdDays)).multiply(factor).setScale(2, RoundingMode.HALF_UP);
+            acc.deductible = acc.deductible.add(gdAmount);
+            acc.perks = acc.perks.add(gdAmount);
+            acc.trail.add(new FormulaLine("MOBILITY", "Frais de Grand Déplacement URSSAF", BigDecimal.valueOf(gdDays),
+                factor.multiply(HUNDRED), gdAmount, "URSSAF 2026"));
+            acc.deltas.add(new OptimizationDelta("GRAND_DEPLACEMENT", "Indemnités Grand Déplacement",
+                gdAmount.multiply(new BigDecimal("0.50")).setScale(2, RoundingMode.HALF_UP), true, "≥ 50 km & ≥ 1h30 trajet"));
+        }
+
+        int mealDays = exp.mealAloneDays() == null ? 0 : Math.max(0, exp.mealAloneDays());
+        if (mealDays > 0 && realExpensesAllowed) {
+            BigDecimal perDay = rules.mealDeduction().dailyCeiling().subtract(rules.mealDeduction().homeMealValue()).max(BigDecimal.ZERO);
+            BigDecimal mealDeductible = perDay.multiply(BigDecimal.valueOf(mealDays)).setScale(2, RoundingMode.HALF_UP);
+            acc.deductible = acc.deductible.add(mealDeductible);
+            acc.trail.add(new FormulaLine("EXPENSES", "Frais supplémentaires de repas", BigDecimal.valueOf(mealDays), null, mealDeductible, "DGFiP 2026"));
+        }
+
+        BigDecimal homeUtils = nz(exp.homeOfficeUtilitiesAnnual());
+        BigDecimal homeRentAnnual = nz(exp.homeOfficeRentMonthly()).multiply(TWELVE);
+        if (realExpensesAllowed && (homeUtils.signum() > 0 || homeRentAnnual.signum() > 0)) {
+            acc.deductible = acc.deductible.add(homeUtils).add(homeRentAnnual);
+            acc.perks = acc.perks.add(homeUtils).add(homeRentAnnual.multiply(new BigDecimal("0.65")).setScale(2, RoundingMode.HALF_UP));
+            acc.trail.add(new FormulaLine("HOME_OFFICE", "Bureau à domicile (loyer & quote-part)",
+                homeUtils.add(homeRentAnnual), null, homeUtils.add(homeRentAnnual), "Convention d'occupation"));
+        }
+    }
+
+    private static void applyBenefitsAndMay(Acc acc, LegalStatus status, boolean realExpensesAllowed,
+                                            boolean employeeEligible, OptimizationsInput opt, TaxYearRules rules) {
+        BigDecimal cesu = nz(opt.cesuAnnual()).min(rules.benefits().cesuAnnualCap());
+        if (cesu.signum() > 0 && (isCompany(status) || isPortageLike(status))) {
+            acc.deductible = acc.deductible.add(cesu);
+            acc.perks = acc.perks.add(cesu);
+            BigDecimal cif = isCompany(status) ? pct(cesu, rules.benefits().cesuFamilyTaxCreditPercent()) : BigDecimal.ZERO;
+            acc.isCredits = acc.isCredits.add(cif);
+            acc.trail.add(new FormulaLine("BENEFITS", "CESU préfinancé + 25% CIF", cesu,
+                rules.benefits().cesuFamilyTaxCreditPercent(), cesu.add(cif), "art. L7233-4 / 244 quater F CGI"));
+            acc.deltas.add(new OptimizationDelta("CESU", "CESU Préfinancé",
+                cesu.multiply(new BigDecimal("0.45")).add(cif).setScale(2, RoundingMode.HALF_UP), true, "Éligible dirigeant solo & Portage"));
+        }
+
+        BigDecimal ancv = nz(opt.ancvAnnual()).min(rules.benefits().ancvFiscalCap());
+        if (ancv.signum() > 0 && realExpensesAllowed) {
+            acc.deductible = acc.deductible.add(ancv);
+            BigDecimal csg = pct(ancv.min(rules.benefits().ancvSocialCap()), new BigDecimal("9.7"));
+            acc.perks = acc.perks.add(ancv.subtract(csg).max(BigDecimal.ZERO));
+            acc.trail.add(new FormulaLine("BENEFITS", "Chèques-Vacances ANCV", ancv, null, ancv, "URSSAF 2026"));
+        }
+
+        BigDecimal fmd = nz(opt.fmdAnnual()).min(nz(opt.transitPassAnnual()).signum() > 0 ?
+            rules.benefits().fmdCombinedCap() : rules.benefits().fmdSoloCap());
+        BigDecimal transitEmployer = nz(opt.transitPassAnnual()).multiply(new BigDecimal("0.50")).setScale(2, RoundingMode.HALF_UP);
+        int remoteDays = opt.remoteDaysPerWeek() == null ? 0 : Math.min(5, Math.max(0, opt.remoteDaysPerWeek()));
+        BigDecimal remoteAllowance = rules.benefits().remoteMonthlyPerWeeklyDay()
+            .multiply(BigDecimal.valueOf(remoteDays)).min(rules.benefits().remoteMonthlyMax()).multiply(TWELVE);
+        BigDecimal dailyPerks = fmd.add(transitEmployer).add(remoteAllowance);
+        if (dailyPerks.signum() > 0 && (isPortageLike(status) || isCompany(status))) {
+            acc.deductible = acc.deductible.add(dailyPerks);
+            acc.perks = acc.perks.add(dailyPerks);
+            acc.trail.add(new FormulaLine("BENEFITS", "FMD, transport & indemnités télétravail", dailyPerks, null, dailyPerks, "URSSAF 2026"));
+        }
+
+        if (Boolean.TRUE.equals(opt.mayCseEnabled())) {
+            int giftEvents = opt.chequesCadeauxEvents() == null ? 0 : Math.min(11, Math.max(0, opt.chequesCadeauxEvents()));
+            BigDecimal gifts = rules.benefits().giftVoucherCapPerEvent().multiply(BigDecimal.valueOf(giftEvents));
+            BigDecimal culture = nz(opt.chequesCultureAnnual());
+            int trDays = opt.titresRestaurantDays() == null ? 0 : Math.min(230, Math.max(0, opt.titresRestaurantDays()));
+            BigDecimal trEmployer = rules.benefits().mealVoucherEmployerMaxPerDay().multiply(BigDecimal.valueOf(trDays));
+            BigDecimal maySaas = nz(opt.maySaasMonthly()).multiply(TWELVE);
+            BigDecimal totalMay = gifts.add(culture).add(trEmployer);
+            if (employeeEligible) {
+                acc.deductible = acc.deductible.add(totalMay).add(maySaas);
+                acc.perks = acc.perks.add(totalMay);
+                acc.trail.add(new FormulaLine("MAY_CSE", "Avantages May / CSE (cadeaux, culture, TR)",
+                    totalMay, null, totalMay.subtract(maySaas), "URSSAF CSE"));
+                acc.deltas.add(new OptimizationDelta("MAY_CSE", "Avantages May / CSE",
+                    totalMay.multiply(new BigDecimal("0.45")).subtract(maySaas).setScale(2, RoundingMode.HALF_UP),
+                    true, isPortageLike(status) ? "Inclus en Portage" : "Débloqué avec ≥ 1 salarié"));
+            } else {
+                acc.alerts.add(new ComplianceAlert("WARNING", "MAY_REQUIRES_EMPLOYEE",
+                    "May / CSE (chèques cadeaux, culture, titres-restaurant) requiert le Portage salarial ou au moins 1 salarié hors dirigeant.",
+                    "BOSS / URSSAF"));
+                acc.deltas.add(new OptimizationDelta("MAY_CSE", "Avantages May / CSE", BigDecimal.ZERO, false, "Requiert Portage ou ≥ 1 salarié"));
+            }
+        }
+
+        BigDecimal creche = nz(opt.crecheAnnual());
+        if (creche.signum() > 0 && isCompany(status)) {
+            acc.deductible = acc.deductible.add(creche);
+            acc.perks = acc.perks.add(creche);
+            BigDecimal crecheCredit = pct(creche, rules.benefits().crecheTaxCreditPercent());
+            acc.isCredits = acc.isCredits.add(crecheCredit);
+            acc.trail.add(new FormulaLine("BENEFITS", "Crèche d'entreprise (50% CIF)", creche,
+                rules.benefits().crecheTaxCreditPercent(), crecheCredit, "art. 244 quater F CGI"));
+        }
+    }
+
+    private static void applySavingsAndRetirement(Acc acc, LegalStatus status, boolean realExpensesAllowed,
+                                                  boolean employeeEligible, BigDecimal grossSalaryOrRem,
+                                                  OptimizationsInput opt, TaxYearRules rules) {
+        BigDecimal pee = nz(opt.peeEmployerAbondement()).min(rules.pass().multiply(rules.benefits().peeEmployerMaxPassShare()));
+        BigDecimal percol = nz(opt.percolEmployerAbondement()).min(rules.pass().multiply(rules.benefits().percolEmployerMaxPassShare()));
+        BigDecimal interessement = nz(opt.interessementAmount()).min(rules.pass().multiply(rules.benefits().interessementIndividualPassShare()));
+        BigDecimal ppv = nz(opt.ppvAmount()).min(rules.benefits().ppvEnhancedCap());
+        BigDecimal totalEpargne = pee.add(percol).add(interessement).add(ppv);
+        if (totalEpargne.signum() > 0) {
+            if (employeeEligible) {
+                BigDecimal csgCrds = pct(pee.add(percol).add(interessement), new BigDecimal("9.7"));
+                acc.deductible = acc.deductible.add(totalEpargne);
+                acc.savings = acc.savings.add(totalEpargne.subtract(csgCrds).max(BigDecimal.ZERO));
+                acc.trail.add(new FormulaLine("SAVINGS", "Épargne salariale (PEE/PERCOL/Intéressement/PPV)",
+                    totalEpargne, new BigDecimal("9.7"), totalEpargne.subtract(csgCrds), "0% forfait social < 50 sal."));
+                acc.deltas.add(new OptimizationDelta("EPARGNE_SALARIALE", "PEE / PERCOL / Intéressement",
+                    totalEpargne.multiply(new BigDecimal("0.42")).setScale(2, RoundingMode.HALF_UP), true, "0% IR, 0% forfait social"));
+            } else {
+                acc.alerts.add(new ComplianceAlert("WARNING", "EPARGNE_REQUIRES_EMPLOYEE",
+                    "PEE, PERCOL et Intéressement nécessitent au moins 1 salarié (ou le Portage salarial).", "Code du travail L3332-2"));
+                acc.deltas.add(new OptimizationDelta("EPARGNE_SALARIALE", "PEE / PERCOL / Intéressement",
+                    BigDecimal.ZERO, false, "Requiert Portage ou ≥ 1 salarié"));
+            }
+        }
+
+        BigDecimal perIn = nz(opt.perIndividuelContribution());
+        if (perIn.signum() > 0) {
+            BigDecimal perCap = grossSalaryOrRem.max(rules.pass()).multiply(new BigDecimal("0.10")).max(new BigDecimal("4806"));
+            BigDecimal allowedPer = perIn.min(perCap.multiply(new BigDecimal("2.5")));
+            acc.irDeduction = acc.irDeduction.add(allowedPer);
+            acc.savings = acc.savings.add(allowedPer);
+            acc.trail.add(new FormulaLine("RETIREMENT", "PER Individuel (déductible IR)", allowedPer, null, allowedPer, "art. 163 quatervicies CGI"));
+        }
+
+        BigDecimal madelin = nz(opt.madelinMutuellePrevoyance());
+        if (madelin.signum() > 0 && realExpensesAllowed) {
+            acc.deductible = acc.deductible.add(madelin);
+            acc.perks = acc.perks.add(madelin);
+            acc.trail.add(new FormulaLine("PROTECTION", "Mutuelle & Prévoyance (Madelin / collectif)", madelin, null, madelin, "art. 154 bis CGI"));
+        }
+
+        int quartersBought = opt.rachatTrimestresCount() == null ? 0 : Math.min(12, Math.max(0, opt.rachatTrimestresCount()));
+        if (quartersBought > 0) {
+            BigDecimal costPerQ = opt.rachatTrimestresCostPerQuarter() == null ? new BigDecimal("4500") : nz(opt.rachatTrimestresCostPerQuarter());
+            BigDecimal totalVplr = costPerQ.multiply(BigDecimal.valueOf(quartersBought));
+            acc.irDeduction = acc.irDeduction.add(totalVplr);
+            acc.savings = acc.savings.add(totalVplr);
+            acc.trail.add(new FormulaLine("RETIREMENT", "Rachat de trimestres VPLR (100% déductible IR sans plafond)",
+                totalVplr, HUNDRED, totalVplr, "art. 156 CGI"));
+        }
+    }
+
+    private static void applyInnovationIpAndNiches(Acc acc, LegalStatus status, BigDecimal annualCaHt,
+                                                   OptimizationsInput opt, TaxYearRules rules) {
+        if (isCompany(status)) {
+            BigDecimal art = nz(opt.artPurchaseAnnual());
+            if (art.signum() > 0) {
+                BigDecimal annualArtCap = rules.innovationArt().artFloorAmount()
+                    .max(pct(annualCaHt, rules.innovationArt().artRevenuePercent()));
+                BigDecimal annualArtDeduction = art.divide(BigDecimal.valueOf(rules.innovationArt().artDeductionYears()), 2, RoundingMode.HALF_UP)
+                    .min(annualArtCap);
+                acc.deductible = acc.deductible.add(annualArtDeduction);
+                acc.trail.add(new FormulaLine("ART_INNOVATION", "Œuvre d'art artiste vivant (1/5e/an)", art, null, annualArtDeduction, "art. 238 bis AB CGI"));
+                acc.alerts.add(new ComplianceAlert("INFO", "ART_DISPLAY_RULE",
+                    "L'œuvre d'art doit être exposée dans un lieu accessible au public ou aux salariés pendant 5 ans.", "art. 238 bis AB CGI"));
+            }
+            BigDecimal mecenat = nz(opt.mecenatAnnual());
+            if (mecenat.signum() > 0) {
+                BigDecimal credit = pct(mecenat, rules.innovationArt().mecenatCreditPercent());
+                acc.isCredits = acc.isCredits.add(credit);
+                acc.trail.add(new FormulaLine("ART_INNOVATION", "Mécénat d'entreprise (60% IS)", mecenat,
+                    rules.innovationArt().mecenatCreditPercent(), credit, "art. 238 bis CGI"));
+            }
+            BigDecimal cir = nz(opt.cirEligibleExpenses());
+            if (cir.signum() > 0) {
+                BigDecimal credit = pct(cir, rules.innovationArt().cirRatePercent());
+                acc.isCredits = acc.isCredits.add(credit);
+                acc.trail.add(new FormulaLine("ART_INNOVATION", "Crédit d'Impôt Recherche (CIR 30%)", cir,
+                    rules.innovationArt().cirRatePercent(), credit, "art. 244 quater B CGI"));
+            }
+            BigDecimal cii = nz(opt.ciiEligibleExpenses()).min(rules.innovationArt().ciiExpenseCap());
+            if (cii.signum() > 0) {
+                BigDecimal credit = pct(cii, rules.innovationArt().ciiRatePercent());
+                acc.isCredits = acc.isCredits.add(credit);
+                acc.trail.add(new FormulaLine("ART_INNOVATION", "Crédit d'Impôt Innovation (CII 20%)", cii,
+                    rules.innovationArt().ciiRatePercent(), credit, "art. 244 quater B CGI"));
+            }
+            BigDecimal royaltyRate = nz(opt.trademarkRoyaltyRate()).min(new BigDecimal("15"));
+            if (royaltyRate.signum() > 0) {
+                acc.royaltyExpense = pct(annualCaHt, royaltyRate);
+                acc.deductible = acc.deductible.add(acc.royaltyExpense);
+                BigDecimal psOnBnc = pct(acc.royaltyExpense.multiply(new BigDecimal("0.66")), rules.flatTax().socialLeviesPercent());
+                acc.royaltyPersonalNet = acc.royaltyExpense.subtract(psOnBnc).max(BigDecimal.ZERO);
+                acc.trail.add(new FormulaLine("IP", "Redevance de marque (BNC 34% abattement, 0% charges)",
+                    annualCaHt, royaltyRate, acc.royaltyExpense, "INPI / BNC non-pro"));
+                acc.alerts.add(new ComplianceAlert("RISK", "TRADEMARK_AUDIT_GUARD",
+                    "Redevance de marque : exige un dépôt INPI personnel, un contrat de licence valorisé et une exploitation réelle (risque acte anormal de gestion).",
+                    "BOFiP / CE"));
+            }
+            BigDecimal ipBox = nz(opt.ipBoxEligibleProfit());
+            if (ipBox.signum() > 0) {
+                BigDecimal deltaRate = rules.corporateTax().standardRatePercent().subtract(rules.holding().ipBoxRatePercent());
+                acc.ipBoxSavings = pct(ipBox, deltaRate);
+                acc.isCredits = acc.isCredits.add(acc.ipBoxSavings);
+                acc.trail.add(new FormulaLine("IP", "IP Box logiciels/brevets (IS réduit 10%)", ipBox,
+                    rules.holding().ipBoxRatePercent(), acc.ipBoxSavings, "art. 238 CGI"));
+            }
+        }
+
+        BigDecimal standardNiches = nz(opt.personalNichesAmount()).min(rules.personalNiches().standardCap());
+        BigDecimal girardinInvest = nz(opt.girardinAmount());
+        BigDecimal girardinReduction = BigDecimal.ZERO;
+        if (girardinInvest.signum() > 0) {
+            BigDecimal remainingCap = rules.personalNiches().extendedCap().subtract(standardNiches).max(BigDecimal.ZERO);
+            girardinReduction = pct(girardinInvest, rules.personalNiches().girardinYieldPercent()).min(remainingCap);
+            acc.trail.add(new FormulaLine("NICHES", "Girardin Industriel (plafond 18 k€)", girardinInvest,
+                rules.personalNiches().girardinYieldPercent(), girardinReduction, "art. 199 undecies B CGI"));
+        }
+        acc.irReduction = standardNiches.add(girardinReduction);
+        if (standardNiches.signum() > 0) {
+            acc.trail.add(new FormulaLine("NICHES", "Niches fiscales IR (plafond 10 k€)", standardNiches, null, standardNiches, "art. 200-0 A CGI"));
+        }
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v.max(BigDecimal.ZERO);
+    }
+
+    private static BigDecimal pct(BigDecimal base, BigDecimal ratePercent) {
+        return base.multiply(ratePercent).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+    }
+}

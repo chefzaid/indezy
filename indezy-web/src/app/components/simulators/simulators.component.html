@@ -1,0 +1,970 @@
+<div class="simulators-page">
+  <app-page-header icon="calculate" [title]="'simulators.title' | translate" [subtitle]="'simulators.subtitle' | translate">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="year-select">
+      <mat-label>{{ 'simulators.taxYear' | translate }}</mat-label>
+      <mat-select [(ngModel)]="input.taxYear" (selectionChange)="runCompare(); runLab()" data-sim-tax-year>
+        <mat-option [value]="2026">2026 (LFSS/LFI)</mat-option>
+        <mat-option [value]="2027">2027 ({{ 'simulators.provisional' | translate }})</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <button mat-stroked-button type="button" (click)="prefillFromWorkspace()" [disabled]="prefilling" data-sim-prefill>
+      <mat-icon>auto_fix_high</mat-icon>
+      {{ 'simulators.prefill' | translate }}
+    </button>
+    <button mat-flat-button color="primary" type="button" (click)="onTabChange(5)" data-sim-goto-scenarios>
+      <mat-icon>bookmark</mat-icon>
+      {{ 'simulators.tabs.scenarios' | translate }}
+    </button>
+  </app-page-header>
+
+  <mat-card class="disclaimer-banner" role="note" data-sim-disclaimer>
+    <mat-card-content>
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span>{{ 'simulators.disclaimer' | translate }}</span>
+    </mat-card-content>
+  </mat-card>
+
+  <div class="presets-bar" aria-label="Presets">
+    <span class="presets-label">{{ 'simulators.presets.title' | translate }}</span>
+    <div class="presets-chips">
+      @for (preset of presets; track preset.id) {
+        <button mat-stroked-button type="button" class="preset-chip" [class.active]="selectedPresetId === preset.id"
+          (click)="applyPreset(preset)" [attr.data-sim-preset]="preset.id">
+          {{ preset.labelKey | translate }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Shared baseline inputs bar -->
+  <mat-card class="shared-inputs-card">
+    <mat-card-content class="inputs-grid">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'simulators.inputs.tjm' | translate }}</mat-label>
+        <input matInput type="number" min="0" max="50000" step="10" [(ngModel)]="input.tjm" autocomplete="off" data-sim-tjm>
+        <span matTextSuffix>€</span>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'simulators.inputs.billedDays' | translate }}</mat-label>
+        <input matInput type="number" min="0" max="365" [(ngModel)]="input.billedDays" autocomplete="off" data-sim-days>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'simulators.inputs.forfaitRevenue' | translate }}</mat-label>
+        <input matInput type="number" min="0" step="500" [(ngModel)]="input.forfaitRevenue" autocomplete="off">
+        <span matTextSuffix>€</span>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'simulators.inputs.children' | translate }}</mat-label>
+        <input matInput type="number" min="0" max="12" [(ngModel)]="input.household.children" autocomplete="off">
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'simulators.inputs.spouseIncome' | translate }}</mat-label>
+        <input matInput type="number" min="0" step="1000" [(ngModel)]="input.household.spouseTaxableIncome" autocomplete="off">
+        <span matTextSuffix>€</span>
+      </mat-form-field>
+      <div class="toggles-cell">
+        <mat-checkbox [(ngModel)]="input.household.married">{{ 'simulators.inputs.married' | translate }}</mat-checkbox>
+        <mat-checkbox [(ngModel)]="input.remuneration.acreEligible">{{ 'simulators.inputs.acre' | translate }}</mat-checkbox>
+        <mat-checkbox [(ngModel)]="input.household.microVersementLiberatoire">{{ 'simulators.inputs.vfl' | translate }}</mat-checkbox>
+      </div>
+      <div class="ca-preview">
+        <span class="ca-label">{{ 'simulators.inputs.annualCaHt' | translate }}</span>
+        <strong class="ca-value" data-sim-ca-preview>{{ annualRevenuePreview | number:'1.0-0' }} €</strong>
+        <button mat-flat-button color="primary" type="button" (click)="runCompare(); runLab()" data-sim-recompute>
+          <mat-icon>refresh</mat-icon>
+          {{ 'simulators.recompute' | translate }}
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-tab-group [selectedIndex]="activeTabIndex" (selectedIndexChange)="onTabChange($event)" class="sim-tabs">
+    <!-- TAB 1: STATUS COMPARATOR -->
+    <mat-tab [label]="'simulators.tabs.compare' | translate">
+      <div class="tab-panel" data-sim-tab-compare>
+        <div class="section-toolbar">
+          <div class="toolbar-actions">
+            <button mat-stroked-button type="button" (click)="toggleAllStatuses()" data-sim-toggle-statuses>
+              <mat-icon>{{ showAllStatuses ? 'unfold_less' : 'unfold_more' }}</mat-icon>
+              {{ (showAllStatuses ? 'simulators.compare.showCore' : 'simulators.compare.showAll') | translate }}
+            </button>
+            <button mat-stroked-button type="button" (click)="showChartTable = !showChartTable">
+              <mat-icon>{{ showChartTable ? 'bar_chart' : 'table_chart' }}</mat-icon>
+              {{ (showChartTable ? 'simulators.compare.showChart' : 'simulators.compare.showChartTable') | translate }}
+            </button>
+          </div>
+          @if (comparison; as cmp) {
+            <div class="winner-chips">
+              @if (cmp.bestByCash) {
+                <span class="badge-chip cash">
+                  <mat-icon aria-hidden="true">payments</mat-icon>
+                  {{ 'simulators.compare.bestCash' | translate }}: <strong>{{ 'simulators.statuses.' + cmp.bestByCash | translate }}</strong>
+                </span>
+              }
+              @if (cmp.bestByWealth) {
+                <span class="badge-chip wealth">
+                  <mat-icon aria-hidden="true">savings</mat-icon>
+                  {{ 'simulators.compare.bestWealth' | translate }}: <strong>{{ 'simulators.statuses.' + cmp.bestByWealth | translate }}</strong>
+                </span>
+              }
+            </div>
+          }
+        </div>
+
+        @if (loadingCompare) {
+          <div class="loading-box"><mat-spinner diameter="36"></mat-spinner></div>
+        } @else if (comparison; as cmp) {
+          <mat-card class="chart-card">
+            <mat-card-header>
+              <mat-card-title>{{ 'simulators.compare.chartTitle' | translate }}</mat-card-title>
+              <div class="chart-legend" aria-hidden="true">
+                <span><i class="dot cash"></i>{{ 'simulators.cols.netCash' | translate }}</span>
+                <span><i class="dot perks"></i>{{ 'simulators.cols.perksSavings' | translate }}</span>
+                <span><i class="dot retained"></i>{{ 'simulators.cols.retained' | translate }}</span>
+                <span><i class="dot social"></i>{{ 'simulators.cols.social' | translate }}</span>
+                <span><i class="dot tax"></i>{{ 'simulators.cols.taxes' | translate }}</span>
+              </div>
+            </mat-card-header>
+            <mat-card-content>
+              @if (!showChartTable) {
+                <canvas #compareChart class="compare-canvas" role="img" [attr.aria-label]="'simulators.compare.chartTitle' | translate"></canvas>
+              } @else {
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>{{ 'simulators.cols.status' | translate }}</th>
+                        <th class="num">{{ 'simulators.cols.netCash' | translate }}</th>
+                        <th class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
+                        <th class="num">{{ 'simulators.cols.retained' | translate }}</th>
+                        <th class="num">{{ 'simulators.cols.social' | translate }}</th>
+                        <th class="num">{{ 'simulators.cols.taxes' | translate }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of cmp.results; track r.status) {
+                        <tr>
+                          <td>{{ 'simulators.statuses.' + r.status | translate }}</td>
+                          <td class="num">{{ r.netImmediateCashAnnual | number:'1.0-0' }} €</td>
+                          <td class="num">{{ (r.taxFreePerksAnnual + r.retirementAndSavingsAnnual) | number:'1.0-0' }} €</td>
+                          <td class="num">{{ r.retainedCompanyCashAnnual | number:'1.0-0' }} €</td>
+                          <td class="num">{{ r.socialContributions | number:'1.0-0' }} €</td>
+                          <td class="num">{{ (r.corporateTax + r.incomeTax + r.flatTaxAndPs + r.pumaTax) | number:'1.0-0' }} €</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card class="matrix-card">
+            <mat-card-content class="table-wrap">
+              <table class="data-table" data-sim-compare-table>
+                <thead>
+                  <tr>
+                    <th>{{ 'simulators.cols.status' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.social' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.is' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.irPfu' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.netMonthly' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.retained' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.totalWealth' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.retention' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.cdiEquiv' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.quarters' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of cmp.results; track r.status) {
+                    <tr class="clickable" [class.selected]="inspectedResult?.status === r.status" (click)="inspectRow(r)"
+                      [attr.data-sim-row]="r.status">
+                      <td>
+                        <div class="status-cell">
+                          <strong>{{ 'simulators.statuses.' + r.status | translate }}</strong>
+                          @if (r.alerts.length) {
+                            <span class="alert-dot" [matTooltip]="r.alerts[0].message">{{ r.alerts.length }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td class="num">{{ r.socialContributions | number:'1.0-0' }} €</td>
+                      <td class="num">{{ r.corporateTax | number:'1.0-0' }} €</td>
+                      <td class="num">{{ (r.incomeTax + r.flatTaxAndPs + r.pumaTax) | number:'1.0-0' }} €</td>
+                      <td class="num strong">{{ r.netImmediateCashMonthly | number:'1.0-0' }} €</td>
+                      <td class="num">{{ (r.taxFreePerksAnnual + r.retirementAndSavingsAnnual) | number:'1.0-0' }} €</td>
+                      <td class="num">{{ r.retainedCompanyCashAnnual | number:'1.0-0' }} €</td>
+                      <td class="num strong">{{ r.totalNetWealthAnnual | number:'1.0-0' }} €</td>
+                      <td class="num">{{ r.effectiveRetentionPercent | number:'1.1-1' }} %</td>
+                      <td class="num">{{ r.cdiEquivalentGrossAnnual | number:'1.0-0' }} €</td>
+                      <td class="num">{{ r.socialProtection.retirementQuarters }}/4</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </mat-card-content>
+          </mat-card>
+
+          @if (inspectedResult; as detail) {
+            <mat-card class="inspector-card" data-sim-inspector>
+              <mat-card-header>
+                <mat-card-title>{{ 'simulators.inspector.title' | translate }} — {{ 'simulators.statuses.' + detail.status | translate }}</mat-card-title>
+                <mat-card-subtitle>
+                  {{ 'simulators.inspector.protection' | translate: {
+                    quarters: detail.socialProtection.retirementQuarters,
+                    puma: (detail.socialProtection.pumaAmount | number:'1.0-0')
+                  } }}
+                </mat-card-subtitle>
+              </mat-card-header>
+              <mat-card-content>
+                @if (detail.alerts.length) {
+                  <div class="alerts-list">
+                    @for (a of detail.alerts; track $index) {
+                      <div class="alert-item" [class]="'sev-' + a.severity.toLowerCase()">
+                        <mat-icon aria-hidden="true">{{ a.severity === 'ERROR' ? 'error' : (a.severity === 'WARN' ? 'warning' : 'info') }}</mat-icon>
+                        <div>
+                          <strong>{{ a.code }}</strong> — {{ a.message }}
+                          @if (a.reference) { <span class="ref">({{ a.reference }})</span> }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+                <div class="table-wrap">
+                  <table class="data-table compact">
+                    <thead>
+                      <tr>
+                        <th>{{ 'simulators.inspector.category' | translate }}</th>
+                        <th>{{ 'simulators.inspector.step' | translate }}</th>
+                        <th class="num">{{ 'simulators.inspector.base' | translate }}</th>
+                        <th class="num">{{ 'simulators.inspector.rate' | translate }}</th>
+                        <th class="num">{{ 'simulators.inspector.amount' | translate }}</th>
+                        <th>{{ 'simulators.inspector.ref' | translate }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (line of detail.formulaTrail; track $index) {
+                        <tr>
+                          <td>{{ line.category }}</td>
+                          <td>{{ line.label }}</td>
+                          <td class="num">{{ line.base | number:'1.0-0' }} €</td>
+                          <td class="num">{{ line.ratePercent !== null ? (line.ratePercent | number:'1.1-2') + ' %' : '—' }}</td>
+                          <td class="num strong">{{ line.amount | number:'1.0-0' }} €</td>
+                          <td class="ref">{{ line.reference }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
+        }
+      </div>
+    </mat-tab>
+
+    <!-- TAB 2: OPTIMIZATION LAB -->
+    <mat-tab [label]="'simulators.tabs.lab' | translate">
+      <div class="tab-panel" data-sim-tab-lab>
+        <div class="lab-controls-bar">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.lab.status' | translate }}</mat-label>
+            <mat-select [(ngModel)]="input.status" (selectionChange)="runLab()" data-sim-lab-status>
+              @for (st of allStatuses; track st) {
+                <mat-option [value]="st">{{ 'simulators.statuses.' + st | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-button-toggle-group [(ngModel)]="disclosureTier" [attr.aria-label]="'simulators.lab.tier' | translate">
+            <mat-button-toggle value="essential">{{ 'simulators.lab.tiers.essential' | translate }}</mat-button-toggle>
+            <mat-button-toggle value="optimized">{{ 'simulators.lab.tiers.optimized' | translate }}</mat-button-toggle>
+            <mat-button-toggle value="expert">{{ 'simulators.lab.tiers.expert' | translate }}</mat-button-toggle>
+          </mat-button-toggle-group>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.lab.objective' | translate }}</mat-label>
+            <mat-select [(ngModel)]="objective">
+              @for (obj of objectives; track obj) {
+                <mat-option [value]="obj">{{ 'simulators.objectives.' + obj | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <button mat-flat-button color="primary" type="button" (click)="runAutoOptimize()" [disabled]="loadingLab" data-sim-auto-optimize>
+            <mat-icon>auto_awesome</mat-icon>
+            {{ 'simulators.lab.autoOptimize' | translate }}
+          </button>
+          <button mat-stroked-button type="button" (click)="runLab()" [disabled]="loadingLab">
+            <mat-icon>play_arrow</mat-icon>
+            {{ 'simulators.recompute' | translate }}
+          </button>
+        </div>
+
+        @if (optimizeResult; as opt) {
+          <mat-card class="optimize-banner" data-sim-optimize-banner>
+            <mat-card-content>
+              <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+              <span>
+                {{ 'simulators.lab.optimizeSummary' | translate: {
+                  salaryPct: (opt.optimalSalaryShare * 100 | number:'1.0-0'),
+                  mode: (opt.optimalBaremeDividends ? 'Barème IR' : 'PFU 31.4%'),
+                  gain: (opt.wealthGainAnnual | number:'1.0-0')
+                } }}
+              </span>
+            </mat-card-content>
+          </mat-card>
+        }
+
+        @if (labResult; as res) {
+          <div class="kpi-strip">
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.cols.netMonthly' | translate }}</span><strong class="k-val">{{ res.netImmediateCashMonthly | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.cols.perksSavings' | translate }}</span><strong class="k-val">{{ (res.taxFreePerksAnnual + res.retirementAndSavingsAnnual) | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.cols.retained' | translate }}</span><strong class="k-val">{{ res.retainedCompanyCashAnnual | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.cols.totalWealth' | translate }}</span><strong class="k-val">{{ res.totalNetWealthAnnual | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.cols.retention' | translate }}</span><strong class="k-val">{{ res.effectiveRetentionPercent | number:'1.1-1' }} %</strong></mat-card>
+          </div>
+        }
+
+        <div class="levers-grid">
+          <!-- Essential tier: Remuneration mix & basic operating costs -->
+          <mat-card>
+            <mat-card-header><mat-card-title>{{ 'simulators.lab.cards.remuneration' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-content class="form-stack">
+              <label class="slider-label">
+                {{ 'simulators.lab.salaryShare' | translate }}: <strong>{{ (input.remuneration.salaryShare * 100) | number:'1.0-0' }} %</strong>
+              </label>
+              <mat-slider min="0" max="1" step="0.05"><input matSliderThumb [(ngModel)]="input.remuneration.salaryShare" autocomplete="off"></mat-slider>
+              <mat-checkbox [(ngModel)]="input.remuneration.distributeDividends">{{ 'simulators.lab.distributeDividends' | translate }}</mat-checkbox>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'simulators.lab.shareCapital' | translate }}</mat-label>
+                <input matInput type="number" min="1" [(ngModel)]="input.remuneration.shareCapital" autocomplete="off">
+                <span matTextSuffix>€</span>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'simulators.lab.portageFeeRate' | translate }}</mat-label>
+                <input matInput type="number" min="0" max="20" step="0.5" [(ngModel)]="input.remuneration.portageFeeRate" autocomplete="off">
+                <span matTextSuffix>%</span>
+              </mat-form-field>
+              <mat-checkbox [(ngModel)]="input.remuneration.hasEmployee">{{ 'simulators.lab.hasEmployee' | translate }}</mat-checkbox>
+              @if (input.remuneration.hasEmployee) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.lab.employeeGross' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="500" [(ngModel)]="input.remuneration.employeeAnnualGross" autocomplete="off">
+                  <span matTextSuffix>€</span>
+                </mat-form-field>
+              }
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card>
+            <mat-card-header><mat-card-title>{{ 'simulators.lab.cards.mobility' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-content class="form-stack">
+              <div class="two-col">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.lab.kmPerYear' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="500" [(ngModel)]="input.expenses.kmPerYear" autocomplete="off">
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.lab.horsepower' | translate }}</mat-label>
+                  <input matInput type="number" min="3" max="10" [(ngModel)]="input.expenses.vehicleHorsepower" autocomplete="off">
+                </mat-form-field>
+              </div>
+              <mat-checkbox [(ngModel)]="input.expenses.vehicleElectric">{{ 'simulators.lab.vehicleElectric' | translate }}</mat-checkbox>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'simulators.lab.companyBike' | translate }}</mat-label>
+                <input matInput type="number" min="0" step="100" [(ngModel)]="input.expenses.companyBikeLeaseAnnual" autocomplete="off">
+                <span matTextSuffix>€</span>
+              </mat-form-field>
+              <div class="two-col">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.lab.gdDays' | translate }}</mat-label>
+                  <input matInput type="number" min="0" max="250" [(ngModel)]="input.expenses.grandDeplacementDays" autocomplete="off">
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.lab.mealAloneDays' | translate }}</mat-label>
+                  <input matInput type="number" min="0" max="250" [(ngModel)]="input.expenses.mealAloneDays" autocomplete="off">
+                </mat-form-field>
+              </div>
+              <mat-checkbox [(ngModel)]="input.expenses.grandDeplacementParis">{{ 'simulators.lab.gdParis' | translate }}</mat-checkbox>
+            </mat-card-content>
+          </mat-card>
+
+          @if (disclosureTier === 'optimized' || disclosureTier === 'expert') {
+            <mat-card>
+              <mat-card-header><mat-card-title>{{ 'simulators.lab.cards.benefits' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content class="form-stack">
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.cesu' | translate }}</mat-label>
+                    <input matInput type="number" min="0" max="2591" [(ngModel)]="input.optimizations.cesuAnnual" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.ancv' | translate }}</mat-label>
+                    <input matInput type="number" min="0" max="1867" [(ngModel)]="input.optimizations.ancvAnnual" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                </div>
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.fmd' | translate }}</mat-label>
+                    <input matInput type="number" min="0" max="900" [(ngModel)]="input.optimizations.fmdAnnual" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.remoteDays' | translate }}</mat-label>
+                    <input matInput type="number" min="0" max="5" [(ngModel)]="input.optimizations.remoteDaysPerWeek" autocomplete="off">
+                  </mat-form-field>
+                </div>
+                <mat-checkbox [(ngModel)]="input.optimizations.mayCseEnabled">{{ 'simulators.lab.mayCse' | translate }}</mat-checkbox>
+                @if (input.optimizations.mayCseEnabled) {
+                  <div class="two-col">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ 'simulators.lab.giftEvents' | translate }}</mat-label>
+                      <input matInput type="number" min="0" max="11" [(ngModel)]="input.optimizations.chequesCadeauxEvents" autocomplete="off">
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ 'simulators.lab.trDays' | translate }}</mat-label>
+                      <input matInput type="number" min="0" max="230" [(ngModel)]="input.optimizations.titresRestaurantDays" autocomplete="off">
+                    </mat-form-field>
+                  </div>
+                }
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.lab.creche' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.crecheAnnual" autocomplete="off">
+                  <span matTextSuffix>€</span>
+                </mat-form-field>
+              </mat-card-content>
+            </mat-card>
+
+            <mat-card>
+              <mat-card-header><mat-card-title>{{ 'simulators.lab.cards.savings' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content class="form-stack">
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.pee' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="200" [(ngModel)]="input.optimizations.peeEmployerAbondement" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.percol' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="200" [(ngModel)]="input.optimizations.percolEmployerAbondement" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                </div>
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.interessement' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.interessementAmount" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.perIn' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.perIndividuelContribution" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                </div>
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.madelin' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="200" [(ngModel)]="input.optimizations.madelinMutuellePrevoyance" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.vplrQuarters' | translate }}</mat-label>
+                    <input matInput type="number" min="0" max="12" [(ngModel)]="input.optimizations.rachatTrimestresCount" autocomplete="off">
+                  </mat-form-field>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
+
+          @if (disclosureTier === 'expert') {
+            <mat-card>
+              <mat-card-header><mat-card-title>{{ 'simulators.lab.cards.expert' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content class="form-stack">
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.art' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.artPurchaseAnnual" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.mecenat' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.mecenatAnnual" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                </div>
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.cir' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.cirEligibleExpenses" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.cii' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.ciiEligibleExpenses" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                </div>
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.trademarkRate' | translate }}</mat-label>
+                    <input matInput type="number" min="0" max="15" step="0.5" [(ngModel)]="input.optimizations.trademarkRoyaltyRate" autocomplete="off">
+                    <span matTextSuffix>%</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.ipBox' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.ipBoxEligibleProfit" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                </div>
+                <div class="two-col">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.personalNiches' | translate }}</mat-label>
+                    <input matInput type="number" min="0" max="10000" step="500" [(ngModel)]="input.optimizations.personalNichesAmount" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'simulators.lab.girardin' | translate }}</mat-label>
+                    <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.girardinAmount" autocomplete="off">
+                    <span matTextSuffix>€</span>
+                  </mat-form-field>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
+        </div>
+
+        @if (labResult && labResult.optimizationDeltas.length) {
+          <mat-card class="deltas-card">
+            <mat-card-header><mat-card-title>{{ 'simulators.lab.deltasTitle' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <ul class="deltas-list">
+                @for (d of labResult.optimizationDeltas; track d.code) {
+                  <li [class.ineligible]="!d.eligible">
+                    <div>
+                      <strong>{{ d.label }}</strong>
+                      <span class="delta-note">{{ d.note }}</span>
+                    </div>
+                    <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} €/an</strong>
+                  </li>
+                }
+              </ul>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    </mat-tab>
+
+    <!-- TAB 3: HOLDING, MÈRE-FILLE & SCI -->
+    <mat-tab [label]="'simulators.tabs.holding' | translate">
+      <div class="tab-panel" data-sim-tab-holding>
+        <mat-card>
+          <mat-card-content class="inputs-grid">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'simulators.holding.overhead' | translate }}</mat-label>
+              <input matInput type="number" min="0" step="250" [(ngModel)]="input.optimizations.holdingOverheadAnnual" autocomplete="off">
+              <span matTextSuffix>€</span>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'simulators.holding.sciPrice' | translate }}</mat-label>
+              <input matInput type="number" min="0" step="10000" [(ngModel)]="input.optimizations.sciPurchasePrice" autocomplete="off">
+              <span matTextSuffix>€</span>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'simulators.holding.sciYield' | translate }}</mat-label>
+              <input matInput type="number" min="0" max="20" step="0.5" [(ngModel)]="input.optimizations.sciGrossYieldPercent" autocomplete="off">
+              <span matTextSuffix>%</span>
+            </mat-form-field>
+            <div class="toggles-cell">
+              <mat-checkbox [(ngModel)]="input.optimizations.holdingIntegrationFiscale">{{ 'simulators.holding.integrationFiscale' | translate }}</mat-checkbox>
+              <mat-checkbox [(ngModel)]="input.optimizations.sciIsMode">{{ 'simulators.holding.sciIsMode' | translate }}</mat-checkbox>
+            </div>
+            <button mat-flat-button color="primary" type="button" (click)="runHolding()" [disabled]="loadingHolding" data-sim-run-holding>
+              <mat-icon>account_tree</mat-icon>
+              {{ 'simulators.holding.compute' | translate }}
+            </button>
+          </mat-card-content>
+        </mat-card>
+
+        @if (holdingResult; as h) {
+          <div class="kpi-strip">
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.holding.upstreamDividend' | translate }}</span><strong class="k-val">{{ h.upstreamDividend | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.holding.qpfcTax' | translate }}</span><strong class="k-val">{{ h.holdingQpfcTax | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.holding.netInHolding' | translate }}</span><strong class="k-val">{{ h.netCashInHolding | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.holding.deferralGain' | translate }}</span><strong class="k-val">{{ h.holdingTaxDeferralGain | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.holding.breakEven' | translate }}</span><strong class="k-val">{{ h.breakEvenSurplus | number:'1.0-0' }} €</strong></mat-card>
+            @if (input.optimizations.sciPurchasePrice > 0) {
+              <mat-card class="kpi"><span class="k-label">{{ 'simulators.holding.sci10Yr' | translate }}</span><strong class="k-val">{{ h.sci10YrEquity | number:'1.0-0' }} €</strong></mat-card>
+            }
+          </div>
+        }
+      </div>
+    </mat-tab>
+
+    <!-- TAB 4: REVERSE TJM, ARE/ARCE & STAFF ROI -->
+    <mat-tab [label]="'simulators.tabs.reverse' | translate">
+      <div class="tab-panel" data-sim-tab-reverse>
+        <div class="levers-grid">
+          <mat-card>
+            <mat-card-header><mat-card-title>{{ 'simulators.reverse.tjmTitle' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="inline-row">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.reverse.targetNet' | translate }}</mat-label>
+                  <input matInput type="number" min="500" max="100000" step="250" [(ngModel)]="targetNetMonthly" autocomplete="off" data-sim-target-net>
+                  <span matTextSuffix>€/mois</span>
+                </mat-form-field>
+                <button mat-flat-button color="primary" type="button" (click)="runReverse()" [disabled]="loadingReverse" data-sim-run-reverse>
+                  {{ 'simulators.recompute' | translate }}
+                </button>
+              </div>
+              @if (reverseResult; as rev) {
+                <div class="table-wrap">
+                  <table class="data-table compact">
+                    <thead>
+                      <tr>
+                        <th>{{ 'simulators.cols.status' | translate }}</th>
+                        <th class="num">{{ 'simulators.reverse.requiredTjm' | translate }}</th>
+                        <th class="num">{{ 'simulators.reverse.requiredCa' | translate }}</th>
+                        <th class="num">{{ 'simulators.cols.retention' | translate }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of rev.byStatus; track row.status) {
+                        <tr>
+                          <td>{{ 'simulators.statuses.' + row.status | translate }}</td>
+                          <td class="num strong">{{ row.requiredTjm | number:'1.0-0' }} €/j</td>
+                          <td class="num">{{ row.requiredAnnualCaHt | number:'1.0-0' }} €</td>
+                          <td class="num">{{ row.effectiveRetentionPercent | number:'1.1-1' }} %</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card>
+            <mat-card-header><mat-card-title>{{ 'simulators.reverse.areTitle' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-content class="form-stack">
+              <div class="two-col">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.reverse.areDaily' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="5" [(ngModel)]="input.remuneration.areDailyAmount" autocomplete="off">
+                  <span matTextSuffix>€/j</span>
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.reverse.areDays' | translate }}</mat-label>
+                  <input matInput type="number" min="0" max="730" [(ngModel)]="input.remuneration.areRemainingDays" autocomplete="off">
+                </mat-form-field>
+              </div>
+              <div class="inline-row">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.reverse.horizonMonths' | translate }}</mat-label>
+                  <input matInput type="number" min="12" max="36" [(ngModel)]="areHorizonMonths" autocomplete="off">
+                </mat-form-field>
+                <button mat-flat-button color="primary" type="button" (click)="runAreArce()" [disabled]="loadingAre" data-sim-run-are>
+                  {{ 'simulators.recompute' | translate }}
+                </button>
+              </div>
+              @if (areResult; as are) {
+                <div class="are-summary" data-sim-are-result>
+                  <p class="winner">{{ 'simulators.reverse.recommended' | translate }}: <strong>{{ are.recommended }}</strong></p>
+                  <div class="two-col">
+                    <div class="mini-box">
+                      <span>{{ 'simulators.reverse.maintienTotal' | translate }}</span>
+                      <strong>{{ are.maintienTotalWealth | number:'1.0-0' }} €</strong>
+                      <small>ARE: {{ are.maintienAreReceived | number:'1.0-0' }} € + Tréso: {{ are.maintienCorporateRetained | number:'1.0-0' }} €</small>
+                    </div>
+                    <div class="mini-box">
+                      <span>{{ 'simulators.reverse.arceTotal' | translate }}</span>
+                      <strong>{{ are.arceTotalWealth | number:'1.0-0' }} €</strong>
+                      <small>Capital: {{ are.arceGrossCapital | number:'1.0-0' }} € (Reliquat: {{ are.arceReliquatRights | number:'1.0-0' }} €)</small>
+                    </div>
+                  </div>
+                </div>
+              }
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card>
+            <mat-card-header><mat-card-title>{{ 'simulators.reverse.staffTitle' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-content class="form-stack">
+              <div class="inline-row">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'simulators.lab.employeeGross' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="500" [(ngModel)]="input.remuneration.employeeAnnualGross" autocomplete="off">
+                  <span matTextSuffix>€/an</span>
+                </mat-form-field>
+                <button mat-flat-button color="primary" type="button" (click)="runStaffRoi()" [disabled]="loadingStaff" data-sim-run-staff>
+                  {{ 'simulators.recompute' | translate }}
+                </button>
+              </div>
+              @if (staffRoiResult; as staff) {
+                <div class="mini-box" [class.positive]="staff.netPositive" data-sim-staff-result>
+                  <span>{{ 'simulators.reverse.staffNetImpact' | translate }}</span>
+                  <strong>{{ staff.netFinancialImpact > 0 ? '+' : '' }}{{ staff.netFinancialImpact | number:'1.0-0' }} €/an</strong>
+                  <small>
+                    {{ 'simulators.reverse.staffBreakdown' | translate: {
+                      cost: (staff.employeeTotalEmployerCost | number:'1.0-0'),
+                      unlocked: (staff.unlockedPerksAndSavings | number:'1.0-0'),
+                      tax: (staff.unlockedTaxSavings | number:'1.0-0')
+                    } }}
+                  </small>
+                </div>
+              }
+            </mat-card-content>
+          </mat-card>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- TAB 5: MULTI-YEAR TRAJECTORY -->
+    <mat-tab [label]="'simulators.tabs.projection' | translate">
+      <div class="tab-panel" data-sim-tab-projection>
+        <div class="section-toolbar">
+          <div class="toolbar-actions">
+            <button mat-stroked-button type="button" (click)="addProjectionYear()" [disabled]="multiYearSteps.length >= 10">
+              <mat-icon>add</mat-icon>
+              {{ 'simulators.projection.addYear' | translate }}
+            </button>
+            <button mat-flat-button color="primary" type="button" (click)="runMultiYear()" [disabled]="loadingProjection" data-sim-run-projection>
+              <mat-icon>timeline</mat-icon>
+              {{ 'simulators.recompute' | translate }}
+            </button>
+          </div>
+        </div>
+
+        <mat-card>
+          <mat-card-content class="table-wrap">
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>{{ 'simulators.projection.year' | translate }}</th>
+                  <th>{{ 'simulators.cols.status' | translate }}</th>
+                  <th>{{ 'simulators.inputs.tjm' | translate }}</th>
+                  <th>{{ 'simulators.inputs.billedDays' | translate }}</th>
+                  <th>{{ 'simulators.inputs.acre' | translate }}</th>
+                  <th>ARE</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (step of multiYearSteps; track step.yearOffset; let i = $index) {
+                  <tr>
+                    <td><strong>{{ input.taxYear + step.yearOffset }}</strong></td>
+                    <td>
+                      <select class="native-select" [(ngModel)]="step.status" [attr.aria-label]="'simulators.cols.status' | translate">
+                        @for (st of allStatuses; track st) {
+                          <option [value]="st">{{ 'simulators.statuses.' + st | translate }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td><input class="native-num" type="number" min="0" [(ngModel)]="step.tjm" autocomplete="off"></td>
+                    <td><input class="native-num" type="number" min="0" max="365" [(ngModel)]="step.billedDays" autocomplete="off"></td>
+                    <td><mat-checkbox [(ngModel)]="step.acreEligible"></mat-checkbox></td>
+                    <td>
+                      <select class="native-select" [(ngModel)]="step.areMode" aria-label="ARE">
+                        @for (m of areModes; track m) {
+                          <option [value]="m">{{ m }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td>
+                      <button mat-icon-button type="button" (click)="removeProjectionYear(i)" [disabled]="multiYearSteps.length <= 2"
+                        [attr.aria-label]="'common.delete' | translate">
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </mat-card-content>
+        </mat-card>
+
+        @if (multiYearResult; as proj) {
+          <div class="kpi-strip">
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.cumCash' | translate }}</span><strong class="k-val">{{ proj.cumulativeCash | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.cumPerks' | translate }}</span><strong class="k-val">{{ proj.cumulativePerksAndSavings | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.cumRetained' | translate }}</span><strong class="k-val">{{ proj.cumulativeRetained | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.cumTotal' | translate }}</span><strong class="k-val">{{ proj.cumulativeTotalWealth | number:'1.0-0' }} €</strong></mat-card>
+            <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.totalQuarters' | translate }}</span><strong class="k-val">{{ proj.totalRetirementQuarters }}</strong></mat-card>
+          </div>
+          <mat-card>
+            <mat-card-content class="table-wrap">
+              <table class="data-table compact" data-sim-projection-table>
+                <thead>
+                  <tr>
+                    <th>{{ 'simulators.projection.year' | translate }}</th>
+                    <th>{{ 'simulators.cols.status' | translate }}</th>
+                    <th class="num">{{ 'simulators.inputs.annualCaHt' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.netCash' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.retained' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.totalWealth' | translate }}</th>
+                    <th class="num">{{ 'simulators.projection.cumTotal' | translate }}</th>
+                    <th class="num">{{ 'simulators.cols.quarters' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (y of proj.years; track y.calendarYear) {
+                    <tr>
+                      <td><strong>{{ y.calendarYear }}</strong></td>
+                      <td>{{ 'simulators.statuses.' + y.status | translate }}</td>
+                      <td class="num">{{ y.annualRevenueHt | number:'1.0-0' }} €</td>
+                      <td class="num">{{ y.netImmediateCash | number:'1.0-0' }} €</td>
+                      <td class="num">{{ y.perksAndSavings | number:'1.0-0' }} €</td>
+                      <td class="num">{{ y.retainedCash | number:'1.0-0' }} €</td>
+                      <td class="num strong">{{ y.totalWealthYear | number:'1.0-0' }} €</td>
+                      <td class="num strong">{{ y.cumulativeWealth | number:'1.0-0' }} €</td>
+                      <td class="num">{{ y.retirementQuarters }}/4</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    </mat-tab>
+
+    <!-- TAB 6: SAVED SCENARIOS, DIFF & CPA EXPORT -->
+    <mat-tab [label]="'simulators.tabs.scenarios' | translate">
+      <div class="tab-panel" data-sim-tab-scenarios>
+        <mat-card>
+          <mat-card-header><mat-card-title>{{ 'simulators.scenarios.saveCurrent' | translate }}</mat-card-title></mat-card-header>
+          <mat-card-content class="inputs-grid">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'simulators.scenarios.name' | translate }}</mat-label>
+              <input matInput type="text" maxlength="120" [(ngModel)]="scenarioName" autocomplete="off" data-sim-scenario-name>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'simulators.scenarios.description' | translate }}</mat-label>
+              <input matInput type="text" maxlength="500" [(ngModel)]="scenarioDescription" autocomplete="off">
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="button" (click)="saveScenario()" [disabled]="savingScenario" data-sim-save-scenario>
+              <mat-icon>save</mat-icon>
+              {{ (editingScenarioId ? 'common.update' : 'common.save') | translate }}
+            </button>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card>
+          <mat-card-header><mat-card-title>{{ 'simulators.scenarios.savedList' | translate }}</mat-card-title></mat-card-header>
+          <mat-card-content>
+            @if (scenarios.length === 0) {
+              <p class="empty-note">{{ 'simulators.scenarios.empty' | translate }}</p>
+            } @else {
+              <ul class="scenarios-list" data-sim-scenarios-list>
+                @for (s of scenarios; track s.id) {
+                  <li>
+                    <div class="sc-main">
+                      <mat-checkbox [checked]="selectedDiffIds.includes(s.id)" (change)="toggleDiffSelection(s.id)"
+                        [attr.aria-label]="'simulators.scenarios.selectDiff' | translate"></mat-checkbox>
+                      <button mat-icon-button type="button" (click)="toggleFavorite(s)" [attr.aria-label]="'simulators.scenarios.favorite' | translate">
+                        <mat-icon>{{ s.favorite ? 'star' : 'star_border' }}</mat-icon>
+                      </button>
+                      <div>
+                        <strong>{{ s.name }}</strong>
+                        <span class="sc-meta">{{ s.taxYear }} · {{ 'simulators.statuses.' + s.input.status | translate }} · {{ s.input.tjm }} €/j × {{ s.input.billedDays }} j</span>
+                        @if (s.description) { <p class="sc-desc">{{ s.description }}</p> }
+                      </div>
+                    </div>
+                    <div class="sc-actions">
+                      <button mat-stroked-button type="button" (click)="loadScenarioIntoEditor(s)">{{ 'simulators.scenarios.load' | translate }}</button>
+                      <button mat-stroked-button type="button" (click)="exportScenarioPdf(s)" [disabled]="exportingId === s.id" data-sim-export-pdf>
+                        <mat-icon>picture_as_pdf</mat-icon> PDF
+                      </button>
+                      <button mat-stroked-button type="button" (click)="exportScenarioCsv(s)" [disabled]="exportingId === s.id">
+                        <mat-icon>table_view</mat-icon> CSV
+                      </button>
+                      <button mat-stroked-button type="button" (click)="runAiReview(s)" [disabled]="aiLoadingId === s.id" data-sim-ai-review>
+                        <mat-icon>psychology</mat-icon> {{ 'simulators.scenarios.aiReview' | translate }}
+                      </button>
+                      <button mat-icon-button type="button" (click)="deleteScenario(s)" [attr.aria-label]="'common.delete' | translate">
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </mat-card-content>
+        </mat-card>
+
+        @if (diffResults.length >= 2) {
+          <mat-card>
+            <mat-card-header><mat-card-title>{{ 'simulators.scenarios.diffTitle' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-content class="table-wrap">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>{{ 'simulators.scenarios.metric' | translate }}</th>
+                    @for (d of diffResults; track d.scenario.id) {
+                      <th class="num">{{ d.scenario.name }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>{{ 'simulators.cols.status' | translate }}</td>
+                    @for (d of diffResults; track d.scenario.id) {
+                      <td class="num">{{ 'simulators.statuses.' + d.result.status | translate }}</td>
+                    }
+                  </tr>
+                  <tr>
+                    <td>{{ 'simulators.cols.netMonthly' | translate }}</td>
+                    @for (d of diffResults; track d.scenario.id) {
+                      <td class="num strong">{{ d.result.netImmediateCashMonthly | number:'1.0-0' }} €</td>
+                    }
+                  </tr>
+                  <tr>
+                    <td>{{ 'simulators.cols.totalWealth' | translate }}</td>
+                    @for (d of diffResults; track d.scenario.id) {
+                      <td class="num strong">{{ d.result.totalNetWealthAnnual | number:'1.0-0' }} €</td>
+                    }
+                  </tr>
+                  <tr>
+                    <td>{{ 'simulators.cols.retention' | translate }}</td>
+                    @for (d of diffResults; track d.scenario.id) {
+                      <td class="num">{{ d.result.effectiveRetentionPercent | number:'1.1-1' }} %</td>
+                    }
+                  </tr>
+                </tbody>
+              </table>
+            </mat-card-content>
+          </mat-card>
+        }
+
+        @if (aiReview; as review) {
+          <mat-card class="ai-review-card" data-sim-ai-result>
+            <mat-card-header>
+              <mat-card-title>{{ 'simulators.scenarios.aiReviewTitle' | translate }} — {{ aiReviewScenarioName }}</mat-card-title>
+            </mat-card-header>
+            <mat-card-content class="form-stack">
+              <p>{{ review.summary }}</p>
+              @if (review.traps.length) {
+                <h4>{{ 'simulators.scenarios.aiTraps' | translate }}</h4>
+                <ul>@for (t of review.traps; track $index) { <li>{{ t }}</li> }</ul>
+              }
+              @if (review.cpaQuestions.length) {
+                <h4>{{ 'simulators.scenarios.aiCpaQuestions' | translate }}</h4>
+                <ul>@for (q of review.cpaQuestions; track $index) { <li>{{ q }}</li> }</ul>
+              }
+              @if (review.nextActions.length) {
+                <h4>{{ 'simulators.scenarios.aiNextActions' | translate }}</h4>
+                <ul>@for (n of review.nextActions; track $index) { <li>{{ n }}</li> }</ul>
+              }
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

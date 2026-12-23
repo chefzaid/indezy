@@ -23,5 +23,7 @@ public enum AiFeature {
     /** The workspace's opportunities and notes searched by meaning. */
     SEARCH,
     /** An expense's receipt read to prefill it. */
-    RECEIPT
+    RECEIPT,
+    /** A fiscal/status simulation reviewed for traps and CPA questions. */
+    FISCAL_SIMULATION
 }

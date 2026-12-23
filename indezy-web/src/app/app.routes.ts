@@ -284,6 +284,12 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'simulators',
+    title: 'simulators.title',
+    loadComponent: () => import('./components/simulators/simulators.component').then(m => m.SimulatorsComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'network',
     title: 'network.feed.title',
     pathMatch: 'full',
