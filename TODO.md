@@ -376,7 +376,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Explicit legal disclaimer (*"AI-assisted review, not legal advice"*), matching `assets/legal/*/terms.md`.
   - **Security & tests:** Do not persist raw uploaded file unless user explicitly ticks *"Keep as project attachment"*; sanitize extracted text before prompt wrapping (`<contract>...</contract>` XML delimiters); unit tests with fixture contracts + integration test verifying ClamAV rejection and selective apply.
 
-- [ ] **Voice-to-CRM Quick Capture (Mobile PWA)**
+- [x] **Voice-to-CRM Quick Capture (Mobile PWA)**
   - **Goal:** Let a freelancer dictate a 20–30 second summary right after a recruiter phone call and turn it into clean CRM records in one tap.
   - **Backend & data model:**
     - Add `AiFeature.VOICE_CAPTURE` (Haiku by default) and `VoiceCaptureAiService` + `POST /api/ai/capture-note` accepting raw transcript text (max 3,000 chars) plus optional current `projectId`/`contactId`.

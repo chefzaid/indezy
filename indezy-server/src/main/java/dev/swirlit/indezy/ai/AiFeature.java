@@ -27,5 +27,7 @@ public enum AiFeature {
     /** A fiscal/status simulation reviewed for traps and CPA questions. */
     FISCAL_SIMULATION,
     /** A client/ESN contract or Purchase Order PDF/DOCX analyzed for terms and risk clauses. */
-    CONTRACT_ANALYSIS
+    CONTRACT_ANALYSIS,
+    /** A short dictated or pasted call note structured into CRM records. */
+    VOICE_CAPTURE
 }

@@ -74,6 +74,10 @@ export class KeyboardShortcutsService {
         event.preventDefault();
         void this.openSearch();
         break;
+      case 'v':
+        event.preventDefault();
+        void this.openVoiceCapture();
+        break;
       case 'h':
         event.preventDefault();
         this.openHelp();
@@ -117,6 +121,15 @@ export class KeyboardShortcutsService {
       });
     // Offline, or after a release whose files replaced this one's: said, rather than nothing happening.
     }, () => this.notifications.error('shortcuts.searchUnavailable'));
+  }
+
+  /** Dictate or paste a quick recruiter note and save it into CRM records. */
+  openVoiceCapture(): Promise<void> {
+    return import('../../components/voice-capture/voice-capture-dialog.component').then(({ VoiceCaptureDialogComponent }) => {
+      this.dialog.open(VoiceCaptureDialogComponent, {
+        width: '680px', maxWidth: '95vw', autoFocus: 'first-tabbable'
+      });
+    }, () => this.notifications.error('voiceCapture.parseError'));
   }
 
   openHelp(): void {

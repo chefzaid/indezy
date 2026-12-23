@@ -74,6 +74,7 @@ export class ShortcutHelpComponent {
     { key: 'N', label: 'shortcuts.newProject' },
     { key: 'F', label: 'shortcuts.search' },
     { key: 'S', label: 'shortcuts.globalSearch', alias: 'Ctrl / ⌘ + K' },
+    { key: 'V', label: 'shortcuts.voiceCapture' },
     { key: 'M', label: 'shortcuts.move' },
     { key: 'H', label: 'shortcuts.help' }
   ];
