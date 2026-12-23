@@ -122,9 +122,9 @@ describe('OfferService', () => {
     imported.flush({ id: 40 });
   });
 
-  it('loads a publisher by its name quietly', () => {
+  it('loads a publisher by its name quietly using query params safe for slashes', () => {
     service.publisher('Exemple / Conseil').subscribe();
-    const publisher = http.expectOne(`${api}/publishers/Exemple%20%2F%20Conseil`);
+    const publisher = http.expectOne(req => req.url === `${api}/publishers` && req.params.get('name') === 'Exemple / Conseil');
     expect(publisher.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     publisher.flush({});
   });

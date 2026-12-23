@@ -62,6 +62,10 @@ export class OfferSelectionBarComponent {
     this.act.emit({ update: { seen: true } });
   }
 
+  markUnseen(): void {
+    this.act.emit({ update: { seen: false } });
+  }
+
   add(): void {
     this.act.emit('add');
   }

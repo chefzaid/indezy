@@ -24,6 +24,10 @@ final class OfferChanges {
         if (rate != null && !rate.equals(rate(stored))) {
             changes.add(change(stored, collected, OfferChangeField.RATE, rate(stored), rate));
         }
+        String budget = budget(collected);
+        if (budget != null && !budget.equals(budget(stored))) {
+            changes.add(change(stored, collected, OfferChangeField.BUDGET, budget(stored), budget));
+        }
         String start = start(collected);
         if (start != null && !start.equals(start(stored))) {
             changes.add(change(stored, collected, OfferChangeField.START, start(stored), start));
@@ -41,6 +45,14 @@ final class OfferChanges {
             return null;
         }
         return Objects.toString(offer.getRateMin(), "") + "|" + Objects.toString(offer.getRateMax(), "");
+    }
+
+    /** "min|max", either side empty, or {@code null} without a forfait budget. */
+    static String budget(JobOffer offer) {
+        if (offer.getBudgetMin() == null && offer.getBudgetMax() == null) {
+            return null;
+        }
+        return Objects.toString(offer.getBudgetMin(), "") + "|" + Objects.toString(offer.getBudgetMax(), "");
     }
 
     /** "ASAP", an ISO day, or {@code null} without a start. */

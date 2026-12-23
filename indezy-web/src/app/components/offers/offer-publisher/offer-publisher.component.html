@@ -28,6 +28,10 @@
           </a>
         } @else {
           <span class="muted" data-publisher-no-client>{{ 'offers.publisher.noClient' | translate }}</span>
+          <a mat-stroked-button routerLink="/clients/new" [queryParams]="{ name: publisher.name, type: 'esn' }" data-publisher-add-crm>
+            <mat-icon>add_business</mat-icon>
+            {{ 'offers.publisher.addToCrm' | translate }}
+          </a>
         }
         <button mat-stroked-button type="button" (click)="toggleBlock()" [disabled]="busy" data-publisher-block>
           <mat-icon>{{ publisher.blockId ? 'visibility' : 'block' }}</mat-icon>
@@ -68,6 +72,12 @@
             <li class="muted">{{ 'offers.publisher.noOpenOffer' | translate }}</li>
           }
         </ul>
+        @if (publisher.openMissions > publisher.offers.length) {
+          <a mat-button routerLink="/offers" [queryParams]="{ q: publisher.name }" class="view-all-link" data-publisher-view-all>
+            <mat-icon>open_in_new</mat-icon>
+            {{ 'offers.publisher.viewAllInFeed' | translate:{ count: publisher.openMissions } }}
+          </a>
+        }
       </section>
       <section aria-labelledby="publisher-offers-title">
         <h2 id="publisher-offers-title">{{ 'offers.publisher.offers' | translate }}</h2>
@@ -78,7 +88,7 @@
               <span class="facts">
                 {{ offer.siteName }}
                 @if (rate(offer)) {
-                  · {{ rate(offer) }}
+                  · {{ rate(offer) }}@if (offer.pricingKind === 'FORFAIT') { ({{ 'offers.card.forfaitBudget' | translate }})}
                 }
                 @if (offer.city) {
                   · {{ offer.city }}
@@ -90,6 +100,12 @@
             <li class="muted">{{ 'offers.publisher.noOpenOffer' | translate }}</li>
           }
         </ul>
+        @if (publisher.openMissions > publisher.offers.length) {
+          <a mat-button routerLink="/offers" [queryParams]="{ q: publisher.name }" class="view-all-link" data-publisher-view-all>
+            <mat-icon>open_in_new</mat-icon>
+            {{ 'offers.publisher.viewAllInFeed' | translate:{ count: publisher.openMissions } }}
+          </a>
+        }
       </section>
     </div>
   }

@@ -3,30 +3,60 @@
 import { TranslateService } from '@ngx-translate/core';
 import { OfferChange } from '../../models/offer.models';
 
-/** The best rate of a "min|max" value: the top of its range, or the one rate it states. */
-function bestRate(value: string | undefined): number | undefined {
+/** Parses a "min|max" value into its bounds. */
+function parseBounds(value: string | undefined): { min?: number; max?: number } | null {
   if (!value) {
-    return undefined;
+    return null;
   }
   const [min, max] = value.split('|').map(part => (part ? Number(part) : undefined));
-  return max ?? min;
+  if (min === undefined && max === undefined) {
+    return null;
+  }
+  return { min, max };
+}
+
+/** Formats a single amount or a range "500–700 €" using the locale currency format. */
+function formatBounds(bounds: { min?: number; max?: number }, euros: (v: number) => string): string {
+  if (bounds.min !== undefined && bounds.max !== undefined && bounds.min !== bounds.max) {
+    return `${euros(bounds.min)}–${euros(bounds.max)}`;
+  }
+  const single = bounds.max ?? bounds.min;
+  return single === undefined ? '' : euros(single);
 }
 
 /** "Rate raised from €500 to €550", "Start moved to Nov 2", "Description rewritten"... in the interface's language. */
 export function describeOfferChange(change: OfferChange, translate: TranslateService, locale: string): string {
   const euros = (value: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
     .format(value);
-  if (change.field === 'RATE') {
-    const before = bestRate(change.before);
-    const after = bestRate(change.after);
-    if (after === undefined) {
-      return translate.instant('offers.history.rateChanged');
+  if (change.field === 'RATE' || change.field === 'BUDGET') {
+    const prefix = change.field === 'BUDGET' ? 'budget' : 'rate';
+    const before = parseBounds(change.before);
+    const after = parseBounds(change.after);
+    if (!after) {
+      return translate.instant(`offers.history.${prefix}Changed`);
     }
-    if (before === undefined) {
-      return translate.instant('offers.history.rateStated', { after: euros(after) });
+    const afterLabel = formatBounds(after, euros);
+    if (!before) {
+      return translate.instant(`offers.history.${prefix}Stated`, { after: afterLabel });
     }
-    const key = after > before ? 'rateRaised' : after < before ? 'rateLowered' : 'rateChanged';
-    return translate.instant(`offers.history.${key}`, { before: euros(before), after: euros(after) });
+    const beforeLabel = formatBounds(before, euros);
+    const beforeTop = before.max ?? before.min!;
+    const afterTop = after.max ?? after.min!;
+    const beforeFloor = before.min ?? before.max!;
+    const afterFloor = after.min ?? after.max!;
+    let direction: 'Raised' | 'Lowered' | 'Changed';
+    if (afterTop > beforeTop) {
+      direction = 'Raised';
+    } else if (afterTop < beforeTop) {
+      direction = 'Lowered';
+    } else if (afterFloor > beforeFloor) {
+      direction = 'Raised';
+    } else if (afterFloor < beforeFloor) {
+      direction = 'Lowered';
+    } else {
+      direction = 'Changed';
+    }
+    return translate.instant(`offers.history.${prefix}${direction}`, { before: beforeLabel, after: afterLabel });
   }
   if (change.field === 'START') {
     if (change.after === 'ASAP') {

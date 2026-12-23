@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 
 import java.time.Instant;
@@ -35,6 +36,10 @@ public record OfferPublisherDto(String key, String name, int openMissions, Integ
 
     /** One of its open offers. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Summary(Long id, String title, String siteName, Integer rateMin, Integer rateMax, String city, Instant publishedAt) {
+    public record Summary(Long id, String title, String siteName, Integer rateMin, Integer rateMax, String city, Instant publishedAt,
+                          OfferPricingKind pricingKind, Integer budgetMin, Integer budgetMax, String budgetCurrency) {
+        public Summary(Long id, String title, String siteName, Integer rateMin, Integer rateMax, String city, Instant publishedAt) {
+            this(id, title, siteName, rateMin, rateMax, city, publishedAt, null, null, null, null);
+        }
     }
 }

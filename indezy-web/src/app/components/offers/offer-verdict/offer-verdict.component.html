@@ -9,6 +9,12 @@
     </button>
   </div>
   @if (verdict; as verdict) {
+    @if (verdict.stale) {
+      <p class="stale-notice" role="status" data-offer-verdict-stale>
+        <mat-icon aria-hidden="true">update</mat-icon>
+        <span>{{ 'ai.triage.staleNotice' | translate }}</span>
+      </p>
+    }
     <p class="verdict" [class.good]="verdict.goodFit" [attr.data-offer-verdict-fit]="verdict.goodFit">
       <mat-icon aria-hidden="true">{{ verdict.goodFit ? 'thumb_up' : 'thumb_down' }}</mat-icon>
       <span>{{ verdict.verdict }}</span>

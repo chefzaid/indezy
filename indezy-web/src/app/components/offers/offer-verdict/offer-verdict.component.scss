@@ -90,3 +90,22 @@ mat-spinner {
     flex: none;
   }
 }
+
+.stale-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--app-chip-warning-bg);
+  color: var(--app-chip-warning-text);
+  font-size: 0.85rem;
+
+  mat-icon {
+    flex: none;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}

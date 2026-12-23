@@ -2,6 +2,7 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.dto.OfferFacetDto;
 import dev.swirlit.indezy.model.JobOffer;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
@@ -28,7 +29,10 @@ public class OfferMarketQueries {
 
     /** What the snapshot is computed from, one per offer. */
     public record Figures(Integer rateMin, Integer rateMax, WorkMode workMode, Integer remoteDaysPerWeek, String company,
-                          Instant publishedAt) {
+                          Instant publishedAt, Long copyGroup, OfferPricingKind pricingKind, Integer budgetMin, Integer budgetMax) {
+        public Figures(Integer rateMin, Integer rateMax, WorkMode workMode, Integer remoteDaysPerWeek, String company, Instant publishedAt) {
+            this(rateMin, rateMax, workMode, remoteDaysPerWeek, company, publishedAt, null, null, null, null);
+        }
     }
 
     private final EntityManager entityManager;
@@ -39,7 +43,8 @@ public class OfferMarketQueries {
         Root<JobOffer> root = query.from(JobOffer.class);
         Predicate where = found.toPredicate(root, query, cb);
         query.select(cb.construct(Figures.class, root.get("rateMin"), root.get("rateMax"), root.get("workMode"),
-                root.get("remoteDaysPerWeek"), root.get("company"), root.get("publishedAt")))
+                root.get("remoteDaysPerWeek"), root.get("company"), root.get("publishedAt"),
+                root.get("copyGroup"), root.get("pricingKind"), root.get("budgetMin"), root.get("budgetMax")))
             .where(where)
             .orderBy(List.of());
         return entityManager.createQuery(query).getResultList();

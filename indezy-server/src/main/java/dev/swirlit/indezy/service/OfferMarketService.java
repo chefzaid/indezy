@@ -8,6 +8,7 @@ import dev.swirlit.indezy.dto.OfferMarketDto.Rates;
 import dev.swirlit.indezy.dto.OfferMarketDto.Remote;
 import dev.swirlit.indezy.dto.OfferSearchRequest;
 import dev.swirlit.indezy.model.JobOffer;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.JobOfferSpecifications;
 import dev.swirlit.indezy.repository.OfferMarketQueries;
@@ -85,6 +86,13 @@ public class OfferMarketService {
         return snapshots.get(new Key(freelanceId, filtersOf(request)), now, key -> compute(freelanceId, request, now));
     }
 
+    /** Drops cached market snapshots for a workspace after site exclusions or publisher blocks change. */
+    public void invalidate(Long freelanceId) {
+        if (freelanceId != null) {
+            snapshots.forget(key -> Objects.equals(key.freelanceId(), freelanceId));
+        }
+    }
+
     static OfferSearchRequest filtersOf(OfferSearchRequest request) {
         // The request is read once and dropped with its HTTP request, so sharing its lists is safe.
         OfferSearchRequest filters = new OfferSearchRequest();
@@ -99,10 +107,33 @@ public class OfferMarketService {
     private OfferMarketDto compute(Long freelanceId, OfferSearchRequest request, Instant now) {
         OfferMatch.Profile profile = search.profileFor(freelanceId, request);
         Specification<JobOffer> found = JobOfferSpecifications.matching(request, freelanceId, profile, now, search.notesNaming(freelanceId, request));
-        List<Figures> figures = queries.figures(found);
-        List<Integer> rates = figures.stream().map(OfferMarketService::rate).filter(Objects::nonNull).sorted().toList();
-        return new OfferMarketDto(figures.size(), rates(figures, rates, profile.targetRate()), rateBins(rates), remote(figures),
+        List<Figures> figures = deduplicate(queries.figures(found));
+        boolean forfait = request.getPricingKind() == OfferPricingKind.FORFAIT;
+        List<Integer> values = figures.stream()
+            .map(offer -> forfait ? budget(offer) : dailyRate(offer))
+            .filter(Objects::nonNull)
+            .sorted()
+            .toList();
+        Rates summary = forfait ? budgetRates(values) : rates(figures, values, profile.targetRate());
+        return new OfferMarketDto(figures.size(), summary, rateBins(values, forfait ? 500 : BIN_WIDTH), remote(figures),
             queries.topSkills(found, TOP), intermediaries(figures), perDay(figures, now));
+    }
+
+    /** Keeps one offer per copyGroup so cross-posted missions are never counted twice in snapshot metrics. */
+    static List<Figures> deduplicate(List<Figures> figures) {
+        java.util.Set<Long> seenGroups = new java.util.HashSet<>();
+        List<Figures> unique = new ArrayList<>(figures.size());
+        for (Figures offer : figures) {
+            if (offer.copyGroup() == null || seenGroups.add(offer.copyGroup())) {
+                unique.add(offer);
+            }
+        }
+        return unique;
+    }
+
+    /** Daily rate midpoint, excluding fixed-price (FORFAIT) offers. */
+    static Integer dailyRate(Figures offer) {
+        return offer.pricingKind() == OfferPricingKind.FORFAIT ? null : rate(offer);
     }
 
     /** The middle of the offer's range, or the one rate it states. */
@@ -113,6 +144,21 @@ public class OfferMarketService {
         return offer.rateMin() != null ? offer.rateMin() : offer.rateMax();
     }
 
+    /** The middle of a FORFAIT offer's budget range, or the one budget it states. */
+    static Integer budget(Figures offer) {
+        if (offer.budgetMin() != null && offer.budgetMax() != null) {
+            return Math.round((offer.budgetMin() + offer.budgetMax()) / 2.0f);
+        }
+        return offer.budgetMin() != null ? offer.budgetMin() : offer.budgetMax();
+    }
+
+    private static Rates budgetRates(List<Integer> sorted) {
+        if (sorted.isEmpty()) {
+            return new Rates(0, null, null, null, null, null);
+        }
+        return new Rates(sorted.size(), percentile(sorted, 0.25), percentile(sorted, 0.5), percentile(sorted, 0.75), null, null);
+    }
+
     static Rates rates(List<Figures> figures, List<Integer> sorted, Integer target) {
         if (sorted.isEmpty()) {
             return new Rates(0, null, null, null, target, null);
@@ -120,6 +166,7 @@ public class OfferMarketService {
         Integer meetTarget = null;
         if (target != null) {
             long meeting = figures.stream()
+                .filter(offer -> offer.pricingKind() != OfferPricingKind.FORFAIT)
                 .map(offer -> OfferMatch.bestRate(offer.rateMin(), offer.rateMax()))
                 .filter(best -> best != null && best >= target)
                 .count();
@@ -141,12 +188,16 @@ public class OfferMarketService {
      * usual rates, plus an open band below and one above for the rare ones, when there are.
      */
     static List<RateBin> rateBins(List<Integer> sorted) {
+        return rateBins(sorted, BIN_WIDTH);
+    }
+
+    static List<RateBin> rateBins(List<Integer> sorted, int baseWidth) {
         if (sorted.isEmpty()) {
             return List.of();
         }
         int usualLow = percentile(sorted, LOW_PERCENTILE);
         int usualHigh = percentile(sorted, HIGH_PERCENTILE);
-        int width = BIN_WIDTH;
+        int width = baseWidth;
         while (Math.floorDiv(usualHigh, width) - Math.floorDiv(usualLow, width) + 1 > MAX_BINS) {
             width *= 2;
         }

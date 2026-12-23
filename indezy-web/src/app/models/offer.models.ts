@@ -145,6 +145,8 @@ export interface Offer {
   relation?: { workedWith: boolean; clauseEsn?: string; clauseUntil?: string; unanswered?: number; endClient?: string } | null;
   /** What can rule the offer out, read from it and its match without AI; empty when nothing does. */
   dealBreakers?: OfferDealBreaker[];
+  /** Stored AI triage summary for this workspace (aggregated across copy-group siblings). */
+  verdict?: { goodFit: boolean; verdict: string; stale?: boolean } | null;
 }
 
 /** What can rule an offer out before it is opened. */
@@ -152,7 +154,7 @@ export type OfferDealBreaker = 'ON_SITE_ONLY' | 'RATE_UNDER_TARGET' | 'TOO_FAR' 
 
 /** What changed on an offer: rates as "min|max" (either side empty), starts as an ISO day or "ASAP", descriptions without values. */
 export interface OfferChange {
-  field: 'RATE' | 'START' | 'DESCRIPTION';
+  field: 'RATE' | 'BUDGET' | 'START' | 'DESCRIPTION';
   before?: string;
   after?: string;
   changedAt: string;
@@ -182,7 +184,19 @@ export interface OfferPublisher {
   client?: { id: number; name: string; intermediary: boolean };
   /** The workspace's block of it, absent when its offers are in the feed. */
   blockId?: number;
-  offers: { id: number; title: string; siteName: string; rateMin?: number; rateMax?: number; city?: string; publishedAt: string }[];
+  offers: {
+    id: number;
+    title: string;
+    siteName: string;
+    rateMin?: number;
+    rateMax?: number;
+    pricingKind?: OfferPricingKind;
+    budgetMin?: number;
+    budgetMax?: number;
+    budgetCurrency?: string;
+    city?: string;
+    publishedAt: string;
+  }[];
 }
 
 /**

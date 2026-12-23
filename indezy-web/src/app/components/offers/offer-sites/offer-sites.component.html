@@ -91,6 +91,10 @@
               data-include>
               {{ 'offers.sites.include' | translate }}
             </mat-slide-toggle>
+            <a mat-button routerLink="/offers" [queryParams]="{ sites: site.site }" data-site-offers>
+              <mat-icon>open_in_new</mat-icon>
+              {{ 'offers.sites.viewOffers' | translate }}
+            </a>
             <button mat-stroked-button type="button" (click)="refresh(site)" [disabled]="!canRefresh(site)"
               [attr.aria-label]="'offers.sites.refreshAria' | translate: { site: site.name }" data-refresh>
               <mat-icon>refresh</mat-icon>

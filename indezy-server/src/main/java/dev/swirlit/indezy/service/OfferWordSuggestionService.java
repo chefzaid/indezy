@@ -1,8 +1,13 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.OfferWordSuggestionDto;
+import dev.swirlit.indezy.model.OfferSuggestionDismissal;
+import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.JobOfferStateRepository;
+import dev.swirlit.indezy.repository.OfferSuggestionDismissalRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,8 +16,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Words naming a sector that the workspace's hidden offers keep mentioning, offered to leave out of its feed (the
@@ -55,6 +63,23 @@ public class OfferWordSuggestionService {
 
     private final JobOfferStateRepository states;
     private final Clock clock;
+    private OfferSuggestionDismissalRepository dismissals;
+    private FreelanceRepository freelances;
+
+    @Autowired(required = false)
+    void setDismissals(OfferSuggestionDismissalRepository dismissalRepository) {
+        this.dismissals = dismissalRepository;
+    }
+
+    @Autowired(required = false)
+    void setFreelances(FreelanceRepository freelanceRepository) {
+        this.freelances = freelanceRepository;
+    }
+
+    static String dismissalKey(String word) {
+        String clean = word.strip().toLowerCase(Locale.ROOT);
+        return "wrd:" + (clean.length() > 28 ? clean.substring(0, 28) : clean);
+    }
 
     /**
      * The sector words that {@value #HIDDEN_MIN} or more of the offers hidden in the last {@value #DAYS} days mention, a
@@ -67,10 +92,12 @@ public class OfferWordSuggestionService {
         if (hidden.size() < HIDDEN_MIN) {
             return List.of();
         }
+        Set<String> dismissed = dismissals == null ? Set.of() : new HashSet<>(dismissals.findKeys(freelanceId));
         List<String> kept = states.findKeptSearchTexts(freelanceId, PageRequest.of(0, READ_KEPT));
         long needed = Math.max(HIDDEN_MIN, (long) Math.ceil(hidden.size() * HIDDEN_SHARE));
         List<OfferWordSuggestionDto> found = new ArrayList<>();
         SECTORS.forEach((sector, words) -> words.stream()
+            .filter(word -> !dismissed.contains(dismissalKey(word)))
             .filter(word -> kept.stream().noneMatch(text -> text.contains(word)))
             .map(word -> new OfferWordSuggestionDto(word, sector, hidden.stream().filter(text -> text.contains(word)).count()))
             .filter(suggestion -> suggestion.hidden() >= needed)
@@ -78,5 +105,23 @@ public class OfferWordSuggestionService {
             .ifPresent(found::add));
         return found.stream().sorted(Comparator.comparingLong(OfferWordSuggestionDto::hidden).reversed().thenComparing(OfferWordSuggestionDto::word))
             .limit(SUGGESTIONS_MAX).toList();
+    }
+
+    /** Persists a declined sector-word suggestion so it is not offered again across devices. */
+    @RetriedOnRace
+    @Transactional
+    public void dismissSuggestion(Long freelanceId, String word) {
+        if (word == null || word.isBlank() || dismissals == null || freelances == null) {
+            return;
+        }
+        String dKey = dismissalKey(word);
+        if (!dismissals.existsByFreelanceIdAndSuggestionKey(freelanceId, dKey)) {
+            OfferSuggestionDismissal entry = new OfferSuggestionDismissal();
+            entry.setFreelance(freelances.getReferenceById(freelanceId));
+            entry.setSuggestionKey(dKey);
+            entry.setFilters("{\"word\":\"" + word.strip().replace("\"", "\\\"") + "\"}");
+            entry.setDismissedAt(clock.instant());
+            dismissals.save(entry);
+        }
     }
 }

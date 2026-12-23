@@ -2,7 +2,9 @@ package dev.swirlit.indezy.integration;
 
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.enums.OfferDatePrecision;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
+import dev.swirlit.indezy.model.enums.OfferSuspicion;
 import dev.swirlit.indezy.model.enums.Seniority;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.JobOfferRepository;
@@ -60,12 +62,27 @@ class MarketReportIntegrationTest extends TwoAccountsIntegrationTest {
         // A copy of the same mission on another site does not count twice.
         offers.save(offer(900, lastQuarter.plusDays(20), Seniority.SENIOR, 777L));
         offers.save(offer(900, lastQuarter.plusDays(21), Seniority.SENIOR, 777L));
+        // Forfait and suspicious offers are excluded from daily-rate medians.
+        JobOffer forfait = offer(1200, lastQuarter.plusDays(22), Seniority.SENIOR, null);
+        forfait.setPricingKind(OfferPricingKind.FORFAIT);
+        offers.save(forfait);
+        JobOffer suspicious = offer(1500, lastQuarter.plusDays(23), Seniority.SENIOR, null);
+        suspicious.setSuspicion(OfferSuspicion.mask(List.of(OfferSuspicion.SAME_TEXT_MANY_PUBLISHERS)));
+        offers.save(suspicious);
+        // A skill-less rated offer counts toward overall volume/median even though it belongs to no skill row.
+        JobOffer skillLess = offer(600, lastQuarter.plusDays(24), Seniority.CONFIRMED, null);
+        skillLess.setSkills(List.of());
+        offers.save(skillLess);
 
         Map<String, Object> report = exchange("/public/market-report", HttpMethod.GET, HttpEntity.EMPTY, Map.class).getBody();
         assertThat(report).containsEntry("threshold", 10);
+        // Current in-progress quarter is listed in the dropdown alongside completed quarters.
+        List<String> quarters = (List<String>) report.get("quarters");
+        assertThat(quarters).contains(thisQuarter.getYear() + "-Q" + ((thisQuarter.getMonthValue() - 1) / 3 + 1));
         Map<String, Object> zig = ((List<Map<String, Object>>) report.get("skills")).stream()
             .filter(skill -> "Zigreport".equals(skill.get("skill"))).findFirst().orElseThrow();
-        assertThat((Map<String, Object>) zig.get("figure")).containsEntry("offers", 12).containsEntry("median", 550);
+        // Midpoint of [rate-50, rate] is rate-25 -> median of 12 missions is 525 (forfait & suspicious excluded).
+        assertThat((Map<String, Object>) zig.get("figure")).containsEntry("offers", 12).containsEntry("median", 525);
         // Six senior and five junior missions: neither reaches ten, so neither shows.
         assertThat((Map<String, Object>) zig.get("bySeniority")).isEmpty();
 

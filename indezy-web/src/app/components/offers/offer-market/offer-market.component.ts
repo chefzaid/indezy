@@ -88,6 +88,11 @@ export class OfferMarketComponent implements OnChanges {
     return this.query.regions.length === 1 ? this.query.regions[0] : undefined;
   }
 
+  /** The one skill the feed is narrowed to, preselected in the trends view. */
+  get trendSkill(): string | undefined {
+    return this.query.skills.length === 1 ? this.query.skills[0] : undefined;
+  }
+
   ngOnChanges(): void {
     const key = JSON.stringify({ ...this.query, page: 0, size: 0, sort: 'NEWEST' });
     if (key !== this.filtersKey) {

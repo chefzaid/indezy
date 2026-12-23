@@ -12,7 +12,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { OfferPublisher } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
-import { offerRate } from '../../../shared/utils/offer-format';
+import { offerBudget, offerRate } from '../../../shared/utils/offer-format';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { countKey } from '../../../shared/utils/count-key';
@@ -84,7 +84,10 @@ export class OfferPublisherComponent implements OnInit {
     this.backNavigation.back('/offers');
   }
 
-  rate(offer: { rateMin?: number; rateMax?: number }): string {
+  rate(offer: { rateMin?: number; rateMax?: number; pricingKind?: string; budgetMin?: number; budgetMax?: number; budgetCurrency?: string }): string {
+    if (offer.pricingKind === 'FORFAIT') {
+      return offerBudget(offer, this.locale);
+    }
     return offerRate(offer, this.locale);
   }
 

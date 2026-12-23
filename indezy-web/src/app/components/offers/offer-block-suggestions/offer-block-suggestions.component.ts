@@ -73,10 +73,11 @@ export class OfferBlockSuggestionsComponent implements OnInit {
 
   decline(suggestion: OfferPublisherSuggestion): void {
     this.suggestions = this.suggestions.filter(other => other !== suggestion);
+    this.offers.dismissBlockSuggestion?.(suggestion.name)?.subscribe({ error: () => undefined });
     try {
       localStorage.setItem(DECLINED_KEY, JSON.stringify([...readDeclined(), suggestion.name].slice(-50)));
     } catch {
-      // Storage refused (private browsing): the suggestion may come back later.
+      // Storage refused (private browsing): persisted server-side.
     }
   }
 }

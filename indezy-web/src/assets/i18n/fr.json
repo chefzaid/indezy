@@ -2897,7 +2897,8 @@
         "freelanceSearchAria": "Rechercher des missions freelance sur {{site}} avec votre profil",
         "error": "La visite n'a pas pu être enregistrée."
       },
-      "foundNothing": "Sa dernière lecture n'a trouvé aucune offre : ses pages ont peut-être changé."
+      "foundNothing": "Sa dernière lecture n'a trouvé aucune offre : ses pages ont peut-être changé.",
+      "viewOffers": "Voir les offres"
     },
     "filters": {
       "title": "Filtres",
@@ -3042,7 +3043,8 @@
       "imported": "{{count}} offres ajoutées au pipeline (étape Contact)",
       "importedOne": "1 offre ajoutée au pipeline (étape Contact)",
       "importedNone": "Ces missions étaient déjà dans le pipeline.",
-      "allInPipeline": "Les offres sélectionnées sont déjà dans le pipeline."
+      "allInPipeline": "Les offres sélectionnées sont déjà dans le pipeline.",
+      "unseen": "Marquer non vues"
     },
     "suggestions": {
       "toggle": "Recherches suggérées",
@@ -3122,7 +3124,9 @@
       "over365": "1 an",
       "median": "TJM médian",
       "offers": "Offres ouvertes",
-      "percent": "{{sign}}{{value}} %"
+      "percent": "{{sign}}{{value}} %",
+      "historyLabel": "TJM médian ({{count}} nuits)",
+      "historyAria": "Évolution du TJM médian pour {{skill}} entre {{min}} et {{max}}"
     },
     "publisher": {
       "loading": "Chargement de l'éditeur",
@@ -3145,7 +3149,9 @@
       "none": "Non précisé",
       "sites": "Sites où il publie",
       "offers": "Ses offres ouvertes",
-      "noOpenOffer": "Aucune offre ouverte."
+      "noOpenOffer": "Aucune offre ouverte.",
+      "addToCrm": "Ajouter au CRM",
+      "viewAllInFeed": "Voir les {{count}} missions dans le flux"
     },
     "history": {
       "rateRaised": "TJM relevé de {{before}} à {{after}}",
@@ -3160,7 +3166,11 @@
       "publishedOne": "Publiée 1 fois en 60 jours",
       "title": "Historique",
       "on": "{{change}}, le {{date}}",
-      "hint": "Les modifications faites par son site depuis qu'Indezy a lu l'offre, de la plus récente à la plus ancienne."
+      "hint": "Les modifications faites par son site depuis qu'Indezy a lu l'offre, de la plus récente à la plus ancienne.",
+      "budgetStated": "Budget précisé : {{after}}",
+      "budgetRaised": "Budget revu à la hausse de {{before}} à {{after}}",
+      "budgetLowered": "Budget revu à la baisse de {{before}} à {{after}}",
+      "budgetChanged": "Budget modifié"
     },
     "skillsGap": {
       "title": "Compétences demandées qui vous manquent",
@@ -5939,7 +5949,11 @@
       "again": "Demander à nouveau",
       "hint": "L'IA évalue cette offre face à votre profil : une ligne pour dire si elle vaut une candidature, et ses points bloquants.",
       "likelyClient": "Probablement pour {{client}} (déduit par l'IA de l'offre)",
-      "dealBreakers": "Points bloquants"
+      "dealBreakers": "Points bloquants",
+      "goodFitBadge": "IA : Bon fit",
+      "poorFitBadge": "IA : Vigilance",
+      "staleHint": "L’offre a changé depuis cet avis",
+      "staleNotice": "Cette offre a été modifiée depuis cet avis IA. Relancez l’analyse pour l’actualiser."
     },
     "dossier": {
       "open": "Dossier adapté (IA)",
@@ -6324,7 +6338,13 @@
     "missionsCount": "{{count}} missions",
     "empty": "Trop peu de missions ont indiqué un TJM ce trimestre : un chiffre en demande {{threshold}}.",
     "method": "Les TJM sont ceux qu'indiquent les annonces des plateformes (le haut d'une fourchette), hors taxes ; les TJM des membres ne sont pas utilisés. La séniorité est celle de l'annonce quand elle la donne.",
-    "loadError": "Le baromètre n'a pas pu être chargé : réessayez dans un instant."
+    "loadError": "Le baromètre n'a pas pu être chargé : réessayez dans un instant.",
+    "exportCsv": "Exporter CSV",
+    "searchSkill": "Filtrer une compétence",
+    "searchSkillHint": "Java, React...",
+    "regionFilter": "Région",
+    "allRegions": "Toutes les régions",
+    "viewOffers": "Voir les offres"
   },
   "career": {
     "positions": "Expériences antérieures",

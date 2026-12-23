@@ -107,9 +107,14 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       takeUntil(this.destroy$)
     ).subscribe(companies => this.companies = companies);
 
-    // Creating an intermediary straight from a link such as /clients/new?type=esn
+    // Creating an intermediary or prefilling company name from links such as /clients/new?type=esn&name=Acme
     if (this.route.snapshot.queryParamMap.get('type') === 'esn') {
       this.clientForm.patchValue({ isFinal: false });
+    }
+    const presetName = this.route.snapshot.queryParamMap.get('name')?.trim();
+    if (presetName && !this.isEditMode) {
+      this.pickedName = presetName;
+      this.clientForm.patchValue({ companyName: presetName }, { emitEvent: false });
     }
 
     this.clientForm.get('isBlacklisted')?.valueChanges

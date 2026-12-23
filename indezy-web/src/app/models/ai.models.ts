@@ -379,6 +379,8 @@ export interface AiOfferVerdict {
   createdAt: string;
   /** The end client an intermediary's offer is likely for, named or described by the AI from the offer's clues; null when unknown. */
   likelyClient?: string | null;
+  /** True when the offer changed after this verdict was generated. */
+  stale?: boolean;
 }
 
 export interface AiMessageDraft {

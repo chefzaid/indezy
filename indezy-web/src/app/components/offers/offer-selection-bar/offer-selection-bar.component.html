@@ -16,6 +16,9 @@
     <button mat-stroked-button type="button" (click)="markSeen()" [disabled]="busy" data-bulk-seen>
       <mat-icon>done_all</mat-icon>{{ 'offers.bulk.seen' | translate }}
     </button>
+    <button mat-stroked-button type="button" (click)="markUnseen()" [disabled]="busy" data-bulk-unseen>
+      <mat-icon>mark_email_unread</mat-icon>{{ 'offers.bulk.unseen' | translate }}
+    </button>
     <button mat-flat-button color="primary" type="button" (click)="add()" [disabled]="busy" data-bulk-add>
       <mat-icon>add_task</mat-icon>{{ 'offers.bulk.add' | translate }}
     </button>

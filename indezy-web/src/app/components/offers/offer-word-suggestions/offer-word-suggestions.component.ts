@@ -74,10 +74,11 @@ export class OfferWordSuggestionsComponent implements OnInit {
 
   decline(suggestion: OfferWordSuggestion): void {
     this.suggestions = this.suggestions.filter(other => other !== suggestion);
+    this.offers.dismissWordSuggestion?.(suggestion.word)?.subscribe({ error: () => undefined });
     try {
       localStorage.setItem(DECLINED_KEY, JSON.stringify([...readDeclined(), suggestion.word].slice(-50)));
     } catch {
-      // Storage refused (private browsing): the suggestion may come back later.
+      // Storage refused (private browsing): persisted server-side.
     }
   }
 }

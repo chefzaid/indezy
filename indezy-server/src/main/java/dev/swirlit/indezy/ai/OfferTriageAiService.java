@@ -5,24 +5,30 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
+import dev.swirlit.indezy.model.OfferChange;
 import dev.swirlit.indezy.model.OfferVerdict;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.JobOfferRepository;
+import dev.swirlit.indezy.repository.OfferChangeRepository;
 import dev.swirlit.indezy.repository.OfferVerdictRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -61,6 +67,12 @@ public class OfferTriageAiService {
     private final OfferVerdictRepository verdicts;
     private final UserRepository users;
     private final Clock clock;
+    private OfferChangeRepository offerChanges;
+
+    @Autowired(required = false)
+    void setOfferChanges(OfferChangeRepository offerChangeRepository) {
+        this.offerChanges = offerChangeRepository;
+    }
 
     /** The model's answer. */
     record Triage(
@@ -74,17 +86,55 @@ public class OfferTriageAiService {
         }
     }
 
-    /** A verdict as the offer page shows it. */
-    public record Verdict(Long offerId, boolean goodFit, String verdict, List<String> dealBreakers, LocalDateTime createdAt, String likelyClient) {
+    /** A verdict as the offer page shows it; {@code stale} is true when the offer changed after the verdict was generated. */
+    public record Verdict(Long offerId, boolean goodFit, String verdict, List<String> dealBreakers, LocalDateTime createdAt, String likelyClient,
+                          boolean stale) {
 
         public Verdict {
             dealBreakers = List.copyOf(dealBreakers);
+        }
+
+        public Verdict(Long offerId, boolean goodFit, String verdict, List<String> dealBreakers, LocalDateTime createdAt, String likelyClient) {
+            this(offerId, goodFit, verdict, dealBreakers, createdAt, likelyClient, false);
         }
     }
 
     @Transactional(readOnly = true)
     public Optional<Verdict> stored(Long freelanceId, Long offerId) {
-        return verdicts.findByFreelanceIdAndOfferId(freelanceId, offerId).map(OfferTriageAiService::toDto);
+        List<Long> groupIds = offers.findById(offerId)
+            .map(offer -> offers.findCopyGroupOf(offer).stream().map(JobOffer::getId).toList())
+            .orElse(List.of(offerId));
+        List<OfferVerdict> candidates = groupIds.size() <= 1 ?
+            verdicts.findByFreelanceIdAndOfferId(freelanceId, offerId).map(List::of).orElse(List.of()) :
+            verdicts.findByFreelanceIdAndOfferIdIn(freelanceId, groupIds);
+        if (candidates.isEmpty()) {
+            return Optional.empty();
+        }
+        OfferVerdict chosen = candidates.stream()
+            .max(Comparator.comparing((OfferVerdict v) -> verdictTimestamp(v), Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(v -> Objects.equals(v.getOfferId(), offerId)))
+            .orElseThrow();
+        return Optional.of(toDto(chosen, isStale(chosen, groupIds)));
+    }
+
+    /** Whether any recorded change on {@code groupIds} occurred after the verdict was last generated. */
+    private boolean isStale(OfferVerdict verdict, List<Long> groupIds) {
+        OfferChangeRepository repo = this.offerChanges;
+        if (repo == null) {
+            return false;
+        }
+        LocalDateTime stamp = verdictTimestamp(verdict);
+        if (stamp == null) {
+            return false;
+        }
+        Instant verdictInstant = stamp.atZone(ZoneId.systemDefault()).toInstant();
+        List<OfferChange> recorded = repo.findByOfferIds(groupIds);
+        return !recorded.isEmpty() && recorded.getFirst().getChangedAt() != null &&
+            recorded.getFirst().getChangedAt().isAfter(verdictInstant);
+    }
+
+    private static LocalDateTime verdictTimestamp(OfferVerdict verdict) {
+        return verdict.getUpdatedAt() != null ? verdict.getUpdatedAt() : verdict.getCreatedAt();
     }
 
     /** Triages the offer for the workspace's profile, replacing any verdict kept. */
@@ -96,11 +146,14 @@ public class OfferTriageAiService {
             JobOffer offer = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
             User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
             String description = Objects.toString(offer.getDescription(), "");
+            String pricingLine = offer.getPricingKind() == OfferPricingKind.FORFAIT ?
+                "Fixed-price budget: " + range(offer.getBudgetMin(), offer.getBudgetMax()) :
+                "Rate: " + range(offer.getRateMin(), offer.getRateMax());
             String context = "Answer in " + (language == DocumentLanguage.EN ? "English" : "French") + ". Today is " +
                 LocalDate.now(clock.withZone(PARIS)) + ".\n<offer>\n" +
                 "Title: " + Objects.toString(offer.getTitle(), "") + '\n' +
                 "Company: " + Objects.toString(offer.getCompany(), "") + '\n' +
-                "Rate: " + range(offer.getRateMin(), offer.getRateMax()) + '\n' +
+                pricingLine + '\n' +
                 "Place: " + Objects.toString(offer.getCity(), "") + ' ' + Objects.toString(offer.getPostalCode(), "") + '\n' +
                 "Work mode: " + Objects.toString(offer.getWorkMode(), "unknown") +
                 (offer.getRemoteDaysPerWeek() == null ? "" : ", " + offer.getRemoteDaysPerWeek() + " remote days a week") + '\n' +
@@ -134,7 +187,7 @@ public class OfferTriageAiService {
             .map(item -> cut(item.strip().replace('\n', ' '), BREAKER_MAX)).limit(BREAKERS).toList()));
         String client = Objects.toString(triage.likelyClient(), "").strip().replace('\n', ' ');
         verdict.setLikelyClient(client.isEmpty() ? null : cut(client, CLIENT_MAX));
-        return toDto(verdicts.saveAndFlush(verdict));
+        return toDto(verdicts.saveAndFlush(verdict), false);
     }
 
     /** Every night, the verdicts of offers the feed removed go with them. */
@@ -157,10 +210,10 @@ public class OfferTriageAiService {
         return text.length() > max ? text.substring(0, max) : text;
     }
 
-    private static Verdict toDto(OfferVerdict verdict) {
+    private static Verdict toDto(OfferVerdict verdict, boolean stale) {
         List<String> breakers = verdict.getDealBreakers() == null || verdict.getDealBreakers().isBlank() ? List.of() :
             Arrays.stream(verdict.getDealBreakers().split("\n")).toList();
         return new Verdict(verdict.getOfferId(), verdict.isGoodFit(), verdict.getVerdict(), breakers, verdict.getCreatedAt(),
-            verdict.getLikelyClient());
+            verdict.getLikelyClient(), stale);
     }
 }

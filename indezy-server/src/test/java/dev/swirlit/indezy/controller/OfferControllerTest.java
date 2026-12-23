@@ -460,6 +460,6 @@ class OfferControllerTest {
             new OfferHistoryDto(3, List.of(new OfferHistoryDto.Change(OfferChangeField.RATE, "|500", "|550", Instant.parse("2026-10-20T08:00:00Z")))),
             new OfferCommuteDto(18, 26, 42, 48), new OfferRelationDto(true, null, null),
             List.of(dev.swirlit.indezy.model.enums.OfferDealBreaker.PORTAGE_REQUIRED),
-            dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE, null, null, null);
+            dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE, null, null, null, null);
     }
 }

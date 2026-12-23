@@ -48,6 +48,13 @@ public class OfferPublisherBlockController {
         return blocks.suggestions(accessGuard.requireWorkspace(freelanceId));
     }
 
+    @Operation(summary = "Dismiss a publisher block suggestion so it is not offered again across devices")
+    @PostMapping("/suggestions/dismiss")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismissSuggestion(@Valid @RequestBody OfferPublisherBlockRequest request, @RequestParam(required = false) Long freelanceId) {
+        blocks.dismissSuggestion(accessGuard.requireWorkspace(freelanceId), request.name());
+    }
+
     @Operation(summary = "Keep a publisher's offers out of the workspace's feed; blocking it again answers the same block")
     @PostMapping
     public OfferPublisherBlockDto block(@Valid @RequestBody OfferPublisherBlockRequest request, @RequestParam(required = false) Long freelanceId) {

@@ -123,6 +123,13 @@ public class OfferController {
         return publisherService.insights(accessGuard.requireWorkspace(freelanceId), name);
     }
 
+    @Operation(summary = "What a publisher puts in the feed (query parameter form, safe for names containing '/')",
+        description = "The publisher named however it is written; 404 when none of its offers is collected")
+    @GetMapping("/publishers")
+    public OfferPublisherDto publisherByQuery(@RequestParam @Size(max = 200) String name, @RequestParam(required = false) Long freelanceId) {
+        return publisherService.insights(accessGuard.requireWorkspace(freelanceId), name);
+    }
+
     @Operation(summary = "Get an offer with its full description")
     @GetMapping("/{id}")
     public OfferDto get(@PathVariable Long id, @RequestParam(required = false) Long freelanceId) {

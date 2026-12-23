@@ -95,6 +95,30 @@
   }
 }
 
+.verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--app-chip-warning-bg);
+  color: var(--app-chip-warning-text);
+  cursor: help;
+
+  mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+
+  &.good {
+    background: var(--app-chip-positive-bg);
+    color: var(--app-chip-positive-text);
+  }
+
+  &.stale {
+    outline: 1px dashed currentColor;
+  }
+}
+
 .match-badge {
   display: inline-flex;
   align-items: center;

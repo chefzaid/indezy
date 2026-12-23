@@ -2,7 +2,6 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.MarketReportDto;
 import dev.swirlit.indezy.model.enums.Seniority;
-import dev.swirlit.indezy.repository.OfferMatch;
 import dev.swirlit.indezy.util.ExpiringCache;
 import dev.swirlit.indezy.util.FrenchGeography;
 import jakarta.persistence.EntityManager;
@@ -58,13 +57,17 @@ public class MarketReportService {
     @Transactional(readOnly = true)
     public MarketReportDto report(String quarter) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
+        LocalDate currentQuarter = quarterStart(today);
         List<String> quarters = new ArrayList<>();
-        LocalDate start = quarterStart(today).minusMonths(3);
+        // Include the current in-progress quarter first, followed by the last QUARTERS_LISTED completed quarters.
+        quarters.add(name(currentQuarter));
+        LocalDate lastComplete = currentQuarter.minusMonths(3);
         for (int index = 0; index < QUARTERS_LISTED; index++) {
-            quarters.add(name(start.minusMonths(3L * index)));
+            quarters.add(name(lastComplete.minusMonths(3L * index)));
         }
-        String wanted = quarter == null || quarter.isBlank() ? quarters.getFirst() : quarter.strip().toUpperCase(Locale.ROOT);
-        if (!quarters.contains(wanted) && !wanted.equals(name(quarterStart(today)))) {
+        String defaultQuarter = name(lastComplete);
+        String wanted = quarter == null || quarter.isBlank() ? defaultQuarter : quarter.strip().toUpperCase(Locale.ROOT);
+        if (!quarters.contains(wanted)) {
             throw new IllegalArgumentException("Pick one of the last " + QUARTERS_LISTED + " quarters, as 2026-Q3");
         }
         return reports.get(wanted, clock.instant(), key -> build(key, quarters));
@@ -78,6 +81,9 @@ public class MarketReportService {
         Map<String, String> names = new HashMap<>();
         Map<String, List<Point>> bySkill = new HashMap<>();
         for (Point point : points) {
+            if (point.skill() == null || point.skill().isEmpty()) {
+                continue;
+            }
             String key = point.skill().toLowerCase(Locale.ROOT);
             names.putIfAbsent(key, point.skill());
             bySkill.computeIfAbsent(key, ignored -> new ArrayList<>()).add(point);
@@ -90,7 +96,7 @@ public class MarketReportService {
                 grouped(entry.getValue(), Point::seniority, () -> new EnumMap<>(Seniority.class)),
                 grouped(entry.getValue(), Point::region, HashMap::new)))
             .toList();
-        // One rate per mission across its skills, for the overall and regional figures.
+        // One rate per mission across all rated offers (including offers without named skills), for overall and regional figures.
         Map<Object, Point> byMission = new LinkedHashMap<>();
         points.forEach(point -> byMission.putIfAbsent(point.mission(), point));
         List<Point> missions = new ArrayList<>(byMission.values());
@@ -104,33 +110,51 @@ public class MarketReportService {
             missions.size() >= THRESHOLD ? figure(missions) : null, skills, regions, quarters);
     }
 
-    /** The offers published in the period that state a rate, one point per skill they name. */
+    /**
+     * The non-forfait, non-suspicious offers published in the period that state a daily rate, using the rate midpoint
+     * rather than {@code rateMax}, and retaining skill-less offers (with {@code skill == null}) for overall and regional medians.
+     */
     private List<Point> points(LocalDate from, LocalDate to) {
         Instant start = from.atStartOfDay(PARIS).toInstant();
         Instant end = to.atStartOfDay(PARIS).toInstant();
         List<Object[]> rows = entityManager.createQuery("select o.id, o.copyGroup, s, o.regionCode, o.seniority, o.rateMin, o.rateMax " +
-                "from JobOffer o join o.skills s where o.publishedAt >= :start and o.publishedAt < :end " +
-                "and (o.rateMin is not null or o.rateMax is not null)", Object[].class)
+                "from JobOffer o left join o.skills s where o.publishedAt >= :start and o.publishedAt < :end " +
+                "and (o.rateMin is not null or o.rateMax is not null) " +
+                "and (o.pricingKind is null or o.pricingKind <> dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT) " +
+                "and (o.suspicion is null or o.suspicion = 0)", Object[].class)
             .setParameter("start", start).setParameter("end", end).getResultList();
         List<Point> points = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (Object[] row : rows) {
-            Integer rate = OfferMatch.bestRate((Integer) row[5], (Integer) row[6]);
-            String skill = row[2] == null ? null : ((String) row[2]).strip();
-            if (rate == null || rate <= 0 || skill == null || skill.isEmpty()) {
+            Integer rate = midpointRate((Integer) row[5], (Integer) row[6]);
+            if (rate == null || rate <= 0) {
                 continue;
             }
+            String rawSkill = row[2] == null ? null : ((String) row[2]).strip();
+            String skill = rawSkill == null || rawSkill.isEmpty() ? null : rawSkill;
             Object mission = row[1] != null ? "g" + row[1] : "o" + row[0];
-            // A mission posted on several sites counts once per skill.
-            if (seen.add(mission + "|" + skill.toLowerCase(Locale.ROOT))) {
+            String dedupKey = mission + "|" + (skill == null ? "" : skill.toLowerCase(Locale.ROOT));
+            // A mission posted on several sites counts once per skill (or once overall if skill-less).
+            if (seen.add(dedupKey)) {
                 points.add(new Point(mission, skill, (String) row[3], (Seniority) row[4], rate));
             }
         }
         return points;
     }
 
+    /** Midpoint of a daily-rate range when both bounds are positive, else whichever positive bound is stated. */
+    static Integer midpointRate(Integer min, Integer max) {
+        boolean hasMin = min != null && min > 0;
+        boolean hasMax = max != null && max > 0;
+        if (hasMin && hasMax) {
+            return (int) Math.round((min + max) / 2.0);
+        }
+        return hasMin ? min : (hasMax ? max : null);
+    }
+
     private static Map<String, Integer> medians(List<Point> points) {
-        return points.stream().collect(Collectors.groupingBy(point -> point.skill().toLowerCase(Locale.ROOT))).entrySet().stream()
+        return points.stream().filter(point -> point.skill() != null && !point.skill().isEmpty())
+            .collect(Collectors.groupingBy(point -> point.skill().toLowerCase(Locale.ROOT))).entrySet().stream()
             .filter(entry -> missions(entry.getValue()) >= THRESHOLD)
             .collect(Collectors.toMap(Map.Entry::getKey, entry -> figure(entry.getValue()).median()));
     }

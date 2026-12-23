@@ -18,12 +18,14 @@ describe('describeOfferChange', () => {
     return describeOfferChange({ field: 'RATE', changedAt: '2026-10-20T08:00:00Z', ...change } as OfferChange, translate, 'en-US');
   }
 
-  it('says how the rate moved, by the best rate of each range', () => {
-    expect(say({ before: '|500', after: '500|550' })).toBe('Rate raised from €500 to €550');
+  it('says how the rate and forfait budget moved, including floor-only range changes', () => {
+    expect(say({ before: '|500', after: '500|550' })).toBe('Rate raised from €500 to €500–€550');
     expect(say({ before: '600|', after: '550|' })).toBe('Rate lowered from €600 to €550');
     expect(say({ after: '|650' })).toBe('Rate stated: €650');
-    expect(say({ before: '500|600', after: '550|600' })).toBe('Rate range changed');
+    expect(say({ before: '500|600', after: '550|600' })).toBe('Rate raised from €500–€600 to €550–€600');
     expect(say({ before: '500|600' })).toBe('Rate range changed');
+    expect(say({ field: 'BUDGET', before: '10000|15000', after: '12000|18000' })).toBe('Budget raised from €10,000–€15,000 to €12,000–€18,000');
+    expect(say({ field: 'BUDGET', after: '20000|' })).toBe('Budget stated: €20,000');
   });
 
   it('says how the start moved, and a rewritten description', () => {

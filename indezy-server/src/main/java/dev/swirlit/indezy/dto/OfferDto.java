@@ -77,12 +77,18 @@ public record OfferDto(
     OfferPricingKind pricingKind,
     Integer budgetMin,
     Integer budgetMax,
-    String budgetCurrency) {
+    String budgetCurrency,
+    /** Stored AI triage summary for this workspace (aggregated across copy-group siblings); null when not yet triaged. */
+    VerdictSummary verdict) {
 
     public OfferDto {
         skills = skills == null ? List.of() : List.copyOf(skills);
         alsoOn = alsoOn == null ? List.of() : List.copyOf(alsoOn);
         suspicion = suspicion == null ? null : List.copyOf(suspicion);
         dealBreakers = dealBreakers == null ? List.of() : List.copyOf(dealBreakers);
+    }
+
+    /** Compact AI verdict badge shown on offer feed cards. */
+    public record VerdictSummary(boolean goodFit, String verdict, boolean stale) {
     }
 }

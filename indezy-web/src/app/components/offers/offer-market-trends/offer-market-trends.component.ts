@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, LOCALE_ID, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, LOCALE_ID, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,7 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, of, switchMap, tap } from 'rxjs';
-import { OfferTrend } from '../../../models/offer.models';
+import { OfferTrend, OfferTrendNight } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
 
 /** A row of the trends table: a figure now and its change over each span. */
@@ -15,6 +15,17 @@ interface TrendRow {
   label: string;
   now: string;
   changes: { text: string; tone: 'up' | 'down' | 'flat' | 'none' }[];
+}
+
+/** Precomputed SVG sparkline coordinates for the nightly median-rate history. */
+interface TrendChart {
+  points: string;
+  areaPoints: string;
+  minLabel: string;
+  maxLabel: string;
+  startLabel: string;
+  endLabel: string;
+  count: number;
 }
 
 /**
@@ -31,10 +42,14 @@ interface TrendRow {
 export class OfferMarketTrendsComponent implements OnChanges {
   /** The one region the feed is narrowed to; all of France otherwise. */
   @Input() region?: string;
+  /** Optional active skill filter from the feed, preselecting the trend skill. */
+  @Input() skill?: string;
 
   trend: OfferTrend | null = null;
   rows: TrendRow[] = [];
   spans: number[] = [];
+  chart: TrendChart | null = null;
+  skillOptions: string[] = [];
   loading = true;
   failed = false;
 
@@ -43,8 +58,9 @@ export class OfferMarketTrendsComponent implements OnChanges {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly locale = inject(LOCALE_ID);
   private readonly euros = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  private readonly dayFormat = new Intl.DateTimeFormat(this.locale, { day: 'numeric', month: 'short' });
   private readonly load$ = new Subject<{ skill?: string; region?: string }>();
-  private skill?: string;
+  private chosenSkill?: string;
 
   constructor() {
     this.load$.pipe(
@@ -64,17 +80,20 @@ export class OfferMarketTrendsComponent implements OnChanges {
     });
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['skill']) {
+      this.chosenSkill = this.skill;
+    }
     this.load();
   }
 
   choose(skill: string): void {
-    this.skill = skill;
+    this.chosenSkill = skill;
     this.load();
   }
 
   load(): void {
-    this.load$.next({ skill: this.skill, region: this.region });
+    this.load$.next({ skill: this.chosenSkill ?? this.skill, region: this.region });
   }
 
   /** Where the market is read: the region, or all of France. */
@@ -84,10 +103,15 @@ export class OfferMarketTrendsComponent implements OnChanges {
   }
 
   private present(trend: OfferTrend | null): void {
+    const baseSkills = trend?.skills ?? [];
+    this.skillOptions = trend?.skill && !baseSkills.some(item => item.toLowerCase() === trend.skill!.toLowerCase())
+      ? [trend.skill, ...baseSkills]
+      : baseSkills;
     const latest = trend?.latest;
     if (!trend || !latest) {
       this.rows = [];
       this.spans = [];
+      this.chart = null;
       return;
     }
     const changes = trend.changes ?? [];
@@ -98,6 +122,42 @@ export class OfferMarketTrendsComponent implements OnChanges {
       { label: this.translate.instant('offers.trends.offers'), now: new Intl.NumberFormat(this.locale).format(latest.offers),
         changes: changes.map(change => this.change(change.offersPercent)) }
     ];
+    this.chart = this.buildChart(trend.nights ?? []);
+  }
+
+  private buildChart(nights: OfferTrendNight[]): TrendChart | null {
+    if (nights.length < 2) {
+      return null;
+    }
+    const width = 360;
+    const height = 84;
+    const padX = 4;
+    const padY = 8;
+    const medians = nights.map(night => night.median);
+    const min = Math.min(...medians);
+    const max = Math.max(...medians);
+    const span = max - min || 1;
+    const coords = nights.map((night, index) => {
+      const x = padX + (index / (nights.length - 1)) * (width - padX * 2);
+      const y = height - padY - ((night.median - min) / span) * (height - padY * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const points = coords.join(' ');
+    const areaPoints = `${padX.toFixed(1)},${(height - padY).toFixed(1)} ${points} ${(width - padX).toFixed(1)},${(height - padY).toFixed(1)}`;
+    return {
+      points,
+      areaPoints,
+      minLabel: this.euros.format(min),
+      maxLabel: this.euros.format(max),
+      startLabel: this.formatDay(nights[0].day),
+      endLabel: this.formatDay(nights[nights.length - 1].day),
+      count: nights.length
+    };
+  }
+
+  private formatDay(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+    return this.dayFormat.format(new Date(year, month - 1, date));
   }
 
   private change(percent: number | undefined): TrendRow['changes'][number] {

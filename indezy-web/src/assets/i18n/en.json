@@ -2897,7 +2897,8 @@
         "freelanceSearchAria": "Search freelance missions on {{site}} with your profile",
         "error": "The visit could not be saved."
       },
-      "foundNothing": "Its last reading found no offer: its pages may have changed."
+      "foundNothing": "Its last reading found no offer: its pages may have changed.",
+      "viewOffers": "View offers"
     },
     "filters": {
       "title": "Filters",
@@ -3042,7 +3043,8 @@
       "imported": "{{count}} offers added to the pipeline (Contact stage)",
       "importedOne": "1 offer added to the pipeline (Contact stage)",
       "importedNone": "These missions were already in the pipeline.",
-      "allInPipeline": "The selected offers are already in the pipeline."
+      "allInPipeline": "The selected offers are already in the pipeline.",
+      "unseen": "Mark as unseen"
     },
     "suggestions": {
       "toggle": "Suggested searches",
@@ -3122,7 +3124,9 @@
       "over365": "1 year",
       "median": "Median daily rate",
       "offers": "Open offers",
-      "percent": "{{sign}}{{value}}%"
+      "percent": "{{sign}}{{value}}%",
+      "historyLabel": "Median daily rate ({{count}} nights)",
+      "historyAria": "Median daily rate trend for {{skill}} from {{min}} to {{max}}"
     },
     "publisher": {
       "loading": "Loading the publisher",
@@ -3145,7 +3149,9 @@
       "none": "Not stated",
       "sites": "Sites it posts on",
       "offers": "Its open offers",
-      "noOpenOffer": "No open offer."
+      "noOpenOffer": "No open offer.",
+      "addToCrm": "Add to CRM",
+      "viewAllInFeed": "View all {{count}} missions in feed"
     },
     "history": {
       "rateRaised": "Rate raised from {{before}} to {{after}}",
@@ -3160,7 +3166,11 @@
       "publishedOne": "Published once in 60 days",
       "title": "History",
       "on": "{{change}}, {{date}}",
-      "hint": "Changes its site made since Indezy first read the offer, the latest first."
+      "hint": "Changes its site made since Indezy first read the offer, the latest first.",
+      "budgetStated": "Budget stated: {{after}}",
+      "budgetRaised": "Budget raised from {{before}} to {{after}}",
+      "budgetLowered": "Budget lowered from {{before}} to {{after}}",
+      "budgetChanged": "Budget updated"
     },
     "skillsGap": {
       "title": "Skills in demand you lack",
@@ -5939,7 +5949,11 @@
       "again": "Ask again",
       "hint": "The AI weighs this offer against your profile: one line on whether it is worth applying, and its deal-breakers.",
       "likelyClient": "Likely for {{client}} (the AI's guess from the offer)",
-      "dealBreakers": "Deal-breakers"
+      "dealBreakers": "Deal-breakers",
+      "goodFitBadge": "AI: Good fit",
+      "poorFitBadge": "AI: Caution",
+      "staleHint": "Offer changed since this verdict",
+      "staleNotice": "This offer was updated after this AI verdict was generated. Re-run triage to refresh it."
     },
     "dossier": {
       "open": "Tailored dossier (AI)",
@@ -6324,7 +6338,13 @@
     "missionsCount": "{{count}} missions",
     "empty": "Not enough missions stated a rate this quarter: a figure needs {{threshold}} of them.",
     "method": "Rates are those the job boards' postings state (the top of a range), excluding taxes; members' own rates are not used. Seniority is the posting's when it says it.",
-    "loadError": "The report could not be loaded: try again in a moment."
+    "loadError": "The report could not be loaded: try again in a moment.",
+    "exportCsv": "Export CSV",
+    "searchSkill": "Filter skill",
+    "searchSkillHint": "Java, React...",
+    "regionFilter": "Region",
+    "allRegions": "All regions",
+    "viewOffers": "View offers"
   },
   "career": {
     "positions": "Past positions",

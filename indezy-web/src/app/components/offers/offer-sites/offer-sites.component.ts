@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { interval } from 'rxjs';
+import { Subscription, interval } from 'rxjs';
 import { OfferSiteHealth, OfferSiteHealthEntry } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -19,6 +19,8 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 const QUIET_AFTER_MS = 30 * 86_400_000;
 /** How often the page looks again at which sites can be read on request. */
 const CLOCK_TICK_MS = 30_000;
+/** How often the page polls health while a site collection run is actively RUNNING. */
+const RUNNING_POLL_MS = 5_000;
 
 /**
  * The job boards of the feed: how each one's collection goes, a switch to keep one out of the workspace's feed, and
@@ -48,6 +50,7 @@ export class OfferSitesComponent implements OnInit {
   private readonly locale = inject(LOCALE_ID);
   private readonly number = new Intl.NumberFormat(this.locale);
   private now = Date.now();
+  private runningPoll?: Subscription;
 
   ngOnInit(): void {
     this.load();
@@ -55,26 +58,44 @@ export class OfferSitesComponent implements OnInit {
       this.now = Date.now();
       this.changes.markForCheck();
     });
+    this.destroyRef.onDestroy(() => this.runningPoll?.unsubscribe());
   }
 
-  load(): void {
-    this.loading = true;
-    this.failed = false;
-    this.changes.markForCheck();
+  load(silent = false): void {
+    if (!silent) {
+      this.loading = true;
+      this.failed = false;
+      this.changes.markForCheck();
+    }
     this.offerService.siteHealth().subscribe({
       next: health => {
         this.health = health;
         this.now = Date.now();
         this.loading = false;
+        this.syncRunningPoll();
         this.changes.markForCheck();
-        this.scrollToFragment();
+        if (!silent) {
+          this.scrollToFragment();
+        }
       },
       error: () => {
-        this.failed = true;
-        this.loading = false;
-        this.changes.markForCheck();
+        if (!silent) {
+          this.failed = true;
+          this.loading = false;
+          this.changes.markForCheck();
+        }
       }
     });
+  }
+
+  private syncRunningPoll(force = false): void {
+    const running = force || !!this.health?.sites.some(site => site.status === 'RUNNING');
+    if (running && !this.runningPoll) {
+      this.runningPoll = interval(RUNNING_POLL_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
+    } else if (!running && this.runningPoll) {
+      this.runningPoll.unsubscribe();
+      this.runningPoll = undefined;
+    }
   }
 
   /** The feed links to a section of the page (`#sites-to-visit`): show it once the page is drawn. */
@@ -141,6 +162,7 @@ export class OfferSitesComponent implements OnInit {
       next: answer => {
         this.refreshing.delete(site.site);
         this.patch(site.site, { refreshAvailableAt: answer.refreshAvailableAt });
+        this.syncRunningPoll(true);
         this.notifications.success('offers.sites.notifications.refreshStarted', 6000, { site: site.name });
       },
       error: (error: HttpErrorResponse) => {

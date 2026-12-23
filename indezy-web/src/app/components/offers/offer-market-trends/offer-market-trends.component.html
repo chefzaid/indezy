@@ -1,12 +1,12 @@
 <section class="trends" data-market-trends aria-labelledby="market-trends-title">
   <div class="trends-header">
     <h3 id="market-trends-title">{{ 'offers.trends.title' | translate }}</h3>
-    @if (trend?.skills?.length) {
+    @if (skillOptions.length) {
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="skill-field">
         <mat-label>{{ 'offers.trends.skill' | translate }}</mat-label>
         <mat-select [value]="trend!.skill" (selectionChange)="choose($event.value)" data-trend-skill>
-          @for (skill of trend!.skills; track skill) {
-            <mat-option [value]="skill">{{ skill }}</mat-option>
+          @for (skillOption of skillOptions; track skillOption) {
+            <mat-option [value]="skillOption">{{ skillOption }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -51,5 +51,22 @@
       </tbody>
     </table>
     </div>
+    @if (chart; as series) {
+      <figure class="trend-sparkline" data-trend-chart>
+        <div class="sparkline-meta">
+          <span>{{ 'offers.trends.historyLabel' | translate:{ count: series.count } }}</span>
+          <span class="sparkline-range">{{ series.minLabel }} – {{ series.maxLabel }}</span>
+        </div>
+        <svg viewBox="0 0 360 84" preserveAspectRatio="none" role="img"
+          [attr.aria-label]="'offers.trends.historyAria' | translate:{ skill: trend.skill, min: series.minLabel, max: series.maxLabel }">
+          <polygon class="sparkline-area" [attr.points]="series.areaPoints"></polygon>
+          <polyline class="sparkline-line" [attr.points]="series.points"></polyline>
+        </svg>
+        <div class="sparkline-dates">
+          <span>{{ series.startLabel }}</span>
+          <span>{{ series.endLabel }}</span>
+        </div>
+      </figure>
+    }
   }
 </section>

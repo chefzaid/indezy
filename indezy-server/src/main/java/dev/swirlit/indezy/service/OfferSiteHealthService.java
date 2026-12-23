@@ -51,6 +51,12 @@ public class OfferSiteHealthService {
     private final OfferBoardVisitRepository visits;
     private final OfferProperties properties;
     private final Clock clock;
+    private OfferMarketService marketService;
+
+    @Autowired(required = false)
+    void setMarketService(OfferMarketService market) {
+        this.marketService = market;
+    }
 
     @Autowired
     public OfferSiteHealthService(OfferSiteStatusRepository statuses, JobOfferRepository offers, OfferSiteExclusionRepository exclusions,
@@ -142,6 +148,9 @@ public class OfferSiteHealthService {
             exclusion.setFreelance(freelances.getReferenceById(freelanceId));
             exclusion.setSite(site);
             exclusions.save(exclusion);
+        }
+        if (marketService != null) {
+            marketService.invalidate(freelanceId);
         }
         return new OfferSiteExclusionDto(site, excluded);
     }

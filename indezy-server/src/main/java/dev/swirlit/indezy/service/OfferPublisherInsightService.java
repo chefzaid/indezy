@@ -5,6 +5,7 @@ import dev.swirlit.indezy.dto.OfferPublisherDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.OfferPublisherBlock;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.JobOfferRepository;
@@ -52,7 +53,9 @@ public class OfferPublisherInsightService {
         List<JobOffer> open = all.stream().filter(offer -> offer.getExpiresAt() == null || offer.getExpiresAt().isAfter(now)).toList();
         Set<Object> missions = new HashSet<>();
         open.forEach(offer -> missions.add(offer.getCopyGroup() != null ? offer.getCopyGroup() : "offer-" + offer.getId()));
-        List<Integer> rates = open.stream().map(offer -> OfferRateBenchmarkService.middle(offer.getRateMin(), offer.getRateMax()))
+        List<Integer> rates = open.stream()
+            .filter(offer -> offer.getPricingKind() != OfferPricingKind.FORFAIT)
+            .map(offer -> OfferRateBenchmarkService.middle(offer.getRateMin(), offer.getRateMax()))
             .filter(Objects::nonNull).toList();
         List<Integer> ages = open.stream().map(offer -> (int) Duration.between(offer.getPublishedAt(), now).toDays()).toList();
         Map<String, Set<String>> referencesByMission = new HashMap<>();
@@ -94,6 +97,7 @@ public class OfferPublisherInsightService {
 
     private static OfferPublisherDto.Summary summary(JobOffer offer) {
         return new OfferPublisherDto.Summary(offer.getId(), offer.getTitle(), offer.getSite().getDisplayName(), offer.getRateMin(),
-            offer.getRateMax(), offer.getCity(), offer.getPublishedAt());
+            offer.getRateMax(), offer.getCity(), offer.getPublishedAt(), offer.getPricingKind(), offer.getBudgetMin(),
+            offer.getBudgetMax(), offer.getBudgetCurrency());
     }
 }

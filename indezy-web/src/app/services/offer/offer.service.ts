@@ -245,7 +245,21 @@ export class OfferService {
 
   /** What a publisher, named however it is written, puts in the feed; 404 when none of its offers is collected. */
   publisher(name: string): Observable<OfferPublisher> {
-    return this.http.get<OfferPublisher>(`${this.API_URL}/publishers/${encodeURIComponent(name)}`,
+    return this.http.get<OfferPublisher>(`${this.API_URL}/publishers`, {
+      params: new HttpParams().set('name', name),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true)
+    });
+  }
+
+  /** Persists a dismissed publisher-block suggestion so it stays dismissed across devices. */
+  dismissBlockSuggestion(name: string): Observable<void> {
+    return this.http.post<void>(`${this.API_URL}/blocked-publishers/suggestions/dismiss`, { name },
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  /** Persists a dismissed sector-word suggestion so it stays dismissed across devices. */
+  dismissWordSuggestion(word: string): Observable<void> {
+    return this.http.post<void>(`${this.API_URL}/hidden-words/suggestions/dismiss`, { word },
       { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 

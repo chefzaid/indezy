@@ -52,6 +52,16 @@
         <mat-icon aria-hidden="true">auto_awesome</mat-icon><span aria-hidden="true">{{ 'offers.match.score' | translate: { score: match.score } }}</span><span class="cdk-visually-hidden">{{ 'offers.match.aria' | translate: { score: match.score } }}</span>
       </button>
     }
+    @if (offer.verdict; as verdict) {
+      <button type="button" class="badge verdict-badge" [class.good]="verdict.goodFit" [class.stale]="verdict.stale"
+        data-offer-verdict-badge [matTooltip]="verdict.verdict + (verdict.stale ? ' — ' + ('ai.triage.staleHint' | translate) : '')">
+        <mat-icon aria-hidden="true">{{ verdict.goodFit ? 'thumb_up' : 'thumb_down' }}</mat-icon>
+        <span>{{ (verdict.goodFit ? 'ai.triage.goodFitBadge' : 'ai.triage.poorFitBadge') | translate }}</span>
+        @if (verdict.stale) {
+          <mat-icon aria-hidden="true" class="stale-icon">update</mat-icon>
+        }
+      </button>
+    }
     <span class="published" [matTooltip]="publishedHint | translate: { date: (offer.publishedAt | date: 'medium') }">
       {{ published }}
     </span>
