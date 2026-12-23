@@ -25,5 +25,7 @@ public enum AiFeature {
     /** An expense's receipt read to prefill it. */
     RECEIPT,
     /** A fiscal/status simulation reviewed for traps and CPA questions. */
-    FISCAL_SIMULATION
+    FISCAL_SIMULATION,
+    /** A client/ESN contract or Purchase Order PDF/DOCX analyzed for terms and risk clauses. */
+    CONTRACT_ANALYSIS
 }

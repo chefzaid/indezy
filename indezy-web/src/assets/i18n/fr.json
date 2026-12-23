@@ -7556,5 +7556,16 @@
       "decisionError": "Impossible d'enregistrer votre décision.",
       "validUntil": "Valide jusqu'au"
     }
+  },
+  "contractAnalysis": {
+    "openButton": "Analyser contrat / BC",
+    "title": "Analyseur de Contrat & Bon de Commande",
+    "disclaimer": "Revue assistée à titre purement indicatif — ne constitue pas un conseil juridique. Faites vérifier les clauses sensibles par un avocat.",
+    "createPo": "Créer le bon de commande",
+    "applyNonSolicit": "Renseigner la clause de non-sollicitation ({{ months }} mois)",
+    "applyEndDate": "Renseigner la date de fin de mission ({{ date }})",
+    "apply": "Appliquer la sélection",
+    "applied": "Éléments du contrat et notes de checklist appliqués.",
+    "applyError": "Impossible d'appliquer l'analyse du contrat."
   }
 }

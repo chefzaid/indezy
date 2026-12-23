@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -9,12 +11,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { CONTRACT_POINTS, ContractCheck, ContractPoint, ProjectDto } from '../../../../models/project.models';
 import { NotificationService } from '../../../../services/notification/notification.service';
 import { ProjectService } from '../../../../services/project/project.service';
+import { ContractAnalysisDialogComponent } from './contract-analysis-dialog.component';
 
 /** A won mission's contract checklist: each point ticked once checked in the contract, with what the contract says. */
 @Component({
   selector: 'app-contract-checklist',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule],
+  imports: [FormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslateModule],
   templateUrl: './contract-checklist.component.html',
   styleUrl: './contract-checklist.component.scss'
 })
@@ -22,6 +25,25 @@ export class ContractChecklistComponent implements OnChanges {
   private readonly projectService = inject(ProjectService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly dialog = inject(MatDialog, { optional: true });
+
+  openAnalyzer(): void {
+    if (!this.project?.id || !this.dialog) {
+      return;
+    }
+    this.dialog.open(ContractAnalysisDialogComponent, {
+      data: { project: this.project },
+      width: '660px',
+      maxWidth: '96vw'
+    }).afterClosed().subscribe((updated?: ProjectDto) => {
+      if (updated) {
+        this.project = updated;
+        this.ngOnChanges();
+        this.changed.emit(updated);
+        this.changes.markForCheck();
+      }
+    });
+  }
 
   @Input({ required: true }) project!: ProjectDto;
   @Output() readonly changed = new EventEmitter<ProjectDto>();

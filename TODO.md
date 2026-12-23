@@ -361,7 +361,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Public route `/mission-portal/:token` using `<app-public-page-header>` (clean tabbed layout: Timesheets, Invoices, Compliance Pack, Purchase Orders), FR/EN language toggle, print-friendly, WCAG audited.
   - **Security & privacy:** Never expose private `ProjectNote`s, internal rates/margins if the portal is issued to an end client vs. ESN (toggle `show_invoices` defaults off for end-client portals when an ESN is middleman), store only hashed tokens at rest, log portal access count/timestamp, and include `MissionPortalLink` in GDPR export and account purge.
 
-- [ ] **AI Contract & Bon de Commande (PO) PDF/DOCX Analyzer**
+- [x] **AI Contract & Bon de Commande (PO) PDF/DOCX Analyzer**
   - **Goal:** Eliminate manual re-entry of signed Purchase Orders and surface French freelance contract traps in seconds before signing.
   - **Backend & data model:**
     - Add `AiFeature.CONTRACT_ANALYSIS` (Sonnet by default, falls back gracefully when AI is disabled/exhausted) and `ContractAnalysisAiService`.

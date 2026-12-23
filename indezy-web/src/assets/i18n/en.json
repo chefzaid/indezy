@@ -7556,5 +7556,16 @@
       "decisionError": "Could not record your decision.",
       "validUntil": "Valid until"
     }
+  },
+  "contractAnalysis": {
+    "openButton": "Analyze contract / PO",
+    "title": "Contract & Purchase Order Analyzer",
+    "disclaimer": "AI-assisted review for informational purposes only — not legal advice. Always have material clauses verified by a lawyer.",
+    "createPo": "Create Purchase Order",
+    "applyNonSolicit": "Set non-solicitation duration to {{ months }} months",
+    "applyEndDate": "Set mission end date to {{ date }}",
+    "apply": "Apply selected items",
+    "applied": "Selected contract fields and checklist notes applied.",
+    "applyError": "Could not apply contract analysis."
   }
 }

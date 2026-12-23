@@ -5,6 +5,10 @@
       {{ 'projects.contract.title' | translate }}
       <span class="count" data-contract-count>{{ checkedCount }}/{{ checks.length }}</span>
     </mat-card-title>
+    <button mat-stroked-button type="button" (click)="openAnalyzer()" data-contract-analyze-btn>
+      <mat-icon>policy</mat-icon>
+      {{ 'contractAnalysis.openButton' | translate }}
+    </button>
   </mat-card-header>
   <mat-card-content>
     <p class="hint">{{ 'projects.contract.hint' | translate }}</p>
