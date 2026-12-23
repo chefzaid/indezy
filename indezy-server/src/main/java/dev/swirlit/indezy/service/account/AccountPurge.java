@@ -39,7 +39,7 @@ public class AccountPurge {
         "pipeline_template_steps", "pipeline_templates", "contacts", "clients", "sources", "seasons", "email_templates",
         "offer_board_visits", "offer_publisher_blocks", "offer_site_exclusions", "offer_suggestion_dismissals",
         "saved_offer_searches", "trainings", "simulation_scenarios", "mission_portal_links", "mission_log_entry_tags", "mission_log_entries",
-        "project_milestones", "project_time_entries", "subcontractor_entries", "project_subcontractors", "profile_experiences",
+        "mission_transition_plans", "project_milestones", "project_time_entries", "subcontractor_entries", "project_subcontractors", "profile_experiences",
         "profile_educations", "profile_cvs", "cv_shares", "cv_profile_revisions", "cv_profiles",
         "cv_versions", "booking_windows", "bookings", "booking_pages", "compliance_pack_documents",
         "compliance_packs", "compliance_documents", "document_logos", "document_terms_files", "document_font_files", "document_templates", "document_letterheads",
@@ -202,6 +202,7 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM testimonials WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM mission_log_entry_tags WHERE entry_id IN (SELECT id FROM mission_log_entries WHERE freelance_id = ?)", f);
         rows += jdbc.update("DELETE FROM mission_log_entries WHERE freelance_id = ?", f);
+        rows += jdbc.update("DELETE FROM mission_transition_plans WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM project_milestones WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM project_time_entries WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM subcontractor_entries WHERE freelance_id = ?", f);

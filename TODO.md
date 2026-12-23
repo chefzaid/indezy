@@ -449,7 +449,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Sequence builder step in the existing Availability Emails / Prospection flow (1-step default preserved; "+ Add follow-up if no reply in N business days" up to 3 steps) + recipient status table with manual Pause/Resume per contact.
   - **Tests:** Integration tests verifying auto-stop on inbound reply, DNC toggle, and manual interaction; anti-duplicate send lock across HA replicas.
 
-- [ ] **Intercontrat Countdown Playbook (T-60 / T-30 Days)**
+- [x] **Intercontrat Countdown Playbook (T-60 / T-30 Days)**
   - **Goal:** Eliminate last-minute bench panic by automatically coordinating renewal, profile refresh, warm outreach, and alerts 60 days before a mission ends.
   - **Backend & data model:**
     - New `MissionTransitionPlan` entity (`project_id` unique, `freelance_id`, `target_end_date`, `dismissed_at`, `scheduled_availability_flip_date`, checklist item states JSON/table, `@Version`).

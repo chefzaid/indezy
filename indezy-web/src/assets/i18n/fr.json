@@ -7703,5 +7703,25 @@
     "resume": "Reprendre",
     "created": "Séquence de prospection lancée.",
     "createError": "Impossible de créer la séquence (complétez l'objet et le message de chaque étape)."
+  },
+  "transitionPlaybook": {
+    "title": "Plan d'action fin de mission (intercontrat)",
+    "subtitleDays": "Fin de mission dans {{ days }} jours — préparez le renouvellement ou la suite.",
+    "subtitlePo": "Consommation du bon de commande à {{ pct }} % — confirmez la suite ou préparez l'intercontrat.",
+    "flipDate": "Date planifiée de passage en disponible",
+    "dismiss": "Masquer le plan",
+    "steps": {
+      "renewal": "Confirmer le renouvellement ou la révision du TJM avec le client / ESN",
+      "missionLog": "Mettre à jour le Journal de mission et le Dossier de compétences",
+      "outreach": "Relancer les meilleurs contacts ESN et clients passés",
+      "availability": "Planifier la disponibilité sur le Profil Public et le Réseau",
+      "alerts": "Vérifier les recherches d'offres enregistrées et les alertes"
+    },
+    "links": {
+      "dossier": "Ouvrir le Dossier",
+      "contacts": "Ouvrir les Contacts",
+      "publicProfile": "Profil Public",
+      "offers": "Recherches d'offres"
+    }
   }
 }

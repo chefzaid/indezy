@@ -7703,5 +7703,25 @@
     "resume": "Resume",
     "created": "Prospection sequence started.",
     "createError": "Could not create sequence (fill all step subjects and bodies)."
+  },
+  "transitionPlaybook": {
+    "title": "Intercontrat Countdown Playbook",
+    "subtitleDays": "Mission ends in {{ days }} days — prepare renewal or next mission.",
+    "subtitlePo": "Purchase order consumption reached {{ pct }}% — confirm renewal or prepare next mission.",
+    "flipDate": "Scheduled availability flip date",
+    "dismiss": "Dismiss playbook",
+    "steps": {
+      "renewal": "Confirm renewal or rate review with client / ESN",
+      "missionLog": "Update Mission Log and Dossier de compétences",
+      "outreach": "Re-engage top past ESN and client contacts",
+      "availability": "Schedule Public Profile and Network availability status",
+      "alerts": "Review Saved Offer Searches and alerts"
+    },
+    "links": {
+      "dossier": "Open Dossier",
+      "contacts": "Open Contacts",
+      "publicProfile": "Public Profile",
+      "offers": "Saved Searches"
+    }
   }
 }

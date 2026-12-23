@@ -5,6 +5,7 @@ import { MissionPortalCardComponent } from '../mission-portal-card/mission-porta
 import { MissionLogCardComponent } from '../mission-log-card/mission-log-card.component';
 import { ForfaitTrackingCardComponent } from '../forfait-tracking-card/forfait-tracking-card.component';
 import { SubcontractingCardComponent } from '../subcontracting-card/subcontracting-card.component';
+import { TransitionPlaybookCardComponent } from '../transition-playbook-card/transition-playbook-card.component';
 import { ReferralCardComponent } from '../referral-card/referral-card.component';
 import { ProjectLinkComponent } from '../../../shared/components/project-link/project-link.component';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, LOCALE_ID, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
@@ -90,7 +91,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
         ProjectLinkComponent, ShareToNetworkComponent,
         ProjectResourcesComponent,
         ActivityReportCardComponent,
-        PurchaseOrdersCardComponent, MissionPortalCardComponent, MissionLogCardComponent, ForfaitTrackingCardComponent, SubcontractingCardComponent, ReferralCardComponent,
+        PurchaseOrdersCardComponent, MissionPortalCardComponent, MissionLogCardComponent, ForfaitTrackingCardComponent, SubcontractingCardComponent, TransitionPlaybookCardComponent, ReferralCardComponent,
         StepChecklistComponent,
         ProjectArchiveActionComponent,
         StepTemplatesComponent,

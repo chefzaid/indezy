@@ -147,6 +147,7 @@
         }
         @if (project.status === 'WON') {
           <app-purchase-orders-card [projectId]="project.id!"></app-purchase-orders-card>
+          <app-transition-playbook-card [projectId]="project.id!"></app-transition-playbook-card>
           <app-mission-portal-card [project]="project"></app-mission-portal-card>
           <app-mission-log-card [projectId]="project.id!"></app-mission-log-card>
           @if (project.pricingKind === 'FORFAIT') {

@@ -39,6 +39,7 @@ class UserDataExportTablesTest {
         entry("compliance_documents", "complianceDocuments"), entry("trainings", "trainings"),
         entry("simulation_scenarios", "simulationScenarios"), entry("mission_portal_links", "missionPortalLinks"),
         entry("mission_log_entries", "missionLogEntries"), entry("mission_log_entry_tags", "missionLogEntries"),
+        entry("mission_transition_plans", "missionTransitionPlans"),
         entry("project_milestones", "projectMilestones"), entry("project_time_entries", "projectTimeEntries"),
         entry("project_subcontractors", "projectSubcontractors"), entry("subcontractor_entries", "subcontractorEntries"), entry("profile_experiences", "experiences"),
         entry("profile_educations", "educations"), entry("profile_cvs", "cv"), entry("cv_profiles", "cvProfiles"),

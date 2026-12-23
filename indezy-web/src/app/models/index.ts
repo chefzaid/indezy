@@ -53,3 +53,4 @@ export * from './recurring-expense.models';
 export * from './forfait-tracking.models';
 export * from './subcontracting.models';
 export * from './prospection-sequence.models';
+export * from './mission-transition.models';
