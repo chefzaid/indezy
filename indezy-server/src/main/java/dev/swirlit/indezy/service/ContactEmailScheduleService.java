@@ -95,8 +95,13 @@ public class ContactEmailScheduleService {
         }
     }
 
-    /** An email waiting to go: to whom, about what, and when. */
-    public record Waiting(Long id, Long contactId, String name, String company, String subject, Instant sendAt, boolean reminder) {
+    /** An email waiting to go (or failed after retries): to whom, about what, when, and any failure details. */
+    public record Waiting(Long id, Long contactId, String name, String company, String subject, Instant sendAt, boolean reminder,
+                          Instant failedAt, String lastError) {
+
+        public Waiting(Long id, Long contactId, String name, String company, String subject, Instant sendAt, boolean reminder) {
+            this(id, contactId, name, company, subject, sendAt, reminder, null, null);
+        }
     }
 
     /** Plans the emails, the first soonest; the times they go, in order. */
@@ -105,7 +110,7 @@ public class ContactEmailScheduleService {
         if (plan.days() < 1 || plan.days() > DAYS_MAX || plan.dailyMax() < 1 || plan.dailyMax() > ContactEmailService.DAILY_MAX) {
             throw new IllegalArgumentException("Emails are spread over 1 to " + DAYS_MAX + " working days, 1 to " + ContactEmailService.DAILY_MAX + " a day");
         }
-        if (scheduled.countByFreelanceId(freelanceId) + plan.emails().size() > WAITING_MAX) {
+        if (scheduled.countByFreelanceIdAndFailedAtIsNull(freelanceId) + plan.emails().size() > WAITING_MAX) {
             throw new InvalidStateException("Up to " + WAITING_MAX + " emails wait to go at a time");
         }
         List<Instant> times = slots(clock.instant(), plan.emails().size(), plan.days(), plan.dailyMax());
@@ -141,6 +146,22 @@ public class ContactEmailScheduleService {
             .orElseThrow(() -> new ResourceNotFoundException("Scheduled email not found with id: " + id)));
     }
 
+    /** Re-queues a permanently failed scheduled email to be tried again shortly. */
+    @Transactional
+    public Waiting retryFailed(Long freelanceId, Long id) {
+        ScheduledContactEmail email = scheduled.findByIdAndFreelanceId(id, freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Scheduled email not found with id: " + id));
+        if (email.getFailedAt() == null) {
+            throw new InvalidStateException("Only a failed scheduled email can be retried");
+        }
+        email.setFailedAt(null);
+        email.setLastError(null);
+        email.setAttempts(0);
+        email.setClaimedAt(null);
+        email.setSendAt(clock.instant().plus(Duration.ofMinutes(1)));
+        return toWaiting(scheduled.save(email));
+    }
+
     /** Sends, every minute, the emails whose time came, each taken by one replica only. */
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1M")
     public void sendDue() {
@@ -159,7 +180,8 @@ public class ContactEmailScheduleService {
                 transaction.executeWithoutResult(status -> scheduled.findById(id).ifPresent(scheduled::delete));
             } catch (RuntimeException e) {
                 log.debug("Scheduled email {} not sent: {}", id, e.getClass().getSimpleName());
-                transaction.executeWithoutResult(status -> retry(id, e instanceof InvalidStateException));
+                String reason = e.getMessage() != null && !e.getMessage().isBlank() ? e.getMessage() : e.getClass().getSimpleName();
+                transaction.executeWithoutResult(status -> retry(id, e instanceof InvalidStateException, reason));
             }
         }
     }
@@ -205,7 +227,7 @@ public class ContactEmailScheduleService {
      */
     @Transactional
     public List<Waiting> remind(Long userId, Long freelanceId, Long campaignId, List<Draft> reminders, DocumentLanguage language) {
-        if (scheduled.countByFreelanceId(freelanceId) + reminders.size() > WAITING_MAX) {
+        if (scheduled.countByFreelanceIdAndFailedAtIsNull(freelanceId) + reminders.size() > WAITING_MAX) {
             throw new InvalidStateException("Up to " + WAITING_MAX + " emails wait to go at a time");
         }
         Instant now = clock.instant();
@@ -248,16 +270,21 @@ public class ContactEmailScheduleService {
         return day.atTime(kept).atZone(PARIS).withNano(0).toInstant();
     }
 
-    /** Tries again later: the next working morning when Indezy refused it (the day's emails all gone), in an hour otherwise. */
-    private void retry(Long id, boolean refused) {
+    /** Tries again later, or marks the email permanently failed after {@value #ATTEMPTS_MAX} tries instead of silently deleting it. */
+    private void retry(Long id, boolean refused, String errorMessage) {
         scheduled.findById(id).ifPresent(email -> {
+            String clipped = errorMessage != null && errorMessage.length() > 500 ? errorMessage.substring(0, 500) : errorMessage;
+            Instant now = clock.instant();
             if (email.getAttempts() + 1 >= ATTEMPTS_MAX) {
-                scheduled.delete(email);
+                email.setAttempts(ATTEMPTS_MAX);
+                email.setClaimedAt(null);
+                email.setFailedAt(now);
+                email.setLastError(clipped);
                 return;
             }
             email.setAttempts(email.getAttempts() + 1);
             email.setClaimedAt(null);
-            Instant now = clock.instant();
+            email.setLastError(clipped);
             email.setSendAt(refused ? nextMorning(now) : now.plus(RETRY));
         });
     }
@@ -306,6 +333,6 @@ public class ContactEmailScheduleService {
         Contact contact = email.getContact();
         return new Waiting(email.getId(), contact.getId(), contact.getFullName(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(), email.getSubject(), email.getSendAt(),
-            Boolean.TRUE.equals(email.getReminder()));
+            Boolean.TRUE.equals(email.getReminder()), email.getFailedAt(), email.getLastError());
     }
 }

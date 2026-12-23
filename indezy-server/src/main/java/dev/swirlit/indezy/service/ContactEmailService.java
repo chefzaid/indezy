@@ -114,7 +114,7 @@ public class ContactEmailService {
      */
     public record Recipient(Long id, String firstName, String name, String company, String email, int answers, LocalDate lastContactedOn,
                             int postings, String mission, int silentCampaigns, int campaignOpportunities, Integer ratePaid,
-                            LocalDate missionEndsOn, boolean related) {
+                            LocalDate missionEndsOn, boolean related, java.time.LocalDateTime emailBouncedAt, String emailBounceReason) {
     }
 
     /** What a company posted for the profile lately: how many offers, and the newest one's title. */
@@ -233,7 +233,8 @@ public class ContactEmailService {
                 postings.getOrDefault(JobOffer.companyKeyOf(contact.getClient().getCompanyName()), none).count(),
                 postings.getOrDefault(JobOffer.companyKeyOf(contact.getClient().getCompanyName()), none).latest(),
                 silent.getOrDefault(contact.getId(), 0), opportunities.getOrDefault(contact.getClient().getId(), 0),
-                ratePaid.get(contact.getClient().getId()), endsOn.get(contact.getClient().getId()), related.test(contact)))
+                ratePaid.get(contact.getClient().getId()), endsOn.get(contact.getClient().getId()), related.test(contact),
+                contact.getEmailBouncedAt(), contact.getEmailBounceReason()))
             .sorted(Comparator.comparing((Recipient recipient) -> recipient.missionEndsOn() == null)
                 .thenComparing(Recipient::related, Comparator.reverseOrder())
                 .thenComparing(Comparator.comparingInt(Recipient::answers).reversed())

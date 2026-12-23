@@ -19,8 +19,9 @@ describe('SavedPostsComponent', () => {
       languages: [], verified: false } });
 
   function create(): ComponentFixture<SavedPostsComponent> {
-    network = jasmine.createSpyObj('NetworkService', ['saved']);
+    network = jasmine.createSpyObj('NetworkService', ['saved', 'savedDocuments']);
     network.saved.and.returnValue(of({ page: { posts: [post(2, ['kafka']), post(1)], page: 0, more: true }, tags: ['kafka', 'spark'] }));
+    network.savedDocuments.and.returnValue(of({ documents: [], page: 0, more: false }));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
       imports: [SavedPostsComponent, TranslateModule.forRoot()],
@@ -66,14 +67,12 @@ describe('SavedPostsComponent', () => {
     component.showDocuments(true);
     fixture.detectChanges();
     expect(element.querySelector('[data-saved-no-documents]')).not.toBeNull();
-    network.saved.and.returnValue(of({
-      page: { posts: [{ ...component.posts[0], files: [pdf, { ...pdf, id: 10, kind: 'IMAGE' as const }] }, component.posts[1]], page: 0, more: false },
-      tags: ['kafka', 'spark']
-    }));
-    component.load(0);
+    network.savedDocuments.and.returnValue(of({ documents: [{ postId: 2, file: pdf }], page: 0, more: false }));
+    component.loadDocuments(0);
     fixture.detectChanges();
     expect(component.documents.map(file => file.id)).toEqual([9]);
     expect(element.querySelector('[data-saved-document-list]')?.textContent).toContain('mission.pdf');
+    expect(element.querySelector('[data-saved-doc-post="2"]')?.getAttribute('href')).toBe('/network/posts/2');
     expect(element.querySelector('app-post-card')).toBeNull();
     (element.querySelector('[data-saved-documents] button') as HTMLElement).click();
     fixture.detectChanges();

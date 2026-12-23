@@ -115,8 +115,17 @@ public final class NetworkDtos {
         }
     }
 
-    /** The post a repost reposts, as the reader can read it: its author, text and date; unavailable when gone or out of reach. */
-    public record Original(Long id, MemberCard author, String text, LocalDateTime createdAt, boolean available) {
+    /** The post a repost reposts, as the reader can read it: its author, text, date, kind and attachment summary; unavailable when gone or out of reach. */
+    public record Original(Long id, MemberCard author, String text, LocalDateTime createdAt, boolean available,
+                           NetworkPostKind kind, int fileCount, List<String> fileNames) {
+
+        public Original {
+            fileNames = fileNames == null ? List.of() : List.copyOf(fileNames);
+        }
+
+        public Original(Long id, MemberCard author, String text, LocalDateTime createdAt, boolean available) {
+            this(id, author, text, createdAt, available, null, 0, List.of());
+        }
 
         @Override
         public String toString() {
@@ -206,6 +215,18 @@ public final class NetworkDtos {
         }
     }
 
+    /** A document attached to one of the reader's saved posts, linking back to its post. */
+    public record SavedDocument(Long postId, NetworkFileDtos.File file) {
+    }
+
+    /** A page of documents attached across all of the reader's saved posts. */
+    public record SavedDocuments(List<SavedDocument> documents, int page, boolean more) {
+
+        public SavedDocuments {
+            documents = List.copyOf(documents);
+        }
+    }
+
     /** An earlier text of an edited post, and when it was replaced. */
     public record PostVersion(String text, LocalDateTime replacedAt) {
 
@@ -215,8 +236,17 @@ public final class NetworkDtos {
         }
     }
 
-    /** A draft of the member's: its text, and when it is published on its own, if it is scheduled. */
-    public record Draft(Long id, String text, Instant scheduledAt, LocalDateTime updatedAt) {
+    /** A draft of the member's: its text, kind, structured facts, poll, files and schedule. */
+    public record Draft(Long id, String text, Instant scheduledAt, LocalDateTime updatedAt,
+                        NetworkPostKind kind, PostDetails details, NewPoll poll, List<NetworkFileDtos.File> files) {
+
+        public Draft {
+            files = files == null ? List.of() : List.copyOf(files);
+        }
+
+        public Draft(Long id, String text, Instant scheduledAt, LocalDateTime updatedAt) {
+            this(id, text, scheduledAt, updatedAt, NetworkPostKind.POST, null, null, List.of());
+        }
 
         @Override
         public String toString() {
@@ -224,8 +254,18 @@ public final class NetworkDtos {
         }
     }
 
-    /** A draft to keep: its text, and when to publish it on its own, from a minute to 30 days ahead; none to keep it. */
-    public record DraftRequest(@NotBlank @Size(max = 3000) String text, Instant scheduledAt) {
+    /** A draft to keep: its text, optional kind/details/poll/files, and when to publish it on its own, from a minute to 30 days ahead. */
+    public record DraftRequest(@NotBlank @Size(max = 3000) String text, Instant scheduledAt,
+                               NetworkPostKind kind, @Valid PostDetails details, @Valid NewPoll poll,
+                               @Size(max = 7) List<NetworkFileDtos.@Valid Ref> files) {
+
+        public DraftRequest {
+            files = files == null ? null : List.copyOf(files);
+        }
+
+        public DraftRequest(String text, Instant scheduledAt) {
+            this(text, scheduledAt, null, null, null, null);
+        }
 
         @Override
         public String toString() {
@@ -432,13 +472,18 @@ public final class NetworkDtos {
     }
 
     /**
-     * Who viewed the reader's page in the last 90 days: how many members, how many views in the last 7 days, those named
-     * (the latest first, 50 at most) and how many browsed privately; no name while the reader browses privately themselves.
+     * Who viewed the reader's page in the last 90 days: how many members, how many views in the last 7 days, a page of
+     * those named (the latest first, 50 per page), how many browsed privately, and pagination state.
      */
-    public record PageViews(int viewers, int viewsThisWeek, List<PageViewer> named, int anonymous, boolean privateViewing) {
+    public record PageViews(int viewers, int viewsThisWeek, List<PageViewer> named, int anonymous, boolean privateViewing,
+                            int page, boolean more) {
 
         public PageViews {
             named = List.copyOf(named);
+        }
+
+        public PageViews(int viewers, int viewsThisWeek, List<PageViewer> named, int anonymous, boolean privateViewing) {
+            this(viewers, viewsThisWeek, named, anonymous, privateViewing, 0, false);
         }
     }
 
@@ -460,6 +505,27 @@ public final class NetworkDtos {
         @Override
         public String toString() {
             return "MemberCard[handle=" + handle + "]";
+        }
+    }
+
+    /** A member who reacted to a post, carrying the same fields as {@link MemberCard} plus their chosen reaction. */
+    public record Liker(String handle, String firstName, String lastName, String avatar, String headline, List<String> stack,
+                        String city, boolean remote, NetworkAvailability availability, LocalDate availabilityDate,
+                        List<String> languages, boolean verified, NetworkReaction reaction) {
+
+        public Liker {
+            stack = stack == null ? List.of() : List.copyOf(stack);
+            languages = languages == null ? List.of() : List.copyOf(languages);
+        }
+
+        public static Liker of(MemberCard card, NetworkReaction reaction) {
+            return new Liker(card.handle(), card.firstName(), card.lastName(), card.avatar(), card.headline(), card.stack(),
+                card.city(), card.remote(), card.availability(), card.availabilityDate(), card.languages(), card.verified(), reaction);
+        }
+
+        @Override
+        public String toString() {
+            return "Liker[handle=" + handle + ", reaction=" + reaction + "]";
         }
     }
 
@@ -500,11 +566,15 @@ public final class NetworkDtos {
         }
     }
 
-    /** What a confidential name in a text is. */
+    /** What a confidential name or personal identifier in a text is. */
     public enum ConfidentialKind {
         CLIENT,
         ESN,
-        CONTACT
+        CONTACT,
+        EMPLOYER,
+        EMAIL,
+        PHONE,
+        IDENTIFIER
     }
 
     /** The text to check before it goes out. */

@@ -57,7 +57,7 @@
           <mat-icon>schedule</mat-icon>
         </button>
         <button mat-button type="button" (click)="keep()"
-          [disabled]="isPosting || !draft.value.trim() || kindFields.kind.value !== 'POST' || filePicker.picked.length > 0"
+          [disabled]="isPosting || !draft.value.trim() || !kindFields.valid || !filePicker.valid"
           data-keep-draft>
           <mat-icon>{{ scheduleAt.value ? 'schedule_send' : 'save_as' }}</mat-icon>
           <span class="label">{{ (scheduleAt.value ? 'network.drafts.schedule' : 'network.drafts.keep') | translate }}</span>
@@ -87,6 +87,13 @@
         <button type="button" role="tab" class="tab" [class.active]="tab === 'missions'" [attr.aria-selected]="tab === 'missions'"
           (click)="show('missions')" data-feed-tab-missions>{{ 'network.feed.missions' | translate }}</button>
       </div>
+      @if (tab === 'forYou') {
+        <div class="tab-hint for-you-bar">
+          <button mat-button type="button" (click)="resetDismissed()" data-for-you-reset>
+            <mat-icon>restore</mat-icon>{{ 'network.feed.resetDismissals' | translate }}
+          </button>
+        </div>
+      }
       @if (tab === 'missions') {
         <p class="tab-hint" data-feed-missions-hint>{{ 'network.feed.missionsHint' | translate }}</p>
         <form class="mission-filters" [formGroup]="missionFilters" (submit)="$event.preventDefault(); filterMissions()"

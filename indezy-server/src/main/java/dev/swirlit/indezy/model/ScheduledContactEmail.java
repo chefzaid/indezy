@@ -81,7 +81,15 @@ public class ScheduledContactEmail extends BaseEntity {
     @Column(name = "claimed_at")
     private Instant claimedAt;
 
-    /** Failed tries; it is dropped after a few. */
+    /** Failed tries; persisted as failed after {@code ATTEMPTS_MAX} so the user can retry or dismiss it. */
     @Column(name = "attempts", nullable = false)
     private int attempts;
+
+    /** When sending permanently failed after exhausting retries; null while waiting. */
+    @Column(name = "failed_at")
+    private Instant failedAt;
+
+    /** Last error summary recorded when sending failed; null while waiting. */
+    @Column(name = "last_error", length = 500)
+    private String lastError;
 }

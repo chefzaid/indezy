@@ -180,6 +180,37 @@
     font-size: 0.8125rem;
     color: var(--app-text-muted);
   }
+
+  .poll-action {
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: var(--app-link);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+  }
+}
+
+.link-card-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+
+  .link-card {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .link-card-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
 }
 
 // A link's card: the site, the page's title and description, opening the page; never an image.

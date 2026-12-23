@@ -120,6 +120,15 @@ public class WeeklyDigestComposer {
     }
 
     public Email compose(Digest digest) {
+        return render(digest, false, "weekly-digest/" + digest.userId() + "/" + digest.week());
+    }
+
+    /** Composes a test digest (adding a confirmation line when the week is quiet) with its own idempotency key. */
+    public Email composeTest(Digest digest, String key) {
+        return render(digest, true, key);
+    }
+
+    private Email render(Digest digest, boolean test, String key) {
         DocumentLanguage language = digest.language();
         DateTimeFormatter day = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(language.locale());
         DateTimeFormatter moment = DateTimeFormatter.ofPattern(language == DocumentLanguage.EN ? "EEE d MMM, HH:mm" : "EEE d MMM, HH'h'mm",
@@ -128,6 +137,11 @@ public class WeeklyDigestComposer {
         StringBuilder html = new StringBuilder("<h1 style=\"font-size:20px;margin:0 0 16px\">").append(escape(heading)).append("</h1>");
         StringBuilder text = new StringBuilder(heading).append("\n\n");
         Week stats = digest.stats();
+        if (test && digest.isEmpty()) {
+            String note = WeeklyDigestLabel.TEST_EMPTY.in(language);
+            html.append("<p style=\"margin:0 0 16px\">").append(escape(note)).append("</p>");
+            text.append(note).append("\n\n");
+        }
 
         Map<String, Long> status = stats.projectsByStatus();
         if (stats.open() > 0) {
@@ -190,18 +204,22 @@ public class WeeklyDigestComposer {
         html.append("<p style=\"margin:24px 0\"><a href=\"").append(escape(app)).append("\" style=\"color:").append(ACCENT).append("\">")
             .append(escape(WeeklyDigestLabel.OPEN.in(language))).append("</a></p>");
         text.append(WeeklyDigestLabel.OPEN.in(language)).append(": ").append(app).append("\n\n");
-        String settings = properties.appUrl() + "/profile";
+        String settings = properties.appUrl() + "/profile?tab=notifications";
+        String unsubscribePage = properties.appUrl() + "/emails/unsubscribe/weekly-digest#" + digest.token();
         html.append("<p style=\"color:").append(MUTED).append(";font-size:12px;border-top:1px solid #E5E7EB;padding-top:16px\">")
             .append(escape(WeeklyDigestLabel.WHY.in(language))).append("<br><a href=\"").append(escape(settings)).append("\" style=\"color:")
-            .append(MUTED).append("\">").append(escape(WeeklyDigestLabel.CHANGE.in(language))).append("</a></p>");
+            .append(MUTED).append("\">").append(escape(WeeklyDigestLabel.CHANGE.in(language))).append("</a> · <a href=\"")
+            .append(escape(unsubscribePage)).append("\" style=\"color:").append(MUTED).append("\">")
+            .append(escape(WeeklyDigestLabel.UNSUBSCRIBE.in(language))).append("</a></p>");
         text.append("--\n").append(WeeklyDigestLabel.WHY.in(language)).append('\n').append(WeeklyDigestLabel.CHANGE.in(language))
-            .append(": ").append(settings).append('\n');
+            .append(": ").append(settings).append('\n').append(WeeklyDigestLabel.UNSUBSCRIBE.in(language)).append(": ")
+            .append(unsubscribePage).append('\n');
 
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("List-Unsubscribe", "<" + properties.appUrl() + "/api/public/weekly-digest/unsubscribe/" + digest.token() + ">");
         headers.put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
         return new Email(digest.recipient(), WeeklyDigestLabel.SUBJECT.format(language, digest.week().format(day)),
-            EmailHtml.document(SavedSearchEmailComposer.page(html), language), text.toString(), headers, "weekly-digest/" + digest.userId() + "/" + digest.week());
+            EmailHtml.document(SavedSearchEmailComposer.page(html), language), text.toString(), headers, key);
     }
 
     /** The member network's sections: the posts of the members followed, the missions matching the card, the week's activity. */

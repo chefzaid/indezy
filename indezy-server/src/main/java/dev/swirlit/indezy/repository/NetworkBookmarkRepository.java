@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.NetworkBookmark;
+import dev.swirlit.indezy.model.NetworkFile;
 import dev.swirlit.indezy.model.NetworkPost;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -63,6 +64,23 @@ public interface NetworkBookmarkRepository extends JpaRepository<NetworkBookmark
         "order by t asc")
     List<String> findReadableSavedTags(@Param("userId") Long userId, @Param("hidden") Collection<Long> hidden,
                                        @Param("closed") Collection<Long> closed);
+
+    /** DB-paged documents attached across all readable saved posts of the member, newest bookmarked first. */
+    @Query(value = "select f from NetworkBookmark b, NetworkPost p, NetworkFile f, NetworkMember m, User u " +
+        "where p.id = b.postId and f.postId = p.id and f.kind = dev.swirlit.indezy.model.enums.NetworkFileKind.DOCUMENT " +
+        "and m.userId = p.authorId and m.active = true " +
+        "and u.id = p.authorId and u.deletedAt is null and u.disabledAt is null " +
+        "and b.userId = :userId and p.authorId not in :hidden " +
+        "and (p.communityId is null or p.communityId not in :closed) " +
+        "order by b.createdAt desc, b.id desc, f.position asc, f.id asc",
+        countQuery = "select count(f) from NetworkBookmark b, NetworkPost p, NetworkFile f, NetworkMember m, User u " +
+            "where p.id = b.postId and f.postId = p.id and f.kind = dev.swirlit.indezy.model.enums.NetworkFileKind.DOCUMENT " +
+            "and m.userId = p.authorId and m.active = true " +
+            "and u.id = p.authorId and u.deletedAt is null and u.disabledAt is null " +
+            "and b.userId = :userId and p.authorId not in :hidden " +
+            "and (p.communityId is null or p.communityId not in :closed)")
+    Page<NetworkFile> findReadableSavedDocuments(@Param("userId") Long userId, @Param("hidden") Collection<Long> hidden,
+                                                 @Param("closed") Collection<Long> closed, Pageable page);
 
     @Modifying
     @Query("delete from NetworkBookmark b where b.postId = :postId")

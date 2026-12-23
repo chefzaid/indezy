@@ -56,6 +56,12 @@ public class ContactDto {
     private String fullName;
     /** When the contact was anonymized after the retention period; read-only. */
     private LocalDateTime anonymizedAt;
+    /** When an email to this contact bounced; read-only. */
+    private LocalDateTime emailBouncedAt;
+    /** Bounce reason reported by mail provider; read-only. */
+    private String emailBounceReason;
+    /** When the contact reported an email as spam; read-only. */
+    private LocalDateTime emailComplainedAt;
     /** The day of the latest recorded exchange; read-only. */
     private LocalDate lastContactedOn;
 }

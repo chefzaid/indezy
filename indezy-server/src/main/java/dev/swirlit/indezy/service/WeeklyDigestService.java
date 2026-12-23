@@ -69,6 +69,16 @@ public class WeeklyDigestService {
     private final ResendMailer mailer;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private EmailUnsubscribeService unsubscribeAllService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setUnsubscribeAllService(EmailUnsubscribeService service) {
+        this.unsubscribeAllService = service;
+    }
+
+    /** Status returned to the no-login browser unsubscribe page for weekly digest emails. */
+    public record UnsubscribeStatus(boolean subscribed, DocumentLanguage language) {
+    }
 
     /** The Monday of the week whose digest is due at {@code now}, or null before 8:00 on a Monday. */
     static LocalDate dueWeek(Instant now) {
@@ -103,16 +113,78 @@ public class WeeklyDigestService {
         return sent;
     }
 
-    /** Stops the digest of the account whose one-click unsubscribe holds {@code token}. */
+    /** Status of the weekly digest subscription for the given browser unsubscribe token. */
+    @Transactional(readOnly = true)
+    public UnsubscribeStatus describe(String token) {
+        User user = byToken(token);
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(Boolean.TRUE.equals(user.getWeeklyReports()), language);
+    }
+
+    /** Stops the digest of the account whose one-click or browser unsubscribe holds {@code token}. */
     @Transactional
-    public void unsubscribe(String token) {
+    public UnsubscribeStatus unsubscribe(String token) {
+        User user = byToken(token);
+        user.setWeeklyReports(false);
+        log.info("Account {} stopped its weekly digest from its email", user.getId());
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(false, language);
+    }
+
+    /** Stops all non-transactional emails for the account whose weekly digest unsubscribe link holds {@code token}. */
+    @Transactional
+    public UnsubscribeStatus unsubscribeAll(String token) {
+        User user = byToken(token);
+        if (unsubscribeAllService != null) {
+            unsubscribeAllService.unsubscribeAll(user.getId());
+        } else {
+            user.setWeeklyReports(false);
+        }
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(false, language);
+    }
+
+    /** Sends an immediate test weekly digest to the authenticated user without advancing {@code weeklyDigestSentOn}. */
+    public void sendTest(Long userId) throws InterruptedException {
+        if (!mailer.configured()) {
+            throw new dev.swirlit.indezy.exception.InvalidStateException("Email is not set up: no test digest can go");
+        }
+        Email email = transactions.execute(status -> {
+            User user = users.findById(userId).filter(User::isActive)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            if (!user.isEmailVerified()) {
+                throw new dev.swirlit.indezy.exception.InvalidStateException("Verify your email address before sending a test digest");
+            }
+            if (user.getWeeklyDigestToken() == null) {
+                user.setWeeklyDigestToken(Tokens.random());
+            }
+            Freelance freelance = freelances.findByEmail(user.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+            Instant now = clock.instant();
+            LocalDate week = now.atZone(PARIS).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            Set<DigestSection> kept = user.getWeeklyDigestSections();
+            OfferPageDto found = kept.contains(DigestSection.OFFERS) ? matchingOffers(freelance.getId(), now) : NO_OFFERS;
+            WeeklyDigestComposer.Digest digest = new WeeklyDigestComposer.Digest(user.getId(), user.getFirstName(), user.getEmail(),
+                "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR, user.getWeeklyDigestToken(),
+                week, WeeklyDigestComposer.Week.of(dashboard.getDashboardStats(freelance.getId(), null)).only(kept), found.content(),
+                found.totalElements(), networkPosts(user.getId(), kept, now), networkWeek(user.getId(), kept, now));
+            return composer.composeTest(digest, "weekly-digest-test/" + userId + "/" + now.getEpochSecond());
+        });
+        if (email != null) {
+            try {
+                mailer.send(email);
+            } catch (MailException e) {
+                throw new dev.swirlit.indezy.exception.InvalidStateException("Could not send the test digest: " + e.getMessage());
+            }
+        }
+    }
+
+    private User byToken(String token) {
         if (token == null || token.isBlank() || token.length() > MAX_TOKEN_LENGTH) {
             throw new ResourceNotFoundException("Unknown weekly digest link");
         }
-        User user = users.findByWeeklyDigestToken(token.strip())
+        return users.findByWeeklyDigestToken(token.strip())
             .orElseThrow(() -> new ResourceNotFoundException("Unknown weekly digest link"));
-        user.setWeeklyReports(false);
-        log.info("Account {} stopped its weekly digest from its email", user.getId());
     }
 
     /** Gives the account an unsubscribe token when the digest is turned on and it has none yet. */
@@ -141,7 +213,7 @@ public class WeeklyDigestService {
     /** Claims the account's digest of {@code week}: the email to send, or null when it is not due or has nothing to say. */
     private Claim claim(Long id, LocalDate week) {
         User user = users.findById(id).orElse(null);
-        if (user == null || !Boolean.TRUE.equals(user.getWeeklyReports()) || !user.isActive() ||
+        if (user == null || !Boolean.TRUE.equals(user.getWeeklyReports()) || !user.isActive() || !user.isEmailVerified() ||
             (user.getWeeklyDigestSentOn() != null && !user.getWeeklyDigestSentOn().isBefore(week))) {
             return null;
         }
@@ -185,6 +257,7 @@ public class WeeklyDigestService {
         }
         OfferSearchRequest request = new OfferSearchRequest();
         request.setMatchesProfile(true);
+        request.setHideSuspicious(true);
         request.setSort(OfferSearchRequest.Sort.MATCH);
         return offers.foundBetween(freelanceId, request, now.minus(OFFERS_SINCE), now, WeeklyDigestComposer.ITEMS);
     }

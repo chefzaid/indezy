@@ -54,6 +54,18 @@ public class Contact extends BaseEntity {
     @Column(name = "do_not_contact")
     private Boolean doNotContact;
 
+    /** When an email sent to this contact bounced (from Resend webhook); cleared when email changes. */
+    @Column(name = "email_bounced_at")
+    private LocalDateTime emailBouncedAt;
+
+    /** Short reason reported by the mail provider when the contact's email bounced. */
+    @Column(name = "email_bounce_reason", length = 255)
+    private String emailBounceReason;
+
+    /** When an email sent to this contact triggered a spam complaint (from Resend webhook). */
+    @Column(name = "email_complained_at")
+    private LocalDateTime emailComplainedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "client_id", nullable = false)
     private Client client;

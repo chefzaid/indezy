@@ -41,4 +41,8 @@ public class NetworkInvitation extends BaseEntity {
     /** When the person invited joined the network; none before. */
     @Column(name = "joined_at")
     private LocalDateTime joinedAt;
+
+    /** When the invitation was most recently re-sent; null if never resent. */
+    @Column(name = "resent_at")
+    private LocalDateTime resentAt;
 }

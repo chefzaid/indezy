@@ -79,6 +79,9 @@ const MEMBER_MISSIONS = 5;
                   @if (recipient.silentCampaigns) {
                     · <span data-recipient-silent>{{ 'availabilityEmails.silentCampaigns' | translate:{ count: recipient.silentCampaigns } }}</span>
                   }
+                  @if (recipient.emailBouncedAt) {
+                    · <span class="bounced" [title]="recipient.emailBounceReason || ''" data-recipient-bounced>{{ 'contacts.emailBounced' | translate }}</span>
+                  }
                 </span>
               </mat-checkbox>
               @if (chosen.has(recipient.id)) {
@@ -248,11 +251,27 @@ const MEMBER_MISSIONS = 5;
         <h4 class="waiting-title">{{ 'availabilityEmails.waiting' | translate:{ count: waiting.length } }}</h4>
         <ul class="waiting" data-availability-emails-waiting>
           @for (email of waiting; track email.id) {
-            <li [attr.data-scheduled-email]="email.id">
-              <span>{{ email.name }}@if (email.company) { · {{ email.company }} } · {{ email.sendAt | date:'EEE d MMM, HH:mm' }}@if (email.reminder) {
-                · {{ 'availabilityEmails.reminderTag' | translate }}
-              }</span>
-              <button mat-button type="button" (click)="cancel(email)" data-scheduled-email-cancel>{{ 'common.cancel' | translate }}</button>
+            <li [attr.data-scheduled-email]="email.id" [class.failed]="!!email.failedAt">
+              <span>{{ email.name }}@if (email.company) { · {{ email.company }} }
+                @if (email.failedAt) {
+                  · <strong class="failed-badge" [title]="email.lastError || ''" data-scheduled-email-failed>{{ 'availabilityEmails.failedTag' | translate }}</strong>
+                  @if (email.lastError) {
+                    <span class="error-detail">({{ email.lastError }})</span>
+                  }
+                } @else {
+                  · {{ email.sendAt | date:'EEE d MMM, HH:mm' }}
+                }
+                @if (email.reminder) {
+                  · {{ 'availabilityEmails.reminderTag' | translate }}
+                }</span>
+              <span class="waiting-actions">
+                @if (email.failedAt) {
+                  <button mat-button type="button" color="primary" (click)="retryScheduled(email)" data-scheduled-email-retry>{{ 'common.retry' | translate }}</button>
+                }
+                <button mat-button type="button" (click)="cancel(email)" data-scheduled-email-cancel>
+                  {{ (email.failedAt ? 'common.dismiss' : 'common.cancel') | translate }}
+                </button>
+              </span>
             </li>
           }
         </ul>
@@ -474,7 +493,7 @@ export class AvailabilityEmailsComponent implements OnInit {
     });
   }
 
-  /** Cancels an email waiting to go. */
+  /** Cancels a waiting email or dismisses a failed one. */
   cancel(email: ScheduledEmail): void {
     this.contacts.cancelScheduledEmail(email.id).subscribe({
       next: () => {
@@ -482,6 +501,18 @@ export class AvailabilityEmailsComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: () => this.notifications.error('availabilityEmails.cancelFailed')
+    });
+  }
+
+  /** Re-queues a failed scheduled email to be tried again shortly. */
+  retryScheduled(email: ScheduledEmail): void {
+    this.contacts.retryScheduledEmail(email.id).subscribe({
+      next: updated => {
+        this.waiting = this.waiting.map(other => other.id === email.id ? updated : other);
+        this.notifications.success('availabilityEmails.retried');
+        this.changes.markForCheck();
+      },
+      error: () => this.notifications.error('availabilityEmails.retryFailed')
     });
   }
 

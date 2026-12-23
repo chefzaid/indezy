@@ -64,10 +64,16 @@ public class SavedSearchEmailService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private UserRepository users;
+    private EmailUnsubscribeService unsubscribeAllService;
 
     @Autowired(required = false)
     void setUsers(UserRepository users) {
         this.users = users;
+    }
+
+    @Autowired(required = false)
+    void setUnsubscribeAllService(EmailUnsubscribeService service) {
+        this.unsubscribeAllService = service;
     }
 
     @Autowired
@@ -134,6 +140,17 @@ public class SavedSearchEmailService {
         return toPublicDto(search);
     }
 
+    /** Stops all non-transactional emails for the owner of the saved search whose link holds {@code token}. */
+    @Transactional
+    public PublicSavedSearchEmailsDto unsubscribeAll(String token) {
+        SavedOfferSearch search = byToken(token);
+        search.setEmailFrequency(SavedSearchEmails.OFF);
+        if (unsubscribeAllService != null && search.getFreelance() != null) {
+            unsubscribeAllService.unsubscribeAllByEmail(search.getFreelance().getEmail());
+        }
+        return toPublicDto(search);
+    }
+
     /** Sends the emails that are due; how many were sent. */
     public int sendDue() throws InterruptedException {
         if (!mailer.configured()) {
@@ -181,7 +198,7 @@ public class SavedSearchEmailService {
         }
         DocumentLanguage language = Objects.requireNonNullElse(search.getEmailLanguage(), DocumentLanguage.FR);
         String recipient = search.getFreelance().getEmail();
-        if (users != null && users.findByEmail(recipient).filter(owner -> !owner.isActive()).isPresent()) {
+        if (users != null && users.findByEmail(recipient).filter(owner -> !owner.isActive() || !owner.isEmailVerified()).isPresent()) {
             return null;
         }
         if (search.getUnopenedSince() != null && !search.getUnopenedSince().plus(STOP_AFTER).isAfter(now)) {

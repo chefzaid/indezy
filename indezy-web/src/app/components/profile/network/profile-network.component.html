@@ -134,6 +134,44 @@
   </section>
 }
 
+@if (membership?.joined && sentInvitations?.length) {
+  <section class="restrictions" data-network-invitations>
+    <h2>{{ 'network.invite.sentTitle' | translate }}</h2>
+    <ul>
+      @for (inv of sentInvitations!; track inv.id) {
+        <li [attr.data-sent-invitation]="inv.id">
+          <span>
+            @if (inv.contactId && inv.contactName) {
+              <a [routerLink]="['/contacts', inv.contactId]">{{ inv.contactName }}</a>
+            } @else {
+              {{ inv.contactName || ('network.invite.deletedContact' | translate) }}
+            }
+            @if (inv.companyName) { · {{ inv.companyName }} }
+            · {{ (inv.resentAt || inv.invitedAt) | date:'mediumDate' }}
+            @if (inv.joinedAt) {
+              · {{ 'network.invite.joinedBadge' | translate }}
+            } @else if (inv.declined) {
+              · {{ 'network.invite.declined' | translate }}
+            }
+          </span>
+          @if (!inv.joinedAt) {
+            <span>
+              @if (inv.canResend) {
+                <button mat-button type="button" (click)="resendInvitation(inv)" [disabled]="busyInvitations.has(inv.id)" data-invitation-resend>
+                  {{ 'network.invite.resend' | translate }}
+                </button>
+              }
+              <button mat-button type="button" (click)="cancelInvitation(inv)" [disabled]="busyInvitations.has(inv.id)" data-invitation-cancel>
+                {{ 'common.cancel' | translate }}
+              </button>
+            </span>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 @if (membership?.joined && restrictions) {
   <section class="restrictions" data-network-restrictions>
     <h2>{{ 'profile.network.restrictionsTitle' | translate }}</h2>

@@ -9,8 +9,8 @@ import { SharedReads } from '../shared-reads/shared-reads.service';
 import {
   ConfidentialMatch, DirectorySearch, FileRef, HeldForReview, MemberCard, MemberDirectory, MemberPage, MemberSuggestion,
   NetworkAvailabilitySetting, NetworkComment, NetworkDraft, NetworkFields, NetworkMembership, NetworkNotificationType, NetworkPost,
-  NetworkPostVersion, NetworkPosts, PageViews, PostStats, AuthorActivity, MutualFollows, MemberAbout, NetworkAbout, MemberSearchFilters, PostSearchFilters, MissionFilters, NetworkRestrictions, NewPoll, NotificationGroup, PostDetails, PostKind, ProjectDto, Reaction,
-  ReportReason, ReportTarget, SavedPosts, TagPage, TrendingTag
+  NetworkPostVersion, NetworkPosts, PageViews, PostLiker, PostStats, AuthorActivity, MutualFollows, MemberAbout, NetworkAbout, MemberSearchFilters, PostSearchFilters, MissionFilters, NetworkRestrictions, NewPoll, NotificationGroup, PostDetails, PostKind, ProjectDto, Reaction,
+  ReportReason, ReportTarget, SavedDocuments, SavedPosts, TagPage, TrendingTag
 } from '../../models';
 
 /** The kinds of notification turned off, and those also emailed. */
@@ -75,10 +75,35 @@ export class NetworkService {
     return this.http.put<NetworkPost>(`${this.API_URL}/posts/${postId}/vote`, null, { params: new HttpParams().set('choice', choice) });
   }
 
+  /** Retracts the reader's vote from an open poll. */
+  retractVote(postId: number): Observable<NetworkPost> {
+    return this.http.delete<NetworkPost>(`${this.API_URL}/posts/${postId}/vote`);
+  }
+
+  /** Closes the author's own poll early. */
+  closePoll(postId: number): Observable<NetworkPost> {
+    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/poll/close`, null);
+  }
+
+  /** Dismisses the link preview card on the author's own post. */
+  dismissPreview(postId: number): Observable<NetworkPost> {
+    return this.http.delete<NetworkPost>(`${this.API_URL}/posts/${postId}/preview`);
+  }
+
+  /** Re-fetches the link preview card on the author's own post. */
+  refreshPreview(postId: number): Observable<NetworkPost> {
+    return this.http.post<NetworkPost>(`${this.API_URL}/posts/${postId}/preview/refresh`, null);
+  }
+
   /** **Not interested** in a post of For you: hidden there, counting against its author and tags; or interested again. */
   notInterested(id: number, dismissed: boolean): Observable<void> {
     const url = `${this.API_URL}/posts/${id}/not-interested`;
     return dismissed ? this.http.put<void>(url, null) : this.http.delete<void>(url);
+  }
+
+  /** Resets all For you dismissals for the current member. */
+  resetForYouDismissals(): Observable<void> {
+    return this.http.delete<void>(`${this.API_URL}/feed/for-you/dismissals`);
   }
 
   /** Pins one of the reader's posts at the top of their page (replacing the one pinned), or unpins it. */
@@ -97,18 +122,50 @@ export class NetworkService {
     return this.http.put<void>(`${this.API_URL}/posts/${postId}/answer`, null, { params });
   }
 
-  /** Changes the text of the reader's own post, in the 15 minutes after posting it. */
-  editPost(id: number, text: string): Observable<NetworkPost> {
-    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}`, { text });
+  /** Changes the text (and optional structured details) of the reader's own post, in the 15 minutes after posting it. */
+  editPost(id: number, text: string, details?: PostDetails | null): Observable<NetworkPost> {
+    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}`, details !== undefined ? { text, details } : { text });
   }
 
   drafts(): Observable<NetworkDraft[]> {
     return this.http.get<NetworkDraft[]>(`${this.API_URL}/drafts`);
   }
 
-  /** Keeps a draft, scheduled when a time is given. */
-  createDraft(text: string, scheduledAt: string | null): Observable<NetworkDraft> {
-    return this.http.post<NetworkDraft>(`${this.API_URL}/drafts`, { text, scheduledAt });
+  /** Keeps a draft (including optional kind, details, poll and files), scheduled when a time is given. */
+  createDraft(text: string, scheduledAt: string | null, kind?: PostKind, details?: PostDetails | null,
+              poll?: NewPoll | null, files?: FileRef[]): Observable<NetworkDraft> {
+    const body: Record<string, unknown> = { text, scheduledAt };
+    if (kind && kind !== 'POST') {
+      body['kind'] = kind;
+    }
+    if (details) {
+      body['details'] = details;
+    }
+    if (poll) {
+      body['poll'] = poll;
+    }
+    if (files?.length) {
+      body['files'] = files;
+    }
+    return this.http.post<NetworkDraft>(`${this.API_URL}/drafts`, body);
+  }
+
+  updateDraft(id: number, text: string, scheduledAt: string | null, kind?: PostKind, details?: PostDetails | null,
+              poll?: NewPoll | null, files?: FileRef[]): Observable<NetworkDraft> {
+    const body: Record<string, unknown> = { text, scheduledAt };
+    if (kind) {
+      body['kind'] = kind;
+    }
+    if (details !== undefined) {
+      body['details'] = details;
+    }
+    if (poll !== undefined) {
+      body['poll'] = poll;
+    }
+    if (files !== undefined) {
+      body['files'] = files;
+    }
+    return this.http.put<NetworkDraft>(`${this.API_URL}/drafts/${id}`, body);
   }
 
   deleteDraft(id: number): Observable<void> {
@@ -139,6 +196,11 @@ export class NetworkService {
   saved(tag: string | null, page = 0): Observable<SavedPosts> {
     const params: Record<string, string | number> = tag ? { tag, page } : { page };
     return this.http.get<SavedPosts>(`${this.API_URL}/bookmarks`, { params });
+  }
+
+  /** Documents attached across all of the reader's saved posts, 20 a page, each linked to its post. */
+  savedDocuments(page = 0): Observable<SavedDocuments> {
+    return this.http.get<SavedDocuments>(`${this.API_URL}/bookmarks/documents`, { params: { page } });
   }
 
   postVersions(id: number): Observable<NetworkPostVersion[]> {
@@ -187,8 +249,8 @@ export class NetworkService {
     return this.http.put<void>(`${this.API_URL}/posts/${postId}/pinned-comment`, null, { params });
   }
 
-  likers(id: number): Observable<MemberCard[]> {
-    return this.http.get<MemberCard[]>(`${this.API_URL}/posts/${id}/likes`);
+  likers(id: number): Observable<PostLiker[]> {
+    return this.http.get<PostLiker[]>(`${this.API_URL}/posts/${id}/likes`);
   }
 
   /** The reader's posts and those of the members they follow, 20 a page. */
@@ -310,9 +372,15 @@ export class NetworkService {
       { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
-  /** Who viewed the reader's page in the last 90 days. */
-  pageViews(silent = false): Observable<PageViews> {
-    return this.http.get<PageViews>(`${this.API_URL}/page-views`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
+  /** Who viewed the reader's page in the last 90 days, paginated past 50 named viewers. */
+  pageViews(silent = false, page = 0): Observable<PageViews> {
+    const options: { params?: Record<string, number>; context: HttpContext } = {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, silent)
+    };
+    if (page > 0) {
+      options.params = { page };
+    }
+    return this.http.get<PageViews>(`${this.API_URL}/page-views`, options);
   }
 
   /** Browses other members' pages privately, or no longer. */

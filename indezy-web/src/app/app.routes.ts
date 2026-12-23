@@ -132,7 +132,26 @@ export const routes: Routes = [
     // Opened from a saved search email's unsubscribe link, without an account.
     path: 'emails/unsubscribe',
     title: 'emailsUnsubscribe.title',
-    loadComponent: () => import('./components/emails-unsubscribe/emails-unsubscribe.component').then(m => m.EmailsUnsubscribeComponent)
+    loadComponent: () => import('./components/emails-unsubscribe/emails-unsubscribe.component').then(m => m.EmailsUnsubscribeComponent),
+    data: { kind: 'saved-search' }
+  },
+  {
+    path: 'emails/unsubscribe/weekly-digest',
+    title: 'emailsUnsubscribe.title',
+    loadComponent: () => import('./components/emails-unsubscribe/emails-unsubscribe.component').then(m => m.EmailsUnsubscribeComponent),
+    data: { kind: 'weekly-digest' }
+  },
+  {
+    path: 'emails/unsubscribe/network-messages',
+    title: 'emailsUnsubscribe.title',
+    loadComponent: () => import('./components/emails-unsubscribe/emails-unsubscribe.component').then(m => m.EmailsUnsubscribeComponent),
+    data: { kind: 'network-messages' }
+  },
+  {
+    path: 'emails/unsubscribe/network-notifications',
+    title: 'emailsUnsubscribe.title',
+    loadComponent: () => import('./components/emails-unsubscribe/emails-unsubscribe.component').then(m => m.EmailsUnsubscribeComponent),
+    data: { kind: 'network-notifications' }
   },
   {
     // Documents a freelancer shares with an ESN, opened from the link without an account.

@@ -33,6 +33,12 @@ export interface ContactDto {
   doNotContact?: boolean;
   /** When the contact was anonymized after the retention period; read-only. */
   anonymizedAt?: string | null;
+  /** When an email sent to this contact bounced; read-only. */
+  emailBouncedAt?: string | null;
+  /** Bounce reason reported by the mail provider; read-only. */
+  emailBounceReason?: string | null;
+  /** When the contact reported an email as spam; read-only. */
+  emailComplainedAt?: string | null;
   /** The day (yyyy-MM-dd) of the latest recorded exchange; read-only. */
   lastContactedOn?: string;
   createdAt?: Date;
@@ -142,7 +148,7 @@ export interface ScheduledEmailPlan {
   cvProfileId?: number | null;
 }
 
-/** An email waiting to go; dropped unsent if the contact gets in touch first. */
+/** An email waiting to go (or failed after retries); dropped unsent if the contact gets in touch first. */
 export interface ScheduledEmail {
   id: number;
   contactId: number;
@@ -152,6 +158,10 @@ export interface ScheduledEmail {
   sendAt: string;
   /** A campaign's reminder, sent only to those who did not answer. */
   reminder?: boolean;
+  /** Set once sending permanently failed after exhausting retries. */
+  failedAt?: string | null;
+  /** Short error message recorded when sending failed. */
+  lastError?: string | null;
 }
 
 /** A contact of an ESN the workspace worked with or heard from, who has an address; those who answered most first. */
@@ -178,6 +188,9 @@ export interface AvailabilityRecipient {
   missionEndsOn?: string | null;
   /** Whether their ESN was worked with, answered before or posted missions for the profile; the others are listed last. */
   related?: boolean;
+  /** When a previous email to this recipient bounced; null otherwise. */
+  emailBouncedAt?: string | null;
+  emailBounceReason?: string | null;
 }
 
 /** A contact's exchanges, newest first, and what they say about the relationship. */

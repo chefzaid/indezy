@@ -32,4 +32,8 @@ public class NetworkPageView extends BaseEntity {
 
     @Column(name = "viewed_at", nullable = false)
     private LocalDateTime viewedAt;
+
+    /** Whether the viewer was browsing privately at the moment of this visit. */
+    @Column(name = "private_visit")
+    private Boolean privateVisit;
 }

@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,42 +13,53 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MentionsDirective } from '../mentions/mentions.directive';
 
-import { MemberCard, NetworkPost, NetworkPostVersion, POST_EDIT_WINDOW, Poll, PostDetails, PostStats, REACTIONS } from '../../../models';
+import { NetworkPost, NetworkPostVersion, POST_EDIT_WINDOW, Poll, PostDetails, PostLiker, PostStats, REACTIONS, Reaction } from '../../../models';
 import { PostImpressionsService } from '../../../services/network/post-impressions.service';
 import { SendPostDialogComponent } from '../send-post/send-post-dialog.component';
 import { ReactionButtonComponent } from './reaction-button.component';
 import { NetworkService } from '../../../services/network/network.service';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
+import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { NetworkFilesComponent } from '../files/network-files.component';
 import { PostCommentsComponent } from '../post-comments/post-comments.component';
 import { MissionTakeComponent } from '../mission-take/mission-take.component';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
-import { POST_KIND_ICONS } from '../post-kind/post-kind-fields.component';
+import { POST_KIND_ICONS, PostKindFieldsComponent } from '../post-kind/post-kind-fields.component';
 import { finalize } from 'rxjs';
 import { countKey } from '../../../shared/utils/count-key';
 
-/** A piece of a post's text: plain text, a member mentioned, or a #tag. */
-export type PostSegment = { text: string } | { handle: string } | { tag: string };
+/** A piece of a post's text: plain text, a clickable URL, a member mentioned, or a #tag. */
+export type PostSegment = { text: string } | { url: string } | { handle: string } | { tag: string };
 
-/** The @handles and #tags of a post's text, the rest kept as written. */
-const TOKEN = /(@[a-z][a-z0-9_]{2,29})|(#[\p{L}\p{N}][\p{L}\p{N}_-]{0,39})/gu;
+/** URLs, @handles and #tags of a post's text, the rest kept as written (URLs matched first). */
+const TOKEN = /(https?:\/\/[^\s<>"')\]\u200B]+)|(@[a-z][a-z0-9_]{2,29})|(#[\p{L}\p{N}][\p{L}\p{N}_-]{0,39})/gu;
+const URL_CHECK = /https?:\/\/[^\s<>"')\]\u200B]+/i;
 
-/** Splits a post's text into plain text, mentions (linking to the member's page) and #tags; nothing is read as HTML. */
+/** Splits a post's text into plain text, clickable URLs, mentions and #tags; nothing is read as HTML. */
 export function segments(text: string): PostSegment[] {
   const parts: PostSegment[] = [];
   let last = 0;
   for (const match of text.matchAll(TOKEN)) {
     const start = match.index!;
     const before = start === 0 ? '' : text[start - 1];
+    if (match[1]) {
+      const cleaned = match[1].replace(/[.,;:!?]+$/, '');
+      if (start > last) {
+        parts.push({ text: text.slice(last, start) });
+      }
+      parts.push({ url: cleaned });
+      last = start + cleaned.length;
+      continue;
+    }
     if (/[\p{L}\p{N}_]/u.test(before)) {
       continue;
     }
     if (start > last) {
       parts.push({ text: text.slice(last, start) });
     }
-    parts.push(match[1] ? { handle: match[1].slice(1) } : { tag: match[2].slice(1) });
+    parts.push(match[2] ? { handle: match[2].slice(1) } : { tag: match[3].slice(1) });
     last = start + match[0].length;
   }
   if (last < text.length) {
@@ -60,7 +71,7 @@ export function segments(text: string): PostSegment[] {
 /** A post: its author (opening their page), when it was posted, its text with mentions and tags, and its own actions. */
 @Component({
   selector: 'app-post-card',
-  imports: [ReactionButtonComponent, MentionsDirective, MemberAvatarComponent, TimeAgoPipe, MissionTakeComponent, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatTooltipModule,
+  imports: [ReactionButtonComponent, MentionsDirective, MemberAvatarComponent, TimeAgoPipe, MissionTakeComponent, PostKindFieldsComponent, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatTooltipModule,
     TranslateModule, PostCommentsComponent, NetworkFilesComponent],
   templateUrl: './post-card.component.html',
   styleUrls: ['./post-card.component.scss', './post-card-content.scss'],
@@ -71,6 +82,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   readonly countKey = countKey;
 
   private readonly network = inject(NetworkService);
+  private readonly confidentiality = inject(ConfidentialityGuardService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
@@ -78,9 +90,11 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cardChanges = inject(ChangeDetectorRef);
   private observer?: IntersectionObserver;
+  @ViewChild('editKindFields') editKindFields?: PostKindFieldsComponent;
   /** The post's analytics, for its author, once asked for. */
   insights: PostStats | null = null;
   loadingInsights = false;
+  updatingPreview = false;
 
   @Input({ required: true }) post!: NetworkPost;
   /** Shown in For you: its menu offers **Not interested**. */
@@ -93,8 +107,8 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   @Input() pinned = false;
   /** The author pinned or unpinned the post. */
   @Output() readonly pinChanged = new EventEmitter<boolean>();
-  /** The members who like the post, once asked for. */
-  likers: MemberCard[] | null = null;
+  /** The members who reacted to the post, once asked for. */
+  likers: PostLiker[] | null = null;
   /** The icon of each kind of post, on its badge. */
   readonly kindIcons = POST_KIND_ICONS;
   isVoting = false;
@@ -115,6 +129,16 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     return this.post.own && Date.now() - Date.parse(this.post.createdAt) < POST_EDIT_WINDOW;
   }
 
+  /** Whether the post has structured details that can be edited alongside its text. */
+  get hasEditableDetails(): boolean {
+    return this.post.kind === 'MISSION' || this.post.kind === 'AVAILABLE';
+  }
+
+  /** Whether the post's text contains a URL eligible for link preview fetching. */
+  get hasLink(): boolean {
+    return URL_CHECK.test(this.post.text ?? '');
+  }
+
   startEditing(): void {
     this.editing = new FormControl(this.post.text, { nonNullable: true, validators: [Validators.required, Validators.maxLength(3000)] });
   }
@@ -124,14 +148,57 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     if (!text) {
       return;
     }
-    this.network.editPost(this.post.id, text).subscribe({
-      next: post => {
-        this.post = post;
-        this.editing = null;
-        this.versions = null;
-      },
-      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.post.editTooLate' : 'network.post.editError')
+    if (this.editKindFields && !this.editKindFields.valid) {
+      return;
+    }
+    const details = this.hasEditableDetails && this.editKindFields ? this.editKindFields.facts() : undefined;
+    const reviewText = [text, details?.role, details?.client, details?.city]
+      .filter((part): part is string => !!part && part.trim().length > 0).join('\n');
+    this.confidentiality.review(reviewText).subscribe(choice => {
+      if (!choice) {
+        return;
+      }
+      if (choice.action === 'edit') {
+        const anonymized = choice.text.split('\n')[0] || text;
+        this.editing?.setValue(anonymized);
+        this.notifications.success('network.confidentiality.anonymized');
+        return;
+      }
+      this.network.editPost(this.post.id, text, details).subscribe({
+        next: post => {
+          this.post = post;
+          this.editing = null;
+          this.versions = null;
+        },
+        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.post.editTooLate' : 'network.post.editError')
+      });
     });
+  }
+
+  dismissPreview(): void {
+    if (this.updatingPreview) {
+      return;
+    }
+    this.updatingPreview = true;
+    this.network.dismissPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false)).subscribe({
+      next: post => this.post = post,
+      error: () => this.notifications.error('network.post.editError')
+    });
+  }
+
+  refreshPreview(): void {
+    if (this.updatingPreview) {
+      return;
+    }
+    this.updatingPreview = true;
+    this.network.refreshPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false)).subscribe({
+      next: post => this.post = post,
+      error: () => this.notifications.error('network.post.editError')
+    });
+  }
+
+  reactionEmoji(reaction?: Reaction): string {
+    return REACTIONS.find(known => known.reaction === (reaction ?? 'LIKE'))?.emoji ?? '❤️';
   }
 
   /** Shows the post's earlier texts, or hides them. */
@@ -207,13 +274,33 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     this.reposting = new FormControl('', { nonNullable: true, validators: [Validators.maxLength(3000)] });
   }
 
-  /** Reposts the post with the comment written, if any. */
+  /** Reposts the post with the comment written, if any (checked for confidentiality when non-empty). */
   repost(): void {
     if (this.sendingRepost) {
       return;
     }
+    const comment = this.reposting?.value.trim() ?? '';
+    if (!comment) {
+      this.sendRepost('');
+      return;
+    }
     this.sendingRepost = true;
-    this.network.repost(this.post.id, this.reposting?.value.trim() ?? '').pipe(finalize(() => this.sendingRepost = false)).subscribe({
+    this.confidentiality.review(comment).subscribe(choice => {
+      if (choice?.action === 'publish') {
+        this.sendRepost(choice.text);
+        return;
+      }
+      this.sendingRepost = false;
+      if (choice) {
+        this.reposting?.setValue(choice.text);
+        this.notifications.success('network.confidentiality.anonymized');
+      }
+    });
+  }
+
+  private sendRepost(comment: string): void {
+    this.sendingRepost = true;
+    this.network.repost(this.post.id, comment).pipe(finalize(() => this.sendingRepost = false)).subscribe({
       next: repost => {
         this.reposting = null;
         this.post = { ...this.post, reposts: this.post.reposts + 1 };
@@ -237,8 +324,16 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     return segments(this.post.text);
   }
 
+  segmentsOf(text: string | null | undefined): PostSegment[] {
+    return text ? segments(text) : [];
+  }
+
   textOf(part: PostSegment): string | null {
     return 'text' in part ? part.text : null;
+  }
+
+  urlOf(part: PostSegment): string | null {
+    return 'url' in part ? part.url : null;
   }
 
   handleOf(part: PostSegment): string | null {
@@ -274,6 +369,36 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   vote(choice: number): void {
     this.isVoting = true;
     this.network.vote(this.post.id, choice).subscribe({
+      next: updated => {
+        this.isVoting = false;
+        this.post = updated;
+      },
+      error: () => {
+        this.isVoting = false;
+        this.notifications.error('network.poll.voteError');
+      }
+    });
+  }
+
+  /** Retracts the reader's vote from an open poll. */
+  retractVote(): void {
+    this.isVoting = true;
+    this.network.retractVote(this.post.id).subscribe({
+      next: updated => {
+        this.isVoting = false;
+        this.post = updated;
+      },
+      error: () => {
+        this.isVoting = false;
+        this.notifications.error('network.poll.voteError');
+      }
+    });
+  }
+
+  /** Closes the author's own poll early. */
+  closePoll(): void {
+    this.isVoting = true;
+    this.network.closePoll(this.post.id).subscribe({
       next: updated => {
         this.isVoting = false;
         this.post = updated;

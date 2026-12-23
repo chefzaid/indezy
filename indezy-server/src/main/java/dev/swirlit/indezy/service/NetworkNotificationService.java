@@ -160,10 +160,33 @@ public class NetworkNotificationService {
      * (active members of a private community, and approved followers of a private author).
      */
     void mentions(String text, Long actorId, Long postId, Long communityId) {
+        notifyMentions(extractMentions(text), actorId, postId, communityId);
+    }
+
+    /** Tells only members whose @handle was newly added in an edited post. */
+    void newMentions(String previousText, String nextText, Long actorId, Long postId, Long communityId) {
+        Set<String> added = new LinkedHashSet<>(extractMentions(nextText));
+        added.removeAll(extractMentions(previousText));
+        if (!added.isEmpty()) {
+            notifyMentions(added, actorId, postId, communityId);
+        }
+    }
+
+    static Set<String> extractMentions(String text) {
         Set<String> handles = new LinkedHashSet<>();
+        if (text == null || text.isBlank()) {
+            return handles;
+        }
         Matcher matcher = MENTION.matcher(text);
         while (matcher.find() && handles.size() < MAX_MENTIONS) {
             handles.add(matcher.group(1));
+        }
+        return handles;
+    }
+
+    private void notifyMentions(Set<String> handles, Long actorId, Long postId, Long communityId) {
+        if (handles.isEmpty()) {
+            return;
         }
         boolean privateCommunity = communityId != null && communities.findById(communityId).map(NetworkCommunity::isPrivate).orElse(false);
         boolean privateAuthor = members.findByUserId(actorId).map(member -> Boolean.TRUE.equals(member.getPrivateCard())).orElse(false);

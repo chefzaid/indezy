@@ -24,6 +24,9 @@ public interface ContactMapper {
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "manager", ignore = true)
     @Mapping(target = "anonymizedAt", ignore = true)
+    @Mapping(target = "emailBouncedAt", ignore = true)
+    @Mapping(target = "emailBounceReason", ignore = true)
+    @Mapping(target = "emailComplainedAt", ignore = true)
     Contact toEntity(ContactDto contactDto);
 
     @Mapping(target = "id", ignore = true)
@@ -34,5 +37,8 @@ public interface ContactMapper {
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "manager", ignore = true)
     @Mapping(target = "anonymizedAt", ignore = true)
+    @Mapping(target = "emailBouncedAt", ignore = true)
+    @Mapping(target = "emailBounceReason", ignore = true)
+    @Mapping(target = "emailComplainedAt", ignore = true)
     void updateEntity(ContactDto contactDto, @MappingTarget Contact contact);
 }

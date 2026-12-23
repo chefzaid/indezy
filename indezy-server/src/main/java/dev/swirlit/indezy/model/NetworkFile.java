@@ -20,7 +20,8 @@ import lombok.Setter;
     @Index(name = "idx_network_files_post", columnList = "post_id"),
     @Index(name = "idx_network_files_message", columnList = "message_id"),
     @Index(name = "idx_network_files_owner", columnList = "owner_id"),
-    @Index(name = "idx_network_files_held", columnList = "held_id")
+    @Index(name = "idx_network_files_held", columnList = "held_id"),
+    @Index(name = "idx_network_files_draft", columnList = "draft_id")
 })
 @Getter
 @Setter
@@ -74,12 +75,16 @@ public class NetworkFile extends BaseEntity {
     @Column(name = "held_id")
     private Long heldId;
 
+    /** The draft post it is kept with until published or discarded. */
+    @Column(name = "draft_id")
+    private Long draftId;
+
     /** Its place among the files of its post or message. */
     @Column(name = "position")
     private Integer position;
 
     public boolean isAttached() {
-        return postId != null || messageId != null || heldId != null;
+        return postId != null || messageId != null || heldId != null || draftId != null;
     }
 
     public boolean isImage() {

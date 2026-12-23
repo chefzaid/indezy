@@ -378,13 +378,34 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     });
   }
 
-  /** Shares one of the reader's opportunities as a card, with what is written as its message. */
+  /** Shares one of the reader's opportunities as a card, with what is written as its message (checked for confidentiality). */
   share(project: ProjectDto): void {
     if (this.sending || !this.conversation || this.conversation.closed) {
       return;
     }
+    const text = this.draft.value.trim();
+    if (!text) {
+      this.sendSharedOpportunity(project, '');
+      return;
+    }
     this.sending = true;
-    this.api.send(this.conversationId, this.draft.value.trim(), this.replyTo?.id ?? null, project.id ?? null).subscribe({
+    this.confidentiality.review(text).subscribe(choice => {
+      if (choice?.action === 'publish') {
+        this.sendSharedOpportunity(project, choice.text);
+        return;
+      }
+      this.sending = false;
+      if (choice) {
+        this.draft.setValue(choice.text);
+        this.notifications.success('network.confidentiality.anonymized');
+      }
+      this.changes.markForCheck();
+    });
+  }
+
+  private sendSharedOpportunity(project: ProjectDto, text: string): void {
+    this.sending = true;
+    this.api.send(this.conversationId, text, this.replyTo?.id ?? null, project.id ?? null).subscribe({
       next: message => {
         this.sending = false;
         this.draft.reset('');

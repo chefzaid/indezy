@@ -18,10 +18,14 @@ public interface NetworkFileRepository extends JpaRepository<NetworkFile, Long> 
 
     List<NetworkFile> findByHeldIdOrderByPositionAscIdAsc(Long heldId);
 
+    List<NetworkFile> findByDraftIdInOrderByPositionAscIdAsc(Collection<Long> draftIds);
+
+    List<NetworkFile> findByDraftIdOrderByPositionAscIdAsc(Long draftId);
+
     long countByOwnerIdAndCreatedAtAfter(Long ownerId, LocalDateTime since);
 
     /** Files uploaded before the date and never attached: dropped by the nightly clean-up. */
-    @Query("SELECT f.id FROM NetworkFile f WHERE f.postId IS NULL AND f.messageId IS NULL AND f.heldId IS NULL AND f.createdAt < :before")
+    @Query("SELECT f.id FROM NetworkFile f WHERE f.postId IS NULL AND f.messageId IS NULL AND f.heldId IS NULL AND f.draftId IS NULL AND f.createdAt < :before")
     List<Long> unattachedBefore(@Param("before") LocalDateTime before);
 
     @Modifying

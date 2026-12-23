@@ -5,7 +5,7 @@
     </app-page-header>
   }
 
-  @if (tags.length || documents.length) {
+  @if (tags.length || documents.length || posts.length) {
     <mat-chip-listbox [attr.aria-label]="'network.savedPosts.filter' | translate" data-saved-tags>
       <mat-chip-option [selected]="documentsOnly" (selectionChange)="$event.isUserInput && showDocuments($event.selected)" data-saved-documents>
         {{ 'network.files.documents' | translate }}
@@ -22,13 +22,28 @@
   } @else if (!loaded) {
     <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
   } @else if (documentsOnly) {
-    @if (documents.length === 0) {
+    @if (!docsLoaded) {
+      <div class="loading-container"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+    } @else if (savedDocs.length === 0) {
       <section class="card empty" data-saved-no-documents>
         <mat-icon aria-hidden="true">description</mat-icon>
         <p>{{ 'network.savedPosts.noDocuments' | translate }}</p>
       </section>
+    } @else {
+      <ul class="saved-docs" data-saved-document-list>
+        @for (item of savedDocs; track item.file.id) {
+          <li>
+            <app-network-files [files]="[item.file]"></app-network-files>
+            <a class="doc-post-link" [routerLink]="['/network/posts', item.postId]" [attr.data-saved-doc-post]="item.postId">
+              <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ 'network.savedPosts.openPost' | translate }}
+            </a>
+          </li>
+        }
+      </ul>
+      @if (docsMore) {
+        <button mat-stroked-button type="button" class="more" (click)="loadDocuments(docsPage + 1)" data-saved-docs-more>{{ 'network.feed.more' | translate }}</button>
+      }
     }
-    <app-network-files [files]="documents" data-saved-document-list></app-network-files>
   } @else {
     @if (posts.length === 0) {
       <section class="card empty" data-saved-empty>
@@ -41,8 +56,8 @@
         <li><app-post-card [post]="post" (unsaved)="changed($event)" (deleted)="removed($event)"></app-post-card></li>
       }
     </ul>
-  }
-  @if (more) {
-    <button mat-stroked-button type="button" class="more" (click)="load(page + 1)" data-saved-more>{{ 'network.feed.more' | translate }}</button>
+    @if (more) {
+      <button mat-stroked-button type="button" class="more" (click)="load(page + 1)" data-saved-more>{{ 'network.feed.more' | translate }}</button>
+    }
   }
 </div>

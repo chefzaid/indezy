@@ -88,7 +88,7 @@ public class NetworkInvitationService {
             if (standing(userId, contact).standing() != NetworkInvitationDtos.Standing.INVITABLE) {
                 throw new InvalidStateException("This contact cannot be invited");
             }
-            if (invitations.countByInviterIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_MAX) {
+            if (dailyCount(userId) >= DAILY_MAX) {
                 throw new TooManyRequestsException("A member invites " + DAILY_MAX + " contacts a day at most", Duration.ofDays(1));
             }
             if (!mailer.configured()) {
@@ -119,6 +119,88 @@ public class NetworkInvitationService {
         }
         log.info("Member {} invited contact {} to the network", userId, contactId);
         return transactions.read(() -> standing(userId, contact(userId, contactId)));
+    }
+
+    /** Lists all invitations sent by the member, newest first. */
+    @Transactional(readOnly = true)
+    public java.util.List<NetworkInvitationDtos.SentInvitation> list(Long userId) {
+        network.requireMember(userId);
+        java.util.List<NetworkInvitation> sent = invitations.findByInviterIdOrderByCreatedAtDescIdDesc(userId);
+        java.util.Set<Long> contactIds = sent.stream().map(NetworkInvitation::getContactId).filter(Objects::nonNull).collect(Collectors.toSet());
+        java.util.Map<Long, Contact> byContact = contactIds.isEmpty() ? java.util.Map.of() :
+            contacts.findAllById(contactIds).stream().collect(Collectors.toMap(Contact::getId, contact -> contact));
+        return sent.stream().map(inv -> toSentDto(inv, inv.getContactId() == null ? null : byContact.get(inv.getContactId()))).toList();
+    }
+
+    /** Re-sends an unjoined invitation if the contact still has an email, is not DNC/anonymized, and has not opted out. */
+    public NetworkInvitationDtos.SentInvitation resend(Long userId, Long invitationId) {
+        record Resend(Long id, String token, String email, String firstName, String inviter, DocumentLanguage language, LocalDateTime previousResentAt) {
+        }
+        Resend prepared = transactions.write(() -> {
+            network.requireMember(userId);
+            NetworkInvitation existing = invitations.findByIdAndInviterId(invitationId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+            if (existing.getJoinedAt() != null) {
+                throw new InvalidStateException("This contact already joined the network");
+            }
+            if (optOuts.existsByEmailHash(existing.getEmailHash())) {
+                throw new InvalidStateException("This contact declined network invitations");
+            }
+            if (existing.getContactId() == null) {
+                throw new InvalidStateException("The linked contact is no longer available");
+            }
+            Contact contact = contact(userId, existing.getContactId());
+            if (isBlocked(contact)) {
+                throw new InvalidStateException("This contact cannot be invited");
+            }
+            String email = contact.getEmail() == null ? "" : contact.getEmail().strip();
+            if (email.isEmpty()) {
+                throw new InvalidStateException("This contact has no email address");
+            }
+            if (dailyCount(userId) >= DAILY_MAX) {
+                throw new TooManyRequestsException("A member invites " + DAILY_MAX + " contacts a day at most", Duration.ofDays(1));
+            }
+            if (!mailer.configured()) {
+                throw new InvalidStateException("Email is not set up: no invitation can go");
+            }
+            LocalDateTime previousResentAt = existing.getResentAt();
+            existing.setToken(Tokens.random());
+            existing.setResentAt(LocalDateTime.now(clock));
+            invitations.save(existing);
+            User inviter = users.findById(userId).orElseThrow();
+            DocumentLanguage language = "en".equalsIgnoreCase(inviter.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+            return new Resend(existing.getId(), existing.getToken(), email, contact.getFirstName(), name(inviter), language, previousResentAt);
+        });
+        try {
+            mailer.send(composer.compose(prepared.email(), prepared.firstName(), prepared.inviter(), prepared.language(),
+                prepared.token(), "network-invitation-" + prepared.id() + "-resend-" + System.currentTimeMillis()));
+        } catch (MailException e) {
+            log.warn("The resent invitation {} could not be emailed: {}", invitationId, e.getMessage());
+            transactions.run(() -> invitations.findById(prepared.id()).ifPresent(inv -> inv.setResentAt(prepared.previousResentAt())));
+            throw new InvalidStateException("The invitation could not be emailed: try again in a moment");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            transactions.run(() -> invitations.findById(prepared.id()).ifPresent(inv -> inv.setResentAt(prepared.previousResentAt())));
+            throw new InvalidStateException("The invitation could not be emailed");
+        }
+        return transactions.read(() -> {
+            NetworkInvitation updated = invitations.findByIdAndInviterId(invitationId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+            Contact contact = updated.getContactId() == null ? null : contacts.findById(updated.getContactId()).orElse(null);
+            return toSentDto(updated, contact);
+        });
+    }
+
+    /** Cancels an unjoined invitation owned by the member so the contact can be left uninvited or invited later. */
+    @Transactional
+    public void cancel(Long userId, Long invitationId) {
+        network.requireMember(userId);
+        NetworkInvitation existing = invitations.findByIdAndInviterId(invitationId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        if (existing.getJoinedAt() != null) {
+            throw new InvalidStateException("A joined invitation cannot be cancelled");
+        }
+        invitations.delete(existing);
     }
 
     /** An invitation as the person invited reads it from its link. */
@@ -154,22 +236,45 @@ public class NetworkInvitationService {
     }
 
     private NetworkInvitationDtos.ContactStanding standing(Long userId, Contact contact) {
+        if (isBlocked(contact)) {
+            return new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.DO_NOT_CONTACT, null, null, null);
+        }
         String email = contact.getEmail() == null ? "" : contact.getEmail().strip();
         if (email.isEmpty()) {
-            return new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.NO_EMAIL, null, null);
+            return new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.NO_EMAIL, null, null, null);
         }
         Optional<String> handle = users.findByEmail(email.toLowerCase(Locale.ROOT)).or(() -> users.findByEmail(email))
             .flatMap(user -> members.findByUserId(user.getId())).filter(NetworkMember::isActive).map(NetworkMember::getHandle);
         if (handle.isPresent()) {
-            return new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.MEMBER, null, handle.get());
+            return new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.MEMBER, null, handle.get(), null);
         }
         String hash = hash(email);
         if (optOuts.existsByEmailHash(hash)) {
-            return new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.DECLINED, null, null);
+            return new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.DECLINED, null, null, null);
         }
         return invitations.findFirstByInviterIdAndEmailHash(userId, hash)
-            .map(invitation -> new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.INVITED, invitation.getCreatedAt(), null))
-            .orElseGet(() -> new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.INVITABLE, null, null));
+            .map(invitation -> new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.INVITED,
+                invitation.getResentAt() != null ? invitation.getResentAt() : invitation.getCreatedAt(), null, invitation.getId()))
+            .orElseGet(() -> new NetworkInvitationDtos.ContactStanding(NetworkInvitationDtos.Standing.INVITABLE, null, null, null));
+    }
+
+    private long dailyCount(Long userId) {
+        LocalDateTime since = LocalDateTime.now(clock).minusDays(1);
+        return invitations.countByInviterIdAndCreatedAtAfter(userId, since) + invitations.countByInviterIdAndResentAtAfter(userId, since);
+    }
+
+    private static boolean isBlocked(Contact contact) {
+        return Boolean.TRUE.equals(contact.getDoNotContact()) || contact.getAnonymizedAt() != null;
+    }
+
+    private NetworkInvitationDtos.SentInvitation toSentDto(NetworkInvitation invitation, Contact contact) {
+        boolean declined = optOuts.existsByEmailHash(invitation.getEmailHash());
+        String contactName = contact != null && contact.getAnonymizedAt() == null ? contact.getFullName() : null;
+        String companyName = contact != null && contact.getClient() != null ? contact.getClient().getCompanyName() : null;
+        boolean canResend = invitation.getJoinedAt() == null && !declined && contact != null &&
+            !isBlocked(contact) && contact.getEmail() != null && !contact.getEmail().isBlank();
+        return new NetworkInvitationDtos.SentInvitation(invitation.getId(), invitation.getContactId(), contactName,
+            companyName, invitation.getCreatedAt(), invitation.getResentAt(), invitation.getJoinedAt(), declined, canResend);
     }
 
     /** One of the reader's workspace contacts; not found otherwise. */

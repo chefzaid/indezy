@@ -42,6 +42,12 @@ public class PublicSavedSearchEmailController {
         return emails.unsubscribe(token);
     }
 
+    @Operation(summary = "Stop all non-transactional emails from a saved search unsubscribe link")
+    @PostMapping("/unsubscribe-all")
+    public PublicSavedSearchEmailsDto unsubscribeAll(@Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
+        return emails.unsubscribeAll(token);
+    }
+
     @Operation(summary = "Stop the search's emails from the mailbox's one-click unsubscribe (RFC 8058)",
         description = "Posted by the mailbox with List-Unsubscribe=One-Click; answers 200 with no body")
     @PostMapping("/unsubscribe/{token}")

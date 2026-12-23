@@ -10,7 +10,9 @@ import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { NetworkNavComponent } from '../nav/network-nav.component';
+import { POST_KIND_ICONS } from '../post-kind/post-kind-fields.component';
 import { finalize } from 'rxjs';
 
 /** The reader's drafts (`/network/drafts`): the scheduled ones first, each to publish now or delete. */
@@ -26,10 +28,12 @@ export class NetworkDraftsComponent implements OnInit {
   @Input() embedded = false;
 
   private readonly network = inject(NetworkService);
+  private readonly confidentiality = inject(ConfidentialityGuardService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
 
+  readonly kindIcons = POST_KIND_ICONS;
   drafts: NetworkDraft[] = [];
   loaded = false;
 
@@ -53,16 +57,45 @@ export class NetworkDraftsComponent implements OnInit {
     }
     this.publishing.add(draft.id);
     this.changes.markForCheck();
-    this.network.publishDraft(draft.id).pipe(finalize(() => {
-      this.publishing.delete(draft.id);
-      this.changes.markForCheck();
-    })).subscribe({
-      next: answer => {
-        this.drafts = this.drafts.filter(item => item.id !== draft.id);
-        this.notifications.success(isHeld(answer) ? 'network.feed.held' : 'network.drafts.published');
+    const checkText = [
+      draft.text,
+      draft.details?.role,
+      draft.details?.client,
+      draft.details?.city,
+      ...(draft.poll?.choices ?? [])
+    ].filter((part): part is string => !!part && part.trim().length > 0).join('\n');
+    this.confidentiality.review(checkText).subscribe(choice => {
+      if (!choice) {
+        this.publishing.delete(draft.id);
         this.changes.markForCheck();
-      },
-      error: () => this.notifications.error('network.feed.postError')
+        return;
+      }
+      if (choice.action === 'edit') {
+        const updatedText = choice.text.split('\n')[0] || draft.text;
+        this.network.updateDraft(draft.id, updatedText, draft.scheduledAt, draft.kind, draft.details, draft.poll).pipe(finalize(() => {
+          this.publishing.delete(draft.id);
+          this.changes.markForCheck();
+        })).subscribe({
+          next: updated => {
+            this.drafts = this.drafts.map(item => item.id === draft.id ? updated : item);
+            this.notifications.success('network.confidentiality.anonymized');
+            this.changes.markForCheck();
+          },
+          error: () => this.notifications.error('network.drafts.saveError')
+        });
+        return;
+      }
+      this.network.publishDraft(draft.id).pipe(finalize(() => {
+        this.publishing.delete(draft.id);
+        this.changes.markForCheck();
+      })).subscribe({
+        next: answer => {
+          this.drafts = this.drafts.filter(item => item.id !== draft.id);
+          this.notifications.success(isHeld(answer) ? 'network.feed.held' : 'network.drafts.published');
+          this.changes.markForCheck();
+        },
+        error: () => this.notifications.error('network.feed.postError')
+      });
     });
   }
 

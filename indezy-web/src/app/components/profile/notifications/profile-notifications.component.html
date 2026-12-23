@@ -25,7 +25,13 @@
             }
           </fieldset>
         }
-        @if (!settings.emailsAvailable) {
+        @if (settings.emailsAvailable) {
+          <div class="digest-actions">
+            <button mat-stroked-button type="button" (click)="sendTestDigest()" [disabled]="sendingTestDigest" data-send-test-digest>
+              <mat-icon>send</mat-icon>{{ 'profile.notifications.sendTestDigest' | translate }}
+            </button>
+          </div>
+        } @else {
           <p class="notification-description warning" data-emails-unavailable>{{ 'profile.notifications.emailsUnavailable' | translate }}</p>
         }
       </div>
@@ -49,6 +55,26 @@
           </mat-slide-toggle>
           <p class="notification-description">{{ 'profile.notifications.messagesDesc' | translate }}</p>
         </div>
+        @if (noticesOff) {
+          <mat-divider></mat-divider>
+          <div class="notification-item" data-unified-network-notices>
+            <h2><mat-icon aria-hidden="true">notifications_active</mat-icon>{{ 'profile.network.noticesTitle' | translate }}</h2>
+            <p class="notification-description">{{ 'profile.network.noticesHint' | translate }}</p>
+            <ul class="channels">
+              @for (type of noticeTypes; track type) {
+                <li>
+                  <span class="channel-label" [id]="'notif-channel-' + type">{{ 'profile.network.notices.' + type | translate }}</span>
+                  <mat-button-toggle-group [value]="channel(type)" [disabled]="savingChannels.has(type)" (change)="setChannel(type, $event.value)" hideSingleSelectionIndicator
+                    [attr.aria-labelledby]="'notif-channel-' + type" [attr.data-unified-notice-channel]="type">
+                    <mat-button-toggle value="OFF">{{ 'profile.network.channels.OFF' | translate }}</mat-button-toggle>
+                    <mat-button-toggle value="APP">{{ 'profile.network.channels.APP' | translate }}</mat-button-toggle>
+                    <mat-button-toggle value="EMAIL">{{ 'profile.network.channels.EMAIL' | translate }}</mat-button-toggle>
+                  </mat-button-toggle-group>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       }
       <mat-divider></mat-divider>
       <div class="notification-item">
@@ -67,10 +93,16 @@
         <h2><mat-icon aria-hidden="true">event</mat-icon>{{ 'profile.notifications.remindersTitle' | translate }}</h2>
         <p class="notification-description">{{ 'profile.notifications.remindersDesc' | translate }}</p>
       </div>
-    }
-    @if (network) {
       <mat-divider></mat-divider>
-      <app-push-toggle></app-push-toggle>
+      <div class="notification-item">
+        <h2><mat-icon aria-hidden="true">unsubscribe</mat-icon>{{ 'profile.notifications.unsubscribeAllTitle' | translate }}</h2>
+        <p class="notification-description">{{ 'profile.notifications.unsubscribeAllDesc' | translate }}</p>
+        <button mat-stroked-button color="warn" type="button" (click)="unsubscribeAll()" [disabled]="unsubscribingAll" data-unsubscribe-all-emails>
+          {{ 'profile.notifications.unsubscribeAll' | translate }}
+        </button>
+      </div>
     }
+    <mat-divider></mat-divider>
+    <app-push-toggle></app-push-toggle>
   </mat-card-content>
 </mat-card>

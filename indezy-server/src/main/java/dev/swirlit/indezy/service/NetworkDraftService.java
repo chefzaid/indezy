@@ -1,12 +1,15 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.NetworkDtos;
+import dev.swirlit.indezy.dto.NetworkFileDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.NetworkDraft;
+import dev.swirlit.indezy.model.enums.NetworkPostKind;
 import dev.swirlit.indezy.repository.NetworkDraftRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,13 +20,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * A member's drafts (see docs/features.md#member-network): kept to publish by hand, or scheduled, then published on their
- * own within a minute of their time. Publishing makes an ordinary post, the draft going.
+ * own within a minute of their time. Publishing preserves kind, structured details, poll and attached files.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,6 +47,12 @@ public class NetworkDraftService {
     private final NetworkDraftRepository drafts;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private NetworkFileService files;
+
+    @Autowired(required = false)
+    void setFiles(NetworkFileService fileService) {
+        this.files = fileService;
+    }
 
     @Value("${indezy.network.drafts-publishing:true}")
     private boolean publishing = true;
@@ -49,17 +60,19 @@ public class NetworkDraftService {
     /** The account's drafts, for its data export: whether or not it is still in the network. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.Draft> export(Long userId) {
-        return drafts.findByAuthorIdOrderByCreatedAtDescIdDesc(userId).stream().map(NetworkDraftService::toDto).toList();
+        List<NetworkDraft> found = drafts.findByAuthorIdOrderByCreatedAtDescIdDesc(userId);
+        return toDtos(found);
     }
 
     /** The member's drafts, the scheduled ones first by their time, then the others, the latest written first. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.Draft> list(Long userId) {
         network.requireMember(userId);
-        return drafts.findByAuthorIdOrderByCreatedAtDescIdDesc(userId).stream()
+        List<NetworkDraft> found = drafts.findByAuthorIdOrderByCreatedAtDescIdDesc(userId).stream()
             .sorted(Comparator.comparing((NetworkDraft draft) -> draft.getScheduledAt() == null)
                 .thenComparing(draft -> draft.getScheduledAt() == null ? Instant.MIN : draft.getScheduledAt()))
-            .map(NetworkDraftService::toDto).toList();
+            .toList();
+        return toDtos(found);
     }
 
     @Transactional
@@ -71,7 +84,11 @@ public class NetworkDraftService {
         NetworkDraft draft = new NetworkDraft();
         draft.setAuthorId(userId);
         write(draft, request);
-        return toDto(drafts.save(draft));
+        NetworkDraft saved = drafts.save(draft);
+        if (files != null && request.files() != null && !request.files().isEmpty()) {
+            files.attachToDraft(userId, request.files(), saved.getId());
+        }
+        return toDto(saved, filesFor(saved.getId()));
     }
 
     @Transactional
@@ -79,20 +96,30 @@ public class NetworkDraftService {
         network.requireMember(userId);
         NetworkDraft draft = own(userId, id);
         write(draft, request);
-        return toDto(draft);
+        if (files != null && request.files() != null) {
+            files.syncDraftFiles(userId, request.files(), draft.getId());
+        }
+        return toDto(draft, filesFor(draft.getId()));
     }
 
     @Transactional
     public void delete(Long userId, Long id) {
         network.requireMember(userId);
-        drafts.delete(own(userId, id));
+        NetworkDraft draft = own(userId, id);
+        if (files != null) {
+            files.deleteForDraft(draft.getId());
+        }
+        drafts.delete(draft);
     }
 
-    /** Publishes a draft now, as an ordinary post; none when the spam score holds it for review. */
+    /** Publishes a draft now, preserving its kind, details, poll and files; none when the spam score holds it for review. */
     @Transactional
     public Optional<NetworkDtos.Post> publish(Long userId, Long id) {
         NetworkDraft draft = own(userId, id);
-        Optional<NetworkDtos.Post> post = posts.post(userId, new NetworkDtos.NewPost(draft.getText()));
+        List<NetworkFileDtos.Ref> attached = files == null ? null : files.detachForDraft(draft.getId());
+        NetworkDtos.NewPost newPost = new NetworkDtos.NewPost(draft.getText(), draft.getKind(),
+            NetworkPostKinds.toDto(draft.getDetails()), pollOf(draft), attached);
+        Optional<NetworkDtos.Post> post = posts.post(userId, newPost);
         drafts.delete(draft);
         return post;
     }
@@ -153,7 +180,25 @@ public class NetworkDraftService {
         if (at != null && (at.isBefore(now.plus(EARLIEST)) || at.isAfter(now.plus(LATEST)))) {
             throw new IllegalArgumentException("A post is scheduled from a minute to 30 days ahead");
         }
+        NetworkPostKind kind = request.kind() == null ? NetworkPostKind.POST : request.kind();
         draft.setText(request.text().strip());
+        draft.setKind(kind);
+        draft.setDetails(NetworkPostKinds.details(kind, request.details()));
+        if (kind == NetworkPostKind.POLL) {
+            NetworkDtos.NewPoll poll = request.poll();
+            if (poll == null) {
+                throw new IllegalArgumentException("A poll has two to four choices");
+            }
+            List<String> choices = poll.choices().stream().map(choice -> choice.replaceAll("\\s+", " ").strip()).toList();
+            if (choices.stream().distinct().count() < choices.size()) {
+                throw new IllegalArgumentException("A poll's choices differ");
+            }
+            draft.setPollChoices(String.join("\n", choices));
+            draft.setPollDays(poll.days());
+        } else {
+            draft.setPollChoices(null);
+            draft.setPollDays(null);
+        }
         draft.setScheduledAt(at);
         draft.setPublishAttempts(0);
         draft.setNextAttemptAt(null);
@@ -163,7 +208,33 @@ public class NetworkDraftService {
         return drafts.findByIdAndAuthorId(id, userId).orElseThrow(() -> new ResourceNotFoundException("No such draft"));
     }
 
-    private static NetworkDtos.Draft toDto(NetworkDraft draft) {
-        return new NetworkDtos.Draft(draft.getId(), draft.getText(), draft.getScheduledAt(), draft.getUpdatedAt());
+    private List<NetworkFileDtos.File> filesFor(Long draftId) {
+        if (files == null || draftId == null) {
+            return List.of();
+        }
+        return files.forDrafts(List.of(draftId)).getOrDefault(draftId, List.of());
+    }
+
+    private List<NetworkDtos.Draft> toDtos(List<NetworkDraft> found) {
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<NetworkFileDtos.File>> attached = files == null ? Map.of() :
+            files.forDrafts(found.stream().map(NetworkDraft::getId).toList());
+        return found.stream().map(draft -> toDto(draft, attached.getOrDefault(draft.getId(), List.of()))).toList();
+    }
+
+    private static NetworkDtos.NewPoll pollOf(NetworkDraft draft) {
+        if (draft.getKind() != NetworkPostKind.POLL || draft.getPollChoices() == null || draft.getPollChoices().isBlank()) {
+            return null;
+        }
+        List<String> choices = Arrays.asList(draft.getPollChoices().split("\n"));
+        int days = draft.getPollDays() == null ? 3 : draft.getPollDays();
+        return new NetworkDtos.NewPoll(choices, days);
+    }
+
+    private static NetworkDtos.Draft toDto(NetworkDraft draft, List<NetworkFileDtos.File> attached) {
+        return new NetworkDtos.Draft(draft.getId(), draft.getText(), draft.getScheduledAt(), draft.getUpdatedAt(),
+            draft.getKind(), NetworkPostKinds.toDto(draft.getDetails()), pollOf(draft), attached);
     }
 }

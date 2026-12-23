@@ -51,11 +51,20 @@ public class UserController {
     private final AccessGuard accessGuard;
     private AccountRequestLimiter requestLimiter;
     private ApiTokenService apiTokens;
+    private dev.swirlit.indezy.service.WeeklyDigestService weeklyDigestService;
+    private dev.swirlit.indezy.service.EmailUnsubscribeService emailUnsubscribeService;
 
     @Autowired(required = false)
     void setSecurityDependencies(AccountRequestLimiter limiter, ApiTokenService tokenService) {
         this.requestLimiter = limiter;
         this.apiTokens = tokenService;
+    }
+
+    @Autowired(required = false)
+    void setEmailDependencies(dev.swirlit.indezy.service.WeeklyDigestService digestService,
+                              dev.swirlit.indezy.service.EmailUnsubscribeService unsubscribeService) {
+        this.weeklyDigestService = digestService;
+        this.emailUnsubscribeService = unsubscribeService;
     }
 
     @Operation(summary = "Get the profile")
@@ -149,6 +158,25 @@ public class UserController {
     public UserNotificationSettingsDto updateNotificationSettings(
             @Valid @RequestBody UserNotificationSettingsDto settingsDto) {
         return userService.updateNotificationSettings(SecurityUtils.getCurrentUserId(), settingsDto);
+    }
+
+    @Operation(summary = "Send a test weekly digest email immediately")
+    @PostMapping("/notifications/test-digest")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendTestDigest() throws InterruptedException {
+        if (weeklyDigestService != null) {
+            weeklyDigestService.sendTest(SecurityUtils.getCurrentUserId());
+        }
+    }
+
+    @Operation(summary = "Unsubscribe from all non-transactional emails (digest, alerts, network messages & notices)")
+    @PostMapping("/notifications/unsubscribe-all")
+    public UserNotificationSettingsDto unsubscribeAllEmails() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (emailUnsubscribeService != null) {
+            emailUnsubscribeService.unsubscribeAll(userId);
+        }
+        return userService.getNotificationSettings(userId);
     }
 
     @Operation(summary = "Get the security settings")

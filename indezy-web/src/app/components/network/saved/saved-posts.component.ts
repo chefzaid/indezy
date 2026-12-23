@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, Input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { NetworkFile, NetworkPost } from '../../../models';
+import { NetworkFile, NetworkPost, SavedDocument } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
@@ -14,10 +15,10 @@ import { PostCardComponent } from '../post-card/post-card.component';
 import { NetworkFilesComponent } from '../files/network-files.component';
 import { NetworkNavComponent } from '../nav/network-nav.component';
 
-/** The reader's saved posts (`/network/saved`), only theirs, filtered by tag, or the documents they carry. */
+/** The reader's saved posts (`/network/saved`), only theirs, filtered by tag, or server-paginated documents they carry. */
 @Component({
   selector: 'app-saved-posts',
-  imports: [NetworkNavComponent, LoadFailedComponent, PageHeaderComponent, MatButtonModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PostCardComponent, NetworkFilesComponent],
+  imports: [NetworkNavComponent, RouterLink, LoadFailedComponent, PageHeaderComponent, MatButtonModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, PostCardComponent, NetworkFilesComponent],
   templateUrl: './saved-posts.component.html',
   styleUrls: ['./saved-posts.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -37,17 +38,43 @@ export class SavedPostsComponent implements OnInit {
   more = false;
   loaded = false;
   loadFailed = false;
-  /** The documents of the saved posts shown, rather than the posts. */
+  /** The documents of all saved posts, paginated server-side, each linked to its post. */
   documentsOnly = false;
+  savedDocs: SavedDocument[] = [];
+  docsPage = 0;
+  docsMore = false;
+  docsLoaded = false;
 
-  /** The documents the saved posts loaded carry, in their order. */
+  /** The documents from the server-paginated endpoint (falling back to loaded posts' documents before first fetch). */
   get documents(): NetworkFile[] {
+    if (this.docsLoaded) {
+      return this.savedDocs.map(item => item.file);
+    }
     return this.posts.flatMap(post => (post.files ?? []).filter(file => file.kind === 'DOCUMENT'));
   }
 
   showDocuments(on: boolean): void {
     this.documentsOnly = on;
+    if (on && !this.docsLoaded) {
+      this.loadDocuments(0);
+    }
     this.changes.markForCheck();
+  }
+
+  loadDocuments(page: number): void {
+    this.network.savedDocuments(page).subscribe({
+      next: found => {
+        this.savedDocs = page === 0 ? found.documents : [...this.savedDocs, ...found.documents];
+        this.docsPage = found.page;
+        this.docsMore = found.more;
+        this.docsLoaded = true;
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.notifications.error('network.savedPosts.loadError');
+        this.changes.markForCheck();
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -88,6 +115,7 @@ export class SavedPostsComponent implements OnInit {
   changed(post: NetworkPost): void {
     if (!post.bookmarked) {
       this.posts = this.posts.filter(item => item.id !== post.id);
+      this.savedDocs = this.savedDocs.filter(item => item.postId !== post.id);
       this.changes.markForCheck();
     }
   }
@@ -95,6 +123,7 @@ export class SavedPostsComponent implements OnInit {
   /** A post deleted by its author leaves the page. */
   removed(post: NetworkPost): void {
     this.posts = this.posts.filter(item => item.id !== post.id);
+    this.savedDocs = this.savedDocs.filter(item => item.postId !== post.id);
     this.changes.markForCheck();
   }
 }

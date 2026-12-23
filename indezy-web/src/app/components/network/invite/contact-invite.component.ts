@@ -33,6 +33,14 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
           @case ('INVITED') {
             <span class="state" data-contact-invited><mat-icon aria-hidden="true">mark_email_read</mat-icon>
               {{ 'network.invite.invited' | translate: { date: (current.invitedAt | date:'mediumDate') } }}</span>
+            @if (current.invitationId) {
+              <button mat-button type="button" (click)="resend(current.invitationId)" [disabled]="sending" data-contact-invite-resend>
+                {{ 'network.invite.resend' | translate }}
+              </button>
+              <button mat-button type="button" (click)="cancel(current.invitationId)" [disabled]="sending" data-contact-invite-cancel>
+                {{ 'common.cancel' | translate }}
+              </button>
+            }
           }
           @case ('MEMBER') {
             <a mat-stroked-button [routerLink]="['/m', current.handle]" data-contact-member>
@@ -42,12 +50,15 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
           @case ('DECLINED') {
             <span class="state" data-contact-declined><mat-icon aria-hidden="true">do_not_disturb_on</mat-icon>{{ 'network.invite.declined' | translate }}</span>
           }
+          @case ('DO_NOT_CONTACT') {
+            <span class="state" data-contact-dnc><mat-icon aria-hidden="true">block</mat-icon>{{ 'contacts.doNotContactBadge' | translate }}</span>
+          }
         }
       </div>
     }
   `,
   styles: [`
-    .invite { display: inline-flex; align-items: center; }
+    .invite { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
     .state { display: inline-flex; align-items: center; gap: 6px; color: var(--app-text-muted); font-size: 0.875rem; }
     .state mat-icon { width: 18px; height: 18px; font-size: 18px; }
     button, a { border-radius: 999px; }
@@ -106,5 +117,41 @@ export class ContactInviteComponent implements OnChanges {
           this.changes.markForCheck();
         }
       });
+  }
+
+  resend(invitationId: number): void {
+    this.sending = true;
+    this.invitations.resend(invitationId).subscribe({
+      next: updated => {
+        this.sending = false;
+        if (this.standing) {
+          this.standing = { ...this.standing, invitedAt: updated.resentAt ?? updated.invitedAt };
+        }
+        this.notifications.success('network.invite.resent');
+        this.changes.markForCheck();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.sending = false;
+        this.notifications.error(error.status === 429 ? 'network.invite.tooMany' : 'network.invite.error');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  cancel(invitationId: number): void {
+    this.sending = true;
+    this.invitations.cancel(invitationId).subscribe({
+      next: () => {
+        this.sending = false;
+        this.standing = { standing: 'INVITABLE', invitedAt: null, handle: null, invitationId: null };
+        this.notifications.success('network.invite.cancelled');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.sending = false;
+        this.notifications.error('network.invite.error');
+        this.changes.markForCheck();
+      }
+    });
   }
 }

@@ -17,6 +17,12 @@
     @for (draft of drafts; track draft.id) {
       <li [attr.data-draft]="draft.id">
         <p class="when">
+          @if (draft.kind && draft.kind !== 'POST') {
+            <span class="draft-kind" [attr.data-draft-kind]="draft.kind">
+              <mat-icon aria-hidden="true">{{ kindIcons[draft.kind] }}</mat-icon>{{ 'network.kinds.' + draft.kind | translate }}
+            </span>
+            ·
+          }
           @if (draft.scheduledAt) {
             {{ 'network.drafts.scheduledFor' | translate: { date: (draft.scheduledAt | date:'medium') } }}
           } @else {
@@ -24,6 +30,25 @@
           }
         </p>
         <p class="text">{{ draft.text }}</p>
+        @if (draft.details?.role || draft.details?.city || draft.details?.start) {
+          <p class="draft-meta" data-draft-details>
+            @if (draft.details?.role) { <span>{{ draft.details!.role }}</span> }
+            @if (draft.details?.city) { <span>· {{ draft.details!.city }}</span> }
+            @if (draft.details?.start) { <span>· {{ draft.details!.start | date:'mediumDate' }}</span> }
+          </p>
+        }
+        @if (draft.poll?.choices?.length) {
+          <p class="draft-meta" data-draft-poll>
+            <mat-icon aria-hidden="true">poll</mat-icon>
+            {{ draft.poll!.choices.join(' · ') }}
+          </p>
+        }
+        @if (draft.files?.length) {
+          <p class="draft-meta" data-draft-files>
+            <mat-icon aria-hidden="true">attach_file</mat-icon>
+            {{ draft.files!.length }}
+          </p>
+        }
         <div class="actions">
           <button mat-button type="button" (click)="remove(draft)" data-draft-delete>{{ 'common.delete' | translate }}</button>
           <button mat-flat-button color="primary" type="button" (click)="publish(draft)" [disabled]="publishing.has(draft.id)" data-draft-publish>{{ 'network.drafts.publish' | translate }}</button>

@@ -134,6 +134,11 @@ export interface ReactionCount {
   count: number;
 }
 
+/** A member who reacted to a post, carrying the same fields as {@link MemberCard} plus their chosen reaction. */
+export interface PostLiker extends MemberCard {
+  reaction?: Reaction;
+}
+
 /** The post a repost reposts, as the reader can read it. */
 export interface NetworkOriginal {
   id: number;
@@ -141,6 +146,9 @@ export interface NetworkOriginal {
   text: string | null;
   createdAt: string | null;
   available: boolean;
+  kind?: PostKind | null;
+  fileCount?: number;
+  fileNames?: string[];
 }
 
 /** A tag's page: whether the reader follows it, its posts, and members whose cards show the skill. */
@@ -155,6 +163,19 @@ export interface TagPage {
 export interface SavedPosts {
   page: NetworkPosts;
   tags: string[];
+}
+
+/** A document attached to one of the reader's saved posts, linking back to its post. */
+export interface SavedDocument {
+  postId: number;
+  file: NetworkFile;
+}
+
+/** A page of documents attached across all of the reader's saved posts. */
+export interface SavedDocuments {
+  documents: SavedDocument[];
+  page: number;
+  more: boolean;
 }
 
 /** An earlier text of an edited post, and when it was replaced. */
@@ -181,12 +202,16 @@ export interface NetworkComment {
   replies: NetworkComment[];
 }
 
-/** A draft of the reader's: its text, and when it is published on its own, if scheduled. */
+/** A draft of the reader's: its text, optional kind/details/poll/files, and when it is published on its own, if scheduled. */
 export interface NetworkDraft {
   id: number;
   text: string;
   scheduledAt: string | null;
   updatedAt: string;
+  kind?: PostKind;
+  details?: PostDetails | null;
+  poll?: NewPoll | null;
+  files?: NetworkFile[];
 }
 
 /** A page of posts, the newest first, and whether more follow. */
@@ -286,6 +311,8 @@ export interface PageViews {
   named: PageViewer[];
   anonymous: number;
   privateViewing: boolean;
+  page?: number;
+  more?: boolean;
 }
 
 /** A member to follow, and why: one of the reader's contacts, followed by members the reader follows, the same skills or city. */
@@ -472,13 +499,27 @@ export interface NotificationGroup {
 }
 
 /** Where a workspace contact stands toward the network. */
-export type ContactStandingKind = 'NO_EMAIL' | 'INVITABLE' | 'INVITED' | 'MEMBER' | 'DECLINED';
+export type ContactStandingKind = 'NO_EMAIL' | 'INVITABLE' | 'INVITED' | 'MEMBER' | 'DECLINED' | 'DO_NOT_CONTACT';
 
-/** A contact's standing, when the reader invited them, and their handle once a member. */
+/** A contact's standing, when the reader invited them, their handle once a member, and the invitation id if invited. */
 export interface ContactStanding {
   standing: ContactStandingKind;
   invitedAt: string | null;
   handle: string | null;
+  invitationId?: number | null;
+}
+
+/** An invitation sent by the current member, shown in their sent-invitations overview. */
+export interface SentInvitation {
+  id: number;
+  contactId: number | null;
+  contactName: string | null;
+  companyName: string | null;
+  invitedAt: string;
+  resentAt: string | null;
+  joinedAt: string | null;
+  declined: boolean;
+  canResend: boolean;
 }
 
 /** An invitation to the network as the person invited reads it from its link. */
@@ -630,10 +671,10 @@ export interface NetworkMembership {
   contactSuggestions?: boolean;
 }
 
-/** A name of the workspace found in a text about to go out, as written there. */
+/** A name or identifier of the workspace found in a text about to go out, as written there. */
 export interface ConfidentialMatch {
   found: string;
-  kind: 'CLIENT' | 'ESN' | 'CONTACT';
+  kind: 'CLIENT' | 'ESN' | 'CONTACT' | 'EMPLOYER' | 'EMAIL' | 'PHONE' | 'IDENTIFIER';
   /** A client's city, to anonymize it as "a client in Paris". */
   city: string | null;
 }

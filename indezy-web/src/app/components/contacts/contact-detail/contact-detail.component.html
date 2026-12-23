@@ -69,6 +69,16 @@
               <div class="info-value">
                 @if (contact.email) {
                   <a [href]="'mailto:' + contact.email" class="contact-link">{{ contact.email }}</a>
+                  @if (contact.emailBouncedAt) {
+                    <span class="bounce-badge" [title]="contact.emailBounceReason || ''" data-contact-bounced>
+                      <mat-icon aria-hidden="true">error_outline</mat-icon>{{ 'contacts.emailBounced' | translate }}
+                    </span>
+                  }
+                  @if (contact.emailComplainedAt) {
+                    <span class="bounce-badge" data-contact-complained>
+                      <mat-icon aria-hidden="true">report</mat-icon>{{ 'contacts.emailComplained' | translate }}
+                    </span>
+                  }
                 } @else {
                   {{ 'common.notSpecified' | translate }}
                 }

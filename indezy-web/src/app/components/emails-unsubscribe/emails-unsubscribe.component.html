@@ -8,29 +8,51 @@
         </div>
       } @else if (loadFailed) {
         <app-load-failed data-unsubscribe-failed (retry)="load()"></app-load-failed>
-      } @else if (invalidLink || !view) {
+      } @else if (invalidLink || (kind === 'saved-search' && !view)) {
         <div class="state" data-invalid-link>
           <mat-icon class="state-icon" aria-hidden="true">link_off</mat-icon>
           <h1>{{ 'emailsUnsubscribe.invalidTitle' | translate }}</h1>
           <p>{{ 'emailsUnsubscribe.invalidMessage' | translate }}</p>
         </div>
-      } @else if (view.frequency === 'OFF') {
+      } @else if (isStopped) {
         <div class="state" data-unsubscribed>
           <mat-icon class="state-icon" aria-hidden="true">notifications_off</mat-icon>
           <h1>{{ 'emailsUnsubscribe.doneTitle' | translate }}</h1>
-          <p>{{ 'emailsUnsubscribe.doneMessage' | translate: { name: view.searchName } }}</p>
-          <a mat-button routerLink="/offers">{{ 'emailsUnsubscribe.openSearches' | translate }}</a>
+          @if (allStopped) {
+            <p>{{ 'emailsUnsubscribe.doneAllMessage' | translate }}</p>
+          } @else if (kind === 'saved-search' && view) {
+            <p>{{ 'emailsUnsubscribe.doneMessage' | translate: { name: view.searchName } }}</p>
+          } @else {
+            <p>{{ ('emailsUnsubscribe.kinds.' + kind + '.done') | translate }}</p>
+          }
+          @if (!allStopped) {
+            <button mat-stroked-button type="button" [disabled]="sending" (click)="unsubscribeAll()" data-unsubscribe-all>
+              {{ 'emailsUnsubscribe.stopAll' | translate }}
+            </button>
+          }
+          @if (kind === 'saved-search') {
+            <a mat-button routerLink="/offers">{{ 'emailsUnsubscribe.openSearches' | translate }}</a>
+          } @else {
+            <a mat-button routerLink="/profile" [queryParams]="{ tab: 'notifications' }">{{ 'emailsUnsubscribe.openSettings' | translate }}</a>
+          }
         </div>
       } @else {
         <div class="state">
           <mat-icon class="state-icon" aria-hidden="true">mail</mat-icon>
           <h1>{{ 'emailsUnsubscribe.title' | translate }}</h1>
-          <p>{{ 'emailsUnsubscribe.message' | translate: { name: view.searchName } }}</p>
+          @if (kind === 'saved-search' && view) {
+            <p>{{ 'emailsUnsubscribe.message' | translate: { name: view.searchName } }}</p>
+          } @else {
+            <p>{{ ('emailsUnsubscribe.kinds.' + kind + '.message') | translate }}</p>
+          }
           @if (failed) {
             <p class="error" role="alert">{{ 'emailsUnsubscribe.error' | translate }}</p>
           }
           <button mat-flat-button color="primary" type="button" [disabled]="sending" (click)="unsubscribe()" data-unsubscribe>
             {{ 'emailsUnsubscribe.stop' | translate }}
+          </button>
+          <button mat-stroked-button type="button" [disabled]="sending" (click)="unsubscribeAll()" data-unsubscribe-all>
+            {{ 'emailsUnsubscribe.stopAll' | translate }}
           </button>
         </div>
       }

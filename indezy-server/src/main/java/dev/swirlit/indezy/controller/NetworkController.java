@@ -133,10 +133,10 @@ public class NetworkController {
     }
 
     @Operation(summary = "Who viewed the member's page in the last 90 days",
-        description = "Those browsing privately are counted without a name; a member browsing privately sees no names")
+        description = "Those browsing privately are counted without a name; a member browsing privately sees no names; 50 named viewers per page")
     @GetMapping("/page-views")
-    public NetworkDtos.PageViews pageViews() {
-        return pageViews.viewers(SecurityUtils.getCurrentUserId());
+    public NetworkDtos.PageViews pageViews(@RequestParam(defaultValue = "0") int page) {
+        return pageViews.viewers(SecurityUtils.getCurrentUserId(), page);
     }
 
     @Operation(summary = "Browse other members' pages privately, or no longer")

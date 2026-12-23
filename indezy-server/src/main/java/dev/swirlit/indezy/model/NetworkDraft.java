@@ -1,7 +1,11 @@
 package dev.swirlit.indezy.model;
 
+import dev.swirlit.indezy.model.enums.NetworkPostKind;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -26,6 +30,23 @@ public class NetworkDraft extends BaseEntity {
     @Column(name = "text", nullable = false, length = NetworkPost.TEXT_MAX)
     private String text;
 
+    /** What the drafted post is; null reads as a plain POST. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", length = 20)
+    private NetworkPostKind kind;
+
+    /** Structured details for a drafted MISSION or AVAILABLE post. */
+    @Embedded
+    private NetworkPostDetails details;
+
+    /** Poll choices, one per line, for a drafted POLL post. */
+    @Column(name = "poll_choices", length = 400)
+    private String pollChoices;
+
+    /** Duration in days for a drafted POLL post. */
+    @Column(name = "poll_days")
+    private Integer pollDays;
+
     /** When it is published on its own; none for a draft kept until its author publishes it. */
     @Column(name = "scheduled_at")
     private Instant scheduledAt;
@@ -37,4 +58,8 @@ public class NetworkDraft extends BaseEntity {
     /** Earliest time for the next retry after a transient failure, so stuck drafts never block later ones. */
     @Column(name = "next_attempt_at")
     private Instant nextAttemptAt;
+
+    public NetworkPostKind getKind() {
+        return kind == null ? NetworkPostKind.POST : kind;
+    }
 }

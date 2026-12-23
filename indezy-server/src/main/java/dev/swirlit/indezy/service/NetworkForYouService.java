@@ -114,6 +114,13 @@ public class NetworkForYouService {
         }
     }
 
+    /** Clears all of the reader's **Not interested** dismissals so For you starts fresh. */
+    @Transactional
+    public void resetDismissals(Long userId) {
+        network.requireMember(userId);
+        dismissals.deleteByUserId(userId);
+    }
+
     /** The posts the reader dismissed, and how many each author and tag account for among them. */
     private Dismissed dismissed(Long userId) {
         List<Long> ids = dismissals.findTop200ByUserIdOrderByCreatedAtDesc(userId).stream().map(NetworkPostDismissal::getPostId).toList();

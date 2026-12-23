@@ -43,4 +43,31 @@ public class NetworkPollService {
         votes.save(vote);
         return posts.reread(post, userId);
     }
+
+    /** Retracts the reader's vote in a poll while it is still open. */
+    @Transactional
+    public NetworkDtos.Post retractVote(Long userId, Long postId) {
+        NetworkPost post = posts.readable(userId, postId);
+        if (post.getKind() != NetworkPostKind.POLL) {
+            throw new InvalidStateException("Only a poll takes votes");
+        }
+        if (!clock.instant().isBefore(post.getPollEndsAt())) {
+            throw new InvalidStateException("This poll is closed");
+        }
+        votes.findByPostIdAndUserId(postId, userId).ifPresent(votes::delete);
+        return posts.reread(post, userId);
+    }
+
+    /** Closes the author's own poll early so results become final immediately. */
+    @Transactional
+    public NetworkDtos.Post closeEarly(Long userId, Long postId) {
+        NetworkPost post = posts.ownPost(userId, postId);
+        if (post.getKind() != NetworkPostKind.POLL) {
+            throw new InvalidStateException("Only a poll can be closed");
+        }
+        if (post.getPollEndsAt() != null && clock.instant().isBefore(post.getPollEndsAt())) {
+            post.setPollEndsAt(clock.instant());
+        }
+        return posts.reread(post, userId);
+    }
 }

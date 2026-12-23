@@ -52,6 +52,7 @@
     "passwordMaxBytes": "Maximum {{max}} octets (é = 2, emoji = 4)",
     "create": "Créer",
     "retry": "Réessayer",
+    "dismiss": "Ignorer",
     "backToHome": "Retour à l'accueil",
     "refresh": "Actualiser",
     "export": "Exporter",
@@ -1056,6 +1057,9 @@
     "editSubtitle": "Modifier les informations du contact",
     "newSubtitle": "Renseignez les informations du nouveau contact",
     "contactInfo": "Coordonnées",
+    "emailBounced": "E-mail en échec (bounce)",
+    "emailComplained": "Signalé comme spam",
+    "doNotContactBadge": "Ne pas contacter",
     "loadingDetail": "Chargement du contact...",
     "noClientsHint": "Aucun client pour l'instant.",
     "interactions": {
@@ -1354,6 +1358,14 @@
       "digest": "M'envoyer un résumé chaque semaine",
       "digestDesc": "Chaque lundi matin : où en est votre pipeline, les entretiens de la semaine, les relances à faire, les opportunités sans nouvelles, les missions qui se terminent et les nouvelles offres correspondant à votre profil. Une semaine sans rien à dire n'envoie rien.",
       "emailsUnavailable": "Ce serveur ne peut pas encore envoyer d'emails : le résumé commencera dès qu'il le pourra.",
+      "sendTestDigest": "Envoyer un résumé de test",
+      "testDigestSent": "Résumé de test envoyé à votre adresse e-mail.",
+      "testDigestError": "Le résumé de test n'a pas pu être envoyé. Vérifiez que votre adresse e-mail est confirmée.",
+      "unsubscribeAllTitle": "Tous les e-mails non transactionnels",
+      "unsubscribeAllDesc": "Désactiver en une fois le résumé hebdomadaire, les alertes d'offres, les notifications de réservation et les e-mails du réseau.",
+      "unsubscribeAll": "Me désinscrire de tous les e-mails non transactionnels",
+      "unsubscribeAllConfirm": "Désactiver tous les e-mails non transactionnels (résumé hebdomadaire, alertes d'offres, réservations et réseau) ?",
+      "unsubscribedAll": "Tous les e-mails non transactionnels ont été désactivés.",
       "offersTitle": "Nouvelles offres",
       "badge": "Compter les nouvelles offres à côté d'Offres dans le menu",
       "badgeDesc": "Les offres trouvées par vos recherches enregistrées depuis votre dernière visite, recomptées toutes les quelques minutes.",
@@ -3300,6 +3312,23 @@
     "doneTitle": "Emails arrêtés",
     "doneMessage": "Vous ne recevez plus par email les nouvelles offres de « {{name}} ». Vous pouvez les réactiver depuis la recherche dans Indezy.",
     "openSearches": "Ouvrir mes recherches",
+    "openSettings": "Gérer mes notifications",
+    "stopAll": "Me désinscrire de tous les e-mails non transactionnels",
+    "doneAllMessage": "Tous les e-mails non transactionnels (résumé hebdomadaire, alertes d'offres, messages et notifications du réseau) ont été désactivés.",
+    "kinds": {
+      "weekly-digest": {
+        "message": "Vous recevez le résumé hebdomadaire Indezy par e-mail chaque lundi.",
+        "done": "Vous ne recevez plus le résumé hebdomadaire par e-mail."
+      },
+      "network-messages": {
+        "message": "Vous recevez un e-mail lorsque des messages du réseau restent non lus.",
+        "done": "Vous ne recevez plus d'e-mails pour les messages non lus du réseau."
+      },
+      "network-notifications": {
+        "message": "Vous recevez des notifications par e-mail pour l'activité du réseau.",
+        "done": "Vous ne recevez plus de notifications du réseau par e-mail."
+      }
+    },
     "invalidTitle": "Ce lien n'est plus valide",
     "invalidMessage": "La recherche a peut-être été supprimée. Ses emails ne sont plus envoyés.",
     "error": "Les emails n'ont pas pu être arrêtés. Réessayez dans un instant."
@@ -4735,7 +4764,9 @@
       "missionMatch": "Correspond à {{score}} % à votre profil",
       "boardHint": "Les offres collectées qui correspondent le mieux à votre profil, après les missions des membres.",
       "boardSource": "Job board · {{site}}",
-      "boardAll": "Toutes les offres correspondantes"
+      "boardAll": "Toutes les offres correspondantes",
+      "resetDismissals": "Réinitialiser les publications masquées",
+      "dismissalsReset": "Publications masquées réinitialisées : Pour vous repart à neuf."
     },
     "post": {
       "actions": "Actions sur la publication",
@@ -4788,7 +4819,9 @@
       "pinError": "La publication n’a pas pu être épinglée. Réessayez.",
       "notInterested": "Pas intéressé",
       "notInterestedDone": "Masquée : Pour vous montrera moins de publications comme celle-ci.",
-      "undo": "Annuler"
+      "undo": "Annuler",
+      "refreshPreview": "Actualiser l’aperçu du lien",
+      "dismissPreview": "Retirer l’aperçu du lien"
     },
     "savedPosts": {
       "title": "Publications enregistrées",
@@ -4797,7 +4830,8 @@
       "filter": "Filtrer par tag",
       "empty": "Aucune publication enregistrée. Enregistrez une publication avec son bouton Enregistrer pour la retrouver ici.",
       "loadError": "Vos publications enregistrées n'ont pas pu être chargées",
-      "noDocuments": "Aucune des publications enregistrées ne porte de document."
+      "noDocuments": "Aucune des publications enregistrées ne porte de document.",
+      "openPost": "Voir la publication"
     },
     "tags": {
       "followed": "Tags que vous suivez",
@@ -4977,13 +5011,21 @@
       "kinds": {
         "CLIENT": "client",
         "ESN": "ESN",
-        "CONTACT": "contact"
+        "CONTACT": "contact",
+        "EMPLOYER": "ancien employeur",
+        "EMAIL": "adresse e-mail",
+        "PHONE": "numéro de téléphone",
+        "IDENTIFIER": "identifiant"
       },
       "replacements": {
         "CLIENT_CITY": "un client à {{city}}",
         "CLIENT": "un client",
         "ESN": "une ESN",
-        "CONTACT": "un contact"
+        "CONTACT": "un contact",
+        "EMPLOYER": "un ancien employeur",
+        "EMAIL": "[e-mail masqué]",
+        "PHONE": "[téléphone masqué]",
+        "IDENTIFIER": "[identifiant masqué]"
       }
     },
     "kinds": {
@@ -5028,6 +5070,8 @@
       "votesOne": "1 vote",
       "closed": "Terminé",
       "closes": "Se termine le {{date}}",
+      "retract": "Retirer mon vote",
+      "closeEarly": "Clôturer le sondage",
       "voteError": "Le vote n’a pas pu être enregistré"
     },
     "pipeline": {
@@ -5542,7 +5586,13 @@
       "send": "Envoyer l’invitation",
       "sent": "Invitation envoyée à {{name}}.",
       "tooMany": "Vous avez invité 20 contacts aujourd’hui : revenez demain.",
-      "error": "L’invitation n’a pas pu partir : réessayez."
+      "error": "L’invitation n’a pas pu partir : réessayez.",
+      "resend": "Renvoyer",
+      "resent": "Invitation renvoyée.",
+      "cancelled": "Invitation annulée.",
+      "sentTitle": "Invitations envoyées sur le réseau",
+      "joinedBadge": "Inscrit",
+      "deletedContact": "Contact supprimé"
     },
     "benchmark": {
       "title": "Les TJM du réseau",
@@ -6395,6 +6445,9 @@
     "reminderHint": "Envoyée une fois, seulement à ceux qui n'ont pas répondu ni repris contact autrement ; {{firstName}} et {{company}} remplacés comme ci-dessus.",
     "reminderText": "Bonjour {{firstName}},\n\nJe me permets de revenir vers vous au sujet de mon message de la semaine dernière : je serais ravi d'échanger sur vos missions en cours ou à venir.\n\nBien cordialement",
     "reminderTag": "relance",
+    "failedTag": "échec",
+    "retried": "E-mail replanifié pour envoi.",
+    "retryFailed": "Impossible de réessayer l'envoi.",
     "remindersPlanned": "{{count}} relances prévues, 5 jours ouvrés après chaque e-mail.",
     "remindersPlannedOne": "{{count}} relance prévue, 5 jours ouvrés après l'e-mail.",
     "remindersFailed": "Les relances n'ont pas pu être prévues.",

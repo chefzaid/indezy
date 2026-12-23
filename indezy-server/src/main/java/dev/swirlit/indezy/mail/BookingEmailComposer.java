@@ -69,7 +69,7 @@ public class BookingEmailComposer {
         String why = english ? "You receive this email because a call was booked through your booking link." :
             "Vous recevez cet e-mail car un appel a été réservé par votre lien de réservation.";
         String change = english ? "Manage my notifications" : "Gérer mes notifications";
-        String settings = properties.appUrl() + "/profile";
+        String settings = properties.appUrl() + "/profile?tab=notifications";
         html.append("<p style=\"color:").append(MUTED).append(";font-size:12px;border-top:1px solid #E5E7EB;padding-top:16px\">")
             .append(escape(why)).append("<br><a href=\"").append(escape(settings)).append("\" style=\"color:").append(MUTED).append("\">")
             .append(escape(change)).append("</a></p>");

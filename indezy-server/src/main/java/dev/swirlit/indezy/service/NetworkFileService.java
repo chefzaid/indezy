@@ -167,6 +167,40 @@ public class NetworkFileService {
         attach(userId, refs, file -> file.setHeldId(heldId));
     }
 
+    /** Keeps the member's files attached to a draft post. */
+    void attachToDraft(Long userId, List<NetworkFileDtos.Ref> refs, Long draftId) {
+        attach(userId, refs, file -> file.setDraftId(draftId));
+    }
+
+    /** Detaches files from a draft so they can be re-attached cleanly when publishing the draft as a post (or held post). */
+    List<NetworkFileDtos.Ref> detachForDraft(Long draftId) {
+        List<NetworkFile> attached = files.findByDraftIdOrderByPositionAscIdAsc(draftId);
+        List<NetworkFileDtos.Ref> refs = new ArrayList<>(attached.size());
+        for (NetworkFile file : attached) {
+            file.setDraftId(null);
+            refs.add(new NetworkFileDtos.Ref(file.getId(), file.getAltText()));
+        }
+        return refs;
+    }
+
+    /** Replaces the files attached to a draft when updating it: keeps unchanged ones, attaches new ones, drops removed ones. */
+    void syncDraftFiles(Long userId, List<NetworkFileDtos.Ref> refs, Long draftId) {
+        List<NetworkFile> current = files.findByDraftIdOrderByPositionAscIdAsc(draftId);
+        Set<Long> wantedIds = refs == null ? Set.of() : refs.stream().map(NetworkFileDtos.Ref::id).collect(Collectors.toSet());
+        List<Long> toDrop = new ArrayList<>();
+        for (NetworkFile file : current) {
+            if (!wantedIds.contains(file.getId())) {
+                toDrop.add(file.getId());
+            } else {
+                file.setDraftId(null);
+            }
+        }
+        if (!toDrop.isEmpty()) {
+            drop(toDrop);
+        }
+        attach(userId, refs, file -> file.setDraftId(draftId));
+    }
+
     /** Moves the files of a held post to the post it became. */
     void release(Long heldId, Long postId) {
         files.findByHeldIdOrderByPositionAscIdAsc(heldId).forEach(file -> {
@@ -185,6 +219,20 @@ public class NetworkFileService {
 
     void deleteForHeld(Long heldId) {
         drop(files.findByHeldIdOrderByPositionAscIdAsc(heldId).stream().map(NetworkFile::getId).toList());
+    }
+
+    void deleteForDraft(Long draftId) {
+        drop(files.findByDraftIdOrderByPositionAscIdAsc(draftId).stream().map(NetworkFile::getId).toList());
+    }
+
+    /** The files of each draft, in their order. */
+    Map<Long, List<NetworkFileDtos.File>> forDrafts(Collection<Long> draftIds) {
+        return grouped(draftIds.isEmpty() ? List.of() : files.findByDraftIdInOrderByPositionAscIdAsc(draftIds), NetworkFile::getDraftId);
+    }
+
+    /** Signed DTO view of a single file using the current clock. */
+    NetworkFileDtos.File view(NetworkFile file) {
+        return view(file, clock.instant());
     }
 
     /** The files of each post, in their order. */

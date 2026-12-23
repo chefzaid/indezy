@@ -101,12 +101,16 @@ class ContactEmailScheduleServiceTest {
     }
 
     @Test
-    void dropsAnEmailAfterItsLastAttemptAndSkipsOneAnotherReplicaTook() {
+    void marksAnEmailFailedAfterItsLastAttemptAndSkipsOneAnotherReplicaTook() {
         Bench last = bench();
         dev.swirlit.indezy.model.ScheduledContactEmail email = due(last, 3L, ContactEmailScheduleService.ATTEMPTS_MAX - 1);
         failing(last, new IllegalStateException("down"));
         last.service().sendDue();
-        org.mockito.Mockito.verify(last.scheduled()).delete(email);
+        org.mockito.Mockito.verify(last.scheduled(), org.mockito.Mockito.never()).delete(email);
+        assertThat(email.getFailedAt()).isEqualTo(Instant.parse("2026-11-20T15:00:00Z"));
+        assertThat(email.getLastError()).isEqualTo("down");
+        assertThat(email.getAttempts()).isEqualTo(ContactEmailScheduleService.ATTEMPTS_MAX);
+        assertThat(email.getClaimedAt()).isNull();
 
         Bench taken = bench();
         due(taken, 4L, 0);

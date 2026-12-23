@@ -21,8 +21,15 @@ public interface NetworkInvitationRepository extends JpaRepository<NetworkInvita
 
     long countByInviterIdAndCreatedAtAfter(Long inviterId, LocalDateTime since);
 
+    long countByInviterIdAndResentAtAfter(Long inviterId, LocalDateTime since);
+
     /** For the account's data export. */
     List<NetworkInvitation> findByInviterIdOrderByCreatedAtAsc(Long inviterId);
+
+    /** For the member's sent-invitations overview, newest first. */
+    List<NetworkInvitation> findByInviterIdOrderByCreatedAtDescIdDesc(Long inviterId);
+
+    Optional<NetworkInvitation> findByIdAndInviterId(Long id, Long inviterId);
 
     boolean existsByContactId(Long contactId);
 

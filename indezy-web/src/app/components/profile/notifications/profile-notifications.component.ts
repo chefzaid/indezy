@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
@@ -9,39 +11,54 @@ import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/sl
 import { TranslateModule } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 
+import { NetworkNotificationType } from '../../../models';
 import { DIGEST_SECTIONS, NETWORK_DIGEST_SECTIONS, DigestSection, UserNotificationSettings } from '../../../models/user-management.models';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
+import { NetworkService } from '../../../services/network/network.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferAlertsService } from '../../../services/offer/offer-alerts.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { PushToggleComponent } from '../push-toggle/push-toggle.component';
 
 type Switch = 'weeklyReports' | 'newOffersBadge' | 'bookingEmails' | 'messageEmails';
+type NoticeChannel = 'OFF' | 'APP' | 'EMAIL';
 
 /** Which notifications the account gets, each saved as soon as it is switched. */
 @Component({
   selector: 'app-profile-notifications',
-  imports: [PushToggleComponent, LoadFailedComponent, RouterLink, MatCardModule, MatCheckboxModule, MatDividerModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule],
+  imports: [PushToggleComponent, LoadFailedComponent, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatCheckboxModule, MatDividerModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule],
   templateUrl: './profile-notifications.component.html',
   styleUrls: ['./profile-notifications.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProfileNotificationsComponent implements OnInit {
   private readonly users = inject(UserManagementService);
+  private readonly networkService = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
   private readonly offerAlerts = inject(OfferAlertsService);
-
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly capabilities = inject(CapabilitiesService);
 
   settings?: UserNotificationSettings;
   loading = true;
   loadFailed = false;
+  sendingTestDigest = false;
+  unsubscribingAll = false;
   /**
    * The settings being saved: their switch, or every section of the digest, waits for the answer, so a second click is
    * not sent with what the first had not saved yet.
    */
   readonly saving = new Set<keyof UserNotificationSettings>();
+
+  /** Unified network notification channel toggles (loaded when SOCIAL_NETWORK is on and user joined). */
+  readonly noticeTypes: NetworkNotificationType[] = ['FOLLOW', 'FOLLOW_REQUEST', 'FOLLOW_ACCEPTED', 'LIKE', 'COMMENT_LIKE',
+    'COMMENT', 'REPLY', 'MENTION', 'REPOST', 'COMMUNITY_POST', 'COMMUNITY_REQUEST', 'COMMUNITY_ACCEPTED', 'COMMUNITY_MODERATOR', 'MISSION_MATCH',
+    'IDEA_STATUS', 'MEETUP_REMINDER', 'MEETUP_CANCELLED', 'INVITE_JOINED'];
+  noticesOff: NetworkNotificationType[] | null = null;
+  noticesEmailed: NetworkNotificationType[] = [];
+  readonly savingChannels = new Set<NetworkNotificationType>();
 
   /** Whether the member network is on: its messages email is offered then. */
   get network(): boolean {
@@ -72,6 +89,74 @@ export class ProfileNotificationsComponent implements OnInit {
         this.loadFailed = true;
         this.notifications.error('profile.errors.loadingNotifications');
       }
+    });
+    if (this.network && typeof this.networkService.notificationSettings === 'function') {
+      this.networkService.notificationSettings()?.subscribe({
+        next: netSettings => {
+          this.noticesOff = netSettings.off;
+          this.noticesEmailed = netSettings.emailed ?? [];
+        },
+        error: () => this.noticesOff = null
+      });
+    }
+  }
+
+  channel(type: NetworkNotificationType): NoticeChannel {
+    return this.noticesOff!.includes(type) ? 'OFF' : this.noticesEmailed.includes(type) ? 'EMAIL' : 'APP';
+  }
+
+  setChannel(type: NetworkNotificationType, channel: NoticeChannel): void {
+    if (this.savingChannels.has(type) || !this.noticesOff) {
+      return;
+    }
+    const off = this.noticesOff.filter(item => item !== type);
+    const emailed = this.noticesEmailed.filter(item => item !== type);
+    this.savingChannels.add(type);
+    this.networkService.saveNotificationSettings(
+      channel === 'OFF' ? [...off, type] : off,
+      channel === 'EMAIL' ? [...emailed, type] : emailed
+    ).pipe(finalize(() => this.savingChannels.delete(type))).subscribe({
+      next: saved => {
+        this.noticesOff = saved.off;
+        this.noticesEmailed = saved.emailed ?? [];
+        this.notifications.success('profile.notificationsUpdated');
+      },
+      error: () => this.notifications.error('profile.errors.updatingNotifications')
+    });
+  }
+
+  sendTestDigest(): void {
+    if (this.sendingTestDigest) {
+      return;
+    }
+    this.sendingTestDigest = true;
+    this.users.sendTestDigest().pipe(finalize(() => this.sendingTestDigest = false)).subscribe({
+      next: () => this.notifications.success('profile.notifications.testDigestSent'),
+      error: () => this.notifications.error('profile.notifications.testDigestError')
+    });
+  }
+
+  unsubscribeAll(): void {
+    if (this.unsubscribingAll) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'profile.notifications.unsubscribeAllConfirm',
+      confirmKey: 'profile.notifications.unsubscribeAll',
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.unsubscribingAll = true;
+      this.users.unsubscribeAllEmails().pipe(finalize(() => this.unsubscribingAll = false)).subscribe({
+        next: saved => {
+          this.settings = saved;
+          this.noticesEmailed = [];
+          this.notifications.success('profile.notifications.unsubscribedAll');
+        },
+        error: () => this.notifications.error('profile.errors.updatingNotifications')
+      });
     });
   }
 

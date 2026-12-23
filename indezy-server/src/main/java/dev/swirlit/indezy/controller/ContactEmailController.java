@@ -193,11 +193,17 @@ public class ContactEmailController {
         return schedule.waiting(accessGuard.requireWorkspace(null));
     }
 
-    @Operation(summary = "Cancel an email waiting to go")
+    @Operation(summary = "Cancel or dismiss a scheduled/failed email")
     @DeleteMapping("/contacts/emails/scheduled/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancel(@PathVariable Long id) {
         schedule.cancel(accessGuard.requireWorkspace(null), id);
+    }
+
+    @Operation(summary = "Retry a failed scheduled email")
+    @PostMapping("/contacts/emails/scheduled/{id}/retry")
+    public ContactEmailScheduleService.Waiting retryScheduled(@PathVariable Long id) {
+        return schedule.retryFailed(accessGuard.requireWorkspace(null), id);
     }
 
     @Operation(summary = "Resend's webhook for an answer to an email sent from Indezy",

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -14,12 +15,12 @@ import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
 
 /**
  * **Who viewed my page**, a tab of the reader's own page: how many members opened it in the last 90 days and how often
- * this week, those named (the latest first) and how many browsed privately; **Browse privately** hides the reader's own
- * visits, and with them the names of their viewers.
+ * this week, those named (the latest first, paginated past 50) and how many browsed privately; **Browse privately** hides
+ * the reader's own visits, and with them the names of their viewers.
  */
 @Component({
   selector: 'app-network-viewers',
-  imports: [DatePipe, RouterLink, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule, MemberAvatarComponent, TimeAgoPipe],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule, TranslateModule, MemberAvatarComponent, TimeAgoPipe],
   templateUrl: './network-viewers.component.html',
   styleUrls: ['./network-viewers.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -31,6 +32,7 @@ export class NetworkViewersComponent implements OnInit {
 
   views: PageViews | null = null;
   loading = true;
+  loadingMore = false;
   saving = false;
 
   ngOnInit(): void {
@@ -42,6 +44,29 @@ export class NetworkViewersComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
+        this.notifications.error('network.viewers.loadError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  loadMore(): void {
+    if (!this.views?.more || this.loadingMore) {
+      return;
+    }
+    const nextPage = (this.views.page ?? 0) + 1;
+    this.loadingMore = true;
+    this.network.pageViews(false, nextPage).subscribe({
+      next: page => {
+        this.views = {
+          ...page,
+          named: [...(this.views?.named ?? []), ...page.named]
+        };
+        this.loadingMore = false;
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.loadingMore = false;
         this.notifications.error('network.viewers.loadError');
         this.changes.markForCheck();
       }

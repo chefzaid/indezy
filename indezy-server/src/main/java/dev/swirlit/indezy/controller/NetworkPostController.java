@@ -166,12 +166,24 @@ public class NetworkPostController {
         return posts.like(SecurityUtils.getCurrentUserId(), id, null);
     }
 
-    @Operation(summary = "The members who like a post, the latest first")
+    @Operation(summary = "The members who reacted to a post, the latest first, with each member's reaction")
     @GetMapping("/posts/{id}/likes")
-    public ResponseEntity<List<NetworkDtos.MemberCard>> likers(@PathVariable Long id,
-                                                               @RequestParam(required = false) Integer page,
-                                                               @RequestParam(required = false) Integer size) {
+    public ResponseEntity<List<NetworkDtos.Liker>> likers(@PathVariable Long id,
+                                                          @RequestParam(required = false) Integer page,
+                                                          @RequestParam(required = false) Integer size) {
         return OptionalPagination.slice(posts.likers(SecurityUtils.getCurrentUserId(), id), page, size);
+    }
+
+    @Operation(summary = "Dismiss the link preview card of one's own post")
+    @DeleteMapping("/posts/{id}/preview")
+    public NetworkDtos.Post dismissPreview(@PathVariable Long id) {
+        return posts.dismissPreview(SecurityUtils.getCurrentUserId(), id);
+    }
+
+    @Operation(summary = "Re-fetch the link preview card of one's own post")
+    @PostMapping("/posts/{id}/preview/refresh")
+    public NetworkDtos.Post refreshPreview(@PathVariable Long id) {
+        return posts.refreshPreview(SecurityUtils.getCurrentUserId(), id);
     }
 
     @Operation(summary = "The comments under a post, each with its replies, the pinned one first")
@@ -241,6 +253,18 @@ public class NetworkPostController {
         return pollVotes.vote(SecurityUtils.getCurrentUserId(), id, choice);
     }
 
+    @Operation(summary = "Retract one's vote from an open poll")
+    @DeleteMapping("/posts/{id}/vote")
+    public NetworkDtos.Post retractVote(@PathVariable Long id) {
+        return pollVotes.retractVote(SecurityUtils.getCurrentUserId(), id);
+    }
+
+    @Operation(summary = "Close one's own poll early")
+    @PostMapping("/posts/{id}/poll/close")
+    public NetworkDtos.Post closePoll(@PathVariable Long id) {
+        return pollVotes.closeEarly(SecurityUtils.getCurrentUserId(), id);
+    }
+
     @Operation(summary = "Pick a comment under one's own question as its answer", description = "None (no commentId) to clear it")
     @PutMapping("/posts/{id}/answer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -271,6 +295,12 @@ public class NetworkPostController {
     @GetMapping("/bookmarks")
     public NetworkDtos.SavedPosts bookmarks(@RequestParam(required = false) @Size(max = 60) String tag, @RequestParam(defaultValue = "0") int page) {
         return posts.saved(SecurityUtils.getCurrentUserId(), tag, page);
+    }
+
+    @Operation(summary = "Documents attached across all of one's saved posts, 20 a page, each linked to its post")
+    @GetMapping("/bookmarks/documents")
+    public NetworkDtos.SavedDocuments savedDocuments(@RequestParam(defaultValue = "0") int page) {
+        return posts.savedDocuments(SecurityUtils.getCurrentUserId(), page);
     }
 
     @Operation(summary = "A tag's page: whether the viewer follows it, its posts (20 a page, the newest or, sort=liked, the most liked first) " +
@@ -378,6 +408,13 @@ public class NetworkPostController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void interestedAgain(@PathVariable Long id) {
         forYou.dismiss(SecurityUtils.getCurrentUserId(), id, false);
+    }
+
+    @Operation(summary = "Clear all For you dismissals for the current member")
+    @DeleteMapping("/feed/for-you/dismissals")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetForYouDismissals() {
+        forYou.resetDismissals(SecurityUtils.getCurrentUserId());
     }
 
     @Operation(summary = "A post's analytics, for its author", description = "How many times it was shown, to how many members, and saved")

@@ -54,6 +54,14 @@ public class NetworkConversationService {
     private final ConversationPdfRenderer pdf;
     private final Clock clock;
     private final NetworkEvents events;
+    private NetworkFileService files;
+    private dev.swirlit.indezy.repository.NetworkMessageReactionRepository messageReactions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPdfExtras(NetworkFileService fileService, dev.swirlit.indezy.repository.NetworkMessageReactionRepository reactionRepository) {
+        this.files = fileService;
+        this.messageReactions = reactionRepository;
+    }
 
     /**
      * The conversation with the member holding the handle: the one already open, or a new one when either follows the
@@ -244,15 +252,28 @@ public class NetworkConversationService {
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
         NetworkConversations.Seen seen = seen(conversation, userId);
         List<NetworkMessage> all = messages.findByConversationIdOrderByIdAsc(conversationId);
+        List<Long> messageIds = all.stream().map(NetworkMessage::getId).toList();
+        Map<Long, List<dev.swirlit.indezy.dto.NetworkFileDtos.File>> attachedByMessage = files == null || messageIds.isEmpty() ?
+            Map.of() : files.forMessages(messageIds);
+        Map<Long, List<dev.swirlit.indezy.model.NetworkMessageReaction>> reactionsByMessage = messageReactions == null || messageIds.isEmpty() ?
+            Map.of() : messageReactions.findByMessageIdIn(messageIds).stream()
+                .collect(Collectors.groupingBy(dev.swirlit.indezy.model.NetworkMessageReaction::getMessageId));
         Map<Long, NetworkMessage> byId = all.stream().collect(Collectors.toMap(NetworkMessage::getId, Function.identity()));
         Map<Long, String> senders = new HashMap<>();
+        boolean french = language == DocumentLanguage.FR;
         List<ConversationPdfRenderer.Line> lines = all.stream().map(message -> {
             NetworkMessage replied = message.getReplyToId() == null ? null : byId.get(message.getReplyToId());
             String reply = replied == null ? null : replied.isDeleted() ? "…" : NetworkConversations.excerpt(replied.getText());
             String sender = message.getSenderId().equals(userId) ? null : senders.computeIfAbsent(message.getSenderId(), id -> shared.card(id)
                 .map(card -> (card.firstName() + " " + card.lastName()).strip()).orElse("—"));
+            List<String> attachments = message.isDeleted() ? List.of() :
+                attachedByMessage.getOrDefault(message.getId(), List.of()).stream()
+                    .map(file -> file.name() + " (" + formatBytes(file.size()) + ")").toList();
+            String cardSummary = message.isDeleted() ? null : formatOpportunityCard(message.getCard(), french);
+            String reactionSummary = message.isDeleted() ? null :
+                formatReactions(reactionsByMessage.getOrDefault(message.getId(), List.of()), french);
             return new ConversationPdfRenderer.Line(sender, message.getCreatedAt(), message.getText(), message.getEditedAt() != null,
-                message.isDeleted(), reply);
+                message.isDeleted(), reply, attachments, cardSummary, reactionSummary);
         }).toList();
         String readerName = network.liveCard(reader).map(card -> (card.firstName() + " " + card.lastName()).strip()).orElse(null);
         // The day as members read it, in Paris, not the server's UTC.
@@ -300,5 +321,59 @@ public class NetworkConversationService {
             return conversation == null ? null : conversation.getTitle();
         }
         return network.handle(shared.other(conversationId, userId)).orElse(null);
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        if (bytes < 1024 * 1024) {
+            return Math.max(1, bytes / 1024) + " KB";
+        }
+        return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    private static String formatOpportunityCard(dev.swirlit.indezy.model.NetworkOpportunityCard card, boolean french) {
+        if (card == null || card.getRole() == null || card.getRole().isBlank()) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        parts.add(card.getRole());
+        if (card.getDailyRate() != null) {
+            parts.add(card.getDailyRate() + (french ? " €/j" : " €/day"));
+        }
+        if (card.getCity() != null && !card.getCity().isBlank()) {
+            parts.add(card.getCity());
+        }
+        if (card.getStartDate() != null) {
+            parts.add((french ? "Début " : "Start ") + card.getStartDate());
+        }
+        if (card.getTechStack() != null && !card.getTechStack().isBlank()) {
+            parts.add(card.getTechStack());
+        }
+        return String.join(" · ", parts);
+    }
+
+    private static String formatReactions(List<dev.swirlit.indezy.model.NetworkMessageReaction> list, boolean french) {
+        if (list.isEmpty()) {
+            return null;
+        }
+        Map<dev.swirlit.indezy.model.enums.NetworkReaction, Long> counts = list.stream()
+            .collect(Collectors.groupingBy(dev.swirlit.indezy.model.NetworkMessageReaction::getReaction,
+                () -> new java.util.EnumMap<>(dev.swirlit.indezy.model.enums.NetworkReaction.class), Collectors.counting()));
+        return counts.entrySet().stream()
+            .sorted(Map.Entry.<dev.swirlit.indezy.model.enums.NetworkReaction, Long>comparingByValue().reversed())
+            .map(entry -> reactionLabel(entry.getKey(), french) + " ×" + entry.getValue())
+            .collect(Collectors.joining(", "));
+    }
+
+    private static String reactionLabel(dev.swirlit.indezy.model.enums.NetworkReaction reaction, boolean french) {
+        return switch (reaction) {
+            case LIKE -> french ? "J'aime" : "Like";
+            case BRAVO -> "Bravo";
+            case FUNNY -> french ? "Drôle" : "Funny";
+            case SUPPORT -> french ? "Soutien" : "Support";
+            case WOW -> french ? "Impressionnant" : "Wow";
+        };
     }
 }

@@ -82,8 +82,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** The account whose public profile has this address name, shown or not. */
     Optional<User> findByPublicProfileSlug(String slug);
 
-    /** The active accounts with the weekly digest on that were not sent the digest of {@code week} yet. */
+    /** The active verified accounts with the weekly digest on that were not sent the digest of {@code week} yet. */
     @Query("SELECT u.id FROM User u WHERE u.weeklyReports = TRUE AND u.deletedAt IS NULL AND u.disabledAt IS NULL " +
+        "AND (u.emailVerified IS NULL OR u.emailVerified = TRUE) " +
         "AND (u.weeklyDigestSentOn IS NULL OR u.weeklyDigestSentOn < :week)")
     List<Long> findIdsDueForWeeklyDigest(@Param("week") LocalDate week);
 

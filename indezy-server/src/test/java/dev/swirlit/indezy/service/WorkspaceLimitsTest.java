@@ -164,7 +164,7 @@ class WorkspaceLimitsTest {
     @Test
     void keepsTwoHundredEmailsWaitingAWorkspaceWhetherPlannedOrReminders() {
         ScheduledContactEmailRepository scheduled = mock(ScheduledContactEmailRepository.class);
-        when(scheduled.countByFreelanceId(WORKSPACE)).thenReturn((long) ContactEmailScheduleService.WAITING_MAX - 1);
+        when(scheduled.countByFreelanceIdAndFailedAtIsNull(WORKSPACE)).thenReturn((long) ContactEmailScheduleService.WAITING_MAX - 1);
         ContactEmailScheduleService service = new ContactEmailScheduleService(scheduled, null, null, null, Clock.systemUTC(), null);
         List<ContactEmailScheduleService.Draft> two = List.of(new ContactEmailScheduleService.Draft(1L, "Dispo", "Bonjour"),
             new ContactEmailScheduleService.Draft(2L, "Dispo", "Bonjour"));

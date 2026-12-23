@@ -64,6 +64,11 @@
             <mat-icon>edit</mat-icon>{{ 'network.post.edit' | translate }}
           </button>
         }
+        @if (hasLink && !post.preview) {
+          <button mat-menu-item type="button" (click)="refreshPreview()" [disabled]="updatingPreview" data-post-refresh-preview>
+            <mat-icon>refresh</mat-icon>{{ 'network.post.refreshPreview' | translate }}
+          </button>
+        }
         <button mat-menu-item type="button" (click)="togglePin()" data-post-pin>
           <mat-icon>{{ pinned ? 'push_pin' : 'keep' }}</mat-icon>{{ (pinned ? 'network.post.unpin' : 'network.post.pin') | translate }}
         </button>
@@ -88,24 +93,41 @@
         <mat-label>{{ 'network.post.editLabel' | translate }}</mat-label>
         <textarea matInput appMentions [formControl]="editing" rows="3" maxlength="3000" data-post-edit-text></textarea>
       </mat-form-field>
+      @if (hasEditableDetails) {
+        <app-post-kind-fields #editKindFields [initial]="{ kind: post.kind, details: post.details }" [hideKindPicker]="true"></app-post-kind-fields>
+      }
       <div class="actions">
         <button mat-button type="button" (click)="editing = null">{{ 'network.post.cancel' | translate }}</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="!editing.value.trim()" data-post-edit-save>{{ 'common.save' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="!editing.value.trim() || (editKindFields && !editKindFields.valid)" data-post-edit-save>{{ 'common.save' | translate }}</button>
       </div>
     </form>
   } @else if (post.text) {
-    <p class="text">@for (part of parts; track $index) {@if (handleOf(part); as handle) {<a [routerLink]="['/m', handle]" class="mention">&#64;{{ handle }}</a>} @else if (tagOf(part); as tag) {<a [routerLink]="['/network/tags', tag.toLowerCase()]" class="tag">#{{ tag }}</a>} @else {{{ textOf(part) }}}}</p>
+    <p class="text">@for (part of parts; track $index) {@if (urlOf(part); as url) {<a [href]="url" target="_blank" rel="noopener noreferrer nofollow ugc" class="post-link">{{ url }}</a>} @else if (handleOf(part); as handle) {<a [routerLink]="['/m', handle]" class="mention">&#64;{{ handle }}</a>} @else if (tagOf(part); as tag) {<a [routerLink]="['/network/tags', tag.toLowerCase()]" class="tag">#{{ tag }}</a>} @else {{{ textOf(part) }}}}</p>
     @if (post.files?.length) {
       <app-network-files [files]="post.files"></app-network-files>
     }
     @if (post.preview; as link) {
-      <a class="link-card" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow ugc" data-post-preview>
-        <span class="link-site"><mat-icon aria-hidden="true">link</mat-icon>{{ link.site }}</span>
-        <span class="link-title">{{ link.title }}</span>
-        @if (link.description) {
-          <span class="link-description">{{ link.description }}</span>
+      <div class="link-card-wrap">
+        <a class="link-card" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow ugc" data-post-preview>
+          <span class="link-site"><mat-icon aria-hidden="true">link</mat-icon>{{ link.site }}</span>
+          <span class="link-title">{{ link.title }}</span>
+          @if (link.description) {
+            <span class="link-description">{{ link.description }}</span>
+          }
+        </a>
+        @if (post.own) {
+          <div class="link-card-actions">
+            <button mat-icon-button type="button" (click)="refreshPreview()" [disabled]="updatingPreview"
+              [matTooltip]="'network.post.refreshPreview' | translate" [attr.aria-label]="'network.post.refreshPreview' | translate" data-preview-refresh>
+              <mat-icon>refresh</mat-icon>
+            </button>
+            <button mat-icon-button type="button" (click)="dismissPreview()" [disabled]="updatingPreview"
+              [matTooltip]="'network.post.dismissPreview' | translate" [attr.aria-label]="'network.post.dismissPreview' | translate" data-preview-dismiss>
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
         }
-      </a>
+      </div>
     }
   }
 
@@ -187,6 +209,12 @@
           <span data-poll-closed>{{ 'network.poll.closed' | translate }}</span>
         } @else {
           {{ 'network.poll.closes' | translate: { date: (poll.endsAt | date:'short') } }}
+          @if (!post.own && poll.myChoice !== null) {
+            · <button type="button" class="poll-action" (click)="retractVote()" [disabled]="isVoting" data-poll-retract>{{ 'network.poll.retract' | translate }}</button>
+          }
+          @if (post.own) {
+            · <button type="button" class="poll-action" (click)="closePoll()" [disabled]="isVoting" data-poll-close>{{ 'network.poll.closeEarly' | translate }}</button>
+          }
         }
       </p>
     </div>
@@ -198,9 +226,17 @@
         <div class="original-head">
           <app-member-avatar [subject]="original.author!" [size]="24"></app-member-avatar>
           <a [routerLink]="['/m', original.author!.handle]" class="author">{{ original.author!.firstName }} {{ original.author!.lastName }}</a>
-          <time [attr.datetime]="original.createdAt" [title]="original.createdAt | date:'medium'">{{ original.createdAt | timeAgo }}</time>
+          <a [routerLink]="['/network/posts', original.id]" class="permalink" data-original-permalink>
+            <time [attr.datetime]="original.createdAt" [title]="original.createdAt | date:'medium'">{{ original.createdAt | timeAgo }}</time>
+          </a>
         </div>
-        <p>{{ original.text }}</p>
+        <p>@for (part of segmentsOf(original.text); track $index) {@if (urlOf(part); as url) {<a [href]="url" target="_blank" rel="noopener noreferrer nofollow ugc" class="post-link">{{ url }}</a>} @else if (handleOf(part); as handle) {<a [routerLink]="['/m', handle]" class="mention">&#64;{{ handle }}</a>} @else if (tagOf(part); as tag) {<a [routerLink]="['/network/tags', tag.toLowerCase()]" class="tag">#{{ tag }}</a>} @else {{{ textOf(part) }}}}</p>
+        @if (original.fileCount) {
+          <p class="original-files" data-original-files>
+            <mat-icon aria-hidden="true">attach_file</mat-icon>
+            {{ original.fileNames?.length ? original.fileNames!.join(', ') : original.fileCount }}
+          </p>
+        }
       </blockquote>
     } @else {
       <p class="original gone" data-original-gone>{{ 'network.post.originalGone' | translate }}</p>
@@ -247,8 +283,13 @@
   @if (likers) {
     <ul class="likers" data-likers>
       @for (member of likers; track member.handle) {
-        <li><a [routerLink]="['/m', member.handle]"><app-member-avatar [subject]="member" [size]="24"></app-member-avatar>
-          {{ member.firstName }} {{ member.lastName }}</a></li>
+        <li>
+          <a [routerLink]="['/m', member.handle]">
+            <app-member-avatar [subject]="member" [size]="24"></app-member-avatar>
+            {{ member.firstName }} {{ member.lastName }}
+          </a>
+          <span class="liker-reaction" aria-hidden="true" data-liker-reaction>{{ reactionEmoji(member.reaction) }}</span>
+        </li>
       }
     </ul>
   }

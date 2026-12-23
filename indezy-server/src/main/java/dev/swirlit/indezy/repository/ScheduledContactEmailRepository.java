@@ -19,18 +19,20 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
 
     long countByFreelanceId(Long freelanceId);
 
+    long countByFreelanceIdAndFailedAtIsNull(Long freelanceId);
+
     /** The emails of these campaigns still waiting to go. */
     List<ScheduledContactEmail> findByCampaignIdIn(java.util.Collection<Long> campaignIds);
 
     Optional<ScheduledContactEmail> findByIdAndFreelanceId(Long id, Long freelanceId);
 
-    /** The ids of the emails whose time came, not taken yet (or taken by a replica that stopped long ago). */
-    @Query("select e.id from ScheduledContactEmail e where e.sendAt <= :now and (e.claimedAt is null or e.claimedAt < :stale) order by e.sendAt asc")
+    /** The ids of the emails whose time came, not failed, and not taken yet (or taken by a replica that stopped long ago). */
+    @Query("select e.id from ScheduledContactEmail e where e.failedAt is null and e.sendAt <= :now and (e.claimedAt is null or e.claimedAt < :stale) order by e.sendAt asc")
     List<Long> findDue(@Param("now") Instant now, @Param("stale") Instant stale, Pageable page);
 
     /** Takes an email to send; 1 for the replica that gets it, 0 for the others. */
     @Modifying
-    @Query("update ScheduledContactEmail e set e.claimedAt = :now where e.id = :id and (e.claimedAt is null or e.claimedAt < :stale)")
+    @Query("update ScheduledContactEmail e set e.claimedAt = :now where e.id = :id and e.failedAt is null and (e.claimedAt is null or e.claimedAt < :stale)")
     int claim(@Param("id") Long id, @Param("now") Instant now, @Param("stale") Instant stale);
 
     List<ScheduledContactEmail> findByContactIdOrderBySendAtAsc(Long contactId);

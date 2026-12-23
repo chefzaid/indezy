@@ -68,11 +68,15 @@ public class NetworkMessageEmailComposer {
         String why = english ? "You receive this email because messages stayed unread for an hour." :
             "Vous recevez cet e-mail car des messages sont restés non lus pendant une heure.";
         String change = english ? "Manage my notifications" : "Gérer mes notifications";
-        String settings = properties.appUrl() + "/profile";
+        String unsubscribe = english ? "Unsubscribe" : "Se désinscrire";
+        String settings = properties.appUrl() + "/profile?tab=notifications";
+        String unsubscribePage = properties.appUrl() + "/emails/unsubscribe/network-messages#" + unread.token();
         html.append("<p style=\"color:").append(MUTED).append(";font-size:12px;border-top:1px solid #E5E7EB;padding-top:16px\">")
             .append(escape(why)).append("<br><a href=\"").append(escape(settings)).append("\" style=\"color:").append(MUTED).append("\">")
-            .append(escape(change)).append("</a></p>");
-        text.append("--\n").append(why).append('\n').append(change).append(": ").append(settings).append('\n');
+            .append(escape(change)).append("</a> · <a href=\"").append(escape(unsubscribePage)).append("\" style=\"color:").append(MUTED).append("\">")
+            .append(escape(unsubscribe)).append("</a></p>");
+        text.append("--\n").append(why).append('\n').append(change).append(": ").append(settings).append('\n')
+            .append(unsubscribe).append(": ").append(unsubscribePage).append('\n');
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("List-Unsubscribe", "<" + properties.appUrl() + "/api/public/network-messages/unsubscribe/" + unread.token() + ">");
         headers.put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");

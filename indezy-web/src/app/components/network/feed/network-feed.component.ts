@@ -4,7 +4,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { interval } from 'rxjs';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -60,6 +60,8 @@ const BOARD_OFFERS = 5;
 })
 export class NetworkFeedComponent implements OnInit {
   private readonly network = inject(NetworkService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly offers = inject(OfferService);
   private readonly capabilities = inject(CapabilitiesService);
   private readonly confidentiality = inject(ConfidentialityGuardService);
@@ -114,12 +116,63 @@ export class NetworkFeedComponent implements OnInit {
 
   ngOnInit(): void {
     this.prefill();
+    this.restoreFromUrl();
     this.load(0);
     this.network.followedTags().subscribe({ next: tags => this.tags = tags, error: () => this.tags = [] });
     this.network.suggestions().subscribe({ next: suggestions => this.suggestions = suggestions, error: () => this.suggestions = [] });
     this.network.trendingTags().subscribe({ next: trending => this.trending = trending, error: () => this.trending = [] });
     interval(NEWER_EVERY_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.checkNewer());
     this.network.membership().subscribe({ next: membership => this.me = membership.card, error: () => this.me = null });
+  }
+
+  private restoreFromUrl(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const rawTab = params.get('tab');
+    if (rawTab === 'following' || rawTab === 'forYou' || rawTab === 'missions') {
+      this.tab = rawTab;
+    }
+    const remoteRaw = params.get('remote');
+    const rateRaw = params.get('rate');
+    const remote = remoteRaw !== null && Number.isFinite(Number(remoteRaw)) ? Number(remoteRaw) : null;
+    const rate = rateRaw !== null && Number.isFinite(Number(rateRaw)) ? Number(rateRaw) : null;
+    this.missionFilters.patchValue({
+      skill: params.get('skill') ?? '',
+      city: params.get('city') ?? '',
+      remote,
+      rate,
+      before: params.get('before') ?? '',
+      hideTaken: params.get('hideTaken') === 'true',
+      bestMatch: params.get('bestMatch') === 'true'
+    }, { emitEvent: false });
+  }
+
+  private syncUrl(): void {
+    const queryParams: Params = {
+      tab: this.tab === 'following' ? null : this.tab,
+      skill: null, city: null, remote: null, rate: null, before: null, hideTaken: null, bestMatch: null
+    };
+    if (this.tab === 'missions') {
+      const value = this.missionFilters.getRawValue();
+      queryParams['skill'] = value.skill.trim() || null;
+      queryParams['city'] = value.city.trim() || null;
+      queryParams['remote'] = value.remote ?? null;
+      queryParams['rate'] = value.rate ?? null;
+      queryParams['before'] = value.before || null;
+      queryParams['hideTaken'] = value.hideTaken ? 'true' : null;
+      queryParams['bestMatch'] = value.bestMatch ? 'true' : null;
+    }
+    void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** Resets all For you "Not interested" dismissals and reloads the For you feed. */
+  resetDismissed(): void {
+    this.network.resetForYouDismissals().subscribe({
+      next: () => {
+        this.notifications.success('network.feed.dismissalsReset');
+        this.load(0);
+      },
+      error: () => this.notifications.error('network.feed.postError')
+    });
   }
 
   /** Why a member is suggested, in words. */
@@ -211,8 +264,9 @@ export class NetworkFeedComponent implements OnInit {
   });
   readonly remoteChoices = [2, 3, 5];
 
-  /** Reads the missions again with the filters chosen. */
+  /** Reads the missions again with the filters chosen and syncs URL query params. */
   filterMissions(): void {
+    this.syncUrl();
     this.load(0);
   }
 
@@ -269,14 +323,28 @@ export class NetworkFeedComponent implements OnInit {
   /** The offer feed's address for all of them. */
   boardAll: Record<string, unknown> = {};
 
-  /** The offer feed's best matches for the reader's profile (and the skill filtered), the members' missions coming first. */
+  /** The offer feed's best matches for the reader's profile (forwarding skill, city, remote and rate filters). */
   private loadBoardOffers(): void {
     if (this.capabilities.snapshot().features.OFFER_FEED !== true) {
       this.boardOffers = null;
       return;
     }
-    const skill = this.missionFilters.controls.skill.value.trim();
-    const query = { ...defaultOfferQuery(), matchesProfile: true, sort: 'MATCH' as const, size: BOARD_OFFERS, skills: skill ? [skill] : [] };
+    const filters = this.missionFilters.getRawValue();
+    const skill = filters.skill.trim();
+    const city = filters.city.trim();
+    const remote = filters.remote;
+    const rate = filters.rate;
+    const query = {
+      ...defaultOfferQuery(),
+      matchesProfile: true,
+      sort: 'MATCH' as const,
+      size: BOARD_OFFERS,
+      skills: skill ? [skill] : [],
+      q: city || '',
+      rateMin: rate ?? undefined,
+      minRemoteDays: remote !== null && remote < 5 ? remote : undefined,
+      workModes: remote === 5 ? ['REMOTE' as const] : []
+    };
     this.boardAll = offerQueryToParams({ ...query, size: defaultOfferQuery().size });
     this.offers.searchQuietly(query).subscribe({
       next: found => {
@@ -294,7 +362,7 @@ export class NetworkFeedComponent implements OnInit {
     return low === high ? `${low} €` : `${low}–${high} €`;
   }
 
-  /** Shows another tab, from its first page. */
+  /** Shows another tab, from its first page, syncing the active tab to the URL. */
   show(tab: FeedTab): void {
     if (tab === this.tab) {
       return;
@@ -302,6 +370,7 @@ export class NetworkFeedComponent implements OnInit {
     this.tab = tab;
     this.loading = true;
     this.newer = 0;
+    this.syncUrl();
     this.load(0);
   }
 
@@ -377,14 +446,19 @@ export class NetworkFeedComponent implements OnInit {
       return;
     }
     this.isPosting = true;
-    this.confidentiality.review(text).subscribe(choice => {
+    const facts = this.kindFields?.facts() ?? null;
+    const poll = this.kindFields?.poll() ?? null;
+    const extras = [facts?.role, facts?.client, facts?.city, ...(poll?.choices ?? [])]
+      .filter((part): part is string => !!part && part.trim().length > 0);
+    const reviewText = extras.length ? `${text}\n${extras.join('\n')}` : text;
+    this.confidentiality.review(reviewText).subscribe(choice => {
       if (choice?.action === 'publish') {
-        this.postNow(choice.text);
+        this.postNow(extras.length ? text : choice.text);
         return;
       }
       this.isPosting = false;
       if (choice) {
-        this.draft.setValue(choice.text);
+        this.draft.setValue(extras.length ? (choice.text.split('\n')[0] || text) : choice.text);
         this.notifications.success('network.confidentiality.anonymized');
       }
     });
@@ -418,18 +492,27 @@ export class NetworkFeedComponent implements OnInit {
   /** The time chosen to publish the post on its own, as a local date and time; none to post now or keep a draft. */
   readonly scheduleAt = new FormControl('', { nonNullable: true });
 
-  /** Keeps the text as a draft, scheduled when a time is chosen. */
+  /** Keeps the text (plus any kind, structured details, poll and files) as a draft, scheduled when a time is chosen. */
   keep(): void {
     const text = this.draft.value.trim();
-    if (!text || this.isPosting) {
+    if (!text || this.isPosting || (this.kindFields && !this.kindFields.valid) || (this.filePicker && !this.filePicker.valid)) {
       return;
     }
     const at = this.scheduleAt.value ? new Date(this.scheduleAt.value).toISOString() : null;
     this.isPosting = true;
-    this.network.createDraft(text, at).subscribe({
+    const kind = this.kindFields?.kind.value ?? 'POST';
+    const facts = this.kindFields?.facts() ?? null;
+    const poll = this.kindFields?.poll() ?? null;
+    const refs = this.filePicker?.refs() ?? [];
+    const save$ = kind === 'POST' && !facts && !poll && refs.length === 0
+      ? this.network.createDraft(text, at)
+      : this.network.createDraft(text, at, kind, facts, poll, refs);
+    save$.subscribe({
       next: () => {
         this.isPosting = false;
         this.draft.reset('');
+        this.kindFields?.reset();
+        this.filePicker?.clear();
         this.scheduleAt.reset('');
         this.scheduling = false;
         this.closeComposer();

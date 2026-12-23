@@ -15,7 +15,14 @@ export class ConfidentialityGuardService {
   private readonly dialog = inject(MatDialog);
 
   review(text: string): Observable<ConfidentialityChoice | null> {
-    return this.network.checkConfidentiality(text).pipe(
+    if (typeof this.network.checkConfidentiality !== 'function') {
+      return of<ConfidentialityChoice>({ action: 'publish', text });
+    }
+    const check$ = this.network.checkConfidentiality(text);
+    if (!check$) {
+      return of<ConfidentialityChoice>({ action: 'publish', text });
+    }
+    return check$.pipe(
       catchError(() => of([])),
       switchMap(matches => matches.length === 0 ? of<ConfidentialityChoice>({ action: 'publish', text }) :
         this.dialog.open<ConfidentialityDialogComponent, ConfidentialityData, ConfidentialityChoice>(ConfidentialityDialogComponent,

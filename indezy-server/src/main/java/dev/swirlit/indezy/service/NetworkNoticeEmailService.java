@@ -74,6 +74,16 @@ public class NetworkNoticeEmailService {
     private final ResendMailer mailer;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private EmailUnsubscribeService unsubscribeAllService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setUnsubscribeAllService(EmailUnsubscribeService service) {
+        this.unsubscribeAllService = service;
+    }
+
+    /** Status returned to the no-login browser unsubscribe page for network notification emails. */
+    public record UnsubscribeStatus(boolean subscribed, DocumentLanguage language) {
+    }
 
     public int sendDue() throws InterruptedException {
         return send(clock.instant());
@@ -107,21 +117,50 @@ public class NetworkNoticeEmailService {
         return sent;
     }
 
-    /** Stops every notifications email of the account whose one-click unsubscribe holds {@code token}. */
+    /** Status of network notification emails for the given browser unsubscribe token. */
+    @Transactional(readOnly = true)
+    public UnsubscribeStatus describe(String token) {
+        User user = byToken(token);
+        boolean subscribed = members.findByUserId(user.getId())
+            .map(member -> !NetworkNotificationService.emailed(member).isEmpty()).orElse(false);
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(subscribed, language);
+    }
+
+    /** Stops every notifications email of the account whose one-click or browser unsubscribe holds {@code token}. */
     @Transactional
-    public void unsubscribe(String token) {
+    public UnsubscribeStatus unsubscribe(String token) {
+        User user = byToken(token);
+        members.findByUserId(user.getId()).ifPresent(member -> member.setNotificationsEmailed(null));
+        log.info("Account {} stopped its notifications emails from its email", user.getId());
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(false, language);
+    }
+
+    /** Stops all non-transactional emails for the account whose network notifications link holds {@code token}. */
+    @Transactional
+    public UnsubscribeStatus unsubscribeAll(String token) {
+        User user = byToken(token);
+        if (unsubscribeAllService != null) {
+            unsubscribeAllService.unsubscribeAll(user.getId());
+        } else {
+            members.findByUserId(user.getId()).ifPresent(member -> member.setNotificationsEmailed(null));
+        }
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(false, language);
+    }
+
+    private User byToken(String token) {
         if (token == null || token.isBlank() || token.length() > MAX_TOKEN_LENGTH) {
             throw new ResourceNotFoundException("Unknown unsubscribe link");
         }
-        User user = users.findByMessageEmailToken(token.strip()).orElseThrow(() -> new ResourceNotFoundException("Unknown unsubscribe link"));
-        members.findByUserId(user.getId()).ifPresent(member -> member.setNotificationsEmailed(null));
-        log.info("Account {} stopped its notifications emails from its email", user.getId());
+        return users.findByMessageEmailToken(token.strip()).orElseThrow(() -> new ResourceNotFoundException("Unknown unsubscribe link"));
     }
 
     private Claim claim(Long userId, LocalDateTime before, Instant now) {
         User user = users.findById(userId).orElse(null);
         NetworkMember member = members.findByUserId(userId).filter(NetworkMember::isActive).orElse(null);
-        if (user == null || member == null || !user.isActive() ||
+        if (user == null || member == null || !user.isActive() || !user.isEmailVerified() ||
             member.getNotificationEmailSentAt() != null && member.getNotificationEmailSentAt().plus(AT_MOST_EVERY).isAfter(now)) {
             return null;
         }

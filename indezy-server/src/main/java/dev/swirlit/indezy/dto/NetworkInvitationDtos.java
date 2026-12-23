@@ -19,11 +19,23 @@ public final class NetworkInvitationDtos {
         /** Already a member: their page's handle given. */
         MEMBER,
         /** Declined every invitation to the network. */
-        DECLINED
+        DECLINED,
+        /** Contact is flagged Do Not Contact or anonymized. */
+        DO_NOT_CONTACT
     }
 
-    /** A contact's standing, when the reader invited them, and their handle once a member. */
-    public record ContactStanding(Standing standing, LocalDateTime invitedAt, String handle) {
+    /** A contact's standing, when the reader invited them, their handle once a member, and the invitation id if invited. */
+    public record ContactStanding(Standing standing, LocalDateTime invitedAt, String handle, Long invitationId) {
+
+        public ContactStanding(Standing standing, LocalDateTime invitedAt, String handle) {
+            this(standing, invitedAt, handle, null);
+        }
+    }
+
+    /** An invitation sent by the current member, shown in their sent-invitations overview. */
+    public record SentInvitation(Long id, Long contactId, String contactName, String companyName,
+                                 LocalDateTime invitedAt, LocalDateTime resentAt, LocalDateTime joinedAt,
+                                 boolean declined, boolean canResend) {
     }
 
     /** An invitation as the person invited reads it from its link: who invites, and whether they declined. */

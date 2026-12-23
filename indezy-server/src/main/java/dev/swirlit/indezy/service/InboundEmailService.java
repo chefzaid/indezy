@@ -56,6 +56,7 @@ public class InboundEmailService {
 
     private AnswerFollowThroughService followThrough;
     private InboxWatcherService watcher;
+    private dev.swirlit.indezy.repository.ContactRepository contacts;
 
     /** What sorts the answers with the AI and acts on them; without it, they stay unsorted. */
     @Autowired(required = false)
@@ -67,6 +68,12 @@ public class InboundEmailService {
     @Autowired(required = false)
     void setWatcher(InboxWatcherService inboxWatcher) {
         this.watcher = inboxWatcher;
+    }
+
+    /** Contacts repository used to flag bounced/complained addresses from Resend delivery webhooks. */
+    @Autowired(required = false)
+    void setContacts(dev.swirlit.indezy.repository.ContactRepository contactRepository) {
+        this.contacts = contactRepository;
     }
 
     /** What came of a webhook: refused (bad signature), ignored (not an answer to an email of Indezy), or recorded. */
@@ -101,8 +108,12 @@ public class InboundEmailService {
         }
         JsonNode event = JSON.readTree(delivery.body());
         JsonNode data = event.path("data");
+        String eventType = event.path("type").asString("");
+        if ("email.bounced".equals(eventType) || "email.complained".equals(eventType)) {
+            return recordDeliveryProblem(eventType, data);
+        }
         String emailId = data.path("email_id").asString("");
-        if (!"email.received".equals(event.path("type").asString("")) || emailId.isBlank() ||
+        if (!"email.received".equals(eventType) || emailId.isBlank() ||
                 transactions.read(() -> interactions.existsByInboundEmailId(emailId))) {
             return Outcome.IGNORED;
         }
@@ -155,6 +166,45 @@ public class InboundEmailService {
         answer.setInboundEmailId(emailId);
         sorted.ifPresent(found -> sorter.apply(found, answer, original, subject, today));
         interactions.save(answer);
+    }
+
+    /** Records a Resend {@code email.bounced} or {@code email.complained} event on matching workspace contacts. */
+    private Outcome recordDeliveryProblem(String eventType, JsonNode data) {
+        dev.swirlit.indezy.repository.ContactRepository repo = this.contacts;
+        if (repo == null) {
+            return Outcome.IGNORED;
+        }
+        List<String> targets = recipients(data);
+        if (targets.isEmpty()) {
+            return Outcome.IGNORED;
+        }
+        boolean complained = "email.complained".equals(eventType);
+        String rawReason = complained ? "Spam complaint" : data.path("bounce").path("message").asString(
+            data.path("bounce").path("type").asString("Email bounced"));
+        String reason = rawReason != null && rawReason.length() > 255 ? rawReason.substring(0, 255) : rawReason;
+        java.time.LocalDateTime now = java.time.LocalDateTime.now(clock.withZone(PARIS));
+        Boolean updated = transactions.write(() -> {
+            boolean any = false;
+            for (String target : targets) {
+                String addr = address(target);
+                if (addr.isBlank()) {
+                    continue;
+                }
+                for (Contact contact : repo.findByEmailIgnoreCase(addr)) {
+                    if (complained) {
+                        contact.setEmailComplainedAt(now);
+                        contact.setDoNotContact(true);
+                    } else {
+                        contact.setEmailBouncedAt(now);
+                        contact.setEmailBounceReason(reason);
+                    }
+                    repo.save(contact);
+                    any = true;
+                }
+            }
+            return any;
+        });
+        return Boolean.TRUE.equals(updated) ? Outcome.RECORDED : Outcome.IGNORED;
     }
 
     /** "reply+…@replies.swirlit.dev" from "Name <reply+…@Replies.swirlit.dev>", in lower case. */

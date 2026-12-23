@@ -95,6 +95,14 @@ public class NetworkPost extends BaseEntity {
     @Embedded
     private NetworkLinkPreview preview;
 
+    /** True once the author explicitly dismissed the link preview card for the current link. */
+    @Column(name = "preview_dismissed")
+    private Boolean previewDismissed;
+
+    public boolean isPreviewDismissed() {
+        return Boolean.TRUE.equals(previewDismissed);
+    }
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "network_post_tags", joinColumns = @JoinColumn(name = "post_id"),
         indexes = @jakarta.persistence.Index(name = "idx_network_post_tags_post", columnList = "post_id"))

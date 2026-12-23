@@ -20,6 +20,10 @@ public interface NetworkPostDismissalRepository extends JpaRepository<NetworkPos
     @Query("delete from NetworkPostDismissal d where d.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);
 
+    @Modifying
+    @Query("delete from NetworkPostDismissal d where d.userId = :userId")
+    void deleteByUserId(@Param("userId") Long userId);
+
     /** For the account's data export. */
     List<NetworkPostDismissal> findByUserId(Long userId);
 }

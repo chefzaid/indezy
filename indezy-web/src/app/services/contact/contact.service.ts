@@ -128,6 +128,10 @@ export class ContactService {
     return this.http.delete<void>(`${this.API_URL}/emails/scheduled/${id}`);
   }
 
+  retryScheduledEmail(id: number): Observable<ScheduledEmail> {
+    return this.http.post<ScheduledEmail>(`${this.API_URL}/emails/scheduled/${id}/retry`, null);
+  }
+
   /** Emails a contact through Indezy; the exchange it is recorded as. */
   sendEmail(contactId: number, email: ContactEmailRequest): Observable<ContactInteraction> {
     return this.http.post<ContactInteraction>(`${this.API_URL}/${contactId}/emails`, email);

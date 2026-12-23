@@ -287,6 +287,11 @@ public class User extends BaseEntity {
     @Column(name = "email_verified")
     private Boolean emailVerified;
 
+    /** True unless email verification is explicitly still pending ({@code false}). */
+    public boolean isEmailVerified() {
+        return !Boolean.FALSE.equals(emailVerified);
+    }
+
     /** The SHA-256, in hex, of the email confirmation link's secret, and until when it opens; null once confirmed. */
     @Column(name = "email_verification_hash", length = 64, unique = true)
     private String emailVerificationHash;

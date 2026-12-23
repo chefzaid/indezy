@@ -143,9 +143,16 @@ public class ContactService {
         }
 
         String previousFirstName = existingContact.getFirstName();
+        String previousEmail = existingContact.getEmail();
         var previousLegalBasis = existingContact.getLegalBasis();
         contactMapper.updateEntity(contactDto, existingContact);
         existingContact.setJobTitle(contactDto.getJobTitle());
+        if (!java.util.Objects.equals(previousEmail == null ? null : previousEmail.strip().toLowerCase(java.util.Locale.ROOT),
+                existingContact.getEmail() == null ? null : existingContact.getEmail().strip().toLowerCase(java.util.Locale.ROOT))) {
+            existingContact.setEmailBouncedAt(null);
+            existingContact.setEmailBounceReason(null);
+            existingContact.setEmailComplainedAt(null);
+        }
         if (existingContact.getFirstName() == null || existingContact.getFirstName().isBlank()) {
             existingContact.setFirstName(previousFirstName);
         }

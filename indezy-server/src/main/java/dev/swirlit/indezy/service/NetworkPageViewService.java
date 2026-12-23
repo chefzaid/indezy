@@ -65,46 +65,65 @@ public class NetworkPageViewService {
                 return fresh;
             });
         view.setViewedAt(now);
+        view.setPrivateVisit(viewer.viewsPrivately());
         views.save(view);
     }
 
-    /** Who viewed the reader's page in the last 90 days. */
+    /** Who viewed the reader's page in the last 90 days (first page). */
     @Transactional(readOnly = true)
     public NetworkDtos.PageViews viewers(Long userId) {
+        return viewers(userId, 0);
+    }
+
+    /** Who viewed the reader's page in the last 90 days, paginated past 50 named viewers. */
+    @Transactional(readOnly = true)
+    public NetworkDtos.PageViews viewers(Long userId, int page) {
         NetworkMember reader = network.requireMember(userId);
         LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime weekCutoff = now.minus(WEEK);
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        Map<Long, LocalDateTime> latest = new LinkedHashMap<>();
-        int thisWeek = 0;
-        for (NetworkPageView view : views.findByMemberIdAndViewedAtAfterOrderByViewedAtDesc(userId, now.minus(KEPT))) {
-            if (blocked.contains(view.getViewerId())) {
-                continue;
-            }
-            latest.putIfAbsent(view.getViewerId(), view.getViewedAt());
-            if (view.getViewedAt().isAfter(now.minus(WEEK))) {
-                thisWeek++;
+        List<NetworkPageView> recentRows = views.findByMemberIdAndViewedAtAfterOrderByViewedAtDesc(userId, now.minus(KEPT));
+        Map<Long, NetworkPageView> latest = new LinkedHashMap<>();
+        for (NetworkPageView view : recentRows) {
+            if (!blocked.contains(view.getViewerId())) {
+                latest.putIfAbsent(view.getViewerId(), view);
             }
         }
-        List<NetworkDtos.PageViewer> named = new ArrayList<>();
-        int anonymous = 0;
-        int counted = 0;
         // The viewers and their cards read together, not one viewer at a time.
         Map<Long, NetworkMember> active = latest.isEmpty() ? Map.of() : members.findByUserIdInAndActiveTrue(latest.keySet()).stream()
             .collect(Collectors.toMap(NetworkMember::getUserId, member -> member));
         Map<Long, NetworkDtos.MemberCard> cards = active.isEmpty() ? Map.of() : network.liveCards(active.values());
-        for (Map.Entry<Long, LocalDateTime> entry : latest.entrySet()) {
+        // Count thisWeek only for active non-deleted, non-blocked viewers.
+        int thisWeek = 0;
+        for (NetworkPageView view : recentRows) {
+            if (!blocked.contains(view.getViewerId()) && cards.containsKey(view.getViewerId()) && view.getViewedAt().isAfter(weekCutoff)) {
+                thisWeek++;
+            }
+        }
+        List<NetworkDtos.PageViewer> allNamed = new ArrayList<>();
+        int anonymous = 0;
+        int counted = 0;
+        for (Map.Entry<Long, NetworkPageView> entry : latest.entrySet()) {
             NetworkDtos.MemberCard card = cards.get(entry.getKey());
             if (card == null) {
                 continue;
             }
             counted++;
-            if (reader.viewsPrivately() || active.get(entry.getKey()).viewsPrivately()) {
+            NetworkPageView visit = entry.getValue();
+            boolean visitPrivate = visit.getPrivateVisit() != null ?
+                Boolean.TRUE.equals(visit.getPrivateVisit()) : active.get(entry.getKey()).viewsPrivately();
+            if (reader.viewsPrivately() || visitPrivate) {
                 anonymous++;
-            } else if (named.size() < NAMED) {
-                named.add(new NetworkDtos.PageViewer(card, entry.getValue()));
+            } else {
+                allNamed.add(new NetworkDtos.PageViewer(card, visit.getViewedAt()));
             }
         }
-        return new NetworkDtos.PageViews(counted, thisWeek, named, anonymous, reader.viewsPrivately());
+        int safePage = Math.max(0, page);
+        int from = Math.min(safePage * NAMED, allNamed.size());
+        int to = Math.min(from + NAMED, allNamed.size());
+        List<NetworkDtos.PageViewer> slice = allNamed.subList(from, to);
+        boolean more = to < allNamed.size();
+        return new NetworkDtos.PageViews(counted, thisWeek, slice, anonymous, reader.viewsPrivately(), safePage, more);
     }
 
     /** Browses privately, or no longer. */

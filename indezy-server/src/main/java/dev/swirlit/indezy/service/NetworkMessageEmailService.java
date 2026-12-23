@@ -62,6 +62,16 @@ public class NetworkMessageEmailService {
     private final ResendMailer mailer;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private EmailUnsubscribeService unsubscribeAllService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setUnsubscribeAllService(EmailUnsubscribeService service) {
+        this.unsubscribeAllService = service;
+    }
+
+    /** Status returned to the no-login browser unsubscribe page for network unread-message emails. */
+    public record UnsubscribeStatus(boolean subscribed, DocumentLanguage language) {
+    }
 
     /** Sends the emails due now; how many were sent. */
     public int sendDue() throws InterruptedException {
@@ -96,21 +106,49 @@ public class NetworkMessageEmailService {
         return sent;
     }
 
-    /** Stops the unread messages emails of the account whose one-click unsubscribe holds {@code token}. */
+    /** Status of unread-message emails for the given browser unsubscribe token. */
+    @Transactional(readOnly = true)
+    public UnsubscribeStatus describe(String token) {
+        User user = byToken(token);
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(!Boolean.FALSE.equals(user.getMessageEmails()), language);
+    }
+
+    /** Stops the unread messages emails of the account whose one-click or browser unsubscribe holds {@code token}. */
     @Transactional
-    public void unsubscribe(String token) {
+    public UnsubscribeStatus unsubscribe(String token) {
+        User user = byToken(token);
+        user.setMessageEmails(false);
+        log.info("Account {} stopped its unread messages emails from its email", user.getId());
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(false, language);
+    }
+
+    /** Stops all non-transactional emails for the account whose unread-message email link holds {@code token}. */
+    @Transactional
+    public UnsubscribeStatus unsubscribeAll(String token) {
+        User user = byToken(token);
+        if (unsubscribeAllService != null) {
+            unsubscribeAllService.unsubscribeAll(user.getId());
+        } else {
+            user.setMessageEmails(false);
+        }
+        DocumentLanguage language = "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
+        return new UnsubscribeStatus(false, language);
+    }
+
+    private User byToken(String token) {
         if (token == null || token.isBlank() || token.length() > MAX_TOKEN_LENGTH) {
             throw new ResourceNotFoundException("Unknown unsubscribe link");
         }
-        User user = users.findByMessageEmailToken(token.strip()).orElseThrow(() -> new ResourceNotFoundException("Unknown unsubscribe link"));
-        user.setMessageEmails(false);
-        log.info("Account {} stopped its unread messages emails from its email", user.getId());
+        return users.findByMessageEmailToken(token.strip()).orElseThrow(() -> new ResourceNotFoundException("Unknown unsubscribe link"));
     }
 
     /** The account's email of the conversations waiting, or null when none is due or the account wants none. */
     private Claim claim(Long userId, LocalDateTime before, Instant now) {
         User user = users.findById(userId).orElse(null);
-        if (user == null || !user.isActive() || Boolean.FALSE.equals(user.getMessageEmails()) || !network.isMember(userId) ||
+        if (user == null || !user.isActive() || !user.isEmailVerified() || Boolean.FALSE.equals(user.getMessageEmails()) ||
+            !network.isMember(userId) ||
             user.getMessageEmailSentAt() != null && user.getMessageEmailSentAt().plus(AT_MOST_EVERY).isAfter(now)) {
             return null;
         }

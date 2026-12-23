@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -16,8 +17,9 @@ import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
 import { HANDLE_PATTERN, MemberCard, MessagingSettings, NetworkAvailability, NetworkFields, NetworkMembership, NetworkNotificationType,
-  NetworkRestrictions } from '../../../models';
+  NetworkRestrictions, SentInvitation } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
+import { NetworkInvitationsService } from '../../../services/network/network-invitations.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
@@ -55,7 +57,7 @@ export type NoticeChannel = 'OFF' | 'APP' | 'EMAIL';
 @Component({
   selector: 'app-profile-network',
   providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfileNetworkComponent) }],
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule, MatSlideToggleModule, MatButtonToggleModule, TranslateModule,
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule, MatSlideToggleModule, MatButtonToggleModule, TranslateModule,
     LoadFailedComponent, MemberCardComponent, ProfileFollowRequestsComponent],
   templateUrl: './profile-network.component.html',
   styleUrls: ['./profile-network.component.scss'],
@@ -63,6 +65,7 @@ export type NoticeChannel = 'OFF' | 'APP' | 'EMAIL';
 })
 export class ProfileNetworkComponent implements OnInit, OnDestroy {
   private readonly network = inject(NetworkService);
+  private readonly invitationsApi = inject(NetworkInvitationsService);
   private readonly messagesApi = inject(NetworkMessagesService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
@@ -120,6 +123,9 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   loadFailed = false;
   /** The members muted and blocked, to undo either; read once joined. */
   restrictions: NetworkRestrictions | null = null;
+  /** Invitations the member emailed to contacts, newest first. */
+  sentInvitations: SentInvitation[] | null = null;
+  readonly busyInvitations = new Set<number>();
   isSaving = false;
   isVerifying = false;
   readonly savingChannels = new Set<NetworkNotificationType>();
@@ -336,9 +342,53 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
         error: () => this.restrictions = null
       });
     }
+    if (membership.joined && this.sentInvitations === null && typeof this.invitationsApi.list === 'function') {
+      this.invitationsApi.list()?.pipe(takeUntil(this.destroy$)).subscribe({
+        next: list => {
+          this.sentInvitations = list;
+          this.changes.markForCheck();
+        },
+        error: () => this.sentInvitations = []
+      });
+    }
     this.membership = membership;
     this.form.setValue({ handle: membership.handle, fields: membership.fields,
       availability: { mode: membership.availability?.mode ?? 'AUTO', date: membership.availability?.date ?? '' } }, { emitEvent: false });
     this.changes.markForCheck();
+  }
+
+  resendInvitation(inv: SentInvitation): void {
+    if (this.busyInvitations.has(inv.id)) {
+      return;
+    }
+    this.busyInvitations.add(inv.id);
+    this.invitationsApi.resend(inv.id).pipe(finalize(() => {
+      this.busyInvitations.delete(inv.id);
+      this.changes.markForCheck();
+    })).subscribe({
+      next: updated => {
+        this.sentInvitations = (this.sentInvitations ?? []).map(item => item.id === inv.id ? updated : item);
+        this.notifications.success('network.invite.resent');
+      },
+      error: (error: HttpErrorResponse) =>
+        this.notifications.error(error.status === 429 ? 'network.invite.tooMany' : 'network.invite.error')
+    });
+  }
+
+  cancelInvitation(inv: SentInvitation): void {
+    if (this.busyInvitations.has(inv.id)) {
+      return;
+    }
+    this.busyInvitations.add(inv.id);
+    this.invitationsApi.cancel(inv.id).pipe(finalize(() => {
+      this.busyInvitations.delete(inv.id);
+      this.changes.markForCheck();
+    })).subscribe({
+      next: () => {
+        this.sentInvitations = (this.sentInvitations ?? []).filter(item => item.id !== inv.id);
+        this.notifications.success('network.invite.cancelled');
+      },
+      error: () => this.notifications.error('network.invite.error')
+    });
   }
 }

@@ -60,7 +60,44 @@ public class NetworkLinkPreviews {
     /** Reads the card of the post's first link once its transaction commits; drops the card when the text names none. */
     void refresh(NetworkPost post) {
         Long postId = post.getId();
+        if (post.isPreviewDismissed()) {
+            return;
+        }
         refresh(post.getText(), post.getPreview(), post::setPreview, url -> attach(postId, url));
+    }
+
+    /** Dismisses the preview card on a post so it is no longer shown until the author refreshes it or edits the link. */
+    void dismiss(NetworkPost post) {
+        post.setPreview(null);
+        post.setPreviewDismissed(true);
+    }
+
+    /** Re-fetches the preview card of the post's first link immediately on author request. */
+    void forceRefresh(NetworkPost post) {
+        post.setPreviewDismissed(false);
+        Optional<String> link = firstLink(post.getText());
+        if (link.isEmpty()) {
+            post.setPreview(null);
+            return;
+        }
+        try {
+            Optional<LinkPreviewReader.Preview> fetched = reader.read(link.get());
+            if (fetched.isPresent()) {
+                LinkPreviewReader.Preview preview = fetched.get();
+                NetworkLinkPreview card = new NetworkLinkPreview();
+                card.setUrl(preview.url());
+                card.setSite(preview.site());
+                card.setTitle(preview.title());
+                card.setDescription(preview.description());
+                post.setPreview(card);
+            } else {
+                post.setPreview(null);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            log.debug("Post {}'s link could not be refreshed: {}", post.getId(), e.getClass().getSimpleName());
+        }
     }
 
     /** Reads the card of the message's first link once its transaction commits; drops the card when the text names none. */
@@ -92,10 +129,10 @@ public class NetworkLinkPreviews {
         }
     }
 
-    /** Reads the link and keeps its card with the post, while the post still names it. */
+    /** Reads the link and keeps its card with the post, while the post still names it and has not dismissed previews. */
     void attach(Long postId, String url) {
-        attach(url, card -> posts.findById(postId).filter(post -> names(post.getText(), url)).ifPresent(post -> post.setPreview(card)),
-            "Post " + postId);
+        attach(url, card -> posts.findById(postId).filter(post -> !post.isPreviewDismissed() && names(post.getText(), url))
+            .ifPresent(post -> post.setPreview(card)), "Post " + postId);
     }
 
     /** Reads the link and keeps its card with the message, while the message is still there and names it. */

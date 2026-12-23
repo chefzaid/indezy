@@ -42,7 +42,10 @@ enum WeeklyDigestLabel {
     OPEN("Ouvrir Indezy", "Open Indezy"),
     WHY("Vous recevez ce résumé car vous l'avez activé dans Profil → Notifications.",
         "You receive this digest because you turned it on in Profile → Notifications."),
-    CHANGE("Gérer mes notifications", "Manage my notifications");
+    CHANGE("Gérer mes notifications", "Manage my notifications"),
+    UNSUBSCRIBE("Se désinscrire", "Unsubscribe"),
+    TEST_EMPTY("Rien à signaler cette semaine — cet e-mail de test confirme que votre résumé hebdomadaire fonctionne.",
+        "Nothing to report this week — this test email confirms your weekly digest works.");
 
     private final String french;
     private final String english;

@@ -95,6 +95,14 @@ export class UserManagementService {
     return this.http.put<UserNotificationSettings>(`${this.API_URL}/notifications`, settings);
   }
 
+  sendTestDigest(): Observable<void> {
+    return this.http.post<void>(`${this.API_URL}/notifications/test-digest`, null);
+  }
+
+  unsubscribeAllEmails(): Observable<UserNotificationSettings> {
+    return this.http.post<UserNotificationSettings>(`${this.API_URL}/notifications/unsubscribe-all`, null);
+  }
+
   // Security Management
   getSecuritySettings(): Observable<SecuritySettings> {
     // Read beside the page's own content by callers that handle a failure themselves.

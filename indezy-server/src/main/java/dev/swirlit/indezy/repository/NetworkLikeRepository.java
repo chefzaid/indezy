@@ -25,6 +25,11 @@ public interface NetworkLikeRepository extends JpaRepository<NetworkLike, Long> 
         "where l.postId = :postId and m.active = true order by l.createdAt desc")
     List<NetworkMember> likers(@Param("postId") Long postId);
 
+    /** Each active member's like row and member record, the latest first, so callers can expose the reaction type in one query. */
+    @Query("select l, m from NetworkLike l join NetworkMember m on m.userId = l.userId " +
+        "where l.postId = :postId and m.active = true order by l.createdAt desc")
+    List<Object[]> likerRows(@Param("postId") Long postId);
+
     @Modifying
     @Query("delete from NetworkLike l where l.postId = :postId")
     void deleteByPostId(@Param("postId") Long postId);

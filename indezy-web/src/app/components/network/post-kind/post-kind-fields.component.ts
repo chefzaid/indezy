@@ -46,6 +46,8 @@ export class PostKindFieldsComponent implements OnInit {
 
   /** A kind and its facts to start from, as when sharing from elsewhere in the app. */
   @Input() initial: { kind: PostKind; details: PostDetails | null } | null = null;
+  /** Hide the kind selector chips (used when editing an existing post's structured details). */
+  @Input() hideKindPicker = false;
 
   readonly kinds = POST_KINDS;
   /** The icon of each kind of post, on its chip and its card. */

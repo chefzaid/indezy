@@ -39,6 +39,11 @@
               </li>
             }
           </ul>
+          @if (seen.more) {
+            <button mat-stroked-button type="button" class="more" (click)="loadMore()" [disabled]="loadingMore" data-viewers-more>
+              {{ 'network.feed.more' | translate }}
+            </button>
+          }
         }
         @if (seen.anonymous) {
           <p class="anonymous" data-viewers-anonymous>

@@ -33,7 +33,16 @@ public final class ConversationPdfRenderer {
     private final byte[] boldFont = PdfFonts.read(PdfFonts.BOLD);
 
     /** A message as the PDF writes it. */
-    public record Line(String sender, LocalDateTime sentAt, String text, boolean edited, boolean deleted, String replyTo) {
+    public record Line(String sender, LocalDateTime sentAt, String text, boolean edited, boolean deleted, String replyTo,
+                       List<String> attachments, String opportunityCard, String reactions) {
+
+        public Line {
+            attachments = attachments == null ? List.of() : List.copyOf(attachments);
+        }
+
+        public Line(String sender, LocalDateTime sentAt, String text, boolean edited, boolean deleted, String replyTo) {
+            this(sender, sentAt, text, edited, deleted, replyTo, List.of(), null, null);
+        }
 
         @Override
         public String toString() {
@@ -77,7 +86,18 @@ public final class ConversationPdfRenderer {
                         writer.paragraph((french ? "> En réponse à : " : "> Replying to: ") + line.replyTo(), false, SMALL, writer.width());
                     }
                     String text = line.deleted() ? french ? "Message supprimé" : "Message deleted" : line.text();
-                    writer.paragraph(text, false, BODY, writer.width());
+                    if (text != null && !text.isBlank()) {
+                        writer.paragraph(text, false, BODY, writer.width());
+                    }
+                    if (!line.deleted() && line.opportunityCard() != null && !line.opportunityCard().isBlank()) {
+                        writer.paragraph((french ? "[Opportunité partagée] " : "[Shared opportunity] ") + line.opportunityCard(), false, SMALL, writer.width());
+                    }
+                    if (!line.deleted() && !line.attachments().isEmpty()) {
+                        writer.paragraph((french ? "Pièces jointes : " : "Attachments: ") + String.join(", ", line.attachments()), false, SMALL, writer.width());
+                    }
+                    if (!line.deleted() && line.reactions() != null && !line.reactions().isBlank()) {
+                        writer.paragraph((french ? "Réactions : " : "Reactions: ") + line.reactions(), false, SMALL, writer.width());
+                    }
                     writer.moveDown(BODY * 0.8f);
                 }
             }

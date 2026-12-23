@@ -52,6 +52,7 @@
     "passwordMaxBytes": "Maximum {{max}} bytes (é = 2, emoji = 4)",
     "create": "Create",
     "retry": "Retry",
+    "dismiss": "Dismiss",
     "backToHome": "Back to home",
     "refresh": "Refresh",
     "export": "Export",
@@ -1056,6 +1057,9 @@
     "editSubtitle": "Edit contact information",
     "newSubtitle": "Enter the new contact's information",
     "contactInfo": "Contact information",
+    "emailBounced": "Email bounced",
+    "emailComplained": "Marked as spam",
+    "doNotContactBadge": "Do not contact",
     "loadingDetail": "Loading contact...",
     "noClientsHint": "No client yet.",
     "interactions": {
@@ -1354,6 +1358,14 @@
       "digest": "Email me a weekly digest",
       "digestDesc": "Every Monday morning: where your pipeline stands, the week's interviews, follow-ups due, opportunities gone quiet, missions ending and the new offers matching your profile. A week with nothing to say sends nothing.",
       "emailsUnavailable": "This server cannot send emails yet: the digest starts once it can.",
+      "sendTestDigest": "Send test digest",
+      "testDigestSent": "Test digest sent to your email address.",
+      "testDigestError": "Could not send the test digest. Check that your email address is verified.",
+      "unsubscribeAllTitle": "All non-transactional emails",
+      "unsubscribeAllDesc": "Stop weekly digests, saved search alerts, booking notices, and network email notifications at once.",
+      "unsubscribeAll": "Unsubscribe from all non-transactional emails",
+      "unsubscribeAllConfirm": "Turn off every non-transactional email (weekly digest, offer alerts, booking and network emails)?",
+      "unsubscribedAll": "All non-transactional emails have been turned off.",
       "offersTitle": "New offers",
       "badge": "Count new offers next to Offers in the menu",
       "badgeDesc": "The offers your saved searches found since you last looked, counted every few minutes.",
@@ -3300,6 +3312,23 @@
     "doneTitle": "Emails stopped",
     "doneMessage": "You no longer receive the new offers of “{{name}}” by email. You can turn them back on from the search in Indezy.",
     "openSearches": "Open my searches",
+    "openSettings": "Manage my notifications",
+    "stopAll": "Unsubscribe from all non-transactional emails",
+    "doneAllMessage": "All non-transactional emails (weekly digest, saved searches, network messages and notifications) have been turned off.",
+    "kinds": {
+      "weekly-digest": {
+        "message": "You receive the weekly Indezy digest by email every Monday.",
+        "done": "You no longer receive the weekly digest by email."
+      },
+      "network-messages": {
+        "message": "You receive email alerts when member network messages remain unread.",
+        "done": "You no longer receive unread network message emails."
+      },
+      "network-notifications": {
+        "message": "You receive email notifications for member network activity.",
+        "done": "You no longer receive member network notification emails."
+      }
+    },
     "invalidTitle": "This link is no longer valid",
     "invalidMessage": "The search may have been deleted. Its emails are no longer sent.",
     "error": "The emails could not be stopped. Try again in a moment."
@@ -4735,7 +4764,9 @@
       "missionMatch": "{{score}}% match for your profile",
       "boardHint": "The collected offers matching your profile best, after the members’ missions.",
       "boardSource": "Job board · {{site}}",
-      "boardAll": "All matching offers"
+      "boardAll": "All matching offers",
+      "resetDismissals": "Reset hidden posts",
+      "dismissalsReset": "Hidden posts reset: For you starts fresh."
     },
     "post": {
       "actions": "Actions on the post",
@@ -4788,7 +4819,9 @@
       "pinError": "The post could not be pinned. Try again.",
       "notInterested": "Not interested",
       "notInterestedDone": "Hidden: For you will show fewer posts like this one.",
-      "undo": "Undo"
+      "undo": "Undo",
+      "refreshPreview": "Refresh link preview",
+      "dismissPreview": "Remove link preview"
     },
     "savedPosts": {
       "title": "Saved posts",
@@ -4797,7 +4830,8 @@
       "filter": "Filter by tag",
       "empty": "No saved post. Save a post with its Save button to find it here.",
       "loadError": "Your saved posts could not be loaded",
-      "noDocuments": "None of the saved posts carries a document."
+      "noDocuments": "None of the saved posts carries a document.",
+      "openPost": "Open post"
     },
     "tags": {
       "followed": "Tags you follow",
@@ -4977,13 +5011,21 @@
       "kinds": {
         "CLIENT": "client",
         "ESN": "ESN",
-        "CONTACT": "contact"
+        "CONTACT": "contact",
+        "EMPLOYER": "past employer",
+        "EMAIL": "email address",
+        "PHONE": "phone number",
+        "IDENTIFIER": "identifier"
       },
       "replacements": {
         "CLIENT_CITY": "a client in {{city}}",
         "CLIENT": "a client",
         "ESN": "a consultancy",
-        "CONTACT": "a contact"
+        "CONTACT": "a contact",
+        "EMPLOYER": "a former employer",
+        "EMAIL": "[email removed]",
+        "PHONE": "[phone removed]",
+        "IDENTIFIER": "[ID removed]"
       }
     },
     "kinds": {
@@ -5028,6 +5070,8 @@
       "votesOne": "1 vote",
       "closed": "Closed",
       "closes": "Closes {{date}}",
+      "retract": "Remove my vote",
+      "closeEarly": "Close poll",
       "voteError": "The vote could not be saved"
     },
     "pipeline": {
@@ -5542,7 +5586,13 @@
       "send": "Send the invitation",
       "sent": "Invitation sent to {{name}}.",
       "tooMany": "You invited 20 contacts today: come back tomorrow.",
-      "error": "The invitation could not go: try again."
+      "error": "The invitation could not go: try again.",
+      "resend": "Resend",
+      "resent": "Invitation re-sent.",
+      "cancelled": "Invitation cancelled.",
+      "sentTitle": "Sent network invitations",
+      "joinedBadge": "Joined",
+      "deletedContact": "Deleted contact"
     },
     "benchmark": {
       "title": "Daily rates in the network",
@@ -6395,6 +6445,9 @@
     "reminderHint": "Sent once, only to those who did not answer or get in touch otherwise; {{firstName}} and {{company}} replaced as above.",
     "reminderText": "Hello {{firstName}},\n\nI am following up on my message of last week: I would be glad to talk about your current or upcoming missions.\n\nBest regards",
     "reminderTag": "reminder",
+    "failedTag": "failed",
+    "retried": "Email re-queued for sending.",
+    "retryFailed": "Could not retry the email.",
     "remindersPlanned": "{{count}} reminders planned, 5 working days after each email.",
     "remindersPlannedOne": "{{count}} reminder planned, 5 working days after the email.",
     "remindersFailed": "The reminders could not be planned.",
