@@ -510,7 +510,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
 
 ### Wave 5 — Career Intelligence & Organic Acquisition Wedges
 
-- [ ] **Skill ROI & Rate-Lift Advisor**
+- [x] **Skill ROI & Rate-Lift Advisor**
   - **Goal:** Use Indezy's 28-board offer dataset to tell a freelancer which adjacent skills add the most daily-rate value and mission volume to their exact current stack.
   - **Backend & data model:**
     - New `SkillRoiService` + `GET /api/analytics/skill-roi` (cached per workspace/day, computed over last 90 days of `JobOffer` + `OfferTerm` rows).

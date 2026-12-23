@@ -7770,5 +7770,12 @@
       "TRAINING": "Training",
       "PERSONAL": "Personal"
     }
+  },
+  "skillRoi": {
+    "title": "Skill ROI & Rate-Lift Advisor",
+    "planTraining": "Plan CPF training",
+    "baseline": "Based on {{ offers }} recent offers matching your stack (median TJM: {{ tjm }} €/day · min sample {{ min }}).",
+    "empty": "Not enough matching market offers yet (minimum {{ min }} rated offers per adjacent skill).",
+    "offers": "co-occurring offers"
   }
 }

@@ -19,6 +19,7 @@ import { LoadingComponent } from '../../shared/components/loading/loading.compon
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { saveBlob } from '../../shared/utils/download-file';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { SkillRoiCardComponent } from './skill-roi-card/skill-roi-card.component';
 
 /** The first year a review can be asked for, as the server accepts. */
 export const FIRST_REVIEW_YEAR = 2000;
@@ -30,7 +31,7 @@ export const FIRST_REVIEW_YEAR = 2000;
  */
 @Component({
   selector: 'app-yearly-review',
-  imports: [ShareToNetworkComponent, PageHeaderComponent,
+  imports: [ShareToNetworkComponent, PageHeaderComponent, SkillRoiCardComponent,
     CommonModule, RouterModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule,
     TranslateModule, LoadingComponent, LoadFailedComponent
   ],

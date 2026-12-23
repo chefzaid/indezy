@@ -7770,5 +7770,12 @@
       "TRAINING": "Formation",
       "PERSONAL": "Personnel"
     }
+  },
+  "skillRoi": {
+    "title": "ROI Compétences & levier TJM",
+    "planTraining": "Planifier une formation CPF",
+    "baseline": "Basé sur {{ offers }} offres récentes correspondant à votre profil (TJM médian : {{ tjm }} €/j · seuil min {{ min }}).",
+    "empty": "Pas encore assez d'offres comparables (minimum {{ min }} offres chiffrées par compétence adjacente).",
+    "offers": "offres associées"
   }
 }

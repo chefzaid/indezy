@@ -53,6 +53,11 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long>, JpaSp
     @Query("select o.id, s from JobOffer o join o.skills s where o.expiresAt is null or o.expiresAt > :now")
     List<Object[]> findOpenSkills(@Param("now") Instant now);
 
+    /** Recent daily-rate offers with their skills, rates, region, work mode and publish timestamp for Skill ROI analysis. */
+    @Query("select o.id, o.rateMin, o.rateMax, o.regionCode, o.workMode, o.publishedAt, s from JobOffer o join o.skills s " +
+        "where o.publishedAt >= :since and (o.pricingKind is null or o.pricingKind = dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE)")
+    List<Object[]> findRecentRegieOfferSkills(@Param("since") Instant since);
+
     /** The skill each open offer names first. */
     @Query("select o.id, s from JobOffer o join o.skills s where index(s) = 0 and (o.expiresAt is null or o.expiresAt > :now)")
     List<Object[]> findMainSkills(@Param("now") Instant now);
