@@ -56,6 +56,9 @@ export function filtersToParams(filters: ProjectFilterValues): Params {
   if (filters.season !== undefined && filters.season !== null && filters.season !== '') {
     params['season'] = String(filters.season);
   }
+  if (filters.source !== undefined && filters.source !== null && filters.source !== '') {
+    params['source'] = String(filters.source);
+  }
   if (filters.archived) {
     params['archived'] = filters.archived;
   }
@@ -90,6 +93,10 @@ export function filtersFromParams(params: ParamMap): Partial<ProjectFilterValues
   const season = params.get('season');
   if (season === 'none' || /^[1-9]\d*$/.test(season ?? '')) {
     filters['season'] = season === 'none' ? season : Number(season);
+  }
+  const source = params.get('source');
+  if (/^[1-9]\d*$/.test(source ?? '')) {
+    filters['source'] = Number(source);
   }
   const archived = params.get('archived');
   if (archived && ARCHIVE_VALUES.includes(archived)) {

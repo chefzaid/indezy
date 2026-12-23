@@ -127,6 +127,8 @@ public class ProjectDto {
     private String sourceName;
     private Long seasonId;
     private String seasonName;
+    /** When true on creation, leaves the opportunity outside any season even while one is running. */
+    private Boolean noSeason;
 
     // Computed fields
     private Integer totalRevenue;

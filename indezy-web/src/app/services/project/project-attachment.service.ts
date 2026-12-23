@@ -32,6 +32,10 @@ export class ProjectAttachmentService {
     return this.http.get(`${this.API_URL}/attachments/${id}/content`, { responseType: 'blob' });
   }
 
+  rename(id: number, fileName: string): Observable<ProjectAttachment> {
+    return this.http.patch<ProjectAttachment>(`${this.API_URL}/attachments/${id}`, { fileName });
+  }
+
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/attachments/${id}`);
   }

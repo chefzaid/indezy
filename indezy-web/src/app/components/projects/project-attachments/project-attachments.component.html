@@ -1,4 +1,5 @@
-<div class="attachments">
+<div class="attachments" [class.drag-over]="dragOver"
+  (dragover)="onDragOver($event)" (dragleave)="onDragLeave()" (drop)="onDrop($event)" data-attachments-dropzone>
   <div class="attachments-header">
     <span class="attachments-title"><mat-icon>attach_file</mat-icon>{{ 'projects.attachments.title' | translate }}</span>
     <input #picker aria-label="{{ 'projects.attachments.add' | translate }}" type="file" hidden [accept]="accepted" (change)="upload(picker)">
@@ -12,28 +13,47 @@
   }
   @for (attachment of attachments; track attachment.id) {
     <div class="attachment">
-      <button type="button" class="attachment-open" (click)="open(attachment)"
-        [attr.aria-label]="(attachment.inline ? 'projects.attachments.preview' : 'projects.attachments.download') | translate:{ name: attachment.fileName }">
-        <mat-icon>{{ icon(attachment) }}</mat-icon>
-        <span class="attachment-name">{{ attachment.fileName }}</span>
-      </button>
-      <span class="attachment-meta">{{ size(attachment.sizeBytes) }} · {{ attachment.createdAt | date:'mediumDate' }}</span>
-      @if (attachment.inline) {
-        <button mat-icon-button type="button" (click)="download(attachment)"
-          [matTooltip]="'projects.attachments.download' | translate:{ name: attachment.fileName }"
-          [attr.aria-label]="'projects.attachments.download' | translate:{ name: attachment.fileName }">
-          <mat-icon>download</mat-icon>
+      @if (renamingId === attachment.id) {
+        <input class="rename-input" type="text" [(ngModel)]="renameValue" maxlength="255"
+          (keydown.enter)="saveRename(attachment)" (keydown.escape)="cancelRename()"
+          [attr.aria-label]="'projects.attachments.rename' | translate" data-attachment-rename-input>
+        <button mat-icon-button type="button" (click)="saveRename(attachment)" [disabled]="renaming"
+          [matTooltip]="'common.save' | translate" [attr.aria-label]="'common.save' | translate" data-attachment-rename-save>
+          <mat-icon>check</mat-icon>
+        </button>
+        <button mat-icon-button type="button" (click)="cancelRename()"
+          [matTooltip]="'common.cancel' | translate" [attr.aria-label]="'common.cancel' | translate">
+          <mat-icon>close</mat-icon>
+        </button>
+      } @else {
+        <button type="button" class="attachment-open" (click)="open(attachment)"
+          [attr.aria-label]="(attachment.inline ? 'projects.attachments.preview' : 'projects.attachments.download') | translate:{ name: attachment.fileName }">
+          <mat-icon>{{ icon(attachment) }}</mat-icon>
+          <span class="attachment-name">{{ attachment.fileName }}</span>
+        </button>
+        <span class="attachment-meta">{{ size(attachment.sizeBytes) }} · {{ attachment.createdAt | date:'mediumDate' }}</span>
+        <button mat-icon-button type="button" (click)="startRename(attachment)"
+          [matTooltip]="'projects.attachments.rename' | translate"
+          [attr.aria-label]="'projects.attachments.rename' | translate" data-attachment-rename>
+          <mat-icon>edit</mat-icon>
+        </button>
+        @if (attachment.inline) {
+          <button mat-icon-button type="button" (click)="download(attachment)"
+            [matTooltip]="'projects.attachments.download' | translate:{ name: attachment.fileName }"
+            [attr.aria-label]="'projects.attachments.download' | translate:{ name: attachment.fileName }">
+            <mat-icon>download</mat-icon>
+          </button>
+        }
+        <button mat-icon-button type="button" (click)="remove(attachment)"
+          [matTooltip]="'projects.attachments.delete' | translate:{ name: attachment.fileName }"
+          [attr.aria-label]="'projects.attachments.delete' | translate:{ name: attachment.fileName }">
+          <mat-icon>delete_outline</mat-icon>
         </button>
       }
-      <button mat-icon-button type="button" (click)="remove(attachment)"
-        [matTooltip]="'projects.attachments.delete' | translate:{ name: attachment.fileName }"
-        [attr.aria-label]="'projects.attachments.delete' | translate:{ name: attachment.fileName }">
-        <mat-icon>delete_outline</mat-icon>
-      </button>
     </div>
   } @empty {
     @if (!uploading) {
-      <p class="attachments-empty">{{ 'projects.attachments.none' | translate }}</p>
+      <p class="attachments-empty">{{ 'projects.attachments.dropHint' | translate }}</p>
     }
   }
 </div>

@@ -69,7 +69,7 @@ public final class OfferMatch {
      * {@code today} says), each optional.
      */
     public record Profile(List<String> skills, Integer targetRate, Origin origin, LocalDate availableFrom, LocalDate today,
-                          Set<String> recordedTerms, double nearKm, double reachableKm, Weights weights) {
+                          Set<String> recordedTerms, double nearKm, double reachableKm, Weights weights, boolean homeIleDeFrance) {
 
         public static final Profile NONE = new Profile(List.of(), null, null);
 
@@ -78,12 +78,17 @@ public final class OfferMatch {
         }
 
         public Profile(List<String> skills, Integer targetRate, Origin origin, LocalDate availableFrom, LocalDate today) {
-            this(skills, targetRate, origin, availableFrom, today, Set.of(), NEAR_KM, REACHABLE_KM, Weights.USUAL);
+            this(skills, targetRate, origin, availableFrom, today, Set.of(), NEAR_KM, REACHABLE_KM, Weights.USUAL, false);
+        }
+
+        /** The same profile, recording whether the home address lies in Île-de-France. */
+        public Profile inIleDeFrance(boolean idf) {
+            return new Profile(skills, targetRate, origin, availableFrom, today, recordedTerms, nearKm, reachableKm, weights, idf);
         }
 
         /** The same profile, the given terms' mentions being recorded ({@code OfferMentionIndexer}). */
         public Profile recording(Set<String> terms) {
-            return new Profile(skills, targetRate, origin, availableFrom, today, terms, nearKm, reachableKm, weights);
+            return new Profile(skills, targetRate, origin, availableFrom, today, terms, nearKm, reachableKm, weights, homeIleDeFrance);
         }
 
         /**
@@ -91,12 +96,12 @@ public final class OfferMatch {
          * profile's longest commute sets them, instead of {@value #NEAR_KM} and {@value #REACHABLE_KM}.
          */
         public Profile reaching(double near, double reachable) {
-            return new Profile(skills, targetRate, origin, availableFrom, today, recordedTerms, near, reachable, weights);
+            return new Profile(skills, targetRate, origin, availableFrom, today, recordedTerms, near, reachable, weights, homeIleDeFrance);
         }
 
         /** The same profile, its parts counting as {@code given} says. */
         public Profile weighing(Weights given) {
-            return new Profile(skills, targetRate, origin, availableFrom, today, recordedTerms, nearKm, reachableKm, given);
+            return new Profile(skills, targetRate, origin, availableFrom, today, recordedTerms, nearKm, reachableKm, given, homeIleDeFrance);
         }
 
         /** The terms a profile's skills are matched by: every spelling of each. */

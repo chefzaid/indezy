@@ -17,6 +17,8 @@ public interface PipelineTemplateRepository extends JpaRepository<PipelineTempla
 
     boolean existsByFreelanceIdAndNameIgnoreCase(Long freelanceId, String name);
 
+    Optional<PipelineTemplate> findFirstByFreelanceIdAndNameIgnoreCase(Long freelanceId, String name);
+
     @Query("SELECT t.freelance.id FROM PipelineTemplate t WHERE t.id = :id")
     Optional<Long> findOwnerFreelanceIdById(@Param("id") Long id);
 

@@ -1,0 +1,101 @@
+.pipeline-templates-card {
+  margin-top: 16px;
+
+  mat-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  mat-card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.full-width {
+  width: 100%;
+}
+
+.template-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.template-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+
+.template-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.template-meta {
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+}
+
+.template-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.template-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step-editor-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+
+.step-row-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .step-title-field {
+    flex: 1 1 auto;
+  }
+}
+
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.empty-hint {
+  color: var(--app-text-muted);
+  margin: 8px 0;
+}

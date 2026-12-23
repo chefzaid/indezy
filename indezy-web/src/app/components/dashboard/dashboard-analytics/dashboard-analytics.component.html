@@ -232,7 +232,7 @@
     @if (getActivityHeatmap().length > 0) {
       <section class="insight-card wide">
         <h3 class="insight-title"><mat-icon>calendar_month</mat-icon>{{ 'dashboard.charts.activityHeatmap' | translate }}</h3>
-        <app-activity-heatmap [activity]="getActivityHeatmap()"></app-activity-heatmap>
+        <app-activity-heatmap [activity]="getActivityHeatmap()" [season]="season"></app-activity-heatmap>
       </section>
     }
   </div>

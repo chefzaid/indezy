@@ -31,6 +31,9 @@ public class InterviewStepDto {
     @Size(max = FreeText.MAX)
     private String notes;
 
+    /** Explicit ordering position among steps of the same opportunity. */
+    private Integer position;
+
     /** The preparation checklist; a step saved without one has none. */
     @Size(max = 30)
     private List<@Valid StepChecklistItemDto> checklist = new ArrayList<>();

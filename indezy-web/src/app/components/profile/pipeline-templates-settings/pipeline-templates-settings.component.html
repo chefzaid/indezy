@@ -1,0 +1,102 @@
+<mat-card class="pipeline-templates-card">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon>content_paste_go</mat-icon>
+      {{ 'steps.templates.manageTitle' | translate }}
+    </mat-card-title>
+    <mat-card-subtitle>{{ 'steps.templates.manageSubtitle' | translate }}</mat-card-subtitle>
+    @if (editingId === null) {
+      <button mat-stroked-button color="primary" type="button" (click)="startNew()" data-new-pipeline-template>
+        <mat-icon>add</mat-icon>
+        {{ 'steps.templates.create' | translate }}
+      </button>
+    }
+  </mat-card-header>
+
+  <mat-card-content>
+    @if (editingId !== null) {
+      <div class="template-editor" data-pipeline-template-editor>
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ 'steps.templates.name' | translate }}</mat-label>
+          <input matInput [(ngModel)]="formName" maxlength="100" autocomplete="off">
+        </mat-form-field>
+
+        <div class="steps-list">
+          @for (row of formSteps; track $index; let i = $index) {
+            <div class="step-editor-row">
+              <div class="step-row-header">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="step-title-field">
+                  <mat-label>{{ 'steps.titleLabel' | translate }} #{{ i + 1 }}</mat-label>
+                  <input matInput [(ngModel)]="row.title" maxlength="255">
+                </mat-form-field>
+                <button mat-icon-button type="button" (click)="moveStepRow(i, -1)" [disabled]="i === 0"
+                  [matTooltip]="'steps.moveUp' | translate" [attr.aria-label]="'steps.moveUp' | translate">
+                  <mat-icon>arrow_upward</mat-icon>
+                </button>
+                <button mat-icon-button type="button" (click)="moveStepRow(i, 1)" [disabled]="i === formSteps.length - 1"
+                  [matTooltip]="'steps.moveDown' | translate" [attr.aria-label]="'steps.moveDown' | translate">
+                  <mat-icon>arrow_downward</mat-icon>
+                </button>
+                <button mat-icon-button type="button" (click)="removeStepRow(i)" [disabled]="formSteps.length <= 1"
+                  [matTooltip]="'common.delete' | translate" [attr.aria-label]="'common.delete' | translate">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
+                <mat-label>{{ 'steps.templates.checklistPerLine' | translate }}</mat-label>
+                <textarea matInput rows="2" [(ngModel)]="row.checklistText"></textarea>
+              </mat-form-field>
+            </div>
+          }
+        </div>
+
+        <button mat-button type="button" (click)="addStepRow()">
+          <mat-icon>add</mat-icon>
+          {{ 'steps.add' | translate }}
+        </button>
+
+        <div class="editor-actions">
+          <button mat-button type="button" (click)="cancelEdit()" [disabled]="saving">{{ 'common.cancel' | translate }}</button>
+          <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="!canSave()" data-save-pipeline-template>
+            <mat-icon>save</mat-icon>
+            {{ 'common.save' | translate }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      @if (templates.length === 0 && !loading) {
+        <p class="empty-hint">{{ 'steps.templates.none' | translate }}</p>
+      } @else {
+        <ul class="template-list">
+          @for (template of templates; track template.id) {
+            <li class="template-item">
+              <div class="template-info">
+                <strong>{{ template.name }}</strong>
+                <span class="template-meta">
+                  {{ template.clientName ? ('steps.templates.forClient' | translate:{ client: template.clientName }) : ('steps.templates.forAnyone' | translate) }}
+                  · {{ countKey('steps.templates.stepCount', template.steps.length) | translate:{ count: template.steps.length } }}
+                </span>
+              </div>
+              <div class="template-actions">
+                <button mat-icon-button type="button" (click)="startEdit(template)"
+                  [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate" data-edit-pipeline-template>
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button type="button" color="warn" (click)="remove(template)"
+                  [matTooltip]="'common.delete' | translate" [attr.aria-label]="'steps.templates.delete' | translate:{ name: template.name }">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </mat-card-content>
+
+  @if (dialogRef) {
+    <mat-card-actions align="end">
+      <button mat-button type="button" (click)="close()">{{ 'common.close' | translate }}</button>
+    </mat-card-actions>
+  }
+</mat-card>

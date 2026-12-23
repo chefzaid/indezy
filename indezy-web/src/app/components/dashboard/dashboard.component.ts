@@ -30,6 +30,7 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../shared/charts/chart-theme';
 import { registerAppCharts } from '../../shared/charts/register-charts';
 import { countKey } from '../../shared/utils/count-key';
+import { toIsoDate } from '../../shared/locale/app-locale';
 
 registerAppCharts();
 
@@ -81,6 +82,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private loadedProjectsForUserId: number | null = null;
   private statsSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
+  private userSubscription: Subscription | null = null;
   stats = {
     totalProjects: 0,
     averageDailyRate: 0,
@@ -112,6 +114,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.currentUser = this.authService.getUser();
+    this.userSubscription = this.authService.currentUser$?.subscribe(user => {
+      if (user) {
+        this.currentUser = user;
+      }
+    }) ?? null;
     this.viewMode = DashboardComponent.readSavedViewMode();
     this.users.getUserPreferences().subscribe({
       next: preferences => {
@@ -142,6 +149,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.statsSubscription?.unsubscribe();
     this.themeSubscription?.unsubscribe();
+    this.userSubscription?.unsubscribe();
     this.destroyCharts();
   }
 
@@ -218,8 +226,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return DashboardComponent.successRate(this.globalStats);
   }
 
-  /** Days elapsed since the season started (inclusive), capped at its end date. */
+  /** Whether a season is running today, scheduled in the future, or already closed. */
+  seasonState(season: Season): 'running' | 'upcoming' | 'closed' {
+    if (season.active) {
+      return 'running';
+    }
+    const today = toIsoDate(new Date())!;
+    return !season.closed && season.startDate > today ? 'upcoming' : 'closed';
+  }
+
+  /** Days elapsed since the season started (inclusive), capped at its end date; 0 while upcoming. */
   seasonDays(season: Season): number {
+    const today = toIsoDate(new Date())!;
+    if (season.startDate > today) {
+      return 0;
+    }
     const start = new Date(season.startDate + 'T00:00:00');
     const end = season.endDate ? new Date(season.endDate + 'T00:00:00') : new Date();
     const last = end.getTime() < Date.now() ? end : new Date();

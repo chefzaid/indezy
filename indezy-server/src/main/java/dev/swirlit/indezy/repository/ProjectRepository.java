@@ -81,6 +81,16 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Query("UPDATE Project p SET p.source = NULL WHERE p.source.id = :sourceId")
     int clearSource(@Param("sourceId") Long sourceId);
 
+    /** Detaches every opportunity from several sources before they are deleted in bulk. */
+    @Modifying
+    @Query("UPDATE Project p SET p.source = NULL WHERE p.source.id IN :sourceIds")
+    int clearSources(@Param("sourceIds") Collection<Long> sourceIds);
+
+    /** Reassigns every opportunity from one source to another during a merge. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Project p SET p.source.id = :targetId WHERE p.source.id = :sourceId")
+    int reassignSource(@Param("sourceId") Long sourceId, @Param("targetId") Long targetId);
+
     /** Detaches every opportunity from a season before the season is deleted. */
     @Modifying
     @Query("UPDATE Project p SET p.season = NULL WHERE p.season.id = :seasonId")

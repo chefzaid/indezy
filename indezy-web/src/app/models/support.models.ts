@@ -29,7 +29,15 @@ export interface SupportAttachment {
 export const SUPPORT_FILES_MAX = 3;
 export const SUPPORT_FILE_MAX_BYTES = 5 * 1024 * 1024;
 
-/** A member's request to support, with its answer once given. */
+/** One message in a support request's thread (member follow-up or admin answer). */
+export interface SupportMessage {
+  id?: number | null;
+  authorRole: 'MEMBER' | 'ADMIN';
+  body: string;
+  sentAt: string | null;
+}
+
+/** A member's request to support, with its answer and conversation thread once given. */
 export interface SupportRequest {
   id: number;
   kind: SupportKind;
@@ -41,6 +49,7 @@ export interface SupportRequest {
   createdAt: string;
   answeredAt: string | null;
   attachments: SupportAttachment[];
+  messages?: SupportMessage[];
 }
 
 /** A request as the administrators see it, with its author's address; no account for a visitor's, from the Contact page. */

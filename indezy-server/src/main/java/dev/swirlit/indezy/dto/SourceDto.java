@@ -46,6 +46,8 @@ public class SourceDto {
 
     // Computed fields
     private Integer totalProjects;
+    private Integer wonProjects;
+    private Double conversionRate;
     private Double averageDailyRate;
 
     // Audit fields

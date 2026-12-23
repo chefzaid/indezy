@@ -43,7 +43,7 @@ class UserDataExportTablesTest {
         entry("offer_publisher_blocks", "blockedOfferPublishers"), entry("pipeline_templates", "pipelineTemplates"),
         entry("pipeline_template_steps", "pipelineTemplates"), entry("project_attachments", "projectAttachments"),
         entry("email_templates", "emailTemplates"), entry("account_sessions", "sessions"), entry("account_events", "accountActivity"),
-        entry("support_requests", "supportRequests"), entry("api_tokens", "apiTokens"), entry("api_token_scopes", "apiTokens"),
+        entry("support_requests", "supportRequests"), entry("support_messages", "supportRequests"), entry("api_tokens", "apiTokens"), entry("api_token_scopes", "apiTokens"),
         entry("webhooks", "webhooks"), entry("webhook_events", "webhooks"), entry("cv_shares", "cvShares"),
         entry("network_meetups", "networkOtherActivity"), entry("network_meetup_attendees", "networkOtherActivity"),
         entry("network_invitations", "networkOtherActivity"), entry("network_restrictions", "networkOtherActivity"),

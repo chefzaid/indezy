@@ -270,10 +270,12 @@ public class OfferSearchService {
     /** What the workspace's offers are measured against: the profile's skills, target daily rate, city and availability. */
     public OfferMatch.Profile profile(Long freelanceId) {
         Optional<GeoLocator.Place> home = home(freelanceId);
+        boolean homeIdf = home.map(CommuteService::ileDeFrance).orElse(false);
         OfferMatch.Profile profile = new OfferMatch.Profile(freelances.findProfileSkills(freelanceId),
             freelances.findTargetDailyRate(freelanceId).orElse(null), home.map(OfferSearchService::origin).orElse(null),
-            freelances.findAvailabilityDate(freelanceId).orElse(null), LocalDate.now(clock.withZone(PARIS)));
-        profile = withLongestCommute(profile, freelanceId, home.map(CommuteService::ileDeFrance).orElse(false));
+            freelances.findAvailabilityDate(freelanceId).orElse(null), LocalDate.now(clock.withZone(PARIS)))
+            .inIleDeFrance(homeIdf);
+        profile = withLongestCommute(profile, freelanceId, homeIdf);
         profile = profile.weighing(freelances.findMatchWeights(freelanceId).stream().findFirst()
             .map(row -> OfferMatch.Weights.of((Integer) row[0], (Integer) row[1], (Integer) row[2], (Integer) row[3])).orElse(OfferMatch.Weights.USUAL));
         return profile.canMatch() && mentions != null ? profile.recording(mentions.indexed(profile.terms())) : profile;
@@ -502,7 +504,7 @@ public class OfferSearchService {
             distanceKm(origin.latitude(), origin.longitude(), offer.getLatitude(), offer.getLongitude());
         Integer distance = straightKm == null ? null : (int) Math.round(straightKm);
         OfferCommuteDto commute = straightKm == null || offer.getWorkMode() == WorkMode.REMOTE ? null :
-            CommuteService.offerCommute(straightKm, offer.getDepartmentCode());
+            CommuteService.offerCommute(straightKm, offer.getDepartmentCode(), profile.homeIleDeFrance());
         OfferMatchDto match = OfferMatch.score(offer, skills, profile);
         return new OfferDto(
             offer.getId(), offer.getSite(), offer.getSite().getDisplayName(), offer.getUrl(), offer.getTitle(),

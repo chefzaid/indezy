@@ -28,8 +28,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { CvImportData, ProfileCvImportDialogComponent } from '../profile/cv-import/profile-cv-import-dialog.component';
 import { PROFILE_LANGUAGES } from '../profile/profile-languages';
 
-/** Most skills the welcome step takes, as the profile's skills editor allows more later. */
-export const ONBOARDING_SKILLS_MAX = 30;
+/** Most skills the welcome step takes, aligned with ProfileCvImportDialogComponent and UserDto. */
+export const ONBOARDING_SKILLS_MAX = 50;
 
 /**
  * Welcome steps of a new account: who they are and where they work from, the rate they aim for and when they are
@@ -132,18 +132,23 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
     this.destroy$.complete();
   }
 
-  /** Adds the typed skill on Enter or a comma, once whatever its spelling, and empties the field. */
+  /** Adds the typed skill on Enter, comma, blur, or Next, once whatever its spelling, and empties the field. */
   addSkill(input: HTMLInputElement, event?: Event): void {
     event?.preventDefault();
     const skill = input.value.trim();
     if (skill && this.skills.length < ONBOARDING_SKILLS_MAX && !this.skills.some(known => skillKey(known) === skillKey(skill))) {
       this.skills = [...this.skills, skill];
+      this.aboutForm.markAsDirty();
     }
     input.value = '';
   }
 
   removeSkill(skill: string): void {
-    this.skills = this.skills.filter(known => known !== skill);
+    const next = this.skills.filter(known => known !== skill);
+    if (next.length !== this.skills.length) {
+      this.skills = next;
+      this.aboutForm.markAsDirty();
+    }
   }
 
   /** Starts from a CV or LinkedIn's archive: what is taken fills these steps, the rest is saved with them. */
@@ -152,21 +157,26 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
       return;
     }
     const about = this.aboutForm.getRawValue();
-    const current: Partial<UserProfile> = { ...this.profile, ...this.imported, firstName: about.firstName, lastName: about.lastName,
-      position: about.position, city: about.city, skills: this.skills };
+    const current: Partial<UserProfile> = {
+      ...this.profile, ...this.imported, firstName: about.firstName, lastName: about.lastName,
+      position: about.position, address: about.address, city: about.city, skills: this.skills
+    };
     const data: CvImportData = { current, languages: [...PROFILE_LANGUAGES] };
     this.dialog.open(ProfileCvImportDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: false }).afterClosed()
       .pipe(takeUntil(this.destroy$)).subscribe(patch => {
         if (!patch || !Object.keys(patch).length) {
           return;
         }
-        const { firstName, lastName, position, city, skills, ...rest } = patch;
-        this.aboutForm.patchValue({ ...(firstName ? { firstName } : {}), ...(lastName ? { lastName } : {}), ...(position ? { position } : {}),
-          ...(city ? { city } : {}) });
+        const { firstName, lastName, position, address, city, skills, ...rest } = patch;
+        this.aboutForm.patchValue({
+          ...(firstName ? { firstName } : {}), ...(lastName ? { lastName } : {}),
+          ...(position ? { position } : {}), ...(address ? { address } : {}), ...(city ? { city } : {})
+        });
         if (skills) {
           this.skills = skills.slice(0, ONBOARDING_SKILLS_MAX);
         }
         this.imported = { ...this.imported, ...rest };
+        this.aboutForm.markAsDirty();
         this.notifications.info('onboarding.about.imported');
       });
   }
@@ -197,11 +207,20 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
       next: saved => {
         this.profile = saved;
         this.firstName = saved.firstName;
+        this.auth.updateCurrentUser?.({ firstName: saved.firstName, lastName: saved.lastName });
+        this.aboutForm.markAsPristine();
+        this.rateForm.markAsPristine();
         this.isSaving = false;
         stepper.next();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isSaving = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.loadProfile());
+          return;
+        }
         this.notifications.error('onboarding.saveError');
       }
     });

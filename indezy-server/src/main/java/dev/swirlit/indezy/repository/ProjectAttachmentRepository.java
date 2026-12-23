@@ -23,15 +23,17 @@ public interface ProjectAttachmentRepository extends JpaRepository<ProjectAttach
         long getSizeBytes();
 
         LocalDateTime getCreatedAt();
+
+        Long getCvProfileId();
     }
 
     @Query("SELECT a.id AS id, a.fileName AS fileName, a.contentType AS contentType, a.sizeBytes AS sizeBytes, " +
-        "a.createdAt AS createdAt FROM ProjectAttachment a WHERE a.project.id = :projectId ORDER BY a.createdAt DESC, a.id DESC")
+        "a.createdAt AS createdAt, a.cvProfileId AS cvProfileId FROM ProjectAttachment a WHERE a.project.id = :projectId ORDER BY a.createdAt DESC, a.id DESC")
     List<Summary> findSummaries(@Param("projectId") Long projectId);
 
     /** The workspaces' files, for its data export, without their content. */
     @Query("SELECT a.id AS id, a.fileName AS fileName, a.contentType AS contentType, a.sizeBytes AS sizeBytes, " +
-        "a.createdAt AS createdAt FROM ProjectAttachment a WHERE a.project.freelance.id = :freelanceId ORDER BY a.id")
+        "a.createdAt AS createdAt, a.cvProfileId AS cvProfileId FROM ProjectAttachment a WHERE a.project.freelance.id = :freelanceId ORDER BY a.id")
     List<Summary> findSummariesByFreelanceId(@Param("freelanceId") Long freelanceId);
 
     long countByProjectId(Long projectId);

@@ -51,6 +51,8 @@ export interface UserProfile {
   reversionRate?: number | null;
   /** Income tax rate (%) synced with the freelance workspace record. */
   incomeTaxRate?: number | null;
+  /** Public profile URL slug, present only while the public profile is enabled. */
+  publicProfileSlug?: string | null;
   notifications?: UserNotificationSettings;
   preferences?: UserPreferences;
   version?: number;

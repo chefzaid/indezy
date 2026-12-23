@@ -27,6 +27,10 @@ export class StepChecklistComponent {
   /** The step as saved, with its checklist. */
   @Output() readonly saved = new EventEmitter<InterviewStepDto>();
 
+  private saving = false;
+  private dirty = false;
+  private lastSaved?: InterviewStepDto;
+
   constructor(
     private readonly interviewStepService: InterviewStepService,
     private readonly notificationService: NotificationService
@@ -44,16 +48,43 @@ export class StepChecklistComponent {
     if (!this.step.id) {
       return;
     }
-    const before = this.step;
+    if (!this.saving) {
+      this.lastSaved = this.step;
+    }
     const checklist = this.items.map((item, i) => i === index ? { ...item, done: !item.done } : item);
-    this.step = { ...before, checklist };
-    this.interviewStepService.update(before.id!, { ...before, id: before.id!, checklist }).subscribe({
+    this.step = { ...this.step, checklist };
+    if (this.saving) {
+      this.dirty = true;
+      return;
+    }
+    this.flush();
+  }
+
+  private flush(): void {
+    if (!this.step.id) {
+      return;
+    }
+    this.saving = true;
+    this.dirty = false;
+    const payload = { ...this.step, id: this.step.id, checklist: this.items };
+    this.interviewStepService.update(this.step.id, payload).subscribe({
       next: saved => {
-        this.step = saved;
+        this.lastSaved = saved;
         this.saved.emit(saved);
+        if (this.dirty) {
+          this.step = { ...saved, checklist: this.items };
+          this.flush();
+          return;
+        }
+        this.saving = false;
+        this.step = saved;
       },
       error: (error: HttpErrorResponse) => {
-        this.step = before;
+        this.saving = false;
+        this.dirty = false;
+        if (this.lastSaved) {
+          this.step = this.lastSaved;
+        }
         if (error.status === 409) {
           this.notificationService.error('errors.recordChangedMeanwhile', 8000);
         } else {

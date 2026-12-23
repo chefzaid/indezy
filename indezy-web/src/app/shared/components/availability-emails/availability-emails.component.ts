@@ -11,15 +11,19 @@ import { MatSelectModule } from '@angular/material/select';
 import { DatePipe } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, concatMap, from, map, of, catchError, switchMap, toArray } from 'rxjs';
-import { AvailabilityRecipient, CvProfile, DocumentLanguage, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
+import { AvailabilityRecipient, CvProfile, DocumentLanguage, EmailTemplate, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
+import { UserProfile } from '../../../models/user-management.models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { AiService } from '../../../services/ai/ai.service';
 import { ContactService } from '../../../services/contact/contact.service';
+import { EmailTemplateService } from '../../../services/email-template/email-template.service';
 import { NetworkService } from '../../../services/network/network.service';
+import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { RouterLink } from '@angular/router';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { CopyService } from '../../services/copy.service';
 import { countKey } from '../../utils/count-key';
+import { EMAIL_VARIABLES, EmailValues, fillTemplate } from '../../utils/email-template';
 
 /**
  * Tells the ESN contacts of an availability (see docs/features.md#emails-sent-from-indezy): the contacts of the ESNs the
@@ -120,6 +124,17 @@ const MEMBER_MISSIONS = 5;
             {{ 'availabilityEmails.showAll' | translate:{ count: recipients.length } }}
           </button>
         }
+        @if (emailTemplates.length) {
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>{{ 'emails.template' | translate }}</mat-label>
+            <mat-select [value]="selectedTemplateId" (selectionChange)="applyEmailTemplate($event.value)" data-availability-email-template>
+              <mat-option [value]="null">{{ 'availabilityEmails.defaultTemplate' | translate }}</mat-option>
+              @for (tpl of emailTemplates; track tpl.id) {
+                <mat-option [value]="tpl.id">{{ tpl.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
         <mat-form-field appearance="outline" class="full">
           <mat-label>{{ 'availabilityEmails.subject' | translate }}</mat-label>
           <input matInput [(ngModel)]="subject" maxlength="200" data-availability-emails-subject>
@@ -127,7 +142,7 @@ const MEMBER_MISSIONS = 5;
         <mat-form-field appearance="outline" class="full">
           <mat-label>{{ 'availabilityEmails.body' | translate }}</mat-label>
           <textarea matInput [(ngModel)]="body" rows="8" maxlength="20000" data-availability-emails-body></textarea>
-          <mat-hint>{{ 'availabilityEmails.variable' | translate }}</mat-hint>
+          <mat-hint>{{ 'availabilityEmails.variable' | translate }} · {{ availableVariablesHint }}</mat-hint>
         </mat-form-field>
         <mat-checkbox [(ngModel)]="dossier" data-availability-emails-dossier>{{ 'availabilityEmails.dossier' | translate }}</mat-checkbox>
         @if (dossier && cvProfiles.length) {
@@ -286,9 +301,16 @@ export class AvailabilityEmailsComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly copier = inject(CopyService);
   private readonly profiles = inject(CvProfileService);
+  private readonly emailTemplateService = inject(EmailTemplateService, { optional: true });
+  private readonly userService = inject(UserManagementService, { optional: true });
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+
+  readonly availableVariablesHint = EMAIL_VARIABLES.map(v => `{{${v}}}`).join(' ');
+  emailTemplates: EmailTemplate[] = [];
+  selectedTemplateId: number | null = null;
+  private userProfile: UserProfile | null = null;
 
   recipients: AvailabilityRecipient[] | null = null;
   readonly chosen = new Set<number>();
@@ -347,8 +369,38 @@ export class AvailabilityEmailsComponent implements OnInit {
       },
       error: () => this.cvProfiles = []
     });
+    this.emailTemplateService?.list().subscribe({
+      next: templates => {
+        this.emailTemplates = Array.isArray(templates) ? [...templates].sort((a, b) => a.name.localeCompare(b.name)) : [];
+        this.changes.markForCheck();
+      },
+      error: () => this.emailTemplates = []
+    });
+    this.userService?.getUserProfile().subscribe({
+      next: profile => {
+        this.userProfile = profile;
+        this.changes.markForCheck();
+      },
+      error: () => this.userProfile = null
+    });
     this.loadWaiting();
     this.loadCampaigns();
+  }
+
+  /** Applies a saved custom EmailTemplate (or restores the default availability wording when null). */
+  applyEmailTemplate(templateId: number | null): void {
+    this.selectedTemplateId = templateId;
+    if (templateId === null) {
+      this.write();
+      return;
+    }
+    const chosen = this.emailTemplates.find(t => t.id === templateId);
+    if (!chosen) {
+      return;
+    }
+    this.subject = chosen.subject;
+    this.body = chosen.body;
+    this.changes.markForCheck();
   }
 
   /** Each listed contact's closest CV profile, 100 at a time, once both the contacts and the profiles are in. */
@@ -618,11 +670,39 @@ export class AvailabilityEmailsComponent implements OnInit {
     };
   }
 
-  /** `{{firstName}}`, `{{company}}` and `{{mission}}` replaced by the contact's (the mission's sentence left out without one). */
+  /** Replaces `{{mission}}` plus all standard `EMAIL_VARIABLES` using `fillTemplate()`. */
   private personalise(text: string, recipient: AvailabilityRecipient): string {
     const mission = recipient.mission?.trim();
     const withMission = mission ? text.replaceAll('{{mission}}', mission)
       : text.split('\n').filter(line => !line.includes('{{mission}}')).join('\n');
-    return withMission.replaceAll('{{firstName}}', recipient.firstName?.trim() || recipient.name).replaceAll('{{company}}', recipient.company);
+    const firstName = recipient.firstName?.trim() || recipient.name;
+    const nameParts = recipient.name.trim().split(/\s+/);
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : undefined;
+    const profile = this.userProfile;
+    const english = this.language === 'EN';
+    const availability = this.availableFrom
+      ? new Date(this.availableFrom + 'T00:00:00').toLocaleDateString(english ? 'en-GB' : 'fr-FR',
+        { day: 'numeric', month: 'long', year: 'numeric' })
+      : undefined;
+    const publicProfile = profile?.publicProfileSlug
+      ? `${globalThis.location?.origin ?? ''}/p/${profile.publicProfileSlug}` : undefined;
+    const values: EmailValues = {
+      firstName,
+      lastName,
+      company: recipient.company,
+      role: mission || undefined,
+      rate: profile?.targetDailyRate ? `${profile.targetDailyRate} €` : undefined,
+      availability,
+      myName: profile ? `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim() : undefined,
+      myPhone: profile?.phone,
+      myEmail: profile?.email,
+      myTitle: profile?.position,
+      publicProfile,
+      privacyNotice: profile ? this.translate.instant('emails.privacyNotice', {
+        name: `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim(),
+        basis: this.translate.instant('contacts.privacy.bases.LEGITIMATE_INTEREST').toLowerCase()
+      }) : undefined
+    };
+    return fillTemplate(withMission, values);
   }
 }

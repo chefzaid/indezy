@@ -71,6 +71,18 @@ public class SupportController {
         return support.mine(SecurityUtils.getCurrentUserId());
     }
 
+    @Operation(summary = "Reply to an open or answered support request")
+    @PostMapping("/support/requests/{id}/reply")
+    public SupportDtos.Request reply(@PathVariable Long id, @Valid @RequestBody SupportDtos.Reply reply) {
+        return support.reply(SecurityUtils.getCurrentUserId(), id, reply);
+    }
+
+    @Operation(summary = "Mark one's own support request as resolved")
+    @PostMapping("/support/requests/{id}/resolve")
+    public SupportDtos.Request resolve(@PathVariable Long id) {
+        return support.resolve(SecurityUtils.getCurrentUserId(), id);
+    }
+
     @Operation(summary = "Every request to support, open ones first", description = "Administrators only")
     @GetMapping("/admin/support/requests")
     public ResponseEntity<List<SupportDtos.Received>> received(@RequestParam(required = false) Integer page,

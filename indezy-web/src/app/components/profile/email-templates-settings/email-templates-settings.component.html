@@ -39,11 +39,11 @@
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>{{ 'emails.subject' | translate }}</mat-label>
-          <input matInput formControlName="subject" maxlength="200">
+          <input #subjectInput matInput formControlName="subject" maxlength="200" (focus)="activeField = 'subject'">
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>{{ 'emails.body' | translate }}</mat-label>
-          <textarea matInput formControlName="body" rows="8" maxlength="5000"></textarea>
+          <textarea #bodyInput matInput formControlName="body" rows="8" maxlength="5000" (focus)="activeField = 'body'"></textarea>
         </mat-form-field>
         <div class="variables" role="group" [attr.aria-label]="'emails.settings.variables' | translate">
           <span aria-hidden="true">{{ 'emails.settings.variables' | translate }}</span>
@@ -54,16 +54,41 @@
             </button>
           }
         </div>
+        @if (showPreview) {
+          <div class="template-preview" data-email-template-preview>
+            <div class="preview-heading">{{ 'emails.settings.previewTitle' | translate }}</div>
+            <div class="preview-subject"><strong>{{ previewSubject }}</strong></div>
+            <pre class="preview-body">{{ previewBody }}</pre>
+          </div>
+        }
         <div class="actions">
+          <button mat-button type="button" (click)="showPreview = !showPreview" data-email-template-preview-toggle>
+            <mat-icon>{{ showPreview ? 'visibility_off' : 'visibility' }}</mat-icon>
+            {{ (showPreview ? 'emails.settings.hidePreview' : 'emails.settings.preview') | translate }}
+          </button>
+          <span class="spacer"></span>
           <button mat-button type="button" (click)="cancel()">{{ 'emails.settings.cancel' | translate }}</button>
           <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving">{{ 'emails.settings.save' | translate }}</button>
         </div>
       </form>
     } @else {
-      <button mat-stroked-button type="button" (click)="add()">
-        <mat-icon>add</mat-icon>
-        {{ 'emails.settings.add' | translate }}
-      </button>
+      <div class="add-actions">
+        <button mat-stroked-button type="button" (click)="add()">
+          <mat-icon>add</mat-icon>
+          {{ 'emails.settings.add' | translate }}
+        </button>
+        <button mat-stroked-button type="button" [matMenuTriggerFor]="cloneMenu" data-clone-builtin-template>
+          <mat-icon>content_copy</mat-icon>
+          {{ 'emails.settings.cloneBuiltIn' | translate }}
+        </button>
+        <mat-menu #cloneMenu="matMenu">
+          @for (key of builtInKeys; track key) {
+            <button mat-menu-item type="button" (click)="cloneBuiltIn(key)" [attr.data-clone-key]="key">
+              {{ 'emails.builtIn.' + key + '.name' | translate }}
+            </button>
+          }
+        </mat-menu>
+      </div>
     }
   </mat-card-content>
 </mat-card>

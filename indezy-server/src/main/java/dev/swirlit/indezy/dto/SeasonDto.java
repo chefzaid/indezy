@@ -27,6 +27,7 @@ public class SeasonDto {
     private LocalDate startDate;
 
     private LocalDate endDate;
+    private Boolean closed;
     @Size(max = FreeText.MAX)
     private String objective;
 

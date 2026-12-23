@@ -72,6 +72,8 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     { value: 'EMAIL', labelKey: 'sources.types.email', icon: 'email' },
     { value: 'CALL', labelKey: 'sources.types.call', icon: 'phone' },
     { value: 'SMS', labelKey: 'sources.types.sms', icon: 'sms' },
+    { value: 'REFERRAL', labelKey: 'sources.types.referral', icon: 'handshake' },
+    { value: 'NETWORK', labelKey: 'sources.types.network', icon: 'hub' }
   ];
 
   private readonly destroy$ = new Subject<void>();
@@ -179,14 +181,19 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         },
         error: (error) => {
           console.error('Error saving source:', error);
-          if (this.isEditMode && error?.status === 409) {
-            // Changed meanwhile (another tab, another device): offer one-click reload of the latest version.
-            this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-              .pipe(takeUntil(this.destroy$))
-              .subscribe(() => {
-                this.sourceForm.markAsPristine();
-                this.loadSource();
-              });
+          if (error?.status === 409) {
+            const msg = String(error?.error?.message ?? '');
+            if (!this.isEditMode || msg.toLowerCase().includes('already exists')) {
+              this.notificationService.error('sources.duplicateName');
+            } else {
+              // Changed meanwhile (another tab, another device): offer one-click reload of the latest version.
+              this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe(() => {
+                  this.sourceForm.markAsPristine();
+                  this.loadSource();
+                });
+            }
           } else {
             this.notificationService.error(this.isEditMode ? 'errors.updatingSource' : 'errors.creatingSource');
           }

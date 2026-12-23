@@ -291,7 +291,7 @@ describe('API services', () => {
   });
 
   it('knows every source type', () => {
-    expect(source().getSourceTypes()).toEqual(['JOB_BOARD', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS']);
+    expect(source().getSourceTypes()).toEqual(['JOB_BOARD', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS', 'REFERRAL', 'NETWORK']);
   });
 
   it('reads the payment delays silently: a line beside a client or an opportunity, left empty when they fail', () => {

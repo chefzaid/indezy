@@ -55,14 +55,16 @@ describe('StepTemplatesComponent', () => {
     expect(component.loaded).toBeTrue();
   });
 
-  it('applies a template to the opportunity and says how many steps it added', () => {
+  it('applies a template to the opportunity after confirming when steps already exist', () => {
     const component = create().componentInstance;
+    confirm.confirm.and.returnValue(of(true));
     templates.apply.and.returnValue(of([{ title: 'Call', status: StepStatus.TO_PLAN }, { title: 'Test', status: StepStatus.TO_PLAN }]));
     let applied = 0;
     component.applied.subscribe(() => applied++);
 
     component.apply(alten);
 
+    expect(confirm.confirm).toHaveBeenCalled();
     expect(templates.apply).toHaveBeenCalledWith(2, 8);
     expect(applied).toBe(1);
     expect(notifications.successText).toHaveBeenCalledWith('2 steps added from "Alten process"', 3000);

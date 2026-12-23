@@ -16,6 +16,8 @@ export interface ProjectFilterValues {
   status?: string;
   /** '' for every season, 'none' for opportunities outside any season, or a season id. */
   season?: string | number;
+  /** '' for every source, or a source id. */
+  source?: string | number;
   startDateFrom?: DateFilterValue;
   startDateTo?: DateFilterValue;
   endDateFrom?: DateFilterValue;
@@ -45,6 +47,7 @@ export function filterProjects(projects: ProjectDto[], filters: ProjectFilterVal
     matchesWorkMode(project, filters) &&
     matchesStatus(project, filters) &&
     matchesSeason(project, filters) &&
+    matchesSource(project, filters) &&
     matchesTechStack(project, filters, skills) &&
     matchesSelectedTechStack(project, filters, skills) &&
     matchesDateRange(project, filters) &&
@@ -130,6 +133,7 @@ export function countActiveFilters(filters: ProjectFilterValues): number {
     filters.duration,
     filters.client?.trim(),
     filters.season,
+    filters.source,
     filters.archived
   ];
   return active.filter(Boolean).length;
@@ -185,6 +189,13 @@ function matchesSeason(project: ProjectDto, filters: ProjectFilterValues): boole
     return project.seasonId === undefined || project.seasonId === null;
   }
   return project.seasonId === Number(filters.season);
+}
+
+function matchesSource(project: ProjectDto, filters: ProjectFilterValues): boolean {
+  if (filters.source === undefined || filters.source === null || filters.source === '') {
+    return true;
+  }
+  return project.sourceId === Number(filters.source);
 }
 
 function projectSkills(project: ProjectDto): string[] {

@@ -1,0 +1,183 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { TranslateModule } from '@ngx-translate/core';
+
+import { PipelineTemplate, PipelineTemplateStep } from '../../../models';
+import { PipelineTemplateService } from '../../../services/pipeline-template/pipeline-template.service';
+import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { countKey } from '../../../shared/utils/count-key';
+
+interface EditableStep {
+  title: string;
+  checklistText: string;
+}
+
+/**
+ * Standalone management UI for recruitment pipeline templates: list, create, rename/edit steps & checklists,
+ * and delete. Works both embedded in Profile settings and inside a dialog opened from an opportunity.
+ */
+@Component({
+  selector: 'app-pipeline-templates-settings',
+  imports: [
+    FormsModule, MatButtonModule, MatCardModule, MatDialogModule, MatFormFieldModule,
+    MatIconModule, MatInputModule, MatTooltipModule, TranslateModule
+  ],
+  templateUrl: './pipeline-templates-settings.component.html',
+  styleUrls: ['./pipeline-templates-settings.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager
+})
+export class PipelineTemplatesSettingsComponent implements OnInit {
+  readonly countKey = countKey;
+  readonly dialogRef = inject(MatDialogRef<PipelineTemplatesSettingsComponent>, { optional: true });
+
+  private readonly templateService = inject(PipelineTemplateService);
+  private readonly notifications = inject(NotificationService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
+
+  templates: PipelineTemplate[] = [];
+  loading = false;
+  saving = false;
+
+  /** Template being edited, or 'new' when creating one from scratch, or null when browsing the list. */
+  editingId: number | 'new' | null = null;
+  formName = '';
+  formSteps: EditableStep[] = [];
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.templateService.list().subscribe({
+      next: templates => {
+        this.templates = templates;
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.notifications.error('steps.templates.loadError');
+      }
+    });
+  }
+
+  startNew(): void {
+    this.editingId = 'new';
+    this.formName = '';
+    this.formSteps = [{ title: '', checklistText: '' }];
+  }
+
+  startEdit(template: PipelineTemplate): void {
+    this.editingId = template.id;
+    this.formName = template.name;
+    this.formSteps = template.steps.length > 0
+      ? template.steps.map(step => ({ title: step.title, checklistText: (step.checklist ?? []).join('\n') }))
+      : [{ title: '', checklistText: '' }];
+  }
+
+  cancelEdit(): void {
+    this.editingId = null;
+    this.formName = '';
+    this.formSteps = [];
+  }
+
+  addStepRow(): void {
+    this.formSteps = [...this.formSteps, { title: '', checklistText: '' }];
+  }
+
+  removeStepRow(index: number): void {
+    if (this.formSteps.length <= 1) {
+      return;
+    }
+    this.formSteps = this.formSteps.filter((_, i) => i !== index);
+  }
+
+  moveStepRow(index: number, delta: -1 | 1): void {
+    const target = index + delta;
+    if (target < 0 || target >= this.formSteps.length) {
+      return;
+    }
+    const next = [...this.formSteps];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    this.formSteps = next;
+  }
+
+  canSave(): boolean {
+    return !this.saving && this.formName.trim().length > 0 && this.builtSteps().length > 0;
+  }
+
+  save(): void {
+    if (!this.canSave() || this.editingId === null) {
+      return;
+    }
+    const name = this.formName.trim();
+    const steps = this.builtSteps();
+    this.saving = true;
+    const request = this.editingId === 'new'
+      ? this.templateService.createFromSteps(name, steps)
+      : this.templateService.update(this.editingId, name, steps);
+
+    request.subscribe({
+      next: () => {
+        this.saving = false;
+        this.notifications.success('steps.templates.saved');
+        this.cancelEdit();
+        this.load();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.saving = false;
+        if (error.status === 409) {
+          const msg = String(error.error?.message ?? '');
+          this.notifications.error(msg.includes('50') ? 'steps.templates.limit' : 'steps.templates.nameTaken');
+        } else {
+          this.notifications.error('steps.templates.saveError');
+        }
+      }
+    });
+  }
+
+  remove(template: PipelineTemplate): void {
+    this.confirmDialog.confirm({
+      messageKey: 'steps.templates.deleteConfirm',
+      messageParams: { name: template.name },
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.templateService.delete(template.id).subscribe({
+        next: () => {
+          this.templates = this.templates.filter(item => item.id !== template.id);
+          if (this.editingId === template.id) {
+            this.cancelEdit();
+          }
+          this.notifications.success('steps.templates.deleted');
+        },
+        error: () => this.notifications.error('steps.templates.deleteError')
+      });
+    });
+  }
+
+  close(): void {
+    this.dialogRef?.close(true);
+  }
+
+  private builtSteps(): PipelineTemplateStep[] {
+    return this.formSteps
+      .map(row => ({
+        title: row.title.trim(),
+        checklist: row.checklistText.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+      }))
+      .filter(step => step.title.length > 0);
+  }
+}

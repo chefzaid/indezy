@@ -1,8 +1,20 @@
 .opportunity-map-page {
+  .map-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+
+    mat-form-field {
+      min-width: 150px;
+    }
+  }
+
   .map-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 16px;
+    gap: 6px 12px;
     margin: 0 0 12px;
     padding: 0;
     list-style: none;
@@ -12,6 +24,29 @@
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+
+    .legend-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 14px;
+      border: 1px solid var(--app-border);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+
+      &:hover {
+        background: var(--app-surface-subtle, rgba(0, 0, 0, 0.04));
+      }
+
+      &.hidden-stage {
+        opacity: 0.45;
+        text-decoration: line-through;
+      }
     }
 
     .dot {
@@ -69,5 +104,10 @@
 
   a {
     font-weight: 600;
+  }
+
+  .pin-popup-meta {
+    font-size: 0.8rem;
+    color: var(--app-text-muted, #475569);
   }
 }

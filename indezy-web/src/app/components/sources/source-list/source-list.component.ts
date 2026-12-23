@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
-
-import { ActivatedRoute, Router } from '@angular/router';
+import { DecimalPipe } from '@angular/common';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,7 +14,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { Subject, debounceTime, forkJoin, takeUntil } from 'rxjs';
+import { MatMenuModule } from '@angular/material/menu';
+import { Subject, debounceTime, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { SourceService } from '../../../services/source/source.service';
@@ -30,10 +31,17 @@ import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-
 import { countKey } from '../../../shared/utils/count-key';
 import { externalUrl } from '../../../shared/utils/external-url';
 
+export type SourceSortKey = 'name' | 'type' | 'projects' | 'conversion' | 'rate' | 'usefulness';
+export type ListingFilter = '' | 'listing' | 'direct';
+
+const VALID_SORTS: SourceSortKey[] = ['name', 'type', 'projects', 'conversion', 'rate', 'usefulness'];
+
 @Component({
   selector: 'app-source-list',
   providers: [TRANSLATED_PAGINATOR],
   imports: [PageHeaderComponent, LoadFailedComponent, ListSelectionBarComponent,
+    DecimalPipe,
+    RouterLink,
     FormsModule,
     MatTableModule,
     MatButtonModule,
@@ -47,6 +55,7 @@ import { externalUrl } from '../../../shared/utils/external-url';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatMenuModule,
     TranslateModule
   ],
   templateUrl: './source-list.component.html',
@@ -63,16 +72,20 @@ export class SourceListComponent implements OnInit, OnDestroy {
   pagedSources: SourceDto[] = [];
   isLoading = false;
   loadFailed = false;
-  displayedColumns: string[] = ['select', 'name', 'type', 'totalProjects', 'link', 'popularityRating', 'usefulnessRating', 'actions'];
+  displayedColumns: string[] = [
+    'select', 'name', 'type', 'totalProjects', 'conversionRate', 'averageDailyRate',
+    'link', 'popularityRating', 'usefulnessRating', 'actions'
+  ];
 
   readonly sourceTypes = this.sourceService.getSourceTypes();
   readonly selection = new IdSelection();
   deletingSelection = false;
   searchQuery = '';
   typeFilter: SourceType | '' = '';
+  listingFilter: ListingFilter = '';
   /** Minimum usefulness rating (0 keeps every source). */
   minRating = 0;
-  sortBy: 'name' | 'type' | 'projects' | 'usefulness' = 'name';
+  sortBy: SourceSortKey = 'name';
   pageIndex = 0;
   pageSize = 20;
   readonly pageSizeOptions = [10, 20, 50];
@@ -91,15 +104,74 @@ export class SourceListComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.readFiltersFromUrl();
     this.searchInput$.pipe(debounceTime(200), takeUntil(this.destroy$)).subscribe(() => this.onFilterChange());
     this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
       const q = params.get('q');
-      if (q !== null) {
+      if (q !== null && q !== this.searchQuery) {
         this.searchQuery = q;
-        this.onFilterChange();
+        this.applyFilters();
       }
     });
     this.loadSources();
+  }
+
+  private readFiltersFromUrl(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const q = params.get('q');
+    if (q) {
+      this.searchQuery = q;
+    }
+    const type = params.get('type') as SourceType | null;
+    if (type && this.sourceTypes.includes(type)) {
+      this.typeFilter = type;
+    }
+    const listing = params.get('listing');
+    if (listing === 'listing' || listing === 'direct') {
+      this.listingFilter = listing;
+    }
+    const min = Number(params.get('minRating'));
+    if (Number.isInteger(min) && min >= 1 && min <= 5) {
+      this.minRating = min;
+    }
+    const sort = params.get('sort') as SourceSortKey | null;
+    if (sort && VALID_SORTS.includes(sort)) {
+      this.sortBy = sort;
+    }
+    const page = Number(params.get('page'));
+    if (Number.isInteger(page) && page >= 0) {
+      this.pageIndex = page;
+    }
+    const size = Number(params.get('size'));
+    if (this.pageSizeOptions.includes(size)) {
+      this.pageSize = size;
+    }
+  }
+
+  private syncUrl(): void {
+    const queryParams: Params = {};
+    if (this.searchQuery.trim()) {
+      queryParams['q'] = this.searchQuery.trim();
+    }
+    if (this.typeFilter) {
+      queryParams['type'] = this.typeFilter;
+    }
+    if (this.listingFilter) {
+      queryParams['listing'] = this.listingFilter;
+    }
+    if (this.minRating > 0) {
+      queryParams['minRating'] = this.minRating;
+    }
+    if (this.sortBy !== 'name') {
+      queryParams['sort'] = this.sortBy;
+    }
+    if (this.pageIndex > 0) {
+      queryParams['page'] = this.pageIndex;
+    }
+    if (this.pageSize !== 20) {
+      queryParams['size'] = this.pageSize;
+    }
+    void this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl: true });
   }
 
   onSearchInput(value: string): void {
@@ -110,6 +182,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
   onFilterChange(): void {
     this.pageIndex = 0;
     this.applyFilters();
+    this.syncUrl();
   }
 
   applyFilters(): void {
@@ -117,6 +190,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
     const matches = this.sources.filter(source =>
       this.matchesSearch(source, search) &&
       (!this.typeFilter || source.type === this.typeFilter) &&
+      this.matchesListing(source) &&
       (source.usefulnessRating ?? 0) >= this.minRating
     );
     this.filteredSources = matches.sort((a, b) => this.compareSources(a, b));
@@ -127,10 +201,18 @@ export class SourceListComponent implements OnInit, OnDestroy {
     this.updatePagedSources();
   }
 
+  private matchesListing(source: SourceDto): boolean {
+    if (!this.listingFilter) {
+      return true;
+    }
+    return this.listingFilter === 'listing' ? !!source.isListing : !source.isListing;
+  }
+
   onPageChange(event: PageEvent): void {
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
     this.updatePagedSources();
+    this.syncUrl();
   }
 
   private updatePagedSources(): void {
@@ -147,6 +229,14 @@ export class SourceListComponent implements OnInit, OnDestroy {
       const cmp = (b.totalProjects ?? 0) - (a.totalProjects ?? 0);
       return cmp !== 0 ? cmp : a.name.localeCompare(b.name);
     }
+    if (this.sortBy === 'conversion') {
+      const cmp = (b.conversionRate ?? 0) - (a.conversionRate ?? 0);
+      return cmp !== 0 ? cmp : (b.wonProjects ?? 0) - (a.wonProjects ?? 0) || a.name.localeCompare(b.name);
+    }
+    if (this.sortBy === 'rate') {
+      const cmp = (b.averageDailyRate ?? 0) - (a.averageDailyRate ?? 0);
+      return cmp !== 0 ? cmp : a.name.localeCompare(b.name);
+    }
     if (this.sortBy === 'usefulness') {
       const cmp = (b.usefulnessRating ?? 0) - (a.usefulnessRating ?? 0);
       return cmp !== 0 ? cmp : a.name.localeCompare(b.name);
@@ -158,12 +248,18 @@ export class SourceListComponent implements OnInit, OnDestroy {
     return this.pagedSources.map(item => item.id);
   }
 
+  get hasActiveFilters(): boolean {
+    return !!(this.searchQuery || this.typeFilter || this.listingFilter || this.minRating);
+  }
+
   clearFilters(): void {
     this.searchQuery = '';
     this.typeFilter = '';
+    this.listingFilter = '';
     this.minRating = 0;
     this.pageIndex = 0;
     this.applyFilters();
+    this.syncUrl();
   }
 
   private matchesSearch(source: SourceDto, search: string): boolean {
@@ -206,6 +302,38 @@ export class SourceListComponent implements OnInit, OnDestroy {
 
   onEdit(source: SourceDto): void {
     void this.router.navigate(['/sources', source.id, 'edit']);
+  }
+
+  mergeTargets(source: SourceDto): SourceDto[] {
+    return this.sources
+      .filter(candidate => candidate.id !== undefined && candidate.id !== source.id)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  onMerge(source: SourceDto, target: SourceDto): void {
+    if (!source.id || !target.id) {
+      return;
+    }
+    this.confirmDialog.confirm({
+      titleKey: 'sources.mergeTitle',
+      messageKey: 'sources.confirmMerge',
+      messageParams: { source: source.name, target: target.name },
+      confirmKey: 'sources.mergeConfirm',
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.sourceService.merge(source.id!, target.id!)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe({
+          next: () => {
+            this.notificationService.success('sources.mergeSuccess', 3000, { source: source.name, target: target.name });
+            this.loadSources();
+          },
+          error: () => this.notificationService.error('errors.mergingSource')
+        });
+    });
   }
 
   onDelete(source: SourceDto): void {
@@ -251,7 +379,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
         return;
       }
       this.deletingSelection = true;
-      forkJoin(ids.map(id => this.sourceService.delete(id)))
+      this.sourceService.bulkDelete(ids)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
@@ -279,7 +407,9 @@ export class SourceListComponent implements OnInit, OnDestroy {
       'SOCIAL_MEDIA': 'share',
       'EMAIL': 'email',
       'CALL': 'phone',
-      'SMS': 'sms'
+      'SMS': 'sms',
+      'REFERRAL': 'handshake',
+      'NETWORK': 'hub'
     };
     return icons[type] || 'source';
   }

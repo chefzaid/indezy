@@ -70,9 +70,14 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   exchanges: ContactInteraction[] = [];
   /** Notes and exchanges, newest first; an exchange, dated by its day, comes before the notes of that day. */
   entries: JournalEntry[] = [];
+  /** Filter applied to the timeline: all entries, notes only, or exchanges only. */
+  filter: 'all' | 'notes' | 'exchanges' = 'all';
   /** The contacts of the client and its ESN, whom an exchange about the opportunity is with. */
   contacts: ContactDto[] = [];
   newNoteContent = '';
+  editingNoteId: number | null = null;
+  editingNoteContent = '';
+  editingExchangeId: number | null = null;
   /** The opportunity the note and the exchange were being written for. */
   private shownId?: number;
   /** What the dictation is still hearing, shown under the note until it is final. */
@@ -86,11 +91,34 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   isSavingExchange = false;
   today = toIsoDate(new Date());
 
+  get filteredEntries(): JournalEntry[] {
+    if (this.filter === 'notes') {
+      return this.entries.filter(entry => entry.kind === 'note');
+    }
+    if (this.filter === 'exchanges') {
+      return this.entries.filter(entry => entry.kind === 'exchange');
+    }
+    return this.entries;
+  }
+
+  /** The currently chosen contact in the exchange form, when they asked not to be contacted. */
+  get selectedContactDnc(): ContactDto | undefined {
+    const id = this.exchangeForm.controls.contactId.value;
+    if (id === null) {
+      return undefined;
+    }
+    const contact = this.contacts.find(c => c.id === id);
+    return contact?.doNotContact ? contact : undefined;
+  }
+
   ngOnChanges(): void {
     // Another opportunity shown (the page reused for it): what was being written belonged to the one before, and its
     // contacts too, so neither is saved with this one.
     if (this.shownId !== undefined && this.project.id !== this.shownId) {
       this.newNoteContent = '';
+      this.editingNoteId = null;
+      this.editingNoteContent = '';
+      this.editingExchangeId = null;
       this.recording = false;
     }
     this.shownId = this.project.id;
@@ -174,6 +202,37 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     });
   }
 
+  startEditNote(note: ProjectNote): void {
+    this.editingNoteId = note.id;
+    this.editingNoteContent = note.content;
+  }
+
+  cancelEditNote(): void {
+    this.editingNoteId = null;
+    this.editingNoteContent = '';
+  }
+
+  saveEditNote(note: ProjectNote): void {
+    const content = this.editingNoteContent.trim();
+    if (!content || this.isSavingNote) {
+      return;
+    }
+    this.isSavingNote = true;
+    this.projectService.updateProjectNote(this.project.id!, note.id, content).subscribe({
+      next: updated => {
+        this.notes = this.notes.map(item => item.id === updated.id ? updated : item);
+        this.refreshEntries();
+        this.editingNoteId = null;
+        this.editingNoteContent = '';
+        this.isSavingNote = false;
+      },
+      error: () => {
+        this.notificationService.error('projects.notes.saveError');
+        this.isSavingNote = false;
+      }
+    });
+  }
+
   deleteNote(noteId: number): void {
     const projectId = this.project.id!;
     this.confirmDialog.confirm({ messageKey: 'projects.notes.deleteConfirm', danger: true }).subscribe(confirmed => {
@@ -181,6 +240,9 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
       this.projectService.deleteProjectNote(projectId, noteId).subscribe({
         next: () => {
           this.notes = this.notes.filter(note => note.id !== noteId);
+          if (this.editingNoteId === noteId) {
+            this.cancelEditNote();
+          }
           this.refreshEntries();
         },
         error: () => this.notificationService.error('projects.notes.deleteError')
@@ -190,9 +252,36 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
 
   startRecording(): void {
     this.today = toIsoDate(new Date());
-    this.exchangeForm.reset({ contactId: this.contacts.length === 1 ? this.contacts[0].id! : null, occurredOn: this.today,
+    this.editingExchangeId = null;
+    const defaultContact = this.contacts.length === 1 && !this.contacts[0].doNotContact ? this.contacts[0].id! : null;
+    this.exchangeForm.reset({ contactId: defaultContact, occurredOn: this.today,
       channel: 'EMAIL', direction: 'OUTGOING', answered: null, summary: '' });
+    this.exchangeForm.controls.contactId.enable();
     this.recording = true;
+  }
+
+  startEditExchange(exchange: ContactInteraction): void {
+    if (!exchange.id || !exchange.contactId) {
+      return;
+    }
+    this.today = toIsoDate(new Date());
+    this.editingExchangeId = exchange.id;
+    this.exchangeForm.reset({
+      contactId: exchange.contactId,
+      occurredOn: exchange.occurredOn,
+      channel: exchange.channel,
+      direction: exchange.direction,
+      answered: exchange.replied ?? null,
+      summary: exchange.summary ?? ''
+    });
+    this.exchangeForm.controls.contactId.disable();
+    this.recording = true;
+  }
+
+  cancelExchange(): void {
+    this.recording = false;
+    this.editingExchangeId = null;
+    this.exchangeForm.controls.contactId.enable();
   }
 
   recordExchange(): void {
@@ -202,19 +291,44 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
       return;
     }
     this.isSavingExchange = true;
-    this.contactService.addInteraction(contactId, {
+    const payload: ContactInteraction = {
       occurredOn, channel, direction, replied: direction === 'OUTGOING' ? answered : null, summary: summary.trim() || null,
       projectId: this.project.id
-    }).subscribe({
+    };
+    const request = this.editingExchangeId !== null
+      ? this.contactService.updateInteraction(contactId, this.editingExchangeId, payload)
+      : this.contactService.addInteraction(contactId, payload);
+    request.subscribe({
       next: () => {
         this.isSavingExchange = false;
-        this.recording = false;
+        this.cancelExchange();
         this.loadExchanges();
       },
       error: () => {
         this.isSavingExchange = false;
         this.notificationService.error('contacts.interactions.saveError');
       }
+    });
+  }
+
+  deleteExchange(exchange: ContactInteraction): void {
+    if (!exchange.id || !exchange.contactId) {
+      return;
+    }
+    this.confirmDialog.confirm({ messageKey: 'contacts.interactions.deleteConfirm', danger: true }).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.contactService.deleteInteraction(exchange.contactId!, exchange.id!).subscribe({
+        next: () => {
+          this.exchanges = this.exchanges.filter(item => item.id !== exchange.id);
+          if (this.editingExchangeId === exchange.id) {
+            this.cancelExchange();
+          }
+          this.refreshEntries();
+        },
+        error: () => this.notificationService.error('contacts.interactions.deleteError')
+      });
     });
   }
 

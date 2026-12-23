@@ -31,7 +31,9 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { SeasonService } from '../../../services/season/season.service';
+import { SourceService } from '../../../services/source/source.service';
 import { Season } from '../../../models/season.models';
+import { SourceDto } from '../../../models/source.models';
 import {
   ProjectFilterValues,
   countActiveFilters,
@@ -173,10 +175,12 @@ export class ProjectListComponent implements OnInit {
   ];
 
   seasons: Season[] = [];
+  sources: SourceDto[] = [];
   readonly exportYears = [new Date().getFullYear(), new Date().getFullYear() - 1, new Date().getFullYear() - 2];
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly seasonService = inject(SeasonService);
+  private readonly sourceService = inject(SourceService);
   private readonly invoiceService = inject(InvoiceService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -202,6 +206,7 @@ export class ProjectListComponent implements OnInit {
       // Advanced filters
       status: [''],
       season: [''],
+      source: [''],
       startDateFrom: [''],
       startDateTo: [''],
       endDateFrom: [''],
@@ -229,6 +234,7 @@ export class ProjectListComponent implements OnInit {
     this.loadProjects();
     this.loadCommuteData();
     this.loadSeasons();
+    this.loadSources();
     this.loadFreelanceProfile();
     this.skillNamesService.names$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(names => {
       this.skillNames = names;
@@ -269,6 +275,18 @@ export class ProjectListComponent implements OnInit {
       .subscribe({
         next: seasons => this.seasons = seasons,
         error: () => this.seasons = []
+      });
+  }
+
+  private loadSources(): void {
+    if (!this.currentUser?.id) {
+      return;
+    }
+    this.sourceService.getByFreelanceId(this.currentUser.id, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: sources => this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name)),
+        error: () => this.sources = []
       });
   }
 

@@ -123,6 +123,10 @@ export class ProjectService {
     return this.http.post<ProjectNote>(`${this.API_URL}/${projectId}/notes`, { content });
   }
 
+  updateProjectNote(projectId: number, noteId: number, content: string): Observable<ProjectNote> {
+    return this.http.put<ProjectNote>(`${this.API_URL}/${projectId}/notes/${noteId}`, { content });
+  }
+
   deleteProjectNote(projectId: number, noteId: number): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/${projectId}/notes/${noteId}`);
   }

@@ -44,7 +44,8 @@
           <mat-form-field appearance="outline" class="full">
             <mat-label>{{ 'onboarding.about.skills' | translate }}</mat-label>
             <input matInput #skillInput data-skill-input maxlength="60" [placeholder]="'onboarding.about.skillsPlaceholder' | translate"
-                   (keydown.enter)="addSkill(skillInput, $event)" (keydown)="$event.key === ',' && addSkill(skillInput, $event)">
+                   (keydown.enter)="addSkill(skillInput, $event)" (keydown)="$event.key === ',' && addSkill(skillInput, $event)"
+                   (blur)="addSkill(skillInput)">
             <mat-hint>{{ 'onboarding.about.skillsHint' | translate }}</mat-hint>
           </mat-form-field>
           @if (skills.length) {
@@ -71,7 +72,7 @@
             </mat-form-field>
           </div>
           <div class="actions">
-            <button mat-flat-button color="primary" type="button" data-about-next matStepperNext (click)="aboutForm.markAllAsTouched()">{{ 'onboarding.next' | translate }}</button>
+            <button mat-flat-button color="primary" type="button" data-about-next matStepperNext (click)="addSkill(skillInput); aboutForm.markAllAsTouched()">{{ 'onboarding.next' | translate }}</button>
           </div>
         </form>
       </mat-step>

@@ -32,9 +32,15 @@ export class PipelineTemplateService {
     return this.http.post<PipelineTemplate>(`${this.API_URL}/steps`, { name, steps }, { context: silent() });
   }
 
-  /** Adds the template's steps to the opportunity, to plan; answers the steps added. */
-  apply(id: number, projectId: number): Observable<InterviewStepDto[]> {
-    return this.http.post<InterviewStepDto[]>(`${this.API_URL}/${id}/apply/${projectId}`, null, { context: silent() });
+  /** Updates a template's name and steps. */
+  update(id: number, name: string, steps: PipelineTemplateStep[]): Observable<PipelineTemplate> {
+    return this.http.put<PipelineTemplate>(`${this.API_URL}/${id}`, { name, steps }, { context: silent() });
+  }
+
+  /** Adds (or replaces, when {@code replace} is true) the template's steps on the opportunity; answers the steps added. */
+  apply(id: number, projectId: number, replace = false): Observable<InterviewStepDto[]> {
+    const params = replace ? { replace: 'true' } : undefined;
+    return this.http.post<InterviewStepDto[]>(`${this.API_URL}/${id}/apply/${projectId}`, null, { params, context: silent() });
   }
 
   delete(id: number): Observable<void> {

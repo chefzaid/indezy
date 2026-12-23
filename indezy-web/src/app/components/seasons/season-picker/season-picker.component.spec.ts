@@ -202,13 +202,15 @@ describe('SeasonPickerComponent', () => {
       ]);
     });
 
-    it('does not offer to close a season that already ended', async () => {
+    it('offers to edit, reopen and delete a season that already ended', async () => {
       localStorage.setItem(SeasonService.SELECTION_KEY, '2');
       create();
 
       const items = await openMenu();
 
-      expect(items.map(item => item.textContent!.trim())).toEqual(['editseasons.edit', 'deleteseasons.delete']);
+      expect(items.map(item => item.textContent!.trim())).toEqual([
+        'editseasons.edit', 'replayseasons.reopen', 'deleteseasons.delete'
+      ]);
     });
 
     it('edits the selected season', async () => {
@@ -245,7 +247,7 @@ describe('SeasonPickerComponent', () => {
 
       (await openMenu())[1].click();
 
-      expect(seasons.update).toHaveBeenCalledWith(3, { ...autumn, endDate: toIsoDate(yesterday)! });
+      expect(seasons.update).toHaveBeenCalledWith(3, { ...autumn, endDate: toIsoDate(yesterday)!, closed: true });
       expect(notifications.success).toHaveBeenCalledWith('seasons.closedSuccess');
       expect(seasons.getByFreelanceId).toHaveBeenCalledTimes(2);
       expect(emitted).toEqual([autumn, autumn]);

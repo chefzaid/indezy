@@ -13,15 +13,18 @@ import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.media.NetworkDocuments;
 import dev.swirlit.indezy.media.NetworkImages;
 import dev.swirlit.indezy.model.SupportAttachment;
+import dev.swirlit.indezy.model.SupportMessage;
 import dev.swirlit.indezy.model.SupportRequest;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.SupportAttachmentRepository;
+import dev.swirlit.indezy.repository.SupportMessageRepository;
 import dev.swirlit.indezy.repository.SupportRequestRepository;
 import dev.swirlit.indezy.util.AttachmentTypes;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -72,6 +75,12 @@ public class SupportService {
     private final Clock clock;
     private final Transactions transactions;
     private final RecentAttempts visitors = new RecentAttempts(VISITOR_HOURLY_MAX, Duration.ofHours(1), 10_000);
+    private SupportMessageRepository messages;
+
+    @Autowired(required = false)
+    void setMessages(SupportMessageRepository messageRepo) {
+        this.messages = messageRepo;
+    }
 
     @Transactional
     public SupportDtos.Request create(Long userId, SupportDtos.NewRequest request) {
@@ -120,7 +129,10 @@ public class SupportService {
     public List<SupportDtos.Request> mine(Long userId) {
         List<SupportRequest> found = requests.findByUserIdOrderByCreatedAtDesc(userId);
         Map<Long, List<SupportDtos.Attachment>> files = filesOf(found);
-        return found.stream().map(request -> toDto(request, files.getOrDefault(request.getId(), List.of()))).toList();
+        Map<Long, List<SupportDtos.Message>> thread = messagesOf(found);
+        return found.stream().map(request -> toDto(request,
+            files.getOrDefault(request.getId(), List.of()),
+            thread.getOrDefault(request.getId(), List.of()))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -139,12 +151,15 @@ public class SupportService {
 
     private List<SupportDtos.Received> toReceived(List<SupportRequest> found) {
         Map<Long, List<SupportDtos.Attachment>> files = filesOf(found);
+        Map<Long, List<SupportDtos.Message>> thread = messagesOf(found);
         // The authors' emails read together, not one request at a time.
         Map<Long, String> emails = new java.util.HashMap<>();
         users.findAllById(found.stream().map(SupportRequest::getUserId).filter(Objects::nonNull).distinct().toList())
             .forEach(user -> emails.put(user.getId(), user.getEmail()));
         return found.stream()
-            .map(request -> new SupportDtos.Received(toDto(request, files.getOrDefault(request.getId(), List.of())), request.getUserId(),
+            .map(request -> new SupportDtos.Received(toDto(request,
+                files.getOrDefault(request.getId(), List.of()),
+                thread.getOrDefault(request.getId(), List.of())), request.getUserId(),
                 request.getUserId() == null ? request.getVisitorEmail() : emails.get(request.getUserId())))
             .toList();
     }
@@ -244,8 +259,59 @@ public class SupportService {
     }
 
     /**
-     * Answers a request, closing it on request, and tells its author by email when email can go (a visitor gets the answer
-     * itself, having no account to read it in): once the answer is saved, so Resend's answer time holds no transaction.
+     * Appends a member's follow-up message to an open or answered request and reopens it so administrators see it.
+     */
+    @Transactional
+    public SupportDtos.Request reply(Long userId, Long requestId, SupportDtos.Reply reply) {
+        SupportRequest request = requests.findById(requestId)
+            .filter(found -> Objects.equals(found.getUserId(), userId))
+            .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        if (request.getStatus() == SupportRequest.Status.CLOSED) {
+            throw new InvalidStateException("This request is closed: open a new request if you need more help");
+        }
+        String body = reply.body().strip();
+        if (messages != null) {
+            // Preserve any legacy single answer as the first thread message before appending a follow-up.
+            if (request.getAnswer() != null && !request.getAnswer().isBlank() &&
+                messages.findByRequestIdOrderBySentAtAscIdAsc(requestId).isEmpty()) {
+                SupportMessage legacy = new SupportMessage();
+                legacy.setRequestId(requestId);
+                legacy.setAuthorRole(SupportMessage.Role.ADMIN);
+                legacy.setBody(request.getAnswer());
+                legacy.setSentAt(request.getAnsweredAt() != null ? request.getAnsweredAt() : clock.instant());
+                messages.save(legacy);
+            }
+            SupportMessage msg = new SupportMessage();
+            msg.setRequestId(requestId);
+            msg.setAuthorRole(SupportMessage.Role.MEMBER);
+            msg.setBody(body);
+            msg.setSentAt(clock.instant());
+            messages.save(msg);
+        }
+        request.setStatus(SupportRequest.Status.OPEN);
+        requests.save(request);
+        log.info("Account {} replied on support request {}", userId, requestId);
+        return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
+            messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
+    }
+
+    /** Marks the member's own request as resolved (CLOSED). */
+    @Transactional
+    public SupportDtos.Request resolve(Long userId, Long requestId) {
+        SupportRequest request = requests.findById(requestId)
+            .filter(found -> Objects.equals(found.getUserId(), userId))
+            .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        request.setStatus(SupportRequest.Status.CLOSED);
+        requests.save(request);
+        log.info("Account {} marked support request {} resolved", userId, requestId);
+        return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
+            messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
+    }
+
+    /**
+     * Answers a request, appending a thread message and closing it on request, and tells its author by email when email
+     * can go (a visitor gets the answer itself, having no account to read it in): once the answer is saved, so Resend's
+     * answer time holds no transaction.
      */
     public SupportDtos.Request answer(Long adminId, Long requestId, SupportDtos.Answer answer) {
         record Answered(SupportDtos.Request dto, SupportRequest request, User author) {
@@ -253,10 +319,30 @@ public class SupportService {
         Answered answered = transactions.write(() -> {
             admin.requireAdmin(adminId);
             SupportRequest request = requests.findById(requestId).orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
-            request.setAnswer(answer.answer().strip());
-            request.setAnsweredAt(clock.instant());
+            String body = answer.answer().strip();
+            java.time.Instant now = clock.instant();
+            if (messages != null) {
+                if (request.getAnswer() != null && !request.getAnswer().isBlank() &&
+                    messages.findByRequestIdOrderBySentAtAscIdAsc(requestId).isEmpty()) {
+                    SupportMessage legacy = new SupportMessage();
+                    legacy.setRequestId(requestId);
+                    legacy.setAuthorRole(SupportMessage.Role.ADMIN);
+                    legacy.setBody(request.getAnswer());
+                    legacy.setSentAt(request.getAnsweredAt() != null ? request.getAnsweredAt() : now);
+                    messages.save(legacy);
+                }
+                SupportMessage msg = new SupportMessage();
+                msg.setRequestId(requestId);
+                msg.setAuthorRole(SupportMessage.Role.ADMIN);
+                msg.setBody(body);
+                msg.setSentAt(now);
+                messages.save(msg);
+            }
+            request.setAnswer(body);
+            request.setAnsweredAt(now);
             request.setStatus(answer.close() ? SupportRequest.Status.CLOSED : SupportRequest.Status.ANSWERED);
-            return new Answered(toDto(request, filesOf(List.of(request)).getOrDefault(request.getId(), List.of())), request,
+            return new Answered(toDto(request, filesOf(List.of(request)).getOrDefault(request.getId(), List.of()),
+                messagesOf(List.of(request)).getOrDefault(request.getId(), List.of())), request,
                 request.getUserId() == null ? null : users.findById(request.getUserId()).orElse(null));
         });
         if (answered.author() != null) {
@@ -299,8 +385,26 @@ public class SupportService {
         }
     }
 
+    private Map<Long, List<SupportDtos.Message>> messagesOf(Collection<SupportRequest> found) {
+        if (messages == null || found.isEmpty()) {
+            return Map.of();
+        }
+        return messages.findByRequestIdInOrderBySentAtAscIdAsc(found.stream().map(SupportRequest::getId).toList()).stream()
+            .collect(Collectors.groupingBy(SupportMessage::getRequestId,
+                Collectors.mapping(m -> new SupportDtos.Message(m.getId(), m.getAuthorRole().name(), m.getBody(), m.getSentAt()),
+                    Collectors.toList())));
+    }
+
     static SupportDtos.Request toDto(SupportRequest request, List<SupportDtos.Attachment> files) {
+        return toDto(request, files, List.of());
+    }
+
+    static SupportDtos.Request toDto(SupportRequest request, List<SupportDtos.Attachment> files, List<SupportDtos.Message> thread) {
+        List<SupportDtos.Message> effective = thread;
+        if ((effective == null || effective.isEmpty()) && request.getAnswer() != null && !request.getAnswer().isBlank()) {
+            effective = List.of(new SupportDtos.Message(null, SupportMessage.Role.ADMIN.name(), request.getAnswer(), request.getAnsweredAt()));
+        }
         return new SupportDtos.Request(request.getId(), request.getKind(), request.getSubject(), request.getDescription(), request.getContext(),
-            request.getStatus(), request.getAnswer(), request.getCreatedAt(), request.getAnsweredAt(), files);
+            request.getStatus(), request.getAnswer(), request.getCreatedAt(), request.getAnsweredAt(), files, effective);
     }
 }

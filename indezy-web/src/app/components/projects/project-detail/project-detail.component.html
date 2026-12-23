@@ -447,7 +447,7 @@
           <mat-card-content>
             @if (steps.length > 0) {
               <ol class="steps-timeline">
-                @for (step of steps; track step.id) {
+                @for (step of steps; track step.id; let i = $index) {
                   <li class="step-item" [class.done]="isStepDone(step)" [style.--status-color]="stepStatusColors[step.status]">
                     <span class="step-marker" aria-hidden="true"></span>
                     <div class="step-body">
@@ -469,6 +469,16 @@
                           }
                         </mat-menu>
                         <span class="step-actions">
+                          @if (steps.length > 1) {
+                            <button mat-icon-button type="button" (click)="moveStep(i, -1)" [disabled]="i === 0"
+                              [matTooltip]="'steps.moveUp' | translate" [attr.aria-label]="'steps.moveUp' | translate" data-step-move-up>
+                              <mat-icon>arrow_upward</mat-icon>
+                            </button>
+                            <button mat-icon-button type="button" (click)="moveStep(i, 1)" [disabled]="i === steps.length - 1"
+                              [matTooltip]="'steps.moveDown' | translate" [attr.aria-label]="'steps.moveDown' | translate" data-step-move-down>
+                              <mat-icon>arrow_downward</mat-icon>
+                            </button>
+                          }
                           @if (step.date) {
                             <button mat-icon-button (click)="downloadStepIcs(step)"
                               [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate">

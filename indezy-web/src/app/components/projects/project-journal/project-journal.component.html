@@ -61,7 +61,7 @@
               <mat-label>{{ 'projects.journal.contact' | translate }}</mat-label>
               <mat-select formControlName="contactId">
                 @for (contact of contacts; track contact.id) {
-                  <mat-option [value]="contact.id">{{ nameOf(contact) }} · {{ contact.clientName }}</mat-option>
+                  <mat-option [value]="contact.id">{{ nameOf(contact) }} · {{ contact.clientName }}@if (contact.doNotContact) { · {{ 'emails.askedNotToBeContacted' | translate }} }</mat-option>
                 }
               </mat-select>
             </mat-form-field>
@@ -78,6 +78,12 @@
               </mat-select>
             </mat-form-field>
           </div>
+          @if (selectedContactDnc; as dnc) {
+            <p class="dnc-warning" role="status" data-journal-dnc-warning>
+              <mat-icon aria-hidden="true">block</mat-icon>
+              {{ 'emails.doNotContactWarning' | translate:{ name: nameOf(dnc) } }}
+            </p>
+          }
           <div class="form-row">
             <mat-button-toggle-group formControlName="direction" [attr.aria-label]="'contacts.interactions.direction' | translate">
               <mat-button-toggle value="OUTGOING">{{ 'contacts.interactions.directions.OUTGOING' | translate }}</mat-button-toggle>
@@ -102,7 +108,7 @@
           <p class="journal-empty">{{ 'projects.journal.noContacts' | translate }}</p>
         }
         <div class="journal-actions">
-          <button mat-button type="button" (click)="recording = false">{{ 'common.cancel' | translate }}</button>
+          <button mat-button type="button" (click)="cancelExchange()">{{ 'common.cancel' | translate }}</button>
           <button mat-flat-button color="primary" type="submit"
             [disabled]="!contacts.length || exchangeForm.invalid || isSavingExchange">{{ 'common.save' | translate }}</button>
         </div>
@@ -110,21 +116,51 @@
     }
 
     @if (entries.length > 0) {
+      <div class="journal-filter-bar">
+        <mat-button-toggle-group [(ngModel)]="filter" hideSingleSelectionIndicator
+          [attr.aria-label]="'common.filter' | translate" data-journal-filter>
+          <mat-button-toggle value="all">{{ 'common.all' | translate }} ({{ entries.length }})</mat-button-toggle>
+          <mat-button-toggle value="notes">{{ 'projects.journal.filterNotes' | translate }} ({{ notes.length }})</mat-button-toggle>
+          <mat-button-toggle value="exchanges">{{ 'projects.journal.filterExchanges' | translate }} ({{ exchanges.length }})</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
       <div class="journal-timeline">
-        @for (entry of entries; track entry.kind + entry.at + (entry.kind === 'note' ? entry.note.id : entry.exchange.id)) {
+        @for (entry of filteredEntries; track entry.kind + entry.at + (entry.kind === 'note' ? entry.note.id : entry.exchange.id)) {
           @if (entry.kind === 'note') {
-            <div class="journal-entry">
+            <div class="journal-entry" [attr.data-journal-note]="entry.note.id">
               <div class="journal-entry-header">
                 <span class="journal-date">{{ entry.note.createdAt | date:'d MMM y, HH:mm' }}</span>
-                <button mat-icon-button color="warn" class="journal-delete"
-                        [attr.aria-label]="'common.delete' | translate" (click)="deleteNote(entry.note.id)">
-                  <mat-icon>delete</mat-icon>
-                </button>
+                <span class="entry-actions">
+                  @if (editingNoteId !== entry.note.id) {
+                    <button mat-icon-button type="button" [attr.aria-label]="'common.edit' | translate"
+                            (click)="startEditNote(entry.note)" data-journal-note-edit>
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  }
+                  <button mat-icon-button color="warn" class="journal-delete"
+                          [attr.aria-label]="'common.delete' | translate" (click)="deleteNote(entry.note.id)">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </span>
               </div>
-              <div class="journal-content" [innerHTML]="renderMarkdown(entry.note.content)"></div>
+              @if (editingNoteId === entry.note.id) {
+                <div class="note-edit-form" data-journal-note-edit-form>
+                  <mat-form-field appearance="outline" class="journal-input">
+                    <textarea matInput rows="3" [(ngModel)]="editingNoteContent" [maxlength]="freeTextMax"></textarea>
+                  </mat-form-field>
+                  <div class="journal-actions">
+                    <button mat-button type="button" (click)="cancelEditNote()">{{ 'common.cancel' | translate }}</button>
+                    <button mat-flat-button color="primary" type="button"
+                            [disabled]="!editingNoteContent.trim() || isSavingNote"
+                            (click)="saveEditNote(entry.note)" data-journal-note-save>{{ 'common.save' | translate }}</button>
+                  </div>
+                </div>
+              } @else {
+                <div class="journal-content" [innerHTML]="renderMarkdown(entry.note.content)"></div>
+              }
             </div>
           } @else {
-            <div class="journal-entry exchange-entry">
+            <div class="journal-entry exchange-entry" [attr.data-journal-exchange]="entry.exchange.id">
               <div class="journal-entry-header">
                 <span class="exchange-title">
                   <mat-icon aria-hidden="true">{{ icons[entry.exchange.channel] }}</mat-icon>
@@ -136,7 +172,19 @@
                       : entry.exchange.replied === false ? 'UNANSWERED' : 'WAITING') | translate }}
                   }
                 </span>
-                <span class="journal-date">{{ entry.exchange.occurredOn | date:'d MMM y' }}</span>
+                <span class="entry-actions">
+                  <span class="journal-date">{{ entry.exchange.occurredOn | date:'d MMM y' }}</span>
+                  @if (entry.exchange.id && entry.exchange.contactId) {
+                    <button mat-icon-button type="button" [attr.aria-label]="'common.edit' | translate"
+                            (click)="startEditExchange(entry.exchange)" data-journal-exchange-edit>
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button mat-icon-button type="button" color="warn" [attr.aria-label]="'common.delete' | translate"
+                            (click)="deleteExchange(entry.exchange)" data-journal-exchange-delete>
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  }
+                </span>
               </div>
               @if (entry.exchange.summary) {
                 <div class="journal-content">{{ entry.exchange.summary }}</div>

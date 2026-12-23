@@ -16,7 +16,7 @@
           @if (season.active) {
             <span class="season-badge running">{{ 'seasons.running' | translate }}</span>
           }
-          <span class="option-dates">{{ formatRange(season) }}</span>
+          <span class="option-dates">{{ formatRange(season) }}@if (season.projectCount) { · {{ countKey('seasons.opportunityCount', season.projectCount) | translate:{ count: season.projectCount } }} }</span>
         </mat-option>
       }
     </mat-select>
@@ -39,10 +39,16 @@
         <mat-icon>edit</mat-icon>
         <span>{{ 'seasons.edit' | translate }}</span>
       </button>
-      @if (!selectedSeason.endDate) {
+      @if (canClose(selectedSeason)) {
         <button mat-menu-item (click)="closeSelected()">
           <mat-icon>sports_score</mat-icon>
           <span>{{ 'seasons.close' | translate }}</span>
+        </button>
+      }
+      @if (canReopen(selectedSeason)) {
+        <button mat-menu-item (click)="reopenSelected()">
+          <mat-icon>replay</mat-icon>
+          <span>{{ 'seasons.reopen' | translate }}</span>
         </button>
       }
       <button mat-menu-item (click)="deleteSelected()">

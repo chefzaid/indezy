@@ -5,10 +5,68 @@
     </a>
   </app-page-header>
 
+  @if (data && data.pins.length > 0) {
+    <div class="map-filters" data-map-filters>
+      @if (seasonOptions.length > 0) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'seasons.label' | translate }}</mat-label>
+          <mat-select [(ngModel)]="seasonFilter" (ngModelChange)="onFilterChange()" data-map-season>
+            <mat-option value="">{{ 'seasons.all' | translate }}</mat-option>
+            @for (season of seasonOptions; track season.id) {
+              <mat-option [value]="season.id">{{ season.name }}</mat-option>
+            }
+            <mat-option value="none">{{ 'seasons.none' | translate }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'projects.workMode' | translate }}</mat-label>
+        <mat-select [(ngModel)]="workModeFilter" (ngModelChange)="onFilterChange()" data-map-workmode>
+          <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+          @for (mode of workModes; track mode) {
+            <mat-option [value]="mode">{{ 'projects.workModes.' + mode | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'projects.pricingKind.label' | translate }}</mat-label>
+        <mat-select [(ngModel)]="pricingKindFilter" (ngModelChange)="onFilterChange()" data-map-pricing>
+          <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+          <mat-option value="REGIE">{{ 'projects.pricingKind.REGIE' | translate }}</mat-option>
+          <mat-option value="FORFAIT">{{ 'projects.pricingKind.FORFAIT' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      @if (esnOptions.length > 0) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'projects.intermediary' | translate }}</mat-label>
+          <mat-select [(ngModel)]="esnFilter" (ngModelChange)="onFilterChange()" data-map-esn>
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            <mat-option value="__direct__">{{ 'projects.map.directOnly' | translate }}</mat-option>
+            @for (esn of esnOptions; track esn) {
+              <mat-option [value]="esn">{{ esn }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (hasActiveFilters) {
+        <button mat-button type="button" (click)="clearFilters()" data-map-clear-filters>
+          <mat-icon>filter_alt_off</mat-icon>
+          {{ 'common.clearFilters' | translate }}
+        </button>
+      }
+    </div>
+  }
+
   <ul class="map-legend" [attr.aria-label]="'projects.map.legend' | translate" data-map-legend>
     <li><span class="dot home" aria-hidden="true"></span>{{ 'projects.map.home' | translate }}</li>
     @for (stage of stages; track stage) {
-      <li><span class="dot stage-dot" [style.--dot-color]="colors[stage]" aria-hidden="true"></span>{{ 'projects.statuses.' + stage | translate }}</li>
+      <li>
+        <button type="button" class="legend-toggle" [class.hidden-stage]="isStageHidden(stage)"
+          [attr.aria-pressed]="!isStageHidden(stage)" [attr.data-legend-stage]="stage" (click)="toggleStage(stage)">
+          <span class="dot stage-dot" [style.--dot-color]="colors[stage]" aria-hidden="true"></span>
+          {{ 'projects.statuses.' + stage | translate }}
+        </button>
+      </li>
     }
   </ul>
 
@@ -24,7 +82,10 @@
 
   @if (data) {
     <p class="map-summary" data-map-summary>
-      {{ countKey('projects.map.placed', data.pins.length) | translate:{ count: data.pins.length } }}
+      {{ countKey('projects.map.placed', visiblePinsCount) | translate:{ count: visiblePinsCount } }}
+      @if (visiblePinsCount !== data.pins.length) {
+        ({{ 'projects.map.ofTotal' | translate:{ total: data.pins.length } }})
+      }
       @if (data.unplaced > 0) {
         · {{ 'projects.map.unplaced' | translate:{ count: data.unplaced } }}
       }

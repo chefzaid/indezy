@@ -35,6 +35,36 @@
 
   }
 
+  .journal-filter-bar {
+    margin-bottom: 12px;
+  }
+
+  .entry-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .note-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+
+    .journal-input {
+      width: 100%;
+    }
+  }
+
+  .dnc-warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 8px;
+    color: var(--app-warning, #b26a00);
+    font-size: 0.875rem;
+  }
+
   .journal-timeline {
     display: flex;
     flex-direction: column;

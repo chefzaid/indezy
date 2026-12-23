@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -56,12 +57,21 @@ public class PipelineTemplateController {
         return ResponseEntity.status(HttpStatus.CREATED).body(templateService.createFromSteps(freelanceId, request));
     }
 
-    @Operation(summary = "Add a template's steps to an opportunity, to plan")
+    @Operation(summary = "Update a template's name and steps")
+    @PutMapping("/{id}")
+    public PipelineTemplateDto update(@PathVariable Long id, @Valid @RequestBody PipelineTemplateStepsRequest request) {
+        accessGuard.requirePipelineTemplate(id);
+        return templateService.update(id, request);
+    }
+
+    @Operation(summary = "Add (or replace) a template's steps on an opportunity, to plan")
     @PostMapping("/{id}/apply/{projectId}")
-    public List<InterviewStepDto> apply(@PathVariable Long id, @PathVariable Long projectId) {
+    public List<InterviewStepDto> apply(@PathVariable Long id,
+                                        @PathVariable Long projectId,
+                                        @RequestParam(defaultValue = "false") boolean replace) {
         accessGuard.requirePipelineTemplate(id);
         accessGuard.requireProject(projectId);
-        return templateService.apply(id, projectId);
+        return templateService.apply(id, projectId, replace);
     }
 
     @Operation(summary = "Delete a template; the steps it created stay")

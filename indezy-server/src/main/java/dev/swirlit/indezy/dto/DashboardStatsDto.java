@@ -366,6 +366,8 @@ public class DashboardStatsDto {
         private int count;
         private int opportunities;
         private int interviews;
+        private int interactions;
+        private int notes;
         /** The first {@code ACTIVITY_ITEMS} of the day, opportunities first. */
         @Builder.Default
         private List<ActivityItem> items = new ArrayList<>();

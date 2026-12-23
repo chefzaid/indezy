@@ -29,7 +29,9 @@ public interface InterviewStepRepository extends JpaRepository<InterviewStep, Lo
     @Query("UPDATE InterviewStep s SET s.reminderPushedAt = :now WHERE s.id = :id AND s.reminderPushedAt IS NULL")
     int claimReminder(@Param("id") Long id, @Param("now") Instant now);
 
-    @Query("SELECT s FROM InterviewStep s WHERE s.project.id = :projectId ORDER BY s.date ASC")
+    @Query("SELECT s FROM InterviewStep s WHERE s.project.id = :projectId " +
+        "ORDER BY CASE WHEN s.date IS NULL THEN 1 ELSE 0 END ASC, s.date ASC, " +
+        "CASE WHEN s.position IS NULL THEN 1 ELSE 0 END ASC, s.position ASC, s.id ASC")
     List<InterviewStep> findByProjectIdOrderByDate(@Param("projectId") Long projectId);
 
     @Query("SELECT s FROM InterviewStep s WHERE s.project.freelance.id = :freelanceId AND s.date BETWEEN :startDate AND :endDate")

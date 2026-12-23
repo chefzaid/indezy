@@ -63,6 +63,8 @@ interface TemplateChoice {
     .cv-choice { margin: 4px 0 4px 40px; max-width: calc(100% - 40px); }
     .send-hint { margin: 0 0 0 40px; color: var(--app-text-muted); font-size: .8125rem; }
     .refused { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; color: var(--app-warning, #b26a00); font-size: .875rem; }
+    .overwrite-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; margin-bottom: 12px;
+      border-radius: var(--app-radius, 6px); border: 1px solid var(--app-warning, #b26a00); font-size: .875rem; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
@@ -77,6 +79,9 @@ export class ProjectEmailDialogComponent implements OnInit {
   polishing = false;
   /** The subject and message before the last polish, to undo it. */
   beforePolish: { subject: string; body: string } | null = null;
+  /** Shown when switching template or recipient would overwrite manual or AI edits. */
+  overwriteWarning = false;
+  private lastFilled: { subject: string; body: string } | null = null;
   private readonly ai = inject(AiService);
   private readonly cvVersions = inject(CvVersionService);
   /** The CV versions kept with the opportunity, the latest first: the one attached to an email is picked among them. */
@@ -154,6 +159,37 @@ export class ProjectEmailDialogComponent implements OnInit {
     });
   }
 
+  /** Called from template/recipient selects: warns before overwriting manual or AI-polished edits. */
+  onSelectionChange(): void {
+    if (this.hasEdits()) {
+      this.overwriteWarning = true;
+      return;
+    }
+    this.fill();
+  }
+
+  /** Replaces the current manual/AI edits with the newly chosen template and recipient. */
+  confirmOverwrite(): void {
+    this.overwriteWarning = false;
+    this.beforePolish = null;
+    this.fill();
+  }
+
+  /** Keeps current subject and body as typed and dismisses the overwrite warning. */
+  keepEdits(): void {
+    this.overwriteWarning = false;
+  }
+
+  private hasEdits(): boolean {
+    if (this.beforePolish) {
+      return true;
+    }
+    if (!this.lastFilled) {
+      return false;
+    }
+    return this.form.value.subject !== this.lastFilled.subject || this.form.value.body !== this.lastFilled.body;
+  }
+
   /** Writes the chosen template for the chosen recipient, over what was typed. */
   fill(): void {
     const template = this.templates.find(choice => choice.key === this.form.value.template);
@@ -161,7 +197,11 @@ export class ProjectEmailDialogComponent implements OnInit {
       return;
     }
     const values = this.values();
-    this.form.patchValue({ subject: fillTemplate(template.subject, values), body: fillTemplate(template.body, values) });
+    const subject = fillTemplate(template.subject, values);
+    const body = fillTemplate(template.body, values);
+    this.lastFilled = { subject, body };
+    this.overwriteWarning = false;
+    this.form.patchValue({ subject, body });
   }
 
   /** Whether the message still names a variable without a value. */
@@ -254,10 +294,13 @@ export class ProjectEmailDialogComponent implements OnInit {
   private values(): EmailValues {
     const contact = this.recipient();
     const profile = this.profile;
+    const publicProfile = profile?.publicProfileSlug
+      ? `${globalThis.location?.origin ?? ''}/p/${profile.publicProfileSlug}` : undefined;
     return {
       firstName: contact?.firstName,
       lastName: contact?.lastName,
       company: contact?.clientName ?? this.project.middlemanName ?? this.project.clientName,
+      endClient: this.project.clientName,
       role: this.project.role,
       rate: this.project.pricingKind === 'FORFAIT' && this.project.fixedBudget
         ? `${formatNumber(this.project.fixedBudget, this.locale, '1.0-0')} €`
@@ -265,6 +308,9 @@ export class ProjectEmailDialogComponent implements OnInit {
       availability: profile?.availabilityDate ? formatDate(profile.availabilityDate, 'longDate', this.locale) : undefined,
       myName: profile ? `${profile.firstName ?? ''} ${profile.lastName ?? ''}` : undefined,
       myPhone: profile?.phone,
+      myEmail: profile?.email,
+      myTitle: profile?.position,
+      publicProfile,
       // Who keeps the recipient's details, why, and how to see or erase them (GDPR article 14).
       privacyNotice: profile ? this.translate.instant('emails.privacyNotice', { name: `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim(),
         basis: this.translate.instant(`contacts.privacy.bases.${contact?.legalBasis ?? 'LEGITIMATE_INTEREST'}`).toLowerCase() }) : undefined

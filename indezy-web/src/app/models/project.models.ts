@@ -167,6 +167,8 @@ export interface ProjectDto {
   sourceName?: string;
   seasonId?: number;
   seasonName?: string;
+  /** When true on creation, keeps the opportunity outside any season even while one is running. */
+  noSeason?: boolean;
   totalRevenue?: number;
   margin?: number;
   marginPercentage?: number;
@@ -397,17 +399,19 @@ export interface ProcessDuration {
 export interface ActivityDay {
   date: string;
   count: number;
-  /** Opportunities created and interview steps held that day. */
+  /** Opportunities created, interview steps held, exchanges logged, and notes written that day. */
   opportunities?: number;
   interviews?: number;
+  interactions?: number;
+  notes?: number;
   /** The first few of the day's activity, opportunities first. */
   items?: ActivityItem[];
 }
 
-/** An opportunity created or an interview step held on a day of the activity heatmap. */
+/** An opportunity created, interview step held, exchange logged, or note written on a day of the activity heatmap. */
 export interface ActivityItem {
-  kind: 'OPPORTUNITY' | 'INTERVIEW';
-  /** The opportunity's role, or the step's title. */
+  kind: 'OPPORTUNITY' | 'INTERVIEW' | 'INTERACTION' | 'NOTE';
+  /** The opportunity's role, step's title, exchange summary, or note excerpt. */
   label: string | null;
   client: string | null;
   projectId: number | null;
@@ -451,6 +455,7 @@ export interface CreateProjectDto {
   middlemanId?: number;
   sourceId?: number;
   seasonId?: number;
+  noSeason?: boolean;
 }
 
 /** One change applied to several opportunities at once, from the Kanban board's or the list's selection. */
@@ -473,6 +478,7 @@ export interface ProjectAttachment {
   sizeBytes: number;
   createdAt: string;
   inline: boolean;
+  cvProfileId?: number | null;
 }
 
 /** An opportunity for the end client of a mission won through an ESN, while that ESN's non-solicitation clause runs. */

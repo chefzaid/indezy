@@ -14,6 +14,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { UserManagementService, TwoFactorSetup } from '../../services/user-management/user-management.service';
+import { AuthService } from '../../services/auth/auth.service';
 import { UserProfile, UserPreferences, PasswordChangeRequest } from '../../models/user-management.models';
 import { VEHICLE_HORSEPOWERS, VEHICLE_TYPES, VehicleType } from '../../models/expense.models';
 import { TranslateModule } from '@ngx-translate/core';
@@ -25,6 +26,7 @@ import { ProfileCvCardComponent } from './cv-card/profile-cv-card.component';
 import { ProfileCvProfilesComponent } from './cv-profiles/profile-cv-profiles.component';
 import { BlockedPublishersComponent } from './blocked-publishers/blocked-publishers.component';
 import { EmailTemplatesSettingsComponent } from './email-templates-settings/email-templates-settings.component';
+import { PipelineTemplatesSettingsComponent } from './pipeline-templates-settings/pipeline-templates-settings.component';
 import { LANGUAGE_STORAGE_KEY, fromIsoDate, getSavedLanguage, toIsoDate } from '../../shared/locale/app-locale';
 import { ThemeService } from '../../shared/theme/theme.service';
 import { passwordMaxBytes } from '../../shared/utils/password-max-bytes';
@@ -61,7 +63,7 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
     ProfileDataImportComponent, ProfilePublicPageComponent, ProfileNetworkComponent, ProfilePrivacyComponent, ProfileSessionsComponent, ProfileApiTokensComponent,
     ProfileWebhooksComponent, ProfileAccountDeletionComponent,
     ProfileNotificationsComponent, ProfileBillingComponent, ProfilePersonalInfoComponent, ProfileCareerComponent, ProfileCvCardComponent, ProfileCvProfilesComponent, BillingTemplatesComponent,
-    BlockedPublishersComponent, EmailTemplatesSettingsComponent, ReactiveFormsModule, FormsModule, TranslateModule,
+    BlockedPublishersComponent, EmailTemplatesSettingsComponent, PipelineTemplatesSettingsComponent, ReactiveFormsModule, FormsModule, TranslateModule,
     MatCardModule, MatButtonModule, MatIconModule, MatTabsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatSlideToggleModule, MatProgressSpinnerModule
 ],
@@ -72,6 +74,7 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
 export class ProfileComponent implements OnInit, LeavesUnsaved {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
+  private readonly authService = inject(AuthService);
 
   /**
    * Whether leaving would lose what was typed and not saved, each saved by its button: the profile and the preferences,
@@ -426,6 +429,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       this.userManagementService.updateUserProfile(updatedProfile).subscribe({
         next: (profile: UserProfile) => {
           this.userProfile = profile;
+          this.authService.updateCurrentUser?.({ firstName: profile.firstName, lastName: profile.lastName });
           this.isUpdating = false;
           this.profileForm.markAsPristine();
           if (suggestionInputsChanged(before, profile)) {

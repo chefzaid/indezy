@@ -66,11 +66,24 @@ public class InterviewStepController {
         return interviewStepService.update(id, interviewStepDto);
     }
 
+    public record ReorderRequest(List<Long> stepIds) {
+    }
+
     @Operation(summary = "Change the status of an interview step")
     @PatchMapping("/{id}/status")
-    public InterviewStepDto updateInterviewStepStatus(@PathVariable Long id, @RequestParam StepStatus status) {
+    public InterviewStepDto updateInterviewStepStatus(@PathVariable Long id,
+                                                      @RequestParam StepStatus status,
+                                                      @RequestParam(required = false) Long version) {
         accessGuard.requireInterviewStep(id);
-        return interviewStepService.updateStatus(id, status);
+        return interviewStepService.updateStatus(id, status, version);
+    }
+
+    @Operation(summary = "Reorder the interview steps of an opportunity")
+    @PatchMapping("/by-project/{projectId}/reorder")
+    public List<InterviewStepDto> reorderSteps(@PathVariable Long projectId,
+                                               @RequestBody ReorderRequest request) {
+        accessGuard.requireProject(projectId);
+        return interviewStepService.reorder(projectId, request.stepIds());
     }
 
     @Operation(summary = "Download a single interview step as an .ics file")

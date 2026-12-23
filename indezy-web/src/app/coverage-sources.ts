@@ -195,6 +195,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/profile/notifications/profile-notifications.component',
   'components/profile/password-rejection',
   'components/profile/personal-info/profile-personal-info.component',
+  'components/profile/pipeline-templates-settings/pipeline-templates-settings.component',
   'components/profile/privacy/profile-privacy.component',
   'components/profile/profile-languages',
   'components/profile/profile.component',

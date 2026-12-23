@@ -56,6 +56,20 @@ public class ProjectNoteService {
         return toDto(saved);
     }
 
+    public ProjectNoteDto updateNote(Long projectId, Long noteId, String content) {
+        log.debug("Updating note {} on project {}", noteId, projectId);
+        ProjectNote note = projectNoteRepository.findById(noteId)
+            .orElseThrow(() -> new ResourceNotFoundException(
+                String.format(ErrorMessages.PROJECT_NOTE_NOT_FOUND, noteId)));
+        if (note.getProject() == null || !note.getProject().getId().equals(projectId)) {
+            throw new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOTE_NOT_FOUND, noteId));
+        }
+        note.setContent(content);
+        ProjectNote saved = projectNoteRepository.save(note);
+        log.info("Updated note {} on project {}", noteId, projectId);
+        return toDto(saved);
+    }
+
     public void deleteNote(Long projectId, Long noteId) {
         log.debug("Deleting note {} from project {}", noteId, projectId);
         ProjectNote note = projectNoteRepository.findById(noteId)

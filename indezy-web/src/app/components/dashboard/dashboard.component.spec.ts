@@ -380,7 +380,7 @@ describe('DashboardComponent', () => {
       expect(component.seasonDays({ ...season, startDate: isoDaysAgo(9) })).toBe(10);
       expect(component.seasonDays({ ...season, startDate: isoDaysAgo(30), endDate: isoDaysAgo(21) })).toBe(10);
       expect(component.seasonDays({ ...season, startDate: isoDaysAgo(2), endDate: isoDaysAgo(-30) })).toBe(3);
-      expect(component.seasonDays({ ...season, startDate: isoDaysAgo(-5) })).toBe(1);
+      expect(component.seasonDays({ ...season, startDate: isoDaysAgo(-5) })).toBe(0);
     });
 
     it('measures the average rate against the target of the season', () => {

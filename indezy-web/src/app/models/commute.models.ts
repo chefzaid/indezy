@@ -50,8 +50,17 @@ export interface OpportunityPin {
   projectId: number;
   role: string;
   clientName?: string | null;
+  middlemanName?: string | null;
   status: import('./project.models').ProjectStatus;
+  workMode?: import('./project.models').WorkMode | null;
+  pricingKind?: 'REGIE' | 'FORFAIT' | null;
+  dailyRate?: number | null;
+  fixedBudget?: number | null;
+  seasonId?: number | null;
+  seasonName?: string | null;
   place: string;
   latitude: number;
   longitude: number;
+  driveMinutes?: number | null;
+  transitMinutes?: number | null;
 }

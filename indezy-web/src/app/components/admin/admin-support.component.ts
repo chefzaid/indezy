@@ -64,7 +64,14 @@ import { saveBlob } from '../../shared/utils/download-file';
                   }
                 </div>
               }
-              @if (entry.request.answer) {
+              @if (entry.request.messages?.length) {
+                @for (msg of entry.request.messages; track $index) {
+                  <div class="answer" [class.member-msg]="msg.authorRole === 'MEMBER'">
+                    <p class="meta">{{ (msg.authorRole === 'MEMBER' ? 'support.memberReplied' : 'support.answered') | translate:{ date: (msg.sentAt | date:'medium') } }}</p>
+                    <p>{{ msg.body }}</p>
+                  </div>
+                }
+              } @else if (entry.request.answer) {
                 <p class="answer">{{ entry.request.answer }}</p>
               }
               @if (entry.request.status !== 'CLOSED') {

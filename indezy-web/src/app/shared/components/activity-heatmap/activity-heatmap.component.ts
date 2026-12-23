@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Input, OnChanges, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -8,7 +9,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ActivityDay, ActivityItem } from '../../../models';
-import { AppLanguage, getAppLocale, getSavedLanguage, toIsoDate } from '../../locale/app-locale';
+import { Season } from '../../../models/season.models';
+import { AppLanguage, fromIsoDate, getAppLocale, getSavedLanguage, toIsoDate } from '../../locale/app-locale';
 
 /** A day of the heatmap: its date, how much happened and what. */
 export interface HeatmapCell {
@@ -19,6 +21,8 @@ export interface HeatmapCell {
   ariaLabel: string;
   opportunities: number;
   interviews: number;
+  interactions: number;
+  notes: number;
   items: ActivityItem[];
   /** Its column (week) and row (0 for Monday). */
   week: number;
@@ -31,15 +35,15 @@ export interface MonthLabel {
   name: string;
 }
 
+export type HeatmapRange = 'rolling' | 'season' | number;
+
 /**
- * GitHub-style activity heatmap: a column per week (Monday to Sunday) over the last year, each day shaded by how many
- * opportunities were created and interview steps held, with the months above and the weekdays beside. A day grows on
- * hover or focus and tells what happened (the date, the counts, the first opportunities and steps); a click or Enter
- * keeps its card open, its opportunities a click away. The arrows move between days, as in a calendar.
+ * GitHub-style activity heatmap: a column per week (Monday to Sunday) over the last year (or a chosen calendar year
+ * or season), each day shaded by how many opportunities, interview steps, contact exchanges, and notes happened.
  */
 @Component({
   selector: 'app-activity-heatmap',
-  imports: [TranslateModule, DatePipe, RouterLink, OverlayModule, A11yModule, MatIconModule],
+  imports: [TranslateModule, DatePipe, FormsModule, RouterLink, OverlayModule, A11yModule, MatIconModule],
   templateUrl: './activity-heatmap.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./activity-heatmap.component.scss']
@@ -62,7 +66,12 @@ export class ActivityHeatmapComponent implements OnChanges {
   @Input() activity: ActivityDay[] = [];
   /** The last day shown; today by default. */
   @Input() today: Date | null = null;
+  /** Optional currently selected season, enabling a "Current season" range option. */
+  @Input() season: Season | null = null;
   @ViewChild('scroller') scroller?: ElementRef<HTMLElement>;
+
+  selectedRange: HeatmapRange = 'rolling';
+  availableYears: number[] = [];
 
   weeks: HeatmapCell[][] = [];
   cells: HeatmapCell[] = [];
@@ -87,6 +96,10 @@ export class ActivityHeatmapComponent implements OnChanges {
   ];
 
   ngOnChanges(): void {
+    this.updateAvailableYears();
+    if (this.selectedRange === 'season' && !this.season) {
+      this.selectedRange = 'rolling';
+    }
     this.rebuild();
     this.focusDate = this.cells.at(-1)?.date ?? '';
     this.close();
@@ -99,19 +112,61 @@ export class ActivityHeatmapComponent implements OnChanges {
     });
   }
 
+  setRange(range: HeatmapRange): void {
+    this.selectedRange = range;
+    this.rebuild();
+    this.focusDate = this.cells.at(-1)?.date ?? '';
+    this.close();
+  }
+
+  private updateAvailableYears(): void {
+    const refYear = (this.today ?? new Date()).getFullYear();
+    const years = new Set<number>([refYear]);
+    for (const day of this.activity ?? []) {
+      const year = Number(day.date?.slice(0, 4));
+      if (Number.isInteger(year) && year >= 2000 && year <= refYear) {
+        years.add(year);
+      }
+    }
+    this.availableYears = Array.from(years).sort((a, b) => b - a);
+  }
+
   private rebuild(): void {
-    this.weeks = this.buildWeeks(this.activity ?? [], this.today ?? new Date());
+    const ref = this.today ?? new Date();
+    const { start, end } = this.rangeBounds(ref);
+    this.weeks = this.buildWeeksInRange(this.activity ?? [], start, end);
     this.cells = this.weeks.flat();
     this.months = this.monthLabels(this.weeks);
     this.weekdays = this.weekdayNames();
     this.summarize();
   }
 
-  /** Builds ~53 week-columns of daily cells ending at {@code today}. */
+  private rangeBounds(today: Date): { start: Date; end: Date } {
+    const refEnd = this.atMidnight(today);
+    if (this.selectedRange === 'season' && this.season) {
+      const seasonStart = fromIsoDate(this.season.startDate) ?? this.addDays(refEnd, -364);
+      const seasonEnd = this.season.endDate ? (fromIsoDate(this.season.endDate) ?? refEnd) : refEnd;
+      const cappedEnd = seasonEnd.getTime() < refEnd.getTime() ? seasonEnd : refEnd;
+      const safeStart = seasonStart.getTime() <= cappedEnd.getTime() ? seasonStart : cappedEnd;
+      return { start: this.startOfWeek(safeStart), end: cappedEnd };
+    }
+    if (typeof this.selectedRange === 'number') {
+      const yearStart = new Date(this.selectedRange, 0, 1);
+      const yearEnd = this.selectedRange === refEnd.getFullYear() ? refEnd : new Date(this.selectedRange, 11, 31);
+      return { start: this.startOfWeek(yearStart), end: yearEnd };
+    }
+    return { start: this.startOfWeek(this.addDays(refEnd, -364)), end: refEnd };
+  }
+
+  /** Builds ~53 week-columns of daily cells ending at {@code today} (exact 365-day rolling window aligned to Monday). */
   buildWeeks(activity: ActivityDay[], today: Date): HeatmapCell[][] {
-    const byDate = new Map(activity.map(day => [day.date, day]));
     const end = this.atMidnight(today);
-    const start = this.startOfWeek(this.addDays(end, -370));
+    const start = this.startOfWeek(this.addDays(end, -364));
+    return this.buildWeeksInRange(activity, start, end);
+  }
+
+  private buildWeeksInRange(activity: ActivityDay[], start: Date, end: Date): HeatmapCell[][] {
+    const byDate = new Map(activity.map(day => [day.date, day]));
     const dateFormat = new Intl.DateTimeFormat(this.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
     const weeks: HeatmapCell[][] = [];
@@ -129,6 +184,8 @@ export class ActivityHeatmapComponent implements OnChanges {
         ariaLabel: `${dateFormat.format(parsedDate)}: ${this.activities(count)}`,
         opportunities: found?.opportunities ?? 0,
         interviews: found?.interviews ?? 0,
+        interactions: found?.interactions ?? 0,
+        notes: found?.notes ?? 0,
         items: found?.items ?? [],
         week: weeks.length,
         weekday: (day.getDay() + 6) % 7
@@ -183,10 +240,14 @@ export class ActivityHeatmapComponent implements OnChanges {
     return count === 0 ? this.translate.instant('dashboard.heatmap.noActivity') : this.counted(count, 'activity', 'activities');
   }
 
-  /** "2 opportunities · 1 interview", leaving out what did not happen. */
+  /** "2 opportunities · 1 interview · 1 exchange · 1 note", leaving out what did not happen. */
   split(cell: HeatmapCell): string {
-    return [cell.opportunities ? this.counted(cell.opportunities, 'opportunity', 'opportunities') : '',
-      cell.interviews ? this.counted(cell.interviews, 'interview', 'interviews') : ''].filter(Boolean).join(' · ');
+    return [
+      cell.opportunities ? this.counted(cell.opportunities, 'opportunity', 'opportunities') : '',
+      cell.interviews ? this.counted(cell.interviews, 'interview', 'interviews') : '',
+      cell.interactions ? this.counted(cell.interactions, 'interaction', 'interactions') : '',
+      cell.notes ? this.counted(cell.notes, 'note', 'notes') : ''
+    ].filter(Boolean).join(' · ');
   }
 
   /** A count with its noun, singular or plural. */
@@ -267,7 +328,12 @@ export class ActivityHeatmapComponent implements OnChanges {
 
   /** A day of the card's list, by its kind. */
   icon(item: ActivityItem): string {
-    return item.kind === 'OPPORTUNITY' ? 'work_outline' : 'event';
+    switch (item.kind) {
+      case 'OPPORTUNITY': return 'work_outline';
+      case 'INTERACTION': return 'forum';
+      case 'NOTE': return 'sticky_note_2';
+      default: return 'event';
+    }
   }
 
   private focus(date: string): void {

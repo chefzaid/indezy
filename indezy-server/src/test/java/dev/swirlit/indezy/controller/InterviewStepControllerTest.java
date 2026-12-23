@@ -72,11 +72,11 @@ class InterviewStepControllerTest {
     @Test
     void updateAndStatusChange_ShouldCheckTheStepAndDelegate() {
         when(interviewStepService.update(eq(1L), any(InterviewStepDto.class))).thenReturn(step);
-        when(interviewStepService.updateStatus(1L, StepStatus.VALIDATED)).thenReturn(step);
+        when(interviewStepService.updateStatus(1L, StepStatus.VALIDATED, null)).thenReturn(step);
 
         assertThat(interviewStepController.updateInterviewStep(1L, step)).isEqualTo(step);
-        assertThat(interviewStepController.updateInterviewStepStatus(1L, StepStatus.VALIDATED)).isEqualTo(step);
-        verify(interviewStepService).updateStatus(1L, StepStatus.VALIDATED);
+        assertThat(interviewStepController.updateInterviewStepStatus(1L, StepStatus.VALIDATED, null)).isEqualTo(step);
+        verify(interviewStepService).updateStatus(1L, StepStatus.VALIDATED, null);
     }
 
     @Test

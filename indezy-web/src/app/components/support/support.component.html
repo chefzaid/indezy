@@ -82,10 +82,43 @@
             }
           </div>
         }
-        @if (request.answer) {
+        @if (request.messages?.length) {
+          <div class="thread" data-support-thread>
+            @for (msg of request.messages; track $index) {
+              <div class="answer" [class.member-reply]="msg.authorRole === 'MEMBER'" [attr.data-support-answer]="msg.authorRole === 'ADMIN' ? '' : null">
+                <p class="meta">
+                  {{ (msg.authorRole === 'MEMBER' ? 'support.youReplied' : 'support.answered') | translate:{ date: (msg.sentAt | date:'medium') } }}
+                </p>
+                <p>{{ msg.body }}</p>
+              </div>
+            }
+          </div>
+        } @else if (request.answer) {
           <div class="answer" data-support-answer>
             <p class="meta">{{ 'support.answered' | translate:{ date: (request.answeredAt | date:'medium') } }}</p>
             <p>{{ request.answer }}</p>
+          </div>
+        }
+        @if (request.status !== 'CLOSED') {
+          <div class="follow-up" data-support-follow-up>
+            <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+              <mat-label>{{ 'support.replyPlaceholder' | translate }}</mat-label>
+              <textarea matInput rows="2" maxlength="5000" [(ngModel)]="replyDrafts[request.id]"
+                [attr.data-support-reply-input]="request.id"></textarea>
+            </mat-form-field>
+            <div class="follow-up-actions">
+              <button mat-stroked-button type="button" (click)="markResolved(request)" [disabled]="resolving.has(request.id)"
+                [attr.data-support-resolve]="request.id">
+                <mat-icon>check_circle_outline</mat-icon>
+                {{ 'support.markResolved' | translate }}
+              </button>
+              <button mat-flat-button color="primary" type="button" (click)="sendReply(request)"
+                [disabled]="replying.has(request.id) || !(replyDrafts[request.id] || '').trim()"
+                [attr.data-support-reply-send]="request.id">
+                <mat-icon>reply</mat-icon>
+                {{ 'support.sendReply' | translate }}
+              </button>
+            </div>
           </div>
         }
       </mat-card-content>

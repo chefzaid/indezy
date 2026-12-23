@@ -338,7 +338,7 @@ class WorkspaceIsolationIntegrationTest extends TwoAccountsIntegrationTest {
     @Test
     void deletingASourceKeepsItsOpportunitiesAndProjectsWithNotesCanBeDeleted() {
         ResponseEntity<Map> source = call(alice, HttpMethod.POST, "/sources",
-            Map.of("name", "LinkedIn", "type", "SOCIAL_MEDIA", "freelanceId", alice.freelanceId()), Map.class);
+            Map.of("name", "Direct Outreach", "type", "SOCIAL_MEDIA", "freelanceId", alice.freelanceId()), Map.class);
         long sourceId = ((Number) source.getBody().get("id")).longValue();
         ResponseEntity<Map> project = call(alice, HttpMethod.POST, "/projects",
             Map.of("role", "Java Lead", "dailyRate", 650, "clientId", aliceClientId, "sourceId", sourceId), Map.class);

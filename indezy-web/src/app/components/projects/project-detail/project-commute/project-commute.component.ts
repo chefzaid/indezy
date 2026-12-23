@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -22,7 +23,7 @@ const HOURS_PER_DAY = 7;
 @Component({
   selector: 'app-project-commute',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DecimalPipe, RouterLink, MatCardModule, MatIconModule, TranslateModule],
+  imports: [DecimalPipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, TranslateModule],
   templateUrl: './project-commute.component.html',
   styleUrl: './project-commute.component.scss'
 })
@@ -35,16 +36,24 @@ export class ProjectCommuteComponent implements OnChanges {
   @Input() dailyRate: number | null | undefined = null;
 
   trips: CommuteInfoDto[] = [];
+  loadFailed = false;
 
   ngOnChanges(): void {
+    this.load();
+  }
+
+  load(): void {
     this.trips = [];
+    this.loadFailed = false;
     this.commuteService.getProjectCommute(this.projectId).subscribe({
       next: trips => {
         this.trips = trips;
+        this.loadFailed = false;
         this.changes.markForCheck();
       },
       error: () => {
         this.trips = [];
+        this.loadFailed = true;
         this.changes.markForCheck();
       }
     });

@@ -5,5 +5,7 @@ public enum SourceType {
     SOCIAL_MEDIA,
     EMAIL,
     CALL,
-    SMS
+    SMS,
+    REFERRAL,
+    NETWORK
 }

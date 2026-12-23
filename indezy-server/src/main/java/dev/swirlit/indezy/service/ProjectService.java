@@ -262,11 +262,11 @@ public class ProjectService {
             project.setSource(source);
         }
 
-        // Explicit season, otherwise the season running today (if any).
+        // Explicit season (or explicit "no season"), otherwise the season running today (if any).
         Long freelanceId = project.getFreelance() != null ? project.getFreelance().getId() : null;
         if (projectDto.getSeasonId() != null) {
             project.setSeason(seasonService.getSeasonOfFreelance(projectDto.getSeasonId(), freelanceId));
-        } else if (freelanceId != null) {
+        } else if (freelanceId != null && !Boolean.TRUE.equals(projectDto.getNoSeason())) {
             seasonService.findCurrentSeason(freelanceId).ifPresent(project::setSeason);
         }
         

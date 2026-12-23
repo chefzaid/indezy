@@ -1,8 +1,10 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.DashboardStatsDto;
+import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.ProjectNote;
 import dev.swirlit.indezy.util.SkillNames;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 
@@ -24,7 +26,7 @@ import java.util.function.Function;
  */
 final class DashboardAnalytics {
 
-    /** Days of prospection activity surfaced in the heatmap. */
+    /** Days of prospection activity surfaced in the heatmap (365 days plus up to 6 days for Monday alignment). */
     static final int HEATMAP_WINDOW_DAYS = 365;
     /** What a heatmap day lists of its activity, at most. */
     static final int ACTIVITY_ITEMS = 5;
@@ -36,12 +38,21 @@ final class DashboardAnalytics {
 
     /**
      * Counts prospection activity per day over the last {@link #HEATMAP_WINDOW_DAYS} days: each
-     * opportunity created and each interview step dated that day. Steps are expected to already be
-     * restricted to the window. Only days with activity are returned, ordered chronologically.
+     * opportunity created and each interview step dated that day.
      */
     static List<DashboardStatsDto.ActivityDay> buildActivityHeatmap(
             List<Project> projects, List<InterviewStep> steps, LocalDate today) {
-        LocalDate from = today.minusDays(HEATMAP_WINDOW_DAYS);
+        return buildActivityHeatmap(projects, steps, List.of(), List.of(), today);
+    }
+
+    /**
+     * Counts prospection activity per day over the last {@link #HEATMAP_WINDOW_DAYS} days (aligned to Monday of the
+     * starting week): opportunities created, interview steps held, contact interactions, and project notes.
+     */
+    static List<DashboardStatsDto.ActivityDay> buildActivityHeatmap(
+            List<Project> projects, List<InterviewStep> steps, List<ContactInteraction> interactions,
+            List<ProjectNote> notes, LocalDate today) {
+        LocalDate from = today.minusDays(HEATMAP_WINDOW_DAYS + 6L);
         Map<LocalDate, DashboardStatsDto.ActivityDay> days = new TreeMap<>();
 
         projects.stream().filter(project -> project.getCreatedAt() != null)
@@ -57,9 +68,42 @@ final class DashboardAnalytics {
         steps.stream().filter(step -> step.getDate() != null)
             .sorted(Comparator.comparing(InterviewStep::getDate))
             .forEach(step -> {
-                DashboardStatsDto.ActivityDay activity = day(days, step.getDate().toLocalDate());
-                activity.setInterviews(activity.getInterviews() + 1);
-                add(activity, "INTERVIEW", step.getTitle(), step.getProject());
+                LocalDate day = step.getDate().toLocalDate();
+                if (!day.isBefore(from) && !day.isAfter(today)) {
+                    DashboardStatsDto.ActivityDay activity = day(days, day);
+                    activity.setInterviews(activity.getInterviews() + 1);
+                    add(activity, "INTERVIEW", step.getTitle(), step.getProject());
+                }
+            });
+        interactions.stream().filter(interaction -> interaction.getOccurredOn() != null)
+            .sorted(Comparator.comparing(ContactInteraction::getOccurredOn))
+            .forEach(interaction -> {
+                LocalDate day = interaction.getOccurredOn();
+                if (!day.isBefore(from) && !day.isAfter(today)) {
+                    DashboardStatsDto.ActivityDay activity = day(days, day);
+                    activity.setInteractions(activity.getInteractions() + 1);
+                    String label = interaction.getSummary() != null && !interaction.getSummary().isBlank() ?
+                        interaction.getSummary().strip() :
+                        interaction.getChannel() != null ? interaction.getChannel().name() : null;
+                    if (label != null && label.length() > 60) {
+                        label = label.substring(0, 57) + "...";
+                    }
+                    add(activity, "INTERACTION", label, interaction.getProject());
+                }
+            });
+        notes.stream().filter(note -> note.getCreatedAt() != null)
+            .sorted(Comparator.comparing(ProjectNote::getCreatedAt))
+            .forEach(note -> {
+                LocalDate day = note.getCreatedAt().toLocalDate();
+                if (!day.isBefore(from) && !day.isAfter(today)) {
+                    DashboardStatsDto.ActivityDay activity = day(days, day);
+                    activity.setNotes(activity.getNotes() + 1);
+                    String content = note.getContent() == null ? null : note.getContent().strip().replaceAll("\\s+", " ");
+                    if (content != null && content.length() > 60) {
+                        content = content.substring(0, 57) + "...";
+                    }
+                    add(activity, "NOTE", content, note.getProject());
+                }
             });
         return List.copyOf(days.values());
     }

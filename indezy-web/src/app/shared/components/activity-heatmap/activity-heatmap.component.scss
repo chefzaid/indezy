@@ -5,6 +5,42 @@
   display: block;
 }
 
+.heatmap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+
+  .summary {
+    margin: 0;
+  }
+}
+
+.heatmap-range {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  .range-pill {
+    padding: 3px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--app-border);
+    background: transparent;
+    color: var(--app-text-muted);
+    font-size: 0.75rem;
+    cursor: pointer;
+
+    &.selected {
+      background: var(--app-link);
+      border-color: var(--app-link);
+      color: #fff;
+      font-weight: 500;
+    }
+  }
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;

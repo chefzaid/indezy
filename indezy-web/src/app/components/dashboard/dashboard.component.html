@@ -38,14 +38,18 @@
             <div>
               <h2 class="season-name">
                 {{ season.name }}
-                <span class="season-state" [class.running]="season.active" [class.closed]="!!season.endDate && !season.active">
-                  {{ (season.active ? 'seasons.running' : (season.endDate ? 'seasons.closed' : 'seasons.upcoming')) | translate }}
+                <span class="season-state" [class.running]="seasonState(season) === 'running'" [class.closed]="seasonState(season) === 'closed'">
+                  {{ ('seasons.' + seasonState(season)) | translate }}
                 </span>
               </h2>
               <p class="season-dates">
                 {{ season.startDate | date:'mediumDate' }} –
                 {{ season.endDate ? (season.endDate | date:'mediumDate') : ('seasons.ongoing' | translate) }}
-                · {{ countKey('seasons.dayCount', seasonDays(season)) | translate: { count: seasonDays(season) } }}
+                @if (seasonDays(season) > 0) {
+                  · {{ countKey('seasons.dayCount', seasonDays(season)) | translate: { count: seasonDays(season) } }}
+                } @else {
+                  · {{ 'seasons.notStarted' | translate }}
+                }
               </p>
             </div>
           </div>
@@ -241,7 +245,7 @@
               <app-dashboard-offers></app-dashboard-offers>
             }
             @case ('ANALYTICS') {
-              <app-dashboard-analytics [stats]="dashboardStats"></app-dashboard-analytics>
+              <app-dashboard-analytics [stats]="dashboardStats" [season]="selectedSeason"></app-dashboard-analytics>
             }
             @case ('RECENT') {
               <div class="recent-projects-section">

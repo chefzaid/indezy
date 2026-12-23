@@ -16,6 +16,7 @@ import { Season } from '../../../models/season.models';
 import { SeasonDialogComponent, SeasonDialogData } from '../season-dialog/season-dialog.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { toIsoDate } from '../../../shared/locale/app-locale';
+import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * Chooses which job-hunting season the dashboard shows ("all seasons" included) and manages
@@ -43,6 +44,7 @@ export class SeasonPickerComponent implements OnInit {
   @Output() readonly selectionChange = new EventEmitter<Season | null>();
 
   readonly ALL = ALL_SEASONS;
+  readonly countKey = countKey;
   seasons: Season[] = [];
   selection: SeasonSelection = ALL_SEASONS;
   loaded = false;
@@ -81,9 +83,20 @@ export class SeasonPickerComponent implements OnInit {
     }
   }
 
+  /** Whether the selected season can be closed (running now, with or without a future end date). */
+  canClose(season: Season): boolean {
+    return !!season.active;
+  }
+
+  /** Whether the selected season is closed and can be reopened as an ongoing season. */
+  canReopen(season: Season): boolean {
+    const today = toIsoDate(new Date())!;
+    return !season.active && (!!season.closed || (!!season.endDate && season.startDate <= today));
+  }
+
   /**
    * Ends the running season: it stops yesterday, so opportunities created from today on no longer
-   * join it (a season that started today ends today). Its dashboard stays available.
+   * join it (a season that started today ends today and is marked closed). Its dashboard stays available.
    */
   closeSelected(): void {
     const season = this.selectedSeason;
@@ -94,7 +107,7 @@ export class SeasonPickerComponent implements OnInit {
     yesterday.setDate(yesterday.getDate() - 1);
     const lastDay = toIsoDate(yesterday)!;
     const endDate = lastDay < season.startDate ? season.startDate : lastDay;
-    this.seasonService.update(season.id, { ...season, endDate }).subscribe({
+    this.seasonService.update(season.id, { ...season, endDate, closed: true }).subscribe({
       next: () => {
         this.notificationService.success('seasons.closedSuccess');
         this.reload(String(season.id));
@@ -111,15 +124,38 @@ export class SeasonPickerComponent implements OnInit {
     });
   }
 
+  /** Reopens a closed season by clearing its end date and closed flag. */
+  reopenSelected(): void {
+    const season = this.selectedSeason;
+    if (!season?.id) {
+      return;
+    }
+    this.seasonService.update(season.id, { ...season, endDate: null, closed: false }).subscribe({
+      next: () => {
+        this.notificationService.success('seasons.reopenedSuccess');
+        this.reload(String(season.id));
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+          this.reload(String(season.id));
+        } else {
+          this.notificationService.error('seasons.saveError');
+        }
+      }
+    });
+  }
+
   deleteSelected(): void {
     const season = this.selectedSeason;
     if (!season?.id) {
       return;
     }
+    const count = season.projectCount ?? 0;
     this.confirmDialog.confirm({
       titleKey: 'seasons.deleteTitle',
-      messageKey: 'seasons.deleteConfirm',
-      messageParams: { name: season.name },
+      messageKey: count > 0 ? countKey('seasons.deleteConfirmWithCount', count) : 'seasons.deleteConfirm',
+      messageParams: count > 0 ? { name: season.name, count } : { name: season.name },
       confirmKey: 'common.delete',
       danger: true
     }).subscribe(confirmed => {

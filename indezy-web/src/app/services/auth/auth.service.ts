@@ -248,6 +248,17 @@ export class AuthService {
     return this.getUserFromStorage();
   }
 
+  /** Merges updated profile fields (e.g. display name after onboarding or profile edit) into the cached session user. */
+  updateCurrentUser(patch: Partial<User>): void {
+    const current = this.getUserFromStorage();
+    if (!current) {
+      return;
+    }
+    const updated: User = { ...current, ...patch };
+    this.setUser(updated);
+    this.currentUserSubject.next(updated);
+  }
+
   isAuthenticated(): boolean {
     const token = this.getToken();
     if (!token) {

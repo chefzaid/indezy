@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Host
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, ParamMap } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -31,7 +31,7 @@ import { version as APP_VERSION } from '../../../../package.json';
  */
 @Component({
   selector: 'app-support',
-  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
+  imports: [DatePipe, FormsModule, ReactiveFormsModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatProgressSpinnerModule, MatSelectModule, TranslateModule, LoadFailedComponent, PageHeaderComponent],
   templateUrl: './support.component.html',
   styleUrls: ['./support.component.scss'],
@@ -72,6 +72,10 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   /** The screenshots or PDFs chosen to go with the request. */
   files: File[] = [];
   sending = false;
+  /** Draft follow-up reply text keyed by request id. */
+  replyDrafts: Record<number, string> = {};
+  replying = new Set<number>();
+  resolving = new Set<number>();
   /** Technical context shown before sending (rebuilt on param/language changes, not every CD cycle). */
   context = '';
   private pageParam: string | null = null;
@@ -192,6 +196,48 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
     this.support.file(attachment).subscribe({
       next: blob => saveBlob(blob, attachment.fileName),
       error: () => this.notifications.error('support.downloadError')
+    });
+  }
+
+  sendReply(request: SupportRequest): void {
+    const body = (this.replyDrafts[request.id] ?? '').trim();
+    if (!body || this.replying.has(request.id)) {
+      return;
+    }
+    this.replying.add(request.id);
+    this.support.reply(request.id, body).subscribe({
+      next: updated => {
+        this.replying.delete(request.id);
+        this.replyDrafts[request.id] = '';
+        this.requests = this.requests.map(item => item.id === updated.id ? updated : item);
+        this.notifications.success('support.replySent');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.replying.delete(request.id);
+        this.notifications.error('support.replyError');
+        this.changes.markForCheck();
+      }
+    });
+  }
+
+  markResolved(request: SupportRequest): void {
+    if (this.resolving.has(request.id) || request.status === 'CLOSED') {
+      return;
+    }
+    this.resolving.add(request.id);
+    this.support.resolve(request.id).subscribe({
+      next: updated => {
+        this.resolving.delete(request.id);
+        this.requests = this.requests.map(item => item.id === updated.id ? updated : item);
+        this.notifications.success('support.resolvedSuccess');
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.resolving.delete(request.id);
+        this.notifications.error('support.resolveError');
+        this.changes.markForCheck();
+      }
     });
   }
 

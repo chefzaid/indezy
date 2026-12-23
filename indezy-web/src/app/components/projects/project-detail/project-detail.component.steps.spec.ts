@@ -120,7 +120,7 @@ describe('ProjectDetailComponent steps', () => {
 
       fixture.componentInstance.setStepStatus(interview, StepStatus.PLANNED);
 
-      expect(stepService.updateStatus).toHaveBeenCalledWith(2, StepStatus.PLANNED);
+      expect(stepService.updateStatus).toHaveBeenCalledWith(2, StepStatus.PLANNED, undefined);
       expect(notifications.success).toHaveBeenCalledWith('steps.statusUpdated', 2000);
       expect(fixture.componentInstance.project?.totalSteps).toBe(3);
     });

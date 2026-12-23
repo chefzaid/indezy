@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -20,12 +21,12 @@ import { AttachmentPreviewDialogComponent } from './attachment-preview-dialog.co
 const ACCEPTED = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.odt,.txt,.md';
 
 /**
- * The files kept with an opportunity: attached one at a time, PDF and images shown in the page, anything downloaded,
- * and deleted after a confirmation.
+ * The files kept with an opportunity: attached one at a time (or via drag-and-drop), PDF and images shown in the page,
+ * anything downloaded, renamed inline, and deleted after a confirmation.
  */
 @Component({
   selector: 'app-project-attachments',
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, TranslateModule],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, TranslateModule],
   templateUrl: './project-attachments.component.html',
   styleUrls: ['./project-attachments.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -36,6 +37,10 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
   readonly accepted = ACCEPTED;
   attachments: ProjectAttachment[] = [];
   uploading = false;
+  dragOver = false;
+  renamingId: number | null = null;
+  renameValue = '';
+  renaming = false;
   private listSub?: Subscription;
   private initialized = false;
 
@@ -54,6 +59,7 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
 
   ngOnChanges(changes: SimpleChanges): void {
     if (this.initialized && changes['projectId'] && !changes['projectId'].firstChange) {
+      this.renamingId = null;
       this.load();
     }
   }
@@ -75,7 +81,31 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
   upload(input: HTMLInputElement): void {
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.uploading) {
+    if (file) {
+      this.uploadFile(file);
+    }
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOver = true;
+  }
+
+  onDragLeave(): void {
+    this.dragOver = false;
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOver = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.uploadFile(file);
+    }
+  }
+
+  private uploadFile(file: File): void {
+    if (this.uploading) {
       return;
     }
     if (file.size > ProjectAttachmentService.MAX_BYTES) {
@@ -96,6 +126,37 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
         } else {
           this.notificationService.error(error.status === 409 ? 'projects.attachments.limit' : 'projects.attachments.uploadError');
         }
+      }
+    });
+  }
+
+  startRename(attachment: ProjectAttachment): void {
+    this.renamingId = attachment.id;
+    this.renameValue = attachment.fileName;
+  }
+
+  cancelRename(): void {
+    this.renamingId = null;
+    this.renameValue = '';
+  }
+
+  saveRename(attachment: ProjectAttachment): void {
+    const next = this.renameValue.trim();
+    if (!next || next === attachment.fileName || this.renaming) {
+      this.cancelRename();
+      return;
+    }
+    this.renaming = true;
+    this.attachmentService.rename(attachment.id, next).subscribe({
+      next: updated => {
+        this.renaming = false;
+        this.attachments = this.attachments.map(item => item.id === updated.id ? updated : item);
+        this.cancelRename();
+        this.notificationService.success('projects.attachments.renamed');
+      },
+      error: () => {
+        this.renaming = false;
+        this.notificationService.error('projects.attachments.renameError');
       }
     });
   }

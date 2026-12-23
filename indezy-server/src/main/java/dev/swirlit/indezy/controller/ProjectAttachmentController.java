@@ -7,14 +7,19 @@ import dev.swirlit.indezy.service.ProjectAttachmentService;
 import dev.swirlit.indezy.util.AttachmentTypes;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -60,6 +65,16 @@ public class ProjectAttachmentController {
         ProjectAttachment attachment = attachmentService.get(id);
         return DocumentResponses.of(attachment.getFileName(), attachment.getContentType(), attachment.getContent(),
             AttachmentTypes.isInline(attachment.getContentType()));
+    }
+
+    public record RenameRequest(@NotBlank @Size(max = ProjectAttachment.NAME_MAX) String fileName) {
+    }
+
+    @Operation(summary = "Rename a file of an opportunity")
+    @PatchMapping("/attachments/{id}")
+    public ProjectAttachmentDto rename(@PathVariable Long id, @Valid @RequestBody RenameRequest request) {
+        accessGuard.requireProjectAttachment(id);
+        return attachmentService.rename(id, request.fileName());
     }
 
     @Operation(summary = "Delete a file of an opportunity")

@@ -1,6 +1,6 @@
 /** The variables a message template can name, written {{firstName}} and so on. */
 export const EMAIL_VARIABLES = ['firstName', 'lastName', 'company', 'role', 'rate', 'availability', 'myName', 'myPhone',
-  'privacyNotice'] as const;
+  'privacyNotice', 'endClient', 'myEmail', 'myTitle', 'publicProfile'] as const;
 export type EmailVariable = typeof EMAIL_VARIABLES[number];
 export type EmailValues = Partial<Record<EmailVariable, string | null | undefined>>;
 

@@ -16,6 +16,8 @@ public interface UserMapper {
     @Mapping(target = "notifications", source = "user")
     @Mapping(target = "preferences", source = "user")
     @Mapping(target = "availabilityDate", ignore = true)
+    @Mapping(target = "publicProfileSlug",
+        expression = "java(Boolean.TRUE.equals(user.getPublicProfileEnabled()) ? user.getPublicProfileSlug() : null)")
     UserDto toDto(User user);
 
     @Mapping(target = "id", ignore = true)

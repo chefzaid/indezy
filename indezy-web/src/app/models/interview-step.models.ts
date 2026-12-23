@@ -23,6 +23,7 @@ export interface InterviewStepDto {
   date?: string;
   status: StepStatus;
   notes?: string;
+  position?: number;
   /** The preparation checklist, in its order; a step saved without one has none. */
   checklist?: StepChecklistItem[];
   projectId?: number;

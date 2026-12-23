@@ -59,6 +59,7 @@ public class PipelineTemplateService {
         checkRoomFor(project.getFreelance().getId(), name);
         List<TemplateStep> templateSteps = steps.findByProjectId(project.getId()).stream()
             .sorted(Comparator.comparing(InterviewStep::getDate, Comparator.nullsLast(Comparator.<LocalDateTime>naturalOrder()))
+                .thenComparing(InterviewStep::getPosition, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(InterviewStep::getId))
             .map(step -> new TemplateStep(step.getTitle(), step.getChecklist().stream().map(StepChecklistItem::getLabel).toList()))
             .toList();
@@ -87,19 +88,59 @@ public class PipelineTemplateService {
         return toDto(templates.save(template));
     }
 
+    /** Updates a template's name and steps. */
+    public PipelineTemplateDto update(Long id, PipelineTemplateStepsRequest request) {
+        PipelineTemplate template = find(id);
+        String name = request.name().strip();
+        Long freelanceId = template.getFreelance().getId();
+        templates.findFirstByFreelanceIdAndNameIgnoreCase(freelanceId, name)
+            .filter(other -> !other.getId().equals(id))
+            .ifPresent(other -> {
+                throw new InvalidStateException(String.format(ErrorMessages.PIPELINE_TEMPLATE_NAME_TAKEN, name));
+            });
+        template.setName(name);
+        template.getSteps().clear();
+        request.steps().forEach(step -> template.getSteps().add(new TemplateStep(step.title().strip(), checklist(step))));
+        return toDto(templates.saveAndFlush(template));
+    }
+
     /** Adds the template's steps to the opportunity, to plan, after the ones it has. */
     public List<InterviewStepDto> apply(Long templateId, Long projectId) {
+        return apply(templateId, projectId, false);
+    }
+
+    /** Adds (or replaces, when {@code replace} is true) the template's steps on the opportunity. */
+    public List<InterviewStepDto> apply(Long templateId, Long projectId, boolean replace) {
         PipelineTemplate template = find(templateId);
         Project project = projects.findById(projectId).orElseThrow(() ->
             new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, projectId)));
-        List<InterviewStep> created = template.getSteps().stream().map(templateStep -> {
+        List<InterviewStep> existing = steps.findByProjectId(projectId);
+        int basePosition = 0;
+        if (replace) {
+            if (!existing.isEmpty()) {
+                steps.deleteAll(existing);
+                steps.flush();
+            }
+        } else {
+            basePosition = existing.stream()
+                .map(InterviewStep::getPosition)
+                .filter(java.util.Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(existing.size() - 1) + 1;
+        }
+        List<TemplateStep> sourceSteps = template.getSteps();
+        List<InterviewStep> created = new java.util.ArrayList<>(sourceSteps.size());
+        for (int i = 0; i < sourceSteps.size(); i++) {
+            TemplateStep templateStep = sourceSteps.get(i);
             InterviewStep step = new InterviewStep();
             step.setTitle(templateStep.getTitle());
             step.setStatus(StepStatus.TO_PLAN);
+            step.setPosition(basePosition + i);
             step.setProject(project);
             templateStep.checklistItems().forEach(label -> step.getChecklist().add(new StepChecklistItem(label, false)));
-            return step;
-        }).toList();
+            created.add(step);
+        }
         return steps.saveAll(created).stream().map(stepMapper::toDto).toList();
     }
 

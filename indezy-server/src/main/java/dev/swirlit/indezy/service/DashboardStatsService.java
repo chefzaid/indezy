@@ -58,12 +58,21 @@ public class DashboardStatsService {
     private OfferRateBenchmarkService benchmarks;
     private TrainingService trainings;
     private Clock clock = Clock.systemUTC();
+    private dev.swirlit.indezy.repository.ContactInteractionRepository contactInteractionRepository;
+    private dev.swirlit.indezy.repository.ProjectNoteRepository projectNoteRepository;
 
     @Autowired(required = false)
     void setClock(Clock clockBean) {
         if (clockBean != null) {
             this.clock = clockBean;
         }
+    }
+
+    @Autowired(required = false)
+    void setHeatmapRepositories(dev.swirlit.indezy.repository.ContactInteractionRepository interactionsRepo,
+                                dev.swirlit.indezy.repository.ProjectNoteRepository notesRepo) {
+        this.contactInteractionRepository = interactionsRepo;
+        this.projectNoteRepository = notesRepo;
     }
 
     /** Notice period applied when the freelance has not configured one. */
@@ -134,10 +143,21 @@ public class DashboardStatsService {
         List<InterviewStep> validatedSteps = inSeason(
             interviewStepRepository.findByFreelanceIdAndStatus(freelanceId, StepStatus.VALIDATED), seasonId);
         Map<Long, LocalDateTime> signatures = DashboardAnalytics.signatureDates(validatedSteps);
+        LocalDate heatmapFrom = today.minusDays(DashboardAnalytics.HEATMAP_WINDOW_DAYS + 6L);
         List<InterviewStep> heatmapSteps = inSeason(interviewStepRepository.findByFreelanceIdAndDateBetween(
             freelanceId,
-            today.minusDays(DashboardAnalytics.HEATMAP_WINDOW_DAYS).atStartOfDay(),
+            heatmapFrom.atStartOfDay(),
             today.plusDays(1).atStartOfDay()), seasonId);
+        List<dev.swirlit.indezy.model.ContactInteraction> heatmapInteractions = contactInteractionRepository == null ? List.of() :
+            contactInteractionRepository.findByContactFreelanceIdAndOccurredOnBetween(freelanceId, heatmapFrom, today).stream()
+                .filter(i -> seasonId == null || (i.getProject() != null && i.getProject().getSeason() != null &&
+                    seasonId.equals(i.getProject().getSeason().getId())))
+                .toList();
+        List<dev.swirlit.indezy.model.ProjectNote> heatmapNotes = projectNoteRepository == null ? List.of() :
+            projectNoteRepository.findByFreelanceId(freelanceId).stream()
+                .filter(n -> seasonId == null || (n.getProject() != null && n.getProject().getSeason() != null &&
+                    seasonId.equals(n.getProject().getSeason().getId())))
+                .toList();
 
         LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
         List<InterviewStep> upcomingSteps = inSeason(interviewStepRepository.findByFreelanceIdAndDateBetween(
@@ -189,7 +209,7 @@ public class DashboardStatsService {
             .skillTrends(DashboardAnalytics.buildSkillTrends(projects))
             .processDurations(DashboardAnalytics.buildProcessDurations(projects, signatures))
             .trends(DashboardTrends.build(projects, heatmapSteps, signatures, today))
-            .activityHeatmap(DashboardAnalytics.buildActivityHeatmap(projects, heatmapSteps, today))
+            .activityHeatmap(DashboardAnalytics.buildActivityHeatmap(projects, heatmapSteps, heatmapInteractions, heatmapNotes, today))
             .build();
     }
 

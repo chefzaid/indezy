@@ -1,6 +1,6 @@
 // Source related interfaces and types
 
-export type SourceType = 'JOB_BOARD' | 'SOCIAL_MEDIA' | 'EMAIL' | 'CALL' | 'SMS';
+export type SourceType = 'JOB_BOARD' | 'SOCIAL_MEDIA' | 'EMAIL' | 'CALL' | 'SMS' | 'REFERRAL' | 'NETWORK';
 
 export interface SourceDto {
   /** The version read: sent back with a change, which the server refuses when the record changed meanwhile. */
@@ -15,6 +15,8 @@ export interface SourceDto {
   notes?: string;
   freelanceId: number;
   totalProjects?: number;
+  wonProjects?: number;
+  conversionRate?: number;
   averageDailyRate?: number;
   createdAt?: Date;
   updatedAt?: Date;

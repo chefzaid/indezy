@@ -42,9 +42,17 @@ export class InterviewStepService {
   }
 
   // Status management operations
-  updateStatus(id: number, status: StepStatus): Observable<InterviewStepDto> {
-    const params = new HttpParams().set('status', status);
+  updateStatus(id: number, status: StepStatus, version?: number): Observable<InterviewStepDto> {
+    let params = new HttpParams().set('status', status);
+    if (version !== undefined && version !== null) {
+      params = params.set('version', String(version));
+    }
     return this.http.patch<InterviewStepDto>(`${this.API_URL}/${id}/status`, null, { params });
+  }
+
+  /** Reorders an opportunity's interview steps according to the given id list. */
+  reorder(projectId: number, stepIds: number[]): Observable<InterviewStepDto[]> {
+    return this.http.patch<InterviewStepDto[]>(`${this.API_URL}/by-project/${projectId}/reorder`, { stepIds });
   }
 
   /** Downloads a single interview step as an RFC 5545 .ics file. */

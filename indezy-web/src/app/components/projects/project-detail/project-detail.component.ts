@@ -384,14 +384,43 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   setStepStatus(step: InterviewStepDto, status: StepStatus): void {
     if (!step.id || step.status === status) { return; }
-    this.interviewStepService.updateStatus(step.id, status)
+    this.interviewStepService.updateStatus(step.id, status, step.version)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
           this.notificationService.success('steps.statusUpdated', 2000);
           this.refreshAfterStepChange();
         },
-        error: () => this.notificationService.error('errors.updatingStep')
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+            this.refreshAfterStepChange();
+            return;
+          }
+          this.notificationService.error('errors.updatingStep');
+        }
+      });
+  }
+
+  /** Reorders steps in place (useful for undated steps) and persists their positions. */
+  moveStep(index: number, delta: -1 | 1): void {
+    const target = index + delta;
+    if (!this.projectId || target < 0 || target >= this.steps.length) {
+      return;
+    }
+    const next = [...this.steps];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    const ids = next.map(step => step.id).filter((id): id is number => id !== undefined);
+    this.steps = next;
+    this.interviewStepService.reorder(this.projectId, ids)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: ordered => this.steps = ordered,
+        error: () => {
+          this.notificationService.error('errors.updatingStep');
+          this.loadSteps();
+        }
       });
   }
 

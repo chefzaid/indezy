@@ -46,12 +46,31 @@ public final class SupportDtos {
         }
     }
 
-    /** A request as its author sees it, with the answer once given. */
+    /** One message in a support request's conversation thread (member follow-up or admin reply). */
+    public record Message(Long id, String authorRole, String body, Instant sentAt) {
+
+        @Override
+        public String toString() {
+            return "Message[id=" + id + ", role=" + authorRole + "]";
+        }
+    }
+
+    /** A member's follow-up reply on an existing support request. */
+    public record Reply(@NotBlank @Size(max = SupportRequest.ANSWER_MAX) String body) {
+
+        @Override
+        public String toString() {
+            return "Reply[...]";
+        }
+    }
+
+    /** A request as its author sees it, with the answer and full conversation thread once given. */
     public record Request(Long id, SupportRequest.Kind kind, String subject, String description, String context, SupportRequest.Status status,
-                          String answer, LocalDateTime createdAt, Instant answeredAt, List<Attachment> attachments) {
+                          String answer, LocalDateTime createdAt, Instant answeredAt, List<Attachment> attachments, List<Message> messages) {
 
         public Request {
             attachments = attachments == null ? List.of() : List.copyOf(attachments);
+            messages = messages == null ? List.of() : List.copyOf(messages);
         }
 
         @Override

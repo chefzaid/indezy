@@ -72,8 +72,16 @@ class OpportunityMapServiceTest {
 
         assertThat(map.home()).isEqualTo(new OpportunityMapDto.Point(48.869, 2.331));
         assertThat(map.pins()).extracting(OpportunityMapDto.Pin::projectId).containsExactly(1L, 2L, 3L);
-        assertThat(map.pins().get(1)).isEqualTo(new OpportunityMapDto.Pin(2L, "Role 2", "Client 2", ProjectStatus.WON, "92400 Courbevoie",
-            48.898, 2.257));
+        OpportunityMapDto.Pin second = map.pins().get(1);
+        assertThat(second.projectId()).isEqualTo(2L);
+        assertThat(second.role()).isEqualTo("Role 2");
+        assertThat(second.clientName()).isEqualTo("Client 2");
+        assertThat(second.status()).isEqualTo(ProjectStatus.WON);
+        assertThat(second.place()).isEqualTo("92400 Courbevoie");
+        assertThat(second.latitude()).isEqualTo(48.898);
+        assertThat(second.longitude()).isEqualTo(2.257);
+        assertThat(second.driveMinutes()).isPositive();
+        assertThat(second.transitMinutes()).isPositive();
         assertThat(map.unplaced()).isEqualTo(2);
         // Two opportunities at Lyon: the address is searched once.
         verify(geoLocator, times(1)).locateAddress("Lyon");

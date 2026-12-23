@@ -148,7 +148,10 @@ public class CommuteService {
         Read read = transactions.read(() -> {
             Freelance freelance = freelanceRepository.findById(freelanceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Freelance not found: " + freelanceId));
-            List<Stop> stops = projectRepository.findByFreelanceId(freelanceId).stream().map(this::stop).toList();
+            List<Stop> stops = projectRepository.findByFreelanceId(freelanceId).stream()
+                .filter(project -> project.getArchivedAt() == null)
+                .map(this::stop)
+                .toList();
             return new Read(address(freelance.getAddress(), freelance.getCity()), stops, maximumMinutes(freelanceId, travelMode));
         });
         Map<String, Trip> byDestination = read.origin().isBlank() ? Map.of() : lookUp(read.origin(), read.stops().stream()
@@ -442,10 +445,16 @@ public class CommuteService {
         return departmentCode != null && ILE_DE_FRANCE.contains(departmentCode);
     }
 
-    /** An offer's trip from {@code straightKm} away, Île-de-France's rush hour applying when the offer lies there. */
+    /** An offer's trip from {@code straightKm} away, Île-de-France's rush hour applying when either end lies there. */
     public static OfferCommuteDto offerCommute(double straightKm, String departmentCode) {
-        Trip car = estimated(straightKm, TravelMode.DRIVING, ileDeFrance(departmentCode));
-        Trip transit = estimated(straightKm, TravelMode.TRANSIT, ileDeFrance(departmentCode));
+        return offerCommute(straightKm, departmentCode, false);
+    }
+
+    /** An offer's trip from {@code straightKm} away, checking both the offer's department and whether home lies in Île-de-France. */
+    public static OfferCommuteDto offerCommute(double straightKm, String departmentCode, boolean homeIleDeFrance) {
+        boolean idf = homeIleDeFrance || ileDeFrance(departmentCode);
+        Trip car = estimated(straightKm, TravelMode.DRIVING, idf);
+        Trip transit = estimated(straightKm, TravelMode.TRANSIT, idf);
         return new OfferCommuteDto(minutes(car.seconds()), minutes(car.rushSeconds()), minutes(transit.seconds()),
             minutes(transit.rushSeconds()));
     }

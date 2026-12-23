@@ -86,7 +86,9 @@ public class SeasonService {
         seasonMapper.updateEntity(dto, season);
         // Flushed, so that the answer carries the new version.
         Season saved = seasonRepository.saveAndFlush(season);
-        adoptUnassignedProjects(saved);
+        if (!saved.isClosed()) {
+            adoptUnassignedProjects(saved);
+        }
         return toDto(saved, today());
     }
 

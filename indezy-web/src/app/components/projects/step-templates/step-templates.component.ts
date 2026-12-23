@@ -11,11 +11,12 @@ import { PipelineTemplateService } from '../../../services/pipeline-template/pip
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { TemplateSaveDialogComponent } from '../template-save-dialog/template-save-dialog.component';
+import { PipelineTemplatesSettingsComponent } from '../../profile/pipeline-templates-settings/pipeline-templates-settings.component';
 import { countKey } from '../../../shared/utils/count-key';
 
 /**
  * The steps card's templates menu: applies a saved recruitment process to the opportunity (its client's or ESN's
- * first), saves its steps as one, or deletes one.
+ * first), saves its steps as one, manages templates, or deletes one.
  */
 @Component({
   selector: 'app-step-templates',
@@ -59,6 +60,23 @@ export class StepTemplatesComponent {
   }
 
   apply(template: PipelineTemplate): void {
+    if (this.hasSteps) {
+      this.confirmDialog.confirm({
+        titleKey: 'steps.templates.applyConfirmTitle',
+        messageKey: 'steps.templates.applyConfirm',
+        messageParams: { name: template.name, count: template.steps.length },
+        confirmKey: 'steps.templates.applyAdd'
+      }).subscribe(confirmed => {
+        if (confirmed) {
+          this.performApply(template);
+        }
+      });
+      return;
+    }
+    this.performApply(template);
+  }
+
+  private performApply(template: PipelineTemplate): void {
     this.templateService.apply(template.id, this.project.id!).subscribe({
       next: steps => {
         this.notificationService.successText(
@@ -71,6 +89,12 @@ export class StepTemplatesComponent {
 
   save(): void {
     this.dialog.open(TemplateSaveDialogComponent, { data: this.project, width: '460px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+  }
+
+  manage(): void {
+    this.dialog.open(PipelineTemplatesSettingsComponent, { width: '680px', maxWidth: '95vw', autoFocus: false })
+      .afterClosed()
+      .subscribe(() => this.load());
   }
 
   remove(template: PipelineTemplate, event: Event): void {

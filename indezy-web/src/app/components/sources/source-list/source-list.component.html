@@ -29,6 +29,14 @@
             </mat-select>
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'sources.listingFilter' | translate }}</mat-label>
+            <mat-select [(ngModel)]="listingFilter" (ngModelChange)="onFilterChange()" data-sources-listing-filter>
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              <mat-option value="listing">{{ 'sources.listingYes' | translate }}</mat-option>
+              <mat-option value="direct">{{ 'sources.listingNo' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'sources.usefulness' | translate }}</mat-label>
             <mat-select [(ngModel)]="minRating" (ngModelChange)="onFilterChange()">
               <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
@@ -43,10 +51,12 @@
               <mat-option value="name">{{ 'common.name' | translate }}</mat-option>
               <mat-option value="type">{{ 'common.type' | translate }}</mat-option>
               <mat-option value="projects">{{ 'sources.opportunities' | translate }}</mat-option>
+              <mat-option value="conversion">{{ 'sources.conversion' | translate }}</mat-option>
+              <mat-option value="rate">{{ 'sources.avgDailyRate' | translate }}</mat-option>
               <mat-option value="usefulness">{{ 'sources.usefulness' | translate }}</mat-option>
             </mat-select>
           </mat-form-field>
-          @if (searchQuery || typeFilter || minRating) {
+          @if (hasActiveFilters) {
             <button mat-button type="button" (click)="clearFilters()">
               <mat-icon>filter_alt_off</mat-icon>
               {{ 'common.clearFilters' | translate }}
@@ -92,7 +102,12 @@
             <ng-container matColumnDef="name">
               <th mat-header-cell *matHeaderCellDef>{{ 'common.name' | translate }}</th>
               <td mat-cell *matCellDef="let source">
-                <strong>{{ source.name }}</strong>
+                <div class="source-name-cell">
+                  <strong>{{ source.name }}</strong>
+                  @if (source.isListing) {
+                    <span class="listing-badge" [matTooltip]="'sources.isListing' | translate">{{ 'sources.listingTag' | translate }}</span>
+                  }
+                </div>
               </td>
             </ng-container>
             <ng-container matColumnDef="type">
@@ -108,7 +123,34 @@
             </ng-container>
             <ng-container matColumnDef="totalProjects">
               <th mat-header-cell *matHeaderCellDef class="numeric">{{ 'sources.opportunities' | translate }}</th>
-              <td mat-cell *matCellDef="let source" class="numeric" data-source-projects>{{ source.totalProjects ?? 0 }}</td>
+              <td mat-cell *matCellDef="let source" class="numeric" data-source-projects>
+                @if ((source.totalProjects ?? 0) > 0 && source.id) {
+                  <a class="projects-link" [routerLink]="['/projects']" [queryParams]="{ source: source.id }"
+                    [matTooltip]="'sources.viewOpportunities' | translate">{{ source.totalProjects }}</a>
+                } @else {
+                  <span>0</span>
+                }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="conversionRate">
+              <th mat-header-cell *matHeaderCellDef class="numeric">{{ 'sources.conversion' | translate }}</th>
+              <td mat-cell *matCellDef="let source" class="numeric" data-source-conversion>
+                @if ((source.totalProjects ?? 0) > 0) {
+                  <span>{{ source.wonProjects ?? 0 }} ({{ source.conversionRate ?? 0 | number:'1.0-1' }}%)</span>
+                } @else {
+                  <span class="no-link">—</span>
+                }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="averageDailyRate">
+              <th mat-header-cell *matHeaderCellDef class="numeric">{{ 'sources.avgDailyRate' | translate }}</th>
+              <td mat-cell *matCellDef="let source" class="numeric" data-source-rate>
+                @if ((source.averageDailyRate ?? 0) > 0) {
+                  <span>{{ source.averageDailyRate | number:'1.0-0' }} €</span>
+                } @else {
+                  <span class="no-link">—</span>
+                }
+              </td>
             </ng-container>
             <ng-container matColumnDef="link">
               <th mat-header-cell *matHeaderCellDef>{{ 'sources.link' | translate }}</th>
@@ -142,6 +184,21 @@
                   <button mat-icon-button [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate" (click)="onEdit(source)">
                     <mat-icon>edit</mat-icon>
                   </button>
+                  @if (mergeTargets(source).length > 0) {
+                    <button mat-icon-button [matMenuTriggerFor]="mergeMenu"
+                      [matTooltip]="'sources.mergeInto' | translate"
+                      [attr.aria-label]="'sources.mergeInto' | translate" data-source-merge>
+                      <mat-icon>merge_type</mat-icon>
+                    </button>
+                    <mat-menu #mergeMenu="matMenu">
+                      @for (target of mergeTargets(source); track target.id) {
+                        <button mat-menu-item type="button" (click)="onMerge(source, target)">
+                          <mat-icon>arrow_forward</mat-icon>
+                          <span>{{ target.name }}</span>
+                        </button>
+                      }
+                    </mat-menu>
+                  }
                   <button mat-icon-button [matTooltip]="'common.delete' | translate" [attr.aria-label]="'common.delete' | translate" color="warn" (click)="onDelete(source)">
                     <mat-icon>delete</mat-icon>
                   </button>

@@ -44,6 +44,17 @@ public class ProjectNoteController {
         return new ResponseEntity<>(created, HttpStatus.CREATED);
     }
 
+    @Operation(summary = "Update project note", description = "Edit a note in the project's journal")
+    @PutMapping("/{noteId}")
+    public ResponseEntity<ProjectNoteDto> updateNote(
+            @PathVariable Long projectId,
+            @PathVariable Long noteId,
+            @Valid @RequestBody ProjectNoteDto request) {
+        log.debug("PUT /projects/{}/notes/{} - Updating note", projectId, noteId);
+        accessGuard.requireProject(projectId);
+        return ResponseEntity.ok(projectNoteService.updateNote(projectId, noteId, request.getContent()));
+    }
+
     @Operation(summary = "Delete project note", description = "Remove a note from the project's journal")
     @DeleteMapping("/{noteId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

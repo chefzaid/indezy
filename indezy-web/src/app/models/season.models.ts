@@ -8,6 +8,8 @@ export interface Season {
   startDate: string;
   /** ISO date (yyyy-MM-dd); absent while the season is still running. */
   endDate?: string | null;
+  /** Set when the season was explicitly closed (including when closed on its start day). */
+  closed?: boolean | null;
   objective?: string | null;
   targetDailyRate?: number | null;
   freelanceId?: number;

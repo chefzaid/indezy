@@ -96,16 +96,49 @@ public class InterviewStepService {
     }
 
     public InterviewStepDto updateStatus(Long id, StepStatus status) {
+        return updateStatus(id, status, null);
+    }
+
+    public InterviewStepDto updateStatus(Long id, StepStatus status, Long version) {
         log.debug("Updating interview step status with id: {} to status: {}", id, status);
-        
+
         InterviewStep interviewStep = interviewStepRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(STEP_NOT_FOUND_MSG, id)));
+        if (version != null && !version.equals(interviewStep.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(InterviewStep.class, id);
+        }
 
         interviewStep.setStatus(status);
         InterviewStep updatedInterviewStep = interviewStepRepository.saveAndFlush(interviewStep);
-        
+
         log.info("Updated interview step status with id: {} to status: {}", id, status);
         return interviewStepMapper.toDto(updatedInterviewStep);
+    }
+
+    /** Reorders the steps of an opportunity according to the given id sequence. */
+    public List<InterviewStepDto> reorder(Long projectId, List<Long> stepIds) {
+        List<InterviewStep> existing = interviewStepRepository.findByProjectIdOrderByDate(projectId);
+        java.util.Map<Long, InterviewStep> byId = new java.util.HashMap<>();
+        for (InterviewStep step : existing) {
+            byId.put(step.getId(), step);
+        }
+        int position = 0;
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        if (stepIds != null) {
+            for (Long stepId : stepIds) {
+                InterviewStep step = byId.get(stepId);
+                if (step != null && seen.add(stepId)) {
+                    step.setPosition(position++);
+                }
+            }
+        }
+        for (InterviewStep step : existing) {
+            if (seen.add(step.getId())) {
+                step.setPosition(position++);
+            }
+        }
+        interviewStepRepository.saveAllAndFlush(existing);
+        return findByProjectIdOrderByDate(projectId);
     }
 
 }

@@ -1,4 +1,22 @@
-@if (trips.length > 0) {
+@if (loadFailed) {
+  <mat-card class="info-card" data-project-commute-error>
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon>commute</mat-icon>
+        {{ 'projects.commute.title' | translate }}
+      </mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="unavailable">
+        <span>{{ 'projects.commute.reasons.LOOKUP_FAILED' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="load()" data-commute-retry>
+          <mat-icon>refresh</mat-icon>
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+} @else if (trips.length > 0) {
   <mat-card class="info-card" data-project-commute>
     <mat-card-header>
       <mat-card-title>
@@ -35,6 +53,8 @@
                 {{ 'projects.commute.reasons.' + (trip.unavailable ?? 'LOOKUP_FAILED') | translate }}
                 @if (trip.unavailable === 'NO_HOME_ADDRESS') {
                   <a routerLink="/profile">{{ 'projects.commute.openProfile' | translate }}</a>
+                } @else if (trip.unavailable === 'NO_CLIENT_ADDRESS' || trip.unavailable === 'NOT_FOUND') {
+                  <a [routerLink]="['/projects', projectId, 'edit']" data-commute-edit-address>{{ 'projects.commute.editAddress' | translate }}</a>
                 }
               </div>
             }

@@ -39,6 +39,14 @@ export class SupportService {
     return this.http.get<SupportRequest[]>(`${environment.apiUrl}/support/requests`, this.silent());
   }
 
+  reply(id: number, body: string): Observable<SupportRequest> {
+    return this.http.post<SupportRequest>(`${environment.apiUrl}/support/requests/${id}/reply`, { body }, this.silent());
+  }
+
+  resolve(id: number): Observable<SupportRequest> {
+    return this.http.post<SupportRequest>(`${environment.apiUrl}/support/requests/${id}/resolve`, {}, this.silent());
+  }
+
   received(): Observable<ReceivedSupportRequest[]> {
     return this.http.get<ReceivedSupportRequest[]>(`${environment.apiUrl}/admin/support/requests`, this.silent());
   }

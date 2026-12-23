@@ -1,14 +1,33 @@
 <div class="heatmap" data-heatmap>
-  <p class="summary" data-heatmap-summary>
-    <strong>{{ 'dashboard.heatmap.total' | translate: { activities: activities(total) } }}</strong>
-    @if (activeDays) {
-      <span>{{ 'dashboard.heatmap.activeDays' | translate: { days: counted(activeDays, 'day', 'days') } }}</span>
-      <span>{{ 'dashboard.heatmap.longestStreak' | translate: { days: counted(longestStreak, 'day', 'days') } }}</span>
-      @if (busiest) {
-        <span>{{ 'dashboard.heatmap.busiest' | translate: { date: (busiest.parsedDate | date: 'mediumDate'), count: busiest.count } }}</span>
+  <div class="heatmap-head">
+    <p class="summary" data-heatmap-summary>
+      <strong>{{ 'dashboard.heatmap.total' | translate: { activities: activities(total) } }}</strong>
+      @if (activeDays) {
+        <span>{{ 'dashboard.heatmap.activeDays' | translate: { days: counted(activeDays, 'day', 'days') } }}</span>
+        <span>{{ 'dashboard.heatmap.longestStreak' | translate: { days: counted(longestStreak, 'day', 'days') } }}</span>
+        @if (busiest) {
+          <span>{{ 'dashboard.heatmap.busiest' | translate: { date: (busiest.parsedDate | date: 'mediumDate'), count: busiest.count } }}</span>
+        }
       }
+    </p>
+    @if (availableYears.length > 1 || season) {
+      <div class="heatmap-range" role="group" [attr.aria-label]="'dashboard.heatmap.rangeLabel' | translate" data-heatmap-range>
+        <button type="button" class="range-pill" [class.selected]="selectedRange === 'rolling'" (click)="setRange('rolling')">
+          {{ 'dashboard.heatmap.last12Months' | translate }}
+        </button>
+        @if (season) {
+          <button type="button" class="range-pill" [class.selected]="selectedRange === 'season'" (click)="setRange('season')">
+            {{ season.name }}
+          </button>
+        }
+        @for (year of availableYears; track year) {
+          <button type="button" class="range-pill" [class.selected]="selectedRange === year" (click)="setRange(year)">
+            {{ year }}
+          </button>
+        }
+      </div>
     }
-  </p>
+  </div>
 
   <div class="scroller" #scroller>
     <div class="calendar" role="group" [attr.aria-label]="'dashboard.charts.activityHeatmap' | translate"
@@ -59,7 +78,7 @@
         <p class="counts">
           <span class="swatch" [class]="'swatch level-' + day.intensity" aria-hidden="true"></span>
           <strong>{{ activities(day.count) }}</strong>
-          @if (day.opportunities || day.interviews) {
+          @if (day.opportunities || day.interviews || day.interactions || day.notes) {
             <span class="split">{{ split(day) }}</span>
           }
         </p>

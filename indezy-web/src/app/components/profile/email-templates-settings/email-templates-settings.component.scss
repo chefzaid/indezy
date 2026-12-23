@@ -47,6 +47,44 @@
 
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+}
+
+.add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.template-preview {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-subtle, rgba(0, 0, 0, 0.03));
+
+  .preview-heading {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--app-text-muted);
+    margin-bottom: 6px;
+  }
+
+  .preview-subject {
+    margin-bottom: 8px;
+  }
+
+  .preview-body {
+    margin: 0;
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }

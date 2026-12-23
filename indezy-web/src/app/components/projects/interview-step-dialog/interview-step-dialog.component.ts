@@ -95,7 +95,7 @@ export class InterviewStepDialogComponent implements OnDestroy {
       status: [data.step?.status ?? StepStatus.TO_PLAN, Validators.required],
       date: [existingDate],
       time: [existingDate ? InterviewStepDialogComponent.toTimeInput(existingDate) : ''],
-      notes: [data.step?.notes ?? ''],
+      notes: [data.step?.notes ?? '', Validators.maxLength(FREE_TEXT_MAX)],
       checklist: this.fb.array((data.step?.checklist ?? []).map(item => this.checklistItem(item)))
     });
 
@@ -106,7 +106,7 @@ export class InterviewStepDialogComponent implements OnDestroy {
       }
     });
     // A click beside the window or Escape asks before losing what was typed.
-    askBeforeClosing(this.dialogRef, () => this.stepForm.dirty);
+    askBeforeClosing(this.dialogRef, () => this.stepForm.dirty || this.newItem.value.trim().length > 0);
   }
 
   ngOnDestroy(): void {
@@ -114,6 +114,9 @@ export class InterviewStepDialogComponent implements OnDestroy {
   }
 
   onSubmit(): void {
+    if (this.newItem.value.trim()) {
+      this.addItem();
+    }
     if (this.stepForm.invalid || this.isSubmitting) {
       this.stepForm.markAllAsTouched();
       return;
@@ -161,6 +164,7 @@ export class InterviewStepDialogComponent implements OnDestroy {
       return;
     }
     this.checklist.push(this.checklistItem({ label: trimmed, done: false }));
+    this.stepForm.markAsDirty();
     if (label === this.newItem.value) {
       this.newItem.reset();
     }
@@ -168,6 +172,7 @@ export class InterviewStepDialogComponent implements OnDestroy {
 
   removeItem(index: number): void {
     this.checklist.removeAt(index);
+    this.stepForm.markAsDirty();
   }
 
   /** Adds the suggested preparation items that are not listed yet, in the interface language. */

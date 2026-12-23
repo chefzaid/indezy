@@ -6,6 +6,7 @@ import { NetworkShare, ShareToNetworkComponent } from '../../network/share/share
 import {
   DashboardStatsDto, SourceRoi, DailyRateEvolution, ConversionFunnelStage, FunnelBreakdown, SkillTrend, ProcessDuration, ActivityDay, Trend
 } from '../../../models';
+import { Season } from '../../../models/season.models';
 import { ActivityHeatmapComponent } from '../../../shared/components/activity-heatmap/activity-heatmap.component';
 import { BilledDaysComponent } from '../billed-days/billed-days.component';
 import { CommuteStatsComponent } from '../commute-stats/commute-stats.component';
@@ -26,6 +27,7 @@ import { CvResultsComponent } from '../cv-results/cv-results.component';
 export class DashboardAnalyticsComponent implements OnChanges {
   static readonly TOP_SKILLS = 8;
   @Input() stats: DashboardStatsDto | null = null;
+  @Input() season: Season | null = null;
 
   private readonly translate = inject(TranslateService);
 

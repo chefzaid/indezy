@@ -119,6 +119,9 @@ public class UserDto {
     @Digits(integer = 4, fraction = 2)
     private BigDecimal transitPassMonthly;
 
+    /** Public profile URL slug, exposed read-only while the public profile is enabled. */
+    private String publicProfileSlug;
+
     /** When the workspace is next available (its freelance record's), which offers' start dates are matched against. */
     private LocalDate availabilityDate;
 

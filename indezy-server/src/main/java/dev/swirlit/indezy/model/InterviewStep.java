@@ -38,6 +38,10 @@ public class InterviewStep extends BaseEntity {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    /** Explicit ordering among steps of the same opportunity (especially undated ones). */
+    @Column(name = "position")
+    private Integer position;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;

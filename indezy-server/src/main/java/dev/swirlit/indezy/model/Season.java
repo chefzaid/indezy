@@ -33,6 +33,10 @@ public class Season extends BaseEntity {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    /** Set when the season was explicitly closed (needed to close a season that started today). */
+    @Column(name = "closed")
+    private Boolean closed;
+
     /** Free-text objective, e.g. "Sign a remote Java mission before September". */
     @Column(name = "objective", columnDefinition = "TEXT")
     private String objective;
@@ -45,8 +49,13 @@ public class Season extends BaseEntity {
     @JoinColumn(name = "freelance_id", nullable = false)
     private Freelance freelance;
 
+    /** Whether the season was explicitly closed. */
+    public boolean isClosed() {
+        return Boolean.TRUE.equals(closed);
+    }
+
     /** Whether the season covers the given day (open-ended seasons run until closed). */
     public boolean isActiveOn(final LocalDate day) {
-        return startDate != null && !day.isBefore(startDate) && (endDate == null || !day.isAfter(endDate));
+        return !isClosed() && startDate != null && !day.isBefore(startDate) && (endDate == null || !day.isAfter(endDate));
     }
 }

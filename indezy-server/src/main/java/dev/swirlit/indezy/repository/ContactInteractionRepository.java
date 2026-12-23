@@ -39,6 +39,10 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
 
     List<ContactInteraction> findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(Long freelanceId);
 
+    /** All interactions of a workspace in a date window (used by the activity heatmap). */
+    @EntityGraph(attributePaths = {"project", "project.client"})
+    List<ContactInteraction> findByContactFreelanceIdAndOccurredOnBetween(Long freelanceId, java.time.LocalDate from, java.time.LocalDate to);
+
     Optional<ContactInteraction> findByIdAndContactId(Long id, Long contactId);
 
     @EntityGraph(attributePaths = "contact")

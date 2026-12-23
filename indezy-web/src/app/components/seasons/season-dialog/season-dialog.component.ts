@@ -98,10 +98,13 @@ export class SeasonDialogComponent {
     }
     this.isSubmitting = true;
     const value = this.seasonForm.value;
+    const endDate = toIsoDate(value.endDate) ?? null;
+    const today = toIsoDate(new Date())!;
     const payload: Season = {
       name: value.name.trim(),
       startDate: toIsoDate(value.startDate)!,
-      endDate: toIsoDate(value.endDate) ?? null,
+      endDate,
+      ...(this.data.season?.closed && (endDate === null || endDate >= today) ? { closed: false } : {}),
       targetDailyRate: value.targetDailyRate || null,
       objective: value.objective?.trim() || null,
       freelanceId: this.data.freelanceId

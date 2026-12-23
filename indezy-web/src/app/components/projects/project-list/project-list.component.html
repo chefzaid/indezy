@@ -119,6 +119,18 @@
               </mat-form-field>
             }
 
+            @if (sources.length) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
+                <mat-label>{{ 'projects.source' | translate }}</mat-label>
+                <mat-select formControlName="source">
+                  <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+                  @for (source of sources; track source.id) {
+                    <mat-option [value]="source.id">{{ source.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
               <mat-label>{{ 'projects.duration' | translate }}</mat-label>
               <mat-select formControlName="duration">

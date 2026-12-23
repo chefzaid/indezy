@@ -3,7 +3,7 @@
   <form [formGroup]="form" class="email-form">
     <mat-form-field appearance="outline">
       <mat-label>{{ 'emails.template' | translate }}</mat-label>
-      <mat-select formControlName="template" (selectionChange)="fill()">
+      <mat-select formControlName="template" (selectionChange)="onSelectionChange()">
         @for (template of templates; track template.key) {
           <mat-option [value]="template.key">{{ template.name }}</mat-option>
         }
@@ -11,7 +11,7 @@
     </mat-form-field>
     <mat-form-field appearance="outline">
       <mat-label>{{ 'emails.recipient' | translate }}</mat-label>
-      <mat-select formControlName="recipient" (selectionChange)="fill()">
+      <mat-select formControlName="recipient" (selectionChange)="onSelectionChange()">
         @for (contact of contacts; track contact.id) {
           <mat-option [value]="contact.id">{{ contact.firstName }} {{ contact.lastName }} · {{ contact.email }}
             @if (contact.doNotContact) { · {{ 'emails.askedNotToBeContacted' | translate }} }</mat-option>
@@ -19,6 +19,14 @@
         <mat-option [value]="null">{{ 'emails.noRecipient' | translate }}</mat-option>
       </mat-select>
     </mat-form-field>
+    @if (overwriteWarning) {
+      <div class="overwrite-warning" role="alert" data-email-overwrite-warning>
+        <mat-icon aria-hidden="true">warning</mat-icon>
+        <span>{{ 'emails.overwriteWarning' | translate }}</span>
+        <button mat-button type="button" (click)="keepEdits()" data-email-keep-edits>{{ 'emails.keepEdits' | translate }}</button>
+        <button mat-stroked-button type="button" (click)="confirmOverwrite()" data-email-confirm-overwrite>{{ 'emails.replaceWithTemplate' | translate }}</button>
+      </div>
+    }
     @if (refused(); as contact) {
       <p class="refused" role="status" data-email-do-not-contact>
         <mat-icon aria-hidden="true">block</mat-icon>

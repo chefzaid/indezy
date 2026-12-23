@@ -34,8 +34,16 @@ export class SourceService {
     return this.http.delete<void>(`${this.API_URL}/${id}`);
   }
 
+  bulkDelete(ids: number[]): Observable<void> {
+    return this.http.post<void>(`${this.API_URL}/bulk-delete`, { ids });
+  }
+
+  merge(sourceId: number, targetId: number): Observable<SourceDto> {
+    return this.http.post<SourceDto>(`${this.API_URL}/${sourceId}/merge`, { targetId });
+  }
+
   getSourceTypes(): SourceType[] {
-    return ['JOB_BOARD', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS'];
+    return ['JOB_BOARD', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS', 'REFERRAL', 'NETWORK'];
   }
 
 }

@@ -282,9 +282,9 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
           this.intermediaries = clients.filter(client => client.isFinal === false).sort(byName);
           this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name));
           this.seasons = seasons;
-          // A new opportunity joins the running season unless another one is picked.
+          // A new opportunity joins the running season unless another one (or "No season") was picked.
           const seasonControl = this.projectForm.get('seasonId');
-          if (!this.isEditMode && !seasonControl?.value) {
+          if (!this.isEditMode && !seasonControl?.dirty && !seasonControl?.value) {
             seasonControl?.setValue(seasons.find(season => season.active)?.id ?? null);
           }
         },
@@ -375,7 +375,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         refusedBy: undefined,
         lostReason: isRefusedStatus(formValue.status) ? formValue.lostReason ?? undefined : undefined,
         freelanceId: this.loadedProject?.freelanceId ?? this.currentUser?.id,
-        startDate: toIsoDate(formValue.startDate)
+        startDate: toIsoDate(formValue.startDate),
+        noSeason: !this.isEditMode && (formValue.seasonId === null || formValue.seasonId === undefined) ? true : undefined
       };
 
       const linked = this.isEditMode ? undefined : this.offerLink;

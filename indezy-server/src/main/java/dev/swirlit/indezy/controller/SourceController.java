@@ -6,6 +6,9 @@ import dev.swirlit.indezy.service.SourceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +24,12 @@ public class SourceController {
 
     private final SourceService sourceService;
     private final AccessGuard accessGuard;
+
+    public record BulkDeleteRequest(@NotEmpty @Size(max = 500) List<@NotNull Long> ids) {
+    }
+
+    public record MergeRequest(@NotNull Long targetId) {
+    }
 
     @Operation(summary = "List the sources of a workspace")
     @GetMapping("/by-freelance/{freelanceId}")
@@ -59,5 +68,23 @@ public class SourceController {
         accessGuard.requireSource(id);
         sourceService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Delete sources in bulk", description = "Their opportunities are kept, without a source")
+    @PostMapping("/bulk-delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ResponseEntity<Void> bulkDeleteSources(@Valid @RequestBody BulkDeleteRequest request) {
+        request.ids().forEach(accessGuard::requireSource);
+        sourceService.deleteAll(request.ids());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Merge a source into another",
+        description = "Reassigns every opportunity from the source to the target source, then deletes the source")
+    @PostMapping("/{id}/merge")
+    public SourceDto mergeSource(@PathVariable Long id, @Valid @RequestBody MergeRequest request) {
+        accessGuard.requireSource(id);
+        accessGuard.requireSource(request.targetId());
+        return sourceService.merge(id, request.targetId());
     }
 }

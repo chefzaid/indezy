@@ -1,3 +1,26 @@
+.attachments {
+  border: 2px dashed transparent;
+  border-radius: var(--app-radius, 8px);
+  padding: 4px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &.drag-over {
+    border-color: var(--app-link);
+    background: color-mix(in srgb, var(--app-link) 6%, transparent);
+  }
+}
+
+.rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: var(--app-surface);
+  color: inherit;
+  font: inherit;
+}
+
 .attachments-header {
   display: flex;
   align-items: center;
