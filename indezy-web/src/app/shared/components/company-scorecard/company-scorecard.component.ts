@@ -43,6 +43,12 @@ import { countKey } from '../../utils/count-key';
               <dd>{{ countKey('clients.detail.scorecard.answerValue', scorecard.answerDays) | translate:{ days: scorecard.answerDays } }}</dd>
             </div>
           }
+          @if (scorecard.paymentDays !== null && scorecard.paymentDays !== undefined) {
+            <div data-scorecard-payment>
+              <dt>{{ 'clients.detail.scorecard.payment' | translate }}</dt>
+              <dd>{{ countKey('clients.detail.scorecard.paymentValue', scorecard.paymentDays) | translate:{ days: scorecard.paymentDays, count: scorecard.paidInvoices ?? 0 } }}</dd>
+            </div>
+          }
         </dl>
         <p class="hint">{{ 'clients.detail.scorecard.private' | translate }}</p>
       </section>

@@ -12,6 +12,7 @@ import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -77,7 +78,7 @@ public class RateBenchmarkService {
         network.requireMember(userId);
         String wanted = skill.strip();
         List<Integer> rates = points().stream()
-            .filter(point -> point.skill().equalsIgnoreCase(wanted) && (seniority == null || seniority == point.seniority()) &&
+            .filter(point -> SkillNames.same(point.skill(), wanted) && (seniority == null || seniority == point.seniority()) &&
                 (region == null || region == point.region()))
             .map(Point::rate).sorted().toList();
         boolean shown = rates.size() >= THRESHOLD;
@@ -92,8 +93,9 @@ public class RateBenchmarkService {
         Map<String, String> names = new HashMap<>();
         Map<String, Integer> counts = new HashMap<>();
         for (Point point : points()) {
-            String key = point.skill().toLowerCase(Locale.ROOT);
-            names.putIfAbsent(key, point.skill());
+            String canonical = SkillNames.canonical(point.skill());
+            String key = SkillNames.key(canonical);
+            names.putIfAbsent(key, canonical);
             counts.merge(key, 1, Integer::sum);
         }
         List<RateBenchmarkDtos.Skill> skills = counts.entrySet().stream().filter(entry -> entry.getValue() >= THRESHOLD)
@@ -156,8 +158,9 @@ public class RateBenchmarkService {
                     if (name.isEmpty()) {
                         continue;
                     }
-                    Point point = new Point(user.getId(), name, seniority(user, name), region, project.getDailyRate(), on);
-                    latest.merge(name.toLowerCase(Locale.ROOT), point, (kept, other) -> other.on().isAfter(kept.on()) ? other : kept);
+                    String canonical = SkillNames.canonical(name);
+                    Point point = new Point(user.getId(), canonical, seniority(user, canonical), region, project.getDailyRate(), on);
+                    latest.merge(SkillNames.key(canonical), point, (kept, other) -> other.on().isAfter(kept.on()) ? other : kept);
                 }
             }
             points.addAll(latest.values());
@@ -182,7 +185,7 @@ public class RateBenchmarkService {
 
     /** The seniority on a skill from the years the profile gives for it: under 3 junior, under 8 confirmed, under 15 senior. */
     static Seniority seniority(User user, String skill) {
-        Integer years = user.getSkillDetails().entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(skill))
+        Integer years = user.getSkillDetails().entrySet().stream().filter(entry -> SkillNames.same(entry.getKey(), skill))
             .map(Map.Entry::getValue).map(SkillDetail::getYears).filter(Objects::nonNull).findFirst().orElse(null);
         if (years == null) {
             return null;

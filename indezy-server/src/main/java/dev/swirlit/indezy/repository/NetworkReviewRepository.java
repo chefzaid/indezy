@@ -5,6 +5,7 @@ import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,7 +13,13 @@ public interface NetworkReviewRepository extends JpaRepository<NetworkReview, Lo
 
     List<NetworkReview> findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(String companyKey, NetworkReviewStatus status);
 
+    List<NetworkReview> findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(Collection<String> companyKeys, NetworkReviewStatus status);
+
+    List<NetworkReview> findByCompanyKey(String companyKey);
+
     Optional<NetworkReview> findByAuthorIdAndCompanyKey(Long authorId, String companyKey);
+
+    Optional<NetworkReview> findFirstByAuthorIdAndCompanyKeyIn(Long authorId, Collection<String> companyKeys);
 
     List<NetworkReview> findByAuthorId(Long authorId);
 

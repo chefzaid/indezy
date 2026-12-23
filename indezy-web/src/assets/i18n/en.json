@@ -689,7 +689,7 @@
     "skills": {
       "matchScore": "Skill match",
       "renameTitle": "Rename skill tag",
-      "renameHint": "Renames this tag on every project where it appears.",
+      "renameHint": "Renames this skill tag across all projects, your profile skills, past experiences, CV profiles, and saved searches.",
       "renameFrom": "Tag to rename",
       "renameTo": "New name",
       "renameAction": "Rename",
@@ -889,7 +889,10 @@
         "answer": "Answers",
         "answerValue": "in {{days}} days usually",
         "answerValueOne": "in 1 day usually",
-        "private": "From your own opportunities and exchanges only."
+        "payment": "Payment delay",
+        "paymentValue": "{{days}} days on average ({{count}} paid)",
+        "paymentValueOne": "1 day on average ({{count}} paid)",
+        "private": "From your own opportunities, invoices and exchanges only."
       }
     },
     "form": {
@@ -1449,6 +1452,10 @@
     "noSkills": "No skills yet: they score the offers that match your profile.",
     "skillMerge": "{{skills}}: one skill, {{skill}}",
     "skillMergeApply": "Use {{skill}}",
+    "skillMergeAll": "Merge all ({{count}})",
+    "moveSkillUp": "Move {{skill}} up",
+    "moveSkillDown": "Move {{skill}} down",
+    "renameSkill": "Rename {{skill}}",
     "skillAlreadyListed": "Already listed as {{skill}}",
     "followUpDays": "Follow up after (days)",
     "followUpDaysHint": "A message to a contact unanswered this long shows on the dashboard",
@@ -2507,6 +2514,12 @@
       "details": "Show or fold its details",
       "note": "Write a note on the offer",
       "select": "Select or unselect the offer"
+    },
+    "messagesTitle": "In messages",
+    "messages": {
+      "send": "Send the message",
+      "newline": "Insert a new line",
+      "cancel": "Cancel reply or edit"
     },
     "globalSearch": "Search everything (opportunities, clients, contacts, notes)"
   },
@@ -4190,7 +4203,10 @@
     }
   },
   "offline": {
-    "banner": "You are offline: the pages show what was last loaded, and changes wait for the connection."
+    "banner": "You are offline: the pages show what was last loaded, and changes wait for the connection.",
+    "updateReady": "A new version of Indezy is ready.",
+    "reload": "Reload",
+    "installApp": "Install app"
   },
   "booking": {
     "title": "Booking link",

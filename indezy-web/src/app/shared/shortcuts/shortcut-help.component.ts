@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslateModule } from '@ngx-translate/core';
+import { CapabilitiesService } from '../../services/admin/capabilities.service';
 
 @Component({
   selector: 'app-shortcut-help',
@@ -23,13 +24,23 @@ import { TranslateModule } from '@ngx-translate/core';
         }
       </dl>
       <p>{{ 'shortcuts.typingHint' | translate }}</p>
-      <h3>{{ 'shortcuts.feedTitle' | translate }}</h3>
-      <dl data-feed-shortcuts>
-        @for (entry of feedEntries; track entry.label) {
-          <div><dt><kbd>{{ entry.keys }}</kbd></dt><dd>{{ entry.label | translate }}</dd></div>
-        }
-      </dl>
-      <p>{{ 'shortcuts.feedHint' | translate }}</p>
+      @if (offerFeedEnabled) {
+        <h3>{{ 'shortcuts.feedTitle' | translate }}</h3>
+        <dl data-feed-shortcuts>
+          @for (entry of feedEntries; track entry.label) {
+            <div><dt><kbd>{{ entry.keys }}</kbd></dt><dd>{{ entry.label | translate }}</dd></div>
+          }
+        </dl>
+        <p>{{ 'shortcuts.feedHint' | translate }}</p>
+      }
+      @if (socialNetworkEnabled) {
+        <h3>{{ 'shortcuts.messagesTitle' | translate }}</h3>
+        <dl data-message-shortcuts>
+          @for (entry of messageEntries; track entry.label) {
+            <div><dt><kbd>{{ entry.keys }}</kbd></dt><dd>{{ entry.label | translate }}</dd></div>
+          }
+        </dl>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>{{ 'common.close' | translate }}</button>
@@ -49,6 +60,16 @@ import { TranslateModule } from '@ngx-translate/core';
   `
 })
 export class ShortcutHelpComponent {
+  private readonly capabilities = inject(CapabilitiesService, { optional: true });
+
+  get offerFeedEnabled(): boolean {
+    return this.capabilities?.snapshot().features.OFFER_FEED !== false;
+  }
+
+  get socialNetworkEnabled(): boolean {
+    return this.capabilities?.snapshot().features.SOCIAL_NETWORK === true;
+  }
+
   readonly entries: { key: string; label: string; alias?: string }[] = [
     { key: 'N', label: 'shortcuts.newProject' },
     { key: 'F', label: 'shortcuts.search' },
@@ -67,5 +88,12 @@ export class ShortcutHelpComponent {
     { keys: 'D', label: 'shortcuts.feed.details' },
     { keys: 'N', label: 'shortcuts.feed.note' },
     { keys: 'X', label: 'shortcuts.feed.select' }
+  ];
+
+  /** Shortcuts active inside direct and group message threads. */
+  readonly messageEntries = [
+    { keys: 'Enter', label: 'shortcuts.messages.send' },
+    { keys: 'Shift + Enter', label: 'shortcuts.messages.newline' },
+    { keys: 'Escape', label: 'shortcuts.messages.cancel' }
   ];
 }

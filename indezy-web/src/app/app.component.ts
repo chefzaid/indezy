@@ -1,5 +1,6 @@
 import { Component, DestroyRef, OnInit, ChangeDetectionStrategy, HostListener, ViewChild, inject } from '@angular/core';
 import { AsyncPipe, DOCUMENT } from '@angular/common';
+import { SwUpdate } from '@angular/service-worker';
 import { EMPTY, Observable, catchError, filter, map, merge, switchMap, tap } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -30,8 +31,14 @@ import { PublicSeoService } from './shared/services/public-seo.service';
 import { SharedReads } from './services/shared-reads/shared-reads.service';
 import { FeatureFlag } from './models';
 import { HelpPanelService } from './components/help/help-panel.service';
+import { NotificationService } from './services/notification/notification.service';
 import { MessengerDockComponent } from './components/network/messenger-dock/messenger-dock.component';
 import { SiteFooterComponent } from './shared/components/site-footer/site-footer.component';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 interface MenuItem {
   labelKey: string;
@@ -77,6 +84,20 @@ export class AppComponent implements OnInit {
   @HostListener('document:keydown', ['$event'])
   onShortcut(event: KeyboardEvent): void { this.shortcuts.handle(event); }
 
+  /** Deferred browser install prompt captured on {@code beforeinstallprompt}, when available. */
+  installPrompt: BeforeInstallPromptEvent | null = null;
+
+  @HostListener('window:beforeinstallprompt', ['$event'])
+  onBeforeInstallPrompt(event: Event): void {
+    event.preventDefault();
+    this.installPrompt = event as BeforeInstallPromptEvent;
+  }
+
+  @HostListener('window:appinstalled')
+  onAppInstalled(): void {
+    this.installPrompt = null;
+  }
+
   title = 'Indezy';
   currentUser: { id: number; email: string; firstName: string; lastName: string; role?: string } | null = null;
   currentLang = 'fr';
@@ -105,6 +126,8 @@ export class AppComponent implements OnInit {
   readonly connectivity = inject(ConnectivityService);
   private readonly router = inject(Router);
   private readonly helpPanel = inject(HelpPanelService);
+  private readonly swUpdate = inject(SwUpdate, { optional: true });
+  private readonly notifications = inject(NotificationService);
   /** The presentation page shows without the app's menu, signed in or not. */
   readonly onHomePage = toSignal(this.router.events.pipe(
     filter(event => event instanceof NavigationEnd),
@@ -241,6 +264,36 @@ export class AppComponent implements OnInit {
     this.breakpointObserver.observe(AppComponent.COMPACT_LAYOUT_QUERY)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(state => this.isCompactLayout = state.matches);
+    this.watchServiceWorkerUpdates();
+  }
+
+  /** Prompts to reload when a new PWA build is ready, and reloads cleanly if the service worker cache breaks. */
+  private watchServiceWorkerUpdates(): void {
+    if (!this.swUpdate?.isEnabled) {
+      return;
+    }
+    this.swUpdate.versionUpdates.pipe(
+      filter(event => event.type === 'VERSION_READY'),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      this.notifications.successWithAction('offline.updateReady', 'offline.reload', 15000)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => {
+          void this.swUpdate?.activateUpdate().then(() => this.reloadPage());
+        });
+    });
+    this.swUpdate.unrecoverable.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.reloadPage());
+  }
+
+  /** Triggers the deferred browser PWA install dialog when offered. */
+  async installApp(): Promise<void> {
+    const prompt = this.installPrompt;
+    if (!prompt) {
+      return;
+    }
+    this.installPrompt = null;
+    await prompt.prompt();
+    await prompt.userChoice;
   }
 
   /** Whether the menu shows as a rail of icons: folded, on a screen wide enough for the menu to stay. */

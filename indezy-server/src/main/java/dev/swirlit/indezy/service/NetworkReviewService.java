@@ -65,9 +65,14 @@ public class NetworkReviewService {
     public NetworkReviewDtos.Company company(Long userId, Long freelanceId, Long clientId) {
         network.requireMember(userId);
         Client client = client(freelanceId, clientId);
-        String key = key(client);
-        List<NetworkReview> shown = reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(key, NetworkReviewStatus.PUBLISHED);
-        Optional<NetworkReview> mine = reviews.findByAuthorIdAndCompanyKey(userId, key);
+        List<String> keys = lookupKeys(client);
+        List<NetworkReview> rawShown = keys.size() == 1 ?
+            reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(keys.getFirst(), NetworkReviewStatus.PUBLISHED) :
+            reviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(keys, NetworkReviewStatus.PUBLISHED);
+        List<NetworkReview> shown = deduplicateByAuthor(rawShown);
+        Optional<NetworkReview> mine = keys.size() == 1 ?
+            reviews.findByAuthorIdAndCompanyKey(userId, keys.getFirst()) :
+            reviews.findFirstByAuthorIdAndCompanyKeyIn(userId, keys);
         return new NetworkReviewDtos.Company(client.getCompanyName(), kind(client), shown.size(), average(shown, NetworkReview::getPaymentRating),
             average(shown, NetworkReview::getProcessRating), average(shown, NetworkReview::getRateRating),
             shown.stream().map(review -> toDto(review, userId)).toList(), mine.map(NetworkReviewService::mine).orElse(null),
@@ -87,7 +92,10 @@ public class NetworkReviewService {
             throw new InvalidStateException("Only a company you won a mission with can be reviewed");
         }
         String key = key(client);
-        NetworkReview review = reviews.findByAuthorIdAndCompanyKey(userId, key).orElseGet(NetworkReview::new);
+        List<String> keys = lookupKeys(client);
+        NetworkReview review = (keys.size() == 1 ?
+            reviews.findByAuthorIdAndCompanyKey(userId, key) :
+            reviews.findFirstByAuthorIdAndCompanyKeyIn(userId, keys)).orElseGet(NetworkReview::new);
         if (review.getStatus() == NetworkReviewStatus.REMOVED) {
             throw new InvalidStateException("The moderators removed your review of this company");
         }
@@ -120,13 +128,35 @@ public class NetworkReviewService {
     public void delete(Long userId, Long freelanceId, Long clientId) {
         network.requireMember(userId);
         Client client = client(freelanceId, clientId);
-        NetworkReview review = reviews.findByAuthorIdAndCompanyKey(userId, key(client))
+        List<String> keys = lookupKeys(client);
+        NetworkReview review = (keys.size() == 1 ?
+            reviews.findByAuthorIdAndCompanyKey(userId, keys.getFirst()) :
+            reviews.findFirstByAuthorIdAndCompanyKeyIn(userId, keys))
             .orElseThrow(() -> new ResourceNotFoundException("You have not reviewed this company"));
         if (review.getStatus() == NetworkReviewStatus.REMOVED) {
             // Kept, so a removed review cannot be written again under the same company.
             throw new InvalidStateException("The moderators removed your review of this company");
         }
         reviews.delete(review);
+    }
+
+    /** Migrates legacy {@code name:<folded>} reviews for {@code client} to {@code siren:<siren>} once a SIREN is added. */
+    @Transactional
+    public void migrateNameKeyToSiren(Client client) {
+        String sirenKey = key(client);
+        if (!sirenKey.startsWith("siren:")) {
+            return;
+        }
+        String nameKey = nameKey(client);
+        if (nameKey == null) {
+            return;
+        }
+        for (NetworkReview legacy : reviews.findByCompanyKey(nameKey)) {
+            if (reviews.findByAuthorIdAndCompanyKey(legacy.getAuthorId(), sirenKey).isEmpty()) {
+                legacy.setCompanyKey(sirenKey);
+                reviews.save(legacy);
+            }
+        }
     }
 
     /** A published review a member can read, to report it. */
@@ -180,10 +210,35 @@ public class NetworkReviewService {
         reviews.findById(reviewId).ifPresent(review -> review.setStatus(NetworkReviewStatus.REMOVED));
     }
 
-    /** The company a client stands for across workspaces: its SIREN, else its name folded. */
+    /** The company a client stands for across workspaces: its SIREN (or SIRET prefix), else its name folded. */
     static String key(Client client) {
-        String siren = client.getSiren() == null ? "" : client.getSiren().replaceAll("\\s+", "");
-        return siren.length() == 9 ? "siren:" + siren : "name:" + NetworkReviewFilter.fold(client.getCompanyName());
+        String siren = ClientService.resolveSiren(client.getSiren(), client.getSiret());
+        return siren != null ? "siren:" + siren : "name:" + NetworkReviewFilter.fold(client.getCompanyName());
+    }
+
+    private static String nameKey(Client client) {
+        String folded = NetworkReviewFilter.fold(client.getCompanyName());
+        return folded == null || folded.isBlank() ? null : "name:" + folded;
+    }
+
+    private static List<String> lookupKeys(Client client) {
+        String primary = key(client);
+        String fallback = nameKey(client);
+        if (primary.startsWith("siren:") && fallback != null && !fallback.equals(primary)) {
+            return List.of(primary, fallback);
+        }
+        return List.of(primary);
+    }
+
+    private static List<NetworkReview> deduplicateByAuthor(List<NetworkReview> listed) {
+        java.util.Set<Long> seenAuthors = new java.util.HashSet<>();
+        List<NetworkReview> unique = new ArrayList<>();
+        for (NetworkReview review : listed) {
+            if (seenAuthors.add(review.getAuthorId())) {
+                unique.add(review);
+            }
+        }
+        return unique;
     }
 
     private static NetworkReviewKind kind(Client client) {

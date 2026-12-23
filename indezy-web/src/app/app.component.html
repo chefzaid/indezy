@@ -52,6 +52,12 @@
         <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
       </button>
       <mat-menu #userMenu="matMenu">
+        @if (installPrompt) {
+          <button mat-menu-item (click)="installApp()" data-install-app>
+            <mat-icon>install_desktop</mat-icon>
+            <span>{{ 'offline.installApp' | translate }}</span>
+          </button>
+        }
         <button mat-menu-item (click)="shortcuts.openHelp()">
           <mat-icon>keyboard</mat-icon>
           <span>{{ 'shortcuts.title' | translate }}</span>

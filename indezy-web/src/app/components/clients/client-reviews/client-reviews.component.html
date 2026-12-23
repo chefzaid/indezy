@@ -84,6 +84,11 @@
           </div>
         } @else if (!company.canReview) {
           <p class="hint">{{ 'clients.reviews.cannotReview' | translate }}</p>
+          @if (company.mine && company.mine.status !== 'REMOVED') {
+            <div class="actions">
+              <button mat-button color="warn" type="button" (click)="remove()" data-delete-review>{{ 'common.delete' | translate }}</button>
+            </div>
+          }
         }
       }
     </mat-card-content>

@@ -1,16 +1,46 @@
 .skill-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 170px 96px 40px;
-  grid-template-areas: "name level years remove";
+  grid-template-columns: auto minmax(0, 1fr) 170px 96px 40px;
+  grid-template-areas: "order name level years remove";
   align-items: center;
   gap: 8px;
   padding: 4px 0;
 }
 
-.skill-name {
+.skill-order {
+  grid-area: order;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.drag-handle {
+  cursor: grab;
+  color: var(--app-text-muted);
+}
+
+.move-btn,
+.edit-skill {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+}
+
+.skill-label {
   grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.skill-name {
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.inline-rename-field {
+  flex: 1 1 140px;
 }
 
 .skill-level {
@@ -34,13 +64,18 @@
   color: var(--app-text-muted);
 }
 
+.skill-merge-all,
+.workspace-rename-row {
+  margin-top: 8px;
+}
+
 // On a phone the name and its remove button share a line, the level and years the next one.
 @media (max-width: 599.98px) {
   .skill-row {
-    grid-template-columns: minmax(0, 1fr) 96px 40px;
+    grid-template-columns: auto minmax(0, 1fr) 96px 40px;
     grid-template-areas:
-      "name name remove"
-      "level years years";
+      "order name name remove"
+      "level level years years";
     padding: 8px 0;
   }
 }

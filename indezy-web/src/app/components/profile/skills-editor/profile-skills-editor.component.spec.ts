@@ -94,7 +94,7 @@ describe('ProfileSkillsEditorComponent', () => {
   it('removes a skill with its detail', () => {
     create(['Java', 'Go'], { Java: { level: 'ADVANCED', years: 4 }, Go: { years: 1 } });
 
-    element().querySelector<HTMLButtonElement>('.skill-row button')!.click();
+    element().querySelector<HTMLButtonElement>('.skill-row button.remove-skill')!.click();
 
     expect(form.value.skills).toEqual(['Go']);
     expect(form.value.skillDetails).toEqual({ Go: { years: 1 } });
@@ -179,6 +179,25 @@ describe('ProfileSkillsEditorComponent', () => {
     component.merge(component.merges[0]);
     expect(form.value.skills).toEqual(['Go', 'JavaScript', 'Java', 'Kubernetes']);
     expect(form.value.skillDetails).toEqual({ Go: { years: 1 }, JavaScript: { level: 'EXPERT', years: 6 } });
+    expect(component.merges).toEqual([]);
+  });
+
+  it('reorders skills, renames inline migrating details, and merges all duplicate groups at once', () => {
+    create(['JS', 'K8s', 'Go'], { JS: { level: 'ADVANCED', years: 5 }, Go: { years: 2 } });
+
+    component.moveSkill(2, -1);
+    expect(form.value.skills).toEqual(['JS', 'Go', 'K8s']);
+
+    component.startEdit('Go');
+    component.editValue = 'Golang';
+    component.commitEdit();
+    expect(form.value.skills).toEqual(['JS', 'Golang', 'K8s']);
+    expect(form.value.skillDetails.Golang).toEqual({ years: 2 });
+    expect(form.value.skillDetails.Go).toBeUndefined();
+
+    component.mergeAll();
+    expect(form.value.skills).toEqual(['JavaScript', 'Golang', 'Kubernetes']);
+    expect(form.value.skillDetails.JavaScript).toEqual({ level: 'ADVANCED', years: 5 });
     expect(component.merges).toEqual([]);
   });
 });

@@ -312,4 +312,20 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
                 .isInstanceOf(IllegalArgumentException.class);
         verify(projectRepository, never()).findByFreelanceId(anyLong());
     }
+
+    @Test
+    void renameTag_ShouldNotDeduplicateUnrelatedTagsOnProjectsWithoutTheRenamedTag() {
+        Project unrelated = new Project();
+        unrelated.setTechStack("JS, JavaScript, Docker");
+        Project target = new Project();
+        target.setTechStack("JS, JavaScript, Vue");
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(unrelated, target));
+
+        int updated = projectService.renameTag(1L, "Vue", "Vue.js");
+
+        assertThat(updated).isEqualTo(1);
+        assertThat(unrelated.getTechStack()).isEqualTo("JS, JavaScript, Docker");
+        assertThat(target.getTechStack()).isEqualTo("JS, JavaScript, Vue.js");
+        verify(projectRepository, times(1)).save(target);
+    }
 }

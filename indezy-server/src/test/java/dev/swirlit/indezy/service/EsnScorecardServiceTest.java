@@ -61,7 +61,7 @@ class EsnScorecardServiceTest {
         when(freelances.findByEmailIn(any())).thenReturn(List.of(alices, bobs));
         when(clients.findByFreelanceIdIn(any())).thenReturn(List.of(esn(100, alices), esn(200, bobs)));
         when(delays.byClient(anyLong())).thenReturn(List.of());
-        when(scorecards.scorecard(anyLong())).thenReturn(new CompanyScorecardService.Scorecard(3, 1, 1, 50, 20, 2, 15, 25, 2, 3));
+        when(scorecards.scorecard(anyLong())).thenReturn(new CompanyScorecardService.Scorecard(3, 1, 1, 50, 20, 2, 15, 25, 2, 3, null, 0));
         when(users.sharingEsnRecords()).thenReturn(List.of(1L, 2L));
 
         assertThat(service.points()).extracting(EsnScorecardService.Point::userId).containsExactlyInAnyOrder(1L, 2L);

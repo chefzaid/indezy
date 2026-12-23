@@ -689,7 +689,7 @@
     "skills": {
       "matchScore": "Correspondance",
       "renameTitle": "Renommer une compétence",
-      "renameHint": "Renomme ce tag sur tous les projets où il apparaît.",
+      "renameHint": "Renomme cette compétence sur tous les projets, dans votre profil, vos expériences, vos profils CV et vos recherches enregistrées.",
       "renameFrom": "Tag à renommer",
       "renameTo": "Nouveau nom",
       "renameAction": "Renommer",
@@ -889,7 +889,10 @@
         "answer": "Réponses",
         "answerValue": "en {{days}} jours d'habitude",
         "answerValueOne": "en 1 jour d'habitude",
-        "private": "À partir de vos seules opportunités et échanges."
+        "payment": "Délai de paiement",
+        "paymentValue": "{{days}} jours en moyenne ({{count}} payées)",
+        "paymentValueOne": "1 jour en moyenne ({{count}} payées)",
+        "private": "À partir de vos seules opportunités, factures et échanges."
       }
     },
     "form": {
@@ -1449,6 +1452,10 @@
     "noSkills": "Aucune compétence : elles notent les offres qui correspondent à votre profil.",
     "skillMerge": "{{skills}} : une seule compétence, {{skill}}",
     "skillMergeApply": "Utiliser {{skill}}",
+    "skillMergeAll": "Tout fusionner ({{count}})",
+    "moveSkillUp": "Monter {{skill}}",
+    "moveSkillDown": "Descendre {{skill}}",
+    "renameSkill": "Renommer {{skill}}",
     "skillAlreadyListed": "Déjà listée comme {{skill}}",
     "followUpDays": "Relancer après (jours)",
     "followUpDaysHint": "Un message à un contact resté sans réponse aussi longtemps apparaît au tableau de bord",
@@ -2507,6 +2514,12 @@
       "details": "Afficher ou replier ses détails",
       "note": "Écrire une note sur l'offre",
       "select": "Sélectionner ou désélectionner l'offre"
+    },
+    "messagesTitle": "Dans la messagerie",
+    "messages": {
+      "send": "Envoyer le message",
+      "newline": "Insérer un retour à la ligne",
+      "cancel": "Annuler la réponse ou la modification"
     },
     "globalSearch": "Tout rechercher (opportunités, clients, contacts, notes)"
   },
@@ -4190,7 +4203,10 @@
     }
   },
   "offline": {
-    "banner": "Vous êtes hors ligne : les pages montrent ce qui a été chargé en dernier, et les modifications attendent la connexion."
+    "banner": "Vous êtes hors ligne : les pages montrent ce qui a été chargé en dernier, et les modifications attendent la connexion.",
+    "updateReady": "Une nouvelle version d'Indezy est disponible.",
+    "reload": "Recharger",
+    "installApp": "Installer l'application"
   },
   "booking": {
     "title": "Lien de réservation",

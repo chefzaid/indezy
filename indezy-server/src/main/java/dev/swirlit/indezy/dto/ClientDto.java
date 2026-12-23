@@ -54,6 +54,9 @@ public class ClientDto {
     @Pattern(regexp = "\\d{9}", message = "A SIREN has 9 digits")
     private String siren;
 
+    @Pattern(regexp = "\\d{14}", message = "A SIRET has 14 digits")
+    private String siret;
+
     @Pattern(regexp = "[A-Z]{2}[0-9A-Z]{2,13}", message = "A VAT number starts with its country code")
     private String vatNumber;
 
@@ -83,9 +86,26 @@ public class ClientDto {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    /** Spaces dropped, as people write a SIREN in groups ("123 456 789"); blank means none. */
+    /** Spaces dropped, as people write a SIREN in groups ("123 456 789"); a 14-digit SIRET derives its 9-digit SIREN. */
     public void setSiren(final String siren) {
-        this.siren = BillingText.compact(siren, false);
+        String compacted = BillingText.compact(siren, false);
+        if (compacted != null && compacted.matches("\\d{14}")) {
+            if (this.siret == null) {
+                this.siret = compacted;
+            }
+            this.siren = compacted.substring(0, 9);
+        } else {
+            this.siren = compacted;
+        }
+    }
+
+    /** Spaces dropped; when 14 digits are given and SIREN is blank, derives the 9-digit SIREN automatically. */
+    public void setSiret(final String siret) {
+        String compacted = BillingText.compact(siret, false);
+        this.siret = compacted;
+        if (compacted != null && compacted.matches("\\d{14}") && (this.siren == null || this.siren.isBlank())) {
+            this.siren = compacted.substring(0, 9);
+        }
     }
 
     /** Spaces dropped and upper case, as a VAT number is compared; blank means none. */

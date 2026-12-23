@@ -7,6 +7,7 @@ import dev.swirlit.indezy.repository.NetworkFollowRepository;
 import dev.swirlit.indezy.repository.NetworkFollowRequestRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
+import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,7 +69,8 @@ public class NetworkDirectoryService {
         String city = plain(search.city());
         List<Found> found = cards(members.findByActiveTrue().stream()
                 .filter(member -> !member.getUserId().equals(viewerId) && !blocked.contains(member.getUserId())).toList()).stream()
-            .filter(hit -> skill.isEmpty() || hit.card().stack().stream().anyMatch(name -> plain(name).equals(skill)))
+            .filter(hit -> skill.isEmpty() || hit.card().stack().stream()
+                .anyMatch(name -> plain(name).equals(skill) || SkillNames.same(name, search.skill())))
             .filter(hit -> city.isEmpty() || (hit.card().city() != null && plain(hit.card().city()).contains(city)))
             .filter(hit -> search.availability() == null || hit.card().availability() == search.availability())
             .filter(hit -> !search.availableNow() || availableNow(hit.card()))
@@ -187,10 +189,10 @@ public class NetworkDirectoryService {
         return plain(hit.handle()).startsWith(word) || startsAWord(hit.card().firstName(), word) || startsAWord(hit.card().lastName(), word);
     }
 
-    /** Whether a word starts one of the card's skills or its city, or is in its headline. */
+    /** Whether a word starts one of the card's skills or matches a skill alias, starts its city, or is in its headline. */
     private static boolean describedBy(Found hit, String word) {
-        return hit.card().stack().stream().anyMatch(skill -> startsAWord(skill, word)) || startsAWord(hit.card().city(), word) ||
-            plain(hit.card().headline()).contains(word);
+        return hit.card().stack().stream().anyMatch(skill -> startsAWord(skill, word) || SkillNames.same(skill, word)) ||
+            startsAWord(hit.card().city(), word) || plain(hit.card().headline()).contains(word);
     }
 
     /** 0 for the whole name (or the handle) typed, 1 for a name every word starts, 2 for a member found by their card. */

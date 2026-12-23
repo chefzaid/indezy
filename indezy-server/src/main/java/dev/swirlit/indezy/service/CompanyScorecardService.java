@@ -30,17 +30,25 @@ public class CompanyScorecardService {
     private final ClientRepository clients;
     private final ProjectRepository projects;
     private final ContactInteractionService interactions;
+    private InvoicePaymentDelays paymentDelays;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPaymentDelays(InvoicePaymentDelays delays) {
+        this.paymentDelays = delays;
+    }
 
     /**
      * The scorecard: {@code offerRate} the share, in percent, of the opportunities past the interviews (an offer, won or
      * turned down) that reached an offer or were won, null without any; {@code processDays} the median days from an
      * opportunity's creation to its last interview step, over those settled (won or turned down) with a dated step, and
      * {@code processes} how many; {@code marginMin} and {@code marginMax} the ESN's lowest and highest share, in percent,
-     * of the client's daily rate kept over the freelancer's, over the opportunities through it with both rates
-     * ({@code margins} how many); {@code answerDays} its contacts' usual answer time, null until known.
+     * of the client's daily rate kept over the freelancer's, over the opportunities through it (either as middleman or
+     * directly as an ESN client) with both rates ({@code margins} how many); {@code answerDays} its contacts' usual
+     * answer time, null until known; {@code paymentDays} average days from invoice issue to payment across paid invoices.
      */
     public record Scorecard(int opportunities, int open, int won, Integer offerRate, Integer processDays, int processes,
-                            Integer marginMin, Integer marginMax, int margins, Integer answerDays) {
+                            Integer marginMin, Integer marginMax, int margins, Integer answerDays, Integer paymentDays,
+                            int paidInvoices) {
     }
 
     @Transactional(readOnly = true)
@@ -70,16 +78,30 @@ public class CompanyScorecardService {
                     .map(last -> ChronoUnit.DAYS.between(project.getCreatedAt().toLocalDate(), LocalDate.from(last)))
                     .filter(days -> days >= 0).ifPresent(processes::add);
             }
-            if (project.getMiddleman() != null && companyId.equals(project.getMiddleman().getId()) && project.getClientDailyRate() != null &&
+            boolean asMiddleman = project.getMiddleman() != null && companyId.equals(project.getMiddleman().getId());
+            boolean asEsnClient = project.getMiddleman() == null && project.getClient() != null &&
+                companyId.equals(project.getClient().getId()) && Boolean.FALSE.equals(project.getClient().getIsFinal());
+            if ((asMiddleman || asEsnClient) && project.getClientDailyRate() != null &&
                 project.getDailyRate() != null && project.getDailyRate() > 0 && project.getClientDailyRate() >= project.getDailyRate()) {
                 margins.add((int) Math.round(100.0 * (project.getClientDailyRate() - project.getDailyRate()) / project.getClientDailyRate()));
             }
         }
         Integer offerRate = pastInterviews == 0 ? null : (int) Math.round(100.0 * offers / pastInterviews);
         Integer answerDays = interactions.usualAnswerDays(company.getFreelance().getId()).get(companyId);
+        Integer paymentDays = null;
+        int paidInvoices = 0;
+        if (paymentDelays != null && company.getFreelance() != null) {
+            for (dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay delay : paymentDelays.byClient(company.getFreelance().getId())) {
+                if (companyId.equals(delay.clientId())) {
+                    paymentDays = (int) delay.averageDays();
+                    paidInvoices = delay.paidInvoices();
+                    break;
+                }
+            }
+        }
         return new Scorecard(all.size(), open, won, offerRate, median(processes), processes.size(),
             margins.stream().min(Integer::compare).orElse(null), margins.stream().max(Integer::compare).orElse(null), margins.size(),
-            answerDays);
+            answerDays, paymentDays, paidInvoices);
     }
 
     private static Integer median(List<Long> values) {

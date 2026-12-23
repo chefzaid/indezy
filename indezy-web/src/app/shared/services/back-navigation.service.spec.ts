@@ -124,4 +124,16 @@ describe('BackNavigationService', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 99], { replaceUrl: true });
     expect(service.hasStarted).toBeTrue();
   });
+
+  it('clears history on auth routes so Back never returns to /login after sign-in', () => {
+    visit(1, '/login?returnUrl=/dashboard');
+    visit(2, '/dashboard');
+
+    expect(service.canGoBack).toBeFalse();
+    expect(service.previousUrl).toBeNull();
+
+    visit(3, '/projects');
+    expect(service.canGoBack).toBeTrue();
+    expect(service.previousUrl).toBe('/dashboard');
+  });
 });

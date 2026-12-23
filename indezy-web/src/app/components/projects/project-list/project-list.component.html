@@ -1,5 +1,12 @@
 <div class="project-list-container">
   <app-page-header icon="work" [title]="'projects.title' | translate" [subtitle]="'projects.subtitle' | translate">
+        @if (allProjectTags.length) {
+          <button mat-stroked-button type="button" (click)="openRenameTag()" data-rename-tag
+            [matTooltip]="'projects.skills.renameTooltip' | translate">
+            <mat-icon>label</mat-icon>
+            {{ 'projects.skills.renameTitle' | translate }}
+          </button>
+        }
         <button mat-stroked-button type="button" [matMenuTriggerFor]="exportSummaryMenu" data-export-projects-csv>
           <mat-icon>download</mat-icon>
           {{ 'projects.exportSummary' | translate }}

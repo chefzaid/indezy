@@ -12,6 +12,7 @@ import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
 import dev.swirlit.indezy.repository.NetworkPostRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import dev.swirlit.indezy.repository.NetworkTagFollowRepository;
+import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -137,8 +138,12 @@ public class NetworkFeedService {
         }
         String skill = NetworkPost.fold(filters.skill());
         String city = NetworkPost.fold(filters.city());
-        return (skill == null || skill.isEmpty() || details.stack().stream().anyMatch(name -> NetworkPost.fold(name).startsWith(skill)) ||
-                NetworkPost.fold(details.role()).contains(skill)) &&
+        String foldedRole = details.role() == null ? "" : NetworkPost.fold(details.role());
+        boolean skillMatches = skill == null || skill.isEmpty() ||
+            details.stack().stream().anyMatch(name -> SkillNames.same(name, filters.skill()) || NetworkPost.fold(name).startsWith(skill)) ||
+            foldedRole.contains(skill) ||
+            SkillNames.variants(filters.skill()).stream().anyMatch(foldedRole::contains);
+        return skillMatches &&
             (city == null || city.isEmpty() || details.city() != null && NetworkPost.fold(details.city()).contains(city)) &&
             (filters.remoteDays() == null || details.remoteDays() != null && details.remoteDays() >= filters.remoteDays()) &&
             (filters.rate() == null || details.rateMax() != null && details.rateMax() >= filters.rate() ||

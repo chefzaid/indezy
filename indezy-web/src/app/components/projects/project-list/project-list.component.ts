@@ -20,6 +20,7 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -54,6 +55,7 @@ import { ProjectAdvancedFiltersComponent } from './advanced-filters/project-adva
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { SkillNames } from '../../../shared/utils/skill-names';
+import { RenameTagDialogComponent, RenameTagResult } from '../rename-tag-dialog/rename-tag-dialog.component';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
 import { countKey } from '../../../shared/utils/count-key';
 
@@ -98,6 +100,7 @@ export class ProjectListComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly shortcuts = inject(KeyboardShortcutsService);
   private readonly skillNamesService = inject(SkillNamesService);
+  private readonly dialog = inject(MatDialog);
   private skillNames: SkillNames = SkillNames.NONE;
   projects: ProjectDto[] = [];
   filteredProjects: ProjectDto[] = [];
@@ -592,5 +595,49 @@ export class ProjectListComponent implements OnInit {
   getNetYearly(project: ProjectDto): number {
     const daysPerYear = this.effectiveDaysPerYear(project);
     return Math.round(this.getNetDailyRate(project) * daysPerYear);
+  }
+
+  /** Distinct skill tags used across all loaded opportunities, sorted alphabetically. */
+  get allProjectTags(): string[] {
+    const seen = new Map<string, string>();
+    for (const project of this.projects) {
+      if (!project.techStack) {
+        continue;
+      }
+      for (const raw of project.techStack.split(',')) {
+        const tag = raw.trim();
+        if (tag && !seen.has(tag.toLowerCase())) {
+          seen.set(tag.toLowerCase(), tag);
+        }
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  }
+
+  /** Renames a skill tag across opportunities, profile skills, experiences, CV profiles, and saved searches. */
+  openRenameTag(): void {
+    const tags = this.allProjectTags;
+    const freelanceId = this.currentUser?.id ?? this.authService.getUser()?.id;
+    if (tags.length === 0 || !freelanceId) {
+      return;
+    }
+    this.dialog.open(RenameTagDialogComponent, { data: { tags }, width: '440px', maxWidth: '95vw', autoFocus: false })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result: RenameTagResult | undefined) => {
+        if (!result) {
+          return;
+        }
+        this.projectService.renameTag(freelanceId, result.from, result.to)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: count => {
+              this.notificationService.success(countKey('projects.skills.renameSuccess', count), 3000, { count });
+              this.loadProjects();
+            },
+            error: (error: HttpErrorResponse) =>
+              this.notificationService.error(error.status === 400 ? 'projects.skills.renameRefused' : 'projects.skills.renameError')
+          });
+      });
   }
 }

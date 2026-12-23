@@ -56,6 +56,10 @@ public class Client extends BaseEntity {
     @Column(name = "siren", length = 9)
     private String siren;
 
+    /** Optional 14-digit SIRET; its first 9 digits derive {@link #siren} when SIREN is blank. */
+    @Column(name = "siret", length = 14)
+    private String siret;
+
     /** The client's intra-community VAT number, stated on its invoices. */
     @Column(name = "vat_number", length = 20)
     private String vatNumber;

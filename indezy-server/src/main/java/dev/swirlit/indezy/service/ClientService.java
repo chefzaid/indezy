@@ -42,6 +42,25 @@ public class ClientService {
     private InvoiceRepository invoiceRepository;
     private QuoteRepository quoteRepository;
     private ContactService contactService;
+    private NetworkReviewService networkReviewService;
+
+    @Autowired(required = false)
+    void setNetworkReviewService(NetworkReviewService service) {
+        this.networkReviewService = service;
+    }
+
+    /** Derives a clean 9-digit SIREN from {@code siren} or a 14-digit {@code siret}; null if neither yields 9 digits. */
+    public static String resolveSiren(String siren, String siret) {
+        String cleanSiren = siren == null ? "" : siren.replaceAll("\\D", "");
+        if (cleanSiren.length() == 9) {
+            return cleanSiren;
+        }
+        if (cleanSiren.length() == 14) {
+            return cleanSiren.substring(0, 9);
+        }
+        String cleanSiret = siret == null ? "" : siret.replaceAll("\\D", "");
+        return cleanSiret.length() == 14 ? cleanSiret.substring(0, 9) : null;
+    }
 
     @Autowired(required = false)
     void setDocumentRepositories(InvoiceRepository invoices, QuoteRepository quotes) {
@@ -72,42 +91,59 @@ public class ClientService {
         Client client = clientMapper.toEntity(clientDto);
         client.setId(null); // Ensure ID is null for creation
         client.setFreelance(freelance);
-        
+        normalizeSiren(client);
+
         Client savedClient = clientRepository.save(client);
         log.debug("Created client with id: {}", savedClient.getId());
-        
+        if (networkReviewService != null && savedClient.getSiren() != null) {
+            networkReviewService.migrateNameKeyToSiren(savedClient);
+        }
+
         return clientMapper.toDto(savedClient);
     }
 
     public ClientDto update(Long id, ClientDto clientDto) {
         log.debug("Updating client with id: {}", id);
-        
+
         Client existingClient = clientRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(CLIENT_NOT_FOUND + id));
-        
+
         // Saved from a version changed meanwhile (the same record edited in another tab): refused, not overwritten.
-        
+
         if (clientDto.getVersion() != null && !clientDto.getVersion().equals(existingClient.getVersion())) {
-        
+
             throw new ObjectOptimisticLockingFailureException(Client.class, id);
-        
+
         }
-        
+
         // Validate freelance exists if changed
         if (!existingClient.getFreelance().getId().equals(clientDto.getFreelanceId())) {
             Freelance freelance = freelanceRepository.findById(clientDto.getFreelanceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Freelance not found with id: " + clientDto.getFreelanceId()));
             existingClient.setFreelance(freelance);
         }
-        
+
+        String previousSiren = resolveSiren(existingClient.getSiren(), existingClient.getSiret());
         clientMapper.updateEntity(clientDto, existingClient);
-        
+        normalizeSiren(existingClient);
+
         // Flushed, the answer carries the new version for the next change.
-        
+
         Client updatedClient = clientRepository.saveAndFlush(existingClient);
+        String nextSiren = resolveSiren(updatedClient.getSiren(), updatedClient.getSiret());
+        if (networkReviewService != null && nextSiren != null && !nextSiren.equals(previousSiren)) {
+            networkReviewService.migrateNameKeyToSiren(updatedClient);
+        }
         log.debug("Updated client with id: {}", updatedClient.getId());
-        
+
         return clientMapper.toDto(updatedClient);
+    }
+
+    private static void normalizeSiren(Client client) {
+        String derived = resolveSiren(client.getSiren(), client.getSiret());
+        if (derived != null) {
+            client.setSiren(derived);
+        }
     }
 
     public void delete(Long id) {

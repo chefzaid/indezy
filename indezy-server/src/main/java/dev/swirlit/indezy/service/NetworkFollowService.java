@@ -14,13 +14,13 @@ import dev.swirlit.indezy.repository.NetworkFollowRepository;
 import dev.swirlit.indezy.repository.NetworkFollowRequestRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
+import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -209,9 +209,11 @@ public class NetworkFollowService {
         NetworkDtos.MemberCard card = network.card(member);
         boolean own = viewer.getUserId().equals(member.getUserId());
         // Only the skills the member's card shows, so sharing reveals nothing hidden.
-        Set<String> viewerSkills = network.card(viewer).stack().stream().map(skill -> skill.toLowerCase(Locale.ROOT))
+        Set<String> viewerSkills = network.card(viewer).stack().stream()
+            .map(skill -> SkillNames.key(SkillNames.canonical(skill)))
             .collect(Collectors.toSet());
-        List<String> shared = own ? List.of() : card.stack().stream().filter(skill -> viewerSkills.contains(skill.toLowerCase(Locale.ROOT)))
+        List<String> shared = own ? List.of() : card.stack().stream()
+            .filter(skill -> viewerSkills.contains(SkillNames.key(SkillNames.canonical(skill))))
             .toList();
         boolean followed = follows.findByFollowerIdAndFollowedId(viewer.getUserId(), member.getUserId()).isPresent();
         boolean followsYou = follows.findByFollowerIdAndFollowedId(member.getUserId(), viewer.getUserId()).isPresent();

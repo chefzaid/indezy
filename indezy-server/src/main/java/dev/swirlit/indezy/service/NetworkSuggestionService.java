@@ -13,6 +13,7 @@ import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,7 +85,7 @@ public class NetworkSuggestionService {
         }
         // Suggestions by contacts only between members who both leave them on.
         Set<Long> contacts = viewer.isContactSuggestions() ? contactMembers(viewerId) : Set.of();
-        Set<String> skills = own.stack().stream().map(NetworkSuggestionService::plain).collect(Collectors.toSet());
+        Set<String> skills = own.stack().stream().map(skill -> SkillNames.key(SkillNames.canonical(skill))).collect(Collectors.toSet());
         String city = plain(own.city());
         Map<String, String> ownEsns = viewer.isEsnSuggestions() ? esns(viewerId) : Map.of();
         List<NetworkMember> candidates = members.findByActiveTrue().stream().filter(member -> !excluded.contains(member.getUserId())).toList();
@@ -97,7 +98,8 @@ public class NetworkSuggestionService {
                 NetworkDtos.MemberCard card = cards.get(member.getUserId());
                 return new Candidate(card, member.isContactSuggestions() && contacts.contains(member.getUserId()),
                     followedBy.getOrDefault(member.getUserId(), 0),
-                    namedBy.get(member.getUserId()), card.stack().stream().filter(skill -> skills.contains(plain(skill))).toList(),
+                    namedBy.get(member.getUserId()),
+                    card.stack().stream().filter(skill -> skills.contains(SkillNames.key(SkillNames.canonical(skill)))).toList(),
                     !city.isEmpty() && city.equals(plain(card.city())), sharedEsn(ownEsns, theirEsns.getOrDefault(member.getUserId(), Map.of())));
             })
             .filter(candidate -> candidate.score() > 0)
@@ -164,8 +166,8 @@ public class NetworkSuggestionService {
                 project.getClient() != null && Boolean.FALSE.equals(project.getClient().getIsFinal()) ? project.getClient() : null;
             Long owner = project.getFreelance() == null ? null : byWorkspace.get(project.getFreelance().getId());
             if (owner != null && esn != null && esn.getCompanyName() != null) {
-                String key = esn.getSiren() != null && !esn.getSiren().isBlank() ? "siren:" + esn.getSiren().strip() :
-                    "name:" + plain(esn.getCompanyName());
+                String siren = ClientService.resolveSiren(esn.getSiren(), esn.getSiret());
+                String key = siren != null ? "siren:" + siren : "name:" + plain(esn.getCompanyName());
                 found.computeIfAbsent(owner, id -> new HashMap<>()).putIfAbsent(key, esn.getCompanyName().strip());
             }
         });

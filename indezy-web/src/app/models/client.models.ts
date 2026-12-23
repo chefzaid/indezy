@@ -15,6 +15,8 @@ export interface ActivityReportTemplateFields {
 export interface ClientBillingFields {
   /** 9 digits. */
   siren?: string;
+  /** 14 digits (optional; SIREN is derived from its first 9 digits when blank). */
+  siret?: string;
   /** Intra-community VAT number, starting with the country code. */
   vatNumber?: string;
 }
@@ -96,4 +98,6 @@ export interface CompanyScorecard {
   marginMax: number | null;
   margins: number;
   answerDays: number | null;
+  paymentDays?: number | null;
+  paidInvoices?: number;
 }

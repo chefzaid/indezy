@@ -1,33 +1,87 @@
 <div class="skills-editor">
-  @for (skill of skills; track skill) {
-    <div class="skill-row">
-      <span class="skill-name">{{ skill }}</span>
-      <mat-form-field appearance="outline" class="skill-level" subscriptSizing="dynamic">
-        <mat-label>{{ 'profile.skillLevel' | translate }}</mat-label>
-        <mat-select [value]="detail(skill).level ?? null" (selectionChange)="setLevel(skill, $event.value)">
-          <mat-option [value]="null">{{ 'profile.noSkillLevel' | translate }}</mat-option>
-          @for (level of levels; track level) {
-            <mat-option [value]="level">{{ 'profile.skillLevels.' + level | translate }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="skill-years" subscriptSizing="dynamic">
-        <mat-label>{{ 'profile.skillYears' | translate }}</mat-label>
-        <input matInput type="number" min="0" max="60" step="1" [value]="detail(skill).years ?? ''"
-          (change)="setYears(skill, $any($event.target).value)">
-      </mat-form-field>
-      <button mat-icon-button type="button" class="remove-skill" (click)="remove(skill)" [attr.aria-label]="'profile.removeSkill' | translate:{ skill: skill }">
-        <mat-icon>close</mat-icon>
+  <div class="skills-list" cdkDropList (cdkDropListDropped)="drop($event)">
+    @for (skill of skills; track skill; let i = $index) {
+      <div class="skill-row" cdkDrag>
+        <div class="skill-order">
+          <mat-icon class="drag-handle" cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
+          <button mat-icon-button type="button" class="move-btn" (click)="moveSkill(i, -1)" [disabled]="i === 0"
+            data-move-up [attr.aria-label]="'profile.moveSkillUp' | translate:{ skill: skill }">
+            <mat-icon>arrow_upward</mat-icon>
+          </button>
+          <button mat-icon-button type="button" class="move-btn" (click)="moveSkill(i, 1)" [disabled]="i === skills.length - 1"
+            data-move-down [attr.aria-label]="'profile.moveSkillDown' | translate:{ skill: skill }">
+            <mat-icon>arrow_downward</mat-icon>
+          </button>
+        </div>
+        @if (editingSkill === skill) {
+          <div class="skill-label skill-name-edit">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="inline-rename-field">
+              <input matInput [(ngModel)]="editValue" [ngModelOptions]="{ standalone: true }" [maxlength]="skillMax"
+                (keydown.enter)="$event.preventDefault(); commitEdit()" (keydown.escape)="cancelEdit()"
+                [attr.aria-label]="'profile.renameSkill' | translate:{ skill: skill }" data-inline-rename-input>
+            </mat-form-field>
+            <button mat-icon-button type="button" (click)="commitEdit()" data-save-inline-rename
+              [attr.aria-label]="'common.save' | translate">
+              <mat-icon>check</mat-icon>
+            </button>
+            <button mat-icon-button type="button" (click)="cancelEdit()" data-cancel-inline-rename
+              [attr.aria-label]="'common.cancel' | translate">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        } @else {
+          <div class="skill-label">
+            <span class="skill-name">{{ skill }}</span>
+            <button mat-icon-button type="button" class="edit-skill" (click)="startEdit(skill)" data-edit-skill
+              [matTooltip]="'profile.renameSkill' | translate:{ skill: skill }"
+              [attr.aria-label]="'profile.renameSkill' | translate:{ skill: skill }">
+              <mat-icon>edit</mat-icon>
+            </button>
+          </div>
+        }
+        <mat-form-field appearance="outline" class="skill-level" subscriptSizing="dynamic">
+          <mat-label>{{ 'profile.skillLevel' | translate }}</mat-label>
+          <mat-select [value]="detail(skill).level ?? null" (selectionChange)="setLevel(skill, $event.value)">
+            <mat-option [value]="null">{{ 'profile.noSkillLevel' | translate }}</mat-option>
+            @for (level of levels; track level) {
+              <mat-option [value]="level">{{ 'profile.skillLevels.' + level | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="skill-years" subscriptSizing="dynamic">
+          <mat-label>{{ 'profile.skillYears' | translate }}</mat-label>
+          <input matInput type="number" min="0" max="60" step="1" [value]="detail(skill).years ?? ''"
+            (change)="setYears(skill, $any($event.target).value)">
+        </mat-form-field>
+        <button mat-icon-button type="button" class="remove-skill" (click)="remove(skill)" [attr.aria-label]="'profile.removeSkill' | translate:{ skill: skill }">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    } @empty {
+      <p class="no-skills">{{ 'profile.noSkills' | translate }}</p>
+    }
+  </div>
+  @if (merges.length > 1) {
+    <div class="skill-merge-all">
+      <button mat-stroked-button type="button" (click)="mergeAll()" data-merge-all>
+        <mat-icon>merge</mat-icon>
+        {{ 'profile.skillMergeAll' | translate:{ count: merges.length } }}
       </button>
     </div>
-  } @empty {
-    <p class="no-skills">{{ 'profile.noSkills' | translate }}</p>
   }
   @for (group of merges; track group.canonical) {
     <div class="skill-merge">
       <mat-icon aria-hidden="true">merge</mat-icon>
       <span>{{ 'profile.skillMerge' | translate:{ skills: group.skills.join(', '), skill: group.canonical } }}</span>
       <button mat-button type="button" (click)="merge(group)">{{ 'profile.skillMergeApply' | translate:{ skill: group.canonical } }}</button>
+    </div>
+  }
+  @if (canRenameAcrossWorkspace) {
+    <div class="workspace-rename-row">
+      <button mat-stroked-button type="button" (click)="openWorkspaceRename()" data-rename-workspace-tag>
+        <mat-icon>label</mat-icon>
+        {{ 'projects.skills.renameTitle' | translate }}
+      </button>
     </div>
   }
   <mat-form-field appearance="outline" class="skill-input" subscriptSizing="dynamic">

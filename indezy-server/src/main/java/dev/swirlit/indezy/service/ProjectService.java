@@ -3,29 +3,39 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.constants.UserPreferenceDefaults;
 import dev.swirlit.indezy.dto.KanbanBoardDto;
+import dev.swirlit.indezy.dto.OfferSearchRequest;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceInUseException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mapper.ProjectMapper;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.CvProfile;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.ProfileExperience;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.SavedOfferSearch;
+import dev.swirlit.indezy.model.SkillDetail;
 import dev.swirlit.indezy.model.Source;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.LostReason;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.RefusedBy;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.CvProfileRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
+import dev.swirlit.indezy.repository.ProfileExperienceRepository;
 import dev.swirlit.indezy.repository.ProjectReferralRepository;
 import dev.swirlit.indezy.repository.PurchaseOrderRepository;
 import dev.swirlit.indezy.repository.QuoteRepository;
+import dev.swirlit.indezy.repository.SavedOfferSearchRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
@@ -43,6 +53,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -81,6 +93,9 @@ public class ProjectService {
     private final ProjectMapper projectMapper;
     private final SeasonService seasonService;
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final int EXPERIENCE_STACK_MAX = 500;
+
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private InvoiceRepository invoiceRepository;
     private QuoteRepository quoteRepository;
@@ -89,6 +104,10 @@ public class ProjectService {
     private InboxEmailRepository inboxEmailRepository;
     private NetworkMissionTakeRepository networkMissionTakeRepository;
     private BookingRepository bookingRepository;
+    private UserRepository userRepository;
+    private ProfileExperienceRepository profileExperienceRepository;
+    private CvProfileRepository cvProfileRepository;
+    private SavedOfferSearchRepository savedOfferSearchRepository;
     private Clock clock = Clock.systemUTC();
 
     /** Tells the workspace's webhooks of the changes; none until Spring sets it (unit tests build the service by hand). */
@@ -119,6 +138,15 @@ public class ProjectService {
         this.autopilotDraftRepository = drafts;
         this.inboxEmailRepository = inbox;
         this.networkMissionTakeRepository = takes;
+    }
+
+    @Autowired(required = false)
+    void setSkillRenameRepositories(UserRepository users, ProfileExperienceRepository experiences,
+                                    CvProfileRepository cvProfiles, SavedOfferSearchRepository savedSearches) {
+        this.userRepository = users;
+        this.profileExperienceRepository = experiences;
+        this.cvProfileRepository = cvProfiles;
+        this.savedOfferSearchRepository = savedSearches;
     }
 
     private static final List<ProjectStatus> KANBAN_COLUMN_ORDER = Arrays.asList(
@@ -153,11 +181,11 @@ public class ProjectService {
     public static final int KANBAN_REORDER_MAX = 2_000;
 
     /**
-     * Renames a skill/tech-stack tag across every project of a freelance. Matching is
-     * case-insensitive; duplicates produced by the rename are collapsed. Returns the number
-     * of projects that were changed. A new name with a comma (it would be two skills), longer
-     * than {@value #TAG_MAX} characters, or leaving an opportunity's skills too long to keep, is
-     * refused before anything changes.
+     * Renames a skill/tech-stack tag across every project of a freelance, and propagates the rename to profile skills
+     * and details, past experiences, CV profiles, and saved offer searches. Matching is case-insensitive; duplicates
+     * produced by the rename are collapsed without touching unrelated tags. Returns the number of projects that were
+     * changed. A new name with a comma (it would be two skills), longer than {@value #TAG_MAX} characters, or leaving
+     * an opportunity's skills too long to keep, is refused before anything changes.
      */
     @org.springframework.transaction.annotation.Transactional
     public int renameTag(Long freelanceId, String from, String to) {
@@ -181,34 +209,176 @@ public class ProjectService {
                 changes.add(Map.entry(project, renamed));
             }
         }
+        List<Map.Entry<ProfileExperience, String>> experienceChanges = new ArrayList<>();
+        if (profileExperienceRepository != null) {
+            for (ProfileExperience experience : profileExperienceRepository.findByFreelanceId(freelanceId)) {
+                String renamed = renameTechStack(experience.getStack(), fromTag, toTag);
+                if (renamed != null) {
+                    if (renamed.length() > EXPERIENCE_STACK_MAX) {
+                        throw new IllegalArgumentException(String.format("Renamed, the skills of an experience would be longer than %d characters",
+                            EXPERIENCE_STACK_MAX));
+                    }
+                    experienceChanges.add(Map.entry(experience, renamed));
+                }
+            }
+        }
         changes.forEach(change -> {
             change.getKey().setTechStack(change.getValue());
             projectRepository.save(change.getKey());
         });
+        experienceChanges.forEach(change -> {
+            change.getKey().setStack(change.getValue());
+            profileExperienceRepository.save(change.getKey());
+        });
+        propagateTagRenameToProfile(freelanceId, fromTag, toTag);
+        propagateTagRenameToCvProfiles(freelanceId, fromTag, toTag);
+        propagateTagRenameToSavedSearches(freelanceId, fromTag, toTag);
         return changes.size();
+    }
+
+    private void propagateTagRenameToProfile(Long freelanceId, String fromTag, String toTag) {
+        if (userRepository == null) {
+            return;
+        }
+        Freelance freelance = freelanceRepository.findById(freelanceId).orElse(null);
+        if (freelance == null || freelance.getEmail() == null) {
+            return;
+        }
+        User user = userRepository.findByEmail(freelance.getEmail()).orElse(null);
+        if (user == null) {
+            return;
+        }
+        boolean changed = false;
+        List<String> renamedSkills = renameSkillList(user.getSkills(), fromTag, toTag);
+        if (renamedSkills != null) {
+            user.setSkills(renamedSkills);
+            changed = true;
+        }
+        Map<String, SkillDetail> details = user.getSkillDetails();
+        if (details != null && !details.isEmpty()) {
+            String matchedKey = details.keySet().stream().filter(k -> k.equalsIgnoreCase(fromTag)).findFirst().orElse(null);
+            if (matchedKey != null && !matchedKey.equals(toTag)) {
+                SkillDetail moved = details.remove(matchedKey);
+                String targetKey = details.keySet().stream().filter(k -> SkillNames.same(k, toTag)).findFirst().orElse(toTag);
+                SkillDetail existing = details.get(targetKey);
+                if (existing == null) {
+                    details.put(targetKey, moved);
+                } else if (moved != null) {
+                    if (existing.getLevel() == null && moved.getLevel() != null) {
+                        existing.setLevel(moved.getLevel());
+                    }
+                    if (existing.getYears() == null && moved.getYears() != null) {
+                        existing.setYears(moved.getYears());
+                    }
+                }
+                changed = true;
+            }
+        }
+        if (changed) {
+            userRepository.save(user);
+        }
+    }
+
+    private void propagateTagRenameToCvProfiles(Long freelanceId, String fromTag, String toTag) {
+        if (cvProfileRepository == null) {
+            return;
+        }
+        for (CvProfile profile : cvProfileRepository.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId)) {
+            if (profile.getSkills() == null || profile.getSkills().isBlank()) {
+                continue;
+            }
+            try {
+                List<String> current = JSON.readValue(profile.getSkills(), new TypeReference<List<String>>() { });
+                List<String> renamed = renameSkillList(current, fromTag, toTag);
+                if (renamed != null) {
+                    profile.setSkills(JSON.writeValueAsString(renamed));
+                    cvProfileRepository.save(profile);
+                }
+            } catch (Exception e) {
+                log.debug("Skipping CV profile {} skills during tag rename: {}", profile.getId(), e.getMessage());
+            }
+        }
+    }
+
+    private void propagateTagRenameToSavedSearches(Long freelanceId, String fromTag, String toTag) {
+        if (savedOfferSearchRepository == null) {
+            return;
+        }
+        for (SavedOfferSearch search : savedOfferSearchRepository.findByFreelanceIdOrderByNameAsc(freelanceId)) {
+            if (search.getFilters() == null || search.getFilters().isBlank()) {
+                continue;
+            }
+            try {
+                OfferSearchRequest filters = JSON.readValue(search.getFilters(), OfferSearchRequest.class);
+                List<String> renamed = renameSkillList(filters.getSkills(), fromTag, toTag);
+                if (renamed != null) {
+                    filters.setSkills(renamed);
+                    search.setFilters(JSON.writeValueAsString(filters));
+                    savedOfferSearchRepository.save(search);
+                }
+            } catch (Exception e) {
+                log.debug("Skipping saved search {} filters during tag rename: {}", search.getId(), e.getMessage());
+            }
+        }
+    }
+
+    private List<String> renameSkillList(List<String> skills, String fromTag, String toTag) {
+        if (skills == null || skills.isEmpty()) {
+            return null;
+        }
+        boolean matched = skills.stream().anyMatch(s -> s != null && s.trim().equalsIgnoreCase(fromTag));
+        if (!matched) {
+            return null;
+        }
+        List<String> renamed = new ArrayList<>();
+        for (String raw : skills) {
+            if (raw == null) {
+                continue;
+            }
+            String tag = raw.trim();
+            if (tag.isEmpty()) {
+                continue;
+            }
+            boolean isMatch = tag.equalsIgnoreCase(fromTag);
+            String next = isMatch ? toTag : tag;
+            if ((isMatch || SkillNames.same(next, toTag)) && renamed.stream().anyMatch(existing -> SkillNames.same(existing, next))) {
+                continue;
+            }
+            renamed.add(next);
+        }
+        return renamed.equals(skills) ? null : renamed;
     }
 
     private String renameTechStack(String techStack, String fromTag, String toTag) {
         if (techStack == null || techStack.isBlank()) {
             return null;
         }
+        boolean matched = false;
+        for (String rawTag : techStack.split(",")) {
+            if (rawTag.trim().equalsIgnoreCase(fromTag)) {
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            return null;
+        }
         List<String> renamed = new ArrayList<>();
-        boolean changed = false;
         for (String rawTag : techStack.split(",")) {
             String tag = rawTag.trim();
             if (tag.isEmpty()) {
                 continue;
             }
-            String next = tag.equalsIgnoreCase(fromTag) ? toTag : tag;
-            changed |= !next.equals(tag);
-            // Renaming "JS" to "JavaScript" also folds a "JavaScript" already there.
-            if (renamed.stream().noneMatch(existing -> SkillNames.same(existing, next))) {
-                renamed.add(next);
-            } else {
-                changed = true;
+            boolean isMatch = tag.equalsIgnoreCase(fromTag);
+            String next = isMatch ? toTag : tag;
+            // Renaming "JS" to "JavaScript" also folds a "JavaScript" already there, without touching unrelated tags.
+            if ((isMatch || SkillNames.same(next, toTag)) && renamed.stream().anyMatch(existing -> SkillNames.same(existing, next))) {
+                continue;
             }
+            renamed.add(next);
         }
-        return changed ? String.join(", ", renamed) : null;
+        String joined = String.join(", ", renamed);
+        return joined.equals(techStack) ? null : joined;
     }
 
     @Transactional(readOnly = true)

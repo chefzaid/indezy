@@ -53,7 +53,8 @@ public class ClientController {
     @GetMapping("/{id}/health")
     public CompanyHealthDto getClientHealth(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean refresh) {
         accessGuard.requireClient(id);
-        return companyHealthService.check(clientService.findById(id).getSiren(), refresh);
+        ClientDto client = clientService.findById(id);
+        return companyHealthService.check(ClientService.resolveSiren(client.getSiren(), client.getSiret()), refresh);
     }
 
     @Operation(summary = "How a client or an ESN dealt with the workspace",

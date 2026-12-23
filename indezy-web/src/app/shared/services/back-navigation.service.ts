@@ -7,6 +7,9 @@ interface HistoryEntry {
   url: string;
 }
 
+/** Authentication routes that must never stay on the Back stack once the user enters the app. */
+const AUTH_ROUTES = /^\/(login|register|forgot-password|reset-password|verify-email)(\/|$)/;
+
 /**
  * Tracks the in-app navigation stack so detail pages' Back buttons return to where the user came from
  * (for example, a company's Contacts tab) instead of a fixed list, falling back when opened directly.
@@ -50,6 +53,11 @@ export class BackNavigationService {
   }
 
   private record(id: number, url: string): void {
+    if (AUTH_ROUTES.test(stripQueryAndFragment(url))) {
+      this.stack.length = 0;
+      this.cursor = -1;
+      return;
+    }
     if (this.pendingTrigger === 'popstate' && this.pendingRestoredId !== null) {
       const index = this.stack.findIndex(entry => entry.id === this.pendingRestoredId);
       if (index >= 0) {
