@@ -3,6 +3,7 @@ import { ActivityReportCardComponent } from '../activity-report-card/activity-re
 import { PurchaseOrdersCardComponent } from '../purchase-orders/purchase-orders-card.component';
 import { MissionPortalCardComponent } from '../mission-portal-card/mission-portal-card.component';
 import { MissionLogCardComponent } from '../mission-log-card/mission-log-card.component';
+import { ForfaitTrackingCardComponent } from '../forfait-tracking-card/forfait-tracking-card.component';
 import { ReferralCardComponent } from '../referral-card/referral-card.component';
 import { ProjectLinkComponent } from '../../../shared/components/project-link/project-link.component';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, LOCALE_ID, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
@@ -88,7 +89,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
         ProjectLinkComponent, ShareToNetworkComponent,
         ProjectResourcesComponent,
         ActivityReportCardComponent,
-        PurchaseOrdersCardComponent, MissionPortalCardComponent, MissionLogCardComponent, ReferralCardComponent,
+        PurchaseOrdersCardComponent, MissionPortalCardComponent, MissionLogCardComponent, ForfaitTrackingCardComponent, ReferralCardComponent,
         StepChecklistComponent,
         ProjectArchiveActionComponent,
         StepTemplatesComponent,

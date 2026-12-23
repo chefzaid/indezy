@@ -7650,5 +7650,26 @@
     "copied": "Impact bullets copied.",
     "copyFailed": "Could not copy bullets.",
     "synthError": "Could not synthesize mission log."
+  },
+  "forfaitTracking": {
+    "milestonesTitle": "Fixed-price milestones",
+    "invoicedProgress": "Invoiced: {{ invoiced }} € / {{ budget }} € HT",
+    "milestoneName": "Milestone title",
+    "percentage": "%",
+    "dueDate": "Target date",
+    "addMilestone": "Add milestone",
+    "noMilestones": "No payment milestones defined yet.",
+    "draftInvoice": "Draft invoice",
+    "viewInvoice": "View invoice",
+    "milestoneAdded": "Milestone added.",
+    "milestoneError": "Could not update milestone (check 100% cap).",
+    "invoiceDrafted": "Milestone draft invoice created.",
+    "invoiceError": "Could not draft milestone invoice.",
+    "effectiveTjmTitle": "Real Effective TJM (private)",
+    "effectiveTjm": "Effective TJM",
+    "loggedDays": "Logged time",
+    "targetTjm": "Target TJM",
+    "timeLogged": "Private time logged.",
+    "timeError": "Could not log time."
   }
 }

@@ -414,7 +414,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - Deductible-meal breakdown hint inside `ExpenseDialogComponent` when `MEAL_ALONE` is selected.
   - **Security & tests:** Strict attachment count/size cap (max 3 files, 10 MB each) and rate limit on inbound expense emails; include `RecurringExpense` in GDPR export & purge; unit/integration tests for recurring generation idempotency and French meal deduction math.
 
-- [ ] **Forfait Milestone Billing & Real Effective-TJM Tracker**
+- [x] **Forfait Milestone Billing & Real Effective-TJM Tracker**
   - **Goal:** Make fixed-price (`FORFAIT`) missions first-class from quote to delivery by linking payment milestones to invoices and tracking actual profitability against target TJM.
   - **Backend & data model:**
     - New `ProjectMilestone` entity (`project_id`, `freelance_id`, `title`, `percentage` or `amount_ht`, `due_date`, `status` `PLANNED|READY|INVOICED|PAID`, `invoice_id` nullable FK to `Invoice`, `sort_order`, `@Version`).

@@ -1,0 +1,13 @@
+package dev.swirlit.indezy.repository;
+
+import dev.swirlit.indezy.model.ProjectTimeEntry;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface ProjectTimeEntryRepository extends JpaRepository<ProjectTimeEntry, Long> {
+
+    List<ProjectTimeEntry> findByProjectIdOrderByWorkedOnDescIdDesc(Long projectId);
+
+    List<ProjectTimeEntry> findByFreelanceIdOrderByWorkedOnDescIdDesc(Long freelanceId);
+}

@@ -7650,5 +7650,26 @@
     "copied": "Points d'impact copiés.",
     "copyFailed": "Impossible de copier les points.",
     "synthError": "Impossible de synthétiser le journal."
+  },
+  "forfaitTracking": {
+    "milestonesTitle": "Jalons de facturation forfait",
+    "invoicedProgress": "Facturé : {{ invoiced }} € / {{ budget }} € HT",
+    "milestoneName": "Intitulé du jalon",
+    "percentage": "%",
+    "dueDate": "Échéance",
+    "addMilestone": "Ajouter le jalon",
+    "noMilestones": "Aucun jalon de facturation défini.",
+    "draftInvoice": "Créer facture brouillon",
+    "viewInvoice": "Voir la facture",
+    "milestoneAdded": "Jalon ajouté.",
+    "milestoneError": "Impossible d'enregistrer le jalon (vérifiez le plafond 100 %).",
+    "invoiceDrafted": "Facture brouillon créée pour ce jalon.",
+    "invoiceError": "Impossible de créer la facture pour ce jalon.",
+    "effectiveTjmTitle": "TJM effectif réel (privé)",
+    "effectiveTjm": "TJM effectif",
+    "loggedDays": "Temps passé",
+    "targetTjm": "TJM cible",
+    "timeLogged": "Temps enregistré.",
+    "timeError": "Impossible d'enregistrer le temps."
   }
 }

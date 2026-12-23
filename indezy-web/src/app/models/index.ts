@@ -50,3 +50,4 @@ export * from './contract-analysis.models';
 export * from './voice-capture.models';
 export * from './mission-log.models';
 export * from './recurring-expense.models';
+export * from './forfait-tracking.models';

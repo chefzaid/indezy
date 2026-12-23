@@ -87,6 +87,7 @@ public class InvoiceService {
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private DocumentTemplateService templates;
     private PurchaseOrderRepository purchaseOrders;
+    private dev.swirlit.indezy.repository.ProjectMilestoneRepository projectMilestones;
     private dev.swirlit.indezy.repository.DocumentTermsFileRepository termsFiles;
 
     /** The Word templates; without them, as in unit tests, Word copies take the built-in layout. */
@@ -105,6 +106,12 @@ public class InvoiceService {
     @Autowired(required = false)
     void setTermsFiles(dev.swirlit.indezy.repository.DocumentTermsFileRepository termsFiles) {
         this.termsFiles = termsFiles;
+    }
+
+    /** Project milestones unlinked when a drafted milestone invoice is deleted. */
+    @Autowired(required = false)
+    void setProjectMilestones(dev.swirlit.indezy.repository.ProjectMilestoneRepository repo) {
+        this.projectMilestones = repo;
     }
 
     /** Tells the workspace's webhooks of the changes; none until Spring sets it (unit tests build the service by hand). */
@@ -400,6 +407,9 @@ public class InvoiceService {
     public void delete(Long freelanceId, Long id) {
         invoices.delete(draft(freelanceId, id));
         expenses.release(id);
+        if (projectMilestones != null) {
+            projectMilestones.releaseInvoice(id);
+        }
     }
 
     /**
