@@ -12,6 +12,7 @@ import { provideRouter } from '@angular/router';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+import { ProspectionSequenceService } from '../../../services/prospection-sequence/prospection-sequence.service';
 import { AvailabilityEmailsComponent } from './availability-emails.component';
 
 describe('AvailabilityEmailsComponent', () => {
@@ -38,7 +39,8 @@ describe('AvailabilityEmailsComponent', () => {
       imports: [AvailabilityEmailsComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: ContactService, useValue: contacts },
         { provide: NotificationService, useValue: notifications }, { provide: AiService, useValue: ai },
-        { provide: NetworkService, useValue: network }, { provide: CvProfileService, useValue: { list: () => of(profiles) } }]
+        { provide: NetworkService, useValue: network }, { provide: CvProfileService, useValue: { list: () => of(profiles) } },
+        { provide: ProspectionSequenceService, useValue: { list: () => of([]) } }]
     });
     const fixture = TestBed.createComponent(AvailabilityEmailsComponent);
     fixture.componentRef.setInput('availableFrom', '2027-02-01');

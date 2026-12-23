@@ -1,0 +1,21 @@
+package dev.swirlit.indezy.repository;
+
+import dev.swirlit.indezy.model.CampaignRecipient;
+import dev.swirlit.indezy.model.enums.CampaignRecipientStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+
+public interface CampaignRecipientRepository extends JpaRepository<CampaignRecipient, Long> {
+
+    List<CampaignRecipient> findByCampaignIdOrderByIdAsc(Long campaignId);
+
+    List<CampaignRecipient> findByFreelanceIdOrderByCampaignIdDescIdAsc(Long freelanceId);
+
+    List<CampaignRecipient> findByContactIdAndStatusIn(Long contactId, Collection<CampaignRecipientStatus> statuses);
+
+    List<CampaignRecipient> findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(
+        CampaignRecipientStatus status, Instant cutoff);
+}

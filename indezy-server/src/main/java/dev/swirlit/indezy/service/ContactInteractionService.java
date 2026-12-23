@@ -54,6 +54,13 @@ public class ContactInteractionService {
 
     private dev.swirlit.indezy.repository.CvProfileRepository cvProfiles;
     private dev.swirlit.indezy.repository.CvVersionRepository cvVersions;
+    private ProspectionSequenceService prospectionSequences;
+
+    /** Stops active drip sequences when a manual interaction is logged with the contact. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setProspectionSequences(ProspectionSequenceService service) {
+        this.prospectionSequences = service;
+    }
 
     /** The CV profiles and versions, to name the one each email carried; without them, only its kind is said. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -94,7 +101,11 @@ public class ContactInteractionService {
         ContactInteraction interaction = new ContactInteraction();
         interaction.setContact(contacts.findById(contactId).orElseThrow(() ->
             new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, contactId))));
-        return toDto(interactions.save(fill(interaction, request)));
+        ContactInteraction saved = interactions.save(fill(interaction, request));
+        if (prospectionSequences != null) {
+            prospectionSequences.stopForContact(contactId, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.REPLIED);
+        }
+        return toDto(saved);
     }
 
     public ContactInteractionDto update(Long contactId, Long id, ContactInteractionDto request) {

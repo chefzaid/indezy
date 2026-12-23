@@ -30,7 +30,8 @@ public class AccountPurge {
         "support_requests", "network_page_views", "network_community_members", "network_idea_votes",
         "network_meetup_comments", "network_meetup_attendees", "network_meetups", "network_invitations", "network_members",
         "webhook_events", "webhook_deliveries", "webhooks", "activity_report_days", "interview_step_checklist",
-        "interview_steps", "scheduled_contact_emails", "prospection_campaigns", "contact_interactions", "contact_relations", "project_attachments", "project_notes", "project_chat_messages",
+        "interview_steps", "scheduled_contact_emails", "campaign_recipients", "campaign_sequence_steps", "prospection_campaigns",
+        "contact_interactions", "contact_relations", "project_attachments", "project_notes", "project_chat_messages",
         "purchase_orders", "project_referrals", "project_contract_checks", "project_documents", "job_offer_states", "offer_ai_verdicts", "autopilot_drafts", "inbox_emails",
         "autopilot_packs", "invoice_lines", "invoices",
         "invoice_counters", "activity_reports", "quote_lines", "quotes", "quote_counters", "expense_receipts", "expenses",
@@ -171,6 +172,8 @@ public class AccountPurge {
             PROJECTS + ")", f);
         rows += jdbc.update("DELETE FROM interview_steps WHERE project_id IN " + PROJECTS, f);
         rows += jdbc.update("DELETE FROM scheduled_contact_emails WHERE freelance_id = ? OR contact_id IN " + CONTACTS, f, f);
+        rows += jdbc.update("DELETE FROM campaign_recipients WHERE freelance_id = ?", f);
+        rows += jdbc.update("DELETE FROM campaign_sequence_steps WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM prospection_campaigns WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM contact_interactions WHERE contact_id IN " + CONTACTS + " OR project_id IN " + PROJECTS, f, f);
         rows += jdbc.update("DELETE FROM contact_relations WHERE first_contact_id IN " + CONTACTS + " OR second_contact_id IN " + CONTACTS, f, f);

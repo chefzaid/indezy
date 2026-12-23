@@ -58,6 +58,7 @@ public class InboundEmailService {
     private AnswerFollowThroughService followThrough;
     private InboxWatcherService watcher;
     private RecurringExpenseService recurringExpenses;
+    private ProspectionSequenceService prospectionSequences;
     private dev.swirlit.indezy.repository.ContactRepository contacts;
 
     /** What sorts the answers with the AI and acts on them; without it, they stay unsorted. */
@@ -76,6 +77,12 @@ public class InboundEmailService {
     @Autowired(required = false)
     void setRecurringExpenses(RecurringExpenseService service) {
         this.recurringExpenses = service;
+    }
+
+    /** Stops active drip sequences immediately when a contact replies, bounces or complains. */
+    @Autowired(required = false)
+    void setProspectionSequences(ProspectionSequenceService service) {
+        this.prospectionSequences = service;
     }
 
     /** Contacts repository used to flag bounced/complained addresses from Resend delivery webhooks. */
@@ -174,6 +181,10 @@ public class InboundEmailService {
         answer.setInboundEmailId(emailId);
         sorted.ifPresent(found -> sorter.apply(found, answer, original, subject, today));
         interactions.save(answer);
+        if (prospectionSequences != null && original.getContact() != null) {
+            prospectionSequences.stopForContact(original.getContact().getId(),
+                dev.swirlit.indezy.model.enums.CampaignRecipientStatus.REPLIED);
+        }
     }
 
     /** Records a Resend {@code email.bounced} or {@code email.complained} event on matching workspace contacts. */
@@ -207,6 +218,11 @@ public class InboundEmailService {
                         contact.setEmailBounceReason(reason);
                     }
                     repo.save(contact);
+                    if (prospectionSequences != null) {
+                        prospectionSequences.stopForContact(contact.getId(),
+                            complained ? dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC :
+                                dev.swirlit.indezy.model.enums.CampaignRecipientStatus.OPTED_OUT);
+                    }
                     any = true;
                 }
             }

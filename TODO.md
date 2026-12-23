@@ -438,7 +438,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
 
 ### Wave 3 — Commercial Engine & Interview Execution
 
-- [ ] **Multi-Step Prospection Sequences (Drip Follow-ups with Auto-Stop)**
+- [x] **Multi-Step Prospection Sequences (Drip Follow-ups with Auto-Stop)**
   - **Goal:** Upgrade one-off availability emails into polite, automated 2–3 step follow-up sequences that stop immediately on reply, bounce, or opt-out.
   - **Backend & data model:**
     - Extend `ProspectionCampaign` with ordered `CampaignSequenceStep`s (`step_order` 1..3, `delay_business_days`, `subject_template`, `body_template`, `include_booking_link`).

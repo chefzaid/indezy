@@ -41,6 +41,12 @@ public class ContactService {
     private final ClientRepository clientRepository;
     private final FreelanceRepository freelanceRepository;
     private final ContactMapper contactMapper;
+    private ProspectionSequenceService prospectionSequences;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setProspectionSequences(ProspectionSequenceService service) {
+        this.prospectionSequences = service;
+    }
     private final ContactInteractionService interactionService;
     private AutopilotDraftRepository autopilotDraftRepository;
     private InboxEmailRepository inboxEmailRepository;
@@ -164,6 +170,10 @@ public class ContactService {
         // Flushed, the answer carries the new version for the next change.
         
         Contact updatedContact = contactRepository.saveAndFlush(existingContact);
+        if (Boolean.TRUE.equals(updatedContact.getDoNotContact()) && prospectionSequences != null) {
+            prospectionSequences.stopForContact(updatedContact.getId(),
+                dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
+        }
         
         log.info("Updated contact with id: {}", updatedContact.getId());
         return withLastContact(List.of(updatedContact)).getFirst();

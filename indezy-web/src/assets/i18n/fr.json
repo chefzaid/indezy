@@ -7687,5 +7687,21 @@
     "partnerAdded": "Partenaire ajouté.",
     "entryAdded": "Coût partenaire enregistré.",
     "saveError": "Impossible d'enregistrer l'entrée de sous-traitance."
+  },
+  "prospectionSequences": {
+    "title": "Séquence de relances multi-étapes",
+    "hint": "Configurez jusqu'à 3 relances espacées en jours ouvrés. L'envoi s'arrête automatiquement dès qu'une réponse, un échange, un bounce ou un refus est enregistré.",
+    "name": "Nom de la séquence",
+    "step": "Étape {{ n }}",
+    "delayBusinessDays": "Attendre (jours ouvrés sans réponse)",
+    "includeBooking": "Inclure le lien de prise de RDV",
+    "addFollowUp": "Ajouter une relance",
+    "launch": "Lancer la séquence ({{ count }} sélectionnés)",
+    "activeTitle": "Séquences actives",
+    "stepsCount": "étapes",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "created": "Séquence de prospection lancée.",
+    "createError": "Impossible de créer la séquence (complétez l'objet et le message de chaque étape)."
   }
 }

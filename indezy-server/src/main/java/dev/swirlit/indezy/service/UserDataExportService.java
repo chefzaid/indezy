@@ -83,6 +83,7 @@ public class UserDataExportService {
     private RecurringExpenseService recurringExpenseService;
     private ForfaitTrackingService forfaitTrackingService;
     private SubcontractingService subcontractingService;
+    private ProspectionSequenceService prospectionSequenceService;
     private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
     private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
     private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
@@ -120,6 +121,11 @@ public class UserDataExportService {
     @Autowired(required = false)
     void setSubcontractingService(SubcontractingService service) {
         this.subcontractingService = service;
+    }
+
+    @Autowired(required = false)
+    void setProspectionSequenceService(ProspectionSequenceService service) {
+        this.prospectionSequenceService = service;
     }
 
     @Autowired(required = false)
@@ -250,6 +256,10 @@ public class UserDataExportService {
         if (subService != null) {
             export.put("projectSubcontractors", subService.exportSubcontractors(freelanceId));
             export.put("subcontractorEntries", subService.exportEntries(freelanceId));
+        }
+        var seqService = this.prospectionSequenceService;
+        if (seqService != null) {
+            export.put("prospectionSequences", seqService.list(freelanceId));
         }
         exportDocumentSummaries(freelanceId, export);
     }

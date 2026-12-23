@@ -25,6 +25,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { CopyService } from '../../services/copy.service';
 import { countKey } from '../../utils/count-key';
 import { EMAIL_VARIABLES, EmailValues, fillTemplate } from '../../utils/email-template';
+import { ProspectionSequencePanelComponent } from './prospection-sequence-panel.component';
 
 /**
  * Tells the ESN contacts of an availability (see docs/features.md#emails-sent-from-indezy): the contacts of the ESNs the
@@ -44,7 +45,7 @@ const MEMBER_MISSIONS = 5;
 @Component({
   selector: 'app-availability-emails',
   imports: [RouterLink, FormsModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule,
-    MatSelectModule, DatePipe, TranslateModule],
+    MatSelectModule, DatePipe, TranslateModule, ProspectionSequencePanelComponent],
   template: `
     <details class="emails" [open]="open" (toggle)="opened($event)" data-availability-emails>
       <summary>{{ 'availabilityEmails.title' | translate }}</summary>
@@ -231,6 +232,7 @@ const MEMBER_MISSIONS = 5;
             {{ countKey(days ? 'availabilityEmails.schedule' : 'availabilityEmails.send', chosen.size) | translate:{ count: chosen.size } }}
           </button>
         </div>
+        <app-prospection-sequence-panel [selectedContactIds]="chosenIds"></app-prospection-sequence-panel>
       }
       @if (memberMissions.length) {
         <h4 class="waiting-title">{{ 'availabilityEmails.memberMissions' | translate }}</h4>
@@ -375,6 +377,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   recipientQuery = '';
   emailStatus: ContactEmailStatus | null = null;
   readonly chosen = new Set<number>();
+  get chosenIds(): number[] { return Array.from(this.chosen); }
   subject = '';
   body = '';
   dossier = true;

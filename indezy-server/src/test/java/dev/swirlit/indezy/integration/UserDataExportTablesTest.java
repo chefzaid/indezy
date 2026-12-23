@@ -33,6 +33,7 @@ class UserDataExportTablesTest {
         entry("interview_step_checklist", "projects"), entry("project_referrals", "projectReferrals"), entry("seasons", "seasons"),
         entry("clients", "clients"), entry("contacts", "contacts"), entry("contact_interactions", "contactInteractions"),
         entry("contact_relations", "contactRelations"), entry("prospection_campaigns", "prospectionCampaigns"),
+        entry("campaign_sequence_steps", "prospectionSequences"), entry("campaign_recipients", "prospectionSequences"),
         entry("scheduled_contact_emails", "scheduledEmails"), entry("sources", "sources"), entry("activity_reports", "activityReports"),
         entry("activity_report_days", "activityReports"), entry("purchase_orders", "purchaseOrders"),
         entry("compliance_documents", "complianceDocuments"), entry("trainings", "trainings"),

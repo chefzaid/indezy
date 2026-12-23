@@ -7687,5 +7687,21 @@
     "partnerAdded": "Partner added.",
     "entryAdded": "Partner cost entry logged.",
     "saveError": "Could not save subcontracting entry."
+  },
+  "prospectionSequences": {
+    "title": "Multi-step follow-up sequence (drip)",
+    "hint": "Configure up to 3 polite follow-ups spaced in French business days. Sequences stop automatically on reply, manual exchange, bounce or do-not-contact.",
+    "name": "Sequence name",
+    "step": "Step {{ n }}",
+    "delayBusinessDays": "Wait (business days if no reply)",
+    "includeBooking": "Include booking link",
+    "addFollowUp": "Add follow-up step",
+    "launch": "Start sequence ({{ count }} selected)",
+    "activeTitle": "Active sequences",
+    "stepsCount": "steps",
+    "pause": "Pause",
+    "resume": "Resume",
+    "created": "Prospection sequence started.",
+    "createError": "Could not create sequence (fill all step subjects and bodies)."
   }
 }
