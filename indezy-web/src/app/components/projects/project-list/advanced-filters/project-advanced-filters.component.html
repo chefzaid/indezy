@@ -51,6 +51,34 @@
             <mat-icon matPrefix>business</mat-icon>
           </mat-form-field>
 
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field" data-filter-middleman>
+            <mat-label>{{ 'projects.form.middleman' | translate }}</mat-label>
+            <input aria-label="{{ 'projects.form.middleman' | translate }}" matInput formControlName="middleman">
+            <mat-icon matPrefix>handshake</mat-icon>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field" data-filter-pricing>
+            <mat-label>{{ 'projects.form.pricingKind' | translate }}</mat-label>
+            <mat-select formControlName="pricingKind">
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              <mat-option value="REGIE">{{ 'projects.form.regie' | translate }}</mat-option>
+              <mat-option value="FORFAIT">{{ 'projects.form.forfait' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field" data-filter-lost-reason>
+            <mat-label>{{ 'projects.lostReasonLabel' | translate }}</mat-label>
+            <mat-select formControlName="lostReason">
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              @for (reason of lostReasons; track reason) {
+                <mat-option [value]="reason">{{ 'projects.lostReason.' + reason | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-checkbox formControlName="isFavorite" class="favorite-filter" data-filter-favorite>
+            {{ 'projects.favoritesOnly' | translate }}
+          </mat-checkbox>
         </div>
       </div>
 

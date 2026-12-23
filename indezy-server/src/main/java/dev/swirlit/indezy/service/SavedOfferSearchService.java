@@ -92,6 +92,26 @@ public class SavedOfferSearchService {
         return toDto(searches.save(search), 0);
     }
 
+    /** Updates a saved search's name and/or filters while preserving email schedule, emailedUntil, and unsubscribe token. */
+    public SavedOfferSearchDto update(Long freelanceId, Long id, SavedOfferSearchRequest request) {
+        SavedOfferSearch search = find(freelanceId, id);
+        String name = request.getName().strip();
+        if (!search.getName().equalsIgnoreCase(name) && searches.existsByFreelanceIdAndNameIgnoreCase(freelanceId, name)) {
+            throw new InvalidStateException(String.format(ErrorMessages.SAVED_SEARCH_NAME_TAKEN, name));
+        }
+        search.setName(name);
+        if (request.getFilters() != null) {
+            OfferSearchRequest filters = request.getFilters();
+            filters.setView(OfferSearchRequest.View.FEED);
+            filters.setPage(0);
+            search.setFilters(JSON.writeValueAsString(filters));
+        }
+        SavedOfferSearch saved = searches.save(search);
+        Instant now = clock.instant();
+        OfferMatch.Profile profile = offerSearch.profile(freelanceId);
+        return toDto(saved, offers.count(newOffers(saved, freelanceId, profile, now)));
+    }
+
     /** Opens a saved search: only what Indezy finds from now on is new for it. */
     public SavedOfferSearchDto open(Long freelanceId, Long id) {
         SavedOfferSearch search = find(freelanceId, id);

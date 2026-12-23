@@ -4,13 +4,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, filter, of, switchMap } from 'rxjs';
 import { OfferQuery, SavedOfferSearch, SavedSearchEmailsUpdate } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { OfferAlertsService } from '../../../services/offer/offer-alerts.service';
-import { countActiveFilters, offerQueryFromSaved } from '../../../services/offer/offer-query';
+import { countActiveFilters, offerQueryFromSaved, sameOfferFilters } from '../../../services/offer/offer-query';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { SaveSearchDialogComponent, SaveSearchDialogData } from '../save-search-dialog/save-search-dialog.component';
@@ -27,7 +28,7 @@ import {
  */
 @Component({
   selector: 'app-offer-saved-searches',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, TranslateModule, OfferSearchSuggestionsComponent],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, TranslateModule, OfferSearchSuggestionsComponent],
   templateUrl: './offer-saved-searches.component.html',
   styleUrls: ['./offer-saved-searches.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -99,6 +100,50 @@ export class OfferSavedSearchesComponent implements OnInit {
     this.searches = this.searches.map(item => item.id === search.id ? { ...item, newOffers: 0 } : item);
     this.offerService.openSearch(search.id).subscribe({ next: () => this.alerts.refresh(), error: () => undefined });
     this.searchOpened.emit(offerQueryFromSaved(search.filters));
+  }
+
+  /** Whether the current feed filters can replace a saved search's filters. */
+  canUpdateFilters(search: SavedOfferSearch): boolean {
+    return this.canSave && !sameOfferFilters(this.query, offerQueryFromSaved(search.filters));
+  }
+
+  /** Renames a saved search in place without disturbing its email schedule or filters. */
+  rename(search: SavedOfferSearch): void {
+    const data: SaveSearchDialogData = { name: search.name };
+    this.dialog.open<SaveSearchDialogComponent, SaveSearchDialogData, string>(SaveSearchDialogComponent, { data, width: '440px', maxWidth: '95vw' })
+      .afterClosed()
+      .pipe(
+        filter((name): name is string => !!name && name.trim() !== search.name),
+        switchMap(name => this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters))),
+        takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.searches = this.searches.map(item => item.id === updated.id ? updated : item)
+            .sort((a, b) => a.name.localeCompare(b.name));
+          this.notifications.success('offers.savedSearches.updated', 4000, { name: updated.name });
+          this.changes.markForCheck();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.notifications.error(error.status === 409 ? 'offers.savedSearches.errors.conflict' : 'offers.savedSearches.errors.update')
+      });
+  }
+
+  /** Replaces a saved search's filters with the feed's current filters while preserving its email schedule. */
+  updateFilters(search: SavedOfferSearch): void {
+    if (!this.canUpdateFilters(search)) {
+      return;
+    }
+    this.offerService.updateSearch(search.id, search.name, this.query)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.searches = this.searches.map(item => item.id === updated.id ? updated : item);
+          this.alerts.refresh();
+          this.notifications.success('offers.savedSearches.updated', 4000, { name: updated.name });
+          this.changes.markForCheck();
+        },
+        error: () => this.notifications.error('offers.savedSearches.errors.update')
+      });
   }
 
   /** Asks how often the search should email its new offers, and keeps the answer. */

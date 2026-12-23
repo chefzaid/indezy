@@ -47,6 +47,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
   readonly rateMax = DAILY_RATE_MAX;
   quickAddForm: FormGroup;
   clients: ClientDto[] = [];
+  intermediaries: ClientDto[] = [];
   isSubmitting = false;
 
   constructor(
@@ -61,6 +62,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
       // As long as the server takes an opportunity's role.
       role: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
       clientId: ['', Validators.required],
+      middlemanId: [null as number | null],
       pricingKind: ['REGIE'],
       dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(DAILY_RATE_MAX), Validators.pattern(INTEGER_PATTERN)]],
       fixedBudget: ['', [Validators.min(1), Validators.max(10_000_000), Validators.pattern(INTEGER_PATTERN)]]
@@ -92,9 +94,9 @@ export class KanbanQuickAddDialogComponent implements OnInit {
   ngOnInit(): void {
     this.clientService.getForCurrentFreelance().subscribe({
       next: (clients) => {
-        this.clients = clients
-          .filter(client => client.isFinal !== false)
-          .sort((a, b) => a.companyName.localeCompare(b.companyName));
+        const byName = (a: ClientDto, b: ClientDto): number => a.companyName.localeCompare(b.companyName);
+        this.clients = clients.filter(client => client.isFinal !== false).sort(byName);
+        this.intermediaries = clients.filter(client => client.isFinal === false).sort(byName);
       },
       error: () => this.notificationService.error('errors.loadingClients')
     });
@@ -111,6 +113,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
         dailyRate: isForfait ? 0 : Number(formValue.dailyRate),
         fixedBudget: isForfait ? Number(formValue.fixedBudget) : undefined,
         clientId: formValue.clientId,
+        ...(formValue.middlemanId ? { middlemanId: formValue.middlemanId } : {}),
         status: this.data.status,
         freelanceId: this.data.freelanceId,
         ...(this.data.seasonId ? { seasonId: this.data.seasonId } : {})

@@ -155,7 +155,7 @@ export function countActiveFilters(filters: OfferFilters): number {
   for (const key of NUMBER_KEYS) {
     count += filters[key] !== undefined ? 1 : 0;
   }
-  return count + [filters.q, filters.exclude, filters.startBefore, filters.rateKnown, filters.unseenOnly, filters.matchesProfile, filters.hideSuspicious]
+  return count + [filters.q, filters.exclude, filters.pricingKind, filters.startBefore, filters.rateKnown, filters.unseenOnly, filters.matchesProfile, filters.hideSuspicious]
     .filter(Boolean).length;
 }
 

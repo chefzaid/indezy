@@ -1,7 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
@@ -59,6 +59,8 @@ export class ArchiveComponent implements OnInit {
 
   private archivedProjects: ProjectDto[] = [];
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
 
   constructor(
     private readonly projectService: ProjectService,
@@ -67,6 +69,18 @@ export class ArchiveComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    const params = this.route?.snapshot.queryParamMap;
+    if (params) {
+      this.searchQuery = params.get('q') ?? '';
+      const status = params.get('status') ?? '';
+      if ((this.statusOptions as string[]).includes(status)) {
+        this.statusFilter = status as ProjectStatus | 'ARCHIVED';
+      }
+      const lostReason = params.get('lostReason') ?? '';
+      if ((this.lostReasons as string[]).includes(lostReason)) {
+        this.lostReasonFilter = lostReason as LostReason;
+      }
+    }
     this.loadArchive();
   }
 
@@ -92,6 +106,7 @@ export class ArchiveComponent implements OnInit {
   }
 
   onSearch(): void {
+    this.syncQueryParams();
     this.applySearch();
   }
 
@@ -103,7 +118,24 @@ export class ArchiveComponent implements OnInit {
     this.searchQuery = '';
     this.statusFilter = '';
     this.lostReasonFilter = '';
+    this.syncQueryParams();
     this.applySearch();
+  }
+
+  private syncQueryParams(): void {
+    if (!this.router || !this.route) {
+      return;
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: this.searchQuery.trim() || null,
+        status: this.statusFilter || null,
+        lostReason: this.lostReasonFilter || null
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
   }
 
   get filteredIds(): (number | undefined)[] {
@@ -152,10 +184,12 @@ export class ArchiveComponent implements OnInit {
       return;
     }
     this.bulkBusy = true;
-    forkJoin(ids.map(id => this.projectService.restore(id))).subscribe({
-      next: restored => {
-        const byId = new Map(restored.filter(item => item.id !== undefined).map(item => [item.id!, item]));
-        this.archivedProjects = this.toArchived(this.archivedProjects.map(item => item.id && byId.has(item.id) ? byId.get(item.id)! : item));
+    this.projectService.bulkUpdate({ projectIds: ids, action: 'RESTORE' }).subscribe({
+      next: () => {
+        const restored = new Set(ids);
+        this.archivedProjects = this.toArchived(
+          this.archivedProjects.map(item => item.id && restored.has(item.id) ? { ...item, archivedAt: undefined } : item)
+        );
         this.selection.clear();
         this.applySearch();
         this.bulkBusy = false;

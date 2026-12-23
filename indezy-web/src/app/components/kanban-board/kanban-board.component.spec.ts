@@ -51,6 +51,7 @@ describe('KanbanBoardComponent', () => {
     mockProjectService = jasmine.createSpyObj('ProjectService', ['getKanbanBoard', 'updateStatus', 'toggleFavorite', 'reorderKanbanColumn',
       'getNonSolicitations']);
     mockProjectService.getNonSolicitations.and.returnValue(of([]));
+    mockProjectService.reorderKanbanColumn.and.returnValue(of(void 0));
     mockNotificationService = jasmine.createSpyObj('NotificationService', ['success', 'error', 'successText', 'errorText']);
     currentUser$ = new BehaviorSubject<User | null>(mockUser);
     const mockAuthService = jasmine.createSpyObj('AuthService', ['getUser'], { currentUser$ });

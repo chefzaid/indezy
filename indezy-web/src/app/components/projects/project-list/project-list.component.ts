@@ -172,6 +172,8 @@ export class ProjectListComponent implements OnInit {
   sortOptions = [
     { value: 'startDate', labelKey: 'projects.startDate' },
     { value: 'dailyRate', labelKey: 'projects.dailyRate' },
+    { value: 'fixedBudget', labelKey: 'projects.sortFixedBudget' },
+    { value: 'totalRevenue', labelKey: 'projects.sortTotalRevenue' },
     { value: 'role', labelKey: 'projects.projectName' },
     { value: 'clientName', labelKey: 'projects.client' },
     { value: 'commuteTime', labelKey: 'projects.commuteTime' }
@@ -210,6 +212,10 @@ export class ProjectListComponent implements OnInit {
       status: [''],
       season: [''],
       source: [''],
+      pricingKind: [''],
+      middleman: [''],
+      lostReason: [''],
+      isFavorite: [false],
       startDateFrom: [''],
       startDateTo: [''],
       endDateFrom: [''],
@@ -328,7 +334,8 @@ export class ProjectListComponent implements OnInit {
     this.filterForm.reset({
       sortBy: 'startDate',
       sortOrder: 'desc',
-      selectedTechStack: []
+      selectedTechStack: [],
+      isFavorite: false
     });
   }
 

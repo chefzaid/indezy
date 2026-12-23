@@ -18,6 +18,10 @@ export interface ProjectFilterValues {
   season?: string | number;
   /** '' for every source, or a source id. */
   source?: string | number;
+  pricingKind?: '' | 'REGIE' | 'FORFAIT';
+  middleman?: string;
+  isFavorite?: boolean | '';
+  lostReason?: string;
   startDateFrom?: DateFilterValue;
   startDateTo?: DateFilterValue;
   endDateFrom?: DateFilterValue;
@@ -48,6 +52,10 @@ export function filterProjects(projects: ProjectDto[], filters: ProjectFilterVal
     matchesStatus(project, filters) &&
     matchesSeason(project, filters) &&
     matchesSource(project, filters) &&
+    matchesPricingKind(project, filters) &&
+    matchesMiddleman(project, filters) &&
+    matchesFavorite(project, filters) &&
+    matchesLostReason(project, filters) &&
     matchesTechStack(project, filters, skills) &&
     matchesSelectedTechStack(project, filters, skills) &&
     matchesDateRange(project, filters) &&
@@ -134,6 +142,10 @@ export function countActiveFilters(filters: ProjectFilterValues): number {
     filters.client?.trim(),
     filters.season,
     filters.source,
+    filters.pricingKind,
+    filters.middleman?.trim(),
+    filters.isFavorite ? true : undefined,
+    filters.lostReason,
     filters.archived
   ];
   return active.filter(Boolean).length;
@@ -196,6 +208,35 @@ function matchesSource(project: ProjectDto, filters: ProjectFilterValues): boole
     return true;
   }
   return project.sourceId === Number(filters.source);
+}
+
+function matchesPricingKind(project: ProjectDto, filters: ProjectFilterValues): boolean {
+  if (!filters.pricingKind) {
+    return true;
+  }
+  const kind = project.pricingKind ?? 'REGIE';
+  return kind === filters.pricingKind;
+}
+
+function matchesMiddleman(project: ProjectDto, filters: ProjectFilterValues): boolean {
+  if (!filters.middleman?.trim()) {
+    return true;
+  }
+  return project.middlemanName?.toLowerCase().includes(filters.middleman.trim().toLowerCase()) ?? false;
+}
+
+function matchesFavorite(project: ProjectDto, filters: ProjectFilterValues): boolean {
+  if (!filters.isFavorite) {
+    return true;
+  }
+  return project.isFavorite === true;
+}
+
+function matchesLostReason(project: ProjectDto, filters: ProjectFilterValues): boolean {
+  if (!filters.lostReason) {
+    return true;
+  }
+  return project.lostReason === filters.lostReason;
 }
 
 function projectSkills(project: ProjectDto): string[] {
@@ -282,6 +323,12 @@ function sortValue(project: ProjectDto, sortBy: string): string | number | null 
     case 'dailyRate':
       return project.pricingKind !== 'FORFAIT' && project.dailyRate !== null && project.dailyRate !== undefined && project.dailyRate > 0
         ? project.dailyRate : null;
+    case 'fixedBudget':
+      return project.pricingKind === 'FORFAIT' && project.fixedBudget !== null && project.fixedBudget !== undefined && project.fixedBudget > 0
+        ? project.fixedBudget : null;
+    case 'totalRevenue':
+      return project.totalRevenue !== null && project.totalRevenue !== undefined && project.totalRevenue > 0
+        ? project.totalRevenue : null;
     case 'role':
       return project.role?.toLowerCase() || '';
     case 'clientName':

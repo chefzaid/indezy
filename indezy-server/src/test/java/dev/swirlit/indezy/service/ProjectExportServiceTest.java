@@ -44,10 +44,11 @@ class ProjectExportServiceTest {
         String[] lines = csv.split("\r\n");
         assertThat(lines).hasSize(3);
         assertThat(lines[0]).isEqualTo(
-            "Role,Status,Client,Source,Work mode,Start date,Duration (months)," +
-            "Daily rate (EUR),Days per year,Estimated revenue (EUR)");
-        assertThat(lines[1]).isEqualTo("Backend Dev,Accepted,Acme,Malt,Remote,2025-03-01,6,600,220,66000");
-        assertThat(lines[2]).isEqualTo("Total,,,,,,,,,66000");
+            "Role,Status,Client,Middleman,Source,Pricing,Work mode,Start date,Ended on,Duration (months)," +
+            "Daily rate (EUR),Fixed budget (EUR),Client daily rate (EUR),Margin (EUR),Days per year," +
+            "Estimated revenue (EUR),Season,Lost reason");
+        assertThat(lines[1]).isEqualTo("Backend Dev,Accepted,Acme,,Malt,Daily rate,Remote,2025-03-01,,6,600,,,,220,66000,,");
+        assertThat(lines[2]).isEqualTo("Total,,,,,,,,,,,,,,,66000,,");
     }
 
     @Test
@@ -63,8 +64,8 @@ class ProjectExportServiceTest {
         // Then the comma-containing field is wrapped in quotes and empty fields stay blank.
         String[] lines = csv.split("\r\n");
         assertThat(lines).hasSize(3);
-        assertThat(lines[1]).isEqualTo("\"Lead, Platform\",Contact,Acme,,,2025-05-01,,700,,");
-        assertThat(lines[2]).isEqualTo("Total,,,,,,,,,0");
+        assertThat(lines[1]).isEqualTo("\"Lead, Platform\",Contact,Acme,,,Daily rate,,2025-05-01,,,700,,,,,,,");
+        assertThat(lines[2]).isEqualTo("Total,,,,,,,,,,,,,,,0,,");
     }
 
     @Test
@@ -77,7 +78,7 @@ class ProjectExportServiceTest {
         String[] lines = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.EN).split("\r\n");
 
         // Then each starts with an apostrophe, so the cell stays text, quoted where it holds a comma or quotes.
-        assertThat(lines[1]).isEqualTo("'@SUM(A1),Accepted,\"'=HYPERLINK(\"\"https://evil.example\"\",\"\"Open\"\")\",'+33 Malt,,2025-05-01,,700,,");
+        assertThat(lines[1]).isEqualTo("'@SUM(A1),Accepted,\"'=HYPERLINK(\"\"https://evil.example\"\",\"\"Open\"\")\",,'+33 Malt,Daily rate,,2025-05-01,,,700,,,,,,,");
     }
 
     @Test
@@ -89,10 +90,10 @@ class ProjectExportServiceTest {
         String[] lines = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.FR).split("\r\n");
 
         // As a French spreadsheet opens it: semicolons, French headers and names, a semicolon in a field quoted.
-        assertThat(lines[0]).isEqualTo("Poste;Statut;Client;Source;Mode de travail;Date de début;Durée (mois);TJM (EUR);Jours par an;" +
-            "Chiffre d'affaires estimé (EUR)");
-        assertThat(lines[1]).isEqualTo("\"Lead Java; Kafka\";Désisté;Acme;Malt;Hybride;2025-03-01;6;600;220;66000");
-        assertThat(lines[2]).isEqualTo("Total;;;;;;;;;66000");
+        assertThat(lines[0]).isEqualTo("Poste;Statut;Client;ESN;Source;Facturation;Mode de travail;Date de début;Fin réelle;Durée (mois);" +
+            "TJM (EUR);Forfait (EUR);TJM client (EUR);Marge (EUR);Jours par an;Chiffre d'affaires estimé (EUR);Saison;Motif de perte");
+        assertThat(lines[1]).isEqualTo("\"Lead Java; Kafka\";Désisté;Acme;;Malt;Régie;Hybride;2025-03-01;;6;600;;;;220;66000;;");
+        assertThat(lines[2]).isEqualTo("Total;;;;;;;;;;;;;;;66000;;");
     }
 
     /** Schedule and pricing of a test mission, the inputs of its estimated revenue. */

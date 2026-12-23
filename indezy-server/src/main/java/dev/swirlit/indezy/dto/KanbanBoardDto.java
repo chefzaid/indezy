@@ -17,6 +17,7 @@ public class KanbanBoardDto {
         private String role;
         private String status;
         private String clientName;
+        private String middlemanName;
         /** Its place of work, else its client's city. */
         private String place;
         private Integer dailyRate;

@@ -660,6 +660,9 @@
       "excellent": "5 - Excellent"
     },
     "commuteTime": "Temps de trajet",
+    "sortFixedBudget": "Forfait",
+    "sortTotalRevenue": "CA estimé",
+    "favoritesOnly": "Favoris uniquement",
     "commuteLoadError": "Erreur lors du chargement des données de trajet",
     "commute": {
       "travelMode": "Mode de transport",
@@ -1251,6 +1254,7 @@
     "addProject": "Ajouter une mission",
     "loadError": "Erreur lors du chargement du tableau",
     "pinFavorite": "Épingler comme favori",
+    "moveCard": "Déplacer vers…",
     "unpinFavorite": "Retirer des favoris",
     "daysAgo": "{{days}}j",
     "lastActivity": "Aucune activité depuis {{days}} jours",
@@ -3068,9 +3072,14 @@
       "confirm": "Enregistrer",
       "defaultName": "Ma recherche",
       "saved": "Recherche « {{name}} » enregistrée",
+      "updated": "Recherche « {{name}} » mise à jour",
+      "edit": "Modifier « {{name}} »",
+      "rename": "Renommer",
+      "updateFilters": "Mettre à jour avec les filtres actuels",
       "errors": {
         "conflict": "Une recherche enregistrée porte déjà ce nom, ou vous en gardez déjà 20.",
         "save": "La recherche n'a pas pu être enregistrée.",
+        "update": "La recherche n'a pas pu être mise à jour.",
         "delete": "La recherche n'a pas pu être supprimée."
       },
       "emails": {
@@ -6324,6 +6333,7 @@
       "add": "Ajouter au pipeline avec cette candidature",
       "added": "Ajoutée au pipeline, avec la candidature dans son journal",
       "addError": "L'offre n'a pas pu être ajoutée au pipeline.",
+      "saveToProject": "Enregistrer le dossier sur l'opportunité",
       "dossierKept": "{{name}} sera joint à l'opportunité, sa formulation gardée comme version du CV.",
       "attachError": "L'opportunité est ajoutée, mais le dossier adapté n'a pas pu être joint : joignez-le depuis les fichiers de l'opportunité.",
       "versionError": "L'opportunité est ajoutée, mais le CV adapté n'a pas pu être gardé comme version : gardez-le de nouveau depuis le dossier adapté de l'opportunité.",

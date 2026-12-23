@@ -20,10 +20,19 @@
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'projects.form.client' | translate }}</mat-label>
         <mat-select formControlName="clientId">
-          @for (client of clients; track client.id) {
-            <mat-option [value]="client.id">
-              {{ client.companyName }}
-            </mat-option>
+          @if (clients.length) {
+            <mat-optgroup [label]="'clients.finalClients' | translate">
+              @for (client of clients; track client.id) {
+                <mat-option [value]="client.id">{{ client.companyName }}</mat-option>
+              }
+            </mat-optgroup>
+          }
+          @if (intermediaries.length) {
+            <mat-optgroup [label]="'clients.esnPlural' | translate">
+              @for (esn of intermediaries; track esn.id) {
+                <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
+              }
+            </mat-optgroup>
           }
         </mat-select>
         @if (quickAddForm.get('clientId')?.hasError('required')) {
@@ -32,6 +41,18 @@
           </mat-error>
         }
       </mat-form-field>
+
+      @if (intermediaries.length) {
+        <mat-form-field appearance="outline" class="full-width" data-quick-add-middleman>
+          <mat-label>{{ 'projects.form.middleman' | translate }}</mat-label>
+          <mat-select formControlName="middlemanId">
+            <mat-option [value]="null">{{ 'projects.form.noMiddleman' | translate }}</mat-option>
+            @for (esn of intermediaries; track esn.id) {
+              <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
 
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'projects.form.pricingKind' | translate }}</mat-label>

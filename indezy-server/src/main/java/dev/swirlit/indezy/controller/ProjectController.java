@@ -125,12 +125,15 @@ public class ProjectController {
         return projectService.updateStatus(id, status, refusedBy, lostReason);
     }
 
-    @Operation(summary = "Change the status, source or tags of several opportunities, or archive or delete them, at once")
+    @Operation(summary = "Change the status, source, season or tags of several opportunities, or archive, restore or delete them, at once")
     @PatchMapping("/bulk")
     public Map<String, Integer> bulkUpdate(@Valid @RequestBody ProjectBulkUpdateRequest request) {
         accessGuard.requireProjects(request.projectIds());
         if (request.action() == ProjectBulkUpdateRequest.Action.SOURCE) {
             accessGuard.requireSourceIfPresent(request.sourceId());
+        }
+        if (request.action() == ProjectBulkUpdateRequest.Action.SEASON) {
+            accessGuard.requireSeasonIfPresent(request.seasonId());
         }
         return Map.of("updated", projectBulkService.apply(request));
     }

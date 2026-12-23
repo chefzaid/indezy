@@ -16,6 +16,18 @@
             [matTooltip]="('offers.savedSearches.emails.state.' + search.emails.frequency) | translate: { hour: search.emails.hour }">
             <mat-icon>{{ emailIcon(search) }}</mat-icon>
           </button>
+          <button mat-icon-button type="button" class="edit-search" [matMenuTriggerFor]="searchMenu" [attr.data-edit-search]="search.id"
+            [attr.aria-label]="'offers.savedSearches.edit' | translate: { name: search.name }">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #searchMenu="matMenu">
+            <button mat-menu-item type="button" (click)="rename(search)" data-rename-search>
+              <mat-icon>edit</mat-icon><span>{{ 'offers.savedSearches.rename' | translate }}</span>
+            </button>
+            <button mat-menu-item type="button" (click)="updateFilters(search)" [disabled]="!canUpdateFilters(search)" data-update-search-filters>
+              <mat-icon>tune</mat-icon><span>{{ 'offers.savedSearches.updateFilters' | translate }}</span>
+            </button>
+          </mat-menu>
           <button mat-icon-button type="button" class="delete-search" (click)="remove(search)"
             [attr.aria-label]="'offers.savedSearches.delete' | translate: { name: search.name }">
             <mat-icon>close</mat-icon>

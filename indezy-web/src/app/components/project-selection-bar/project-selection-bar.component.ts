@@ -12,9 +12,11 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ProjectBulkUpdate, ProjectStatus, PROJECT_STATUS_COLORS, Refusal } from '../../models/project.models';
 import { SourceDto } from '../../models';
+import { Season } from '../../models/season.models';
 import { AuthService } from '../../services/auth/auth.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
+import { SeasonService } from '../../services/season/season.service';
 import { SourceService } from '../../services/source/source.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { KanbanRefusalDialogComponent } from '../kanban-refusal-dialog/kanban-refusal-dialog.component';
@@ -45,11 +47,13 @@ export class ProjectSelectionBarComponent implements OnInit {
   readonly tagMax = 60;
   readonly tag = new FormControl('', { nonNullable: true });
   sources: SourceDto[] = [];
+  seasons: Season[] = [];
   busy = false;
   tagging = false;
 
   @ViewChild('tagInput') tagInput?: ElementRef<HTMLInputElement>;
   private readonly injector = inject(Injector);
+  private readonly seasonService = inject(SeasonService, { optional: true });
 
   constructor(
     private readonly projectService: ProjectService,
@@ -67,6 +71,10 @@ export class ProjectSelectionBarComponent implements OnInit {
       this.sourceService.getByFreelanceId(freelanceId, true).subscribe({
         next: sources => this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name)),
         error: () => this.sources = []
+      });
+      this.seasonService?.getByFreelanceId(freelanceId, true).subscribe({
+        next: seasons => this.seasons = seasons,
+        error: () => this.seasons = []
       });
     }
   }
@@ -86,6 +94,10 @@ export class ProjectSelectionBarComponent implements OnInit {
 
   assignSource(sourceId: number): void {
     this.apply({ action: 'SOURCE', sourceId });
+  }
+
+  assignSeason(seasonId: number | null): void {
+    this.apply({ action: 'SEASON', seasonId });
   }
 
   archive(): void {

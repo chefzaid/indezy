@@ -70,7 +70,7 @@ describe('OfferPackComponent', () => {
     offers.importOffer.and.returnValue(of({ id: 42 } as ProjectDto));
     projects.addProjectNote.and.returnValue(of({ id: 1 } as ProjectNote));
     component.addToPipeline();
-    expect(offers.importOffer).toHaveBeenCalledWith(5);
+    expect(offers.importOffer).toHaveBeenCalledWith(5, { askedDailyRate: 620 });
     const note = projects.addProjectNote.calls.mostRecent().args[1];
     expect(note).toContain('Bonjour, je suis disponible.');
     expect(note).toContain('- **Disponibilité** Dès janvier.');

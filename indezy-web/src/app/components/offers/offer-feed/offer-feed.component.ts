@@ -136,15 +136,10 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
         this.failed = false;
         this.changes.markForCheck();
       }),
-      switchMap(query => {
-        const effective = query.view !== 'FEED' && !query.pricingKind
-          ? { ...query, pricingKind: 'REGIE' as OfferPricingKind }
-          : query;
-        return this.offerService.search(effective, this.knownTotal(query)).pipe(
-          catchError(() => of(null)),
-          map(page => ({ query, page }))
-        );
-      }),
+      switchMap(query => this.offerService.search(query, this.knownTotal(query)).pipe(
+        catchError(() => of(null)),
+        map(page => ({ query, page }))
+      )),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(({ query, page }) => {
       // A new page brings its offers without descriptions: fold every card.
@@ -223,6 +218,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
       this.navigate({
         ...this.query,
         pricingKind: 'FORFAIT',
+        sites: [],
         budgetMin: this.query.budgetMin ?? 500,
         rateMin: undefined,
         rateMax: undefined,
@@ -233,6 +229,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
       this.navigate({
         ...this.query,
         pricingKind: undefined,
+        sites: [],
         budgetMin: undefined,
         budgetMax: undefined,
         page: 0

@@ -23,6 +23,18 @@
       <button mat-menu-item disabled>{{ 'kanban.selection.noSources' | translate }}</button>
     }
   </mat-menu>
+  @if (seasons.length) {
+    <button mat-stroked-button type="button" [matMenuTriggerFor]="seasonMenu" [disabled]="busy" data-bulk-season>
+      <mat-icon>flag</mat-icon>
+      {{ 'seasons.label' | translate }}
+    </button>
+    <mat-menu #seasonMenu="matMenu">
+      <button mat-menu-item (click)="assignSeason(null)">{{ 'seasons.none' | translate }}</button>
+      @for (season of seasons; track season.id) {
+        <button mat-menu-item (click)="assignSeason(season.id ?? null)">{{ season.name }}</button>
+      }
+    </mat-menu>
+  }
   @if (tagging) {
     <mat-form-field appearance="outline" class="tag-field" subscriptSizing="dynamic">
       <mat-label>{{ 'kanban.selection.tagLabel' | translate }}</mat-label>

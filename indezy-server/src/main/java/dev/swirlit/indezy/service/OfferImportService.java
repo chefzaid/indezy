@@ -94,7 +94,42 @@ public class OfferImportService {
         JobOfferState state = group.get(0);
         JobOffer offer = state.getOffer();
         Freelance freelance = state.getFreelance();
-        ProjectDto project = edits != null ? edits : prefill(offer, freelanceId);
+        ProjectDto project;
+        if (edits == null) {
+            project = prefill(offer, freelanceId);
+        } else if (edits.getRole() == null || edits.getRole().isBlank()) {
+            // Partial patch (e.g. askedDailyRate from an AI application pack) merged onto the offer prefill.
+            project = prefill(offer, freelanceId);
+            if (edits.getAskedDailyRate() != null) {
+                project.setAskedDailyRate(edits.getAskedDailyRate());
+            }
+            if (edits.getDailyRate() != null) {
+                project.setDailyRate(edits.getDailyRate());
+            }
+            if (edits.getFixedBudget() != null) {
+                project.setFixedBudget(edits.getFixedBudget());
+            }
+            if (edits.getClientId() != null) {
+                project.setClientId(edits.getClientId());
+            }
+            if (edits.getMiddlemanId() != null) {
+                project.setMiddlemanId(edits.getMiddlemanId());
+            }
+            if (edits.getSourceId() != null) {
+                project.setSourceId(edits.getSourceId());
+            }
+            if (edits.getSeasonId() != null) {
+                project.setSeasonId(edits.getSeasonId());
+            }
+            if (edits.getStatus() != null) {
+                project.setStatus(edits.getStatus());
+            }
+            if (edits.getNotes() != null) {
+                project.setNotes(edits.getNotes());
+            }
+        } else {
+            project = edits;
+        }
         project.setId(null);
         project.setFreelanceId(freelanceId);
         if (project.getStatus() == null) {

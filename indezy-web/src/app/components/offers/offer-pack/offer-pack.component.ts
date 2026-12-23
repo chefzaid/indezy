@@ -64,8 +64,11 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
         <p class="disclaimer" data-offer-pack-dossier>{{ 'ai.pack.dossierKept' | translate:{ name: dossier.name } }}</p>
       }
       @if (pack; as pack) {
-        @if (pack.subject) {
-          <p class="subject"><strong>{{ 'ai.pack.subject' | translate }}</strong> {{ pack.subject }}</p>
+        @if (pack.subject || subject.value) {
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>{{ 'ai.pack.subject' | translate }}</mat-label>
+            <input matInput [formControl]="subject" maxlength="200" data-offer-pack-subject>
+          </mat-form-field>
         }
         <mat-form-field appearance="outline" class="full">
           <mat-label>{{ 'ai.pack.message' | translate }}</mat-label>
@@ -93,7 +96,8 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
         }
         <p class="disclaimer">{{ 'ai.disclaimer' | translate }}</p>
         <button mat-stroked-button type="button" (click)="addToPipeline()" [disabled]="adding" data-offer-pack-add>
-          <mat-icon>playlist_add</mat-icon>{{ 'ai.pack.add' | translate }}
+          <mat-icon>{{ importedProjectId ? 'note_add' : 'playlist_add' }}</mat-icon>
+          {{ (importedProjectId ? 'ai.pack.saveToProject' : 'ai.pack.add') | translate }}
         </button>
       }
     </section>
@@ -120,6 +124,8 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
 })
 export class OfferPackComponent implements OnInit {
   @Input({ required: true }) offerId!: number;
+  /** Set when the offer is already in the pipeline: keeps the pack usable and saves it to the existing opportunity. */
+  @Input() importedProjectId?: number | null;
 
   private readonly ai = inject(AiService);
   private readonly offers = inject(OfferService);
@@ -135,6 +141,7 @@ export class OfferPackComponent implements OnInit {
 
   readonly channels: AiPackChannel[] = ['ESN_EMAIL', 'MALT', 'LINKEDIN'];
   readonly channel = new FormControl<AiPackChannel>('ESN_EMAIL', { nonNullable: true });
+  readonly subject = new FormControl('', { nonNullable: true });
   readonly message = new FormControl('', { nonNullable: true });
   pack: AiApplicationPack | null = null;
   /** The latest dossier tailored to the offer, attached to the opportunity it becomes. */
@@ -185,6 +192,7 @@ export class OfferPackComponent implements OnInit {
       next: pack => {
         this.preparing = false;
         this.pack = pack;
+        this.subject.setValue(pack.subject ?? '');
         this.message.setValue(pack.message);
         this.changes.markForCheck();
       },
@@ -197,8 +205,8 @@ export class OfferPackComponent implements OnInit {
   }
 
   copy(): void {
-    const pack = this.pack;
-    const text = pack?.subject ? `${pack.subject}\n\n${this.message.value}` : this.message.value;
+    const editedSubject = this.subject.value.trim();
+    const text = editedSubject ? `${editedSubject}\n\n${this.message.value}` : this.message.value;
     this.copier.copy(text, 'ai.pack.copied');
   }
 
@@ -218,13 +226,17 @@ export class OfferPackComponent implements OnInit {
     if (!pack || this.adding) {
       return;
     }
+    const editedSubject = this.subject.value.trim();
     const t = (key: string, params?: object): string => this.translate.instant(`ai.pack.${key}`, params);
-    const note = [`## ${t('title')} (${t('channels.' + this.channel.value)})`, ...(pack.subject ? [`**${t('subject')}** ${pack.subject}`] : []),
+    const note = [`## ${t('title')} (${t('channels.' + this.channel.value)})`, ...(editedSubject ? [`**${t('subject')}** ${editedSubject}`] : []),
       this.message.value, ...(pack.screening.length ? [`### ${t('screening')}`,
         pack.screening.map(item => `- **${item.question}** ${item.answer}`).join('\n')] : []),
       ...(pack.rate ? [`### ${t('rate', { rate: pack.rate })}`, pack.rateReasons.map(reason => `- ${reason}`).join('\n')] : [])].join('\n\n');
     this.adding = true;
-    this.offers.importOffer(this.offerId).pipe(
+    const project$: Observable<{ id?: number }> = this.importedProjectId
+      ? of({ id: this.importedProjectId })
+      : this.offers.importOffer(this.offerId, pack.rate ? { askedDailyRate: pack.rate } : undefined);
+    project$.pipe(
       switchMap(project => this.projects.addProjectNote(project.id!, note).pipe(switchMap(() => [project]))),
       // The opportunity is there either way: a dossier that could not be attached is said so, to attach by hand.
       switchMap(project => this.attachment().pipe(switchMap(kept => !kept ? of({ project, attached: true }) :

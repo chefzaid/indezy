@@ -90,8 +90,8 @@ export class OfferService {
     return this.http.post<OfferBulkImport>(`${this.API_URL}/import`, { offerIds });
   }
 
-  /** Adds an offer to the pipeline as it says or, given `project` (corrected in the project form), as that says. */
-  importOffer(id: number, project?: ProjectDto): Observable<ProjectDto> {
+  /** Adds an offer to the pipeline as it says or, given `project` (or partial edits like askedDailyRate), as that says. */
+  importOffer(id: number, project?: Partial<ProjectDto>): Observable<ProjectDto> {
     return this.http.post<ProjectDto>(`${this.API_URL}/${id}/import`, project ?? null);
   }
   /** Adds a posting read from a site the feed does not collect to the pipeline, as the project form corrected its draft. */
@@ -186,6 +186,11 @@ export class OfferService {
   /** Saves the query's filters (the server keeps neither its view nor its page) under a name. */
   saveSearch(name: string, query: OfferQuery): Observable<SavedOfferSearch> {
     return this.http.post<SavedOfferSearch>(`${this.API_URL}/searches`, { name, filters: query });
+  }
+
+  /** Renames a saved search and/or updates its filters while preserving email settings. */
+  updateSearch(id: number, name: string, query: OfferQuery): Observable<SavedOfferSearch> {
+    return this.http.put<SavedOfferSearch>(`${this.API_URL}/searches/${id}`, { name, filters: query });
   }
 
   /** Marks a saved search opened: what it found so far is no longer new. */

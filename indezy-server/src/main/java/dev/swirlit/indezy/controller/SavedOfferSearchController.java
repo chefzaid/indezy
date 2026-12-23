@@ -58,6 +58,13 @@ public class SavedOfferSearchController {
         return new ResponseEntity<>(savedSearches.create(accessGuard.requireWorkspace(freelanceId), request), HttpStatus.CREATED);
     }
 
+    @Operation(summary = "Rename a saved search or update its filters while preserving email settings")
+    @PutMapping("/{id}")
+    public SavedOfferSearchDto update(@PathVariable Long id, @Valid @RequestBody SavedOfferSearchRequest request,
+                                      @RequestParam(required = false) Long freelanceId) {
+        return savedSearches.update(accessGuard.requireWorkspace(freelanceId), id, request);
+    }
+
     @Operation(summary = "Open a saved search: its offers are no longer new")
     @PostMapping("/{id}/open")
     public SavedOfferSearchDto open(@PathVariable Long id, @RequestParam(required = false) Long freelanceId) {

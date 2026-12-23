@@ -28,12 +28,14 @@ public class ProjectExportService {
     private final ProjectRepository projectRepository;
 
     private static final String[] ENGLISH_HEADERS = {
-        "Role", "Status", "Client", "Source", "Work mode", "Start date",
-        "Duration (months)", "Daily rate (EUR)", "Days per year", "Estimated revenue (EUR)"
+        "Role", "Status", "Client", "Middleman", "Source", "Pricing", "Work mode", "Start date",
+        "Ended on", "Duration (months)", "Daily rate (EUR)", "Fixed budget (EUR)", "Client daily rate (EUR)",
+        "Margin (EUR)", "Days per year", "Estimated revenue (EUR)", "Season", "Lost reason"
     };
     private static final String[] FRENCH_HEADERS = {
-        "Poste", "Statut", "Client", "Source", "Mode de travail", "Date de début",
-        "Durée (mois)", "TJM (EUR)", "Jours par an", "Chiffre d'affaires estimé (EUR)"
+        "Poste", "Statut", "Client", "ESN", "Source", "Facturation", "Mode de travail", "Date de début",
+        "Fin réelle", "Durée (mois)", "TJM (EUR)", "Forfait (EUR)", "TJM client (EUR)",
+        "Marge (EUR)", "Jours par an", "Chiffre d'affaires estimé (EUR)", "Saison", "Motif de perte"
     };
     /** The statuses and work modes as the app names them. */
     private static final Map<ProjectStatus, String[]> STATUSES = Map.of(ProjectStatus.CONTACT, new String[] {"Contact", "Contact"},
@@ -75,23 +77,33 @@ public class ProjectExportService {
             csv.append(projectRow(project, revenue, english, separator)).append(LINE_SEPARATOR);
         }
 
-        csv.append(CsvText.row(separator, "Total", "", "", "", "", "", "", "", "", String.valueOf(totalRevenue)))
+        csv.append(CsvText.row(separator, "Total", "", "", "", "", "", "", "", "", "", "", "", "", "", "", String.valueOf(totalRevenue), "", ""))
             .append(LINE_SEPARATOR);
         return csv.toString();
     }
 
     private String projectRow(Project project, Integer revenue, boolean english, String separator) {
+        boolean forfait = project.getPricingKind() == dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT;
+        String pricing = forfait ? (english ? "Fixed-price" : "Forfait") : (english ? "Daily rate" : "Régie");
         return CsvText.row(separator,
             CsvText.text(project.getRole()),
             project.getStatus() != null ? STATUSES.get(project.getStatus())[english ? 0 : 1] : "",
             project.getClient() != null ? CsvText.text(project.getClient().getCompanyName()) : "",
+            project.getMiddleman() != null ? CsvText.text(project.getMiddleman().getCompanyName()) : "",
             project.getSource() != null ? CsvText.text(project.getSource().getName()) : "",
+            pricing,
             project.getWorkMode() != null ? WORK_MODES.get(project.getWorkMode())[english ? 0 : 1] : "",
             project.getStartDate() != null ? project.getStartDate().toString() : "",
+            project.getEndedOn() != null ? project.getEndedOn().toString() : "",
             asText(project.getDurationInMonths()),
-            asText(project.getDailyRate()),
+            forfait ? "" : asText(project.getDailyRate()),
+            forfait ? asText(project.getFixedBudget()) : "",
+            asText(project.getClientDailyRate()),
+            asText(project.getMargin()),
             asText(project.getDaysPerYear()),
-            asText(revenue)
+            asText(revenue),
+            project.getSeason() != null ? CsvText.text(project.getSeason().getName()) : "",
+            project.getLostReason() != null ? project.getLostReason().name() : ""
         );
     }
 

@@ -51,18 +51,36 @@
             @for (card of getCardsForColumn(status); track card.projectId) {
               <div class="project-card" cdkDrag [attr.data-project-id]="card.projectId"
                 [class.selected]="selectedIds.includes(card.projectId)">
-                <mat-card class="card-content" [routerLink]="['/projects', card.projectId]" appEnterOpens style="cursor: pointer;">
+                <mat-card class="card-content" [routerLink]="['/projects', card.projectId]" appEnterOpens
+                  (keydown)="onCardKeydown($event, moveTrigger)" style="cursor: pointer;">
                   <mat-card-header>
                     <mat-card-title class="card-role">{{ card.role }}</mat-card-title>
-                    @if (card.clientName) {
+                    @if (card.clientName || card.middlemanName) {
                       <mat-card-subtitle>
                         <mat-icon class="subtitle-icon">business</mat-icon>
                         {{ card.clientName }}
+                        @if (card.middlemanName) {
+                          <span data-card-middleman> · {{ 'projects.detail.via' | translate:{ name: card.middlemanName } }}</span>
+                        }
                       </mat-card-subtitle>
                     }
                     <mat-checkbox class="select-card" [checked]="selectedIds.includes(card.projectId)"
                       (click)="$event.stopPropagation()" (change)="toggleSelected(card)"
                       [aria-label]="'kanban.selectCard' | translate:{ role: card.role }"></mat-checkbox>
+                    <button mat-icon-button class="move-card-btn" type="button" #moveTrigger="matMenuTrigger"
+                      [matMenuTriggerFor]="cardMoveMenu" (click)="$event.stopPropagation()"
+                      [matTooltip]="'kanban.moveCard' | translate"
+                      [attr.aria-label]="'kanban.moveCard' | translate" data-card-move-menu>
+                      <mat-icon>drive_file_move</mat-icon>
+                    </button>
+                    <mat-menu #cardMoveMenu="matMenu">
+                      @for (target of getColumns(); track target) {
+                        <button mat-menu-item type="button" [disabled]="target === card.status" (click)="moveCardTo(card, target)">
+                          <span class="status-dot" [style.background-color]="getColumnColor(target)"></span>
+                          {{ 'projects.statuses.' + target | translate }}
+                        </button>
+                      }
+                    </mat-menu>
                     <button mat-icon-button class="favorite-btn"
                       [class.is-favorite]="card.isFavorite"
                       (click)="toggleFavorite(card, $event)"
@@ -88,6 +106,27 @@
                         <span class="meta-item mode">
                           <mat-icon>{{ card.workMode === 'REMOTE' ? 'home' : card.workMode === 'HYBRID' ? 'sync_alt' : 'apartment' }}</mat-icon>
                           {{ 'projects.workModes.' + card.workMode | translate }}
+                        </span>
+                      }
+                      @if (card.startDate) {
+                        <span class="meta-item start-date" data-card-start-date>
+                          <mat-icon aria-hidden="true">event</mat-icon>
+                          {{ card.startDate | date:'MMM y' }}
+                        </span>
+                      }
+                      @if (card.durationInMonths) {
+                        <span class="meta-item duration" data-card-duration>
+                          <mat-icon aria-hidden="true">hourglass_empty</mat-icon>
+                          {{ card.durationInMonths }} {{ 'common.months' | translate }}
+                        </span>
+                      }
+                      @if (card.totalSteps > 0) {
+                        <span class="meta-item steps" data-card-steps [class.has-failed]="card.failedSteps > 0">
+                          <mat-icon aria-hidden="true">checklist</mat-icon>
+                          {{ card.completedSteps }}/{{ card.totalSteps }}
+                          @if (card.failedSteps > 0) {
+                            <span> ({{ card.failedSteps }} ✕)</span>
+                          }
                         </span>
                       }
                       @if (clauses.get(card.projectId); as clause) {

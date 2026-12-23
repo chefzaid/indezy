@@ -660,6 +660,9 @@
       "excellent": "5 - Excellent"
     },
     "commuteTime": "Commute time",
+    "sortFixedBudget": "Fixed budget",
+    "sortTotalRevenue": "Estimated revenue",
+    "favoritesOnly": "Favorites only",
     "commuteLoadError": "Error loading commute data",
     "commute": {
       "travelMode": "Travel mode",
@@ -1251,6 +1254,7 @@
     "addProject": "Add a project",
     "loadError": "Error loading board",
     "pinFavorite": "Pin as favorite",
+    "moveCard": "Move to…",
     "unpinFavorite": "Remove from favorites",
     "daysAgo": "{{days}}d",
     "lastActivity": "No activity for {{days}} days",
@@ -3068,9 +3072,14 @@
       "confirm": "Save",
       "defaultName": "My search",
       "saved": "Search “{{name}}” saved",
+      "updated": "Search “{{name}}” updated",
+      "edit": "Edit “{{name}}”",
+      "rename": "Rename",
+      "updateFilters": "Update with current filters",
       "errors": {
         "conflict": "A saved search already has this name, or you already keep 20 of them.",
         "save": "The search could not be saved.",
+        "update": "The search could not be updated.",
         "delete": "The search could not be deleted."
       },
       "emails": {
@@ -6324,6 +6333,7 @@
       "add": "Add to pipeline with this pack",
       "added": "Added to the pipeline, with the pack in its journal",
       "addError": "The offer could not be added to the pipeline.",
+      "saveToProject": "Save pack to opportunity",
       "dossierKept": "{{name}} will be attached to the opportunity, its wording kept as a CV version.",
       "attachError": "The opportunity was added, but the tailored dossier could not be attached: attach it from the opportunity's files.",
       "versionError": "The opportunity was added, but the tailored CV could not be kept as a version: keep it again from the opportunity's tailored dossier.",

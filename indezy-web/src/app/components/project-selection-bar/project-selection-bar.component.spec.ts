@@ -6,6 +6,7 @@ import { ProjectStatus, SourceDto } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
+import { SeasonService } from '../../services/season/season.service';
 import { SourceService } from '../../services/source/source.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ProjectSelectionBarComponent } from './project-selection-bar.component';
@@ -34,6 +35,7 @@ describe('ProjectSelectionBarComponent', () => {
       providers: [
         { provide: ProjectService, useValue: projects },
         { provide: SourceService, useValue: sources },
+        { provide: SeasonService, useValue: { getByFreelanceId: () => of([]) } },
         { provide: AuthService, useValue: { getUser: () => user } },
         { provide: NotificationService, useValue: notifications },
         { provide: MatDialog, useValue: dialog },

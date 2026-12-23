@@ -37,7 +37,13 @@ public class ProjectBulkService {
     private final ProjectRepository projectRepository;
     private final SourceRepository sourceRepository;
     private final ProjectService projectService;
+    private dev.swirlit.indezy.repository.SeasonRepository seasonRepository;
     private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setSeasonRepository(dev.swirlit.indezy.repository.SeasonRepository repository) {
+        this.seasonRepository = repository;
+    }
 
     @Autowired(required = false)
     void setClock(Clock clockBean) {
@@ -76,6 +82,9 @@ public class ProjectBulkService {
         Source source = action == ProjectBulkUpdateRequest.Action.SOURCE ?
             sourceRepository.findById(request.sourceId()).orElseThrow(() ->
                 new ResourceNotFoundException(String.format("Source not found with id: %d", request.sourceId()))) : null;
+        dev.swirlit.indezy.model.Season season = action == ProjectBulkUpdateRequest.Action.SEASON && request.seasonId() != null ?
+            (seasonRepository == null ? null : seasonRepository.findById(request.seasonId()).orElseThrow(() ->
+                new ResourceNotFoundException(String.format("Season not found with id: %d", request.seasonId())))) : null;
         LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
         Consumer<Project> change = switch (action) {
             case STATUS -> project -> {
@@ -85,11 +94,13 @@ public class ProjectBulkService {
                 project.clearOtherOutcomes();
             };
             case SOURCE -> project -> project.setSource(source);
+            case SEASON -> project -> project.setSeason(season);
             case ARCHIVE -> project -> {
                 if (project.getArchivedAt() == null) {
                     project.setArchivedAt(now);
                 }
             };
+            case RESTORE -> project -> project.setArchivedAt(null);
             case TAG, DELETE -> throw new IllegalStateException(action + " is applied above");
         };
         List<Project> projects = projectRepository.findAllById(uniqueIds);

@@ -58,6 +58,7 @@ export interface KanbanProjectCardDto {
   role: string;
   status: string;
   clientName?: string;
+  middlemanName?: string;
   /** Its place of work, else its client's city. */
   place?: string | null;
   dailyRate: number;
@@ -473,11 +474,12 @@ export interface CreateProjectDto {
 /** One change applied to several opportunities at once, from the Kanban board's or the list's selection. */
 export interface ProjectBulkUpdate {
   projectIds: number[];
-  action: 'STATUS' | 'SOURCE' | 'TAG' | 'ARCHIVE' | 'DELETE';
+  action: 'STATUS' | 'SOURCE' | 'SEASON' | 'TAG' | 'ARCHIVE' | 'RESTORE' | 'DELETE';
   status?: ProjectStatus;
   /** Why they were refused, when it was said, when moved to LOST or WITHDRAWN. */
   lostReason?: LostReason;
   sourceId?: number;
+  seasonId?: number | null;
   /** The tag added to their tech stack. */
   tag?: string;
 }

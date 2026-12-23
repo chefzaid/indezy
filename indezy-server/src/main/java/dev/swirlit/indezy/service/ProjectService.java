@@ -711,6 +711,7 @@ public class ProjectService {
         card.setRole(project.getRole());
         card.setStatus(project.getStatus() != null ? project.getStatus().name() : ProjectStatus.CONTACT.name());
         card.setClientName(project.getClient() != null ? project.getClient().getCompanyName() : null);
+        card.setMiddlemanName(project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null);
         card.setPlace(project.getPlace());
         card.setDailyRate(project.getDailyRate());
         card.setPricingKind(project.getPricingKind() != null ? project.getPricingKind().name() : null);

@@ -8,7 +8,8 @@ import { toIsoDate } from '../../shared/locale/app-locale';
  */
 const TEXT_PARAMS: [keyof ProjectFilterValues, string][] = [
   ['searchQuery', 'q'], ['workMode', 'mode'], ['techStack', 'tech'], ['status', 'status'], ['duration', 'duration'],
-  ['client', 'client'], ['sortBy', 'sort'], ['sortOrder', 'order']
+  ['client', 'client'], ['middleman', 'esn'], ['pricingKind', 'pricing'], ['lostReason', 'lostReason'],
+  ['sortBy', 'sort'], ['sortOrder', 'order']
 ];
 const NUMBER_PARAMS: [keyof ProjectFilterValues, string][] = [['minRate', 'min'], ['maxRate', 'max']];
 const DATE_PARAMS: [keyof ProjectFilterValues, string][] = [
@@ -62,6 +63,9 @@ export function filtersToParams(filters: ProjectFilterValues): Params {
   if (filters.archived) {
     params['archived'] = filters.archived;
   }
+  if (filters.isFavorite) {
+    params['fav'] = 'true';
+  }
   return params;
 }
 
@@ -101,6 +105,9 @@ export function filtersFromParams(params: ParamMap): Partial<ProjectFilterValues
   const archived = params.get('archived');
   if (archived && ARCHIVE_VALUES.includes(archived)) {
     filters['archived'] = archived;
+  }
+  if (params.get('fav') === 'true') {
+    filters['isFavorite'] = true;
   }
   return filters as Partial<ProjectFilterValues>;
 }

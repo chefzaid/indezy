@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDividerModule } from '@angular/material/divider';
@@ -9,11 +10,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import { LOST_REASONS } from '../../../../models';
 
-/** The opportunities list's advanced filters: start and end dates, client and technologies, on the list's filter form. */
+/** The opportunities list's advanced filters: start and end dates, client, ESN, pricing, favorites, lost reason and technologies. */
 @Component({
   selector: 'app-project-advanced-filters',
-  imports: [ReactiveFormsModule, MatChipsModule, MatDatepickerModule, MatDividerModule, MatExpansionModule, MatFormFieldModule,
+  imports: [ReactiveFormsModule, MatCheckboxModule, MatChipsModule, MatDatepickerModule, MatDividerModule, MatExpansionModule, MatFormFieldModule,
     MatIconModule, MatInputModule, MatSelectModule, TranslateModule],
   templateUrl: './project-advanced-filters.component.html',
   styleUrl: './project-advanced-filters.component.scss',
@@ -21,6 +23,8 @@ import { TranslateModule } from '@ngx-translate/core';
 })
 export class ProjectAdvancedFiltersComponent {
   @Input({ required: true }) form!: FormGroup;
+
+  readonly lostReasons = LOST_REASONS;
 
   readonly techStackOptions = [
     'Angular', 'React', 'Vue.js', 'Node.js', 'Python', 'Java', 'C#', 'PHP',
