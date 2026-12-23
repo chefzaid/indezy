@@ -1,5 +1,11 @@
 <div class="client-list-container">
   <app-page-header icon="business" [title]="'clients.title' | translate" [subtitle]="'clients.subtitle' | translate">
+    @if (filteredClients.length > 0) {
+      <button mat-stroked-button type="button" (click)="exportCsv()" data-clients-export-csv>
+        <mat-icon>download</mat-icon>
+        {{ 'clients.exportCsv' | translate }}
+      </button>
+    }
     <button mat-flat-button color="primary" routerLink="/clients/new">
       <mat-icon>add</mat-icon>
       {{ 'clients.newClient' | translate }}

@@ -170,12 +170,12 @@ Codebase-verified gaps where **already-existing features** stop one step short (
 
 ### Batch W — Clients, Contacts, Calendar & Booking Completeness
 
-- [ ] **Complete Client/Contact Emailing, Filters, Import & Export** (`ContactDetailComponent`, `ProjectEmailDialogComponent`, `email-template.ts`, `ClientListComponent`, `ContactListComponent`, `ContactImportService`):
+- [x] **Complete Client/Contact Emailing, Filters, Import & Export** (`ContactDetailComponent`, `ProjectEmailDialogComponent`, `email-template.ts`, `ClientListComponent`, `ContactListComponent`, `ContactImportService`):
   - Add **"Send email from Indezy"** button on `ContactDetailComponent` (and `ClientDetailComponent`) reusing `POST /api/contacts/{id}/emails` (where `projectId` is already optional) instead of only a raw `mailto:` link.
   - Allow selecting any `CvProfile` in `ProjectEmailDialogComponent` (backend already accepts `cvProfileId`) and add `{{bookingLink}}` to `EMAIL_VARIABLES` and server template substitution.
   - Sync `ClientListComponent` and `ContactListComponent` filters/sort/page to URL query params; add `doNotContact`, `anonymized`, and `never contacted` filters + DNC badge + `contact.notes` search on `ContactListComponent`; add CSV/vCard export for Contacts and CSV export for Clients.
   - Enhance `ContactImportService` to allow choosing ESN vs. Final Client for newly created companies (instead of hardcoding `isFinal = true` / `city = "France"`), parse CSV `Notes` and vCard `NOTE:`, and deduplicate email-less contacts by normalized `(firstName, lastName, company)`.
-- [ ] **Complete Calendar & Booking End-to-End Flow** (`BookingService`, `BookingController`, `CalendarIcsService`, `BookingLinkComponent`, `BookingSettingsDialogComponent`, `BookComponent`, `CalendarComponent`):
+- [x] **Complete Calendar & Booking End-to-End Flow** (`BookingService`, `BookingController`, `CalendarIcsService`, `BookingLinkComponent`, `BookingSettingsDialogComponent`, `BookComponent`, `CalendarComponent`):
   - Keep recent past booked calls (last 30 days, already returned by `BookingService.list()`) visible in a "Recent calls" section on `BookingLinkComponent` so users can click **Add to CRM** after a call finishes.
   - Make booked calls interactive on `CalendarComponent` (show `booking.message`, link to `contactId`/`projectId` when converted, expose **Add to CRM**, **Cancel**, and authenticated `.ics` download via new `GET /api/bookings/{id}/ics`, plus per-interview `.ics` download and status filter on Month view).
   - Have `BookingService.convertToCrm()` create a `PLANNED` `InterviewStep` at `booking.startsAt`, log `booking.message` as a `ContactInteraction`, and prompt for optional `projectRole` in `BookingLinkComponent`.

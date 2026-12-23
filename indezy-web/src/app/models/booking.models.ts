@@ -17,6 +17,7 @@ export interface BookingSettings {
   minNoticeHours: number;
   maxDaysAhead: number;
   windows: BookingWindow[];
+  location?: string | null;
   version?: number;
 }
 
@@ -34,6 +35,7 @@ export interface Booking {
   name: string;
   email: string;
   company: string | null;
+  phone?: string | null;
   message: string | null;
   cancelledAt: string | null;
   contactId?: number | null;
@@ -47,6 +49,7 @@ export interface PublicBookingPage {
   durationMinutes: number;
   timeZone: string;
   days: { date: string; starts: string[] }[];
+  location?: string | null;
 }
 
 export interface BookingRequest {
@@ -54,6 +57,7 @@ export interface BookingRequest {
   name: string;
   email: string;
   company: string | null;
+  phone?: string | null;
   message: string | null;
 }
 
@@ -62,6 +66,7 @@ export interface BookingConfirmation {
   endsAt: string;
   freelancer: string;
   cancelToken?: string | null;
+  location?: string | null;
 }
 
 export interface BookingConvertResult {

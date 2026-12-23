@@ -77,9 +77,19 @@ export class ContactService {
   }
 
   /** Multi-company workspace import: auto-matches or creates clients from CSV Company / vCard ORG columns. */
-  importForFreelance(freelanceId: number, content: string, defaultClientId?: number | null): Observable<ContactImportResult> {
-    return this.http.post<ContactImportResult>(`${this.API_URL}/import/by-freelance/${freelanceId}`,
-      { content, defaultClientId: defaultClientId ?? null });
+  importForFreelance(freelanceId: number, content: string, defaultClientId?: number | null,
+                     newClientsFinal?: boolean, defaultCity?: string | null): Observable<ContactImportResult> {
+    const payload: { content: string; defaultClientId: number | null; newClientsFinal?: boolean; defaultCity?: string | null } = {
+      content,
+      defaultClientId: defaultClientId ?? null
+    };
+    if (newClientsFinal !== undefined) {
+      payload.newClientsFinal = newClientsFinal;
+    }
+    if (defaultCity !== undefined && defaultCity !== null) {
+      payload.defaultCity = defaultCity;
+    }
+    return this.http.post<ContactImportResult>(`${this.API_URL}/import/by-freelance/${freelanceId}`, payload);
   }
 
   /** Whether email can go from Indezy, and how many went in the last 24 hours. */

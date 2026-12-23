@@ -19,6 +19,16 @@
       </button>
     </mat-menu>
     @if (view === 'month') {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="status-filter">
+        <mat-label>{{ 'common.status' | translate }}</mat-label>
+        <mat-select [value]="statusFilter" (selectionChange)="setStatusFilter($event.value)" data-calendar-status-filter>
+          <mat-option value="ALL">{{ 'calendar.filterAll' | translate }}</mat-option>
+          <mat-option value="BOOKINGS">{{ 'booking.upcoming' | translate }}</mat-option>
+          @for (status of stepStatuses; track status) {
+            <mat-option [value]="status">{{ 'steps.statuses.' + status | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
       <div class="month-nav">
         <button mat-icon-button type="button" (click)="go(-1)" [attr.aria-label]="'calendar.previous' | translate"
           [matTooltip]="'calendar.previous' | translate">
@@ -82,21 +92,60 @@
       <section class="day-detail">
         <h2>{{ selected.date | date:'fullDate' }}</h2>
         @for (step of selected.steps; track step.id) {
-          <a class="detail-step" [routerLink]="['/projects', step.projectId]" [style.--status-color]="statusColors[step.status]">
-            <span class="detail-time">{{ step.date | date:'HH:mm' }}</span>
-            <span class="detail-text">
-              <span class="detail-title">{{ step.title }}</span>
-              <span class="detail-meta">{{ step.projectRole }} · {{ 'steps.statuses.' + step.status | translate }}</span>
-            </span>
-          </a>
+          <div class="detail-step-row">
+            <a class="detail-step" [routerLink]="['/projects', step.projectId]" [style.--status-color]="statusColors[step.status]">
+              <span class="detail-time">{{ step.date | date:'HH:mm' }}</span>
+              <span class="detail-text">
+                <span class="detail-title">{{ step.title }}</span>
+                <span class="detail-meta">{{ step.projectRole }} · {{ 'steps.statuses.' + step.status | translate }}</span>
+              </span>
+            </a>
+            <button mat-icon-button type="button" (click)="downloadStepIcs(step)"
+              [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-step-ics>
+              <mat-icon>event</mat-icon>
+            </button>
+          </div>
         }
         @for (booking of selected.bookings; track booking.id) {
           <div class="detail-step detail-booking" [attr.data-calendar-booking]="booking.id">
             <span class="detail-time">{{ booking.startsAt | date:'HH:mm' }}</span>
             <span class="detail-text">
               <span class="detail-title">{{ 'booking.callWith' | translate:{ name: booking.name } }}</span>
-              <span class="detail-meta">{{ booking.company ?? booking.email }}</span>
+              <span class="detail-meta">{{ booking.company ?? booking.email }}@if (booking.phone) { · {{ booking.phone }} }</span>
+              @if (booking.message) {
+                <span class="detail-message">{{ booking.message }}</span>
+              }
             </span>
+            <div class="detail-actions">
+              @if (booking.contactId) {
+                <a mat-button [routerLink]="['/contacts', booking.contactId]">{{ 'booking.openContact' | translate }}</a>
+              }
+              @if (booking.projectId) {
+                <a mat-button [routerLink]="['/projects', booking.projectId]">{{ 'booking.openOpportunity' | translate }}</a>
+              }
+              @if (!booking.contactId || !booking.projectId) {
+                <button mat-button type="button" [matMenuTriggerFor]="dayConvertMenu" [disabled]="converting.has(booking.id)" data-calendar-booking-convert>
+                  <mat-icon>person_add</mat-icon>{{ 'booking.addToCrm' | translate }}
+                </button>
+                <mat-menu #dayConvertMenu="matMenu">
+                  @if (!booking.contactId) {
+                    <button mat-menu-item type="button" (click)="convertBooking(booking, false)">
+                      <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
+                    </button>
+                  }
+                  <button mat-menu-item type="button" (click)="convertBooking(booking, true)">
+                    <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
+                  </button>
+                </mat-menu>
+              }
+              <button mat-icon-button type="button" (click)="downloadBookingIcs(booking)"
+                [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-calendar-booking-ics>
+                <mat-icon>event</mat-icon>
+              </button>
+              <button mat-button color="warn" type="button" (click)="cancelBooking(booking)" data-calendar-booking-cancel>
+                {{ 'booking.cancelCall' | translate }}
+              </button>
+            </div>
           </div>
         }
         @if (selected.steps.length === 0 && selected.bookings.length === 0) {
@@ -109,20 +158,59 @@
       <p class="upcoming-intro">{{ 'calendar.upcomingIntro' | translate }}</p>
       @for (item of upcomingItems; track item.key) {
         @if (item.step; as step) {
-          <a class="detail-step" [routerLink]="['/projects', step.projectId]" [style.--status-color]="statusColors[step.status]">
-            <span class="detail-time">{{ step.date | date:'EEE d MMM y, HH:mm' }}</span>
-            <span class="detail-text">
-              <span class="detail-title">{{ step.title }}</span>
-              <span class="detail-meta">{{ step.projectRole }}</span>
-            </span>
-          </a>
+          <div class="detail-step-row">
+            <a class="detail-step" [routerLink]="['/projects', step.projectId]" [style.--status-color]="statusColors[step.status]">
+              <span class="detail-time">{{ step.date | date:'EEE d MMM y, HH:mm' }}</span>
+              <span class="detail-text">
+                <span class="detail-title">{{ step.title }}</span>
+                <span class="detail-meta">{{ step.projectRole }}</span>
+              </span>
+            </a>
+            <button mat-icon-button type="button" (click)="downloadStepIcs(step)"
+              [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-step-ics>
+              <mat-icon>event</mat-icon>
+            </button>
+          </div>
         } @else if (item.booking; as booking) {
           <div class="detail-step detail-booking" [attr.data-calendar-booking]="booking.id">
             <span class="detail-time">{{ booking.startsAt | date:'EEE d MMM y, HH:mm' }}</span>
             <span class="detail-text">
               <span class="detail-title">{{ 'booking.callWith' | translate:{ name: booking.name } }}</span>
-              <span class="detail-meta">{{ booking.company ?? booking.email }}</span>
+              <span class="detail-meta">{{ booking.company ?? booking.email }}@if (booking.phone) { · {{ booking.phone }} }</span>
+              @if (booking.message) {
+                <span class="detail-message">{{ booking.message }}</span>
+              }
             </span>
+            <div class="detail-actions">
+              @if (booking.contactId) {
+                <a mat-button [routerLink]="['/contacts', booking.contactId]">{{ 'booking.openContact' | translate }}</a>
+              }
+              @if (booking.projectId) {
+                <a mat-button [routerLink]="['/projects', booking.projectId]">{{ 'booking.openOpportunity' | translate }}</a>
+              }
+              @if (!booking.contactId || !booking.projectId) {
+                <button mat-button type="button" [matMenuTriggerFor]="upConvertMenu" [disabled]="converting.has(booking.id)">
+                  <mat-icon>person_add</mat-icon>{{ 'booking.addToCrm' | translate }}
+                </button>
+                <mat-menu #upConvertMenu="matMenu">
+                  @if (!booking.contactId) {
+                    <button mat-menu-item type="button" (click)="convertBooking(booking, false)">
+                      <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
+                    </button>
+                  }
+                  <button mat-menu-item type="button" (click)="convertBooking(booking, true)">
+                    <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
+                  </button>
+                </mat-menu>
+              }
+              <button mat-icon-button type="button" (click)="downloadBookingIcs(booking)"
+                [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate">
+                <mat-icon>event</mat-icon>
+              </button>
+              <button mat-button color="warn" type="button" (click)="cancelBooking(booking)">
+                {{ 'booking.cancelCall' | translate }}
+              </button>
+            </div>
           </div>
         }
       } @empty {

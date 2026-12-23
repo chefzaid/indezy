@@ -6,6 +6,10 @@
       <mat-label>{{ 'booking.titleLabel' | translate }}</mat-label>
       <input matInput formControlName="title" maxlength="100" required data-booking-title>
     </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'booking.locationLabel' | translate }}</mat-label>
+      <input matInput formControlName="location" maxlength="255" [placeholder]="'booking.locationPlaceholder' | translate" data-booking-location>
+    </mat-form-field>
     <div class="row">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'booking.duration' | translate }}</mat-label>
@@ -42,13 +46,32 @@
     </div>
     <fieldset class="hours" formArrayName="days">
       <legend>{{ 'booking.hoursLegend' | translate }}</legend>
-      @for (day of days.controls; track $index) {
-        <div class="day" [formGroupName]="$index" [attr.data-booking-day]="day.value.day">
+      @for (day of days.controls; track $index; let dayIdx = $index) {
+        <div class="day" [formGroupName]="dayIdx" [attr.data-booking-day]="day.value.day">
           <mat-checkbox formControlName="open">{{ 'booking.weekdays.' + day.value.day | translate }}</mat-checkbox>
           @if (day.value.open) {
-            <input type="time" formControlName="start" step="900" [attr.aria-label]="'booking.from' | translate:{ day: ('booking.weekdays.' + day.value.day | translate) }">
-            <span aria-hidden="true">–</span>
-            <input type="time" formControlName="end" step="900" [attr.aria-label]="'booking.to' | translate:{ day: ('booking.weekdays.' + day.value.day | translate) }">
+            <div class="ranges" formArrayName="ranges">
+              @for (range of rangesOf(dayIdx).controls; track $index; let rangeIdx = $index) {
+                <div class="range" [formGroupName]="rangeIdx">
+                  <input type="time" formControlName="start" step="900" [attr.aria-label]="'booking.from' | translate:{ day: ('booking.weekdays.' + day.value.day | translate) }">
+                  <span aria-hidden="true">–</span>
+                  <input type="time" formControlName="end" step="900" [attr.aria-label]="'booking.to' | translate:{ day: ('booking.weekdays.' + day.value.day | translate) }">
+                  @if (rangesOf(dayIdx).length > 1) {
+                    <button mat-icon-button type="button" (click)="removeRange(dayIdx, rangeIdx)"
+                      [attr.aria-label]="'booking.removeRange' | translate" [matTooltip]="'booking.removeRange' | translate">
+                      <mat-icon>remove_circle_outline</mat-icon>
+                    </button>
+                  }
+                  @if (rangeIdx === rangesOf(dayIdx).length - 1 && rangesOf(dayIdx).length < maxRangesPerDay) {
+                    <button mat-icon-button type="button" (click)="addRange(dayIdx)"
+                      [attr.aria-label]="'booking.addRange' | translate" [matTooltip]="'booking.addRange' | translate"
+                      data-booking-add-range>
+                      <mat-icon>add_circle_outline</mat-icon>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
           }
         </div>
       }

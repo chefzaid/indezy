@@ -48,6 +48,10 @@ public class BookingPage extends BaseEntity {
     @Column(name = "max_days_ahead", nullable = false)
     private int maxDaysAhead = 21;
 
+    /** Optional meeting link or physical location included in .ics invites and confirmation emails. */
+    @Column(name = "location", length = 255)
+    private String location;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "booking_windows", joinColumns = @JoinColumn(name = "page_id"),
         indexes = @Index(name = "idx_booking_windows_page", columnList = "page_id"))

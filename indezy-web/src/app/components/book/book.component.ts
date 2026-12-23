@@ -57,6 +57,7 @@ export class BookComponent implements OnInit, OnDestroy {
     name: ['', [Validators.required, Validators.maxLength(100)]],
     email: ['', [Validators.required, trimmedEmail, Validators.maxLength(200)]],
     company: ['', Validators.maxLength(100)],
+    phone: ['', Validators.maxLength(40)],
     message: ['', Validators.maxLength(500)]
   });
 
@@ -126,8 +127,15 @@ export class BookComponent implements OnInit, OnDestroy {
     }
     const value = this.form.getRawValue();
     this.sending = true;
-    this.bookings.book(this.slug, { start: this.chosen, name: value.name.trim(), email: value.email.trim(),
-      company: value.company.trim() || null, message: value.message.trim() || null }).subscribe({
+    const phone = value.phone.trim() || null;
+    this.bookings.book(this.slug, {
+      start: this.chosen,
+      name: value.name.trim(),
+      email: value.email.trim(),
+      company: value.company.trim() || null,
+      ...(phone ? { phone } : {}),
+      message: value.message.trim() || null
+    }).subscribe({
       next: confirmation => {
         this.sending = false;
         this.confirmation = confirmation;
@@ -141,6 +149,11 @@ export class BookComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  /** Whether a meeting location string is an HTTP(S) URL. */
+  isLink(value: string | null | undefined): boolean {
+    return !!value && /^https?:\/\//i.test(value.trim());
   }
 
   /** Reads the page again after it could not be read. */

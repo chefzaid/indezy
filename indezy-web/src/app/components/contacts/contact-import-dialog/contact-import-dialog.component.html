@@ -2,6 +2,21 @@
 
 <mat-dialog-content>
   <p class="import-hint">{{ 'contacts.import.hint' | translate }}</p>
+  @if (showCompanyOptions) {
+    <div class="company-options">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'contacts.import.newCompanyType' | translate }}</mat-label>
+        <mat-select [(ngModel)]="newClientsFinal" data-import-company-type>
+          <mat-option [value]="true">{{ 'clients.finalClient' | translate }}</mat-option>
+          <mat-option [value]="false">{{ 'clients.esn' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'contacts.import.defaultCity' | translate }}</mat-label>
+        <input matInput [(ngModel)]="defaultCity" maxlength="100" data-import-default-city>
+      </mat-form-field>
+    </div>
+  }
   <mat-form-field appearance="outline" class="import-field">
     <mat-label>{{ 'contacts.import.label' | translate }}</mat-label>
     <textarea aria-label="{{ 'contacts.import.label' | translate }}" matInput rows="10" [(ngModel)]="content" [maxlength]="contentMax"

@@ -56,6 +56,12 @@
           <mat-icon>edit</mat-icon>
           {{ 'common.edit' | translate }}
         </button>
+        @if (hasEmailableContact) {
+          <button mat-stroked-button type="button" (click)="onSendEmail()" data-client-send-email>
+            <mat-icon>mail</mat-icon>
+            {{ 'emails.send.fromIndezy' | translate }}
+          </button>
+        }
         <button mat-button color="warn" (click)="onDelete()">
           <mat-icon>delete</mat-icon>
           {{ 'common.delete' | translate }}
@@ -345,6 +351,13 @@
                   <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">{{ 'common.actions' | translate }}</span></th>
                   <td mat-cell *matCellDef="let contact" class="actions-cell">
                     <span (click)="$event.stopPropagation()">
+                      @if (contact.email && !contact.anonymizedAt) {
+                        <button mat-icon-button type="button" (click)="onSendEmail(contact)"
+                          [matTooltip]="'emails.send.fromIndezy' | translate" [attr.aria-label]="'emails.send.fromIndezy' | translate"
+                          data-client-contact-send-email>
+                          <mat-icon>mail</mat-icon>
+                        </button>
+                      }
                       <button mat-icon-button (click)="onEditContact(contact)"
                         [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
                         <mat-icon>edit</mat-icon>

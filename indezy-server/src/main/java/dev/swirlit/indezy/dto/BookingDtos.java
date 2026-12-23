@@ -32,7 +32,8 @@ public final class BookingDtos {
         @Min(0) @Max(60) int bufferMinutes,
         @Min(0) @Max(168) int minNoticeHours,
         @Min(1) @Max(60) int maxDaysAhead,
-        @NotNull @Size(max = 7) List<@Valid Window> windows,
+        @NotNull @Size(max = 28) List<@Valid Window> windows,
+        @Size(max = 255) String location,
         Long version) {
         public Settings {
             windows = windows == null ? null : List.copyOf(windows);
@@ -40,7 +41,7 @@ public final class BookingDtos {
 
         public Settings(boolean enabled, String title, int durationMinutes, int bufferMinutes, int minNoticeHours,
                         int maxDaysAhead, List<Window> windows) {
-            this(enabled, title, durationMinutes, bufferMinutes, minNoticeHours, maxDaysAhead, windows, null);
+            this(enabled, title, durationMinutes, bufferMinutes, minNoticeHours, maxDaysAhead, windows, null, null);
         }
     }
 
@@ -55,10 +56,14 @@ public final class BookingDtos {
         }
     }
 
-    /** What the link shows: who, how long a call lasts, and the free starts day by day. */
-    public record PublicPage(String freelancer, String title, int durationMinutes, String timeZone, List<Day> days) {
+    /** What the link shows: who, how long a call lasts, optional location, and the free starts day by day. */
+    public record PublicPage(String freelancer, String title, int durationMinutes, String timeZone, List<Day> days, String location) {
         public PublicPage {
             days = List.copyOf(days);
+        }
+
+        public PublicPage(String freelancer, String title, int durationMinutes, String timeZone, List<Day> days) {
+            this(freelancer, title, durationMinutes, timeZone, days, null);
         }
     }
 
@@ -68,7 +73,12 @@ public final class BookingDtos {
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Email @Size(max = 200) String email,
         @Size(max = 100) String company,
-        @Size(max = 500) String message) {
+        @Size(max = 500) String message,
+        @Size(max = 40) String phone) {
+        public Request(Instant start, String name, String email, String company, String message) {
+            this(start, name, email, company, message, null);
+        }
+
         @Override
         public String toString() {
             return "Request[start=" + start + "]";
@@ -77,7 +87,7 @@ public final class BookingDtos {
 
     /** A call as the freelancer sees it. */
     public record Booking(Long id, Instant startsAt, Instant endsAt, String name, String email, String company, String message,
-                          Instant cancelledAt, Long contactId, Long projectId) {
+                          Instant cancelledAt, Long contactId, Long projectId, String phone) {
         @Override
         public String toString() {
             return "Booking[" + id + "]";
@@ -85,7 +95,11 @@ public final class BookingDtos {
     }
 
     /** What the recruiter is told once booked, including their token to download the .ics or cancel. */
-    public record Confirmation(Instant startsAt, Instant endsAt, String freelancer, String cancelToken) {
+    public record Confirmation(Instant startsAt, Instant endsAt, String freelancer, String cancelToken, String location) {
+        public Confirmation(Instant startsAt, Instant endsAt, String freelancer, String cancelToken) {
+            this(startsAt, endsAt, freelancer, cancelToken, null);
+        }
+
         @Override
         public String toString() {
             return "Confirmation[" + startsAt + "]";

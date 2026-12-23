@@ -22,6 +22,7 @@ import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.model.enums.InteractionChannel;
 import dev.swirlit.indezy.model.enums.InteractionDirection;
+import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
@@ -130,6 +131,13 @@ public class ContactEmailService {
     private JobOfferRepository offers;
 
     private dev.swirlit.indezy.mail.MailProperties mailProperties;
+
+    private BookingPageRepository bookingPages;
+
+    @Autowired(required = false)
+    void setBookingPages(BookingPageRepository repository) {
+        this.bookingPages = repository;
+    }
 
     /** Where answers come back to; without it, they go straight to the freelancer. */
     @Autowired(required = false)
@@ -427,7 +435,11 @@ public class ContactEmailService {
         if (interactions.countByContactId(contactId) >= ContactInteractionService.MAX_INTERACTIONS) {
             throw new InvalidStateException(String.format(ErrorMessages.CONTACT_INTERACTIONS_LIMIT, ContactInteractionService.MAX_INTERACTIONS));
         }
-        String subject = message.subject().strip();
+        String rawSubject = message.subject().strip();
+        String rawBody = message.body();
+        String bookingLink = bookingLinkFor(freelanceId);
+        String subject = substituteBookingLink(rawSubject, bookingLink);
+        String body = substituteBookingLink(rawBody, bookingLink);
         ContactInteraction interaction = new ContactInteraction();
         interaction.setContact(contact);
         interaction.setOccurredOn(LocalDate.now(clock.withZone(PARIS)));
@@ -451,7 +463,7 @@ public class ContactEmailService {
         DocumentLanguage language = message.language() == null ? DocumentLanguage.FR : message.language();
         String key = "contact-email-" + UUID.randomUUID();
         String replyTo = replies ? "reply+" + interaction.getReplyToken() + "@" + mailProperties.replyDomain().strip() : freelance.getEmail();
-        Email email = composer.compose(contact.getEmail().strip(), subject, message.body(), new ContactEmailComposer.Sender(name,
+        Email email = composer.compose(contact.getEmail().strip(), subject, body, new ContactEmailComposer.Sender(name,
             replyTo), language, new ContactEmailComposer.Delivery(interaction.getEmailToken(), key, interaction.getObjectionToken()));
         List<Email.Attachment> files = new ArrayList<>();
         if (extraAttachment != null) {
@@ -467,8 +479,27 @@ public class ContactEmailService {
             email = email.withAttachments(files);
         }
         Email copy = message.copy() && freelance.getEmail() != null ?
-            composer.copy(freelance.getEmail(), contact.getFullName(), subject, message.body(), language, key + "-copy") : null;
+            composer.copy(freelance.getEmail(), contact.getFullName(), subject, body, language, key + "-copy") : null;
         return new Prepared(email, interaction.getId(), ContactInteractionService.toDto(interaction), copy);
+    }
+
+    private String bookingLinkFor(Long freelanceId) {
+        if (bookingPages == null || mailProperties == null || mailProperties.appUrl() == null || mailProperties.appUrl().isBlank()) {
+            return null;
+        }
+        return bookingPages.findByFreelanceId(freelanceId)
+            .filter(dev.swirlit.indezy.model.BookingPage::isEnabled)
+            .map(dev.swirlit.indezy.model.BookingPage::getSlug)
+            .filter(slug -> slug != null && !slug.isBlank())
+            .map(slug -> mailProperties.appUrl() + "/book/" + slug)
+            .orElse(null);
+    }
+
+    private static String substituteBookingLink(String text, String bookingLink) {
+        if (text == null || bookingLink == null || !text.contains("bookingLink")) {
+            return text;
+        }
+        return text.replaceAll("\\{\\{\\s*bookingLink\\s*\\}\\}", java.util.regex.Matcher.quoteReplacement(bookingLink));
     }
 
     /** The dossier attached to an email, and the CV profile or CV version it was drawn from; neither for the profile's own dossier. */

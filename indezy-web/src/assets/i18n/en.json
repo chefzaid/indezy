@@ -1029,7 +1029,8 @@
         "SHOUTING": "many capitals"
       }
     },
-    "openWebsite": "Open the website of {{name}} (new tab)"
+    "openWebsite": "Open the website of {{name}} (new tab)",
+    "exportCsv": "Export CSV"
   },
   "contacts": {
     "title": "Contacts",
@@ -1042,7 +1043,9 @@
       "placeholder": "First Name,Last Name,Email,Phone\nJane,Doe,jane@example.com,+33 6 12 34 56 78",
       "result": "Contacts imported: {{imported}}, skipped: {{skipped}}",
       "error": "Contact import failed",
-      "tooMany": "An import holds 1,000 contacts at most: import the file in several parts."
+      "tooMany": "An import holds 1,000 contacts at most: import the file in several parts.",
+      "newCompanyType": "New company type",
+      "defaultCity": "Default city"
     },
     "newContact": "Add a contact",
     "loading": "Loading contacts...",
@@ -1184,7 +1187,19 @@
       "anonymizedOn": "Anonymized on {{date}}, after the retention period."
     },
     "resultsCount": "{{count}} contacts",
-    "resultsCountOne": "{{count}} contact"
+    "resultsCountOne": "{{count}} contact",
+    "export": {
+      "action": "Export",
+      "csv": "Export CSV",
+      "vcard": "Export vCard (.vcf)"
+    },
+    "filters": {
+      "all": "All contacts",
+      "neverContacted": "Never contacted",
+      "doNotContact": "Do not contact",
+      "anonymized": "Anonymized"
+    },
+    "dncBadge": "Do not contact"
   },
   "sources": {
     "title": "Sources",
@@ -3447,7 +3462,8 @@
       "dossierHint": "The CV profile closest to this opportunity goes, or your dossier when you keep none.",
       "sent": "Email sent to {{name}}.",
       "dailyLimit": "Up to 50 emails a day go from Indezy: send this one from your mail app.",
-      "error": "The email could not be sent: try again in a moment, or open it in your mail app."
+      "error": "The email could not be sent: try again in a moment, or open it in your mail app.",
+      "fromIndezy": "Send email"
     },
     "polish": {
       "button": "Polish (AI)",
@@ -3483,7 +3499,8 @@
     "renewFeed": "Renew subscription link",
     "feedCopied": "Calendar subscription link copied",
     "feedRenewed": "New calendar subscription link copied (old link disabled)",
-    "exportError": "Could not export calendar"
+    "exportError": "Could not export calendar",
+    "filterAll": "All events"
   },
   "globalSearch": {
     "open": "Search everything",
@@ -3666,19 +3683,19 @@
     "share": "Share of accounts",
     "features": {
       "opportunities": "Opportunities",
-    "viewOpportunities": "View opportunities from this source",
-    "conversion": "Won (%)",
-    "avgDailyRate": "Avg. rate",
-    "listingFilter": "Format",
-    "listingYes": "Listing only",
-    "listingNo": "Non-listing only",
-    "listingTag": "Listing",
-    "duplicateName": "A source with this name already exists.",
-    "mergeInto": "Merge into another source",
-    "mergeTitle": "Merge sources?",
-    "confirmMerge": "Move all opportunities from \"{{source}}\" to \"{{target}}\" and delete \"{{source}}\"?",
-    "mergeConfirm": "Merge",
-    "mergeSuccess": "Merged \"{{source}}\" into \"{{target}}\"",
+      "viewOpportunities": "View opportunities from this source",
+      "conversion": "Won (%)",
+      "avgDailyRate": "Avg. rate",
+      "listingFilter": "Format",
+      "listingYes": "Listing only",
+      "listingNo": "Non-listing only",
+      "listingTag": "Listing",
+      "duplicateName": "A source with this name already exists.",
+      "mergeInto": "Merge into another source",
+      "mergeTitle": "Merge sources?",
+      "confirmMerge": "Move all opportunities from \"{{source}}\" to \"{{target}}\" and delete \"{{source}}\"?",
+      "mergeConfirm": "Merge",
+      "mergeSuccess": "Merged \"{{source}}\" into \"{{target}}\"",
       "journal_notes": "Journal notes",
       "attachments": "Attachments",
       "activity_reports": "Activity reports",
@@ -4289,7 +4306,8 @@
     "parisTime": "Hours are in Paris time; French public holidays are left out.",
     "hoursErrors": {
       "order": "Each day's hours end after they start.",
-      "none": "Open at least one day."
+      "none": "Open at least one day.",
+      "overlap": "Time ranges on the same day cannot overlap."
     },
     "weekdays": {
       "MONDAY": "Monday",
@@ -4325,8 +4343,18 @@
         "tooMany": "Too many bookings from here: try again later.",
         "failed": "The call could not be booked. Please try again."
       },
-      "pageTitle": "Book a call"
-    }
+      "pageTitle": "Book a call",
+      "phone": "Phone (optional)"
+    },
+    "recent": "Recent calls (last 30 days)",
+    "location": "Location / link",
+    "locationLabel": "Meeting URL or location (optional)",
+    "locationPlaceholder": "https://meet.google.com/... or address",
+    "addRange": "Add time range",
+    "removeRange": "Remove time range",
+    "convertRoleTitle": "Create CRM opportunity",
+    "convertRoleHint": "Optional role title for the opportunity created from {{name}}’s call.",
+    "convertRoleLabel": "Opportunity role (optional)"
   },
   "esnScorecard": {
     "title": "ESN scorecards",

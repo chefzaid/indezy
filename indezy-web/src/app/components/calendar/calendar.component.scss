@@ -1,3 +1,7 @@
+.status-filter {
+  min-width: 150px;
+}
+
 .month-nav {
   display: flex;
   flex-wrap: wrap;
@@ -120,9 +124,22 @@
   }
 }
 
+.detail-step-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .detail-step {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
 .detail-step {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 8px;
   border-left: 4px solid var(--status-color);
   border-radius: 4px;
@@ -137,6 +154,20 @@
     outline: 2px solid var(--app-link);
     outline-offset: -2px;
   }
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.detail-message {
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+  white-space: pre-line;
 }
 
 .detail-time {

@@ -7,6 +7,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -53,6 +57,16 @@ public class BookingController {
     @PostMapping("/bookings/{id}/cancel")
     public BookingDtos.Booking cancel(@PathVariable Long id) {
         return bookings.cancel(workspace(), id);
+    }
+
+    @Operation(summary = "Download a booked call as an .ics calendar invite")
+    @GetMapping("/bookings/{id}/ics")
+    public ResponseEntity<String> ics(@PathVariable Long id) {
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType("text/calendar; charset=UTF-8"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("booking-" + id + ".ics").build().toString())
+            .header(HttpHeaders.CACHE_CONTROL, "no-store")
+            .body(bookings.ics(workspace(), id));
     }
 
     @Operation(summary = "Create or link a CRM contact (and optionally an opportunity) from a booked call")

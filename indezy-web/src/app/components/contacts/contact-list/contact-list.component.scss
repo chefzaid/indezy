@@ -84,8 +84,31 @@
         width: 100%;
         
         .contact-name {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+
           strong {
             color: var(--app-text);
+          }
+
+          .dnc-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: var(--app-warning, #b26a00);
+            border: 1px solid currentColor;
+
+            mat-icon {
+              font-size: 13px;
+              width: 13px;
+              height: 13px;
+            }
           }
         }
         

@@ -5,6 +5,7 @@ import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Subject, Subscription, takeUntil } from 'rxjs';
@@ -17,6 +18,7 @@ import { ContactDto, contactName } from '../../../models';
 import { ContactInteractionsComponent } from '../contact-interactions/contact-interactions.component';
 import { ContactNetworkComponent } from '../contact-network/contact-network.component';
 import { ContactInviteComponent } from '../../network/invite/contact-invite.component';
+import { ProjectEmailDialogComponent } from '../../projects/project-email/project-email-dialog.component';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
@@ -44,6 +46,7 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
   /** Names the browser tab after the record shown. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
   private readonly backNavigation = inject(BackNavigationService);
+  private readonly dialog = inject(MatDialog);
   contact?: ContactDto;
   isLoading = false;
   contactId?: number;
@@ -112,6 +115,23 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
     if (this.contact) {
       void this.router.navigate(['/contacts', this.contact.id, 'edit']);
     }
+  }
+
+  onSendEmail(): void {
+    if (!this.contact?.email || this.contact.anonymizedAt) {
+      return;
+    }
+    this.dialog.open(ProjectEmailDialogComponent, {
+      width: '640px',
+      maxWidth: '95vw',
+      data: {
+        role: this.getFullName(),
+        clientId: this.contact.clientId,
+        clientName: this.contact.clientName,
+        contact: this.contact,
+        defaultContactId: this.contact.id
+      }
+    });
   }
 
   onDelete(): void {

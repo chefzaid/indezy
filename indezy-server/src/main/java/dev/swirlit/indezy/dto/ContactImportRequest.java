@@ -14,4 +14,11 @@ public class ContactImportRequest {
 
     /** Optional fallback client when importing at workspace level without a Company/ORG column. */
     private Long defaultClientId;
+
+    /** Whether newly auto-created companies should be marked as final clients (true, default) or ESNs (false). */
+    private Boolean newClientsFinal;
+
+    /** Optional default city for newly auto-created companies (defaults to France). */
+    @Size(max = 100)
+    private String defaultCity;
 }

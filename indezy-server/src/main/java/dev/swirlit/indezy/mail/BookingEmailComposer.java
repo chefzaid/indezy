@@ -34,6 +34,10 @@ public class BookingEmailComposer {
     }
 
     public Email compose(Booking booking, String recipient, DocumentLanguage language) {
+        return compose(booking, recipient, language, null);
+    }
+
+    public Email compose(Booking booking, String recipient, DocumentLanguage language, String location) {
         boolean english = language == DocumentLanguage.EN;
         Locale locale = language.locale();
         ZonedDateTime start = booking.getStartsAt().atZone(PARIS);
@@ -44,10 +48,16 @@ public class BookingEmailComposer {
 
         List<String[]> facts = new ArrayList<>();
         facts.add(new String[] {english ? "When" : "Quand", when + (english ? " (Paris time), " : " (heure de Paris), ") + minutes + " min"});
+        if (location != null && !location.isBlank()) {
+            facts.add(new String[] {english ? "Location" : "Lieu / lien", location.strip()});
+        }
         if (booking.getCompany() != null) {
             facts.add(new String[] {english ? "Company" : "Société", booking.getCompany()});
         }
         facts.add(new String[] {"Email", booking.getEmail()});
+        if (booking.getPhone() != null && !booking.getPhone().isBlank()) {
+            facts.add(new String[] {english ? "Phone" : "Téléphone", booking.getPhone()});
+        }
         if (booking.getMessage() != null) {
             facts.add(new String[] {"Message", booking.getMessage()});
         }
@@ -87,6 +97,12 @@ public class BookingEmailComposer {
     /** Confirmation email sent to the recruiter with an explicit unhashed cancel token and attached .ics calendar invite. */
     public Email composeRecruiterConfirmation(Booking booking, String freelancerName, String freelancerEmail,
                                               String rawCancelToken, String icsContent, DocumentLanguage language) {
+        return composeRecruiterConfirmation(booking, freelancerName, freelancerEmail, rawCancelToken, icsContent, language, null);
+    }
+
+    /** Confirmation email sent to the recruiter with optional meeting URL/location and attached .ics calendar invite. */
+    public Email composeRecruiterConfirmation(Booking booking, String freelancerName, String freelancerEmail,
+                                              String rawCancelToken, String icsContent, DocumentLanguage language, String location) {
         boolean english = language == DocumentLanguage.EN;
         Locale locale = language.locale();
         ZonedDateTime start = booking.getStartsAt().atZone(PARIS);
@@ -98,15 +114,29 @@ public class BookingEmailComposer {
             "Votre appel avec " + freelancerName + " est confirmé";
         String cancelUrl = properties.appUrl() + "/book/cancel/" + rawCancelToken;
         String cancelLabel = english ? "Cancel this call" : "Annuler cet appel";
+        String cleanLocation = location == null || location.isBlank() ? null : location.strip();
+        String locLabel = english ? "Location" : "Lieu / lien";
 
         StringBuilder html = new StringBuilder("<h1 style=\"font-size:20px;margin:0 0 16px\">").append(escape(heading)).append("</h1>")
-            .append("<p style=\"margin:0 0 16px\">").append(escape(when))
-            .append(english ? " (Paris time), " : " (heure de Paris), ").append(minutes).append(" min</p>")
-            .append("<p style=\"margin:16px 0\"><a href=\"").append(escape(cancelUrl)).append("\" style=\"color:").append(ACCENT).append("\">")
-            .append(escape(cancelLabel)).append("</a></p>");
+            .append("<p style=\"margin:0 0 12px\">").append(escape(when))
+            .append(english ? " (Paris time), " : " (heure de Paris), ").append(minutes).append(" min</p>");
         StringBuilder text = new StringBuilder(heading).append("\n\n")
-            .append(when).append(english ? " (Paris time), " : " (heure de Paris), ").append(minutes).append(" min\n\n")
-            .append(cancelLabel).append(": ").append(cancelUrl).append('\n');
+            .append(when).append(english ? " (Paris time), " : " (heure de Paris), ").append(minutes).append(" min\n");
+        if (cleanLocation != null) {
+            boolean isUrl = cleanLocation.startsWith("https://") || cleanLocation.startsWith("http://");
+            html.append("<p style=\"margin:0 0 16px\"><strong>").append(escape(locLabel)).append(":</strong> ");
+            if (isUrl) {
+                html.append("<a href=\"").append(escape(cleanLocation)).append("\" style=\"color:").append(ACCENT).append("\">")
+                    .append(escape(cleanLocation)).append("</a>");
+            } else {
+                html.append(escape(cleanLocation));
+            }
+            html.append("</p>");
+            text.append(locLabel).append(": ").append(cleanLocation).append('\n');
+        }
+        html.append("<p style=\"margin:16px 0\"><a href=\"").append(escape(cancelUrl)).append("\" style=\"color:").append(ACCENT).append("\">")
+            .append(escape(cancelLabel)).append("</a></p>");
+        text.append('\n').append(cancelLabel).append(": ").append(cancelUrl).append('\n');
 
         Email base = new Email(booking.getEmail(), subject, EmailHtml.document(SavedSearchEmailComposer.page(html), language),
             text.toString(), Map.of(), "booking-confirm/" + booking.getId(), freelancerName, freelancerEmail, List.of());

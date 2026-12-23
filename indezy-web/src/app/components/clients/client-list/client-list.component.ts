@@ -1,5 +1,5 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
-import { Router, RouterModule } from '@angular/router';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,6 +24,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
 import { countKey } from '../../../shared/utils/count-key';
+import { saveBlob } from '../../../shared/utils/download-file';
 
 export type ClientTypeFilter = 'ALL' | 'FINAL' | 'ESN' | 'BLACKLISTED';
 export type ClientSortField = 'name' | 'city' | 'rating' | 'projects';
@@ -104,7 +105,9 @@ export class ClientListComponent implements OnInit, OnDestroy {
 
   filterForm: FormGroup;
 
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroy$ = new Subject<void>();
+  private initializedFromRoute = false;
 
   constructor(
     private readonly clientService: ClientService,
@@ -117,10 +120,14 @@ export class ClientListComponent implements OnInit, OnDestroy {
     this.filterForm.valueChanges.pipe(
       debounceTime(150),
       takeUntil(this.destroy$)
-    ).subscribe(() => this.applyFilters());
+    ).subscribe(() => {
+      this.pageIndex = 0;
+      this.applyFilters(true);
+    });
   }
 
   ngOnInit(): void {
+    this.restoreFromUrl();
     this.loadClients();
   }
 
@@ -152,7 +159,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
       });
   }
 
-  applyFilters(): void {
+  applyFilters(syncUrl = false): void {
     const filters: ClientFilterValues = { ...DEFAULT_FILTERS, ...this.filterForm.value };
     const query = filters.searchQuery.trim().toLowerCase();
     const filtered = this.clients.filter(client =>
@@ -162,8 +169,80 @@ export class ClientListComponent implements OnInit, OnDestroy {
         .some(value => value?.toLowerCase().includes(query)))
     );
     this.filteredClients = this.sortClients(filtered, filters.sortBy, filters.sortOrder);
-    this.pageIndex = 0;
+    if (!this.initializedFromRoute) {
+      this.initializedFromRoute = true;
+    } else if (syncUrl) {
+      this.syncUrl(filters);
+    }
     this.updatePage();
+  }
+
+  private restoreFromUrl(): void {
+    const params = this.route?.snapshot?.queryParamMap;
+    if (!params) {
+      return;
+    }
+    const type = params.get('type') as ClientTypeFilter | null;
+    const sortBy = params.get('sort') as ClientSortField | null;
+    const sortOrder = params.get('order');
+    const validTypes: ClientTypeFilter[] = ['ALL', 'FINAL', 'ESN', 'BLACKLISTED'];
+    const validSorts: ClientSortField[] = ['name', 'city', 'rating', 'projects'];
+    this.filterForm.patchValue({
+      searchQuery: params.get('q') ?? '',
+      type: type && validTypes.includes(type) ? type : DEFAULT_FILTERS.type,
+      city: params.get('city') ?? '',
+      sortBy: sortBy && validSorts.includes(sortBy) ? sortBy : DEFAULT_FILTERS.sortBy,
+      sortOrder: sortOrder === 'desc' ? 'desc' : 'asc'
+    }, { emitEvent: false });
+    const page = Number(params.get('page'));
+    const size = Number(params.get('size'));
+    if (Number.isInteger(page) && page >= 0) {
+      this.pageIndex = page;
+    }
+    if (this.pageSizeOptions.includes(size)) {
+      this.pageSize = size;
+    }
+  }
+
+  private syncUrl(filters: ClientFilterValues): void {
+    if (!this.route) {
+      return;
+    }
+    const queryParams: Record<string, string | null> = {
+      q: filters.searchQuery.trim() || null,
+      type: filters.type !== DEFAULT_FILTERS.type ? filters.type : null,
+      city: filters.city || null,
+      sort: filters.sortBy !== DEFAULT_FILTERS.sortBy ? filters.sortBy : null,
+      order: filters.sortOrder !== DEFAULT_FILTERS.sortOrder ? filters.sortOrder : null,
+      page: this.pageIndex > 0 ? String(this.pageIndex) : null,
+      size: this.pageSize !== 25 ? String(this.pageSize) : null
+    };
+    void this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl: true });
+  }
+
+  exportCsv(): void {
+    const headers = ['Company', 'Type', 'City', 'Address', 'Website', 'SIREN', 'VAT', 'Rating', 'Projects', 'Contacts', 'Blacklisted', 'Notes'];
+    const escape = (raw: string | number | boolean | null | undefined): string => {
+      const value = raw === null || raw === undefined ? '' : String(raw);
+      const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+      return `"${safe.replaceAll('"', '""')}"`;
+    };
+    const rows = this.filteredClients.map(c => [
+      c.companyName,
+      c.isFinal === false ? 'ESN' : 'Final',
+      c.city,
+      c.address ?? '',
+      c.domain ?? '',
+      c.siren ?? '',
+      c.vatNumber ?? '',
+      c.rating ?? '',
+      c.totalProjects ?? 0,
+      c.totalContacts ?? 0,
+      c.isBlacklisted ? 'Yes' : 'No',
+      c.notes ?? ''
+    ].map(escape).join(';'));
+    const csv = `\uFEFF${headers.map(escape).join(';')}\r\n${rows.join('\r\n')}`;
+    saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'clients.csv');
   }
 
   hasActiveFilters(): boolean {
@@ -172,6 +251,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
   }
 
   clearFilters(): void {
+    this.pageIndex = 0;
     this.filterForm.reset({ ...DEFAULT_FILTERS });
   }
 
@@ -179,6 +259,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
     this.updatePage();
+    this.syncUrl({ ...DEFAULT_FILTERS, ...this.filterForm.value });
   }
 
   openClient(client: ClientDto): void {

@@ -102,7 +102,8 @@ public class ContactController {
                                                           @Valid @RequestBody ContactImportRequest request) {
         accessGuard.requireFreelance(freelanceId);
         accessGuard.requireClientIfPresent(request.getDefaultClientId());
-        return contactImportService.importForFreelance(freelanceId, request.getContent(), request.getDefaultClientId());
+        return contactImportService.importForFreelance(freelanceId, request.getContent(), request.getDefaultClientId(),
+            request.getNewClientsFinal(), request.getDefaultCity());
     }
 
     @Operation(summary = "Delete several contacts, with their exchanges")

@@ -32,6 +32,7 @@ const SAMPLE_PREVIEW_VALUES: EmailValues = {
   myEmail: 'ada@example.test',
   myTitle: 'Senior Full-Stack Engineer',
   publicProfile: 'https://indezy.swirlit.dev/p/ada-lovelace',
+  bookingLink: 'https://indezy.swirlit.dev/book/ada-call',
   privacyNotice: 'Your details are kept for our exchanges.'
 };
 

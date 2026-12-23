@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, LOCALE_ID, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, Injector, LOCALE_ID, OnInit, ProviderToken, inject } from '@angular/core';
 import { DatePipe, formatDate, formatNumber } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -13,7 +13,9 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, OperatorFunction } from 'rxjs';
 
-import { ContactDto, CvVersion, EmailTemplate, ProjectDto } from '../../../models';
+import { BookingPage, ContactDto, CvProfile, CvVersion, EmailTemplate, ProjectDto } from '../../../models';
+import { BookingService } from '../../../services/booking/booking.service';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { ContactEmailStatus } from '../../../models/contact.models';
 import { AI_POLISH_TONES, AiPolishTone } from '../../../models/ai.models';
@@ -84,14 +86,18 @@ export class ProjectEmailDialogComponent implements OnInit {
   private lastFilled: { subject: string; body: string } | null = null;
   private readonly ai = inject(AiService);
   private readonly cvVersions = inject(CvVersionService);
+  private readonly injector = inject(Injector);
   /** The CV versions kept with the opportunity, the latest first: the one attached to an email is picked among them. */
   versions: CvVersion[] = [];
+  /** Active CV profiles of the workspace that can also be attached directly. */
+  cvProfiles: CvProfile[] = [];
+  private bookingPage: BookingPage | null = null;
   private profile: UserProfile | null = null;
   private readonly dialogRef = inject<MatDialogRef<ProjectEmailDialogComponent>>(MatDialogRef, { optional: true });
 
   constructor(
     fb: FormBuilder,
-    @Inject(MAT_DIALOG_DATA) readonly project: ProjectDto & { emailTemplate?: string; draft?: EmailDraft },
+    @Inject(MAT_DIALOG_DATA) readonly project: Partial<ProjectDto> & { role?: string; emailTemplate?: string; draft?: EmailDraft; contact?: ContactDto; defaultContactId?: number },
     @Inject(LOCALE_ID) private readonly locale: string,
     private readonly contactService: ContactService,
     private readonly templateService: EmailTemplateService,
@@ -106,9 +112,30 @@ export class ProjectEmailDialogComponent implements OnInit {
     askBeforeClosing(this.dialogRef, () => this.form.dirty);
   }
 
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
+
   ngOnInit(): void {
     this.contactService.emailStatus().pipe(catchError(() => of(null))).subscribe(status => {
       this.sending = status;
+      this.changes.markForCheck();
+    });
+    const cvProfileService = this.optionalService(CvProfileService);
+    cvProfileService?.list(true).pipe(catchError(() => of([]))).subscribe(profiles => {
+      this.cvProfiles = profiles.filter(p => !p.archived);
+      this.changes.markForCheck();
+    });
+    const bookingService = this.optionalService(BookingService);
+    bookingService?.page().pipe(catchError(() => of(null))).subscribe(page => {
+      this.bookingPage = page;
+      if (this.lastFilled && !this.hasEdits()) {
+        this.fill();
+      }
       this.changes.markForCheck();
     });
     // The CV attached is the opportunity's latest version when it keeps one; without, the profile closest to it.
@@ -126,16 +153,19 @@ export class ProjectEmailDialogComponent implements OnInit {
       failed = true;
       return of(fallback);
     });
-    const clientIds = [this.project.middlemanId, this.project.clientId].filter((id): id is number => !!id);
+    const clientIds = [...new Set([this.project.middlemanId, this.project.clientId].filter((id): id is number => !!id))];
     const contacts: Observable<ContactDto[]> = clientIds.length ?
       forkJoin(clientIds.map(id => this.contactService.getByClientId(id).pipe(recover<ContactDto[]>([])))).pipe(map(lists => lists.flat())) :
-      of([]);
+      of(this.project.contact ? [this.project.contact] : []);
     forkJoin({
       contacts,
       own: this.templateService.list().pipe(recover<EmailTemplate[]>([])),
       profile: this.userService.getUserProfile().pipe(map((profile): UserProfile | null => profile), recover<UserProfile | null>(null))
     }).subscribe(({ contacts, own, profile }) => {
-      this.contacts = contacts.filter(contact => !!contact.email);
+      const merged = this.project.contact && !contacts.some(c => c.id === this.project.contact?.id)
+        ? [this.project.contact, ...contacts]
+        : contacts;
+      this.contacts = merged.filter(contact => !!contact.email);
       this.profile = profile;
       const draft = this.project.draft;
       this.templates = [
@@ -148,8 +178,10 @@ export class ProjectEmailDialogComponent implements OnInit {
         })),
         ...own.map(template => ({ key: `own-${template.id}`, name: template.name, subject: template.subject, body: template.body }))
       ];
-      // Someone who asked not to be contacted is never the one picked first.
-      const first = this.contacts.find(contact => !contact.doNotContact);
+      // Someone who asked not to be contacted is never the one picked first unless explicitly targeted.
+      const preferredId = this.project.defaultContactId ?? this.project.contact?.id;
+      const preferred = preferredId ? this.contacts.find(c => c.id === preferredId) : undefined;
+      const first = preferred ?? this.contacts.find(contact => !contact.doNotContact);
       this.form.patchValue({ recipient: first?.id ?? null }, { emitEvent: false });
       this.fill();
       if (failed) {
@@ -258,9 +290,20 @@ export class ProjectEmailDialogComponent implements OnInit {
     this.sendingNow = true;
     const value = this.form.value;
     const dossier = !!value.dossier;
-    this.contactService.sendEmail(recipient.id, { projectId: this.project.id ?? null, subject: value.subject, body: value.body,
-      track: !!value.track, copy: !!value.copy, language: this.translate.currentLang === 'en' ? 'EN' : 'FR', dossier,
-      cvVersionId: dossier && typeof value.cv === 'number' ? value.cv : null }).subscribe({
+    const cvValue = value.cv;
+    const cvProfileId = dossier && typeof cvValue === 'string' && cvValue.startsWith('p:') ? Number(cvValue.slice(2)) : null;
+    const payload = {
+      projectId: this.project.id ?? null,
+      subject: value.subject,
+      body: value.body,
+      track: !!value.track,
+      copy: !!value.copy,
+      language: (this.translate.currentLang === 'en' ? 'EN' : 'FR') as 'FR' | 'EN',
+      dossier,
+      cvVersionId: dossier && typeof cvValue === 'number' ? cvValue : null,
+      ...(cvProfileId !== null ? { cvProfileId } : {})
+    };
+    this.contactService.sendEmail(recipient.id, payload).subscribe({
       next: () => {
         this.sendingNow = false;
         this.notificationService.success('emails.send.sent', undefined, { name: `${recipient.firstName ?? ''} ${recipient.lastName ?? ''}`.trim() });
@@ -296,6 +339,8 @@ export class ProjectEmailDialogComponent implements OnInit {
     const profile = this.profile;
     const publicProfile = profile?.publicProfileSlug
       ? `${globalThis.location?.origin ?? ''}/p/${profile.publicProfileSlug}` : undefined;
+    const bookingLink = this.bookingPage?.settings.enabled && this.bookingPage.slug
+      ? `${globalThis.location?.origin ?? ''}/book/${this.bookingPage.slug}` : undefined;
     return {
       firstName: contact?.firstName,
       lastName: contact?.lastName,
@@ -311,6 +356,7 @@ export class ProjectEmailDialogComponent implements OnInit {
       myEmail: profile?.email,
       myTitle: profile?.position,
       publicProfile,
+      bookingLink,
       // Who keeps the recipient's details, why, and how to see or erase them (GDPR article 14).
       privacyNotice: profile ? this.translate.instant('emails.privacyNotice', { name: `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim(),
         basis: this.translate.instant(`contacts.privacy.bases.${contact?.legalBasis ?? 'LEGITIMATE_INTEREST'}`).toLowerCase() }) : undefined

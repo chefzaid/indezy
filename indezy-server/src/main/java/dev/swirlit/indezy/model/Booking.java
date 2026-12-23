@@ -40,6 +40,9 @@ public class Booking extends BaseEntity {
     @Column(name = "company", length = 100)
     private String company;
 
+    @Column(name = "phone", length = 40)
+    private String phone;
+
     @Column(name = "message", length = 500)
     private String message;
 

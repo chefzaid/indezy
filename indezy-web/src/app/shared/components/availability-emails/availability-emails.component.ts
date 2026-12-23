@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, Input, OnInit, ProviderToken, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -11,8 +11,9 @@ import { MatSelectModule } from '@angular/material/select';
 import { DatePipe } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, concatMap, from, map, of, catchError, switchMap, toArray } from 'rxjs';
-import { AvailabilityRecipient, CvProfile, DocumentLanguage, EmailTemplate, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
+import { AvailabilityRecipient, BookingPage, CvProfile, DocumentLanguage, EmailTemplate, NetworkPost, ProspectionCampaign, ScheduledEmail } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
+import { BookingService } from '../../../services/booking/booking.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { AiService } from '../../../services/ai/ai.service';
 import { ContactService } from '../../../services/contact/contact.service';
@@ -325,11 +326,13 @@ export class AvailabilityEmailsComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
 
   readonly availableVariablesHint = EMAIL_VARIABLES.map(v => `{{${v}}}`).join(' ');
   emailTemplates: EmailTemplate[] = [];
   selectedTemplateId: number | null = null;
   private userProfile: UserProfile | null = null;
+  private bookingPage: BookingPage | null = null;
 
   recipients: AvailabilityRecipient[] | null = null;
   readonly chosen = new Set<number>();
@@ -357,7 +360,18 @@ export class AvailabilityEmailsComponent implements OnInit {
   /** The contact whose message is open for editing. */
   editing: number | null = null;
 
+  private optionalService<T>(token: ProviderToken<T>): T | null {
+    try {
+      return this.injector.get(token);
+    } catch {
+      return null;
+    }
+  }
+
   ngOnInit(): void {
+    this.optionalService(BookingService)?.page().pipe(catchError(() => of(null))).subscribe(page => {
+      this.bookingPage = page;
+    });
     if (this.open) {
       this.write();
     }
@@ -717,6 +731,8 @@ export class AvailabilityEmailsComponent implements OnInit {
       : undefined;
     const publicProfile = profile?.publicProfileSlug
       ? `${globalThis.location?.origin ?? ''}/p/${profile.publicProfileSlug}` : undefined;
+    const bookingLink = this.bookingPage?.settings.enabled && this.bookingPage.slug
+      ? `${globalThis.location?.origin ?? ''}/book/${this.bookingPage.slug}` : undefined;
     const values: EmailValues = {
       firstName,
       lastName,
@@ -729,6 +745,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       myEmail: profile?.email,
       myTitle: profile?.position,
       publicProfile,
+      bookingLink,
       privacyNotice: profile ? this.translate.instant('emails.privacyNotice', {
         name: `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim(),
         basis: this.translate.instant('contacts.privacy.bases.LEGITIMATE_INTEREST').toLowerCase()

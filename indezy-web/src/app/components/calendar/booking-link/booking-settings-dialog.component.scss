@@ -25,12 +25,26 @@
   .day {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     min-height: 40px;
+    padding: 4px 0;
 
     mat-checkbox {
       min-width: 130px;
+      margin-top: 2px;
+    }
+
+    .ranges {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .range {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     input[type='time'] {

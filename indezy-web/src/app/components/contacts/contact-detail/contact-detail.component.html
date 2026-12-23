@@ -44,6 +44,12 @@
             <mat-icon>edit</mat-icon>
             {{ 'common.edit' | translate }}
           </button>
+          @if (contact.email && !contact.anonymizedAt) {
+            <button mat-stroked-button type="button" (click)="onSendEmail()" data-contact-send-email>
+              <mat-icon>mail</mat-icon>
+              {{ 'emails.send.fromIndezy' | translate }}
+            </button>
+          }
           <button mat-button color="warn" (click)="onDelete()">
             <mat-icon>delete</mat-icon>
             {{ 'common.delete' | translate }}

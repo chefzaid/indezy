@@ -8,7 +8,7 @@
       @if (page.settings.enabled && url) {
         <code class="url" data-booking-url>{{ url }}</code>
         <p class="summary">
-          {{ countKey('booking.summary', page.settings.windows.length) | translate:{ minutes: page.settings.durationMinutes, days: page.settings.windows.length } }}
+          {{ countKey('booking.summary', openDaysCount) | translate:{ minutes: page.settings.durationMinutes, days: openDaysCount } }}
         </p>
       } @else {
         <p class="summary" data-booking-off>{{ 'booking.off' | translate }}</p>
@@ -30,7 +30,7 @@
       <div class="call" [attr.data-booking]="call.id">
         <div class="text">
           <strong>{{ call.startsAt | date:'EEE d MMM, HH:mm' }} · {{ call.name }}</strong>
-          <span>{{ call.company ? call.company + ' · ' : '' }}<a [href]="'mailto:' + call.email">{{ call.email }}</a></span>
+          <span>{{ call.company ? call.company + ' · ' : '' }}<a [href]="'mailto:' + call.email">{{ call.email }}</a>@if (call.phone) { · <a [href]="'tel:' + call.phone">{{ call.phone }}</a> }</span>
           @if (call.message) {
             <span class="message">{{ call.message }}</span>
           }
@@ -57,12 +57,58 @@
               </button>
             </mat-menu>
           }
+          <button mat-icon-button type="button" (click)="downloadIcs(call)"
+            [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-booking-ics>
+            <mat-icon>event</mat-icon>
+          </button>
           <button mat-button color="warn" type="button" (click)="cancel(call)" data-booking-cancel
             [attr.aria-label]="'booking.cancelNamed' | translate:{ name: call.name }">{{ 'booking.cancelCall' | translate }}</button>
         </div>
       </div>
     } @empty {
       <p class="hint">{{ 'booking.noCall' | translate }}</p>
+    }
+
+    @if (recent.length) {
+      <h2>{{ 'booking.recent' | translate }}</h2>
+      @for (call of recent; track call.id) {
+        <div class="call" [attr.data-recent-booking]="call.id">
+          <div class="text">
+            <strong>{{ call.startsAt | date:'EEE d MMM, HH:mm' }} · {{ call.name }}</strong>
+            <span>{{ call.company ? call.company + ' · ' : '' }}<a [href]="'mailto:' + call.email">{{ call.email }}</a>@if (call.phone) { · <a [href]="'tel:' + call.phone">{{ call.phone }}</a> }</span>
+            @if (call.message) {
+              <span class="message">{{ call.message }}</span>
+            }
+          </div>
+          <div class="call-actions">
+            @if (call.contactId) {
+              <a mat-button [routerLink]="['/contacts', call.contactId]" data-booking-contact>{{ 'booking.openContact' | translate }}</a>
+            }
+            @if (call.projectId) {
+              <a mat-button [routerLink]="['/projects', call.projectId]" data-booking-project>{{ 'booking.openOpportunity' | translate }}</a>
+            }
+            @if (!call.contactId || !call.projectId) {
+              <button mat-button type="button" [matMenuTriggerFor]="recentConvertMenu" [disabled]="converting.has(call.id)" data-booking-convert>
+                <mat-icon>person_add</mat-icon>{{ 'booking.addToCrm' | translate }}
+              </button>
+              <mat-menu #recentConvertMenu="matMenu">
+                @if (!call.contactId) {
+                  <button mat-menu-item type="button" (click)="convert(call, false)">
+                    <mat-icon>person_add</mat-icon>{{ 'booking.createContact' | translate }}
+                  </button>
+                }
+                <button mat-menu-item type="button" (click)="convert(call, true)">
+                  <mat-icon>work_outline</mat-icon>{{ 'booking.createContactAndProject' | translate }}
+                </button>
+              </mat-menu>
+            }
+            <button mat-icon-button type="button" (click)="downloadIcs(call)"
+              [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate">
+              <mat-icon>event</mat-icon>
+            </button>
+          </div>
+        </div>
+      }
     }
   </mat-card-content>
 </mat-card>

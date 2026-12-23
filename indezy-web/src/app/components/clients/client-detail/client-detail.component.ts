@@ -20,6 +20,7 @@ import { ClientDto, ContactDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ContactImportDialogComponent } from '../../contacts/contact-import-dialog/contact-import-dialog.component';
+import { ProjectEmailDialogComponent } from '../../projects/project-email/project-email-dialog.component';
 import { ClientOrgChartComponent } from '../client-org-chart/client-org-chart.component';
 
 /** Tab order of the client page; the "tab" query parameter selects one by name. */
@@ -186,6 +187,27 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     if (this.client) {
       void this.router.navigate(['/clients', this.client.id, 'edit']);
     }
+  }
+
+  get hasEmailableContact(): boolean {
+    return this.contacts.some(c => !!c.email && !c.anonymizedAt);
+  }
+
+  onSendEmail(contact?: ContactDto): void {
+    if (!this.client) {
+      return;
+    }
+    this.dialog.open(ProjectEmailDialogComponent, {
+      width: '640px',
+      maxWidth: '95vw',
+      data: {
+        role: this.client.companyName,
+        clientId: this.client.id,
+        clientName: this.client.companyName,
+        contact,
+        defaultContactId: contact?.id
+      }
+    });
   }
 
   onDelete(): void {

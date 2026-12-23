@@ -23,24 +23,38 @@ describe('BookingSettingsDialogComponent', () => {
   const settings: BookingSettings = { enabled: true, title: 'Call', durationMinutes: 30, bufferMinutes: 15, minNoticeHours: 24,
     maxDaysAhead: 21, windows: [{ dayOfWeek: 'TUESDAY', start: '09:30:00', end: '12:00:00' }] };
 
-  it('opens with the saved hours and gives back the open days', () => {
+  it('opens with the saved hours and gives back the open days, split ranges and location', () => {
     const dialog = create(settings);
     expect(dialog.days.length).toBe(7);
-    expect(dialog.days.at(1).getRawValue()).toEqual({ day: 'TUESDAY', open: true, start: '09:30', end: '12:00' });
-    expect(dialog.days.at(0).getRawValue()).toEqual({ day: 'MONDAY', open: false, start: '09:00', end: '18:00' });
+    expect(dialog.days.at(1).getRawValue()).toEqual({ day: 'TUESDAY', open: true, ranges: [{ start: '09:30', end: '12:00' }] });
+    expect(dialog.days.at(0).getRawValue()).toEqual({ day: 'MONDAY', open: false, ranges: [{ start: '09:00', end: '18:00' }] });
 
-    dialog.days.at(0).patchValue({ open: true, start: '14:00' });
-    dialog.form.patchValue({ title: '  Intro call ', durationMinutes: 45 });
+    dialog.days.at(0).patchValue({ open: true });
+    dialog.rangesOf(0).at(0).patchValue({ start: '14:00', end: '18:00' });
+    dialog.addRange(1);
+    dialog.form.patchValue({ title: '  Intro call ', location: ' https://meet.example/abc ', durationMinutes: 45 });
     dialog.save();
-    expect(close).toHaveBeenCalledWith({ enabled: true, title: 'Intro call', durationMinutes: 45, bufferMinutes: 15, minNoticeHours: 24,
-      maxDaysAhead: 21, windows: [{ dayOfWeek: 'MONDAY', start: '14:00', end: '18:00' }, { dayOfWeek: 'TUESDAY', start: '09:30', end: '12:00' }] });
+    expect(close).toHaveBeenCalledWith({
+      enabled: true, title: 'Intro call', location: 'https://meet.example/abc', durationMinutes: 45, bufferMinutes: 15, minNoticeHours: 24,
+      maxDaysAhead: 21, windows: [
+        { dayOfWeek: 'MONDAY', start: '14:00', end: '18:00' },
+        { dayOfWeek: 'TUESDAY', start: '09:30', end: '12:00' },
+        { dayOfWeek: 'TUESDAY', start: '14:00', end: '18:00' }
+      ]
+    });
   });
 
-  it('refuses hours ending before they start, no open day while on, and no title', () => {
+  it('refuses hours ending before they start, overlapping ranges, no open day while on, and no title', () => {
     const dialog = create(settings);
-    dialog.days.at(1).patchValue({ end: '09:00' });
+    dialog.rangesOf(1).at(0).patchValue({ end: '09:00' });
     dialog.save();
     expect(dialog.hoursError).toBe('order');
+    dialog.rangesOf(1).at(0).patchValue({ start: '09:00', end: '12:00' });
+    dialog.addRange(1);
+    dialog.rangesOf(1).at(1).patchValue({ start: '11:00', end: '15:00' });
+    dialog.save();
+    expect(dialog.hoursError).toBe('overlap');
+    dialog.removeRange(1, 1);
     dialog.days.at(1).patchValue({ open: false });
     dialog.save();
     expect(dialog.hoursError).toBe('none');

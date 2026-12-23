@@ -42,6 +42,11 @@ export class BookingService {
       { createProject, projectRole: projectRole ?? null });
   }
 
+  /** Downloads a single booked call as an authenticated .ics calendar invite. */
+  downloadBookingIcs(id: number): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/bookings/${id}/ics`, { responseType: 'blob' });
+  }
+
   /** Downloads the workspace's full .ics calendar (dated interview steps + booked calls). */
   exportCalendarIcs(): Observable<Blob> {
     return this.http.get(`${this.API_URL}/calendar/export.ics`, { responseType: 'blob' });

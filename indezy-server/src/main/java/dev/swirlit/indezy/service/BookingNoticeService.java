@@ -5,13 +5,16 @@ import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.Booking;
+import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -40,6 +43,12 @@ public class BookingNoticeService {
     private final ResendMailer mailer;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private BookingPageRepository bookingPages;
+
+    @Autowired(required = false)
+    void setBookingPages(BookingPageRepository repository) {
+        this.bookingPages = repository;
+    }
 
     /** Sends the emails of the calls booked lately and not told yet; how many were sent. */
     public int sendDue() throws InterruptedException {
@@ -75,7 +84,9 @@ public class BookingNoticeService {
         if (user == null || !user.isActive() || Boolean.FALSE.equals(user.getBookingEmails())) {
             return null;
         }
+        String location = bookingPages == null ? null :
+            bookingPages.findByFreelanceId(booking.getFreelanceId()).map(BookingPage::getLocation).orElse(null);
         return composer.compose(booking, user.getEmail(),
-            "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR);
+            "en".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR, location);
     }
 }

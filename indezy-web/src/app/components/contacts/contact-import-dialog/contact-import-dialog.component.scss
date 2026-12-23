@@ -3,12 +3,23 @@
   color: var(--app-text-muted);
 }
 
+.company-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .import-field {
   width: 100%;
   min-width: 420px;
 }
 
 @media (max-width: 599.98px) {
+  .company-options {
+    grid-template-columns: 1fr;
+  }
+
   .import-field {
     min-width: 0;
   }

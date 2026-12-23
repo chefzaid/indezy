@@ -2,11 +2,13 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Booking;
+import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.StepStatus;
+import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
@@ -46,7 +48,13 @@ public class CalendarIcsService {
     private final BookingRepository bookings;
     private final FreelanceRepository freelances;
     private final UserRepository users;
+    private BookingPageRepository bookingPages;
     private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setBookingPages(BookingPageRepository repository) {
+        this.bookingPages = repository;
+    }
 
     @Autowired(required = false)
     void setClock(Clock clockBean) {
@@ -111,10 +119,12 @@ public class CalendarIcsService {
                 appendStep(ics, step, stamp);
             }
         }
+        String location = bookingPages == null ? null :
+            bookingPages.findByFreelanceId(freelanceId).map(BookingPage::getLocation).orElse(null);
         List<Booking> allBookings = bookings.findByFreelanceIdOrderByStartsAtAsc(freelanceId);
         for (Booking booking : allBookings) {
             if (booking.getCancelledAt() == null) {
-                appendBooking(ics, booking, null, stamp);
+                appendBooking(ics, booking, null, location, stamp);
             }
         }
         endCalendar(ics);
@@ -137,8 +147,13 @@ public class CalendarIcsService {
 
     /** Generates a standalone {@code .ics} calendar invite for a single booked call. */
     public static String bookingIcs(Booking booking, String freelancerName, Instant stamp) {
+        return bookingIcs(booking, freelancerName, null, stamp);
+    }
+
+    /** Generates a standalone {@code .ics} calendar invite for a single booked call, including optional meeting location. */
+    public static String bookingIcs(Booking booking, String freelancerName, String location, Instant stamp) {
         StringBuilder ics = beginCalendar("Indezy");
-        appendBooking(ics, booking, freelancerName, stamp);
+        appendBooking(ics, booking, freelancerName, location, stamp);
         endCalendar(ics);
         return ics.toString();
     }
@@ -197,7 +212,7 @@ public class CalendarIcsService {
         line(ics, "END:VEVENT");
     }
 
-    private static void appendBooking(StringBuilder ics, Booking booking, String freelancerName, Instant stamp) {
+    private static void appendBooking(StringBuilder ics, Booking booking, String freelancerName, String location, Instant stamp) {
         String summary = freelancerName != null && !freelancerName.isBlank() ?
             "Call — " + freelancerName :
             "Call — " + booking.getName() + (booking.getCompany() != null ? " (" + booking.getCompany() + ")" : "");
@@ -207,6 +222,9 @@ public class CalendarIcsService {
             description.append(" · ").append(booking.getCompany());
         }
         description.append("\n").append(booking.getEmail());
+        if (booking.getPhone() != null && !booking.getPhone().isBlank()) {
+            description.append("\n").append(booking.getPhone());
+        }
         if (booking.getMessage() != null && !booking.getMessage().isBlank()) {
             description.append("\n\n").append(booking.getMessage());
         }
@@ -217,6 +235,9 @@ public class CalendarIcsService {
         line(ics, "DTEND:" + UTC.format(booking.getEndsAt()));
         line(ics, "SUMMARY:" + escape(summary));
         line(ics, "DESCRIPTION:" + escape(description.toString()));
+        if (location != null && !location.isBlank()) {
+            line(ics, "LOCATION:" + escape(location.strip()));
+        }
         line(ics, "STATUS:" + (booking.getCancelledAt() != null ? "CANCELLED" : "CONFIRMED"));
         line(ics, "END:VEVENT");
     }

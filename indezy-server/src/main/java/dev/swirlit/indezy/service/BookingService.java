@@ -15,18 +15,25 @@ import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.BookingWindow;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.InteractionChannel;
+import dev.swirlit.indezy.model.enums.InteractionDirection;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
@@ -42,10 +49,13 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -79,6 +89,8 @@ public class BookingService {
     private UserRepository users;
     private ClientRepository clients;
     private ContactRepository contacts;
+    private ContactInteractionRepository interactions;
+    private ProjectRepository projectRepository;
     private ProjectService projectService;
     private ResendMailer mailer;
     private BookingEmailComposer emailComposer;
@@ -103,6 +115,12 @@ public class BookingService {
     }
 
     @Autowired(required = false)
+    void setConversionDependencies(ContactInteractionRepository interactionRepo, ProjectRepository projectRepo) {
+        this.interactions = interactionRepo;
+        this.projectRepository = projectRepo;
+    }
+
+    @Autowired(required = false)
     void setMailDependencies(ResendMailer mailSender, BookingEmailComposer composer) {
         this.mailer = mailSender;
         this.emailComposer = composer;
@@ -117,13 +135,19 @@ public class BookingService {
     @dev.swirlit.indezy.config.RetriedOnRace
     @Transactional
     public BookingDtos.Page save(Long freelanceId, BookingDtos.Settings settings) {
-        Set<DayOfWeek> days = new HashSet<>();
+        Map<DayOfWeek, List<BookingDtos.Window>> byDay = new EnumMap<>(DayOfWeek.class);
         for (BookingDtos.Window window : settings.windows()) {
             if (!window.start().isBefore(window.end())) {
                 throw new FieldRejectedException("windows", "A day's hours end after they start");
             }
-            if (!days.add(window.dayOfWeek())) {
-                throw new FieldRejectedException("windows", "A day has one range of hours");
+            byDay.computeIfAbsent(window.dayOfWeek(), ignored -> new ArrayList<>()).add(window);
+        }
+        for (List<BookingDtos.Window> dayWindows : byDay.values()) {
+            dayWindows.sort(Comparator.comparing(BookingDtos.Window::start));
+            for (int i = 1; i < dayWindows.size(); i++) {
+                if (dayWindows.get(i - 1).end().isAfter(dayWindows.get(i).start())) {
+                    throw new FieldRejectedException("windows", "Ranges on the same day cannot overlap");
+                }
             }
         }
         BookingPage page = pages.findByFreelanceId(freelanceId).orElseGet(() -> {
@@ -141,8 +165,9 @@ public class BookingService {
         page.setBufferMinutes(settings.bufferMinutes());
         page.setMinNoticeHours(settings.minNoticeHours());
         page.setMaxDaysAhead(settings.maxDaysAhead());
+        page.setLocation(blankToNull(settings.location()));
         page.setWindows(settings.windows().stream().map(window -> new BookingWindow(window.dayOfWeek(), window.start(), window.end()))
-            .sorted(Comparator.comparing(BookingWindow::getDayOfWeek)).toList());
+            .sorted(Comparator.comparing(BookingWindow::getDayOfWeek).thenComparing(BookingWindow::getStart)).toList());
         return toDto(pages.saveAndFlush(page));
     }
 
@@ -166,6 +191,7 @@ public class BookingService {
         Booking booking = bookings.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
+            cancelLinkedStep(booking);
             String freelancerName = freelancer(freelanceId);
             DocumentLanguage lang = ownerLanguage(freelanceId);
             sendAfterCommit(emailComposer == null ? null :
@@ -174,11 +200,21 @@ public class BookingService {
         return toDto(booking);
     }
 
+    /** Downloads a single booked call's .ics calendar invite for the workspace owner. */
+    @Transactional(readOnly = true)
+    public String ics(Long freelanceId, Long id) {
+        Booking booking = bookings.findByIdAndFreelanceId(id, freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        String location = pages.findByFreelanceId(freelanceId).map(BookingPage::getLocation).orElse(null);
+        return CalendarIcsService.bookingIcs(booking, null, location, clock.instant());
+    }
+
     /** Downloads a single booked call's .ics calendar invite by its private recruiter token. */
     @Transactional(readOnly = true)
     public String icsByCancelToken(String token) {
         Booking booking = byCancelToken(token);
-        return CalendarIcsService.bookingIcs(booking, freelancer(booking.getFreelanceId()), clock.instant());
+        String location = pages.findByFreelanceId(booking.getFreelanceId()).map(BookingPage::getLocation).orElse(null);
+        return CalendarIcsService.bookingIcs(booking, freelancer(booking.getFreelanceId()), location, clock.instant());
     }
 
     /** Cancels a booked call using the private token emailed to the recruiter and notifies the freelancer. */
@@ -190,6 +226,7 @@ public class BookingService {
         }
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
+            cancelLinkedStep(booking);
             String ownerEmail = ownerEmail(booking.getFreelanceId());
             if (ownerEmail != null) {
                 DocumentLanguage lang = ownerLanguage(booking.getFreelanceId());
@@ -199,6 +236,19 @@ public class BookingService {
         }
         return new BookingDtos.Confirmation(booking.getStartsAt(), booking.getEndsAt(),
             freelancer(booking.getFreelanceId()), token.strip());
+    }
+
+    private void cancelLinkedStep(Booking booking) {
+        if (booking.getProjectId() == null) {
+            return;
+        }
+        LocalDateTime scheduled = LocalDateTime.ofInstant(booking.getStartsAt(), BookingSlots.PARIS);
+        steps.findByProjectId(booking.getProjectId()).stream()
+            .filter(step -> step.getStatus() == StepStatus.PLANNED && scheduled.equals(step.getDate()))
+            .forEach(step -> {
+                step.setStatus(StepStatus.CANCELED);
+                steps.save(step);
+            });
     }
 
     /** Converts a booked call into a CRM client + contact (reusing matches) and optionally creates a pipeline opportunity. */
@@ -234,17 +284,26 @@ public class BookingService {
             created.setFirstName(parts[0]);
             created.setLastName(parts[1]);
             created.setEmail(booking.getEmail());
+            created.setPhone(blankToNull(booking.getPhone()));
             created.setNotes(booking.getMessage());
             created.setClient(client);
             created.setFreelance(freelance);
             return contactRepo.save(created);
         });
+        if (existingContact.isPresent() && (contact.getPhone() == null || contact.getPhone().isBlank()) &&
+            booking.getPhone() != null && !booking.getPhone().isBlank()) {
+            contact.setPhone(booking.getPhone().strip());
+            contactRepo.save(contact);
+        }
+        boolean contactWasLinked = booking.getContactId() != null;
         booking.setContactId(contact.getId());
 
         Long projectId = booking.getProjectId();
+        boolean createdProject = false;
+        DocumentLanguage lang = ownerLanguage(freelanceId);
         if (request != null && request.createProject() && projectId == null) {
             ProjectDto dto = new ProjectDto();
-            String prefix = ownerLanguage(freelanceId) == DocumentLanguage.EN ? "Call — " : "Appel — ";
+            String prefix = lang == DocumentLanguage.EN ? "Call — " : "Appel — ";
             String role = request.projectRole() != null && !request.projectRole().isBlank() ?
                 request.projectRole().strip() : prefix + companyName;
             dto.setRole(role);
@@ -255,6 +314,33 @@ public class BookingService {
             dto.setFreelanceId(freelanceId);
             projectId = projects.create(dto).getId();
             booking.setProjectId(projectId);
+            createdProject = true;
+        }
+        Project linkedProject = projectId != null && projectRepository != null ?
+            projectRepository.findById(projectId).orElse(null) : null;
+        if (createdProject && linkedProject != null) {
+            InterviewStep step = new InterviewStep();
+            step.setTitle(lang == DocumentLanguage.EN ? "Discovery call" : "Appel de découverte");
+            step.setDate(LocalDateTime.ofInstant(booking.getStartsAt(), BookingSlots.PARIS));
+            step.setStatus(StepStatus.PLANNED);
+            step.setNotes(booking.getMessage());
+            step.setPosition(0);
+            step.setProject(linkedProject);
+            steps.save(step);
+        }
+        if (!contactWasLinked && interactions != null && booking.getMessage() != null && !booking.getMessage().isBlank()) {
+            String summary = booking.getMessage().strip();
+            if (summary.length() > ContactInteraction.SUMMARY_MAX) {
+                summary = summary.substring(0, ContactInteraction.SUMMARY_MAX);
+            }
+            ContactInteraction interaction = new ContactInteraction();
+            interaction.setContact(contact);
+            interaction.setOccurredOn(LocalDate.ofInstant(booking.getStartsAt(), BookingSlots.PARIS));
+            interaction.setChannel(InteractionChannel.PHONE);
+            interaction.setDirection(InteractionDirection.INCOMING);
+            interaction.setSummary(summary);
+            interaction.setProject(linkedProject);
+            interactions.save(interaction);
         }
         bookings.save(booking);
         return new BookingDtos.ConvertResult(client.getId(), contact.getId(), projectId);
@@ -269,7 +355,7 @@ public class BookingService {
     public BookingDtos.PublicPage publicPage(String slug) {
         BookingPage page = open(pages.findBySlug(slug));
         return new BookingDtos.PublicPage(freelancer(page.getFreelanceId()), page.getTitle(), page.getDurationMinutes(),
-            BookingSlots.PARIS.getId(), free(page));
+            BookingSlots.PARIS.getId(), free(page), page.getLocation());
     }
 
     /** Books a free start, checked again under a lock on the page so two recruiters never get the same call. */
@@ -288,6 +374,7 @@ public class BookingService {
         booking.setName(request.name().strip());
         booking.setEmail(request.email().strip());
         booking.setCompany(blankToNull(request.company()));
+        booking.setPhone(blankToNull(request.phone()));
         booking.setMessage(blankToNull(request.message()));
         String rawCancelToken = Tokens.random();
         booking.setCancelToken(Tokens.sha256Hex(rawCancelToken));
@@ -295,12 +382,12 @@ public class BookingService {
         String freelancerName = freelancer(page.getFreelanceId());
         log.info("Booking {} made through the link of workspace {}", saved.getId(), page.getFreelanceId());
         webhooks.publish(page.getFreelanceId(), WebhookEvent.CALL_BOOKED, WebhookPayloads.booking(saved));
-        String ics = CalendarIcsService.bookingIcs(saved, freelancerName, clock.instant());
+        String ics = CalendarIcsService.bookingIcs(saved, freelancerName, page.getLocation(), clock.instant());
         DocumentLanguage lang = ownerLanguage(page.getFreelanceId());
         sendAfterCommit(emailComposer == null ? null :
             emailComposer.composeRecruiterConfirmation(saved, freelancerName, ownerEmail(page.getFreelanceId()),
-                rawCancelToken, ics, lang));
-        return new BookingDtos.Confirmation(saved.getStartsAt(), saved.getEndsAt(), freelancerName, rawCancelToken);
+                rawCancelToken, ics, lang, page.getLocation()));
+        return new BookingDtos.Confirmation(saved.getStartsAt(), saved.getEndsAt(), freelancerName, rawCancelToken, page.getLocation());
     }
 
     private List<BookingDtos.Day> free(BookingPage page) {
@@ -377,7 +464,8 @@ public class BookingService {
     private static BookingDtos.Page toDto(BookingPage page) {
         return new BookingDtos.Page(page.getSlug(), new BookingDtos.Settings(page.isEnabled(), page.getTitle(), page.getDurationMinutes(),
             page.getBufferMinutes(), page.getMinNoticeHours(), page.getMaxDaysAhead(), page.getWindows().stream()
-            .map(window -> new BookingDtos.Window(window.getDayOfWeek(), window.getStart(), window.getEnd())).toList(), page.getVersion()));
+            .map(window -> new BookingDtos.Window(window.getDayOfWeek(), window.getStart(), window.getEnd())).toList(),
+            page.getLocation(), page.getVersion()));
     }
 
     private Booking byCancelToken(String token) {
@@ -454,6 +542,7 @@ public class BookingService {
 
     private static BookingDtos.Booking toDto(Booking booking) {
         return new BookingDtos.Booking(booking.getId(), booking.getStartsAt(), booking.getEndsAt(), booking.getName(), booking.getEmail(),
-            booking.getCompany(), booking.getMessage(), booking.getCancelledAt(), booking.getContactId(), booking.getProjectId());
+            booking.getCompany(), booking.getMessage(), booking.getCancelledAt(), booking.getContactId(), booking.getProjectId(),
+            booking.getPhone());
     }
 }
