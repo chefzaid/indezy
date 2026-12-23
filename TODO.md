@@ -1,5 +1,226 @@
 # TODO
 
+## Product Roadmap — Next Wave (specced 2026-12-23)
+
+Detailed product & technical specifications for the next wave of high-leverage features connecting Indezy's existing modules (offer feed, CRM, AI copilot, CRA, compliance vault, Factur-X billing, tax calendar, and member network). Grouped into five waves in recommended priority order; already-shipped capabilities (receipt OCR via `ReceiptReadingAiService`, `KilometreScale` IK allowances, `InvoiceCurrency` base support) are treated as foundations rather than duplicated.
+
+### Wave 1 — Highest-ROI Flagship Features
+
+- [ ] **ESN Duplicate-Offer & Margin Radar**
+  - **Goal:** Detect when the same underlying end-client mission is reposted across multiple ESNs/intermediaries at different TJMs, showing the rate spread and warning before double-submission (*doublon*).
+  - **Backend & data model:**
+    - Add a nullable `clusterKey` (`VARCHAR(64)`, indexed) and `clusterSize` / `clusterUpdatedAt` (or a lightweight `offer_clusters` table with `cluster_key`, `canonical_title`, `city_key`, `min_rate`, `max_rate`, `publisher_count`, `updated_at`) computed asynchronously after scraping runs (`OfferClusteringService`, scheduled on the multi-thread pool with a PostgreSQL advisory lock).
+    - Similarity heuristic (deterministic, no AI cost): group active `JobOffer` rows posted within a 30-day window that share normalized city/department (or both full-remote), same `pricingKind`, high Jaccard overlap on extracted `OfferTerm` skills (`>= 0.70`), and trigram / token similarity on folded title + description (`>= 0.65`) while having **distinct** `companyKey` publishers (distinct from `OfferAppearance`, which tracks reposts by the *same* `publisherKey`).
+    - Expose `clusterSummary` (`offerCount`, `publisherCount`, `minDailyRate`, `maxDailyRate`, `alreadyInPipelineCompany`) on `JobOfferDto` and `GET /api/offers/{id}/cluster` returning the sibling offers ordered by daily rate descending (and publisher scorecard rating).
+  - **Frontend UX:**
+    - Compact pill on `OfferCardComponent` and `OfferPageComponent`: *"Posted by 4 intermediaries · 580€–670€"* clicking through to a comparison drawer/table listing each ESN, its rate, remote policy, posting age, and `CompanyScorecard` summary.
+    - Prominent *doublon* warning banner when the user has already added or applied to another offer in the same cluster (showing which ESN/opportunity is already in the pipeline).
+  - **Edge cases & tests:** Never cluster generic/short descriptions (< 120 chars) or offers missing skills; preserve `OfferSearchLoadTest` p95 latency by precomputing cluster aggregates rather than joining at search time; unit tests for clustering precision/recall + integration test on `GET /api/offers/{id}/cluster`.
+
+- [ ] **12-Month Rolling Cashflow, Tax Provisioning & Runway Simulator**
+  - **Goal:** Turn Indezy's existing billing, mission, expense, and tax records into a daily financial cockpit answering *"How much cash is actually mine?"* and *"What happens to my treasury if I take 4 weeks of bench or switch missions?"*
+  - **Backend & data model:**
+    - New `CashflowForecastService` + `GET /api/finance/cashflow?months=12` (read-only aggregation) combining:
+      1. **Projected cash-in:** unpaid issued `Invoice`s shifted to `issueDate + clientAvgPaymentDelay` (falling back to `dueDate` via `InvoicePaymentDelays`), plus future monthly billing from active `WON` `Project`s (`dailyRate × workableDays` minus scheduled unavailability, capped by `endDate` and remaining `PurchaseOrder` ceiling) and accepted `FORFAIT` milestones.
+      2. **Projected cash-out:** upcoming deadlines from `TaxCalendarService` (CA3 / simplified VAT instalments, CFE, income tax instalments) + estimated URSSAF/social contributions from `ContributionService` + active recurring expenses (`RecurringExpense`) + logged one-off expenses.
+      3. **Tax provisioning summary ("Safe to pay yourself"):** current bank balance input (optional, saved on `Freelance` or session-only) minus earmarked VAT collected-less-deductible, accrued URSSAF/contributions, and upcoming CFE/tax instalments due within 90 days.
+    - Pure stateless simulation endpoint `POST /api/finance/cashflow/simulate` accepting overrides (renewal rate change, mission end shift, bench weeks, vacation weeks, planned large expense, target monthly remuneration) and returning baseline vs. simulated monthly cashflow & minimum runway month without mutating workspace data.
+  - **Frontend UX:**
+    - New `/cashflow` route (grouped under Finance in sidenav alongside Invoices/Quotes/Expenses) with: (a) KPI strip (Net cash next 30/90 days, Tax reserve, Runway in months), (b) stacked bar + net-balance line `<canvas>` chart (`role="img"`, accessible summary table toggle), (c) expandable monthly ledger showing exact invoices/missions/taxes behind each month, and (d) side-by-side "What-if" simulator panel (sliders for TJM, bench weeks, monthly draw).
+  - **Edge cases & tests:** Respect `vatExempt` (zero VAT reserve), `PORTAGE` (no CFE/VAT), and `FORFAIT` missions (no daily-rate extrapolation); unit tests for payment-delay shifting, PO-ceiling capping, and VAT/URSSAF provisioning across `MICRO_ENTREPRISE`, `EI`, `EURL`, `SASU`, and `PORTAGE`.
+
+- [ ] **Unified Client / ESN Mission Portal (Single Magic Link)**
+  - **Goal:** Replace juggling separate links for CRAs, invoices, PO balance, compliance documents, and testimonials with one branded, passwordless per-mission link sent once at mission kickoff.
+  - **Backend & data model:**
+    - New `MissionPortalLink` entity (`project_id`, `freelance_id`, `token_hash` SHA-256 unique, `label`, `recipient_email`, `expires_at` nullable, `revoked_at`, `show_cras`, `show_invoices`, `show_compliance_pack`, `show_purchase_orders`, `allow_testimonial`, `last_opened_at`, `open_count`, `@Version`).
+    - Owner CRUD under `Project`: `GET/POST/PATCH/DELETE /api/projects/{id}/portal-links` (send link by email via `ResendMailer`, toggle visible modules, revoke or rotate token).
+    - Public endpoints under `/api/public/mission-portal/{token}` (rate-limited, fail-closed on `User::isActive`, revoked, or expired token):
+      - Returns branded seller header (`BillingIdentity` logo/accent/name), mission title/period, and only the toggled sections: CRA list (delegating validate/request-corrections to existing `ActivityReportService`), issued Factur-X invoices for that mission (PDF download), live `PurchaseOrder` balance (`consumedDays / ceilingDays`, never exposing internal margin/notes), **live** non-expired `ComplianceDocument`s marked shareable (auto-updates when URSSAF vigilance certificate is renewed), and testimonial CTA when enabled.
+  - **Frontend UX:**
+    - **Client Portal** card on `ProjectDetailComponent` (for `WON` missions) to create/copy/email/revoke the magic link and toggle sections.
+    - Public route `/mission-portal/:token` using `<app-public-page-header>` (clean tabbed layout: Timesheets, Invoices, Compliance Pack, Purchase Orders), FR/EN language toggle, print-friendly, WCAG audited.
+  - **Security & privacy:** Never expose private `ProjectNote`s, internal rates/margins if the portal is issued to an end client vs. ESN (toggle `show_invoices` defaults off for end-client portals when an ESN is middleman), store only hashed tokens at rest, log portal access count/timestamp, and include `MissionPortalLink` in GDPR export and account purge.
+
+- [ ] **AI Contract & Bon de Commande (PO) PDF/DOCX Analyzer**
+  - **Goal:** Eliminate manual re-entry of signed Purchase Orders and surface French freelance contract traps in seconds before signing.
+  - **Backend & data model:**
+    - Add `AiFeature.CONTRACT_ANALYSIS` (Sonnet by default, falls back gracefully when AI is disabled/exhausted) and `ContractAnalysisAiService`.
+    - Endpoint `POST /api/projects/{id}/contract-analysis` accepting multipart `.pdf` or `.docx` (max 10 MB, ClamAV-scanned, text extracted via existing PDFBox / Apache POI pipeline; rejects scanned image-only PDFs cleanly with an explanatory error).
+    - Structured JSON extraction schema:
+      - **Purchase order fields:** PO number, client/ESN reference, start/end dates, day ceiling or euro ceiling, daily rate / fixed amount, payment terms (days).
+      - **Clause extraction & risk flags (French freelance context):** payment terms > 60 days or > 45 days end-of-month (LME violation), non-solicitation duration & scope, overly broad non-compete without financial compensation, notice period asymmetry, uncapped liability / *clauses pénales*, IP ownership transfer prior to full payment, tacit renewal traps, and subordination wording (*risque de requalification*).
+      - Maps each finding to one of the 7 `ContractCheck` categories with severity (`OK`, `WATCH`, `RISK`) and exact verbatim quote snippet from the document.
+    - Confirm endpoint `POST /api/projects/{id}/contract-analysis/apply` applying user-selected items into `PurchaseOrder`, `Project.nonSolicitationMonths`, `Project.endDate`, and `ContractCheck` notes in one transaction (preserving optimistic locking).
+  - **Frontend UX:**
+    - **"Analyze contract / PO (AI)"** button on `ProjectDetailComponent` (Contract Checklist & Purchase Orders cards) opening a review dialog: side-by-side red-flag badges, quoted clauses, and checkboxes to apply PO creation, non-solicitation months, and checklist notes.
+    - Explicit legal disclaimer (*"AI-assisted review, not legal advice"*), matching `assets/legal/*/terms.md`.
+  - **Security & tests:** Do not persist raw uploaded file unless user explicitly ticks *"Keep as project attachment"*; sanitize extracted text before prompt wrapping (`<contract>...</contract>` XML delimiters); unit tests with fixture contracts + integration test verifying ClamAV rejection and selective apply.
+
+- [ ] **Voice-to-CRM Quick Capture (Mobile PWA)**
+  - **Goal:** Let a freelancer dictate a 20–30 second summary right after a recruiter phone call and turn it into clean CRM records in one tap.
+  - **Backend & data model:**
+    - Add `AiFeature.VOICE_CAPTURE` (Haiku by default) and `VoiceCaptureAiService` + `POST /api/ai/capture-note` accepting raw transcript text (max 3,000 chars) plus optional current `projectId`/`contactId`.
+    - Matches mentioned company and contact names against the workspace's existing `Client` and `Contact` records (returning candidate IDs to link rather than blindly creating duplicates).
+    - Returns a structured proposal: matched or new `Client` (name, ESN vs. final), matched or new `Contact` (first/last name, job title, email, phone), optional new/updated `Project` (role, TJM, remote days, city, start date, stage), `ContactInteraction` summary, and optional next-action follow-up date (`nextActionOn`).
+    - Confirm endpoint `POST /api/crm/capture-commit` saving only the user-approved entities atomically in one transaction.
+  - **Frontend UX:**
+    - Floating quick-capture action on mobile PWA (and toolbar/shortcut `Alt+Shift+V` on desktop) using the browser's existing Web Speech API dictation (with manual paste/typing fallback when unsupported or offline).
+    - Single confirmation bottom-sheet / dialog displaying pre-filled cards (link existing vs. create new contact/client, create opportunity toggle, interaction note, reminder date) with one **Save to CRM** button.
+  - **Security & tests:** No server-side audio upload or storage (respects parked *Server-side speech-to-text* decision); unit tests for entity-matching deduplication and commit atomicity.
+
+---
+
+### Wave 2 — Mission Execution & Expense Automation
+
+- [ ] **Weekly Mission Log ("Journal de mission") & Auto-Summary**
+  - **Goal:** Capture concise accomplishments during a mission so monthly CRA summaries, renewal rate reviews, and end-of-mission CV updates write themselves.
+  - **Backend & data model:**
+    - New `MissionLogEntry` entity (`project_id`, `freelance_id`, `week_start` `LocalDate`, `summary` text max 2,000 chars, `impact_tags` `@CollectionTable`, `include_in_cra` boolean default `true`, `@Version`, indexed on `(project_id, week_start)`).
+    - CRUD `GET/POST/PUT/DELETE /api/projects/{id}/mission-log` + monthly summary export for `ActivityReportPdfRenderer` (optional collapsible *"Travaux réalisés / Key accomplishments"* footer/section on the CRA PDF when toggled on).
+    - AI synthesis helper (`POST /api/projects/{id}/mission-log/synthesize`, optional when AI enabled) distilling logged weeks into 3–5 impact bullets for (a) the **Rate review at renewal** email draft and (b) `ProfileExperience` / `DossierService` / `CvRewriteAiService`.
+  - **Frontend UX:**
+    - Lightweight **Mission Log** card on `ProjectDetailComponent` (for `WON` missions) + optional gentle Friday afternoon nudge on Dashboard (*"Log 2 bullets from this week's mission?"*, dismissible).
+    - Toggle on `ActivityReportCardComponent` (*"Include monthly log summary on CRA PDF"*) and **"Copy to Dossier / CV"** action when ending a mission.
+  - **Tests:** Include `MissionLogEntry` in GDPR export & account deletion; PDF single/two-page pagination tests in `ActivityReportPdfRendererTest`.
+
+- [ ] **Recurring Expenses (Abonnements), Email-to-Expense Forwarding & Meal Allowance Helper**
+  - **Goal:** Close the remaining manual-entry gaps in Notes de frais (building on shipped Receipt OCR and `KilometreScale` IK).
+  - **Backend & data model:**
+    - **Recurring expenses:** New `RecurringExpense` entity (`freelance_id`, `label`, `category`, `amount_ttc`, `vat_rate`, `frequency` `MONTHLY|QUARTERLY|ANNUAL`, `day_of_month`, `project_id` nullable, `rebillable`, `active`, `last_generated_month`, `@Version`). Nightly/monthly scheduler (advisory-locked) or on-load generator creates pending draft confirmations (not silently billed without receipt review); `GET/POST/PUT/DELETE /api/expenses/recurring` + `POST /api/expenses/recurring/{id}/confirm`.
+    - **Email-to-expense receipt forwarding:** Extend `InboundEmailService` so forwarded supplier invoice PDFs/images sent to a dedicated per-workspace inbound token (e.g., `expenses+<token>@replies.swirlit.dev`, hashed/stored like `inboxWatcherToken`) scan attachments via ClamAV, store `ExpenseReceipt`, optionally invoke `ReceiptReadingAiService`, and create a `PENDING_REVIEW` draft expense awaiting user confirmation on `/expenses`.
+    - **Meal allowance (*frais supplémentaires de repas*) helper:** Add official 2026 DGFiP/URSSAF thresholds (`MEAL_HOME_VALUE` €5.45, `MEAL_DAILY_CAP` €21.10 in `FrenchFigures`, updated annually from `service-public.gouv.fr`) to auto-calculate the deductible share (`min(receiptAmount, cap) - homeMealValue`) when category is `MEAL_ALONE` on on-site workdays, showing both total spent and deductible amount cleanly.
+  - **Frontend UX:**
+    - **"Recurring" (Abonnements)** collapsible panel + **"Pending forwarded receipts"** banner at the top of `ExpensesComponent` with 1-click confirm/edit/dismiss.
+    - Deductible-meal breakdown hint inside `ExpenseDialogComponent` when `MEAL_ALONE` is selected.
+  - **Security & tests:** Strict attachment count/size cap (max 3 files, 10 MB each) and rate limit on inbound expense emails; include `RecurringExpense` in GDPR export & purge; unit/integration tests for recurring generation idempotency and French meal deduction math.
+
+- [ ] **Forfait Milestone Billing & Real Effective-TJM Tracker**
+  - **Goal:** Make fixed-price (`FORFAIT`) missions first-class from quote to delivery by linking payment milestones to invoices and tracking actual profitability against target TJM.
+  - **Backend & data model:**
+    - New `ProjectMilestone` entity (`project_id`, `freelance_id`, `title`, `percentage` or `amount_ht`, `due_date`, `status` `PLANNED|READY|INVOICED|PAID`, `invoice_id` nullable FK to `Invoice`, `sort_order`, `@Version`).
+    - New `ProjectTimeEntry` entity (`project_id`, `freelance_id`, `worked_on`, `days` `BigDecimal` 0.25–1.0 or `hours`, `note`) for **private internal time tracking** on `FORFAIT` projects (never shown to clients or on CRAs).
+    - Endpoints: `GET/POST/PUT/DELETE /api/projects/{id}/milestones`, `POST /api/projects/{id}/milestones/{mid}/invoice` (drafts a deposit/intermediate/final `Invoice` linked to the milestone and its `Quote`), and `GET/POST/DELETE /api/projects/{id}/time-entries` returning `totalLoggedDays`, `effectiveDailyRate = fixedBudget / totalLoggedDays`, and `targetGapPct` vs. `User.minDailyRate`.
+  - **Frontend UX:**
+    - On `FORFAIT` `ProjectDetailComponent`: **Milestones** card (progress bar of invoiced/paid % + 1-click **Draft invoice**) and **Effective TJM** card (quick `+0.5d` / `+1d` log buttons, live effective TJM gauge turning amber/red if scope creep pushes it below target TJM).
+  - **Tests:** Prevent total milestone % from exceeding 100% (or warn cleanly on amendments); unlink milestone if draft invoice is deleted; integration tests covering quote → deposit milestone → final invoice balance.
+
+- [ ] **Lightweight Subcontracting / Co-Contracting ("Sous-traitance & Groupement")**
+  - **Goal:** Let solo freelancers who bring 1–2 peers onto a mission or forfait track partner days, supplier invoices, and real net margin without waiting for a full Teams tier.
+  - **Backend & data model:**
+    - New `ProjectSubcontractor` entity (`project_id`, `freelance_id`, `contact_id` or `network_member_id` nullable, `partner_name`, `daily_cost_ht` or `fixed_cost_ht`, `role`, `notes`, `@Version`) and `SubcontractorEntry` (`subcontractor_id`, `month`, `days`, `cost_ht`, `supplier_invoice_ref`, `paid_on`, `expense_id` nullable).
+    - Endpoints `GET/POST/PUT/DELETE /api/projects/{id}/subcontractors` + monthly cost entries returning mission gross revenue, total subcontracted cost, and **net margin (€ and %)** alongside `ProjectReferral` co-optation bonuses.
+    - Optionally link a paid `SubcontractorEntry` to an `Expense` (`FEES`/subcontracting category) so it flows cleanly into FEC `AC` export and Cashflow.
+  - **Frontend UX:**
+    - Optional **Subcontracting** card on `ProjectDetailComponent` (for `WON` missions) showing partner list, monthly days/costs, and gross-vs-net margin pill.
+  - **Tests:** Never double-count linked `Expense` in cashflow/expense summaries; include tables in GDPR export & purge.
+
+---
+
+### Wave 3 — Commercial Engine & Interview Execution
+
+- [ ] **Multi-Step Prospection Sequences (Drip Follow-ups with Auto-Stop)**
+  - **Goal:** Upgrade one-off availability emails into polite, automated 2–3 step follow-up sequences that stop immediately on reply, bounce, or opt-out.
+  - **Backend & data model:**
+    - Extend `ProspectionCampaign` with ordered `CampaignSequenceStep`s (`step_order` 1..3, `delay_business_days`, `subject_template`, `body_template`, `include_booking_link`).
+    - Track per-recipient state (`CampaignRecipient`: `campaign_id`, `contact_id`, `current_step`, `next_send_at`, `status` `ACTIVE|REPLIED|PAUSED|COMPLETED|OPTED_OUT|STOPPED_DNC`, `@Version`).
+    - Hook `InboundEmailService` and `ContactService` (DNC toggle / anonymization / new manual interaction) to immediately transition matching `ACTIVE` `CampaignRecipient`s to `REPLIED`/`STOPPED_DNC` and cancel pending `ScheduledContactEmail`s.
+    - Respect daily send caps, working-hours Paris send window (Tue–Thu / Mon–Fri 08:30–18:00), and `Contact.doNotContact` guard on every step right before dispatch.
+  - **Frontend UX:**
+    - Sequence builder step in the existing Availability Emails / Prospection flow (1-step default preserved; "+ Add follow-up if no reply in N business days" up to 3 steps) + recipient status table with manual Pause/Resume per contact.
+  - **Tests:** Integration tests verifying auto-stop on inbound reply, DNC toggle, and manual interaction; anti-duplicate send lock across HA replicas.
+
+- [ ] **Intercontrat Countdown Playbook (T-60 / T-30 Days)**
+  - **Goal:** Eliminate last-minute bench panic by automatically coordinating renewal, profile refresh, warm outreach, and alerts 60 days before a mission ends.
+  - **Backend & data model:**
+    - New `MissionTransitionPlan` entity (`project_id` unique, `freelance_id`, `target_end_date`, `dismissed_at`, `scheduled_availability_flip_date`, checklist item states JSON/table, `@Version`).
+    - Triggered automatically (computed + persisted on interaction) when an active `WON` mission has `endDate <= today + 60d` OR `PurchaseOrder` consumption `>= 80%` with no signed amendment/next won mission.
+    - Optional scheduled job flipping `User.availabilityDate` / `NetworkMember` availability ring on `scheduled_availability_flip_date` (with email/push confirmation).
+    - Endpoints: `GET /api/projects/{id}/transition-plan`, `PUT /api/projects/{id}/transition-plan` (tick steps, schedule flip, dismiss).
+  - **Frontend UX:**
+    - Guided 5-step playbook card on Dashboard Reminders and `ProjectDetailComponent`:
+      1. *Confirm renewal or rate review* (1-click opens `Rate review at renewal` email),
+      2. *Update Mission Log & Dossier de compétences* (links to Mission Log + Dossier),
+      3. *Re-engage top past ESN/client contacts* (pre-filtered link to warm contacts),
+      4. *Schedule Public Profile & Network availability status*,
+      5. *Review Saved Offer Searches & alerts*.
+  - **Tests:** Auto-clears if mission is extended (`endDate > today + 60d`), amended PO drops below 80%, or a new `WON` mission overlaps.
+
+- [ ] **Live "Interview Cheat Sheet" Focus View**
+  - **Goal:** Give the freelancer one distraction-free preparation and live-note screen 10 minutes before an interview instead of opening 6 tabs.
+  - **Backend & data model:**
+    - Composite read endpoint `GET /api/projects/{id}/interview-brief/{stepId}` returning in one fast payload: project summary, linked `JobOffer` excerpt, assigned `CvProfile` / tailored CV link, client + ESN `CompanyHealth` & `CompanyScorecard`, contact details + last 5 `ContactInteraction`s, `InterviewStep` checklist, and cached AI prep questions (if generated).
+    - Quick-save notes endpoint `PATCH /api/interview-steps/{stepId}/notes` (auto-saved debounced) that feeds straight into the existing `AiDebriefDialogComponent` when the interview ends.
+  - **Frontend UX:**
+    - Dedicated route `/projects/:id/interview-prep/:stepId` launched via a prominent **"Open Cheat Sheet"** button on upcoming Calendar events, Dashboard reminders, and `ProjectDetailComponent` interview rows.
+    - Two-column desktop / tabbed mobile layout: Left = Reference briefing (offer, CV match, ESN scorecard, contact history, AI questions); Right = Live checklist + auto-saving notes pad + **"Start Post-Interview Debrief"** CTA.
+  - **Tests:** Verify `AccessGuard` workspace isolation, optimistic/debounced note save, and `unsavedChangesGuard` protection.
+
+---
+
+### Wave 4 — Cross-Border Billing & Global Schedule
+
+- [ ] **Cross-Border & Multi-Currency Billing Polish (ECB Rates, EU Reverse-Charge & DES)**
+  - **Goal:** Build on existing `InvoiceCurrency` (`EUR`, `USD`, `GBP`, `CHF`) so billing Swiss, Belgian, Luxembourgish, UK, or US clients is 100% compliant with French tax rules out of the box.
+  - **Backend & data model:**
+    - **ECB daily exchange rates:** New `EcbExchangeRateService` fetching daily ECB reference XML (`ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`, cached 24h in DB/memory, configurable URL, graceful fallback to manual rate when offline) + `GET /api/invoices/exchange-rate?currency=CHF&date=YYYY-MM-DD` pre-filling the invoice exchange rate on issue date.
+    - **Automatic cross-border VAT regime & legal mentions:** Extend `Invoice` / `Quote` with `VatTreatment` (`STANDARD_FR`, `VAT_EXEMPT_FRANCHISE`, `EU_REVERSE_CHARGE`, `NON_EU_EXPORT`), inferred from seller `vatExempt` + buyer `countryCode` (using existing `InvoiceBuyer` country inference) and editable on draft:
+      - `EU_REVERSE_CHARGE`: forces 0% VAT, requires buyer intra-EU VAT number, prints *"Autoliquidation — Art. 283-2 du CGI / Reverse charge (EU Directive 2006/112/EC)"*, and writes Factur-X EN 16931 category code `AE` (`VATEX-EU-AE`).
+      - `NON_EU_EXPORT`: forces 0% VAT, prints *"TVA non applicable — Art. 259-1 du CGI / Outside scope of French VAT"*, and writes Factur-X category code `G` / `O`.
+    - **Monthly DES (Déclaration Européenne de Services):** Extend `TaxCalendarService` with a `DES` deadline (10th working day of the following month) whenever the workspace issued ≥ 1 `EU_REVERSE_CHARGE` invoice in the prior month, plus a one-click monthly DES summary table (buyer EU VAT number + EUR amount per client) ready to paste into `douane.gouv.fr`.
+  - **Frontend UX:**
+    - Auto-fetch ECB rate button & date hint next to exchange rate in `InvoiceDraftDialogComponent` / `QuoteDraftDialogComponent`.
+    - Cross-border VAT treatment selector with automatic buyer-VAT validation + DES summary drawer on `/invoices` Tax Calendar.
+  - **Tests:** Validate `AE` and `G`/`O` invoices with Mustang Factur-X / EN 16931 rules; unit tests for ECB XML parsing, weekend rate fallback, and 10th-working-day DES calculation.
+
+- [ ] **Global Unavailability / Vacation Planner**
+  - **Goal:** Enter planned vacations or unavailable days once and have Booking, CRAs, Billed-Days projections, and Network availability stay automatically in sync.
+  - **Backend & data model:**
+    - New `UnavailabilityPeriod` entity (`freelance_id`, `start_date`, `end_date`, `kind` `VACATION|TRAINING|PERSONAL`, `label`, `block_booking` boolean default `true`, `prefill_cra_absence` boolean default `true`, `@Version`).
+    - CRUD `GET/POST/PUT/DELETE /api/calendar/unavailability`.
+    - Integrations:
+      1. `BookingSlots`: exclude any day overlapping an active `block_booking` period on `/book/:slug`.
+      2. `BilledDaysService` & `CashflowForecastService`: subtract planned future unavailable working days from projected billable capacity.
+      3. `ActivityReportService`: when "Fill working days" runs on a month, automatically skip or mark `ABSENCE` on days covered by `prefill_cra_absence`.
+      4. `CalendarIcsService`: include unavailability periods as `TRANSP:OPAQUE` all-day events in the workspace `.ics` feed.
+  - **Frontend UX:**
+    - **"Add time off / unavailable dates"** button on `CalendarComponent` displaying shaded range bars on the month grid and list view, with checkboxes for Booking block and CRA prefill.
+  - **Tests:** Integration tests across `BookingSlots`, `ActivityReportService` fill-working-days, `BilledDaysService`, and `CalendarIcsService`; include in GDPR export & purge.
+
+---
+
+### Wave 5 — Career Intelligence & Organic Acquisition Wedges
+
+- [ ] **Skill ROI & Rate-Lift Advisor**
+  - **Goal:** Use Indezy's 28-board offer dataset to tell a freelancer which adjacent skills add the most daily-rate value and mission volume to their exact current stack.
+  - **Backend & data model:**
+    - New `SkillRoiService` + `GET /api/analytics/skill-roi` (cached per workspace/day, computed over last 90 days of `JobOffer` + `OfferTerm` rows).
+    - Given the user's top profile skills (and optional target region/remote filter):
+      1. Computes baseline matching-offer count and median TJM for the user's current core skills.
+      2. Evaluates top co-occurring skills missing from the user's profile (`minOffers >= 15` to avoid noise) to compute: **incremental matching offers**, **median TJM delta (€/day)** for offers pairing that skill with the user's core stack, and 90-day demand trend.
+      3. Attaches matching CPF-eligible trainings via existing `TrainingCatalog` on demand.
+  - **Frontend UX:**
+    - **Skill ROI** card on Dashboard Analytics / Yearly Review showing top 5 high-leverage adjacent skills (e.g., *"+75 €/day median · +38 matching offers"*) with a 1-click **"Find CPF trainings"** drawer and **"Plan training"** action feeding `TrainingService`.
+  - **Tests:** Enforce minimum sample threshold (`>= 15` offers) so sparse outliers never show misleading rate lifts; verify query performance via `QueryCountIntegrationTest`.
+
+- [ ] **Public TJM ↔ Net-Income & Legal Status Simulator (`/calculateur-tjm` & `/en/tjm-calculator`)**
+  - **Goal:** High-intent SEO acquisition wedge complementing `/market-report`, turning French freelancers searching *"calculateur TJM net SASU EURL micro"* into Indezy users. *(Shares its calculation engine with Needs Input › Legal status comparator once its tax assumptions are approved.)*
+  - **Backend & data model:**
+    - Public read-only endpoint `POST /api/public/calculators/tjm` (rate-limited, no account required) powered by existing `FrenchFigures`, `IndependentContributions`, `PresidentContributions`, and optional skill/region lookup into `/market-report` medians.
+    - Computes side-by-side annual & monthly net take-home pay across Micro-entreprise, EI au réel, EURL (IS), SASU (salary vs. dividend split), and Portage salarial, displaying explicit assumptions and official 2026 source citations.
+  - **Frontend UX:**
+    - Prerendered SEO routes `/calculateur-tjm` (FR) and `/en/tjm-calculator` (EN) added to `sitemap.xml`, `robots.txt`, and `prerender-*.mjs` with dedicated OG tags & FAQ JSON-LD.
+    - Interactive controls (TJM or target net income toggle, billed days/year, expenses, optional stack/region benchmark prefill) + clean comparison table + subtle CTA (*"Track your real billed days, URSSAF & Factur-X invoices for free on Indezy"*).
+  - **Tests:** Snapshot/unit tests against official 2026 figures; Lighthouse/SEO & axe accessibility tests on both FR and EN pages.
+
+- [ ] **Public Factur-X & French Invoice Compliance Checker (`/verificateur-facturx` & `/en/facturx-checker`)**
+  - **Goal:** Trust-building SEO tool ahead of the 2026–2027 French B2B e-invoicing mandate: any freelancer can drop an invoice PDF to verify Factur-X & French legal compliance instantly.
+  - **Backend & data model:**
+    - Stateless public endpoint `POST /api/public/tools/facturx-check` (strict IP rate limit e.g. 10/hour, max 5 MB PDF, ClamAV-scanned in memory, **never written to DB or disk**, zero logging of invoice contents).
+    - Checks: (1) PDF/A-3 conformance & embedded `factur-x.xml` presence/profile (`MINIMUM`, `BASIC`, `EN 16931`, `EXTENDED`), (2) XML well-formedness & EN 16931 XSD/Schematron validation, (3) extracted structured fields (seller SIRET/VAT, buyer, invoice number, issue/due date, HT/VAT/TTC math consistency), and (4) heuristic check of mandatory French text mentions (late penalties, €40 recovery indemnity, VAT/franchise clause).
+  - **Frontend UX:**
+    - Prerendered public routes `/verificateur-facturx` (FR) and `/en/facturx-checker` (EN) with drag-and-drop upload, clear privacy assurance (*"Checked in memory and discarded immediately — nothing is stored"*), green/amber/red checklist report, and CTA (*"Generate compliant Factur-X invoices automatically from your CRAs with Indezy"*).
+  - **Security & tests:** Strict PDFBox memory/page limits (max 20 pages), XXE-hardened XML parser, ClamAV fail-closed check, and integration tests covering valid Indezy Factur-X PDFs, plain non-Factur-X PDFs, corrupt files, and oversized uploads.
+
 ## High priority — Docs, Help/Support & Presentation Website audit (2026-12-22)
 
 Full audit findings across technical Markdown docs, user Help/Legal Markdown content, Docs/Help/Legal/Support/Contact web pages, and the Indezy presentation website grouped into 6 implementation batches (Batches M–R). *(Publisher `[à compléter]`/`[à vérifier]` legal placeholders remain parked under Needs Input › Parked / Deferred Decisions.)*
