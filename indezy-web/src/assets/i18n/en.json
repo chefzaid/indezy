@@ -7671,5 +7671,21 @@
     "targetTjm": "Target TJM",
     "timeLogged": "Private time logged.",
     "timeError": "Could not log time."
+  },
+  "subcontracting": {
+    "title": "Subcontracting & Co-contracting",
+    "netMargin": "Net margin: {{ amount }} € ({{ pct }} %)",
+    "partnerName": "Partner name",
+    "role": "Role",
+    "dailyCost": "Daily cost HT",
+    "addPartner": "Add partner",
+    "empty": "No subcontracting partners attached to this mission.",
+    "month": "Month",
+    "days": "Days",
+    "linkExpense": "Also log as Expense (FEES)",
+    "logCost": "Log cost",
+    "partnerAdded": "Partner added.",
+    "entryAdded": "Partner cost entry logged.",
+    "saveError": "Could not save subcontracting entry."
   }
 }

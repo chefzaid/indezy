@@ -7671,5 +7671,21 @@
     "targetTjm": "TJM cible",
     "timeLogged": "Temps enregistré.",
     "timeError": "Impossible d'enregistrer le temps."
+  },
+  "subcontracting": {
+    "title": "Sous-traitance & Groupement",
+    "netMargin": "Marge nette : {{ amount }} € ({{ pct }} %)",
+    "partnerName": "Nom du partenaire",
+    "role": "Rôle",
+    "dailyCost": "Coût journalier HT",
+    "addPartner": "Ajouter partenaire",
+    "empty": "Aucun sous-traitant ou cotraitant rattaché à cette mission.",
+    "month": "Mois",
+    "days": "Jours",
+    "linkExpense": "Créer aussi en note de frais (Honoraires)",
+    "logCost": "Ajouter coût",
+    "partnerAdded": "Partenaire ajouté.",
+    "entryAdded": "Coût partenaire enregistré.",
+    "saveError": "Impossible d'enregistrer l'entrée de sous-traitance."
   }
 }

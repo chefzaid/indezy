@@ -152,6 +152,7 @@
           @if (project.pricingKind === 'FORFAIT') {
             <app-forfait-tracking-card [projectId]="project.id!"></app-forfait-tracking-card>
           }
+          <app-subcontracting-card [projectId]="project.id!"></app-subcontracting-card>
         }
         <app-project-commute [projectId]="project.id!" [dailyRate]="project.dailyRate"></app-project-commute>
         <app-referral-card [project]="project"></app-referral-card>

@@ -424,7 +424,7 @@ Detailed product & technical specifications for the next wave of high-leverage f
     - On `FORFAIT` `ProjectDetailComponent`: **Milestones** card (progress bar of invoiced/paid % + 1-click **Draft invoice**) and **Effective TJM** card (quick `+0.5d` / `+1d` log buttons, live effective TJM gauge turning amber/red if scope creep pushes it below target TJM).
   - **Tests:** Prevent total milestone % from exceeding 100% (or warn cleanly on amendments); unlink milestone if draft invoice is deleted; integration tests covering quote → deposit milestone → final invoice balance.
 
-- [ ] **Lightweight Subcontracting / Co-Contracting ("Sous-traitance & Groupement")**
+- [x] **Lightweight Subcontracting / Co-Contracting ("Sous-traitance & Groupement")**
   - **Goal:** Let solo freelancers who bring 1–2 peers onto a mission or forfait track partner days, supplier invoices, and real net margin without waiting for a full Teams tier.
   - **Backend & data model:**
     - New `ProjectSubcontractor` entity (`project_id`, `freelance_id`, `contact_id` or `network_member_id` nullable, `partner_name`, `daily_cost_ht` or `fixed_cost_ht`, `role`, `notes`, `@Version`) and `SubcontractorEntry` (`subcontractor_id`, `month`, `days`, `cost_ht`, `supplier_invoice_ref`, `paid_on`, `expense_id` nullable).
