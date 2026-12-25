@@ -109,4 +109,46 @@ class ProjectNoteServiceTest {
             .isInstanceOf(ResourceNotFoundException.class);
         verify(projectNoteRepository, never()).delete(any());
     }
+
+    @Test
+    void exportUpdateAndNullProjectGuardsCoverRemainingBranches() {
+        ProjectNote orphan = new ProjectNote();
+        orphan.setId(11L);
+        orphan.setContent("Orphan");
+        when(projectNoteRepository.findByFreelanceId(5L)).thenReturn(List.of(orphan));
+        assertThat(projectNoteService.export(5L)).singleElement()
+            .satisfies(dto -> assertThat(dto.getProjectId()).isNull());
+
+        // updateNote: not found, null project, wrong project, and happy path
+        when(projectNoteRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectNoteService.updateNote(1L, 99L, "x"))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        when(projectNoteRepository.findById(11L)).thenReturn(Optional.of(orphan));
+        assertThatThrownBy(() -> projectNoteService.updateNote(1L, 11L, "x"))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> projectNoteService.deleteNote(1L, 11L))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        Project other = new Project();
+        other.setId(2L);
+        ProjectNote wrong = new ProjectNote();
+        wrong.setId(12L);
+        wrong.setProject(other);
+        when(projectNoteRepository.findById(12L)).thenReturn(Optional.of(wrong));
+        assertThatThrownBy(() -> projectNoteService.updateNote(1L, 12L, "x"))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        ProjectNote mine = new ProjectNote();
+        mine.setId(13L);
+        mine.setProject(project);
+        mine.setContent("Old");
+        when(projectNoteRepository.findById(13L)).thenReturn(Optional.of(mine));
+        when(projectNoteRepository.save(mine)).thenReturn(mine);
+        assertThat(projectNoteService.updateNote(1L, 13L, "Updated").getContent()).isEqualTo("Updated");
+
+        // deleteNote: not found
+        assertThatThrownBy(() -> projectNoteService.deleteNote(1L, 99L))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
 }

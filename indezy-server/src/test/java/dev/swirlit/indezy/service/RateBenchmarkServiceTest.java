@@ -117,4 +117,114 @@ class RateBenchmarkServiceTest {
         verify(projects, times(1)).findByFreelanceIdInAndStatus(org.mockito.ArgumentMatchers.anyCollection(),
             org.mockito.ArgumentMatchers.eq(ProjectStatus.WON));
     }
+
+    @Test
+    void coversFigureSkillsThresholdsSeniorityBandsEmptySharingAndInvalidProjectFilters() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        RateBenchmarkService emptyService = new RateBenchmarkService(mock(NetworkService.class), users, freelances, projects,
+            Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC));
+
+        // Confirmed & Expert seniority bands
+        User expertUser = sharing(99);
+        SkillDetail confirmed = new SkillDetail();
+        confirmed.setYears(5);
+        SkillDetail expert = new SkillDetail();
+        expert.setYears(16);
+        expertUser.setSkills(List.of("Kotlin", "Rust"));
+        expertUser.setSkillDetails(Map.of("Kotlin", confirmed, "Rust", expert));
+        assertThat(RateBenchmarkService.seniority(expertUser, "Kotlin")).isEqualTo(Seniority.CONFIRMED);
+        assertThat(RateBenchmarkService.seniority(expertUser, "Rust")).isEqualTo(Seniority.EXPERT);
+
+        // No active sharing users -> empty points
+        when(users.findByShareRatesTrue()).thenReturn(List.of());
+        when(users.sharingRates()).thenReturn(List.of());
+        assertThat(emptyService.points()).isEmpty();
+        assertThat(emptyService.figure(1L, "Java", null, null).median()).isNull();
+        assertThat(emptyService.skills(1L).skills()).isEmpty();
+
+        // Active sharing users with no matching freelances -> empty points
+        RateBenchmarkService noWs = new RateBenchmarkService(mock(NetworkService.class), users, freelances, projects,
+            Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC));
+        User u1 = sharing(1);
+        when(users.findByShareRatesTrue()).thenReturn(List.of(u1));
+        when(freelances.findByEmailIn(org.mockito.ArgumentMatchers.anyCollection())).thenReturn(List.of());
+        assertThat(noWs.points()).isEmpty();
+    }
+
+    @Test
+    void computesThresholdSkillsAndFiguresWhileSkippingMalformedOrStaleProjects() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        SkillDetail confirmed = new SkillDetail();
+        confirmed.setYears(5);
+
+        // Full 5-freelancer benchmark hitting threshold + filters + merge latest + skipped malformed projects
+        RateBenchmarkService full = new RateBenchmarkService(mock(NetworkService.class), users, freelances, projects,
+            Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC));
+        List<User> fiveUsers = List.of(sharing(1), sharing(2), sharing(3), sharing(4), sharing(5), sharing(6));
+        fiveUsers.get(0).setSkills(List.of("Java"));
+        fiveUsers.get(0).setSkillDetails(Map.of("Java", confirmed));
+        when(users.findByShareRatesTrue()).thenReturn(fiveUsers);
+        when(users.sharingRates()).thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
+        when(users.findById(1L)).thenReturn(java.util.Optional.of(fiveUsers.get(0)));
+        List<Freelance> fiveWs = new java.util.ArrayList<>();
+        List<Project> wonList = new java.util.ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            Freelance ws = new Freelance();
+            ws.setId((long) i * 10);
+            ws.setEmail("member" + i + "@example.com");
+            fiveWs.add(ws);
+            Project older = new Project();
+            older.setFreelance(ws);
+            older.setStatus(ProjectStatus.WON);
+            older.setDailyRate(500);
+            older.setStartDate(LocalDate.of(2025, 6, 1));
+            older.setTechStack("Java, , ");
+            older.setWorkMode(WorkMode.REMOTE);
+            Project newer = new Project();
+            newer.setFreelance(ws);
+            newer.setStatus(ProjectStatus.WON);
+            newer.setDailyRate(600 + i * 20);
+            newer.setCreatedAt(java.time.LocalDateTime.of(2026, 6, 1, 9, 0));
+            newer.setTechStack("Java");
+            newer.setWorkMode(WorkMode.REMOTE);
+            wonList.add(older);
+            wonList.add(newer);
+        }
+        // Extra skipped projects: null freelance, non-WON, null/zero rate, null date, stale date, null techStack
+        Project nullFl = new Project();
+        Project notWon = new Project();
+        notWon.setFreelance(fiveWs.get(0));
+        notWon.setStatus(ProjectStatus.LOST);
+        Project zeroRate = new Project();
+        zeroRate.setFreelance(fiveWs.get(0));
+        zeroRate.setStatus(ProjectStatus.WON);
+        zeroRate.setDailyRate(0);
+        Project noDate = new Project();
+        noDate.setFreelance(fiveWs.get(0));
+        noDate.setStatus(ProjectStatus.WON);
+        noDate.setDailyRate(600);
+        Project stale = new Project();
+        stale.setFreelance(fiveWs.get(0));
+        stale.setStatus(ProjectStatus.WON);
+        stale.setDailyRate(600);
+        stale.setStartDate(LocalDate.of(2020, 1, 1));
+        Project noStack = new Project();
+        noStack.setFreelance(fiveWs.get(0));
+        noStack.setStatus(ProjectStatus.WON);
+        noStack.setDailyRate(600);
+        noStack.setStartDate(LocalDate.of(2026, 5, 1));
+        wonList.addAll(List.of(nullFl, notWon, zeroRate, noDate, stale, noStack));
+
+        when(freelances.findByEmailIn(org.mockito.ArgumentMatchers.anyCollection())).thenReturn(fiveWs);
+        when(projects.findByFreelanceIdInAndStatus(org.mockito.ArgumentMatchers.anyCollection(),
+            org.mockito.ArgumentMatchers.eq(ProjectStatus.WON))).thenReturn(wonList);
+
+        assertThat(full.skills(1L).skills()).singleElement().satisfies(s -> assertThat(s.freelancers()).isEqualTo(5));
+        assertThat(full.figure(1L, "Java", null, RateRegion.REMOTE).median()).isEqualTo(660);
+        assertThat(full.figure(1L, "Java", Seniority.CONFIRMED, RateRegion.REMOTE).freelancers()).isEqualTo(1);
+    }
 }

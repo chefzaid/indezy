@@ -96,4 +96,42 @@ class SavedOfferSearchServiceTest {
         assertThat(service.alerts(3L).newOffers()).isZero();
         verify(offers, never()).count(any(Specification.class));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void coversDuplicateNameCreateUpdateListAndNonEmptyAlerts() {
+        when(searches.existsByFreelanceIdAndNameIgnoreCase(3L, "Java")).thenReturn(true);
+        assertThatThrownBy(() -> service.create(3L, new SavedOfferSearchRequest("Java", new OfferSearchRequest())))
+            .isInstanceOf(InvalidStateException.class);
+
+        SavedOfferSearch existing = new SavedOfferSearch();
+        existing.setId(9L);
+        existing.setName("Java");
+        existing.setFilters("{\"q\":\"java\"}");
+        existing.setLastOpenedAt(NOW.minusSeconds(3600));
+        when(searches.findByIdAndFreelanceId(9L, 3L)).thenReturn(Optional.of(existing));
+        when(searches.existsByFreelanceIdAndNameIgnoreCase(3L, "Taken")).thenReturn(true);
+        assertThatThrownBy(() -> service.update(3L, 9L, new SavedOfferSearchRequest("Taken", null)))
+            .isInstanceOf(InvalidStateException.class);
+
+        // Update with same name (case-insensitive) and null filters preserves filters
+        when(searches.save(existing)).thenReturn(existing);
+        when(offers.count(any(Specification.class))).thenReturn(4L);
+        SavedOfferSearchDto kept = service.update(3L, 9L, new SavedOfferSearchRequest("java", null));
+        assertThat(kept.getNewOffers()).isEqualTo(4L);
+        assertThat(kept.getFilters().getQ()).isEqualTo("java");
+
+        // Update with new unique name and new filters replaces both
+        when(searches.existsByFreelanceIdAndNameIgnoreCase(3L, "Kafka")).thenReturn(false);
+        OfferSearchRequest nextFilters = new OfferSearchRequest();
+        nextFilters.setQ("kafka");
+        SavedOfferSearchDto renamed = service.update(3L, 9L, new SavedOfferSearchRequest(" Kafka ", nextFilters));
+        assertThat(renamed.getName()).isEqualTo("Kafka");
+        assertThat(renamed.getFilters().getQ()).isEqualTo("kafka");
+
+        // list() and non-empty alerts()
+        when(searches.findByFreelanceIdOrderByNameAsc(3L)).thenReturn(List.of(existing));
+        assertThat(service.list(3L)).singleElement().satisfies(d -> assertThat(d.getNewOffers()).isEqualTo(4L));
+        assertThat(service.alerts(3L).newOffers()).isEqualTo(4L);
+    }
 }
