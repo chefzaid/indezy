@@ -1,6 +1,7 @@
 import { ActivityReportDay, PublicHoliday } from '../../../models/activity-report.models';
 import {
   applyBrush,
+  dayParts,
   dayState,
   fillBusinessDays,
   isWeekend,
@@ -130,5 +131,20 @@ describe('activity calendar util', () => {
     expect(dayState({ date: '2026-11-02', type: 'REMOTE', halfDay: true })).toBe('HALF_REMOTE');
     expect(dayState({ date: '2026-11-02', type: 'WORKED', halfDay: true })).toBe('HALF_WORKED');
     expect(dayState({ date: '2026-11-02', type: 'ABSENCE', halfDay: false })).toBe('ABSENCE');
+  });
+
+  it('defaults missing half-day period to morning and orders dayParts morning before afternoon', () => {
+    const legacyHalf: ActivityReportDay = { date: '2026-11-05', type: 'REMOTE', halfDay: true };
+    expect(applyBrush([legacyHalf], '2026-11-05', 'ONSITE')).toEqual([
+      { date: '2026-11-05', type: 'REMOTE', halfDay: true, period: 'MORNING' },
+      { date: '2026-11-05', type: 'ONSITE', halfDay: true, period: 'AFTERNOON' }
+    ]);
+
+    const parts = dayParts([
+      { date: '2026-11-05', type: 'ONSITE', halfDay: true, period: 'AFTERNOON' },
+      { date: '2026-11-05', type: 'REMOTE', halfDay: true, period: 'MORNING' },
+      { date: '2026-11-06', type: 'WORKED', halfDay: false }
+    ], '2026-11-05');
+    expect(parts.map(part => part.period)).toEqual(['MORNING', 'AFTERNOON']);
   });
 });

@@ -1,18 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { EMPTY, Subject, of, throwError } from 'rxjs';
 import fr from '../../../../assets/i18n/fr.json';
 import { ContactDto } from '../../../models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ActivityValidatorDialogComponent, ActivityValidatorDialogData } from './activity-validator-dialog.component';
 
 describe('ActivityValidatorDialogComponent', () => {
   let contacts: jasmine.SpyObj<ContactService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let dialogRef: jasmine.SpyObj<MatDialogRef<ActivityValidatorDialogComponent>>;
+  let backdrop$: Subject<MouseEvent>;
 
   const jean: ContactDto = { id: 12, firstName: 'Jean', lastName: 'Dupont', email: 'jean@capgemini.example', clientId: 5 };
   const nameless: ContactDto = { id: 13, firstName: 'Léa', lastName: 'Martin', email: null, clientId: 3, clientName: 'Société Générale' };
@@ -25,7 +27,13 @@ describe('ActivityValidatorDialogComponent', () => {
       return found instanceof Error ? throwError(() => found) : of(found ?? []);
     });
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
-    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    backdrop$ = new Subject<MouseEvent>();
+    dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: jasmine.createSpy('close'),
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => EMPTY,
+      afterClosed: () => EMPTY
+    });
     TestBed.configureTestingModule({
       imports: [ActivityValidatorDialogComponent, TranslateModule.forRoot()],
       providers: [
@@ -33,6 +41,7 @@ describe('ActivityValidatorDialogComponent', () => {
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: ContactService, useValue: contacts },
         { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
         { provide: AuthService, useValue: { getUser: () => ({ id: 1 }) } }
       ]
     });
@@ -164,5 +173,17 @@ describe('ActivityValidatorDialogComponent', () => {
     const emptyFixture = create({ companies: [], sending: true }, {});
     expect(emptyFixture.componentInstance.loaded).toBeTrue();
     expect(emptyFixture.componentInstance.form.controls.contactId.value).toBe(emptyFixture.componentInstance.newContact);
+
+    // Backdrop clicks evaluate askBeforeClosing predicate across clean, added-dirty, secondary-dirty, and saving states
+    const comp = emptyFixture.componentInstance;
+    backdrop$.next(new MouseEvent('click'));
+    comp.form.controls.added.markAsDirty();
+    backdrop$.next(new MouseEvent('click'));
+    comp.form.controls.added.markAsPristine();
+    comp.form.controls.addedSecondary.markAsDirty();
+    backdrop$.next(new MouseEvent('click'));
+    comp.isSaving = true;
+    backdrop$.next(new MouseEvent('click'));
+    expect(dialogRef.close).toHaveBeenCalledTimes(4);
   });
 });

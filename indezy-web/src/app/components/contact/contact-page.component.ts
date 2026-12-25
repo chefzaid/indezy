@@ -15,6 +15,7 @@ import { SupportService } from '../../services/support/support.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { PublicSeoService } from '../../shared/services/public-seo.service';
+import { currentLanguage, documentLanguage } from '../../shared/locale/app-locale';
 import { trimmed, trimmedEmail } from '../../shared/utils/trimmed-email';
 
 /** An address with a domain holding a dot, as the server asks: `name@example` is refused before sending. */
@@ -42,12 +43,11 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
 
   ngOnInit(): void {
     if (!this.auth.isAuthenticated()) {
-      const lang: 'fr' | 'en' = (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
       this.seo.apply({
         title: `${this.translate.instant('contact.title')} – Indezy`,
         description: this.translate.instant('contact.intro'),
         canonicalPath: '/contact',
-        language: lang
+        language: currentLanguage(this.translate)
       });
     }
   }
@@ -87,10 +87,9 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
     const email = value.email.trim();
     this.sending = true;
     this.error = null;
-    const lang = this.translate.getCurrentLang?.() || this.translate.currentLang || '';
     this.support.contact({
       email, kind: value.kind, subject: value.subject.trim(), description: value.description.trim(),
-      language: lang.startsWith('en') ? 'EN' : 'FR', website: value.website || null
+      language: documentLanguage(this.translate), website: value.website || null
     }).subscribe({
       next: () => {
         this.sending = false;

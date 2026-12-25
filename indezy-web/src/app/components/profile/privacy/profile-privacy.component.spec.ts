@@ -130,6 +130,14 @@ describe('ProfilePrivacyComponent', () => {
     toggle(element, 'privateCard').click();
     expect(network.setPrivate).toHaveBeenCalledWith(true);
 
+    messages.saveMessaging.and.returnValue(of({ ...messaging, requests: false, readReceipts: false, typing: false }));
+    toggle(element, 'requests').click();
+    toggle(element, 'readReceipts').click();
+    toggle(element, 'typing').click();
+    expect(messages.saveMessaging).toHaveBeenCalledWith({ requests: false });
+    expect(messages.saveMessaging).toHaveBeenCalledWith({ readReceipts: false });
+    expect(messages.saveMessaging).toHaveBeenCalledWith({ typing: false });
+
     users.getNotificationSettings.and.returnValue(throwError(() => new Error('down')));
     users.getUserPreferences.and.returnValue(throwError(() => new Error('down')));
     network.membership.and.returnValue(throwError(() => new Error('down')));

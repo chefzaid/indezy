@@ -316,5 +316,26 @@ describe('MemberDirectoryComponent', () => {
     network.follow.and.returnValue(of({ ...page, followed: true }));
     component.toggleFollow('fresh_u');
     expect(component.isFollowed('fresh_u')).toBeTrue();
+
+    // Null membership handle falls back to '' when loading following/followers
+    network.membership.and.returnValue(of({ joined: true, handle: null } as unknown as NetworkMembership));
+    network.following.and.returnValue(of([]));
+    network.followers.and.returnValue(of([]));
+    component.show('following');
+    expect(network.following).toHaveBeenCalledWith('');
+    expect(network.followers).toHaveBeenCalledWith('');
+  });
+
+  it('ignores redundant queryParamMap updates when neither tab nor skill changed', async () => {
+    setUp();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?skill=Kafka');
+    const fixture = TestBed.createComponent(MemberDirectoryComponent);
+    fixture.detectChanges();
+    expect(network.directory).toHaveBeenCalledTimes(1);
+
+    await router.navigateByUrl('/?skill=Kafka&extra=1');
+    fixture.detectChanges();
+    expect(network.directory).toHaveBeenCalledTimes(1);
   });
 });

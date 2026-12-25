@@ -190,5 +190,16 @@ describe('AdminAccountsComponent', () => {
     admin.resendVerification.and.returnValue(throwError(() => new Error('500')));
     component.resendVerification(alice);
     expect(notifications.error).toHaveBeenCalledTimes(3);
+
+    // Reload before any result is populated falls back to page 0, and toggle handles undefined names
+    component.result = undefined;
+    component.reload();
+    tick(250);
+    expect(admin.accounts).toHaveBeenCalledWith('', 0, 'disabled');
+
+    confirm.confirm.and.returnValue(of(false));
+    const nameless = { ...alice, firstName: undefined, lastName: undefined } as unknown as AdminAccount;
+    component.toggle(nameless);
+    expect(confirm.confirm).toHaveBeenCalledWith(jasmine.objectContaining({ messageParams: { name: 'alice@example.com' } }));
   }));
 });

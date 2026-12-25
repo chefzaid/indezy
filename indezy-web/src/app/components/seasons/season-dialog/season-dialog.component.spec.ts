@@ -132,4 +132,26 @@ describe('SeasonDialogComponent submissions', () => {
     component.onCancel();
     expect(dialog.close).toHaveBeenCalledWith();
   });
+
+  it('reopens a closed season only when its end date is cleared or moved to today or later', () => {
+    service.update.and.returnValue(of(saved));
+    const closedSeason: Season = { ...saved, startDate: '2019-09-01', closed: true, endDate: '2020-01-01', version: 3 };
+
+    // End date still in the past -> stays closed (closed not set to false)
+    const past = create(closedSeason);
+    past.onSubmit();
+    expect(service.update.calls.mostRecent().args[1].closed).toBeUndefined();
+
+    // End date cleared -> reopened (closed: false)
+    const cleared = create(closedSeason);
+    cleared.seasonForm.patchValue({ endDate: null });
+    cleared.onSubmit();
+    expect(service.update.calls.mostRecent().args[1].closed).toBeFalse();
+
+    // End date extended into the future -> reopened (closed: false)
+    const future = create(closedSeason);
+    future.seasonForm.patchValue({ endDate: new Date(2099, 11, 31) });
+    future.onSubmit();
+    expect(service.update.calls.mostRecent().args[1].closed).toBeFalse();
+  });
 });

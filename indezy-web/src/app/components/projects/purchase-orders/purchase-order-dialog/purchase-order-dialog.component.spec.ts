@@ -2,22 +2,37 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { EMPTY, of, Subject } from 'rxjs';
 
 import { PurchaseOrder, PurchaseOrderAmendment } from '../../../../models';
+import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog.service';
 import { PurchaseOrderDialogComponent, PurchaseOrderDialogData } from './purchase-order-dialog.component';
 import en from '../../../../../assets/i18n/en.json';
 
 describe('PurchaseOrderDialogComponent', () => {
   let close: jasmine.Spy;
+  let backdrop$: Subject<MouseEvent>;
   const order = {
     id: 4, number: 'BC-118', periodStart: '2026-09-01', periodEnd: null, dayCeiling: 40, amountCeiling: null, notes: 'Procurement'
   } as PurchaseOrder;
 
   function create(data: PurchaseOrderDialogData): PurchaseOrderDialogComponent {
     close = jasmine.createSpy('close');
+    backdrop$ = new Subject<MouseEvent>();
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close,
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => EMPTY,
+      afterClosed: () => EMPTY
+    });
     TestBed.configureTestingModule({
       imports: [PurchaseOrderDialogComponent, TranslateModule.forRoot()],
-      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: MAT_DIALOG_DATA, useValue: data }, { provide: MatDialogRef, useValue: { close } }]
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } }
+      ]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
@@ -76,5 +91,19 @@ describe('PurchaseOrderDialogComponent', () => {
     const component = create({ amendment, amends: order });
     expect(component.titleKey).toBe('purchaseOrders.editAmendmentTitle');
     expect(component.form.valid).toBeTrue();
+  });
+
+  it('evaluates askBeforeClosing on backdrop clicks for clean, dirty, and draft dialogs', () => {
+    const clean = create({});
+    backdrop$.next(new MouseEvent('click'));
+    clean.form.markAsDirty();
+    backdrop$.next(new MouseEvent('click'));
+    expect(close).toHaveBeenCalledTimes(2);
+
+    TestBed.resetTestingModule();
+    const draft = { amendsId: null, number: 'BC-9', periodStart: '2026-10-01', periodEnd: null, dayCeiling: 5, amountCeiling: null, notes: null };
+    create({ order, draft });
+    backdrop$.next(new MouseEvent('click'));
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

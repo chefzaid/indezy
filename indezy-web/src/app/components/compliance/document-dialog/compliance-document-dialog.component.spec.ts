@@ -2,18 +2,33 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
+import { EMPTY, of, Subject } from 'rxjs';
 
 import { ComplianceDocument } from '../../../models';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ComplianceDocumentDialogComponent, ComplianceDocumentDialogData } from './compliance-document-dialog.component';
 
 describe('ComplianceDocumentDialogComponent', () => {
   let close: jasmine.Spy;
+  let backdrop$: Subject<MouseEvent>;
 
   function create(data: ComplianceDocumentDialogData): ComplianceDocumentDialogComponent {
     close = jasmine.createSpy('close');
+    backdrop$ = new Subject<MouseEvent>();
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close,
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => EMPTY,
+      afterClosed: () => EMPTY
+    });
     TestBed.configureTestingModule({
       imports: [ComplianceDocumentDialogComponent, TranslateModule.forRoot()],
-      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: MAT_DIALOG_DATA, useValue: data }, { provide: MatDialogRef, useValue: { close } }]
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } }
+      ]
     });
     const fixture = TestBed.createComponent(ComplianceDocumentDialogComponent);
     fixture.detectChanges();
@@ -74,5 +89,21 @@ describe('ComplianceDocumentDialogComponent', () => {
     component.save();
     expect(close).toHaveBeenCalledWith({ file: null, details: { type: 'IDENTITY', label: 'Passport', issuedOn: '2020-01-01',
       expiresOn: '2030-01-01' } });
+  });
+
+  it('evaluates askBeforeClosing on backdrop clicks and handles null label', () => {
+    const clean = create({});
+    backdrop$.next(new MouseEvent('click'));
+    clean.form.markAsDirty();
+    backdrop$.next(new MouseEvent('click'));
+    expect(close).toHaveBeenCalledTimes(2);
+
+    TestBed.resetTestingModule();
+    const file = new File(['%PDF'], 'a.pdf');
+    const written = create({ written: { file, details: { type: 'IDENTITY', label: null, issuedOn: null, expiresOn: null } } });
+    backdrop$.next(new MouseEvent('click'));
+    written.form.patchValue({ label: null });
+    written.save();
+    expect(close).toHaveBeenCalledWith({ file, details: { type: 'IDENTITY', label: null, issuedOn: null, expiresOn: null } });
   });
 });

@@ -243,5 +243,22 @@ describe('CvVersionsComponent', () => {
     fixture.detectChanges();
     expect(component.renaming).toBeNull();
     expect(component.versions).toEqual([]);
+
+    // Null-label restore, startRename, and unversioned rename (response without version)
+    const unlabeled: CvVersion = { ...VERSION, label: null, version: undefined };
+    component.versions = [unlabeled];
+    service.review.and.returnValue(of({
+      headline: { before: 'Dev', after: 'Lead Kafka' }, summary: { before: null, after: null },
+      skillsBefore: [], skills: [], missions: [], positions: []
+    }));
+    component.restore(unlabeled);
+    expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual(jasmine.objectContaining({ versionLabel: '' }));
+
+    component.startRename(unlabeled);
+    expect(component.labelDraft).toBe('');
+    component.labelDraft = 'Fresh';
+    service.rename.and.returnValue(of({ ...unlabeled, label: 'Fresh', version: undefined }));
+    component.saveLabel(unlabeled);
+    expect(component.versions[0].label).toBe('Fresh');
   });
 });

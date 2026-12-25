@@ -14,6 +14,10 @@ describe('buildQrCodeSvg', () => {
     const qr = buildQrCodeSvg(longUri);
     expect(qr).not.toBeNull();
     expect(qr!.size).toBeGreaterThanOrEqual(45 + 8);
+    // Version 10 payload (> 230 bytes) exercises 16-bit character count and uneven RS blocks
+    const v10 = buildQrCodeSvg('a'.repeat(250));
+    expect(v10).not.toBeNull();
+    expect(v10!.size).toBe(57 + 8);
     expect(buildQrCodeSvg('x'.repeat(400))).toBeNull();
   });
 });
