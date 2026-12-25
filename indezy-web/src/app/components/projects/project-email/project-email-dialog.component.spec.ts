@@ -373,4 +373,46 @@ describe('ProjectEmailDialogComponent', () => {
       dossier: true, useKeptCv: true, cvVersionId: null
     }));
   });
+
+  it('covers polish/undo/overwrite edge guards, English send without projectId, and disabled booking link', () => {
+    const bookingDisabled: BookingPage = { slug: 'ada', settings: { enabled: false } } as BookingPage;
+    const noRateProject = {
+      role: 'Lead', clientId: 3, clientName: 'Airbus',
+      contact: { id: 50, email: 'anon@airbus.fr' } as ContactDto
+    };
+    const fixture = create(() => {
+      contacts.emailStatus.and.returnValue(of({ available: true, sentToday: 0, dailyMax: 50 }));
+      users.getUserProfile.and.returnValue(of({ email: 'me@x.fr' } as UserProfile));
+      TestBed.overrideProvider(BookingService, { useValue: { page: () => of(bookingDisabled) } });
+    }, noRateProject);
+    const component = fixture.componentInstance;
+
+    // undoPolish before polishing is a no-op; unknown template key in fill() is a no-op
+    component.undoPolish();
+    component.form.patchValue({ template: 'non-existent' });
+    component.fill();
+
+    // polish with empty subject returned keeps existing subject; beforePolish triggers overwriteWarning
+    component.form.patchValue({ subject: 'KeepMe', body: 'Hello' });
+    ai.polish.and.returnValue(of({ subject: '', body: 'Polished' }));
+    component.polish('FORMAL');
+    expect(component.form.value.subject).toBe('KeepMe');
+    component.onSelectionChange();
+    expect(component.overwriteWarning).toBeTrue();
+
+    // polish guard while already polishing
+    component.polishing = true;
+    ai.polish.calls.reset();
+    component.polish('SHORTER');
+    expect(ai.polish).not.toHaveBeenCalled();
+    component.polishing = false;
+
+    // English send with no projectId and contact without firstName/lastName
+    TestBed.inject(TranslateService).use('en');
+    contacts.sendEmail.and.returnValue(of({ id: 1, occurredOn: '2026-11-22', channel: 'EMAIL', direction: 'OUTGOING' }));
+    component.form.patchValue({ recipient: 50, subject: 'Hi', body: 'Body', dossier: false });
+    component.send();
+    expect(contacts.sendEmail).toHaveBeenCalledWith(50, jasmine.objectContaining({ projectId: null, language: 'EN' }));
+    expect(notifications.success).toHaveBeenCalledWith('emails.send.sent', undefined, { name: '' });
+  });
 });

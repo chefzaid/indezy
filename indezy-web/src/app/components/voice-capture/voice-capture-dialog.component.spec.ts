@@ -150,4 +150,52 @@ describe('VoiceCaptureDialogComponent', () => {
       win.webkitSpeechRecognition = origWebkit;
     }
   });
+
+  it('handles missing SpeechRecognition, French dictation, null proposal fields, and empty commit fields', () => {
+    const win = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    const origStd = win.SpeechRecognition;
+    const origWebkit = win.webkitSpeechRecognition;
+    win.SpeechRecognition = undefined;
+    win.webkitSpeechRecognition = undefined;
+    try {
+      const { comp, service } = setup();
+      comp.toggleDictation();
+      expect(comp.listening()).toBeFalse();
+
+      // Parse response with all nullable fields null
+      const sparse: VoiceParseResponse = {
+        usedAi: false,
+        client: { matchedClientId: null, companyName: null, city: null, isFinal: null as unknown as boolean, candidates: [] },
+        contact: { matchedContactId: null, firstName: null, lastName: null, jobTitle: null, email: null, phone: null, candidates: [] },
+        project: { enabled: false, matchedProjectId: null, role: null, dailyRate: null, remoteDaysPerMonth: null, city: null, startDate: null, status: null as unknown as ProjectStatus },
+        interaction: { channel: null as unknown as 'PHONE', direction: null as unknown as 'INCOMING', summary: null, nextActionOn: null, nextActionLabel: null }
+      };
+      service.parseNote.and.returnValue(of(sparse));
+      comp.transcript.set('Quick note');
+      comp.parse();
+      expect(comp.status()).toBe(ProjectStatus.CONTACT);
+      expect(comp.channel()).toBe('PHONE');
+      expect(comp.direction()).toBe('INCOMING');
+
+      // Commit with null proposal and blank fields sends null values and false flags
+      comp.proposal.set(null);
+      comp.companyName.set('   ');
+      comp.firstName.set('   ');
+      comp.summary.set('   ');
+      comp.nextActionOn.set('   ');
+      comp.nextActionLabel.set('   ');
+      service.commit.and.returnValue(of({
+        clientId: null, clientName: null, contactId: null, contactName: null,
+        projectId: null, projectRole: null, interactionId: null, nextActionStepId: null
+      }));
+      comp.commit();
+      expect(service.commit).toHaveBeenCalledWith(jasmine.objectContaining({
+        includeClient: false, includeContact: false, existingProjectId: null,
+        workCity: null, startDate: null, summary: null, nextActionOn: null, nextActionLabel: null
+      }));
+    } finally {
+      win.SpeechRecognition = origStd;
+      win.webkitSpeechRecognition = origWebkit;
+    }
+  });
 });

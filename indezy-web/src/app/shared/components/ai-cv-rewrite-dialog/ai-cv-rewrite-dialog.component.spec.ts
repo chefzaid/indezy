@@ -399,4 +399,71 @@ describe('AiCvRewriteDialogComponent', () => {
     expect(component.errorKey).toBe('ai.keptCv.noProse');
     expect(component.rewriting).toBeFalse();
   });
+
+  it('covers changed summary block, phrase limits, ask/refine/saveProfile/saveVersion guards, and null user/file error', () => {
+    const withSummaryChange: AiCvRewrite = {
+      ...REWRITE,
+      summary: { before: 'Dix ans de Java.', after: 'Douze ans de Java et architecture distribuée.' }
+    };
+    const { component } = create({ tailored: { rewrite: withSummaryChange, language: 'FR' }, projectId: 42 });
+    expect(component.blocks.map(b => b.key)).toContain('summary');
+
+    // Empty phrase ignored & capped at 10 locked phrases
+    component.addPhrase({ value: '   ', chipInput: { clear: () => undefined } } as unknown as MatChipInputEvent);
+    expect(component.lockedPhrases).toEqual([]);
+    for (let i = 0; i < 12; i++) {
+      component.addPhrase({ value: `P${i}`, chipInput: { clear: () => undefined } } as unknown as MatChipInputEvent);
+    }
+    expect(component.lockedPhrases.length).toBe(10);
+
+    // askQuestions guard when no unlocked kept blocks remain
+    component.blocks.forEach(b => { b.keep = false; });
+    component.askQuestions();
+    expect(ai.cvQuestions).not.toHaveBeenCalled();
+
+    // refine guard when block not kept
+    component.refine(component.blocks[0], 'SHORTER');
+    expect(ai.refineCv).not.toHaveBeenCalled();
+
+    // saveProfile guards: blank name, savingProfile, keepSkills=false, 409 limit
+    component.profileName = '   ';
+    component.saveProfile();
+    expect(cvProfiles.create).not.toHaveBeenCalled();
+    component.profileName = 'Tech Lead';
+    component.keepSkills = false;
+    cvProfiles.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.saveProfile();
+    expect(cvProfiles.create).toHaveBeenCalledWith(jasmine.objectContaining({ skills: null }));
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
+
+    // saveVersion with blank label sends null; savingVersion guard blocks double-submit
+    versions.create.and.returnValue(of({ id: 2 } as CvVersion));
+    component.versionLabel = '   ';
+    component.saveVersion();
+    expect(versions.create).toHaveBeenCalledWith(42, jasmine.any(Object), 'FR', null);
+    component.savingVersion = true;
+    versions.create.calls.reset();
+    component.saveVersion();
+    expect(versions.create).not.toHaveBeenCalled();
+
+    // ProfileCvService.info error leaves keptFile null
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [AiCvRewriteDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: AiService, useValue: ai },
+        { provide: NotificationService, useValue: notifications },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: null },
+        { provide: ProfileCvService, useValue: { info: () => throwError(() => new Error('down')) } },
+        { provide: CvProfileService, useValue: cvProfiles },
+        { provide: CvVersionService, useValue: versions },
+        { provide: ProjectService, useValue: projects },
+        { provide: AuthService, useValue: { getUser: () => null } }
+      ]
+    });
+    const f = TestBed.createComponent(AiCvRewriteDialogComponent);
+    f.detectChanges();
+    expect(f.componentInstance.keptFile).toBeNull();
+  });
 });

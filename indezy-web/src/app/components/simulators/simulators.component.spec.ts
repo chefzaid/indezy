@@ -426,4 +426,54 @@ describe('SimulatorsComponent', () => {
     component.exportScenarioPdf(scenario);
     expect(api.exportPdf).toHaveBeenCalledWith(1, 'EN');
   }));
+
+  it('covers zero prefill fallbacks, empty compare/steps, out-of-range tab, null canvas context, and scenario edge paths', fakeAsync(() => {
+    // Out-of-range tab falls back to compare; annualRevenuePreview handles zero tjm/billedDays + forfaitRevenue
+    component.onTabChange(99);
+    expect(component.view).toBe('compare');
+    component.input = { ...component.input, tjm: 0, billedDays: 0, forfaitRevenue: 15000 };
+    expect(component.annualRevenuePreview).toBe(15000);
+
+    // Prefill with zero values keeps existing/default values
+    api.prefill.and.returnValue(of({
+      tjm: 0, billedDays: 0, annualExpenses: 0, kmPerYear: 0,
+      vehicleHorsepower: 0, vehicleElectric: false, legalForm: null, vatExempt: true, accidentWorkRate: 0
+    }));
+    component.prefillFromWorkspace();
+    expect(component.input.expenses.vehicleHorsepower).toBe(5);
+    expect(component.input.remuneration.accidentWorkRate).toBe(1.0);
+
+    // Compare with empty results sets inspectedResult to null; missing previous inspected status falls back to results[0]
+    component.inspectedResult = mockResult('PORTAGE');
+    api.compare.and.returnValue(of({ taxYear: 2026, results: [mockResult('MICRO_BNC')], bestByCash: 'MICRO_BNC', bestByWealth: 'MICRO_BNC' }));
+    component.runCompare();
+    expect(component.inspectedResult?.status).toBe('MICRO_BNC');
+
+    const canvas = document.createElement('canvas');
+    spyOn(canvas, 'getContext').and.returnValue(null);
+    component.compareChartRef = { nativeElement: canvas };
+    tick(10);
+
+    api.compare.and.returnValue(of({ taxYear: 2026, results: [], bestByCash: 'MICRO_BNC', bestByWealth: 'MICRO_BNC' }));
+    component.runCompare();
+    tick(10);
+    expect(component.inspectedResult).toBeNull();
+
+    // Empty multiYearSteps fallback when adding a year
+    component.multiYearSteps = [];
+    component.addProjectionYear();
+    expect(component.multiYearSteps[0].status).toBe('SASU_IS');
+
+    // Scenario with null description & deleting non-active editing scenario
+    const sNullDesc: SimulationScenario = { ...scenario, id: 7, description: null };
+    component.editingScenarioId = 99;
+    component.loadScenarioIntoEditor(sNullDesc);
+    expect(component.scenarioDescription).toBe('');
+    component.scenarioDescription = '   ';
+    component.saveScenario();
+    expect(api.updateScenario).toHaveBeenCalledWith(7, jasmine.objectContaining({ description: null }));
+    component.editingScenarioId = 99;
+    component.deleteScenario(sNullDesc);
+    expect(component.editingScenarioId).toBe(99);
+  }));
 });
