@@ -295,12 +295,15 @@ public class YearlyReviewService {
         LocalDate end = end(project);
         double days;
         boolean fullyReported;
-        if (start == null) {
-            int firstMonth = reportedByMonth.keySet().stream().mapToInt(Integer::intValue).min().orElse(1);
-            int lastMonth = reportedByMonth.keySet().stream().mapToInt(Integer::intValue).max().orElse(firstMonth);
-            start = YearMonth.of(year, firstMonth).atDay(1);
-            end = YearMonth.of(year, lastMonth).atEndOfMonth();
-            days = reportedByMonth.values().stream().mapToDouble(Double::doubleValue).sum();
+        if (start == null || !coversYear(project, first, last)) {
+            if (start == null) {
+                int firstMonth = reportedByMonth.keySet().stream().mapToInt(Integer::intValue).min().orElse(1);
+                int lastMonth = reportedByMonth.keySet().stream().mapToInt(Integer::intValue).max().orElse(firstMonth);
+                start = YearMonth.of(year, firstMonth).atDay(1);
+                end = YearMonth.of(year, lastMonth).atEndOfMonth();
+            }
+            double sum = reportedByMonth.values().stream().mapToDouble(Double::doubleValue).sum();
+            days = Math.round(sum * 2) / 2.0;
             fullyReported = true;
         } else if (reportedByMonth.isEmpty()) {
             days = estimatedDays(project, first, last);
@@ -311,7 +314,9 @@ public class YearlyReviewService {
             int perYear = Objects.requireNonNullElse(project.getDaysPerYear(), DEFAULT_DAYS_PER_YEAR);
             double sum = 0;
             boolean allCovered = true;
-            for (int month = from.getMonthValue(); month <= to.getMonthValue(); month++) {
+            int startMonth = from.getMonthValue();
+            int endMonth = to.getMonthValue();
+            for (int month = startMonth; month <= endMonth; month++) {
                 if (reportedByMonth.containsKey(month)) {
                     sum += reportedByMonth.get(month);
                 } else {
@@ -320,6 +325,11 @@ public class YearlyReviewService {
                     LocalDate segStart = from.isAfter(ym.atDay(1)) ? from : ym.atDay(1);
                     LocalDate segEnd = to.isBefore(ym.atEndOfMonth()) ? to : ym.atEndOfMonth();
                     sum += estimatedDaysForRange(segStart, segEnd, first.lengthOfYear(), perYear);
+                }
+            }
+            for (Map.Entry<Integer, Double> entry : reportedByMonth.entrySet()) {
+                if (entry.getKey() < startMonth || entry.getKey() > endMonth) {
+                    sum += entry.getValue();
                 }
             }
             days = Math.round(sum * 2) / 2.0;

@@ -268,4 +268,30 @@ class YearlyReviewServiceTest {
         assertThat(svc.renderPdf(1L, 2026, dev.swirlit.indezy.model.enums.DocumentLanguage.FR).fileName())
             .isEqualTo("indezy-bilan-2026.pdf");
     }
+
+    @Test
+    void handlesValidatedReportsOutsidePlannedDatesWithoutNegativeDays() {
+        // Mission ended in 2025 but received a validated overrun CRA in Jan 2026
+        Project priorYear = mission(20L, "Legacy", LocalDate.of(2025, 1, 1), 11, 600, 218);
+        ActivityReport janOverrun = report(priorYear, 2026, 1, 5, ActivityReportStatus.VALIDATED);
+
+        // Mission scheduled for 2027 but received a validated prep CRA in Dec 2026
+        Project nextYear = mission(21L, "Upcoming", LocalDate.of(2027, 6, 1), 6, 700, 218);
+        ActivityReport decPrep = report(nextYear, 2026, 12, 4, ActivityReportStatus.VALIDATED);
+
+        // Mission scheduled Mar-Apr 2026 with an extra validated CRA in May 2026
+        Project extended = mission(22L, "Extended", LocalDate.of(2026, 3, 1), 2, 500, 218);
+        ActivityReport mar = report(extended, 2026, 3, 20, ActivityReportStatus.VALIDATED);
+        ActivityReport apr = report(extended, 2026, 4, 18, ActivityReportStatus.VALIDATED);
+        ActivityReport may = report(extended, 2026, 5, 6, ActivityReportStatus.VALIDATED);
+
+        List<Mission> missions = YearlyReviewService.missions(
+            List.of(priorYear, nextYear, extended), List.of(janOverrun, decPrep, mar, apr, may), 2026);
+
+        assertThat(missions).extracting(Mission::role, Mission::days, Mission::reported, Mission::revenue)
+            .containsExactly(
+                tuple("Legacy", 5.0, true, 3_000L),
+                tuple("Extended", 44.0, true, 22_000L),
+                tuple("Upcoming", 4.0, true, 2_800L));
+    }
 }

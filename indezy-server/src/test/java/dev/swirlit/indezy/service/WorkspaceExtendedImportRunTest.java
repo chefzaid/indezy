@@ -483,4 +483,55 @@ class WorkspaceExtendedImportRunTest {
         assertThat(bad.get(Kind.BILLING).invalid()).isEqualTo(1);
         assertThat(bad.get(Kind.CV_PROFILES).invalid()).isEqualTo(1);
     }
+
+    @Test
+    void previewWithMultiplePendingParentsDoesNotCollideIdsOrRejectNewContactRelations() throws Exception {
+        String json = """
+            {
+              "invoices": [
+                {"kind": "INVOICE", "clientId": 10, "periodStart": "2026-01-01", "periodEnd": "2026-01-31",
+                  "lines": [{"description": "Dev", "quantity": 10, "unitPrice": 600, "vatRate": 20}]},
+                {"kind": "INVOICE", "clientId": 11, "periodStart": "2026-01-01", "periodEnd": "2026-01-31",
+                  "lines": [{"description": "Dev", "quantity": 10, "unitPrice": 600, "vatRate": 20}]}
+              ],
+              "quotes": [
+                {"clientId": 10, "validityDays": 30, "lines": [{"description": "Audit", "quantity": 5, "unitPrice": 700, "vatRate": 20}]},
+                {"clientId": 11, "validityDays": 30, "lines": [{"description": "Audit", "quantity": 5, "unitPrice": 700, "vatRate": 20}]}
+              ],
+              "activityReports": [
+                {"projectId": 20, "year": 2026, "month": 1, "days": []},
+                {"projectId": 21, "year": 2026, "month": 1, "days": []}
+              ],
+              "purchaseOrders": [
+                {"projectId": 20, "number": "PO-1", "amendments": []},
+                {"projectId": 21, "number": "PO-1", "amendments": []}
+              ],
+              "contactInteractions": [
+                {"contactId": 30, "occurredOn": "2026-01-15", "channel": "PHONE", "direction": "OUTGOING", "summary": "Hello"},
+                {"contactId": 31, "occurredOn": "2026-01-15", "channel": "PHONE", "direction": "OUTGOING", "summary": "Hello"}
+              ],
+              "contactRelations": [
+                {"contactId": 30, "otherId": 31, "otherName": "Bob", "note": "Peers"},
+                {"contactId": 31, "otherId": 30, "otherName": "Alice", "note": "Dup reverse"},
+                {"contactId": 30, "otherId": 32, "otherName": "Carol", "note": "Second pair"},
+                {"contactId": 30, "otherId": 30, "otherName": "Self"}
+              ]
+            }
+            """;
+        long pending = WorkspaceImportRun.PENDING;
+        var preview = new WorkspaceExtendedImportRun(1L, writers, validator, false,
+            Map.of(10L, pending, 11L, pending),
+            Map.of(30L, pending, 31L, pending, 32L, pending),
+            Map.of(20L, pending, 21L, pending));
+        Map<Kind, WorkspaceImportReport.Section> result = byKind(preview.run(read(json, WorkspaceImportFile.class)));
+
+        assertThat(result.get(Kind.INVOICES).added()).isEqualTo(2);
+        assertThat(result.get(Kind.QUOTES).added()).isEqualTo(2);
+        assertThat(result.get(Kind.ACTIVITY_REPORTS).added()).isEqualTo(2);
+        assertThat(result.get(Kind.PURCHASE_ORDERS).added()).isEqualTo(2);
+        assertThat(result.get(Kind.CONTACT_INTERACTIONS).added()).isEqualTo(2);
+        assertThat(result.get(Kind.CONTACT_RELATIONS).added()).isEqualTo(2);
+        assertThat(result.get(Kind.CONTACT_RELATIONS).duplicates()).isEqualTo(1);
+        assertThat(result.get(Kind.CONTACT_RELATIONS).invalid()).isEqualTo(1);
+    }
 }

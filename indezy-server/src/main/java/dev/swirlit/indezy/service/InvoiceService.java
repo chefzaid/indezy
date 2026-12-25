@@ -161,6 +161,7 @@ public class InvoiceService {
                     inEuros(invoice, due), invoice.getDueDate(),
                     ChronoUnit.DAYS.between(invoice.getDueDate(), today), invoice.getRemindedOn());
             })
+            .filter(item -> item.getTotal().signum() > 0)
             .toList();
     }
 
@@ -481,9 +482,19 @@ public class InvoiceService {
             invoice.setPurchaseOrderNumber(activePurchaseOrderNumber(invoice, issued));
         }
         invoice.setStatus(InvoiceStatus.ISSUED);
-        if (credited != null && creditedTotal(credited).compareTo(InvoiceTotals.of(credited.getLines()).total()) >= 0) {
-            credited.setStatus(InvoiceStatus.CREDITED);
-            expenses.release(credited.getId());
+        if (credited != null) {
+            BigDecimal originalTotal = InvoiceTotals.of(credited.getLines()).total();
+            BigDecimal totalCredited = creditedTotal(credited);
+            if (totalCredited.compareTo(originalTotal) >= 0) {
+                credited.setStatus(InvoiceStatus.CREDITED);
+                expenses.release(credited.getId());
+            } else if (credited.getStatus() == InvoiceStatus.ISSUED && credited.getPaidAmount() != null &&
+                    credited.getPaidAmount().compareTo(originalTotal.subtract(totalCredited).max(BigDecimal.ZERO)) >= 0) {
+                credited.setStatus(InvoiceStatus.PAID);
+                if (credited.getPaidOn() == null) {
+                    credited.setPaidOn(issued);
+                }
+            }
         }
         log.info("Workspace {} issued invoice {}", freelanceId, invoice.getId());
         webhooks.publish(freelanceId, invoice.isCreditNote() ? WebhookEvent.CREDIT_NOTE_ISSUED : WebhookEvent.INVOICE_ISSUED,
@@ -734,8 +745,12 @@ public class InvoiceService {
         if (credited.getStatus() == InvoiceStatus.CREDITED) {
             throw new InvalidStateException("The invoice is already cancelled by its credit notes");
         }
+        BigDecimal noteTotal = InvoiceTotals.of(note.getLines()).total();
+        if (noteTotal.signum() <= 0) {
+            throw new InvalidStateException("A credit note must credit a positive amount");
+        }
         BigDecimal left = InvoiceTotals.of(credited.getLines()).total().subtract(creditedTotal(credited));
-        if (InvoiceTotals.of(note.getLines()).total().compareTo(left) > 0) {
+        if (noteTotal.compareTo(left) > 0) {
             throw new InvalidStateException("A credit note cannot credit more than what is left of its invoice: " + left);
         }
         return credited;

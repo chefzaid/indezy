@@ -79,7 +79,9 @@ class EcbExchangeRateServiceTest {
             server.stop(0);
         }
 
-        // XXE & empty XML safely return null
+        // Null, blank, XXE & empty XML safely return null
+        assertThat(EcbExchangeRateService.parseEcbXml(null, NOW)).isNull();
+        assertThat(EcbExchangeRateService.parseEcbXml("   ", NOW)).isNull();
         assertThat(EcbExchangeRateService.parseEcbXml("<!DOCTYPE x><Cube/>", NOW)).isNull();
         assertThat(EcbExchangeRateService.parseEcbXml("<Cube/>", NOW)).isNull();
     }

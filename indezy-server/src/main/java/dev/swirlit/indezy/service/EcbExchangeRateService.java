@@ -107,6 +107,9 @@ public class EcbExchangeRateService {
 
     /** Parses the ECB daily eurofxref XML safely (XXE-hardened) into euros-per-unit-of-currency. */
     public static CachedRates parseEcbXml(String xml, Instant fetchedAt) {
+        if (xml == null || xml.isBlank()) {
+            return null;
+        }
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);

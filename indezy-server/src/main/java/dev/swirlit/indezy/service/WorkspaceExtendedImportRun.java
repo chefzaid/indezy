@@ -124,7 +124,7 @@ final class WorkspaceExtendedImportRun {
             if (blank(current.number()) != null) {
                 existing.add("num:" + current.number().strip());
             }
-            existing.add(invoiceStructKey(current.clientId(), current.periodStart(), current.periodEnd(), current.lines()));
+            existing.add(invoiceStructKey(String.valueOf(current.clientId()), current.periodStart(), current.periodEnd(), current.lines()));
         }
         for (InvoiceDtos.Invoice inv : items) {
             String label = blank(inv.number()) != null ? inv.number() : Objects.toString(inv.clientName(), "Invoice");
@@ -137,7 +137,7 @@ final class WorkspaceExtendedImportRun {
                 section.invalid(label, "Its client is not in the file");
                 continue;
             }
-            String structKey = invoiceStructKey(mappedClient, inv.periodStart(), inv.periodEnd(), inv.lines());
+            String structKey = invoiceStructKey(keyId(inv.clientId(), mappedClient), inv.periodStart(), inv.periodEnd(), inv.lines());
             boolean dup = (blank(inv.number()) != null && existing.contains("num:" + inv.number().strip())) || existing.contains(structKey);
             if (dup) {
                 section.duplicate(label);
@@ -170,7 +170,7 @@ final class WorkspaceExtendedImportRun {
             if (blank(current.number()) != null) {
                 existing.add("num:" + current.number().strip());
             }
-            existing.add(quoteStructKey(current.clientId(), current.validityDays(), current.lines()));
+            existing.add(quoteStructKey(String.valueOf(current.clientId()), current.validityDays(), current.lines()));
         }
         for (QuoteDtos.Quote quote : items) {
             String label = blank(quote.number()) != null ? quote.number() : Objects.toString(quote.clientName(), "Quote");
@@ -179,7 +179,7 @@ final class WorkspaceExtendedImportRun {
                 section.invalid(label, "Its client is not in the file");
                 continue;
             }
-            String structKey = quoteStructKey(mappedClient, quote.validityDays(), quote.lines());
+            String structKey = quoteStructKey(keyId(quote.clientId(), mappedClient), quote.validityDays(), quote.lines());
             boolean dup = (blank(quote.number()) != null && existing.contains("num:" + quote.number().strip())) || existing.contains(structKey);
             if (dup) {
                 section.duplicate(label);
@@ -252,7 +252,7 @@ final class WorkspaceExtendedImportRun {
                 section.invalid(label, "Invalid month");
                 continue;
             }
-            String key = mappedProject + "|" + report.getYear() + "|" + report.getMonth();
+            String key = keyId(report.getProjectId(), mappedProject) + "|" + report.getYear() + "|" + report.getMonth();
             if (existing.contains(key)) {
                 section.duplicate(label);
                 continue;
@@ -286,7 +286,7 @@ final class WorkspaceExtendedImportRun {
                 section.invalid(label, "Its opportunity is not in the file");
                 continue;
             }
-            String key = mappedProject + "|" + ImportWorkspaceIndex.name(po.number());
+            String key = keyId(po.projectId(), mappedProject) + "|" + ImportWorkspaceIndex.name(po.number());
             if (existing.contains(key)) {
                 section.duplicate(label);
                 continue;
@@ -319,7 +319,7 @@ final class WorkspaceExtendedImportRun {
     private WorkspaceImportReport.Section contactInteractions(List<ContactInteractionDto> items) {
         ImportSectionBuilder section = new ImportSectionBuilder(Kind.CONTACT_INTERACTIONS);
         Set<String> existing = extended.getContactInteractions().export(freelanceId).stream()
-            .map(WorkspaceExtendedImportRun::interactionKey).collect(Collectors.toCollection(HashSet::new));
+            .map(i -> interactionKey(String.valueOf(i.contactId()), i)).collect(Collectors.toCollection(HashSet::new));
         for (ContactInteractionDto item : items) {
             String label = Objects.toString(item.occurredOn(), "") + " " + Objects.toString(item.channel(), "");
             Long mappedContact = item.contactId() == null ? null : contactIds.get(item.contactId());
@@ -330,7 +330,7 @@ final class WorkspaceExtendedImportRun {
             Long mappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
             ContactInteractionDto dto = new ContactInteractionDto(null, mappedContact, null, item.occurredOn(),
                 item.channel(), item.direction(), item.replied(), item.summary(), mappedProject, null, null, null, null, null);
-            String key = interactionKey(dto);
+            String key = interactionKey(keyId(item.contactId(), mappedContact), dto);
             if (existing.contains(key)) {
                 section.duplicate(label);
                 continue;
@@ -352,16 +352,18 @@ final class WorkspaceExtendedImportRun {
     private WorkspaceImportReport.Section contactRelations(List<ContactRelationDto> items) {
         ImportSectionBuilder section = new ImportSectionBuilder(Kind.CONTACT_RELATIONS);
         Set<String> existing = extended.getContactRelations().export(freelanceId).stream()
-            .map(r -> relationKey(r.contactId(), r.otherId())).collect(Collectors.toCollection(HashSet::new));
+            .map(r -> relationKey(String.valueOf(r.contactId()), String.valueOf(r.otherId())))
+            .collect(Collectors.toCollection(HashSet::new));
         for (ContactRelationDto rel : items) {
             String label = Objects.toString(rel.otherName(), "Relation");
             Long c1 = rel.contactId() == null ? null : contactIds.get(rel.contactId());
             Long c2 = rel.otherId() == null ? null : contactIds.get(rel.otherId());
-            if (c1 == null || c2 == null || c1.equals(c2)) {
+            if (c1 == null || c2 == null || rel.contactId().equals(rel.otherId()) ||
+                (c1 != WorkspaceImportRun.PENDING && c1.equals(c2))) {
                 section.invalid(label, "Its contacts are not in the file");
                 continue;
             }
-            String key = relationKey(c1, c2);
+            String key = relationKey(keyId(rel.contactId(), c1), keyId(rel.otherId(), c2));
             if (existing.contains(key)) {
                 section.duplicate(label);
                 continue;
@@ -674,32 +676,36 @@ final class WorkspaceExtendedImportRun {
         return section.build();
     }
 
-    private static String invoiceStructKey(Long clientId, java.time.LocalDate periodStart, java.time.LocalDate periodEnd,
+    private static String keyId(Long fileId, Long mappedId) {
+        return mappedId != null && mappedId == WorkspaceImportRun.PENDING ? "new:" + fileId : String.valueOf(mappedId);
+    }
+
+    private static String invoiceStructKey(String clientKey, java.time.LocalDate periodStart, java.time.LocalDate periodEnd,
                                            List<InvoiceDtos.Line> lines) {
         String lineSig = lines == null ? "" : lines.stream()
             .map(l -> ImportWorkspaceIndex.name(l.description()) + ":" + l.quantity() + ":" + l.unitPrice())
             .collect(Collectors.joining(";"));
-        return clientId + "|" + periodStart + "|" + periodEnd + "|" + lineSig;
+        return clientKey + "|" + periodStart + "|" + periodEnd + "|" + lineSig;
     }
 
-    private static String quoteStructKey(Long clientId, int validityDays, List<InvoiceDtos.Line> lines) {
+    private static String quoteStructKey(String clientKey, int validityDays, List<InvoiceDtos.Line> lines) {
         String lineSig = lines == null ? "" : lines.stream()
             .map(l -> ImportWorkspaceIndex.name(l.description()) + ":" + l.quantity() + ":" + l.unitPrice())
             .collect(Collectors.joining(";"));
-        return clientId + "|" + validityDays + "|" + lineSig;
+        return clientKey + "|" + validityDays + "|" + lineSig;
     }
 
     private static String expenseKey(ExpenseDtos.Expense expense) {
         return expense.spentOn() + "|" + expense.category() + "|" + expense.amount() + "|" + ImportWorkspaceIndex.name(expense.label());
     }
 
-    private static String interactionKey(ContactInteractionDto item) {
-        return item.contactId() + "|" + item.occurredOn() + "|" + item.channel() + "|" + item.direction() + "|" +
+    private static String interactionKey(String contactKey, ContactInteractionDto item) {
+        return contactKey + "|" + item.occurredOn() + "|" + item.channel() + "|" + item.direction() + "|" +
             ImportWorkspaceIndex.name(item.summary());
     }
 
-    private static String relationKey(Long a, Long b) {
-        return Math.min(a, b) + "|" + Math.max(a, b);
+    private static String relationKey(String a, String b) {
+        return a.compareTo(b) <= 0 ? a + "|" + b : b + "|" + a;
     }
 
     private <T> String violations(T item) {

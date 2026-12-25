@@ -267,4 +267,76 @@ class InvoiceOverdueTest {
         invoices.delete(7L, 22L);
         verify(milestoneRepo).releaseInvoice(22L);
     }
+
+    @Test
+    void rejectsNonPositiveCreditNoteFiltersSettledOverdueAndSettlesPartiallyPaidOriginal() {
+        // 1. overdue() omits an ISSUED invoice whose paidAmount + credit notes leave 0 due
+        Invoice settled = invoice(30L, "F2026-0030", InvoiceCurrency.EUR, null, "1000.00");
+        settled.setPaidAmount(new BigDecimal("600.00"));
+        Invoice partialCredit = invoice(31L, "A2026-0031", InvoiceCurrency.EUR, null, "400.00");
+        partialCredit.setKind(InvoiceKind.CREDIT_NOTE);
+        partialCredit.setCreditedInvoiceId(30L);
+        when(invoiceRepository.findByFreelanceIdAndStatusAndDueDateBeforeOrderByDueDateAsc(7L, InvoiceStatus.ISSUED, TODAY))
+            .thenReturn(List.of(settled));
+        when(invoiceRepository.findByCreditedInvoiceIdInAndNumberIsNotNull(List.of(30L)))
+            .thenReturn(List.of(partialCredit));
+        assertThat(invoices.overdue(7L)).isEmpty();
+
+        // 2. Issuing a credit note with a negative total is rejected
+        Freelance freelance = new Freelance();
+        freelance.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setVatExempt(true);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        freelance.setBilling(b);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(freelance));
+
+        Client buyer = new Client();
+        buyer.setId(4L);
+        buyer.setCompanyName("Acme");
+        buyer.setAddress("Paris");
+        when(clientRepository.findById(4L)).thenReturn(Optional.of(buyer));
+
+        InvoiceCounter counter = new InvoiceCounter();
+        counter.setLastNumber(10);
+        when(counterRepository.findByFreelanceIdAndYear(7L, 2026)).thenReturn(Optional.of(counter));
+        when(invoiceRepository.findLatestIssueDate(7L)).thenReturn(Optional.empty());
+
+        Invoice original = invoice(40L, "F2026-0040", InvoiceCurrency.EUR, null, "1000.00");
+        original.setClientId(4L);
+        original.setPaidAmount(new BigDecimal("600.00"));
+        when(invoiceRepository.lockByIdAndFreelanceId(40L, 7L)).thenReturn(Optional.of(original));
+
+        Invoice negNote = invoice(41L, null, InvoiceCurrency.EUR, null, "100.00");
+        negNote.setKind(InvoiceKind.CREDIT_NOTE);
+        negNote.setStatus(InvoiceStatus.DRAFT);
+        negNote.setClientId(4L);
+        negNote.setCreditedInvoiceId(40L);
+        negNote.setLines(List.of(new InvoiceLine("Bad", new BigDecimal("-1.00"), new BigDecimal("100.00"), BigDecimal.ZERO)));
+        when(invoiceRepository.findByIdAndFreelanceId(41L, 7L)).thenReturn(Optional.of(negNote));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(40L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> invoices.issue(7L, 41L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("positive");
+
+        // 3. Issuing a partial credit note covering the unpaid remainder settles the original ISSUED invoice to PAID
+        Invoice goodNote = invoice(42L, null, InvoiceCurrency.EUR, null, "400.00");
+        goodNote.setKind(InvoiceKind.CREDIT_NOTE);
+        goodNote.setStatus(InvoiceStatus.DRAFT);
+        goodNote.setClientId(4L);
+        goodNote.setCreditedInvoiceId(40L);
+        when(invoiceRepository.findByIdAndFreelanceId(42L, 7L)).thenReturn(Optional.of(goodNote));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(40L))
+            .thenReturn(List.of(), List.of(goodNote));
+
+        invoices.issue(7L, 42L, new InvoiceDtos.Issue(TODAY));
+        assertThat(original.getStatus()).isEqualTo(InvoiceStatus.PAID);
+        assertThat(original.getPaidOn()).isEqualTo(TODAY);
+    }
 }
