@@ -737,4 +737,50 @@ describe('SimulatorsComponent', () => {
       code: 'X', label: 'X', fieldKey: 'unknown.x', suggestedAmount: 100, estimatedNetGainAnnual: 10, rationale: '', reference: ''
     });
   }));
+
+  it('covers expenses tab lazy-load, zero-day preset, unknown sweep marker color, and null crossover 2D context', fakeAsync(() => {
+    // ensureViewLoaded() triggers runExpenses() when switching to expenses tab with no breakdown yet
+    component.expensesBreakdown = null;
+    api.expenses.calls.reset();
+    component.onTabChange(1);
+    expect(component.view).toBe('expenses');
+    expect(api.expenses).toHaveBeenCalled();
+
+    // applyPreset with billedDays = 0 exercises || 0 fallback
+    component.applyPreset({
+      ...component.presets[0],
+      id: 'zero',
+      apply: base => ({ ...base, billedDays: 0 })
+    });
+    expect(component.daysPerMonth).toBe(0);
+
+    // drawSweepChart with real ctx + UNKNOWN_MARKER + devicePixelRatio=0 covers markerColors fallback & dpr fallback
+    const mockCtx = jasmine.createSpyObj<CanvasRenderingContext2D>('CanvasRenderingContext2D', [
+      'scale', 'clearRect', 'fillText', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'save', 'restore', 'setLineDash'
+    ]);
+    const sweepCanvas = document.createElement('canvas');
+    spyOn(sweepCanvas, 'getContext').and.returnValue(mockCtx);
+    component.sweepChartRef = { nativeElement: sweepCanvas };
+    spyOnProperty(window, 'devicePixelRatio', 'get').and.returnValue(0);
+    api.sweep.and.returnValue(of({
+      status: 'SASU_IS',
+      points: [
+        { salarySharePercent: 0, salaryGross: 0, dividendsGross: 0, netImmediateCashAnnual: 1000, totalNetWealthAnnual: 1500, socialAndTaxesTotal: 500, pumaTax: 0, retirementQuarters: 0 },
+        { salarySharePercent: 100, salaryGross: 50000, dividendsGross: 0, netImmediateCashAnnual: 30000, totalNetWealthAnnual: 32000, socialAndTaxesTotal: 20000, pumaTax: 0, retirementQuarters: 4 }
+      ],
+      markers: [{ code: 'UNKNOWN_MARKER', label: 'Other', salarySharePercent: 50 }],
+      optimalWealthSharePercent: 50,
+      optimalSafeSharePercent: 50
+    }));
+    component.runSweep();
+    tick(10);
+    expect(mockCtx.stroke).toHaveBeenCalled();
+
+    // drawCrossoverChart with non-empty data and null 2D context returns cleanly
+    const nullCanvas = document.createElement('canvas');
+    spyOn(nullCanvas, 'getContext').and.returnValue(null);
+    component.crossoverChartRef = { nativeElement: nullCanvas };
+    component.runCrossover();
+    tick(10);
+  }));
 });

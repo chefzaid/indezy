@@ -765,4 +765,51 @@ describe('AvailabilityEmailsComponent', () => {
     component.send();
     expect(contacts.sendEmail).not.toHaveBeenCalled();
   });
+
+  it('covers optionalService fallback, non-array templates, null recipients in loadClosestCvs, closestCv fallback, and undefined profile names', () => {
+    const { component } = create();
+
+    // optionalService returns null when token is not provided
+    expect(component['optionalService'](class MissingProvider {})).toBeNull();
+
+    // loadClosestCvs with null recipients returns cleanly
+    component.recipients = null;
+    component['loadClosestCvs']();
+
+    // targetCv falls back to closestCv when neither per-contact nor global cvProfileId is set
+    component.cvProfileId = null;
+    component.closestCv.set(lea.id, 88);
+    expect(component.targetCv(lea)).toBe(88);
+
+    // Non-array email templates list falls back to []
+    TestBed.resetTestingModule();
+    const contacts = jasmine.createSpyObj('ContactService', ['availabilityRecipients', 'scheduledEmails', 'campaigns', 'targetCvProfiles', 'emailStatus']);
+    contacts.availabilityRecipients.and.returnValue(of([lea]));
+    contacts.scheduledEmails.and.returnValue(of([]));
+    contacts.campaigns.and.returnValue(of([]));
+    contacts.targetCvProfiles.and.returnValue(of([]));
+    contacts.emailStatus.and.returnValue(of(null));
+    TestBed.configureTestingModule({
+      imports: [AvailabilityEmailsComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: ContactService, useValue: contacts },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['prospectionMessages']) },
+        { provide: NetworkService, useValue: { missions: () => of({ posts: [], page: 0, more: false }) } },
+        { provide: CvProfileService, useValue: { list: () => of([]) } },
+        { provide: ProspectionSequenceService, useValue: { list: () => of([]) } },
+        { provide: EmailTemplateService, useValue: { list: () => of(null as never) } },
+        { provide: UserManagementService, useValue: { getUserProfile: () => of({ firstName: undefined, lastName: undefined } as unknown as UserProfile) } },
+        { provide: BookingService, useValue: { page: () => of({ slug: '', settings: { enabled: true } } as unknown as BookingPage) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(AvailabilityEmailsComponent);
+    fixture.detectChanges();
+    const comp2 = fixture.componentInstance;
+    expect(comp2.emailTemplates).toEqual([]);
+    comp2.body = 'Hi {{firstName}} {{myName}} {{privacyNotice}}';
+    expect(comp2.ownBody(lea)).toContain('Léa');
+  });
 });
