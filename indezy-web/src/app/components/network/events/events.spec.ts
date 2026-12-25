@@ -251,9 +251,11 @@ describe('NetworkEventComponent', () => {
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   function create(found = of(meetup(4, { editable: true, own: true, link: 'https://meetup.example.org/apero' }))) {
-    meetups = jasmine.createSpyObj('NetworkMeetupsService', ['get', 'attendees', 'ics', 'update', 'cancel', 'attend']);
+    meetups = jasmine.createSpyObj('NetworkMeetupsService',
+      ['get', 'attendees', 'ics', 'update', 'cancel', 'attend', 'comments', 'addComment', 'deleteComment']);
     meetups.get.and.returnValue(found);
     meetups.attendees.and.returnValue(of({ going: [organizer], interested: [] }));
+    meetups.comments.and.returnValue(of([]));
     notifications = jasmine.createSpyObj('NotificationService', ['error', 'success']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     TestBed.configureTestingModule({ imports: [NetworkEventComponent, TranslateModule.forRoot()],
@@ -348,6 +350,78 @@ describe('NetworkEventComponent', () => {
     component.addToCalendar();
     expect(meetups.ics).toHaveBeenCalledWith(4);
     expect(click).toHaveBeenCalled();
+  });
+
+  it('reloads on demand and manages event comments (load, add, delete, error guards)', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // Reload: success, 500 error, 404 error
+    const comment1 = { id: 9, author: organizer, text: 'See you there', createdAt: '2026-12-01T10:00:00Z', own: true };
+    meetups.comments.and.returnValue(of([comment1]));
+    meetups.get.and.returnValue(of(meetup(4, { title: 'Reloaded' })));
+    component.reload();
+    expect(component.meetup?.title).toBe('Reloaded');
+    expect(component.comments).toEqual([comment1]);
+
+    // Comments load error silently ignored
+    meetups.comments.and.returnValue(throwError(() => new Error('comments down')));
+    component.reload();
+    expect(component.meetup?.title).toBe('Reloaded');
+
+    meetups.get.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    notifications.error.calls.reset();
+    component.reload();
+    expect(component.loadFailed).toBeTrue();
+    expect(component.missing).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('network.events.loadError');
+
+    meetups.get.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    notifications.error.calls.reset();
+    component.reload();
+    expect(component.missing).toBeTrue();
+    expect(component.loadFailed).toBeFalse();
+    expect(notifications.error).not.toHaveBeenCalled();
+
+    // Guards when meetup is null
+    component.addComment();
+    component.deleteComment(comment1);
+    expect(meetups.addComment).not.toHaveBeenCalled();
+    expect(meetups.deleteComment).not.toHaveBeenCalled();
+
+    // Restore meetup and exercise addComment + deleteComment success & error
+    meetups.get.and.returnValue(of(meetup(4)));
+    meetups.comments.and.returnValue(of([comment1]));
+    component.reload();
+
+    // Whitespace-only comment ignored
+    component.commentText.setValue('   ');
+    component.addComment();
+    expect(meetups.addComment).not.toHaveBeenCalled();
+
+    const comment2 = { id: 10, author: organizer, text: 'Count me in', createdAt: '2026-12-01T11:00:00Z', own: true };
+    meetups.addComment.and.returnValue(of(comment2));
+    component.commentText.setValue(' Count me in ');
+    component.addComment();
+    expect(meetups.addComment).toHaveBeenCalledWith(4, 'Count me in');
+    expect(component.comments.map(c => c.id)).toEqual([9, 10]);
+    expect(component.commentText.value).toBe('');
+
+    meetups.addComment.and.returnValue(throwError(() => new Error('boom')));
+    notifications.error.calls.reset();
+    component.commentText.setValue('Retry');
+    component.addComment();
+    expect(component.postingComment).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('network.events.saveError');
+
+    meetups.deleteComment.and.returnValue(of(undefined));
+    component.deleteComment(comment2);
+    expect(component.comments.map(c => c.id)).toEqual([9]);
+
+    meetups.deleteComment.and.returnValue(throwError(() => new Error('boom')));
+    notifications.error.calls.reset();
+    component.deleteComment(comment1);
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
   });
 });
 

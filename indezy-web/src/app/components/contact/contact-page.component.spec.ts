@@ -86,4 +86,26 @@ describe('ContactPageComponent', () => {
     expect(element.querySelector('[data-contact-member] a')?.getAttribute('href')).toBe('/support');
     expect(element.querySelector('app-public-page-header')).toBeNull();
   });
+
+  it('tracks unsaved changes, warns before unload, and ignores double submit while sending', () => {
+    const { component, support } = create(false, 'fr');
+    expect(component.hasUnsavedChanges()).toBeFalse();
+
+    const cleanEvent = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnBeforeUnload(cleanEvent);
+    expect(cleanEvent.defaultPrevented).toBeFalse();
+
+    component.form.controls.description.setValue('Draft message');
+    expect(component.hasUnsavedChanges()).toBeTrue();
+
+    const dirtyEvent = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnBeforeUnload(dirtyEvent);
+    expect(dirtyEvent.defaultPrevented).toBeTrue();
+
+    fill(component);
+    component.sending = true;
+    expect(component.hasUnsavedChanges()).toBeFalse();
+    component.send();
+    expect(support.contact).not.toHaveBeenCalled();
+  });
 });

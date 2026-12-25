@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { CvShareService } from '../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SharedCvComponent } from './shared-cv.component';
@@ -72,5 +72,64 @@ describe('SharedCvComponent', () => {
     page.querySelector<HTMLButtonElement>('[data-shared-cv-failed] button')?.click();
     fixture.detectChanges();
     expect(page.querySelector('[data-shared-cv-name]')?.textContent).toContain('A. M.');
+  });
+
+  it('tracks fragment changes, toggles preview on/off, guards concurrent actions, and handles preview errors', () => {
+    const fragment$ = new BehaviorSubject<string | null>('tok-1');
+    service = jasmine.createSpyObj('CvShareService', ['open', 'dossier']);
+    service.open.and.returnValue(of({ name: '!!!', headline: null, language: 'EN', layout: 'NAMED', expiresAt: '2026-12-05T08:00:00Z' }));
+    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    TestBed.configureTestingModule({
+      imports: [SharedCvComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]),
+        { provide: ActivatedRoute, useValue: { fragment: fragment$, snapshot: { fragment: 'tok-1' } } },
+        { provide: CvShareService, useValue: service }, { provide: NotificationService, useValue: notifications }]
+    });
+    const fixture = TestBed.createComponent(SharedCvComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    // Duplicate fragment emission is ignored
+    expect(service.open).toHaveBeenCalledTimes(1);
+    fragment$.next('tok-1');
+    expect(service.open).toHaveBeenCalledTimes(1);
+
+    // Download fallback filename 'cv' when name has no alphanumeric characters + busy guard
+    const pending = new Subject<Blob>();
+    service.dossier.and.returnValue(pending);
+    comp.download('PDF');
+    expect(comp.downloading).toBe('PDF');
+    comp.download('DOCX'); // ignored while downloading
+    expect(service.dossier).toHaveBeenCalledTimes(1);
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    pending.next(new Blob(['%PDF'], { type: 'application/pdf' }));
+    pending.complete();
+    expect(link.download).toBe('cv-cv.pdf');
+    expect(comp.downloading).toBeNull();
+
+    // Preview with application/pdf blob, then toggle off
+    const revokeSpy = spyOn(URL, 'revokeObjectURL');
+    service.dossier.and.returnValue(of(new Blob(['%PDF'], { type: 'application/pdf' })));
+    comp.togglePreview();
+    expect(comp.previewUrl).not.toBeNull();
+    comp.togglePreview();
+    expect(comp.previewUrl).toBeNull();
+    expect(revokeSpy).toHaveBeenCalled();
+
+    // Preview error shows notification
+    service.dossier.and.returnValue(throwError(() => new Error('preview failed')));
+    comp.togglePreview();
+    expect(comp.previewLoading).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('cvShares.page.downloadError');
+
+    // Empty fragment clears shared state and skips guards
+    fragment$.next('');
+    expect(comp.shared).toBeNull();
+    service.dossier.calls.reset();
+    comp.download('PDF');
+    comp.togglePreview();
+    expect(service.dossier).not.toHaveBeenCalled();
   });
 });

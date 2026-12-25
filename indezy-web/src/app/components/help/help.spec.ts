@@ -132,6 +132,31 @@ describe('HelpCenterComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.hits).toBeNull();
   }));
+
+  it('uses localized basePath for fr/en routes, applies public FR SEO, and clears search', () => {
+    configure(HelpCenterComponent, [
+      { provide: ActivatedRoute, useValue: { snapshot: { data: { language: 'fr' } } } }
+    ], false);
+    const fixture = TestBed.createComponent(HelpCenterComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    expect(comp.basePath).toBe('/aide');
+    comp.query.setValue('cra');
+    comp.hits = [];
+    comp.searching = true;
+    comp.clearSearch();
+    expect(comp.query.value).toBe('');
+    expect(comp.hits).toBeNull();
+    expect(comp.searching).toBeFalse();
+
+    TestBed.resetTestingModule();
+    configure(HelpCenterComponent, [
+      { provide: ActivatedRoute, useValue: { snapshot: { data: { language: 'en' } } } }
+    ], false);
+    const enFixture = TestBed.createComponent(HelpCenterComponent);
+    enFixture.detectChanges();
+    expect(enFixture.componentInstance.basePath).toBe('/en/help');
+  });
 });
 
 describe('HelpArticleComponent', () => {
