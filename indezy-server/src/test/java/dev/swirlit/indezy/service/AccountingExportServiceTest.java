@@ -178,4 +178,74 @@ class AccountingExportServiceTest {
         note.setCreditedNumber(credited.getNumber());
         return note;
     }
+
+    @Test
+    void respectsPaidAmountWhenSettledByLaterCreditNoteStripsSiretSpacesAndMapsAllExpenseCategories() {
+        // Invoice 1000 EUR partially paid 600 EUR on Feb 1, then settled to PAID by 400 EUR credit note on Feb 15:
+        // BQ must book 600,00 (actual bank receipt), NOT 1000,00!
+        Invoice settled = invoice(20L, "F2026-0020", LocalDate.of(2026, 1, 10), "1000");
+        settled.setStatus(InvoiceStatus.PAID);
+        settled.setPaidOn(LocalDate.of(2026, 2, 1));
+        settled.setPaidAmount(new BigDecimal("600.00"));
+        Invoice laterNote = creditNote(21L, "A2026-0021", LocalDate.of(2026, 2, 15), settled, "400");
+
+        // Foreign currency deposit invoice with VAT and negative discount line + spaced SIRET
+        Invoice deposit = invoice(22L, "F2026-0022", LocalDate.of(2026, 3, 1), "500");
+        deposit.setKind(InvoiceKind.DEPOSIT);
+        deposit.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        deposit.setExchangeRate(new BigDecimal("0.90"));
+        deposit.setLines(List.of(new InvoiceLine("Deposit", new BigDecimal("-1"), new BigDecimal("100"), new BigDecimal("20"))));
+        deposit.getBuyer().setName("Acme\tCorp\nUSA");
+
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(settled, laterNote, deposit));
+        Freelance fl = new Freelance();
+        BillingIdentity bi = new BillingIdentity();
+        bi.setSiret("552 100 554 00012");
+        bi.setVatExempt(false);
+        fl.setBilling(bi);
+        when(freelances.findById(7L)).thenReturn(Optional.of(fl));
+
+        dev.swirlit.indezy.repository.ExpenseRepository expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        java.util.List<dev.swirlit.indezy.model.Expense> allCats = new java.util.ArrayList<>();
+        long id = 1;
+        for (dev.swirlit.indezy.model.enums.ExpenseCategory cat : dev.swirlit.indezy.model.enums.ExpenseCategory.values()) {
+            dev.swirlit.indezy.model.Expense e = new dev.swirlit.indezy.model.Expense();
+            e.setId(id++);
+            e.setSpentOn(LocalDate.of(2026, 4, 1));
+            e.setCategory(cat);
+            e.setAmount(new BigDecimal("100.00"));
+            e.setVat(new BigDecimal("10.00"));
+            allCats.add(e);
+        }
+        dev.swirlit.indezy.model.Expense nullCat = new dev.swirlit.indezy.model.Expense();
+        nullCat.setSpentOn(LocalDate.of(2026, 4, 2));
+        nullCat.setNotes("X".repeat(130));
+        nullCat.setAmount(new BigDecimal("50.00"));
+        nullCat.setVat(new BigDecimal("99.00")); // clamped to amount (excludingVat = 0)
+        allCats.add(nullCat);
+        dev.swirlit.indezy.model.Expense zeroExp = new dev.swirlit.indezy.model.Expense();
+        zeroExp.setAmount(BigDecimal.ZERO);
+        allCats.add(zeroExp);
+        when(expenseRepo.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(
+            7L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))).thenReturn(allCats);
+        service.setExpenses(expenseRepo);
+
+        AccountingExportService.ExportFile fec = service.export(7L, 2026, AccountingExportService.Format.FEC, DocumentLanguage.FR);
+        assertThat(fec.fileName()).isEqualTo("552100554FEC20261231.txt");
+        assertThat(fec).isEqualTo(new AccountingExportService.ExportFile(fec.fileName(), fec.contentType(), fec.content()));
+        assertThat(fec.hashCode()).isEqualTo(new AccountingExportService.ExportFile(fec.fileName(), fec.contentType(), fec.content()).hashCode());
+        assertThat(fec.toString()).contains("552100554FEC20261231.txt");
+        String fecText = new String(fec.content(), StandardCharsets.UTF_8);
+        assertThat(fecText.lines().filter(l -> l.startsWith("BQ\t")).toList())
+            .hasSize(2).allSatisfy(l -> assertThat(l).contains("600,00").doesNotContain("1000,00"));
+        assertThat(fecText).contains("\tUSD\r\n");
+
+        // Register in EN & FR renders deposit kind and foreign currency exchange rate
+        String regEn = new String(service.export(7L, 2026, AccountingExportService.Format.REGISTER, DocumentLanguage.EN).content(),
+            StandardCharsets.UTF_8);
+        String regFr = new String(service.export(7L, 2026, AccountingExportService.Format.REGISTER, DocumentLanguage.FR).content(),
+            StandardCharsets.UTF_8);
+        assertThat(regEn).contains("Deposit invoice", ",USD,", "0.9");
+        assertThat(regFr).contains("Facture d'acompte", ";USD;", "0,9");
+    }
 }

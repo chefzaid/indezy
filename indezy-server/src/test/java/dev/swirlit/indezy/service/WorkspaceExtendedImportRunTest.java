@@ -534,4 +534,38 @@ class WorkspaceExtendedImportRunTest {
         assertThat(result.get(Kind.CONTACT_RELATIONS).duplicates()).isEqualTo(1);
         assertThat(result.get(Kind.CONTACT_RELATIONS).invalid()).isEqualTo(1);
     }
+
+    @Test
+    void restoresBackupWithTwentyActiveAndArchivedCvProfilesPreservingOrder() throws Exception {
+        StringBuilder cvs = new StringBuilder("[");
+        for (int i = 0; i < CvProfileService.PROFILES_MAX; i++) {
+            cvs.append("{\"name\":\"Active ").append(i).append("\",\"archived\":false},");
+        }
+        cvs.append("{\"name\":\"Archived Old\",\"archived\":true}]");
+        WorkspaceImportFile file = read("{\"cvProfiles\":" + cvs + "}", WorkspaceImportFile.class);
+
+        // Dry run accepts all 21 (20 active + 1 archived)
+        var dryRun = new WorkspaceExtendedImportRun(1L, writers, validator, false, Map.of(), Map.of(), Map.of());
+        Map<Kind, WorkspaceImportReport.Section> dry = byKind(dryRun.run(file));
+        assertThat(dry.get(Kind.CV_PROFILES).added()).isEqualTo(21);
+        assertThat(dry.get(Kind.CV_PROFILES).invalid()).isZero();
+
+        // Apply run creates archived first (while activeCount < 20), then 20 actives, and reorders in original order
+        java.util.concurrent.atomic.AtomicLong seq = new java.util.concurrent.atomic.AtomicLong(100);
+        when(cvProfiles.create(eq(99L), eq(1L), any())).thenAnswer(inv -> {
+            CvProfileDtos.Details d = inv.getArgument(2);
+            long id = seq.incrementAndGet();
+            return read("{\"id\":" + id + ",\"name\":\"" + d.name() + "\"}", CvProfileDtos.Profile.class);
+        });
+        var applyRun = new WorkspaceExtendedImportRun(1L, writers, validator, true, Map.of(), Map.of(), Map.of());
+        Map<Kind, WorkspaceImportReport.Section> applied = byKind(applyRun.run(file));
+        assertThat(applied.get(Kind.CV_PROFILES).added()).isEqualTo(21);
+        assertThat(applied.get(Kind.CV_PROFILES).invalid()).isZero();
+        // Archived CV got id 101 (created first so 20-active cap wasn't hit), and reorder places it LAST (original index 20)
+        verify(cvProfiles).archive(1L, 101L, true);
+        org.mockito.ArgumentCaptor<List<Long>> orderCap = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(cvProfiles).reorder(eq(1L), orderCap.capture());
+        assertThat(orderCap.getValue()).hasSize(21);
+        assertThat(orderCap.getValue().getLast()).isEqualTo(101L);
+    }
 }

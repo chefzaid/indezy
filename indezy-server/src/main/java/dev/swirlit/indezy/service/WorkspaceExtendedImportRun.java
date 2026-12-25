@@ -484,10 +484,32 @@ final class WorkspaceExtendedImportRun {
         Set<String> existing = current.stream()
             .map(p -> ImportWorkspaceIndex.name(p.name())).collect(Collectors.toCollection(HashSet::new));
         int activeCount = (int) current.stream().filter(p -> !p.archived()).count();
+        boolean hasArchived = items.stream().anyMatch(CvProfileDtos.Profile::archived);
+        long incomingActive = items.stream().filter(p -> !p.archived()).count();
+        boolean archivedFirst = hasArchived && activeCount < CvProfileService.PROFILES_MAX &&
+            activeCount + incomingActive >= CvProfileService.PROFILES_MAX;
+        List<Integer> order = new ArrayList<>();
+        if (archivedFirst) {
+            for (int i = 0; i < items.size(); i++) {
+                if (items.get(i).archived()) {
+                    order.add(i);
+                }
+            }
+            for (int i = 0; i < items.size(); i++) {
+                if (!items.get(i).archived()) {
+                    order.add(i);
+                }
+            }
+        } else {
+            for (int i = 0; i < items.size(); i++) {
+                order.add(i);
+            }
+        }
         Long userId = extended.userIdFor(freelanceId);
         Long defaultImportedId = null;
-        List<Long> orderedImportedIds = new ArrayList<>();
-        for (CvProfileDtos.Profile profile : items) {
+        Map<Integer, Long> importedByIndex = new java.util.TreeMap<>();
+        for (int index : order) {
+            CvProfileDtos.Profile profile = items.get(index);
             String label = Objects.toString(profile.name(), "CV profile");
             if (userId == null) {
                 section.invalid(label, "No account found for workspace");
@@ -515,7 +537,7 @@ final class WorkspaceExtendedImportRun {
             }
             if (apply) {
                 CvProfileDtos.Profile created = extended.getCvProfiles().create(userId, freelanceId, details);
-                orderedImportedIds.add(created.id());
+                importedByIndex.put(index, created.id());
                 if (profile.archived()) {
                     extended.getCvProfiles().archive(freelanceId, created.id(), true);
                 } else {
@@ -530,6 +552,7 @@ final class WorkspaceExtendedImportRun {
             existing.add(key);
             section.add(label);
         }
+        List<Long> orderedImportedIds = new ArrayList<>(importedByIndex.values());
         if (apply) {
             if (defaultImportedId != null) {
                 extended.getCvProfiles().makeDefault(freelanceId, defaultImportedId);

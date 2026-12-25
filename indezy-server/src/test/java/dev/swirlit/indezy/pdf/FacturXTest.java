@@ -187,6 +187,54 @@ class FacturXTest {
     }
 
     @Test
+    void coversCountryInferenceInternationalPostcodesUnitCodesAndDepositTypeCode() throws Exception {
+        // countryOf: Greek EL -> GR, address suffixes, CH-, L-1234, B-1000, UK postcode, fallback FR
+        assertThat(FacturXml.countryOf("EL123456789")).isEqualTo("GR");
+        assertThat(FacturXml.countryOf("DE123456789")).isEqualTo("DE");
+        assertThat(FacturXml.countryOf(null, "10 Downing Street, United Kingdom")).isEqualTo("GB");
+        assertThat(FacturXml.countryOf(null, "Rue du Lac\nL-1234 Luxembourg")).isEqualTo("LU");
+        assertThat(FacturXml.countryOf(null, "Rue Neuve\nB-1000 Bruxelles")).isEqualTo("BE");
+        assertThat(FacturXml.countryOf(null, "10 King Street\nSW1A 1AA London")).isEqualTo("GB");
+        assertThat(FacturXml.countryOf(null, "Bahnhofstrasse\nCH-8001")).isEqualTo("CH");
+        assertThat(FacturXml.countryOf("123", "")).isEqualTo("FR");
+
+        // unitCode inference for deposit, quote, expense/acompte/deposit descriptions, and default DAY
+        Invoice dep = invoice();
+        dep.setKind(InvoiceKind.DEPOSIT);
+        assertThat(FacturXml.unitCode(dep, new InvoiceLine("Any", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("C62");
+        Invoice regular = invoice();
+        assertThat(FacturXml.unitCode(regular, new InvoiceLine("Expense hotel", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("C62");
+        assertThat(FacturXml.unitCode(regular, new InvoiceLine("Acompte 30%", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("C62");
+        assertThat(FacturXml.unitCode(regular, new InvoiceLine("Deposit 30%", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("C62");
+        assertThat(FacturXml.unitCode(regular, new InvoiceLine("Consulting", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("DAY");
+
+        // Deposit XML (TypeCode 386) + NL postcode + UK postcode first & last + no BIC
+        InvoiceSeller noBic = seller(false);
+        noBic.setBic(null);
+        InvoiceBuyer nlBuyer = new InvoiceBuyer();
+        nlBuyer.setName("Dutch BV");
+        nlBuyer.setAddress("Herengracht 10\n1011 AB Amsterdam\nNetherlands");
+        Document nlXml = parse(FacturXml.of(dep, noBic, nlBuyer));
+        XPath xpath = xpath();
+        assertThat(value(xpath, nlXml, "//rsm:ExchangedDocument/ram:TypeCode")).isEqualTo("386");
+        assertThat(value(xpath, nlXml, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:PostcodeCode")).isEqualTo("1011 AB");
+        assertThat(value(xpath, nlXml, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID")).isEqualTo("NL");
+
+        InvoiceBuyer ukFirst = new InvoiceBuyer();
+        ukFirst.setName("UK Ltd");
+        ukFirst.setAddress("10 High St\nSW1A 1AA London");
+        Document uk1 = parse(FacturXml.of(regular, noBic, ukFirst));
+        assertThat(value(xpath, uk1, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:PostcodeCode")).isEqualTo("SW1A 1AA");
+
+        InvoiceBuyer ukLast = new InvoiceBuyer();
+        ukLast.setName("UK2 Ltd");
+        ukLast.setAddress("London, EC1A 1BB");
+        Document uk2 = parse(FacturXml.of(regular, noBic, ukLast));
+        assertThat(value(xpath, uk2, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:PostcodeCode")).isEqualTo("EC1A 1BB");
+        assertThat(value(xpath, uk2, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CityName")).isEqualTo("London");
+    }
+
+    @Test
     void writesAppropriateUnitCodesForeignBuyerCountryAndPoAndQuoteReferences() throws Exception {
         Invoice invoice = invoice();
         invoice.setQuoteNumber("D2026-0005");

@@ -148,7 +148,7 @@ public class AccountingExportService {
                 BigDecimal netByThen = notesByInvoice.getOrDefault(invoice.getId(), List.of()).stream()
                     .filter(note -> !note.getIssueDate().isAfter(paidOn))
                     .map(note -> InvoiceTotals.of(note.getLines()).total()).reduce(totals.total(), BigDecimal::subtract);
-                BigDecimal paid = invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getPaidAmount() != null ?
+                BigDecimal paid = invoice.getPaidAmount() != null ?
                     invoice.getPaidAmount().min(netByThen) : netByThen;
                 if (paid.signum() > 0) {
                     // At the invoice's rate: an exchange gain or loss on the day it is paid is the accountant's to record.
@@ -270,7 +270,8 @@ public class AccountingExportService {
     /** {@code <SIREN>FEC<closing date>.txt}, as the tax administration names it, or without the SIREN until it is known. */
     private String fecName(Long freelanceId, int year) {
         String siret = freelances.findById(freelanceId).map(Freelance::getBilling).map(BillingIdentity::getSiret).orElse(null);
-        return (siret != null && siret.length() >= 9 ? siret.substring(0, 9) : "") + "FEC" + year + "1231.txt";
+        String digits = siret == null ? null : siret.replaceAll("\\s+", "");
+        return (digits != null && digits.length() >= 9 ? digits.substring(0, 9) : "") + "FEC" + year + "1231.txt";
     }
 
     private static String kind(Invoice invoice, boolean english) {
