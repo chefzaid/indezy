@@ -257,7 +257,7 @@ class YearlyReviewServiceTest {
 
         YearlyReviewDto dto = svc.review(1L, 2026);
         assertThat(dto.financials().invoicedHt()).isEqualByComparingTo("9000.00");
-        assertThat(dto.financials().forfaitInvoicedHt()).isEqualByComparingTo("10000.00");
+        assertThat(dto.financials().forfaitInvoicedHt()).isEqualByComparingTo("9000.00");
         assertThat(dto.financials().expensesHt()).isEqualByComparingTo("500.00");
         assertThat(dto.financials().quoteConversionRate()).isEqualTo(50);
         assertThat(dto.financials().certificationsEarned()).isEqualTo(1);

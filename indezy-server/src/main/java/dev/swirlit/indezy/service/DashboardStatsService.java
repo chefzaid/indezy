@@ -428,9 +428,12 @@ public class DashboardStatsService {
                     invoicedHt = invoicedHt.add(totals.excludingVat());
                     if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.PAID) {
                         paidTtc = paidTtc.add(totals.total());
-                    } else {
-                        java.math.BigDecimal paid = invoice.getPaidAmount() == null ? java.math.BigDecimal.ZERO : invoice.getPaidAmount();
-                        unpaidTtc = unpaidTtc.add(totals.total().subtract(paid).max(java.math.BigDecimal.ZERO));
+                    } else if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED) {
+                        java.math.BigDecimal rawPaid = invoice.getPaidAmount() == null ? java.math.BigDecimal.ZERO : invoice.getPaidAmount();
+                        java.math.BigDecimal paidEur = invoice.getCurrency() == dev.swirlit.indezy.model.enums.InvoiceCurrency.EUR ||
+                            invoice.getExchangeRate() == null ? rawPaid : InvoiceTotals.euros(rawPaid, invoice.getExchangeRate());
+                        paidTtc = paidTtc.add(paidEur);
+                        unpaidTtc = unpaidTtc.add(totals.total().subtract(paidEur).max(java.math.BigDecimal.ZERO));
                     }
                 }
             }

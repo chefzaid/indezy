@@ -930,7 +930,8 @@ public class InvoiceService {
         LocalDate dueOn = TaxCalendarService.tenthWorkingDay(ym.plusMonths(1));
         Map<String, Object[]> byBuyerVat = new java.util.LinkedHashMap<>();
         for (Invoice inv : invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
-            if (inv.getStatus() == InvoiceStatus.DRAFT || inv.getStatus() == InvoiceStatus.CREDITED) {
+            // Keep CREDITED originals so same-month credit notes net to 0 and cross-month originals stay declared in their issue month.
+            if (inv.getStatus() == InvoiceStatus.DRAFT) {
                 continue;
             }
             if (inv.getVatTreatment() != VatTreatment.EU_REVERSE_CHARGE || inv.getIssueDate() == null) {

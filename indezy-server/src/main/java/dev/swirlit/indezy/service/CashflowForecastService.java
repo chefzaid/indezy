@@ -427,7 +427,8 @@ public class CashflowForecastService {
         }
         Map<Long, BigDecimal> invoicedByProject = new HashMap<>();
         for (Invoice inv : allInvoices) {
-            if (inv.getProjectId() == null || inv.getStatus() == InvoiceStatus.DRAFT || inv.getStatus() == InvoiceStatus.CREDITED) {
+            // Keep CREDITED originals so issued credit notes net against them instead of double-subtracting.
+            if (inv.getProjectId() == null || inv.getStatus() == InvoiceStatus.DRAFT) {
                 continue;
             }
             BigDecimal ht = invoiceHtEur(inv);

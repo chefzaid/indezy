@@ -317,4 +317,48 @@ class DashboardStatsServiceTest extends DashboardStatsTestSupport {
 
         assertThat(stats.getUpcomingRenewals()).isEmpty();
     }
+
+    @Test
+    void getDashboardStats_YtdFinancialsExcludeCreditedFromUnpaidAndCountPartialFxPayments() {
+        var invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        var expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dashboardStatsService.setExtendedDashboardRepositories(null, null, null, null, invoiceRepo, expenseRepo, null);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of());
+        when(expenseRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of());
+
+        int year = LocalDate.now(java.time.ZoneId.of("Europe/Paris")).getYear();
+        LocalDate issueDate = LocalDate.of(year, 2, 10);
+
+        // Credited invoice (1000 EUR) + its credit note (1000 EUR) -> net invoicedHt=0, unpaidTtc=0!
+        dev.swirlit.indezy.model.Invoice credited = new dev.swirlit.indezy.model.Invoice();
+        credited.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED);
+        credited.setIssueDate(issueDate);
+        credited.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Cancelled", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("1000"), java.math.BigDecimal.ZERO)));
+
+        dev.swirlit.indezy.model.Invoice note = new dev.swirlit.indezy.model.Invoice();
+        note.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        note.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        note.setIssueDate(issueDate);
+        note.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Cancelled", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("1000"), java.math.BigDecimal.ZERO)));
+
+        // Partially paid USD invoice: 1000 USD @ 0.90 = 900 EUR total; 400 USD paid = 360 EUR paid, 540 EUR unpaid.
+        dev.swirlit.indezy.model.Invoice partialUsd = new dev.swirlit.indezy.model.Invoice();
+        partialUsd.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        partialUsd.setIssueDate(issueDate);
+        partialUsd.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        partialUsd.setExchangeRate(new java.math.BigDecimal("0.90"));
+        partialUsd.setPaidAmount(new java.math.BigDecimal("400"));
+        partialUsd.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Consulting", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("1000"), java.math.BigDecimal.ZERO)));
+
+        when(invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(credited, note, partialUsd));
+
+        DashboardStatsDto.YtdFinancials ytd = dashboardStatsService.getDashboardStats(1L, null).getYtdFinancials();
+        assertThat(ytd.invoicedHt()).isEqualByComparingTo("900.00");
+        assertThat(ytd.paidTtc()).isEqualByComparingTo("360.00");
+        assertThat(ytd.unpaidTtc()).isEqualByComparingTo("540.00");
+        assertThat(ytd.creditNotesHt()).isEqualByComparingTo("1000.00");
+    }
 }

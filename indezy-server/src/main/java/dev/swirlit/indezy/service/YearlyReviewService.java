@@ -134,16 +134,26 @@ public class YearlyReviewService {
                 if (totals == null) {
                     totals = InvoiceTotals.of(invoice.getLines());
                 }
+                boolean forfaitProject = invoice.getProjectId() != null &&
+                    pricingByProject.get(invoice.getProjectId()) == OfferPricingKind.FORFAIT;
                 if (invoice.getKind() == InvoiceKind.CREDIT_NOTE) {
                     creditNotesHt = creditNotesHt.add(totals.excludingVat());
                     invoicedHt = invoicedHt.subtract(totals.excludingVat());
+                    if (forfaitProject) {
+                        forfaitInvoicedHt = forfaitInvoicedHt.subtract(totals.excludingVat());
+                    }
                 } else {
                     invoicedHt = invoicedHt.add(totals.excludingVat());
                     if (invoice.getStatus() == InvoiceStatus.PAID) {
                         paidTtc = paidTtc.add(totals.total());
+                    } else if (invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getPaidAmount() != null &&
+                        invoice.getPaidAmount().signum() > 0) {
+                        BigDecimal paidEur = invoice.getCurrency() == dev.swirlit.indezy.model.enums.InvoiceCurrency.EUR ||
+                            invoice.getExchangeRate() == null ? invoice.getPaidAmount() :
+                            InvoiceTotals.euros(invoice.getPaidAmount(), invoice.getExchangeRate());
+                        paidTtc = paidTtc.add(paidEur);
                     }
-                    if (invoice.getProjectId() != null &&
-                        pricingByProject.get(invoice.getProjectId()) == OfferPricingKind.FORFAIT) {
+                    if (forfaitProject) {
                         forfaitInvoicedHt = forfaitInvoicedHt.add(totals.excludingVat());
                     }
                 }

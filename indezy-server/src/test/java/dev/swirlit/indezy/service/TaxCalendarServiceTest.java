@@ -165,4 +165,34 @@ class TaxCalendarServiceTest {
         // 2026 net VAT = 3000 - 200 = 2800; 2026 instalments paid (55% + 40% of 2025's 1000) = 950; balance = 1850.
         assertThat(ca12.amount()).isEqualByComparingTo("1850.00");
     }
+
+    @Test
+    void desDeadlinesNetCreditedOriginalsWithoutDoubleSubtraction() {
+        dev.swirlit.indezy.repository.InvoiceRepository invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        dev.swirlit.indezy.model.Invoice kept = new dev.swirlit.indezy.model.Invoice();
+        kept.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        kept.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        kept.setIssueDate(LocalDate.of(2026, 11, 5));
+        kept.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Mission", BigDecimal.ONE, new BigDecimal("6000"), BigDecimal.ZERO)));
+
+        dev.swirlit.indezy.model.Invoice credited = new dev.swirlit.indezy.model.Invoice();
+        credited.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED);
+        credited.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        credited.setIssueDate(LocalDate.of(2026, 11, 10));
+        credited.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Cancelled", BigDecimal.ONE, new BigDecimal("6000"), BigDecimal.ZERO)));
+
+        dev.swirlit.indezy.model.Invoice note = new dev.swirlit.indezy.model.Invoice();
+        note.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        note.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        note.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        note.setIssueDate(LocalDate.of(2026, 11, 12));
+        note.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Cancelled", BigDecimal.ONE, new BigDecimal("6000"), BigDecimal.ZERO)));
+
+        when(invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(kept, credited, note));
+        calendar.setInvoices(invoiceRepo);
+
+        List<TaxCalendarService.Deadline> des = calendar.upcoming(7L).stream()
+            .filter(d -> d.kind() == TaxCalendarService.Kind.DES).toList();
+        assertThat(des).singleElement().satisfies(d -> assertThat(d.amount()).isEqualByComparingTo("6000.00"));
+    }
 }

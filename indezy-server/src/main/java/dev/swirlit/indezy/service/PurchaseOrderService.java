@@ -249,14 +249,16 @@ public class PurchaseOrderService {
         }
         BigDecimal sum = BigDecimal.ZERO;
         for (Invoice invoice : projectInvoices) {
-            if (invoice.getStatus() == InvoiceStatus.DRAFT || invoice.getStatus() == InvoiceStatus.CREDITED) {
+            // Keep CREDITED originals so issued credit notes net against them instead of double-subtracting.
+            if (invoice.getStatus() == InvoiceStatus.DRAFT) {
                 continue;
             }
             LocalDate ref = invoice.getPeriodStart() != null ? invoice.getPeriodStart() : invoice.getIssueDate();
             if (ref == null || ref.isBefore(start) || (end != null && ref.isAfter(end))) {
                 continue;
             }
-            BigDecimal ht = InvoiceTotals.of(invoice.getLines()).excludingVat();
+            InvoiceTotals inEur = InvoiceTotals.inEuros(invoice);
+            BigDecimal ht = (inEur != null ? inEur : InvoiceTotals.of(invoice.getLines())).excludingVat();
             sum = invoice.isCreditNote() ? sum.subtract(ht) : sum.add(ht);
         }
         return sum.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);

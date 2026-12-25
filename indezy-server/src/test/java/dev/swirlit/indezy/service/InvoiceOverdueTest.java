@@ -135,6 +135,18 @@ class InvoiceOverdueTest {
         assertThat(des.lines().getFirst().countryCode()).isEqualTo("BE");
         assertThat(des.lines().getFirst().amountEur()).isEqualByComparingTo("4000.00");
         assertThat(des.totalEur()).isEqualByComparingTo("4000.00");
+
+        // A fully CREDITED invoice + its same-month credit note net to 0 (not double-subtracted to -5000).
+        euInv.setStatus(InvoiceStatus.CREDITED);
+        Invoice fullNote = invoice(14L, "F2026-0014", InvoiceCurrency.EUR, null, "5000.00");
+        fullNote.setKind(InvoiceKind.CREDIT_NOTE);
+        fullNote.setIssueDate(LocalDate.of(2026, 11, 25));
+        fullNote.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        fullNote.getBuyer().setVatNumber("BE0123456789");
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(euInv, fullNote));
+        InvoiceDtos.DesSummary netted = invoices.desSummary(7L, 2026, 11);
+        assertThat(netted.lines()).isEmpty();
+        assertThat(netted.totalEur()).isEqualByComparingTo("0.00");
     }
 
     @Test

@@ -287,4 +287,33 @@ class CashflowForecastServiceTest {
         when(freelances.findById(1L)).thenReturn(Optional.empty());
         assertThat(service.forecast(1L, 4, BigDecimal.TEN).legalForm()).isNull();
     }
+
+    @Test
+    void poRemainingBudgetDoesNotDoubleSubtractCreditedInvoiceAndCreditNote() {
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.SASU, true, 0.0, null)));
+        Project active = wonMission(100L, 10L, 1000, LocalDate.of(2026, 5, 31));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(active));
+
+        // PO ceiling 15,000 EUR; 1 paid invoice (10,000) + 1 credited invoice (10,000) + 1 credit note (-10,000) => 5,000 remaining!
+        PurchaseOrder po = new PurchaseOrder();
+        po.setProject(active);
+        po.setAmountCeiling(new BigDecimal("15000"));
+        when(purchaseOrders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of(po));
+
+        Invoice paid = invoice(1L, InvoiceStatus.PAID, InvoiceKind.INVOICE, 10L, 100L, BigDecimal.ONE, new BigDecimal("10000"));
+        paid.getLines().getFirst().setVatRate(BigDecimal.ZERO);
+        Invoice credited = invoice(2L, InvoiceStatus.CREDITED, InvoiceKind.INVOICE, 10L, 100L, BigDecimal.ONE, new BigDecimal("10000"));
+        credited.getLines().getFirst().setVatRate(BigDecimal.ZERO);
+        Invoice note = invoice(3L, InvoiceStatus.ISSUED, InvoiceKind.CREDIT_NOTE, 10L, 100L, BigDecimal.ONE, new BigDecimal("10000"));
+        note.getLines().getFirst().setVatRate(BigDecimal.ZERO);
+        note.setIssueDate(LocalDate.of(2026, 4, 1));
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(paid, credited, note));
+
+        CashflowForecast forecast = service.forecast(1L, 4, BigDecimal.ZERO);
+        BigDecimal totalMissionBilling = forecast.timeline().stream()
+            .map(m -> m.projectedBillingIn())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Remaining PO ceiling is strictly 5,000 EUR (not 15,000 EUR from double-subtracting the credit note).
+        assertThat(totalMissionBilling).isEqualByComparingTo("5000.00");
+    }
 }

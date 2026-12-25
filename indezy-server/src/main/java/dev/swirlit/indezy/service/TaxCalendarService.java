@@ -156,7 +156,8 @@ public class TaxCalendarService {
     private List<Deadline> desDeadlines(InvoiceRepository invoiceRepo, Long freelanceId, LocalDate today, LocalDate until) {
         java.util.Map<YearMonth, BigDecimal> byMonth = new java.util.TreeMap<>();
         for (Invoice inv : invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
-            if (inv.getStatus() == InvoiceStatus.DRAFT || inv.getStatus() == InvoiceStatus.CREDITED ||
+            // Keep CREDITED originals so credit notes net against them rather than double-subtracting.
+            if (inv.getStatus() == InvoiceStatus.DRAFT ||
                     inv.getVatTreatment() != VatTreatment.EU_REVERSE_CHARGE || inv.getIssueDate() == null) {
                 continue;
             }

@@ -116,6 +116,40 @@ class PurchaseOrderServiceTest {
             null, null))).isInstanceOf(FieldRejectedException.class).hasMessage("The end comes before the start");
     }
 
+    @Test
+    void forfaitPoInvoicedUsageConvertsFxToEurosAndDoesNotDoubleSubtractCreditedInvoices() {
+        project.setDailyRate(0);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        PurchaseOrder order = order(1L, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 12, 31), null, "20000");
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(order));
+
+        dev.swirlit.indezy.repository.InvoiceRepository invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        dev.swirlit.indezy.model.Invoice usdPaid = new dev.swirlit.indezy.model.Invoice();
+        usdPaid.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.PAID);
+        usdPaid.setIssueDate(LocalDate.of(2026, 10, 15));
+        usdPaid.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdPaid.setExchangeRate(new BigDecimal("0.90"));
+        usdPaid.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Lot 1", BigDecimal.ONE, new BigDecimal("10000"), BigDecimal.ZERO)));
+
+        dev.swirlit.indezy.model.Invoice credited = new dev.swirlit.indezy.model.Invoice();
+        credited.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED);
+        credited.setIssueDate(LocalDate.of(2026, 10, 20));
+        credited.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Lot 2", BigDecimal.ONE, new BigDecimal("5000"), BigDecimal.ZERO)));
+
+        dev.swirlit.indezy.model.Invoice note = new dev.swirlit.indezy.model.Invoice();
+        note.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        note.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        note.setIssueDate(LocalDate.of(2026, 10, 22));
+        note.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Lot 2", BigDecimal.ONE, new BigDecimal("5000"), BigDecimal.ZERO)));
+
+        when(invoiceRepo.findByProjectId(2L)).thenReturn(List.of(usdPaid, credited, note));
+        service.setInvoices(invoiceRepo);
+
+        PurchaseOrderDtos.Usage usage = service.list(7L, 2L).getFirst().usage();
+        // 10000 USD * 0.90 = 9000 EUR; credited (+5000) + credit note (-5000) = 0 -> net 9000 EUR
+        assertThat(usage.amount()).isEqualByComparingTo("9000.00");
+    }
+
     private PurchaseOrder order(Long id, LocalDate start, LocalDate end, String days, String amount) {
         PurchaseOrder order = new PurchaseOrder();
         order.setId(id);
