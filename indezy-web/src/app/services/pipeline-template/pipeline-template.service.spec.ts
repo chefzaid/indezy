@@ -45,5 +45,17 @@ describe('PipelineTemplateService', () => {
     expect(create.request.body).toEqual({ name: 'Through an ESN', steps });
     expect(create.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     create.flush({});
+
+    service.update(2, 'Updated', steps).subscribe();
+    const updated = http.expectOne({ method: 'PUT', url: `${api}/2` });
+    expect(updated.request.body).toEqual({ name: 'Updated', steps });
+    expect(updated.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    updated.flush({});
+
+    service.apply(2, 9, true).subscribe();
+    const replaced = http.expectOne(req => req.method === 'POST' && req.url === `${api}/2/apply/9`);
+    expect(replaced.request.params.get('replace')).toBe('true');
+    expect(replaced.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    replaced.flush([]);
   });
 });

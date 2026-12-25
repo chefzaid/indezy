@@ -16,6 +16,8 @@ describe('chart theme', () => {
 
   it('falls back when the token is missing', () => {
     expect(themeColor('--no-such-colour', '#ff0000')).toBe('rgb(255, 0, 0)');
+    spyOn(window, 'getComputedStyle').and.returnValue({ color: '' } as CSSStyleDeclaration);
+    expect(themeColor('--empty', '#123456')).toBe('#123456');
   });
 
   it('gives Chart.js the muted text, border colour and font of the page', () => {

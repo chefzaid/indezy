@@ -2,7 +2,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { EsnBoard, EsnFigures, EsnScorecardService } from '../../../services/esn-scorecard/esn-scorecard.service';
 import { ESNS_SHOWN, EsnScorecardsCardComponent } from './esn-scorecards-card.component';
@@ -40,5 +40,24 @@ describe('EsnScorecardsCardComponent', () => {
 
   it('says when no ESN is backed enough yet', () => {
     expect(create({ companies: [], threshold: 5, sharing: true }).querySelector('[data-esn-scorecards-empty]')).not.toBeNull();
+
+    // Non-array response and error leave board null
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [EsnScorecardsCardComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: EsnScorecardService, useValue: { board: () => of(null as unknown as EsnBoard) } }]
+    });
+    const malformed = TestBed.createComponent(EsnScorecardsCardComponent);
+    malformed.detectChanges();
+    expect(malformed.componentInstance.board).toBeNull();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [EsnScorecardsCardComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: EsnScorecardService, useValue: { board: () => throwError(() => new Error('500')) } }]
+    });
+    const failing = TestBed.createComponent(EsnScorecardsCardComponent);
+    failing.detectChanges();
+    expect(failing.componentInstance.board).toBeNull();
   });
 });

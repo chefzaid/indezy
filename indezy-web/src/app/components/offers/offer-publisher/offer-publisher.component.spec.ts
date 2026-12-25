@@ -113,5 +113,18 @@ describe('OfferPublisherComponent', () => {
     (failing.nativeElement.querySelector('.state-card button') as HTMLButtonElement).click();
     failing.detectChanges();
     expect(text(failing, 'h1 span')).toBe('Exemple Conseil');
+
+    // goBack, FORFAIT budget formatting, and toggleBlock guards (!publisher / busy)
+    const comp = failing.componentInstance;
+    expect(comp.rate({ pricingKind: 'FORFAIT', budgetMin: 10000, budgetMax: 20000, budgetCurrency: 'EUR' })).toContain('10');
+    comp.goBack();
+    comp.busy = true;
+    offers.blockPublisher.calls.reset();
+    comp.toggleBlock();
+    expect(offers.blockPublisher).not.toHaveBeenCalled();
+    comp.busy = false;
+    comp.publisher = undefined;
+    comp.toggleBlock();
+    expect(offers.blockPublisher).not.toHaveBeenCalled();
   });
 });

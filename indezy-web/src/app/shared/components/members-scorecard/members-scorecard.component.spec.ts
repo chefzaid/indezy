@@ -33,5 +33,16 @@ describe('MembersScorecardComponent', () => {
   it('stays away for an ESN no member dealt with, or outside the network', () => {
     expect(create(of({ ...shown, freelancers: 0 })).querySelector('[data-members-scorecard]')).toBeNull();
     expect(create(throwError(() => new Error('409'))).querySelector('[data-members-scorecard]')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const company = jasmine.createSpy('company').and.returnValue(of(shown));
+    TestBed.configureTestingModule({
+      imports: [MembersScorecardComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: EsnScorecardService, useValue: { company } }]
+    });
+    const fixture = TestBed.createComponent(MembersScorecardComponent);
+    fixture.componentRef.setInput('clientId', null);
+    fixture.detectChanges();
+    expect(company).not.toHaveBeenCalled();
   });
 });
