@@ -118,8 +118,10 @@ public class NetworkFeedService {
             return postService.page(posts.ofKind(NetworkPostKind.MISSION, List.copyOf(left), asked), userId);
         }
         Set<Long> taken = filters.hideTaken() ? takes.findByUserId(userId).stream().map(take -> take.getPostId()).collect(Collectors.toSet()) : Set.of();
+        Set<Long> closed = postService.closedCommunities(userId);
         List<NetworkPost> found = posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(NetworkPostKind.MISSION, List.copyOf(left))
-            .stream().filter(post -> !taken.contains(post.getId()) && matches(post, filters)).toList();
+            .stream().filter(post -> (post.getCommunityId() == null || !closed.contains(post.getCommunityId())) &&
+                !taken.contains(post.getId()) && matches(post, filters)).toList();
         if (filters.bestFor() != null && missionMatches != null) {
             // The best match for the workspace's profile first, the newest first among equals (the list is newest first).
             Map<Long, dev.swirlit.indezy.dto.OfferMatchDto> scores = missionMatches.scores(filters.bestFor(), found);
@@ -211,7 +213,9 @@ public class NetworkFeedService {
     public NetworkDtos.Newer newer(Long userId, LocalDateTime since) {
         network.requireMember(userId);
         Sources sources = sources(userId);
-        return new NetworkDtos.Newer(posts.feedNewer(sources.authors(), sources.tags(), sources.communities(), sources.excluded(), userId, since));
+        List<Long> closed = placeholder(postService.closedCommunities(userId), -1L);
+        return new NetworkDtos.Newer(posts.feedNewer(sources.authors(), sources.tags(), sources.communities(),
+            sources.excluded(), closed, userId, since));
     }
 
     /**

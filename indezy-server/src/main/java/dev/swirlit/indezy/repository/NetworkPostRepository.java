@@ -70,12 +70,14 @@ public interface NetworkPostRepository extends JpaRepository<NetworkPost, Long> 
         countQuery = "select count(p) from NetworkPost p where p.kind = :kind and p.authorId not in :excluded")
     Page<NetworkPost> ofKind(@Param("kind") NetworkPostKind kind, @Param("excluded") Collection<Long> excluded, Pageable page);
 
-    /** How many posts of the home feed (as {@link #feed}) by others than the reader came after the given time. */
+    /** How many posts of the home feed (as {@link #feed}) by others than the reader came after the given time, excluding closed private communities. */
     @Query("select count(distinct p) from NetworkPost p left join p.tags t where (p.authorId in :authors or t in :tags " +
-        "or p.communityId in :communities) and p.authorId not in :excluded and p.authorId <> :reader and p.createdAt > :since")
+        "or p.communityId in :communities) and p.authorId not in :excluded and (p.communityId is null or p.communityId not in :closed) " +
+        "and p.authorId <> :reader and p.createdAt > :since")
     long feedNewer(@Param("authors") Collection<Long> authors, @Param("tags") Collection<String> tags,
                    @Param("communities") Collection<Long> communities,
-                   @Param("excluded") Collection<Long> excluded, @Param("reader") Long reader, @Param("since") LocalDateTime since);
+                   @Param("excluded") Collection<Long> excluded, @Param("closed") Collection<Long> closed,
+                   @Param("reader") Long reader, @Param("since") LocalDateTime since);
 
     /** The posts since then, with their tags. */
     @Query("select distinct p from NetworkPost p left join fetch p.tags where p.createdAt >= :since")

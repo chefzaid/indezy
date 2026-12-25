@@ -1,7 +1,14 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.NetworkDtos;
+import dev.swirlit.indezy.dto.OfferMatchDto;
+import dev.swirlit.indezy.model.NetworkCommunityMember;
+import dev.swirlit.indezy.model.NetworkMember;
+import dev.swirlit.indezy.model.NetworkMissionTake;
 import dev.swirlit.indezy.model.NetworkPost;
+import dev.swirlit.indezy.model.NetworkPostDetails;
+import dev.swirlit.indezy.model.NetworkTagFollow;
+import dev.swirlit.indezy.model.enums.NetworkPostKind;
 import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
 import dev.swirlit.indezy.repository.NetworkFollowRepository;
 import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
@@ -9,19 +16,24 @@ import dev.swirlit.indezy.repository.NetworkPostRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import dev.swirlit.indezy.repository.NetworkTagFollowRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,10 +47,14 @@ class NetworkFeedServiceTest {
     private final NetworkPostService postService = mock(NetworkPostService.class);
     private final NetworkFollowService follows = mock(NetworkFollowService.class);
     private final NetworkPostRepository posts = mock(NetworkPostRepository.class);
+    private final NetworkFollowRepository followRepository = mock(NetworkFollowRepository.class);
     private final NetworkRestrictionRepository restrictions = mock(NetworkRestrictionRepository.class);
+    private final NetworkTagFollowRepository tagFollows = mock(NetworkTagFollowRepository.class);
+    private final NetworkCommunityMemberRepository communityMembers = mock(NetworkCommunityMemberRepository.class);
+    private final NetworkMissionTakeRepository takes = mock(NetworkMissionTakeRepository.class);
     private final NetworkFeedService service = new NetworkFeedService(mock(NetworkService.class), postService, follows, posts,
-        mock(NetworkFollowRepository.class), restrictions, mock(NetworkTagFollowRepository.class), mock(NetworkCommunityMemberRepository.class),
-        mock(NetworkMissionTakeRepository.class), Clock.fixed(Instant.parse("2026-11-16T10:00:00Z"), ZoneOffset.UTC));
+        followRepository, restrictions, tagFollows, communityMembers,
+        takes, Clock.fixed(Instant.parse("2026-11-16T10:00:00Z"), ZoneOffset.UTC));
 
     private static NetworkPost post(long author, String... tags) {
         NetworkPost post = new NetworkPost();
@@ -82,5 +98,115 @@ class NetworkFeedServiceTest {
         verify(posts).tagsStartingWithReadable("spring\\_b%", List.of(-1L), List.of(-1L), Pageable.ofSize(NetworkFeedService.SUGGESTED));
         assertThat(service.suggestTags(READER, "50%")).isEmpty();
         assertThat(service.suggestTags(READER, null)).containsExactly("kafka");
+    }
+
+    @Test
+    void missionsFilterClosedCommunitiesTakenCriteriaAndBestMatchScoring() {
+        NetworkPost mNoDetails = missionPost(1L, 2L, null, null);
+        NetworkPost mClosed = missionPost(2L, 2L, 50L, details("Lead Java", "Lyon", 3, 600, 700, LocalDate.of(2026, 12, 1), List.of("Java")));
+        NetworkPost mTaken = missionPost(3L, 2L, null, details("Lead Java", "Lyon", 3, 600, 700, LocalDate.of(2026, 12, 1), List.of("Java")));
+        NetworkPost mRateMinOnly = missionPost(4L, 2L, null, details("Java Dev", "Lyon", 2, 650, null, null, List.of("Spring")));
+        NetworkPost mMismatch = missionPost(5L, 2L, null, details("Python Dev", "Paris", 1, 400, 500, LocalDate.of(2027, 2, 1), List.of("Python")));
+        NetworkPost mMatch = missionPost(6L, 2L, null, details("Architecte", "Lyon", 4, null, 750, LocalDate.of(2026, 11, 20), List.of("Java")));
+
+        when(postService.closedCommunities(READER)).thenReturn(Set.of(50L));
+        NetworkMissionTake take = new NetworkMissionTake();
+        take.setPostId(3L);
+        when(takes.findByUserId(READER)).thenReturn(List.of(take));
+        when(posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(eq(NetworkPostKind.MISSION), any()))
+            .thenReturn(List.of(mNoDetails, mClosed, mTaken, mRateMinOnly, mMismatch, mMatch));
+
+        NetworkMissionMatchService matcher = mock(NetworkMissionMatchService.class);
+        when(matcher.scores(eq(10L), any())).thenReturn(Map.of(6L, new OfferMatchDto(90, List.of("Java"), null, null, null)));
+        service.setMissionMatches(matcher);
+
+        when(postService.page(any(), eq(READER))).thenAnswer(inv -> {
+            Page<NetworkPost> page = inv.getArgument(0);
+            assertThat(page.getContent().stream().map(NetworkPost::getId).toList()).containsExactly(6L, 4L);
+            return new NetworkDtos.Posts(List.of(), page.getNumber(), page.hasNext());
+        });
+
+        NetworkFeedService.MissionFilters filters = new NetworkFeedService.MissionFilters(
+            "Java", "Lyon", 2, 620, LocalDate.of(2026, 12, 15), true, 10L);
+        service.missions(READER, 0, filters);
+        // Closed community mission 2L was stripped before scoring
+        verify(matcher).scores(eq(10L), org.mockito.ArgumentMatchers.argThat(list ->
+            list.stream().map(NetworkPost::getId).toList().equals(List.of(4L, 6L))));
+
+        // MissionFilters.none() branch uses repository page directly
+        when(posts.ofKind(eq(NetworkPostKind.MISSION), any(), any())).thenReturn(Page.empty());
+        when(postService.page(eq(Page.empty()), eq(READER))).thenReturn(new NetworkDtos.Posts(List.of(), 0, false));
+        service.missions(READER, 0, new NetworkFeedService.MissionFilters("  ", " ", null, null, null, false));
+        verify(posts).ofKind(eq(NetworkPostKind.MISSION), any(), any());
+    }
+
+    @Test
+    void missionMatchesSearchNewerAndTagPostsRespectClosedCommunitiesAndFilters() {
+        // missionMatches: empty ids or null service -> empty
+        assertThat(service.missionMatches(READER, 10L, List.of())).isEmpty();
+        assertThat(service.missionMatches(READER, 10L, List.of(1L))).isEmpty();
+
+        NetworkMissionMatchService matcher = mock(NetworkMissionMatchService.class);
+        service.setMissionMatches(matcher);
+        when(postService.closedCommunities(READER)).thenReturn(Set.of(50L));
+        when(restrictions.blockedEitherWay(READER)).thenReturn(List.of(9L));
+        NetworkPost ok = missionPost(1L, 2L, null, null);
+        NetworkPost closed = missionPost(2L, 2L, 50L, null);
+        NetworkPost blocked = missionPost(3L, 9L, null, null);
+        NetworkPost nonMission = post(2L, "java");
+        nonMission.setId(4L);
+        nonMission.setKind(NetworkPostKind.POST);
+        when(posts.findAllById(any())).thenReturn(List.of(ok, closed, blocked, nonMission));
+        when(matcher.scores(eq(10L), any())).thenReturn(Map.of(1L, new OfferMatchDto(85, List.of(), null, null, null)));
+        assertThat(service.missionMatches(READER, 10L, List.of(1L, 2L, 3L, 4L))).containsKey(1L);
+
+        // newer() passes closed communities to repository so private-community posts never leak in count
+        NetworkMember followed = new NetworkMember();
+        followed.setUserId(2L);
+        when(followRepository.following(READER)).thenReturn(List.of(followed));
+        NetworkTagFollow tf = new NetworkTagFollow();
+        tf.setTag("java");
+        when(tagFollows.findByUserIdOrderByTagAsc(READER)).thenReturn(List.of(tf));
+        NetworkCommunityMember activeCm = new NetworkCommunityMember();
+        activeCm.setCommunityId(7L);
+        NetworkCommunityMember pendingCm = new NetworkCommunityMember();
+        pendingCm.setCommunityId(8L);
+        pendingCm.setPending(true);
+        when(communityMembers.findByUserIdAndRemovedFalse(READER)).thenReturn(List.of(activeCm, pendingCm));
+        LocalDateTime since = LocalDateTime.of(2026, 11, 16, 9, 0);
+        when(posts.feedNewer(any(), any(), any(), any(), eq(List.of(50L)), eq(READER), eq(since))).thenReturn(3L);
+        assertThat(service.newer(READER, since).count()).isEqualTo(3L);
+
+        // search: too short, followedOnly, and global search; tagPosts by likes and newest
+        assertThat(service.search(READER, "a", 0, new NetworkFeedService.PostFilters(null, null, false)).posts()).isEmpty();
+        when(posts.searchFrom(any(), any(), any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(posts.searchFiltered(any(), any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(posts.tagByLikes(any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(posts.feed(any(), any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(postService.page(any(), eq(READER))).thenReturn(new NetworkDtos.Posts(List.of(), 0, false));
+        service.search(READER, "java", 0, new NetworkFeedService.PostFilters(List.of(NetworkPostKind.MISSION), 7, true));
+        verify(posts).searchFrom(eq("%java%"), eq(List.of(2L)), any(), eq(List.of(NetworkPostKind.MISSION)), any(), any());
+        service.search(READER, "java", 0, new NetworkFeedService.PostFilters(List.of(), null, false));
+        verify(posts).searchFiltered(eq("%java%"), any(), any(), eq(NetworkFeedService.SEARCH_BEGINNING), any());
+        service.tagPosts(READER, "java", 0, true);
+        verify(posts).tagByLikes(eq("java"), any(), any());
+        service.tagPosts(READER, "java", 0, false);
+        verify(posts).feed(eq(List.of(-1L)), eq(List.of("java")), eq(List.of(-1L)), any(), any());
+    }
+
+    private static NetworkPost missionPost(long id, long authorId, Long communityId, NetworkPostDetails details) {
+        NetworkPost p = new NetworkPost();
+        p.setId(id);
+        p.setAuthorId(authorId);
+        p.setCommunityId(communityId);
+        p.setKind(NetworkPostKind.MISSION);
+        p.setDetails(details);
+        return p;
+    }
+
+    private static NetworkPostDetails details(String role, String city, Integer remoteDays, Integer rateMin, Integer rateMax,
+                                              LocalDate start, List<String> stack) {
+        return NetworkPostKinds.details(NetworkPostKind.MISSION, new NetworkDtos.PostDetails(
+            role, rateMin, rateMax, city, remoteDays, start, null, stack));
     }
 }

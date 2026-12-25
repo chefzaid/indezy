@@ -305,10 +305,12 @@ public class NetworkMeetupService {
     }
 
     private void fill(NetworkMeetup meetup, NetworkMeetupDtos.NewMeetup request) {
-        if (!request.startsAt().isAfter(now())) {
+        LocalDateTime startsAt = request.startsAt().withSecond(0).withNano(0);
+        LocalDateTime endsAt = request.endsAt() == null ? null : request.endsAt().withSecond(0).withNano(0);
+        if (!startsAt.isAfter(now())) {
             throw new IllegalArgumentException("An event starts in the future");
         }
-        if (request.endsAt() != null && !request.endsAt().isAfter(request.startsAt())) {
+        if (endsAt != null && !endsAt.isAfter(startsAt)) {
             throw new IllegalArgumentException("An event ends after it starts");
         }
         String place = blankToNull(request.place());
@@ -328,8 +330,8 @@ public class NetworkMeetupService {
         }
         meetup.setTitle(request.title().strip());
         meetup.setDescription(blankToNull(request.description()));
-        meetup.setStartsAt(request.startsAt().withSecond(0).withNano(0));
-        meetup.setEndsAt(request.endsAt() == null ? null : request.endsAt().withSecond(0).withNano(0));
+        meetup.setStartsAt(startsAt);
+        meetup.setEndsAt(endsAt);
         meetup.setOnline(request.online());
         meetup.setPlace(request.online() ? null : place);
         meetup.setLink(link);

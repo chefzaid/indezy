@@ -186,4 +186,93 @@ class NetworkMeetupServiceTest {
         when(meetups.findById(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.get(1L, 999L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void listScopesFiltersAttendeesCommentsWithoutRepoAndMinuteTruncationValidation() {
+        // Truncating seconds before validation rejects same-minute start/end and past-after-truncation start
+        LocalDateTime nowParis = LocalDateTime.of(2026, 12, 10, 11, 0);
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Truncated past", null, nowParis.plusSeconds(10), nowParis.plusHours(1), false, "Paris", null, List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Same minute", null, nowParis.plusHours(1).plusSeconds(10), nowParis.plusHours(1).plusSeconds(50),
+            false, "Paris", null, List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        // Online event missing link or malformed URI
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "No link", null, nowParis.plusHours(2), null, true, null, "  ", List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Bad URI", null, nowParis.plusHours(2), null, true, null, "http://[::1", List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // list() across ORGANIZED, PAST, UPCOMING, ATTENDING with tag/query filtering and counts
+        NetworkMeetup upcoming = futureMeetup(10L);
+        NetworkMeetup past = futureMeetup(11L);
+        past.setStartsAt(LocalDateTime.of(2026, 12, 1, 18, 0));
+        past.setEndsAt(LocalDateTime.of(2026, 12, 1, 20, 0));
+        NetworkMeetup cancelled = futureMeetup(12L);
+        cancelled.setCancelled(true);
+
+        NetworkMeetupAttendee going = new NetworkMeetupAttendee();
+        going.setMeetupId(10L);
+        going.setUserId(1L);
+        going.setStatus(NetworkMeetupAttendance.GOING);
+        when(attendees.findByUserId(1L)).thenReturn(List.of(going));
+        when(attendees.counts()).thenReturn(List.of(
+            new Object[] {10L, NetworkMeetupAttendance.GOING, 3L},
+            new Object[] {10L, NetworkMeetupAttendance.INTERESTED, 2L}));
+
+        when(meetups.findTop200ByOrganizerIdOrderByStartsAtDescIdDesc(1L)).thenReturn(List.of(upcoming, cancelled));
+        assertThat(service.list(1L, NetworkMeetupService.Scope.ORGANIZED, "java", "paris", 0).meetups()).hasSize(2);
+
+        when(meetups.findTop200ByStartsAtBeforeOrderByStartsAtDescIdDesc(any())).thenReturn(List.of(past, cancelled));
+        assertThat(service.list(1L, NetworkMeetupService.Scope.PAST, null, null, 0).meetups())
+            .extracting(NetworkMeetupDtos.Meetup::id).containsExactly(11L);
+
+        when(meetups.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(any())).thenReturn(List.of(upcoming, cancelled));
+        assertThat(service.list(1L, NetworkMeetupService.Scope.ATTENDING, "spring", "java", 0).meetups())
+            .extracting(NetworkMeetupDtos.Meetup::id).containsExactly(10L);
+
+        // attendees() splits GOING vs INTERESTED and filters blocked members
+        NetworkMeetupAttendee interested = new NetworkMeetupAttendee();
+        interested.setMeetupId(10L);
+        interested.setUserId(2L);
+        interested.setStatus(NetworkMeetupAttendance.INTERESTED);
+        when(meetups.findById(10L)).thenReturn(Optional.of(upcoming));
+        when(attendees.findByMeetupIdOrderByCreatedAtAsc(10L)).thenReturn(List.of(going, interested));
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(2L));
+        NetworkMeetupDtos.Attendees attView = service.attendees(1L, 10L);
+        assertThat(attView.going()).hasSize(1);
+        assertThat(attView.interested()).isEmpty();
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of());
+
+        // Comments repository unavailable (null) branches
+        service.setComments(null);
+        assertThat(service.comments(1L, 10L)).isEmpty();
+        assertThatThrownBy(() -> service.addComment(1L, 10L, new NetworkMeetupDtos.NewComment("Hi")))
+            .isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.deleteComment(1L, 10L, 1L))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        // Online meetup ICS & admin comment moderation + comment belonging to other meetup
+        upcoming.setOnline(true);
+        upcoming.setLink("https://meet.example/room");
+        upcoming.setPlace(null);
+        upcoming.setDescription(null);
+        String onlineIcs = service.ics(1L, 10L, "https://app.indezy.fr");
+        assertThat(onlineIcs).contains("LOCATION:https://meet.example/room").contains("URL:https://meet.example/room");
+
+        service.setComments(comments);
+        NetworkMeetupComment otherMeetupComment = new NetworkMeetupComment();
+        otherMeetupComment.setId(22L);
+        otherMeetupComment.setMeetupId(999L);
+        otherMeetupComment.setAuthorId(1L);
+        when(comments.findById(22L)).thenReturn(Optional.of(otherMeetupComment));
+        assertThatThrownBy(() -> service.deleteComment(1L, 10L, 22L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Cancelled meetup in remindDue() is skipped
+        when(meetups.findByStartsAtBetween(any(), any())).thenReturn(List.of(cancelled));
+        assertThat(service.remindDue()).isZero();
+    }
 }

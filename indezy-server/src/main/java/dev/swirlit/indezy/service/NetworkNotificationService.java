@@ -299,10 +299,13 @@ public class NetworkNotificationService {
     @Transactional
     public NetworkDtos.NotificationSettings saveSettings(Long userId, NetworkDtos.NotificationSettings settings) {
         NetworkMember member = network.requireMember(userId);
-        member.setNotificationsOff(settings.off().stream().filter(type -> !MODERATION_TYPES.contains(type)).distinct().sorted().map(Enum::name).collect(Collectors.joining(",")));
+        List<NetworkNotificationType> off = settings.off() == null ? List.of() : settings.off();
+        member.setNotificationsOff(off.stream().filter(type -> !MODERATION_TYPES.contains(type)).distinct().sorted()
+            .map(Enum::name).collect(Collectors.joining(",")));
         if (settings.emailed() != null) {
             // A kind turned off is emailed no more.
-            member.setNotificationsEmailed(settings.emailed().stream().filter(type -> !MODERATION_TYPES.contains(type) && !settings.off().contains(type))
+            member.setNotificationsEmailed(settings.emailed().stream()
+                .filter(type -> !MODERATION_TYPES.contains(type) && !off.contains(type))
                 .distinct().sorted().map(Enum::name).collect(Collectors.joining(",")));
         }
         members.save(member);
