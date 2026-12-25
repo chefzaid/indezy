@@ -428,4 +428,34 @@ class BookingServiceTest {
         when(pages.findByFreelanceId(1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.renewLink(1L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversLegacyTokenFallbackOptimisticLockAndInterruptedMailSend() throws Exception {
+        // Optimistic lock mismatch on save
+        BookingPage existing = new BookingPage();
+        existing.setId(10L);
+        existing.setFreelanceId(1L);
+        existing.setVersion(5L);
+        when(pages.findByFreelanceId(1L)).thenReturn(Optional.of(existing));
+        BookingDtos.Settings stale = new BookingDtos.Settings(true, "Call", 30, 0, 0, 7, List.of(), null, 2L);
+        assertThatThrownBy(() -> service.save(1L, stale))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+
+        // Legacy plain cancel token fallback + InterruptedException on cancellation email send
+        Booking b = new Booking();
+        b.setId(70L);
+        b.setFreelanceId(1L);
+        b.setStartsAt(NOW.plusSeconds(3600));
+        b.setEndsAt(NOW.plusSeconds(5400));
+        b.setName("Rec");
+        b.setEmail("rec@esn.fr");
+        b.setCancelToken("plain-legacy-token");
+        when(bookings.findByCancelToken(Tokens.sha256Hex("plain-legacy-token"))).thenReturn(Optional.empty());
+        when(bookings.findByCancelToken("plain-legacy-token")).thenReturn(Optional.of(b));
+        Email cancelMail = new Email("dev@indezy.test", "Subj", "<p>x</p>", "x", Map.of(), "k");
+        when(emailComposer.composeCancellation(any(), any(), any(), anyBoolean(), any())).thenReturn(cancelMail);
+        doThrow(new InterruptedException("stop")).when(mailer).send(cancelMail);
+        assertThat(service.cancelByToken("plain-legacy-token").cancelToken()).isEqualTo("plain-legacy-token");
+        assertThat(Thread.interrupted()).isTrue();
+    }
 }

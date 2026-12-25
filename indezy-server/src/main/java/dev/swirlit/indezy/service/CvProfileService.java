@@ -457,12 +457,14 @@ public class CvProfileService {
             return Optional.empty();
         }
         dev.swirlit.indezy.model.Project project = projectRepository.findById(projectId)
+            .filter(found -> found.getFreelance() == null || freelanceId.equals(found.getFreelance().getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         String stack = Objects.toString(project.getTechStack(), "");
-        java.util.Set<String> asked = java.util.Arrays.stream(stack.split("[,;/]"))
+        java.util.Set<String> asked = java.util.Arrays.stream(stack.split("[,;/|]"))
             .map(String::strip)
             .filter(s -> !s.isEmpty())
             .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill)))
+            .filter(k -> !k.isEmpty())
             .collect(java.util.stream.Collectors.toSet());
         return closest(userId, freelanceId, asked);
     }
@@ -729,7 +731,8 @@ public class CvProfileService {
         profile.setLanguage(details.language() == null ? DocumentLanguage.FR : details.language());
         profile.setHeadline(blank(details.headline()));
         profile.setSummary(blank(details.summary()));
-        profile.setSkills(details.skills() == null ? null : JSON.writeValueAsString(details.skills().stream().map(String::strip).distinct().toList()));
+        profile.setSkills(details.skills() == null ? null : JSON.writeValueAsString(
+            details.skills().stream().filter(Objects::nonNull).map(String::strip).filter(s -> !s.isEmpty()).distinct().toList()));
         profile.setMissions(json(details.missions()));
         profile.setPositions(json(details.positions()));
         profile.setStyle(details.style() == null ? DossierStyle.CLASSIC : details.style());

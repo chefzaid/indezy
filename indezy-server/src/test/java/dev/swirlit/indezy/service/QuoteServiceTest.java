@@ -1,0 +1,243 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.QuoteDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.DocumentTermsFile;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Invoice;
+import dev.swirlit.indezy.model.InvoiceLine;
+import dev.swirlit.indezy.model.Quote;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.DocumentTemplateKind;
+import dev.swirlit.indezy.model.enums.InvoiceKind;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.QuoteStatus;
+import dev.swirlit.indezy.model.enums.WebhookEvent;
+import dev.swirlit.indezy.pdf.QuotePdfRenderer;
+import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.DocumentTermsFileRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.QuoteCounterRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class QuoteServiceTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
+
+    @Mock
+    private QuoteRepository quotes;
+    @Mock
+    private QuoteCounterRepository counters;
+    @Mock
+    private ClientRepository clients;
+    @Mock
+    private ProjectRepository projects;
+    @Mock
+    private FreelanceRepository freelances;
+    @Mock
+    private InvoiceService invoiceService;
+    @Mock
+    private InvoiceRepository invoiceRepository;
+    @Mock
+    private QuotePdfRenderer pdf;
+    @Mock
+    private WebhookPublisher webhooks;
+    @Mock
+    private DocumentTemplateService templates;
+    @Mock
+    private DocumentTermsFileRepository termsFiles;
+
+    private QuoteService service;
+    private Freelance freelance;
+    private Client client;
+
+    @BeforeEach
+    void setUp() {
+        service = new QuoteService(quotes, counters, clients, projects, freelances, invoiceService, invoiceRepository, pdf,
+            Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC));
+        service.setWebhooks(webhooks);
+        service.setTemplates(templates);
+        service.setTermsFiles(termsFiles);
+
+        freelance = new Freelance();
+        freelance.setId(1L);
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setVatExempt(true);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        freelance.setBilling(b);
+
+        client = new Client();
+        client.setId(2L);
+        client.setCompanyName("Acme");
+        client.setAddress("Paris");
+        client.setFreelance(freelance);
+
+        lenient().when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        lenient().when(clients.findById(2L)).thenReturn(Optional.of(client));
+        lenient().when(invoiceRepository.findByQuoteId(any())).thenReturn(List.of());
+    }
+
+    private Quote draftQuote(long id) {
+        Quote q = new Quote();
+        q.setId(id);
+        q.setFreelanceId(1L);
+        q.setClientId(2L);
+        q.setStatus(QuoteStatus.DRAFT);
+        q.setLanguage(DocumentLanguage.EN);
+        q.setValidityDays(30);
+        q.setLines(List.of(new InvoiceLine("Audit", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        return q;
+    }
+
+    @Test
+    void sendValidatesSellerClientDatesVatAndTotalThenPublishesWebhook() {
+        Quote q = draftQuote(10L);
+        when(quotes.findByIdAndFreelanceId(10L, 1L)).thenReturn(Optional.of(q));
+
+        // Blank client address rejected
+        client.setAddress("  ");
+        assertThatThrownBy(() -> service.send(1L, 10L, null)).isInstanceOf(InvalidStateException.class);
+        client.setAddress("Paris");
+
+        // Future issue date rejected
+        assertThatThrownBy(() -> service.send(1L, 10L, new QuoteDtos.Send(TODAY.plusDays(1))))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // VAT-exempt seller with VAT line rejected
+        q.setLines(List.of(new InvoiceLine("Audit", BigDecimal.ONE, new BigDecimal("1000"), new BigDecimal("20"))));
+        assertThatThrownBy(() -> service.send(1L, 10L, null)).isInstanceOf(InvalidStateException.class);
+
+        // Negative total rejected
+        q.setLines(List.of(new InvoiceLine("Discount", new BigDecimal("-1"), new BigDecimal("100"), BigDecimal.ZERO)));
+        assertThatThrownBy(() -> service.send(1L, 10L, null)).isInstanceOf(InvalidStateException.class);
+
+        // Valid send creates counter and publishes QUOTE_SENT
+        q.setLines(List.of(new InvoiceLine("Audit", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        when(counters.findByFreelanceIdAndYear(1L, 2026)).thenReturn(Optional.empty());
+        when(counters.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        QuoteDtos.Quote sent = service.send(1L, 10L, new QuoteDtos.Send(TODAY));
+        assertThat(sent.number()).isEqualTo("D2026-0001");
+        assertThat(sent.status()).isEqualTo(QuoteStatus.SENT);
+        verify(webhooks).publish(eq(1L), eq(WebhookEvent.QUOTE_SENT), any());
+    }
+
+    @Test
+    void extendDecideDepositAndInvoiceEnforceLifecycleGuards() {
+        Quote q = draftQuote(11L);
+        when(quotes.findByIdAndFreelanceId(11L, 1L)).thenReturn(Optional.of(q));
+        when(quotes.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // Draft cannot be extended, decided, or invoiced
+        assertThatThrownBy(() -> service.extend(1L, 11L, 15)).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.decide(1L, 11L, new QuoteDtos.Decision(true))).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.invoice(1L, 11L)).isInstanceOf(InvalidStateException.class);
+
+        // Sent quote validates extend bounds and extends cleanly
+        q.setStatus(QuoteStatus.SENT);
+        q.setValidityDays(0);
+        assertThatThrownBy(() -> service.extend(1L, 11L, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.extend(1L, 11L, 400)).isInstanceOf(IllegalArgumentException.class);
+        QuoteDtos.Quote extended = service.extend(1L, 11L, null);
+        assertThat(extended.validityDays()).isEqualTo(30);
+        assertThat(extended.validUntil()).isEqualTo(TODAY.plusDays(30));
+
+        // Decide declined vs accepted publishes matching webhook
+        service.decide(1L, 11L, new QuoteDtos.Decision(false));
+        verify(webhooks).publish(eq(1L), eq(WebhookEvent.QUOTE_DECLINED), any());
+        q.setStatus(QuoteStatus.SENT);
+        service.decide(1L, 11L, new QuoteDtos.Decision(true));
+        verify(webhooks).publish(eq(1L), eq(WebhookEvent.QUOTE_ACCEPTED), any());
+
+        // Deposit guards: no depositPercent, already invoiced deposit, already final invoiced
+        assertThatThrownBy(() -> service.deposit(1L, 11L)).isInstanceOf(InvalidStateException.class);
+        q.setDepositPercent(30);
+        Invoice existingDep = new Invoice();
+        existingDep.setId(50L);
+        existingDep.setKind(InvoiceKind.DEPOSIT);
+        existingDep.setStatus(InvoiceStatus.ISSUED);
+        when(invoiceRepository.findByQuoteId(11L)).thenReturn(List.of(existingDep));
+        assertThatThrownBy(() -> service.deposit(1L, 11L)).isInstanceOf(InvalidStateException.class);
+
+        Invoice existingFinal = new Invoice();
+        existingFinal.setId(51L);
+        existingFinal.setKind(InvoiceKind.INVOICE);
+        existingFinal.setStatus(InvoiceStatus.DRAFT);
+        when(invoiceRepository.findByQuoteId(11L)).thenReturn(List.of(existingFinal));
+        assertThatThrownBy(() -> service.invoice(1L, 11L)).isInstanceOf(InvalidStateException.class);
+    }
+
+    @Test
+    void renderPdfDocxPreviewTemplateAndListComputeExpiredAndFullyDeposited() {
+        Quote q = draftQuote(12L);
+        q.setStatus(QuoteStatus.SENT);
+        q.setNumber("D2026-0012");
+        q.setValidUntil(TODAY.minusDays(1));
+        q.setDepositPercent(100);
+        q.setTermsFileId(77L);
+        when(quotes.findByIdAndFreelanceId(12L, 1L)).thenReturn(Optional.of(q));
+        DocumentTermsFile termsFile = new DocumentTermsFile();
+        termsFile.setContent(new byte[] {3, 4});
+        when(termsFiles.findById(77L)).thenReturn(Optional.of(termsFile));
+        when(pdf.render(any(), any(), any(), any(), any(), any())).thenReturn(new byte[] {1, 2});
+        when(pdf.renderDocx(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new byte[] {5, 6});
+        when(templates.content(1L, DocumentTemplateKind.QUOTE))
+            .thenReturn(Optional.empty(), Optional.empty(), Optional.of(new byte[] {9}));
+
+        assertThat(service.renderPdf(1L, 12L).fileName()).isEqualTo("quote-D2026-0012.pdf");
+        assertThat(service.renderDocx(1L, 12L).fileName()).isEqualTo("quote-D2026-0012.docx");
+
+        // previewTemplate: missing template -> 404, sample fallback when no quotes exist
+        assertThatThrownBy(() -> service.previewTemplate(1L)).isInstanceOf(ResourceNotFoundException.class);
+        when(quotes.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(Optional.empty());
+        assertThat(service.previewTemplate(1L).fileName()).isEqualTo("apercu-modele-devis.docx");
+
+        // list() marks expired SENT quote and fullyDeposited when deposit invoice exists with 100% depositPercent
+        Invoice dep = new Invoice();
+        dep.setId(80L);
+        dep.setQuoteId(12L);
+        dep.setKind(InvoiceKind.DEPOSIT);
+        dep.setStatus(InvoiceStatus.ISSUED);
+        dep.setLines(List.of(new InvoiceLine("Dep", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        when(invoiceRepository.findByFreelanceIdAndQuoteIdIsNotNull(1L)).thenReturn(List.of(dep));
+        when(quotes.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(q));
+        when(clients.findAllById(any())).thenReturn(List.of(client));
+
+        QuoteDtos.Quote listed = service.list(1L).getFirst();
+        assertThat(listed.expired()).isTrue();
+        assertThat(listed.fullyDeposited()).isTrue();
+    }
+}
