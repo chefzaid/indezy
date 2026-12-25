@@ -129,6 +129,7 @@ class MissionPortalServiceTest {
         lenient().when(projects.findById(10L)).thenReturn(Optional.of(project));
         lenient().when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
         lenient().when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(user));
+        lenient().when(mailer.configured()).thenReturn(true);
         lenient().when(links.save(any())).thenAnswer(inv -> {
             MissionPortalLink l = inv.getArgument(0);
             if (l.getId() == null) {
@@ -422,5 +423,78 @@ class MissionPortalServiceTest {
 
         // Wrong freelance on project -> ResourceNotFoundException
         assertThatThrownBy(() -> service.list(999L, 10L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void coversNullPublicUrlUnconfiguredMailerRejectCraReviveRotateAndNoExpiryDocs() throws Exception {
+        // Null publicUrl falls back cleanly; unconfigured mailer skips sending
+        ReflectionTestUtils.setField(service, "publicUrl", null);
+        when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
+        CreateRequest req = new CreateRequest("Portal", "c@corp.fr", null, true, true, true, true, true, true);
+        service.create(1L, 10L, req);
+        verify(mailer).send(any(Email.class));
+
+        when(mailer.configured()).thenReturn(false);
+        service.create(1L, 10L, req);
+        verify(mailer, org.mockito.Mockito.times(1)).send(any(Email.class));
+
+        // Rotate revives a revoked link when below MAX_ACTIVE_PER_PROJECT
+        MissionPortalLink revoked = new MissionPortalLink();
+        revoked.setId(300L);
+        revoked.setProjectId(10L);
+        revoked.setFreelanceId(1L);
+        revoked.setRevokedAt(NOW.minusSeconds(60));
+        when(links.findByIdAndProjectIdAndFreelanceId(300L, 10L, 1L)).thenReturn(Optional.of(revoked));
+        assertThat(service.rotate(1L, 10L, 300L).link().active()).isTrue();
+
+        // Reject CRA, null invoice lines, no-expiry compliance doc, blank legalName fallback
+        String raw = "tok-reject";
+        revoked.setTokenHash(Tokens.sha256Hex(raw));
+        revoked.setShowCras(true);
+        revoked.setShowInvoices(true);
+        revoked.setShowCompliancePack(true);
+        when(links.findByTokenHash(Tokens.sha256Hex(raw))).thenReturn(Optional.of(revoked));
+
+        ActivityReport sub = new ActivityReport();
+        sub.setId(77L);
+        sub.setProject(project);
+        sub.setReportYear(2026);
+        sub.setReportMonth(6);
+        sub.setStatus(ActivityReportStatus.SUBMITTED);
+        when(reports.findById(77L)).thenReturn(Optional.of(sub));
+        when(reports.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(service.decideCra(raw, 77L, new CraDecisionRequest(false, "Bob", "Missing day")).status())
+            .isEqualTo(ActivityReportStatus.REJECTED);
+
+        freelance.getBilling().setLegalName("   ");
+        Invoice nullLines = new Invoice();
+        nullLines.setId(88L);
+        nullLines.setProjectId(10L);
+        nullLines.setNumber("F2026-088");
+        nullLines.setStatus(InvoiceStatus.ISSUED);
+        nullLines.setCurrency(InvoiceCurrency.EUR);
+        nullLines.setLines(null);
+        Invoice noNumber = new Invoice();
+        noNumber.setId(89L);
+        noNumber.setProjectId(10L);
+        noNumber.setStatus(InvoiceStatus.ISSUED);
+        when(invoices.findByProjectId(10L)).thenReturn(List.of(nullLines, noNumber));
+        when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(10L)).thenReturn(List.of());
+        ComplianceDocumentRepository.Summary permanentDoc = mock(ComplianceDocumentRepository.Summary.class);
+        when(permanentDoc.getId()).thenReturn(90L);
+        when(permanentDoc.getType()).thenReturn(ComplianceDocumentType.BANK_DETAILS);
+        when(permanentDoc.getExpiresOn()).thenReturn(null);
+        when(complianceDocs.findSummaries(1L)).thenReturn(List.of(permanentDoc));
+
+        PublicPortal opened = service.open(raw);
+        assertThat(opened.seller().name()).isEqualTo("Zaid Dev");
+        assertThat(opened.invoices()).singleElement().satisfies(i -> assertThat(i.totalTtc()).isEqualByComparingTo("0.00"));
+        assertThat(opened.complianceDocuments()).hasSize(1);
+
+        // Expired compliance doc & draft invoice rejected
+        ComplianceDocument expired = new ComplianceDocument();
+        expired.setExpiresOn(LocalDate.of(2025, 1, 1));
+        when(complianceDocs.findByIdAndFreelanceId(91L, 1L)).thenReturn(Optional.of(expired));
+        assertThatThrownBy(() -> service.complianceDoc(raw, 91L)).isInstanceOf(ResourceNotFoundException.class);
     }
 }

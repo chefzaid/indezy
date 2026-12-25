@@ -370,11 +370,12 @@ public class MissionPortalService {
 
     private void sendPortalEmail(Project project, MissionPortalLink link, String rawToken) {
         ResendMailer sender = this.mailer;
-        if (sender == null) {
+        if (sender == null || !sender.configured()) {
             return;
         }
         try {
-            String base = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
+            String rawBase = publicUrl == null || publicUrl.isBlank() ? "https://indezy.swirlit.dev" : publicUrl.strip();
+            String base = rawBase.endsWith("/") ? rawBase.substring(0, rawBase.length() - 1) : rawBase;
             String url = base + "/mission-portal/" + rawToken;
             String subject = "Portail mission — " + project.getRole();
             String body = "Bonjour,\n\nVous pouvez consulter les documents de la mission \"" + project.getRole() +

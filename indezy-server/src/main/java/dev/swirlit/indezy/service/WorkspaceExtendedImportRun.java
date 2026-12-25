@@ -101,7 +101,7 @@ final class WorkspaceExtendedImportRun {
             section.duplicate(label);
             return section.build();
         }
-        if (incoming.iban() != null && !BillingText.isIban(incoming.iban())) {
+        if (blank(incoming.iban()) != null && !BillingText.isIban(incoming.iban())) {
             section.invalid(label, "Invalid IBAN");
             return section.build();
         }

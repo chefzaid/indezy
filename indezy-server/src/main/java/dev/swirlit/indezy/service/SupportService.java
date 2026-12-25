@@ -187,7 +187,7 @@ public class SupportService {
             open(userId, requestId);
             return null;
         });
-        if (bytes.length == 0 || bytes.length > SupportAttachment.MAX_BYTES) {
+        if (bytes == null || bytes.length == 0 || bytes.length > SupportAttachment.MAX_BYTES) {
             throw new IllegalArgumentException("A file holds 5 MB at most");
         }
         String name = fileName(originalName);
@@ -231,7 +231,7 @@ public class SupportService {
         SupportRequest request = requests.findById(requestId).filter(found -> Objects.equals(found.getUserId(), userId))
             .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
         if (request.getStatus() != SupportRequest.Status.OPEN ||
-            request.getCreatedAt().isBefore(LocalDateTime.now(clock).minus(ATTACH_WITHIN))) {
+            (request.getCreatedAt() != null && request.getCreatedAt().isBefore(LocalDateTime.now(clock).minus(ATTACH_WITHIN)))) {
             throw new InvalidStateException("Files go with a request when it is sent: send a new request to add more");
         }
         if (attachments.countByRequestId(requestId) >= SupportAttachment.PER_REQUEST) {

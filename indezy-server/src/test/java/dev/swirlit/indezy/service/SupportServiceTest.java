@@ -269,4 +269,64 @@ class SupportServiceTest {
         assertThat(ansVis.status()).isEqualTo(SupportRequest.Status.ANSWERED);
         verify(mailer).send(visMail);
     }
+
+    @Test
+    void coversNullBytesLongFileNameClosedRequestUnconfiguredMailerAndInterruptedSend() throws Exception {
+        SupportRequest req = new SupportRequest();
+        req.setId(20L);
+        req.setUserId(1L);
+        req.setStatus(SupportRequest.Status.OPEN);
+        req.setCreatedAt(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+        when(requests.findById(20L)).thenReturn(Optional.of(req));
+        when(attachments.countByRequestId(20L)).thenReturn(0L);
+        when(attachments.save(any())).thenAnswer(inv -> {
+            SupportAttachment a = inv.getArgument(0);
+            a.setId(60L);
+            return a;
+        });
+
+        // Null bytes & oversized bytes rejected
+        assertThatThrownBy(() -> service.attach(1L, 20L, "x.png", null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.attach(1L, 20L, "big.png", new byte[SupportAttachment.MAX_BYTES + 1]))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Long filename >200 chars and dotless/blank filename normalized
+        BufferedImage img = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream pngOut = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", pngOut);
+        SupportDtos.Attachment longNamed = service.attach(1L, 20L, "C:\\dir\\" + "a".repeat(220), pngOut.toByteArray());
+        assertThat(longNamed.fileName().length()).isLessThanOrEqualTo(205);
+        SupportDtos.Attachment blankNamed = service.attach(1L, 20L, "   ", pngOut.toByteArray());
+        assertThat(blankNamed.fileName()).isEqualTo("file.jpg");
+
+        // Closed request refuses attachment; missing attachment throws 404
+        req.setStatus(SupportRequest.Status.CLOSED);
+        assertThatThrownBy(() -> service.attach(1L, 20L, "a.png", pngOut.toByteArray()))
+            .isInstanceOf(InvalidStateException.class);
+        when(attachments.findByIdAndRequestId(999L, 20L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.file(1L, 20L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Blank context becomes null; empty mine() skips batch queries
+        when(requests.countByUserIdAndCreatedAtAfter(eq(1L), any())).thenReturn(0L);
+        assertThat(service.create(1L, new SupportDtos.NewRequest(SupportRequest.Kind.QUESTION, "S", "D", "  ")).context()).isNull();
+        when(requests.findByUserIdOrderByCreatedAtDesc(2L)).thenReturn(List.of());
+        assertThat(service.mine(2L)).isEmpty();
+
+        // Mailer not configured + InterruptedException re-interrupts + FR default language
+        User frUser = new User();
+        frUser.setId(1L);
+        frUser.setEmail("fr@test.fr");
+        frUser.setLanguagePreference("fr");
+        when(users.findById(1L)).thenReturn(Optional.of(frUser));
+        when(mailer.configured()).thenReturn(false);
+        service.answer(99L, 20L, new SupportDtos.Answer("Quiet reply", false));
+        verify(mailer, never()).send(any());
+
+        when(mailer.configured()).thenReturn(true);
+        Email frMail = new Email("fr@test.fr", "S", "<p>x</p>", "x", Map.of(), "k3");
+        when(composer.compose(eq("fr@test.fr"), any(), eq(DocumentLanguage.FR), any())).thenReturn(frMail);
+        doThrow(new InterruptedException("stop")).when(mailer).send(frMail);
+        service.answer(99L, 20L, new SupportDtos.Answer("Second reply", true));
+        assertThat(Thread.interrupted()).isTrue();
+    }
 }

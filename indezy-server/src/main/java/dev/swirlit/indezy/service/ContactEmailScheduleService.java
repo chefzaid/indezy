@@ -117,7 +117,8 @@ public class ContactEmailScheduleService {
         List<ScheduledContactEmail> saved = new ArrayList<>();
         for (int index = 0; index < plan.emails().size(); index++) {
             Draft draft = plan.emails().get(index);
-            Contact contact = contacts.findById(draft.contactId()).filter(found -> found.getFreelance().getId().equals(freelanceId))
+            Contact contact = contacts.findById(draft.contactId())
+                .filter(found -> found.getFreelance() != null && freelanceId.equals(found.getFreelance().getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + draft.contactId()));
             ScheduledContactEmail email = new ScheduledContactEmail();
             email.setFreelanceId(freelanceId);
@@ -219,7 +220,8 @@ public class ContactEmailScheduleService {
         boolean reminder = Boolean.TRUE.equals(email.getReminder());
         // A reminder follows its campaign's first email: that email does not count as being in touch, and without it nothing goes.
         boolean inTouch = exchanges.stream().filter(exchange -> !reminder || !ofCampaign(exchange, email.getCampaignId()))
-            .map(ContactInteraction::getCreatedAt).anyMatch(created -> created != null && created.isAfter(email.getCreatedAt()));
+            .map(ContactInteraction::getCreatedAt)
+            .anyMatch(created -> created != null && email.getCreatedAt() != null && created.isAfter(email.getCreatedAt()));
         boolean first = !reminder || exchanges.stream().anyMatch(exchange -> ofCampaign(exchange, email.getCampaignId()));
         if (Boolean.TRUE.equals(contact.getDoNotContact()) || inTouch || !first || contact.getAnonymizedAt() != null) {
             return null;
@@ -252,7 +254,8 @@ public class ContactEmailScheduleService {
             .forEach(waiting -> firstAt.merge(waiting.getContact().getId(), waiting.getSendAt(), (one, other) -> one.isBefore(other) ? one : other));
         List<ScheduledContactEmail> saved = new ArrayList<>();
         for (Draft draft : reminders) {
-            Contact contact = contacts.findById(draft.contactId()).filter(found -> found.getFreelance().getId().equals(freelanceId))
+            Contact contact = contacts.findById(draft.contactId())
+                .filter(found -> found.getFreelance() != null && freelanceId.equals(found.getFreelance().getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + draft.contactId()));
             ScheduledContactEmail email = new ScheduledContactEmail();
             email.setFreelanceId(freelanceId);
