@@ -93,9 +93,15 @@ public final class PdfFormTemplate {
 
     /**
      * Whether the PDF runs active content (document scripts, an OpenAction other than navigating to a page, document or
-     * page triggers, or non-widget annotation actions other than links). Shared across PDF upload paths.
+     * page triggers, or non-widget annotation actions other than safe links). Flattened forms drop widgets, so widget
+     * triggers are checked only when {@code includeWidgets} is {@code true} (for unflattened uploads).
      */
     public static boolean scripted(PDDocument document) throws IOException {
+        return scripted(document, false);
+    }
+
+    /** As {@link #scripted(PDDocument)}, also inspecting widget annotation actions when {@code includeWidgets} is true. */
+    public static boolean scripted(PDDocument document, boolean includeWidgets) throws IOException {
         COSDictionary catalog = document.getDocumentCatalog().getCOSObject();
         if (document.getDocumentCatalog().getNames() != null && document.getDocumentCatalog().getNames().getJavaScript() != null ||
             catalog.containsKey(COSName.AA) || running(catalog.getDictionaryObject(COSName.OPEN_ACTION))) {
@@ -106,7 +112,7 @@ public final class PdfFormTemplate {
                 return true;
             }
             for (PDAnnotation annotation : page.getAnnotations()) {
-                if (!(annotation instanceof PDAnnotationWidget) &&
+                if ((includeWidgets || !(annotation instanceof PDAnnotationWidget)) &&
                     (annotation.getCOSObject().containsKey(COSName.AA) || running(annotation.getCOSObject().getDictionaryObject(COSName.A)))) {
                     return true;
                 }
@@ -115,13 +121,27 @@ public final class PdfFormTemplate {
         return false;
     }
 
-    /** Whether an action does more than go to a page or open a web address; a destination alone is none. */
+    /** Whether an action does more than go to a page or open a safe web/mail address; a destination alone is none. */
     private static boolean running(COSBase action) {
         if (!(action instanceof COSDictionary dictionary)) {
             return false;
         }
         String type = dictionary.getNameAsString(COSName.S);
-        return (!"GoTo".equals(type) && !"URI".equals(type)) || dictionary.containsKey(COSName.NEXT);
+        if (dictionary.containsKey(COSName.NEXT)) {
+            return true;
+        }
+        if ("GoTo".equals(type)) {
+            return false;
+        }
+        if ("URI".equals(type)) {
+            String uri = dictionary.getString(COSName.URI);
+            if (uri == null || uri.isBlank()) {
+                return false;
+            }
+            String lower = uri.strip().toLowerCase(java.util.Locale.ROOT);
+            return !(lower.startsWith("https://") || lower.startsWith("http://") || lower.startsWith("mailto:"));
+        }
+        return true;
     }
 
     /** The form filled for one invoice or quote, flattened. */
@@ -174,7 +194,7 @@ public final class PdfFormTemplate {
                     if (key.startsWith("line.")) {
                         int row = row(field.getFullyQualifiedName());
                         rows = Math.max(rows, row);
-                        text.setValue(row <= values.lines().size() ? values.lines().get(row - 1).getOrDefault(key, "") : "");
+                        text.setValue(row >= 1 && row <= values.lines().size() ? values.lines().get(row - 1).getOrDefault(key, "") : "");
                     } else {
                         text.setValue(values.fields().getOrDefault(key, ""));
                     }

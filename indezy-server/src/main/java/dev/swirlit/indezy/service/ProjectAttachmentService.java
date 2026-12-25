@@ -109,7 +109,7 @@ public class ProjectAttachmentService {
 
     static void rejectScriptedPdf(byte[] content) {
         try (PDDocument document = Loader.loadPDF(content)) {
-            if (!document.isEncrypted() && PdfFormTemplate.scripted(document)) {
+            if (!document.isEncrypted() && PdfFormTemplate.scripted(document, true)) {
                 throw new IllegalArgumentException("This PDF runs scripts or actions: save it without them");
             }
         } catch (IOException ignored) {

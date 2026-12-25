@@ -97,11 +97,28 @@ class CompliancePackServiceTest {
         assertThat(service.open("token").sharedBy()).isEqualTo("Alice");
 
         BillingIdentity billing = new BillingIdentity();
+        billing.setLegalName("   ");
         freelance.setBilling(billing);
         assertThat(service.open("token").sharedBy()).isEqualTo("Alice");
         billing.setLegalName("Alice Martin Conseil");
         assertThat(service.open("token").sharedBy()).isEqualTo("Alice Martin Conseil");
         verify(packs, times(3)).opened(eq(pack.getId()), any());
+
+        // ZIP sanitizes "." / ".." and deduplicates filenames cleanly
+        dev.swirlit.indezy.model.ComplianceDocument d1 = new dev.swirlit.indezy.model.ComplianceDocument();
+        d1.setId(4L);
+        d1.setFileName("..");
+        d1.setContent(new byte[]{1, 2});
+        dev.swirlit.indezy.model.ComplianceDocument d2 = new dev.swirlit.indezy.model.ComplianceDocument();
+        d2.setId(5L);
+        d2.setFileName("document");
+        d2.setContent(new byte[]{3, 4});
+        pack.setDocumentIds(Set.of(4L, 5L));
+        when(documents.findByIdAndFreelanceId(4L, 7L)).thenReturn(Optional.of(d1));
+        when(documents.findByIdAndFreelanceId(5L, 7L)).thenReturn(Optional.of(d2));
+        ComplianceDocumentService.StoredFile zipFile = service.zip("token");
+        assertThat(zipFile.fileName()).isEqualTo("compliance-pack.zip");
+        assertThat(zipFile.content()).isNotEmpty();
 
         when(freelances.findById(7L)).thenReturn(Optional.empty());
         assertThat(service.open("token").sharedBy()).isEmpty();

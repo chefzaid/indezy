@@ -177,6 +177,29 @@ public class PdfFormTemplateTest {
             }
         });
         assertThat(PdfFormTemplate.analyse(kept).found()).containsExactly("invoice.number");
+        // For unflattened uploads (includeWidgets=true), widget /AA triggers ARE rejected.
+        try (PDDocument doc = Loader.loadPDF(kept)) {
+            assertThat(PdfFormTemplate.scripted(doc, true)).isTrue();
+        }
+        // Dangerous javascript: URI action is rejected, while https:// URI is allowed.
+        byte[] jsUri = changed(form, document -> {
+            org.apache.pdfbox.cos.COSDictionary uri = action("URI");
+            uri.setString(COSName.URI, "javascript:alert(1)");
+            link(document, uri);
+        });
+        assertThatThrownBy(() -> PdfFormTemplate.analyse(jsUri)).hasMessageContaining("holds scripts");
+
+        byte[] safeUri = changed(form, document -> {
+            org.apache.pdfbox.cos.COSDictionary uri = action("URI");
+            uri.setString(COSName.URI, "https://swirlit.dev");
+            link(document, uri);
+        });
+        assertThat(PdfFormTemplate.analyse(safeUri).found()).containsExactly("invoice.number");
+
+        // Row 0 field does not crash fill() with IndexOutOfBoundsException(-1).
+        byte[] zeroRow = form(List.of("line_description_0"));
+        InvoicePage page = new InvoicePage(null, DocxTemplateTest.invoice(), DocxTemplateTest.seller(), DocxTemplateTest.buyer());
+        assertThat(PdfFormTemplate.fill(zeroRow, page)).isNotEmpty();
     }
 
     @Test

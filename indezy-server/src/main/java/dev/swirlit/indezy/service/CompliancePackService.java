@@ -131,7 +131,10 @@ public class CompliancePackService {
     }
 
     private static String uniqueEntryName(String raw, Set<String> used) {
-        String base = raw == null || raw.isBlank() ? "document" : raw.replace('/', '_').replace('\\', '_');
+        String base = raw == null || raw.isBlank() ? "document" : raw.replace('/', '_').replace('\\', '_').strip();
+        if (base.isEmpty() || ".".equals(base) || "..".equals(base)) {
+            base = "document";
+        }
         if (used.add(base)) {
             return base;
         }
@@ -186,8 +189,8 @@ public class CompliancePackService {
 
     /** The billing identity's legal name, or else the workspace's name. */
     private static String name(Freelance freelance) {
-        if (freelance.getBilling() != null && freelance.getBilling().getLegalName() != null) {
-            return freelance.getBilling().getLegalName();
+        if (freelance.getBilling() != null && freelance.getBilling().getLegalName() != null && !freelance.getBilling().getLegalName().isBlank()) {
+            return freelance.getBilling().getLegalName().strip();
         }
         return Stream.of(freelance.getFirstName(), freelance.getLastName()).filter(part -> part != null && !part.isBlank())
             .collect(Collectors.joining(" "));
