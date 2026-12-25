@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 import { BillingIdentity } from '../../../models';
 import { BillingService } from '../../../services/billing/billing.service';
@@ -769,5 +770,62 @@ describe('ProfileBillingComponent', () => {
     preview$.sub?.({ image: new Blob(['png']), pages: 1 });
     expect(component.logoUrl).toBeNull();
     expect(component.previewUrls).toEqual([]);
+  });
+
+  it('covers UNSAVED_PART provider, undefined upload metadata fallbacks, null form defaults, and company registration blank trim', () => {
+    const bare: BillingIdentity = {
+      legalName: null, legalForm: 'SASU', siret: null, vatNumber: null, vatExempt: false,
+      vatRate: 20, shareCapital: null, registration: null, address: null, iban: null, bic: null,
+      paymentTermDays: 30, invoicePrefix: null, complete: false
+    };
+    const fixture = create(of(bare));
+    const component = fixture.componentInstance;
+
+    // Resolve UNSAVED_PART forwardRef provider
+    expect(fixture.debugElement.injector.get(UNSAVED_PART)).toBe(component);
+
+    // Upload responses omitting optional ids / font fall back cleanly
+    billing.uploadLogo.and.returnValue(of({ ...bare, logoId: undefined }));
+    component.uploadLogo(picked(new File(['png'], 'logo.png', { type: 'image/png' })));
+    expect(component.logoUrl).toBeNull();
+
+    billing.uploadTermsFile.and.returnValue(of({ ...bare, quoteTermsFileId: undefined }));
+    component.uploadTermsFile(picked(new File(['%PDF'], 'cgv.pdf', { type: 'application/pdf' })));
+    expect(component.termsFileId).toBeNull();
+
+    billing.uploadLetterhead.and.returnValue(of({ ...bare, letterheadId: undefined }));
+    component.uploadLetterhead(picked(new File(['%PDF'], 'head.pdf', { type: 'application/pdf' })));
+    expect(component.letterheadId).toBeNull();
+
+    // uploadFont with null files list, duplicate identical File objects, and undefined font/fontFamily/letterheadId response
+    component.uploadFont({ target: { files: null, value: '' } } as unknown as Event);
+    const sameFont = new File(['ttf'], 'Inter-Bold.ttf');
+    billing.uploadFont.and.returnValue(of({ ...bare, fontFamily: undefined, letterheadId: undefined, font: undefined }));
+    component.uploadFont({ target: { files: [sameFont, sameFont], value: '' } } as unknown as Event);
+    expect(component.fontFamily).toBeNull();
+    expect(component.form.value.font).toBe('CUSTOM');
+
+    // removeFont with undefined font falls back to SANS
+    billing.removeFont.and.returnValue(of({ ...bare, font: undefined }));
+    component.removeFont();
+    expect(component.form.value.font).toBe('SANS');
+
+    // setOwnQuoteStyle(true) when theme & accentColor are null, and formIdentity with ownQuoteStyle + blank SASU registration
+    component.form.patchValue({ theme: null, accentColor: null, registration: '   ' });
+    component.setOwnQuoteStyle(true);
+    expect(component.form.value.quoteTheme).toBe('SIMPLE');
+    expect(component.form.value.quoteAccentColor).toBe('');
+    component.form.patchValue({ quoteTheme: null, quoteAccentColor: '' });
+    const built = component['formIdentity']();
+    expect(built.registration).toBeNull();
+    expect(built.quoteTheme).toBeNull();
+    expect(built.quoteAccentColor).toBeNull();
+
+    // insertPlaceholder when footer control value is null
+    component.form.patchValue({ footer: null });
+    component.insertPlaceholder('{{page}}');
+    expect(component.form.value.footer).toBe('{{page}}');
+
+    fixture.destroy();
   });
 });

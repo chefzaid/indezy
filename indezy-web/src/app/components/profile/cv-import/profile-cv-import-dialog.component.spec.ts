@@ -469,4 +469,106 @@ describe('ProfileCvImportDialogComponent', () => {
     // Single-line optionalService failure returns null gracefully
     expect(component['optionalService'](class MissingToken {})).toBeNull();
   });
+
+  it('covers askBeforeClosing predicate, invalid Date birthDate, partial skill backfills, nullable position/school fields, and undefined same() comparison', () => {
+    const backdrop = new Subject<MouseEvent>();
+    const keydown = new Subject<KeyboardEvent>();
+    const afterClosed = new Subject<unknown>();
+    const realClose = jasmine.createSpy('close');
+    const realDialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: realClose,
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => keydown.asObservable(),
+      afterClosed: () => afterClosed.asObservable(),
+      disableClose: false
+    });
+    ai = jasmine.createSpyObj('AiService', ['profileImport']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error', 'success', 'info']);
+    trainings = jasmine.createSpyObj('TrainingService', ['list', 'create']);
+    trainings.list.and.returnValue(of([]));
+    career = Object.assign(jasmine.createSpyObj('CareerService', ['experiences', 'educations', 'createExperience', 'createEducation']),
+      { changed: new Subject<void>() });
+    career.experiences.and.returnValue(of([{ id: 1, employer: undefined as unknown as string, title: undefined as unknown as string, shownPublicly: false } as Experience]));
+    career.educations.and.returnValue(of([]));
+    career.createExperience.and.returnValue(of({ id: 2, employer: 'Acme', title: 'Dev', shownPublicly: false } as Experience));
+    career.createEducation.and.returnValue(of({ id: 3, school: 'MIT', degree: null, shownPublicly: false }));
+    cvs = Object.assign(jasmine.createSpyObj('ProfileCvService', ['keep', 'info', 'download']), { changed: new Subject<void>() });
+    cvs.info.and.returnValue(of(null));
+    users = jasmine.createSpyObj('UserManagementService', ['linkedInImport', 'cvImport']);
+
+    const data: CvImportData = {
+      current: {
+        birthDate: new Date('invalid') as unknown as string,
+        skills: ['Java', 'Rust', 'Go'],
+        skillDetails: { Java: {}, Rust: { years: 3 } }
+      },
+      languages: ['Français']
+    };
+    TestBed.configureTestingModule({
+      imports: [ProfileCvImportDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: ai },
+        { provide: NotificationService, useValue: notifications },
+        { provide: MatDialogRef, useValue: realDialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: UserManagementService, useValue: users },
+        { provide: TrainingService, useValue: trainings },
+        { provide: CareerService, useValue: career },
+        { provide: ProfileCvService, useValue: cvs },
+        { provide: SkillNamesService, useValue: { names$: of(SkillNames.NONE) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(ProfileCvImportDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // askBeforeClosing when reading is null -> closes directly
+    keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(realClose).toHaveBeenCalledTimes(1);
+    realClose.calls.reset();
+
+    ai.profileImport.and.returnValue(of({
+      firstName: null, lastName: null, phone: null, city: null, position: null, company: null, bio: null,
+      website: null, linkedin: null, github: null, birthDate: '1992-05-01',
+      skills: [
+        { name: 'Java', years: 5, level: null },
+        { name: 'Rust', years: 0, level: 'EXPERT' },
+        { name: 'Go', years: 2, level: null }
+      ],
+      languages: [],
+      positions: [{ employer: 'Acme', title: 'Dev', startsOn: null, endsOn: null, description: null, stack: null }],
+      education: [{ school: 'MIT', degree: null, startYear: 0, endYear: 0 }]
+    }));
+    pick(component);
+
+    // Trigger askBeforeClosing with reading set, saving=false, anyChosen=true
+    backdrop.next(new MouseEvent('click'));
+    // Trigger askBeforeClosing with saving=true
+    component.saving = true;
+    keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    component.saving = false;
+
+    // Backfill all three (years-only, level-only, missing skillDetails entry) + create experience & education with null/0 fields
+    component.skillsBackfill.forEach(s => s.chosen = true);
+    component.apply();
+
+    expect(career.createExperience).toHaveBeenCalledWith(jasmine.objectContaining({
+      employer: 'Acme', title: 'Dev', description: null, stack: null
+    }));
+    expect(career.createEducation).toHaveBeenCalledWith(jasmine.objectContaining({
+      school: 'MIT', startYear: null, endYear: null
+    }));
+    expect(realClose).toHaveBeenCalledWith(jasmine.objectContaining({
+      birthDate: '1992-05-01',
+      skillDetails: jasmine.objectContaining({
+        Java: { years: 5 },
+        Rust: { years: 3, level: 'EXPERT' },
+        Go: { years: 2 }
+      })
+    }));
+
+    afterClosed.next(undefined);
+    afterClosed.complete();
+  });
 });
