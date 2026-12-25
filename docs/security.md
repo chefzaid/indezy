@@ -15,6 +15,8 @@ Current implemented pieces:
 - OpenAPI/Swagger endpoints gated by `springdoc.api-docs.enabled` (disabled in production `kubernetes` profile)
 - configurable JWT secret and expiration (with `indezy.security.require-strong-secret: true` in production failing startup on weak/default secrets)
 - backend HTTP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`)
+- multi-tier HTTP rate limiting (`ApiRateLimitFilter`, per client IP on public/auth routes and per authenticated user on API, export/heavy, upload, and AI routes, emitting `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `429` with `Retry-After`) backed by Traefik edge `rateLimit` and `inFlightReq` middlewares (`infra/k8s/ingress.yaml`) and Tomcat Slowloris/header/post limits (`application.yml`)
+- per-user total storage quota (`UserStorageQuotaService`, default 500 MB via `INDEZY_STORAGE_QUOTA_BYTES`) enforced across all 11 database-backed file surfaces (project attachments, compliance documents, expense receipts, profile CV, billing templates/logos/fonts/letterheads/terms, member network files, and support attachments) with `413 Content Too Large` on exhaustion and live usage visibility via `GET /api/users/storage`
 - optional TOTP two-factor authentication, enforced at local password login (constant-time verification + per-step replay protection)
 - AES-256-GCM at-rest encryption for stored secrets (`users.ai_api_key`, `users.two_factor_secret`, `webhooks.secret`, `freelances.calendar_feed_token_enc`) via `INDEZY_ENCRYPTION_KEY` (with `jwt.secret` fallback)
 - JWT bearer-token authentication enforced server-side: `JwtAuthenticationFilter` validates the `Authorization: Bearer` header and `SecurityConfig` requires authentication for all non-public endpoints (`anyRequest().authenticated()`)
@@ -316,7 +318,7 @@ updates accept the configured origin and reject an untrusted origin.
   profile); the `kubernetes` profile replaces this list with `https://indezy.swirlit.dev`
 - allowed methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`; credentials disabled (`allow-credentials: false`, since auth uses explicit `Authorization: Bearer` headers)
 - allowed headers: `properties.allowedHeaders()` (`*`)
-- exposed headers: `Authorization`, `Retry-After` (when a job board can be read on request again), and `X-Preview-Pages`
+- exposed headers: `Authorization`, `Retry-After` (when a job board or rate limiter asks to wait), `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-Preview-Pages`, `X-Total-Count`, `X-Page`, and `X-Page-Size`
 
 ## Secrets
 
@@ -681,6 +683,35 @@ CSV files meant for a spreadsheet (the accountant's project summary and the invo
 named `=HYPERLINK(...)` shows as text instead of running as a formula (OWASP CSV injection), and `CsvText.row` quotes
 fields holding the separator, a quote or a line break. Numbers and dates the server formats are written as they are.
 Exports are downloaded with `Cache-Control: no-store` and hold only the signed-in workspace's data.
+
+## Rate Limiting, Per-User Storage Quota And DoS Protection
+
+Indezy defends against volumetric floods, CPU/memory exhaustion, Slowloris connections, and database storage exhaustion across three layers:
+
+1. **Traefik Ingress Edge (`infra/k8s/ingress.yaml`)**:
+   - `indezy-inflight-limit`: caps concurrent in-flight requests per client IP (`amount: 50`, `ipStrategy.depth: 1`).
+   - `indezy-rate-limit`: throttles `/api` and `/api/auth/sso` to `300 req/min` (burst `600`) per client IP.
+   - `indezy-public-rate-limit`: throttles unauthenticated `/api/public` routes to `120 req/min` (burst `200`) per client IP.
+   - `indezy-upload-limit`: caps request bodies at `54,525,952` bytes (~52 MiB, matching Spring's `51MB` multipart limit).
+2. **Application HTTP Rate Limiter (`ApiRateLimitFilter`)**:
+   - Runs immediately after `JwtAuthenticationFilter` so public/auth routes are keyed by proxy-safe client IP (`ClientAddress`) while authenticated routes are keyed per user ID (preventing NAT neighbors from starving each other).
+   - Bounded in-memory sliding windows (evicting stale buckets past `20,000` keys) partitioned into six configurable tiers (`indezy.rate-limit.*`, defaults per minute):
+     - `PUBLIC_HEAVY` (`20/min/IP`): unauthenticated PDF/CV downloads, compliance packs, calculators, Factur-X checker, market report, network files, help feedback.
+     - `PUBLIC` (`120/min/IP`): all other `/public/**` and `/auth/**` routes (alongside `AccountRequestLimiter` and `FailedLoginLimiter`).
+     - `AI` (`15/min/user`): `/ai/**` and `/simulators/scenarios/*/ai-review` (preventing rapid bursts from exhausting monthly USD caps).
+     - `UPLOAD` (`20/min/user`): all `multipart/form-data` uploads.
+     - `HEAVY` (`30/min/user`): PDF/DOCX/ZIP/CSV exports, GDPR `/users/export`, `/users/import*`, `/dossiers/**`, and multi-run simulator endpoints (`crossover`, `optimize`, `sweep`, `project`, `reverse`).
+     - `GENERAL` (`300/min/user`): all remaining authenticated API routes.
+   - Skips `OPTIONS` preflights, `/actuator/**` probes, and `/network/stream` SSE connections (independently capped at 5 concurrent streams per member).
+   - Emits `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every checked response and answers `429 Too Many Requests` with `Retry-After: 60` and a JSON error body when exceeded; logs only the tier, method, and path at `WARN` (never IPs or PII).
+3. **Per-User Storage Quota (`UserStorageQuotaService`)**:
+   - Enforces a configurable total byte ceiling per account + linked workspace (`indezy.storage.quota-bytes` / `INDEZY_STORAGE_QUOTA_BYTES`, default **500 MB**).
+   - Aggregates live usage via lightweight SQL/JPQL `SUM` queries (never loading BLOBs into JVM memory) across all 11 database-backed file surfaces: opportunity attachments, compliance vault documents, expense receipts, profile CV, billing templates, logos, custom fonts, letterheads, quote terms PDFs, member network files, and support attachments.
+   - Credits replaced bytes on in-place file replacement (compliance document replacement, CV update, template overwrite) and rejects over-quota uploads with `413 Content Too Large` (`StorageQuotaExceededException`, `Storage Quota Exceeded`).
+   - Users inspect their live usage and per-category breakdown via `GET /api/users/storage` and in **Profile → Account**.
+4. **Tomcat & Payload Bounds (`application.yml`, controllers & DTOs)**:
+   - Tomcat connection hardening: `max-http-request-header-size: 16KB`, `connection-timeout: 15s`, `keep-alive-timeout: 30s`, `max-keep-alive-requests: 100`, `max-http-form-post-size: 2MB`, `max-swallow-size: 2MB`, `accept-count: 100`, `max-connections: 4096`.
+   - Controller/DTO DoS bounds: `GlobalSearchController` rejects queries over 200 characters, `OptionalPagination` caps page size at 200, `SimulatorDtos` caps status lists at 25 and multi-year trajectories at 10 years, and `SimulatorScenarioService` caps saved scenarios at 50 per workspace.
 
 ## Software Supply Chain And Containers
 

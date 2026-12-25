@@ -360,7 +360,7 @@ the database and test schema changes against a copy first; they must stay
 compatible with the old API revision during rollout, and breaking or destructive
 changes need an explicit migration plan.
 
-The API uses shared JWT credentials and needs no sticky sessions. Per-account login failure counters live in PostgreSQL (`login_failures`), while IP-level rate limits (`FailedLoginLimiter`, `AccountRequestLimiter`) remain per replica. Readiness includes database connectivity; liveness checks only
+The API uses shared JWT credentials and needs no sticky sessions. Per-account login failure counters live in PostgreSQL (`login_failures`), while IP-level and per-user sliding-window rate limits (`ApiRateLimitFilter`, `FailedLoginLimiter`, `AccountRequestLimiter`) remain per replica (backed by Traefik edge `indezy-rate-limit`, `indezy-public-rate-limit`, and `indezy-inflight-limit` middlewares in `infra/k8s/ingress.yaml`). Per-user storage quotas (`UserStorageQuotaService`, configured via `INDEZY_STORAGE_QUOTA_BYTES`, default 500 MB) and rate limits (`INDEZY_RATE_LIMIT_*`) are enforced across all API replicas using shared PostgreSQL counts. Readiness includes database connectivity; liveness checks only
 application state, so a database failover does not restart every API. Validate
 authentication across replicas, concurrent writes and optimistic locking, a
 database outage and a node drain before accepting the profile.

@@ -108,6 +108,11 @@ kubectl logs job/indezy-db-setup -n apps
 
 ## Common Incidents
 
+### Rate limit (`429`) or storage quota (`413`) triggered
+
+- **HTTP `429 Too Many Requests`**: check `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` headers. Application logs emit `Rate limit exceeded on tier <TIER> for <METHOD> <PATH>` at `WARN` without PII. Adjust per-minute limits via `INDEZY_RATE_LIMIT_*` (`PUBLIC`, `PUBLIC_HEAVY`, `API`, `HEAVY`, `UPLOAD`, `AI`) or Traefik `indezy-rate-limit` / `indezy-public-rate-limit` / `indezy-inflight-limit` middlewares in `infra/k8s/ingress.yaml`.
+- **HTTP `413 Storage Quota Exceeded`**: application logs emit `Storage quota exceeded: used=<bytes> incoming=<bytes> quota=<bytes>` at `WARN`. The user can inspect their breakdown in **Profile → Account** (`GET /api/users/storage`) and remove unused attachments, receipts, compliance files, or network files; operators can adjust the per-user ceiling via `INDEZY_STORAGE_QUOTA_BYTES` (default `524288000`, 500 MB).
+
 ### Keycloak SSO exchange fails
 
 An unauthenticated browser request to `/api/auth/sso` (via `indezy-sso-api-ingress`) should be redirected to Keycloak's `swirl` realm, preserving its original URL for return after login (ordinary `/api` calls are authenticated by Indezy's own JWT and return `401` without one). After authentication, `GET /api/auth/sso` must receive an ingress-provided access token and return an Indezy session. Check the OAuth2 Proxy and the app-owned ForwardAuth Middleware first, then verify the public issuer, internal JWKS URI, and `oauth2-proxy` audience in `infra/k8s/server.yaml`. Never work around the failure by trusting identity headers without validating the signed token.

@@ -2340,6 +2340,51 @@ main workspace pages, kept seven days; online, a page falls back to it when the 
 need a connection. Downloads, sessions, tokens, exports, the admin console and public pages are never kept, and signing
 out forgets everything.
 
+## Simulators & Fiscal Optimization Workbench
+
+**Simulators** (`/simulators`) is an input-first French freelance fiscal and financial modeling workbench backed by
+`SimulatorEngine`, `SimulatorOptimizations`, `SimulatorAnalytics`, and versioned `TaxParametersRegistry` rules (2026
+LFSS/LFI statutory parameters and 2027 provisional projections).
+
+- **Shared Baseline & PAS Panel**: configure daily rate (TJM), work rhythm (billed days per year or days/month × months/year),
+  forfait revenue, activity year (CFE/ACRE/ZFRR/JEI phase-out), tax zone (`ZFRR`, `ZFU_TE`, `JEI`), VAT opt-in, ACRE,
+  Micro Versement Libératoire, household tax shares, personal PAS withholding rate (comparing real IR vs withheld PAS
+  regularization), impatriate regime, CDHR minimum tax, and custom PFU rate. One-click **Prefill from workspace** pulls
+  active missions, billed days, expenses, vehicle, and billing settings.
+- **Status Comparator**: compares 20 French legal statuses side-by-side (`MICRO_BNC`, `MICRO_BNC_CIPAV`, `MICRO_BIC_SERVICES`,
+  `EI_IR`, `EI_IS`, `EURL_IS`, `EURL_IR`, `SARL_MINORITAIRE`, `SASU_IS`, `SASU_IR`, `PORTAGE`, `CAE`, `SELARL_IS`,
+  `SELAS_IS`, `HOLDING_SASU_IS`, `HOLDING_EURL_IS`, `CUMUL_MICRO_SASU`, `CUMUL_PORTAGE_MICRO`, `CUMUL_CDI_MICRO`,
+  `CUMUL_CDI_SASU`) with stacked net-cash/perks/retained/social/tax charts, crossover curves across 40k–260k € revenue,
+  social protection scorecard (retirement quarters, unemployment, IJ, PUMa), compliance alerts, and a full formula audit trail.
+- **Interactive Expenses Simulator**: itemizes solo & client meals, IK mileage allowances vs company vehicle comparator
+  (EV 70% AEN abatement, AND CO2 caps, TVS), company bike LLD, SaaS/telecoms, < 500 € vs amortized hardware, home-office
+  utilities and rent, travel, Grand Déplacement URSSAF, training, and subcontracting — showing recoverable VAT, lost VAT
+  in Micro, tax savings, and true net personal cost.
+- **Optimization Lab (Essential / Optimized / Expert)**: models remuneration mix (0–100% salary/dividend sweep chart,
+  sweet-spot presets, auto-optimizer for 4 objectives, capital + CCA shield) and all statutory optimization levers
+  (IK, company bike, Grand Déplacement, CESU + 25% CIF, ANCV, FMD, remote allowance, transit pass, culture vouchers,
+  May/CSE gifts & meal vouchers, company crèche + 50% CIF, PEE, PERCOL, Intéressement, PER Individuel, PER Madelin TNS,
+  unused carry-forward, PPV, Madelin health/protection, VPLR retirement quarter buyback, living-artist artwork, Mécénat,
+  CIR, CII, trademark royalties, IP Box 10%, standard IR niches, Girardin Industriel, personal & Coluche donations),
+  ranked recommended levers with one-click apply, and an accessible **info tooltip** explaining rules, 2026 caps,
+  eligibility, and tax impact on every single fiscal optimization item (FR & EN).
+- **Holding, Mère-Fille & SCI**: models operating subsidiary → Holding dividend upstreaming (Mère-Fille 5% QPFC vs
+  Intégration Fiscale 1% QPFC), treasury compounding, SCPI temporary usufruct amortization, and SCI (IS vs IR) equity.
+- **Reverse TJM, ARE/ARCE & Staff ROI**: computes required TJM per status for a target net monthly income, compares
+  France Travail Maintien ARE vs ARCE (60% capital) over 12–36 months, and evaluates the net ROI of hiring a part-time
+  employee to unlock CSE/May and employee savings plans.
+- **Multi-Year Trajectory & Saved Scenarios**: projects 3–10 year status transitions (e.g. Micro → SASU/EURL), saves up
+  to 50 scenarios per workspace with side-by-side diff, exports CPA briefing PDFs (FR/EN) and CSV tables, and runs an
+  optional AI fiscal trap check.
+
+## Account Storage Quota
+
+**Profile → Account** displays a live storage usage card (`GET /api/users/storage`) tracking total bytes consumed against
+the account's per-user quota (default 500 MB via `INDEZY_STORAGE_QUOTA_BYTES`) with a per-category breakdown across
+opportunity attachments, compliance vault documents, expense receipts, profile CV, billing templates/assets, network
+files, and support attachments. Uploads that would exceed the quota return HTTP `413` with a clear notification prompting
+the user to delete unused files.
+
 ## Admin Console And Feature Flags
 
 **Admin** (`/admin`) opens for the accounts the deployment names (see [Deployment](./deployment.md)).
