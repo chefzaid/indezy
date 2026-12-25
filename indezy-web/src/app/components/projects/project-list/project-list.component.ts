@@ -371,6 +371,7 @@ export class ProjectListComponent implements OnInit {
       this.projectService.delete(projectId).subscribe({
         next: () => {
           this.projects = this.projects.filter(p => p.id !== projectId);
+          this.selection.retain(this.projects.map(project => project.id));
           const pageIndex = this.pageIndex;
           this.applyFilters();
           this.pageIndex = pageIndex;

@@ -444,4 +444,53 @@ describe('ExpenseDialogComponent', () => {
       category: 'MILEAGE', amount: null, vat: null, vatRate: null, distanceKm: 124, projectId: 8, rebillable: true
     }));
   });
+
+  it('covers solo meal helpers, invalid missionMonth, WebP transcoding fallback, mileage prefill short-circuit, and trip errors', async () => {
+    const component = create({ car: { horsepower: 5, electric: false } });
+    // Solo meal getters
+    component.form.patchValue({ category: 'MEALS', amount: 18 });
+    expect(component.isSoloMeal).toBeTrue();
+    expect(component.soloMealDeductible).toBeGreaterThan(0);
+
+    // Invalid spentOn gives empty missionMonth; useDistance caps at MAX_DISTANCE_KM
+    component.form.patchValue({ spentOn: 'not-a-date' });
+    expect(component.missionMonth).toBe('');
+    component.useDistance(999_999);
+    expect(component.form.controls.distanceKm.value).toBe(component.maxDistance);
+
+    // readMissionTrip catches commute/report errors cleanly
+    commutes.getProjectCommute.and.returnValue(throwError(() => new Error('down')));
+    reports.getReports.and.returnValue(throwError(() => new Error('down')));
+    component.form.patchValue({ category: 'MILEAGE', projectId: 8 });
+    expect(component.missionTrip).toBeNull();
+
+    // Receipt prefill short-circuits when category is MILEAGE (driven === true)
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    expenses.readReceipt.and.returnValue(of({ spentOn: '2026-05-01', category: 'MILEAGE', amount: 99, vatRate: 20, vat: 16.5, merchant: 'Shell' }));
+    pick(component, new File(['%PDF'], 'fuel.pdf', { type: 'application/pdf' }));
+    expect(component.form.controls.notes.value).toBe('');
+
+    // WebP transcoding: falls back to original file when createImageBitmap rejects
+    const webp = new File(['webp'], 'photo.webp', { type: 'image/webp' });
+    const bitmapSpy = spyOn(globalThis, 'createImageBitmap').and.returnValue(Promise.reject(new Error('decode failed')));
+    expenses.uploadReceipt.calls.reset();
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    pick(component, webp);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(expenses.uploadReceipt).toHaveBeenCalledOnceWith(webp);
+
+    // WebP transcoding: succeeds and converts to PNG when bitmap + canvas succeed
+    const srcCanvas = document.createElement('canvas');
+    srcCanvas.width = 2;
+    srcCanvas.height = 2;
+    const realBitmap = await (bitmapSpy.and.callThrough(), createImageBitmap(srcCanvas));
+    bitmapSpy.and.returnValue(Promise.resolve(realBitmap));
+    expenses.uploadReceipt.calls.reset();
+    pick(component, webp);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(expenses.uploadReceipt).toHaveBeenCalledTimes(1);
+    const uploaded = expenses.uploadReceipt.calls.mostRecent().args[0];
+    expect(uploaded.name).toBe('photo.png');
+    expect(uploaded.type).toBe('image/png');
+  });
 });

@@ -428,5 +428,22 @@ describe('ProfileCvImportDialogComponent', () => {
     component.apply();
     expect(notifications.success).toHaveBeenCalledWith('profile.cvImport.recordsAddedOne', undefined, { count: 1 });
     expect(cvs.keep).toHaveBeenCalled();
+
+    // Busy readKept() is ignored; empty reading with all optional arrays omitted leaves everything empty cleanly
+    component.keptName = 'cv.pdf';
+    component.loading = true;
+    cvs.download.calls.reset();
+    component.readKept();
+    expect(cvs.download).not.toHaveBeenCalled();
+    component.loading = false;
+    component.show({
+      firstName: null, lastName: null, phone: null, city: null, position: null, company: null, bio: null,
+      website: null, linkedin: null, github: null, languages: undefined as unknown as string[],
+      skills: undefined as unknown as []
+    });
+    expect(component.rows).toEqual([]);
+    expect(component.skills).toEqual([]);
+    expect(component.languages).toEqual([]);
+    expect(component.certifications).toEqual([]);
   });
 });

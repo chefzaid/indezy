@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { CommuteInfoDto, FreelanceDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
@@ -50,7 +51,7 @@ describe('ProjectListComponent', () => {
 
   function create(projects: ProjectDto[] = missions, user: { id: number } | null = { id: 7 },
                   seasons: Season[] = [], before: () => void = () => undefined): ComponentFixture<ProjectListComponent> {
-    projectService = jasmine.createSpyObj('ProjectService', ['getByFreelanceId', 'delete', 'downloadYearlySummary']);
+    projectService = jasmine.createSpyObj('ProjectService', ['getByFreelanceId', 'delete', 'downloadYearlySummary', 'renameTag']);
     projectService.getByFreelanceId.and.returnValue(of(projects.map(project => ({ ...project }))));
     freelanceService = jasmine.createSpyObj('FreelanceService', ['getById', 'update']);
     freelanceService.getById.and.returnValue(of({ id: 7 } as FreelanceDto));
@@ -495,5 +496,55 @@ describe('ProjectListComponent', () => {
     component.filterForm.patchValue({ sortBy: 'commuteTime' });
     component.onSortByChange('commuteTime');
     expect(notifications.error).toHaveBeenCalledWith('projects.commuteLoadError');
+  });
+
+  it('prunes deleted project from bulk selection, saves reversion rate, switches travel mode, and renames tags', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // Deleting a selected project prunes it from bulk selection
+    component.selection.toggle(1);
+    component.selection.toggle(2);
+    projectService.delete.and.returnValue(of(undefined));
+    component.deleteProject(1);
+    expect(component.selection.ids).toEqual([2]);
+
+    // Successful saveReversionRate clears dirty state
+    component.onReversionRateChange(60);
+    expect(component.reversionDirty).toBeTrue();
+    freelanceService.update.and.returnValue(of({ id: 7, reversionRate: 60, incomeTaxRate: 5 } as FreelanceDto));
+    component.saveReversionRate();
+    expect(component.reversionDirty).toBeFalse();
+    expect(notifications.success).toHaveBeenCalledWith('projects.reversion.saved', 2000);
+
+    // Travel mode switching updates commuteTravelMode
+    component.onTravelModeChange('TRANSIT');
+    expect(component.commuteTravelMode).toBe('TRANSIT');
+
+    // openRenameTag: cancel, success, 400 refused, 500 error
+    const dialog = TestBed.inject(MatDialog);
+    const openSpy = spyOn(dialog, 'open');
+    openSpy.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
+    component.openRenameTag();
+    expect(projectService.renameTag).not.toHaveBeenCalled();
+
+    openSpy.and.returnValue({ afterClosed: () => of({ from: 'Java', to: 'Java 25' }) } as MatDialogRef<unknown>);
+    projectService.renameTag.and.returnValues(
+      of(2),
+      throwError(() => new HttpErrorResponse({ status: 400 })),
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+    component.openRenameTag();
+    expect(notifications.success).toHaveBeenCalledWith('projects.skills.renameSuccess', 3000, { count: 2 });
+    component.openRenameTag();
+    expect(notifications.error).toHaveBeenCalledWith('projects.skills.renameRefused');
+    component.openRenameTag();
+    expect(notifications.error).toHaveBeenCalledWith('projects.skills.renameError');
+
+    // Empty tags list does not open dialog
+    component.projects = [];
+    openSpy.calls.reset();
+    component.openRenameTag();
+    expect(openSpy).not.toHaveBeenCalled();
   });
 });
