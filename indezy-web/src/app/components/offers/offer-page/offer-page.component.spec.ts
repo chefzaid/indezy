@@ -8,7 +8,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import fr from '../../../../assets/i18n/fr.json';
-import { Offer } from '../../../models/offer.models';
+import { Offer, OfferClusterDetail, OfferClusterSibling } from '../../../models/offer.models';
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
@@ -28,8 +29,9 @@ describe('OfferPageComponent', () => {
 
   function create(answer: Observable<Offer>, id = '7', query: Record<string, string> = {}): ComponentFixture<OfferPageComponent> {
     registerLocaleData(localeFr);
-    offers = jasmine.createSpyObj('OfferService', ['get', 'updateState', 'searchEmailOpened']);
+    offers = jasmine.createSpyObj('OfferService', ['get', 'updateState', 'searchEmailOpened', 'cluster']);
     offers.searchEmailOpened.and.returnValue(of(undefined));
+    offers.cluster.and.returnValue(of({ clusterKey: 'ck', offerCount: 1, publisherCount: 1, siblings: [] }));
     share = jasmine.createSpyObj('OfferShareService', ['copyLink']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     offers.get.and.returnValue(answer);
@@ -166,5 +168,63 @@ describe('OfferPageComponent', () => {
     TestBed.resetTestingModule();
     create(of(offer), '7', { search: 'x', from: 'email' });
     expect(offers.searchEmailOpened).not.toHaveBeenCalled();
+  });
+
+  it('loads cluster details when offer has a clusterSummary and ignores cluster fetch errors', () => {
+    const clustered: Offer = {
+      ...offer,
+      clusterSummary: { offerCount: 2, publisherCount: 2, minDailyRate: 600, maxDailyRate: 700 }
+    };
+    const detail: OfferClusterDetail = {
+      clusterKey: 'ck-1',
+      offerCount: 2,
+      publisherCount: 2,
+      minDailyRate: 600,
+      maxDailyRate: 700,
+      rateSpread: 100,
+      siblings: []
+    };
+    const fixture = create(of(clustered));
+    offers.cluster.and.returnValue(of(detail));
+    fixture.componentInstance.load();
+    expect(fixture.componentInstance.clusterDetail).toEqual(detail);
+
+    offers.cluster.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentInstance.load();
+    expect(fixture.componentInstance.clusterDetail).toBeUndefined();
+  });
+
+  it('formats sibling rates, shares to network, navigates back, and handles drop/copyLink without offer', () => {
+    const fixture = create(of(offer));
+    const component = fixture.componentInstance;
+    const baseSibling: OfferClusterSibling = {
+      id: 1, title: 'Java', site: 'FREE_WORK', siteName: 'Free-Work', url: 'https://example.com',
+      publishedAt: '2026-10-01T10:00:00Z', current: false
+    };
+
+    expect(component.siblingRateLabel({ ...baseSibling, rateMin: 500, rateMax: 650 })).toBe('500–650 €/j');
+    expect(component.siblingRateLabel({ ...baseSibling, rateMin: 600, rateMax: 600 })).toBe('600 €/j');
+    expect(component.siblingRateLabel({ ...baseSibling, rateMin: 550 })).toBe('550 €/j');
+    expect(component.siblingRateLabel({ ...baseSibling, rateMax: 700 })).toBe('700 €/j');
+    expect(component.siblingRateLabel({ ...baseSibling, budgetMin: 4000, budgetMax: 6000 })).toBe('6000 €');
+    expect(component.siblingRateLabel({ ...baseSibling, budgetMin: 4000 })).toBe('4000 €');
+    expect(component.siblingRateLabel(baseSibling)).toBe('—');
+
+    const shared = component.networkShare();
+    expect(shared.text).toContain(offer.url);
+    expect(shared.details?.role).toBe('Développeur Java Spring');
+
+    const back = TestBed.inject(BackNavigationService);
+    const backSpy = spyOn(back, 'back');
+    component.goBack();
+    expect(backSpy).toHaveBeenCalledWith('/offers');
+
+    component.drop();
+    expect(component.offer?.id).toBe(7);
+
+    component.offer = undefined;
+    share.copyLink.calls.reset();
+    component.copyLink();
+    expect(share.copyLink).not.toHaveBeenCalled();
   });
 });

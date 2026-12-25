@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { ReceivedSupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
@@ -14,7 +14,7 @@ describe('AdminSupportComponent', () => {
     email: 'alice@example.com' };
 
   function create(loaded: Observable<ReceivedSupportRequest[]> = of([open])) {
-    const support = jasmine.createSpyObj('SupportService', ['received', 'answer', 'file']);
+    const support = jasmine.createSpyObj('SupportService', ['received', 'answer', 'close', 'reopen', 'file']);
     support.received.and.returnValue(loaded);
     const notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
@@ -69,5 +69,111 @@ describe('AdminSupportComponent', () => {
     support.file.and.returnValue(throwError(() => new Error('gone')));
     fixture.componentInstance.download(open.request.attachments[0]);
     expect(notifications.error).toHaveBeenCalledWith('support.downloadError');
+  });
+
+  it('filters requests by status, kind and text search across subject, description and email', () => {
+    const question: ReceivedSupportRequest = {
+      request: {
+        id: 5, kind: 'QUESTION', subject: 'Billing VAT', description: 'Export FEC detail', context: null,
+        status: 'ANSWERED', answer: 'Done', createdAt: '2026-11-23T10:00:00', answeredAt: '2026-11-23T11:00:00',
+        attachments: [{ id: 10, requestId: 5, fileName: 'invoice.pdf', contentType: 'application/pdf', sizeBytes: 500 }],
+        messages: [
+          { authorRole: 'MEMBER', body: 'Question', sentAt: '2026-11-23T10:05:00' },
+          { authorRole: 'ADMIN', body: 'Reply', sentAt: '2026-11-23T11:00:00' }
+        ]
+      },
+      userId: 8,
+      email: 'bob@example.com'
+    };
+    const closedNoEmail: ReceivedSupportRequest = {
+      request: {
+        id: 6, kind: 'FEATURE', subject: 'Dark mode', description: 'Nice to have', context: null,
+        status: 'CLOSED', answer: null, createdAt: '2026-11-24T10:00:00', answeredAt: null, attachments: []
+      },
+      userId: null,
+      email: null
+    };
+    const { fixture } = create(of([open, question, closedNoEmail]));
+    const component = fixture.componentInstance;
+
+    expect(component.filteredRequests.length).toBe(3);
+
+    component.statusFilter = 'ANSWERED';
+    expect(component.filteredRequests.map(r => r.request.id)).toEqual([5]);
+
+    component.statusFilter = 'ALL';
+    component.kindFilter = 'FEATURE';
+    expect(component.filteredRequests.map(r => r.request.id)).toEqual([6]);
+
+    component.kindFilter = 'ALL';
+    component.searchQuery = '  fec  ';
+    expect(component.filteredRequests.map(r => r.request.id)).toEqual([5]);
+
+    component.searchQuery = 'alice@example.com';
+    expect(component.filteredRequests.map(r => r.request.id)).toEqual([3]);
+
+    component.searchQuery = 'dark mode';
+    expect(component.filteredRequests.map(r => r.request.id)).toEqual([6]);
+
+    component.searchQuery = 'unmatched-token';
+    expect(component.filteredRequests).toEqual([]);
+  });
+
+  it('answers a visitor request with visitor toast and ignores duplicate sends while in flight', () => {
+    const visitor: ReceivedSupportRequest = {
+      request: { ...open.request, id: 4, attachments: [] },
+      userId: null,
+      email: 'lea@example.org'
+    };
+    const { fixture, support, notifications } = create(of([visitor]));
+    const component = fixture.componentInstance;
+    const pending = new Subject<ReceivedSupportRequest['request']>();
+    support.answer.and.returnValue(pending);
+
+    component.drafts[4] = 'Hello visitor';
+    component.answer(component.requests[0], false);
+    component.answer(component.requests[0], false);
+    expect(support.answer).toHaveBeenCalledTimes(1);
+
+    pending.next({ ...visitor.request, status: 'ANSWERED', answer: 'Hello visitor' });
+    pending.complete();
+    expect(notifications.success).toHaveBeenCalledWith('admin.support.answeredVisitor');
+    expect(component.drafts[4]).toBeUndefined();
+    expect(component.sending.has(4)).toBeFalse();
+  });
+
+  it('closes without reply and reopens requests with busy guards and error handling', () => {
+    const item: ReceivedSupportRequest = { request: { ...open.request }, userId: 7, email: 'alice@example.com' };
+    const { fixture, support, notifications } = create(of([item]));
+    const component = fixture.componentInstance;
+
+    const closePending = new Subject<ReceivedSupportRequest['request']>();
+    support.close.and.returnValue(closePending);
+    component.closeOnly(component.requests[0]);
+    component.closeOnly(component.requests[0]);
+    expect(support.close).toHaveBeenCalledTimes(1);
+    closePending.next({ ...item.request, status: 'CLOSED' });
+    closePending.complete();
+    expect(component.requests[0].request.status).toBe('CLOSED');
+    expect(notifications.success).toHaveBeenCalledWith('admin.support.closed');
+
+    support.close.and.returnValue(throwError(() => new Error('fail')));
+    component.closeOnly(component.requests[0]);
+    expect(notifications.error).toHaveBeenCalledWith('admin.support.answerError');
+
+    const reopenPending = new Subject<ReceivedSupportRequest['request']>();
+    support.reopen.and.returnValue(reopenPending);
+    component.reopen(component.requests[0]);
+    component.reopen(component.requests[0]);
+    expect(support.reopen).toHaveBeenCalledTimes(1);
+    reopenPending.next({ ...item.request, status: 'OPEN' });
+    reopenPending.complete();
+    expect(component.requests[0].request.status).toBe('OPEN');
+    expect(notifications.success).toHaveBeenCalledWith('admin.support.reopened');
+
+    support.reopen.and.returnValue(throwError(() => new Error('fail')));
+    component.reopen(component.requests[0]);
+    expect(notifications.error).toHaveBeenCalledTimes(2);
+    expect(component.sending.has(3)).toBeFalse();
   });
 });
