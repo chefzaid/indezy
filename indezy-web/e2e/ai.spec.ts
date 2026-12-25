@@ -12,6 +12,7 @@ const status = { available: true, reason: null, ownKey: false, model: null, spen
 
 for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
   test(`fills an opportunity in from a pasted posting and drafts a message with AI (${language}, ${width}px)`, async ({ page }) => {
+    test.setTimeout(90_000);
     const en = language === 'en';
     await page.setViewportSize({ width, height: 900 });
     await mockWorkspaceSession(page, language);

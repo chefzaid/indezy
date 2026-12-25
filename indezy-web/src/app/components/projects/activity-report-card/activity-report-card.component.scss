@@ -11,14 +11,14 @@
 // the room left above them. Measured by e2e/activity-reports.spec.ts; past these, the card keeps the tallest height it
 // has reached (keepTallestHeight). Side by side, two cards share the taller height.
 $heights-by-width: (
-  312px: 1865px,
-  326px: 1817px,
-  336px: 1777px,
-  351px: 1707px,
-  366px: 1641px,
-  376px: 1553px,
-  436px: 1417px,
-  456px: 1369px,
+  312px: 1913px,
+  326px: 1865px,
+  336px: 1825px,
+  351px: 1755px,
+  366px: 1689px,
+  376px: 1601px,
+  436px: 1465px,
+  456px: 1417px,
   516px: 1329px,
   552px: 1310px,
   728px: 1230px,
@@ -28,7 +28,7 @@ $heights-by-width: (
 
 .activity-card {
   flex: 1;
-  min-height: 1913px;
+  min-height: 1961px;
 }
 
 @each $width, $height in $heights-by-width {

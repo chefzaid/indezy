@@ -35,7 +35,7 @@
     &.selected {
       background: var(--app-link);
       border-color: var(--app-link);
-      color: #fff;
+      color: var(--app-surface);
       font-weight: 500;
     }
   }
