@@ -203,6 +203,13 @@ describe('InvoiceDraftDialogComponent', () => {
     component.attachExpense(expMatching);
     expect(component.lines.length).toBe(2);
 
+    // Removing an attached expense line detaches its ID so it can be re-attached and is not silently linked on save
+    component.removeLine(1);
+    expect(component.attachedExpenseIds.has(11)).toBeFalse();
+    expect(component.availableRebillableExpenses.map(e => e.id)).toEqual([11, 12]);
+    component.attachExpense(expMatching);
+    expect(component.attachedExpenseIds.has(11)).toBeTrue();
+
     // EN language + clearing defaultNotes emits empty string '' (not null); EU reverse charge attaches expense at 0% VAT (HT)
     component.form.patchValue({ language: 'EN', notes: '   ', vatTreatment: 'EU_REVERSE_CHARGE' });
     component.onVatTreatmentChange('EU_REVERSE_CHARGE');

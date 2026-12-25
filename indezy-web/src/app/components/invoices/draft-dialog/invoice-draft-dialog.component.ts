@@ -75,6 +75,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
   readonly currencies = INVOICE_CURRENCIES;
   readonly vatTreatments = VAT_TREATMENTS;
   readonly attachedExpenseIds = new Set<number>();
+  private readonly lineExpenseIds = new WeakMap<FormGroup, number>();
   fetchingRate = false;
 
   readonly form = this.fb.group({
@@ -129,6 +130,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
     const detail = [expense.label, expense.notes, expense.projectRole].filter(Boolean).join(' · ');
     const description = `${isEn ? 'Expense rebilled' : 'Frais refacturés'} (${expense.spentOn})${detail ? ': ' + detail : ''}`.slice(0, 300);
     this.addLine({ description, quantity: 1, unitPrice, vatRate });
+    this.lineExpenseIds.set(this.lines.at(this.lines.length - 1), expense.id);
     this.attachedExpenseIds.add(expense.id);
     this.form.markAsDirty();
   }
@@ -210,6 +212,11 @@ export class InvoiceDraftDialogComponent implements OnInit {
   }
 
   removeLine(index: number): void {
+    const removed = this.lines.at(index);
+    const expenseId = removed ? this.lineExpenseIds.get(removed) : undefined;
+    if (expenseId !== undefined) {
+      this.attachedExpenseIds.delete(expenseId);
+    }
     this.lines.removeAt(index);
   }
 
