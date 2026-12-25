@@ -617,4 +617,51 @@ describe('InvoicesComponent', () => {
     component.clearFilters();
     expect(component.shown.length).toBe(1);
   });
+
+  it('covers billing default vatRate/notes fallbacks, credit-note rebillable exclusion, sendByEmail defaults, and reload/expense errors', () => {
+    const component = create().componentInstance;
+
+    // billing with vatExempt=false & undefined vatRate/invoiceNotes + credit note write()
+    component.billing = { vatExempt: false } as unknown as BillingIdentity;
+    closing(undefined);
+    component.write();
+    expect(dialog.open.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({
+      data: jasmine.objectContaining({ vatRate: 20, defaultNotes: null })
+    }));
+
+    const creditNote = { ...draft, id: 99, kind: 'CREDIT_NOTE' as const, number: null, currency: undefined as unknown as 'EUR', projectId: undefined as unknown as null };
+    component.write(creditNote);
+    expect(dialog.open.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({
+      data: jasmine.objectContaining({ rebillableExpenses: [] })
+    }));
+
+    // sendByEmail with null number, undefined currency, undefined projectId
+    closing(undefined);
+    component.sendByEmail(creditNote);
+    expect(dialog.open).toHaveBeenCalled();
+
+    // reload() when user is present & fails vs absent
+    invoiceService.list.and.returnValue(throwError(() => new Error('down')));
+    component['reload']();
+    user = null;
+    invoiceService.list.calls.reset();
+    component['reload']();
+    expect(invoiceService.list).not.toHaveBeenCalled();
+
+    // loadInvoiceable() error handled silently
+    invoiceService.invoiceableReports.and.returnValue(throwError(() => new Error('down')));
+    component['loadInvoiceable']();
+
+    // loadExpenseYears() with missing spentOn, error, and null expenseService
+    expenseService.list.and.returnValues(
+      of([{ id: 1, spentOn: undefined, rebillable: true, invoiceId: null } as unknown as Expense]),
+      throwError(() => new Error('down'))
+    );
+    component['loadExpenseYears']();
+    expect(component.expenseYears).toEqual([]);
+    component['loadExpenseYears']();
+
+    (component as unknown as { expenseService: unknown }).expenseService = null;
+    component['loadExpenseYears']();
+  });
 });

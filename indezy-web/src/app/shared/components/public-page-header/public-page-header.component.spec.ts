@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { ThemeService } from '../../theme/theme.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
@@ -162,5 +163,53 @@ describe('PublicPageHeaderComponent', () => {
     } finally {
       localStorage.removeItem(LANGUAGE_STORAGE_KEY);
     }
+  });
+
+  it('handles bare localized routes without query/hash and works without optional Router or ThemeService', () => {
+    // Without ThemeService (optional) and with router cleared
+    TestBed.configureTestingModule({
+      imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: ThemeService, useValue: null },
+        { provide: AuthService, useValue: null }
+      ]
+    });
+    const bareFixture = TestBed.createComponent(PublicPageHeaderComponent);
+    bareFixture.componentRef.setInput('showLogo', false);
+    bareFixture.detectChanges();
+    const bare = bareFixture.componentInstance;
+    (bare as unknown as { router: Router | null }).router = null;
+    expect(bare['detectLanguage']()).toBe('fr');
+    const bareReload = spyOn(bare, 'reloadPage');
+    bare.switchLanguage(bare.language === 'fr' ? 'en' : 'fr');
+    expect(bareReload).toHaveBeenCalled();
+
+    // Bare /aide, /calculateur-tjm, /verificateur-facturx without slug/query/hash
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([])]
+    });
+    const router = TestBed.inject(Router);
+    let url = '/aide';
+    spyOnProperty(router, 'url', 'get').and.callFake(() => url);
+    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    const fixture = TestBed.createComponent(PublicPageHeaderComponent);
+    fixture.detectChanges();
+    const header = fixture.componentInstance;
+
+    header.switchLanguage('en');
+    expect(navigate).toHaveBeenCalledWith('/en/help');
+
+    url = '/calculateur-tjm';
+    header.language = 'fr';
+    header.switchLanguage('en');
+    expect(navigate).toHaveBeenCalledWith('/en/tjm-calculator');
+
+    url = '/verificateur-facturx';
+    header.language = 'fr';
+    header.switchLanguage('en');
+    expect(navigate).toHaveBeenCalledWith('/en/facturx-checker');
   });
 });

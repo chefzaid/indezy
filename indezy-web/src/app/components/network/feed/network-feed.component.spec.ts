@@ -665,4 +665,66 @@ describe('NetworkFeedComponent', () => {
     component.closeComposer();
     expect(component.composerOpen).toBeFalse();
   });
+
+  it('covers rate min/max fallbacks, reduced-motion showNewer, non-HTMLElement opener, filePicker invalid/refs, and empty anonymization fallback', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // rate() with missing rateMin or missing rateMax
+    expect(component.rate({ rateMin: null, rateMax: 700 } as never)).toBe('700 €');
+    expect(component.rate({ rateMin: 600, rateMax: null } as never)).toBe('600 €');
+
+    // openComposer when activeElement is null (not an HTMLElement)
+    spyOnProperty(document, 'activeElement', 'get').and.returnValue(null);
+    component.openComposer();
+    expect(component['opener']).toBeNull();
+    component.closeComposer();
+
+    // showNewer with prefers-reduced-motion: reduce true vs false
+    const scrollIntoView = jasmine.createSpy('scrollIntoView');
+    component['feedTop'] = { nativeElement: { scrollIntoView } } as never;
+    const mqSpy = spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+    component.showNewer();
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+    mqSpy.and.returnValue({ matches: false } as MediaQueryList);
+    component.showNewer();
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+
+    // filePicker invalid blocks both publish() and keep()
+    component.filePicker = { valid: false, refs: () => [], clear: jasmine.createSpy('clear') } as never;
+    component.draft.setValue('Blocked by file');
+    guard.review.calls.reset();
+    network.createDraft.calls.reset();
+    component.publish();
+    component.keep();
+    expect(guard.review).not.toHaveBeenCalled();
+    expect(network.createDraft).not.toHaveBeenCalled();
+
+    // publish() with extras (poll choices) & empty anonymized text falls back to original text, then publishes with filePicker refs
+    component.filePicker = { valid: true, refs: () => [{ id: 1 }], clear: jasmine.createSpy('clear') } as never;
+    component.kindFields = {
+      kind: { value: 'POLL' },
+      valid: true,
+      facts: () => null,
+      poll: () => ({ question: 'Q', choices: ['Yes', 'No'] }),
+      reset: jasmine.createSpy('reset')
+    } as never;
+    guard.review.and.returnValue(of({ action: 'edit', text: '' }));
+    component.draft.setValue('Keep original');
+    component.publish();
+    expect(component.draft.value).toBe('Keep original');
+
+    // publish() with extras & action=publish keeps original text and sends refs
+    guard.review.and.returnValue(of({ action: 'publish', text: 'Modified' }));
+    network.post.and.returnValue(of(post(88)));
+    component.publish();
+    expect(network.post).toHaveBeenCalledWith('Keep original', 'POLL', null, jasmine.any(Object), [{ id: 1 }] as never);
+
+    // keep() with filePicker refs triggers 6-arg createDraft even when kindFields is undefined
+    component.kindFields = undefined;
+    network.createDraft.and.returnValue(of({} as NetworkDraft));
+    component.draft.setValue('Draft with file');
+    component.keep();
+    expect(network.createDraft).toHaveBeenCalledWith('Draft with file', null, 'POST', null, null, [{ id: 1 }] as never);
+  });
 });

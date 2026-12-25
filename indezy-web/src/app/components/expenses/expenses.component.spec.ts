@@ -370,4 +370,43 @@ describe('ExpensesComponent', () => {
     expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
     expect(expenses.list).toHaveBeenCalledTimes(1);
   });
+
+  it('covers null summary/projectRole, invalid/future month params, fallback report filename, and write() guards/errors', () => {
+    const component = create().componentInstance;
+    const auth = TestBed.inject(AuthService);
+    const projects = TestBed.inject(ProjectService);
+
+    // recompute with null summary and expense without projectRole
+    component.summary = null;
+    component.expenses = [{ ...train, projectId: 12, projectRole: null }];
+    component['recompute']();
+    expect(component.categories).toEqual([]);
+    expect(component.reportMissions).toEqual([{ id: 12, role: '' }]);
+
+    // parseMonthParam rejects out-of-range month and future year/month
+    expect(component['parseMonthParam']('2025-13')).toBeNull();
+    expect(component['parseMonthParam'](`${component.thisYear + 1}-01`)).toBeNull();
+
+    // downloadReport with non-word mission role falls back to mission.id
+    expenses.report.and.returnValue(of(new Blob(['%PDF'])));
+    component.downloadReport({ id: 77, role: '!!!' });
+    expect(expenses.report).toHaveBeenCalledWith(component.year, component.month + 1, 'EN', 77);
+
+    // write() returns early when no authenticated user or already opening
+    const userSpy = spyOn(auth, 'getUser').and.returnValue(null);
+    const projectSpy = spyOn(projects, 'getByFreelanceId').and.returnValue(throwError(() => new Error('down')));
+    component.write();
+    expect(projectSpy).not.toHaveBeenCalled();
+
+    userSpy.and.returnValue({ id: 5 } as ReturnType<AuthService['getUser']>);
+    component['openingDialog'] = true;
+    component.write();
+    expect(projectSpy).not.toHaveBeenCalled();
+    component['openingDialog'] = false;
+
+    // write() handles forkJoin load error cleanly
+    component.write();
+    expect(component['openingDialog']).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('expenses.loadError');
+  });
 });
