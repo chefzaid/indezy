@@ -5,7 +5,7 @@ import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import fr from '../../../assets/i18n/fr.json';
 import { ActivityReport, PublicActivityReport } from '../../models';
 import { ActivityReportService } from '../../services/activity-report/activity-report.service';
@@ -192,5 +192,66 @@ describe('ActivityReportValidationComponent', () => {
 
     expect(fixture.componentInstance.monthLabel).toBe('');
     expect(fixture.componentInstance.decidedAt).toBe('');
+  });
+
+  it('tracks fragment changes, prefills single validator name, selects validator chips, and guards concurrent actions', () => {
+    registerLocaleData(localeFr);
+    const fragment$ = new BehaviorSubject<string | null>('tok-1');
+    service = jasmine.createSpyObj('ActivityReportService', ['getPublicReport', 'downloadPublicPdf', 'decide']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    const loadedView: PublicActivityReport = {
+      ...view(),
+      missionRole: 'Architecte Principal Cloud Kubernetes Plateforme Haute Disponibilite',
+      validatorNames: ['Claire Martin']
+    };
+    service.getPublicReport.and.returnValue(of(loadedView));
+    TestBed.configureTestingModule({
+      imports: [ActivityReportValidationComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: LOCALE_ID, useValue: 'fr-FR' },
+        { provide: ActivatedRoute, useValue: { fragment: fragment$, snapshot: { fragment: 'tok-1', queryParamMap: convertToParamMap({}) } } },
+        { provide: ActivityReportService, useValue: service },
+        { provide: NotificationService, useValue: notifications }
+      ]
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('fr', fr);
+    translate.use('fr');
+    const fixture = TestBed.createComponent(ActivityReportValidationComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    // Single validator name auto-prefilled; duplicate fragment emission ignored
+    expect(comp.form.controls.validatorName.value).toBe('Claire Martin');
+    fragment$.next('tok-1');
+    expect(service.getPublicReport).toHaveBeenCalledTimes(1);
+
+    // selectValidatorName updates control and marks dirty
+    comp.selectValidatorName('Marc Leroy');
+    expect(comp.form.controls.validatorName.value).toBe('Marc Leroy');
+    expect(comp.form.controls.validatorName.dirty).toBeTrue();
+
+    // Concurrent download guard + long hyphenated role truncation
+    const pendingPdf = new Subject<Blob>();
+    service.downloadPublicPdf.and.returnValue(pendingPdf);
+    comp.downloadPdf();
+    comp.downloadPdf(); // ignored while downloading
+    expect(service.downloadPublicPdf).toHaveBeenCalledTimes(1);
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    pendingPdf.next(new Blob(['%PDF']));
+    pendingPdf.complete();
+    expect(link.download).toBe('CRA-2026-11-architecte-principal-cloud-kubernetes.pdf');
+
+    // Concurrent decide guard
+    comp.isSending = true;
+    comp.approve();
+    expect(service.decide).not.toHaveBeenCalled();
+
+    // Switching fragment to empty marks invalidLink
+    fragment$.next('');
+    expect(comp.invalidLink).toBeTrue();
+    expect(comp.view).toBeUndefined();
   });
 });

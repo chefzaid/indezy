@@ -10,6 +10,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { CvProfileDialogComponent } from './cv-profile-dialog.component';
 import { CvShareDialogComponent } from './cv-share-dialog.component';
 import { CvAuditDialogComponent } from './cv-audit-dialog.component';
+import { CvHistoryDialogComponent } from './cv-history-dialog.component';
 import { ProfileCvProfilesComponent } from './profile-cv-profiles.component';
 
 const BACKEND: CvProfile = { id: 3, name: 'Backend Kafka', isDefault: true, language: 'FR', headline: null, summary: null, skills: null,
@@ -22,7 +23,8 @@ describe('ProfileCvProfilesComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
 
   function create(): { component: ProfileCvProfilesComponent; element: () => HTMLElement } {
-    service = Object.assign(jasmine.createSpyObj<CvProfileService>('CvProfileService', ['list', 'dossier', 'makeDefault', 'remove', 'translate', 'reviewed', 'duplicate', 'archive']),
+    service = Object.assign(jasmine.createSpyObj<CvProfileService>('CvProfileService',
+      ['list', 'dossier', 'makeDefault', 'remove', 'translate', 'reviewed', 'duplicate', 'archive', 'reorder']),
       { changed: new Subject<void>() });
     service.list.and.returnValue(of([BACKEND]));
     dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
@@ -170,5 +172,63 @@ describe('ProfileCvProfilesComponent', () => {
     const { component } = create();
     component.check(BACKEND);
     expect(dialog.open).toHaveBeenCalledWith(CvAuditDialogComponent, jasmine.objectContaining({ data: { profile: BACKEND } }));
+  });
+
+  it('opens history, reorders profiles, downloads with language override, and reports load/save/duplicate errors', () => {
+    const second: CvProfile = { ...BACKEND, id: 4, name: '!!!', isDefault: false };
+    const archived: CvProfile = { ...BACKEND, id: 9, name: 'Old', isDefault: false, archived: true };
+    const { component } = create();
+    service.list.and.returnValue(of([BACKEND, second, archived]));
+    service.changed.next();
+
+    // History dialog reloads on restore=true
+    component.history(BACKEND);
+    expect(dialog.open).toHaveBeenCalledWith(CvHistoryDialogComponent, jasmine.objectContaining({ data: { profile: BACKEND } }));
+
+    // Download with explicit language override and fallback filename 'cv-profile'
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    service.dossier.and.returnValue(of(new Blob(['%PDF'])));
+    component.download(second, 'NAMED', 'PDF', 'EN');
+    expect(service.dossier).toHaveBeenCalledWith(4, 'NAMED', 'PDF', 'EN');
+    expect(link.download).toBe('cv-profile-en.pdf');
+
+    // Out-of-bounds move is a no-op
+    component.moveProfile(0, -1);
+    component.moveProfile(1, 1);
+    expect(service.reorder).not.toHaveBeenCalled();
+
+    // Valid reorder updates list and includes archived ids at the end
+    service.reorder.and.returnValue(of([second, BACKEND, archived]));
+    component.moveProfile(0, 1);
+    expect(service.reorder).toHaveBeenCalledWith([4, 3, 9]);
+    expect(component.reordering).toBeFalse();
+
+    // Reorder error shows notification
+    service.reorder.and.returnValue(throwError(() => new Error('reorder fail')));
+    component.moveProfile(0, 1);
+    expect(component.reordering).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');
+
+    // makeDefault & non-409 duplicate errors
+    notifications.error.calls.reset();
+    service.makeDefault.and.returnValue(throwError(() => new Error('fail')));
+    component.makeDefault(BACKEND);
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');
+
+    notifications.error.calls.reset();
+    service.duplicate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.duplicate(BACKEND);
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');
+
+    // Silent reload error does not notify; initial non-silent load error notifies
+    notifications.error.calls.reset();
+    service.list.and.returnValue(throwError(() => new Error('offline')));
+    service.changed.next();
+    expect(notifications.error).not.toHaveBeenCalled();
+
+    component.ngOnInit();
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.loadError');
   });
 });
