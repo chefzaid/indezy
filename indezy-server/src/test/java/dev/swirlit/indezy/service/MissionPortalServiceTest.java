@@ -37,6 +37,7 @@ import dev.swirlit.indezy.util.Tokens;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -316,5 +317,91 @@ class MissionPortalServiceTest {
 
         user.setDisabledAt(java.time.LocalDateTime.of(2026, 6, 1, 0, 0));
         assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void sendPortalEmailEscapesHtmlAndHandlesMailerFailuresAndFallbacks() throws Exception {
+        when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
+        project.setRole("Lead <Java> & Cloud");
+        CreateRequest req = new CreateRequest("Portail", "client@corp.fr",
+            null, true, true, true, true, true, true);
+        service.create(1L, 10L, req);
+
+        ArgumentCaptor<Email> emailCaptor = ArgumentCaptor.forClass(Email.class);
+        verify(mailer).send(emailCaptor.capture());
+        assertThat(emailCaptor.getValue().html()).contains("Lead &lt;Java&gt; &amp; Cloud");
+        assertThat(emailCaptor.getValue().html()).doesNotContain("<Java>");
+
+        // Mailer runtime failure and interrupted failure do not abort link creation
+        org.mockito.Mockito.doThrow(new RuntimeException("smtp down")).when(mailer).send(any(Email.class));
+        assertThat(service.create(1L, 10L, req).token()).isNotBlank();
+
+        org.mockito.Mockito.doThrow(new InterruptedException("stop")).when(mailer).send(any(Email.class));
+        assertThat(service.create(1L, 10L, req).token()).isNotBlank();
+        assertThat(Thread.interrupted()).isTrue();
+    }
+
+    @Test
+    void patchExpiryAndFallbacksCoverNullBillingNullUsageExpiredLinkAndMinimalOpen() {
+        MissionPortalLink stored = new MissionPortalLink();
+        stored.setId(200L);
+        stored.setProjectId(10L);
+        stored.setFreelanceId(1L);
+        stored.setLabel("Portal");
+        when(links.findByIdAndProjectIdAndFreelanceId(200L, 10L, 1L)).thenReturn(Optional.of(stored));
+
+        Instant later = NOW.plusSeconds(7200);
+        LinkDto updated = service.patch(1L, 10L, 200L, new PatchRequest(
+            "   ", "  ", later, false, null, null, null, null, null));
+        assertThat(updated.label()).isEqualTo("Portal");
+        assertThat(updated.recipientEmail()).isNull();
+        assertThat(updated.expiresAt()).isEqualTo(later);
+
+        // Expired link rejected
+        String raw = "exp-token";
+        stored.setTokenHash(Tokens.sha256Hex(raw));
+        stored.setExpiresAt(NOW.minusSeconds(60));
+        when(links.findByTokenHash(Tokens.sha256Hex(raw))).thenReturn(Optional.of(stored));
+        assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Valid link with all flags disabled, null billing, null client, null users repo
+        stored.setExpiresAt(later);
+        stored.setShowCras(false);
+        stored.setShowInvoices(false);
+        stored.setShowCompliancePack(false);
+        stored.setShowPurchaseOrders(false);
+        freelance.setBilling(null);
+        project.setClient(null);
+        service.setUsers(null);
+        PublicPortal minimal = service.open(raw);
+        assertThat(minimal.seller().name()).isEqualTo("Zaid Dev");
+        assertThat(minimal.clientName()).isNull();
+        assertThat(minimal.cras()).isEmpty();
+        assertThat(minimal.invoices()).isEmpty();
+        assertThat(minimal.purchaseOrders()).isEmpty();
+        assertThat(minimal.complianceDocuments()).isEmpty();
+
+        // Enabled flags with null usage PO and null line values on invoice
+        stored.setShowInvoices(true);
+        stored.setShowPurchaseOrders(true);
+        Invoice invNulls = new Invoice();
+        invNulls.setId(99L);
+        invNulls.setProjectId(10L);
+        invNulls.setNumber("F2026-099");
+        invNulls.setStatus(InvoiceStatus.PAID);
+        invNulls.setCurrency(InvoiceCurrency.EUR);
+        InvoiceLine nullLine = new InvoiceLine();
+        invNulls.setLines(List.of(nullLine));
+        when(invoices.findByProjectId(10L)).thenReturn(List.of(invNulls));
+        PurchaseOrderDtos.Order poNoUsage = new PurchaseOrderDtos.Order(
+            31L, 10L, "PO-2", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+            new BigDecimal("50"), new BigDecimal("35000"), null, List.of(), null, 0L);
+        when(purchaseOrders.list(1L, 10L)).thenReturn(List.of(poNoUsage));
+        PublicPortal withFallbacks = service.open(raw);
+        assertThat(withFallbacks.invoices().getFirst().totalTtc()).isEqualByComparingTo("0.00");
+        assertThat(withFallbacks.purchaseOrders().getFirst().level()).isEqualTo(PurchaseOrderDtos.Level.OK);
+
+        // Wrong freelance on project -> ResourceNotFoundException
+        assertThatThrownBy(() -> service.list(999L, 10L)).isInstanceOf(ResourceNotFoundException.class);
     }
 }

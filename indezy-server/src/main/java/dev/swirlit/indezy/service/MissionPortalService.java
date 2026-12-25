@@ -41,6 +41,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -369,8 +370,10 @@ public class MissionPortalService {
             String subject = "Portail mission — " + project.getRole();
             String body = "Bonjour,\n\nVous pouvez consulter les documents de la mission \"" + project.getRole() +
                 "\" via ce lien sécurisé :\n" + url + "\n\nBien cordialement.";
+            String safeRole = HtmlUtils.htmlEscape(project.getRole() != null ? project.getRole() : "");
+            String safeUrl = HtmlUtils.htmlEscape(url);
             String html = "<p>Bonjour,</p><p>Vous pouvez consulter les documents de la mission <strong>" +
-                project.getRole() + "</strong> via ce lien sécurisé :</p><p><a href=\"" + url + "\">" + url + "</a></p>";
+                safeRole + "</strong> via ce lien sécurisé :</p><p><a href=\"" + safeUrl + "\">" + safeUrl + "</a></p>";
             sender.send(new Email(link.getRecipientEmail(), subject, html, body, java.util.Map.of(), "mission-portal-" + link.getId()));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();

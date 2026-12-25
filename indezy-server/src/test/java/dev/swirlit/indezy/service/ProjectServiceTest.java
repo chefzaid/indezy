@@ -1,19 +1,44 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.dto.KanbanBoardDto;
+import dev.swirlit.indezy.dto.OfferMatchDto;
 import dev.swirlit.indezy.dto.ProjectDto;
+import dev.swirlit.indezy.exception.ResourceInUseException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.CvProfile;
+import dev.swirlit.indezy.model.ProfileExperience;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.SavedOfferSearch;
 import dev.swirlit.indezy.model.Season;
+import dev.swirlit.indezy.model.SkillDetail;
 import dev.swirlit.indezy.model.Source;
+import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.LostReason;
 import dev.swirlit.indezy.model.enums.RefusedBy;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.model.enums.SkillLevel;
+import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.CvProfileRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
+import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
+import dev.swirlit.indezy.repository.ProfileExperienceRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
+import dev.swirlit.indezy.repository.SavedOfferSearchRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -453,5 +478,170 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThatThrownBy(() -> projectService.updateStatus(999L, ProjectStatus.WON, null, null))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(projectRepository, never()).save(any());
+    }
+
+    @Test
+    void match_DelegatesToOfferSearchServiceAndHandlesMissingOrUnwiredCases() {
+        when(projectRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.match(999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        assertThat(projectService.match(1L)).isNull();
+
+        OfferSearchService searchService = mock(OfferSearchService.class);
+        OfferMatchDto dto = new OfferMatchDto(85, List.of("Java"),
+                OfferMatchDto.RateFit.MEETS, OfferMatchDto.PlaceFit.NEAR, OfferMatchDto.AvailabilityFit.READY);
+        when(searchService.matchProject(1L, testProject)).thenReturn(dto);
+        projectService.setOfferSearchService(searchService);
+        assertThat(projectService.match(1L)).isEqualTo(dto);
+
+        testProject.setFreelance(null);
+        assertThat(projectService.match(1L)).isNull();
+    }
+
+    @Test
+    void renameTag_PropagatesAcrossExperiencesUserProfileCvProfilesAndSavedSearches() {
+        testProject.setTechStack("JS, Spring");
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(testProject));
+
+        ProfileExperience exp = new ProfileExperience();
+        exp.setStack("JS, React, JavaScript");
+        ProfileExperienceRepository expRepo = mock(ProfileExperienceRepository.class);
+        when(expRepo.findByFreelanceId(1L)).thenReturn(List.of(exp));
+
+        UserRepository userRepo = mock(UserRepository.class);
+        testFreelance.setEmail("dev@indezy.test");
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.of(testFreelance));
+        User user = new User();
+        user.setEmail("dev@indezy.test");
+        user.setSkills(new ArrayList<>(Arrays.asList("JS", " ", null, "Java", "JavaScript")));
+        Map<String, SkillDetail> details = new LinkedHashMap<>();
+        details.put("JS", new SkillDetail(SkillLevel.EXPERT, 6));
+        details.put("JavaScript", new SkillDetail(null, 4));
+        user.setSkillDetails(details);
+        when(userRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(user));
+
+        CvProfile cvOk = new CvProfile();
+        cvOk.setId(10L);
+        cvOk.setSkills("[\"JS\", \"Spring\"]");
+        CvProfile cvBlank = new CvProfile();
+        cvBlank.setId(11L);
+        cvBlank.setSkills("  ");
+        CvProfile cvBad = new CvProfile();
+        cvBad.setId(12L);
+        cvBad.setSkills("not-json");
+        CvProfileRepository cvRepo = mock(CvProfileRepository.class);
+        when(cvRepo.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(cvOk, cvBlank, cvBad));
+
+        SavedOfferSearch searchOk = new SavedOfferSearch();
+        searchOk.setId(20L);
+        searchOk.setFilters("{\"skills\":[\"JS\",\"Kafka\"]}");
+        SavedOfferSearch searchBlank = new SavedOfferSearch();
+        searchBlank.setId(21L);
+        searchBlank.setFilters("");
+        SavedOfferSearch searchBad = new SavedOfferSearch();
+        searchBad.setId(22L);
+        searchBad.setFilters("{bad");
+        SavedOfferSearchRepository searchRepo = mock(SavedOfferSearchRepository.class);
+        when(searchRepo.findByFreelanceIdOrderByNameAsc(1L)).thenReturn(List.of(searchOk, searchBlank, searchBad));
+
+        projectService.setSkillRenameRepositories(userRepo, expRepo, cvRepo, searchRepo);
+
+        int count = projectService.renameTag(1L, "JS", "JavaScript");
+        assertThat(count).isEqualTo(1);
+        assertThat(testProject.getTechStack()).isEqualTo("JavaScript, Spring");
+        assertThat(exp.getStack()).isEqualTo("JavaScript, React");
+        assertThat(user.getSkills()).containsExactly("JavaScript", "Java");
+        assertThat(user.getSkillDetails()).containsKey("JavaScript");
+        assertThat(user.getSkillDetails().get("JavaScript").getLevel()).isEqualTo(SkillLevel.EXPERT);
+        assertThat(user.getSkillDetails().get("JavaScript").getYears()).isEqualTo(4);
+        assertThat(cvOk.getSkills()).contains("JavaScript").doesNotContain("\"JS\"");
+        assertThat(searchOk.getFilters()).contains("JavaScript");
+        verify(expRepo).save(exp);
+        verify(userRepo).save(user);
+        verify(cvRepo).save(cvOk);
+        verify(searchRepo).save(searchOk);
+
+        // Moving skill detail when target key does not exist yet
+        user.setSkills(new ArrayList<>(List.of("K8s")));
+        user.setSkillDetails(Map.of("K8s", new SkillDetail(SkillLevel.ADVANCED, 3)));
+        projectService.renameTag(1L, "K8s", "Kubernetes");
+        assertThat(user.getSkillDetails()).containsKey("Kubernetes");
+        assertThat(user.getSkillDetails()).doesNotContainKey("K8s");
+
+        // Merging years into an existing detail that has level but no years
+        user.setSkills(new ArrayList<>(List.of("TS", "TypeScript")));
+        user.setSkillDetails(Map.of("TS", new SkillDetail(SkillLevel.EXPERT, 5), "TypeScript", new SkillDetail(SkillLevel.ADVANCED, null)));
+        projectService.renameTag(1L, "TS", "TypeScript");
+        assertThat(user.getSkillDetails().get("TypeScript").getLevel()).isEqualTo(SkillLevel.ADVANCED);
+        assertThat(user.getSkillDetails().get("TypeScript").getYears()).isEqualTo(5);
+
+        // Experience stack exceeding 500 chars is refused before saving
+        exp.setStack("a".repeat(498) + ", x");
+        assertThatThrownBy(() -> projectService.renameTag(1L, "x", "VeryLongSkillName"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void delete_BlocksWhenInvoicesOrQuotesExistAndClearsAllOptionalRepositories() {
+        InvoiceRepository invRepo = mock(InvoiceRepository.class);
+        QuoteRepository quoteRepo = mock(QuoteRepository.class);
+        ExpenseRepository expRepo = mock(ExpenseRepository.class);
+        AutopilotDraftRepository draftRepo = mock(AutopilotDraftRepository.class);
+        InboxEmailRepository inboxRepo = mock(InboxEmailRepository.class);
+        NetworkMissionTakeRepository takeRepo = mock(NetworkMissionTakeRepository.class);
+        BookingRepository bookingRepo = mock(BookingRepository.class);
+        projectService.setDeletionRepositories(invRepo, quoteRepo, expRepo, draftRepo, inboxRepo, takeRepo);
+        projectService.setBookingRepository(bookingRepo);
+
+        when(projectRepository.existsById(1L)).thenReturn(true);
+        when(invRepo.existsByProjectId(1L)).thenReturn(true);
+        assertThatThrownBy(() -> projectService.delete(1L)).isInstanceOf(ResourceInUseException.class);
+
+        when(invRepo.existsByProjectId(1L)).thenReturn(false);
+        when(quoteRepo.existsByProjectId(1L)).thenReturn(true);
+        assertThatThrownBy(() -> projectService.delete(1L)).isInstanceOf(ResourceInUseException.class);
+
+        when(quoteRepo.existsByProjectId(1L)).thenReturn(false);
+        when(projectReferralRepository.findByProjectId(1L)).thenReturn(Optional.empty());
+        projectService.delete(1L);
+        verify(expRepo).clearProject(1L);
+        verify(draftRepo).deleteByProjectId(1L);
+        verify(inboxRepo).clearProject(1L);
+        verify(takeRepo).deleteByProjectId(1L);
+        verify(bookingRepo).clearProject(1L);
+        verify(projectRepository).deleteById(1L);
+    }
+
+    @Test
+    void getKanbanBoard_FlagsDuplicatesAcrossClientAndMiddlemanAndRestoreImportLifecycleSetsFields() {
+        Client esn = new Client();
+        esn.setId(9L);
+        esn.setCompanyName("ESN");
+        Project direct = new Project();
+        direct.setId(10L);
+        direct.setRole("Lead Java");
+        direct.setStatus(ProjectStatus.CONTACT);
+        direct.setClient(testClient);
+        direct.setMiddleman(esn);
+        Project viaEsn = new Project();
+        viaEsn.setId(11L);
+        viaEsn.setRole("lead java!");
+        viaEsn.setStatus(ProjectStatus.INTERVIEW);
+        viaEsn.setClient(esn);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(direct, viaEsn));
+        when(freelanceRepository.findInactivityDays(1L)).thenReturn(Optional.of(14));
+
+        KanbanBoardDto board = projectService.getKanbanBoard(1L, null);
+        assertThat(board.getColumns().get("CONTACT").getFirst().getIsPotentialDuplicate()).isTrue();
+        assertThat(board.getColumns().get("INTERVIEW").getFirst().getIsPotentialDuplicate()).isTrue();
+
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        LocalDateTime archivedAt = LocalDateTime.of(2026, 5, 1, 10, 0);
+        LocalDate endedOn = LocalDate.of(2026, 6, 30);
+        projectService.restoreImportLifecycle(1L, archivedAt, endedOn, "  Completed  ");
+        assertThat(testProject.getArchivedAt()).isEqualTo(archivedAt);
+        assertThat(testProject.getEndedOn()).isEqualTo(endedOn);
+        assertThat(testProject.getEndReason()).isEqualTo("Completed");
     }
 }

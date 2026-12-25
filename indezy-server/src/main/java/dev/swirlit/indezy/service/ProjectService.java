@@ -289,6 +289,7 @@ public class ProjectService {
                         existing.setYears(moved.getYears());
                     }
                 }
+                user.setSkillDetails(details);
                 changed = true;
             }
         }
