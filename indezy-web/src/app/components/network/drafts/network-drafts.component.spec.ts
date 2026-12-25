@@ -145,13 +145,15 @@ describe('NetworkDraftsComponent', () => {
     expect(comp.publishing.size).toBe(0);
     expect(network.publishDraft).not.toHaveBeenCalled();
 
-    // Edit choice updates draft instead of publishing
-    confidentiality.review.and.returnValue(of({ action: 'edit', text: 'Anonymized text\nExtra line' }));
-    const anonymized: NetworkDraft = { ...drafts[0], text: 'Anonymized text' };
+    // Edit choice preserves all lines of a multi-line draft while stripping appended details
+    const multiDraft: NetworkDraft = { ...drafts[0], text: 'Paragraphe 1\nParagraphe 2 chez Acme' };
+    confidentiality.review.and.returnValue(of({ action: 'edit', text: 'Paragraphe 1\nParagraphe 2 chez [client]\nLead Java' }));
+    const anonymized: NetworkDraft = { ...multiDraft, text: 'Paragraphe 1\nParagraphe 2 chez [client]' };
     network.updateDraft.and.returnValue(of(anonymized));
-    comp.publish(drafts[0]);
-    expect(network.updateDraft).toHaveBeenCalled();
-    expect(comp.drafts[0].text).toBe('Anonymized text');
+    comp.publish(multiDraft);
+    expect(network.updateDraft).toHaveBeenCalledWith(
+      multiDraft.id, 'Paragraphe 1\nParagraphe 2 chez [client]', multiDraft.scheduledAt, multiDraft.kind, multiDraft.details, multiDraft.poll);
+    expect(comp.drafts[0].text).toBe('Paragraphe 1\nParagraphe 2 chez [client]');
     expect(notifications.success).toHaveBeenCalledWith('network.confidentiality.anonymized');
 
     // Error while saving anonymized draft notifies saveError

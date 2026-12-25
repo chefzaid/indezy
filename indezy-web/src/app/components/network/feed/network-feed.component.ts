@@ -458,7 +458,8 @@ export class NetworkFeedComponent implements OnInit {
       }
       this.isPosting = false;
       if (choice) {
-        this.draft.setValue(extras.length ? (choice.text.split('\n')[0] || text) : choice.text);
+        const lineCount = text.split('\n').length;
+        this.draft.setValue(extras.length ? (choice.text.split('\n').slice(0, lineCount).join('\n') || text) : choice.text);
         this.notifications.success('network.confidentiality.anonymized');
       }
     });

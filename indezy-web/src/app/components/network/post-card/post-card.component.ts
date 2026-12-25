@@ -163,7 +163,8 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
         return;
       }
       if (choice.action === 'edit') {
-        const anonymized = choice.text.split('\n')[0] || text;
+        const lineCount = text.split('\n').length;
+        const anonymized = choice.text.split('\n').slice(0, lineCount).join('\n') || text;
         this.editing?.setValue(anonymized);
         this.notifications.success('network.confidentiality.anonymized');
         return;

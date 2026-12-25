@@ -238,6 +238,28 @@ describe('HelpArticleComponent', () => {
       headingEl.remove();
       localStorage.removeItem('indezy.help.answered');
     }
+
+    // EN route, corrupted storage JSON, non-object storage, missing heading target, and first/last article boundaries
+    localStorage.setItem('indezy.help.answered', '{broken json');
+    TestBed.resetTestingModule();
+    const enParams = new BehaviorSubject(convertToParamMap({ slug: HELP_ARTICLES[0].slug }));
+    configure(HelpArticleComponent, [{
+      provide: ActivatedRoute,
+      useValue: { paramMap: enParams, snapshot: { data: { language: 'en' } } }
+    }], false);
+    const enFixture = TestBed.createComponent(HelpArticleComponent);
+    enFixture.detectChanges();
+    const enComp = enFixture.componentInstance;
+    expect(enComp.basePath).toBe('/en/help');
+    expect(enComp.previous).toBeUndefined();
+    expect(enComp.answered).toBeNull();
+    // jump to missing element is a safe no-op
+    enComp.jump(new Event('click', { cancelable: true }), 'nonexistent-heading');
+    // last article has no next
+    enParams.next(convertToParamMap({ slug: HELP_ARTICLES[HELP_ARTICLES.length - 1].slug }));
+    enFixture.detectChanges();
+    expect(enComp.next).toBeUndefined();
+    localStorage.removeItem('indezy.help.answered');
   }));
 });
 

@@ -111,4 +111,68 @@ describe('ClientEmailDialogComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-client-email-send]')).toBeNull();
     expect(fixture.componentInstance.canSend).toBeFalse();
   });
+
+  it('supports direct contactId loading, custom deliver callback, EN language, dirty draft preservation, and generic errors', () => {
+    const contactSvc = jasmine.createSpyObj<ContactService>('ContactService', ['getById', 'getByClientId', 'emailStatus', 'sendEmail']);
+    contactSvc.getById.and.returnValue(of(lea));
+    contactSvc.emailStatus.and.returnValue(of({ available: true, sentToday: 0, dailyMax: 50 }));
+    const users = jasmine.createSpyObj<UserManagementService>('UserManagementService', ['getUserProfile']);
+    users.getUserProfile.and.returnValue(throwError(() => new Error('no profile')));
+    const notifs = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    const ref = jasmine.createSpyObj<MatDialogRef<ClientEmailDialogComponent>>('MatDialogRef', ['close']);
+    const deliver = jasmine.createSpy('deliver').and.returnValues(
+      throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'boom' } })),
+      of(undefined)
+    );
+    const data: ClientEmailDialogData = {
+      title: 'Send Invoice', contactId: 11, projectId: null, language: 'EN',
+      write: firstName => ({ subject: `Hi ${firstName ?? ''}`, body: 'Body' }),
+      deliver, attachmentHintKey: 'invoices.pdfAttached'
+    };
+    TestBed.configureTestingModule({
+      imports: [ClientEmailDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: ContactService, useValue: contactSvc },
+        { provide: UserManagementService, useValue: users },
+        { provide: NotificationService, useValue: notifs },
+        { provide: MatDialogRef, useValue: ref }
+      ]
+    });
+    const fixture = TestBed.createComponent(ClientEmailDialogComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    expect(contactSvc.getById).toHaveBeenCalledWith(11);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-client-email-attachment]')).not.toBeNull();
+
+    // Generic 500 error triggers emails.send.error
+    comp.send();
+    expect(notifs.error).toHaveBeenCalledWith('emails.send.error');
+
+    // Second attempt succeeds with deliver() and closes with true when data.sent is omitted
+    comp.send();
+    expect(deliver).toHaveBeenCalledWith(11, { subject: 'Hi Léa', body: 'Body', language: 'EN' });
+    expect(ref.close).toHaveBeenCalledWith(true);
+
+    // Direct contactId load failure sets contactsFailed and status fallback handles error
+    TestBed.resetTestingModule();
+    contactSvc.getById.and.returnValue(throwError(() => new Error('down')));
+    contactSvc.emailStatus.and.returnValue(throwError(() => new Error('down')));
+    TestBed.configureTestingModule({
+      imports: [ClientEmailDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: ContactService, useValue: contactSvc },
+        { provide: UserManagementService, useValue: users },
+        { provide: NotificationService, useValue: notifs },
+        { provide: MatDialogRef, useValue: ref }
+      ]
+    });
+    const failFix = TestBed.createComponent(ClientEmailDialogComponent);
+    failFix.detectChanges();
+    expect(failFix.componentInstance.contactsFailed).toBeTrue();
+    expect(failFix.componentInstance.status).toBeNull();
+  });
 });

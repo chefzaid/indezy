@@ -489,6 +489,12 @@ describe('PostCardComponent', () => {
     expect(component.editing?.value).toBe('Anonymized line');
     expect(notifications.success).toHaveBeenCalledWith('network.confidentiality.anonymized');
 
+    // Regression: multi-line post anonymization preserves all post lines while stripping appended details
+    component.editing!.setValue('Line 1\nLine 2 chez Acme\nLine 3');
+    reviewSpy.and.returnValue(of({ action: 'edit', text: 'Line 1\nLine 2 chez [client]\nLine 3\nLead Java\n[client]' }));
+    component.saveEdit();
+    expect(component.editing?.value).toBe('Line 1\nLine 2 chez [client]\nLine 3');
+
     // Confidentiality review on repost: anonymize & cancel
     component.startReposting();
     component.reposting!.setValue('Chez SecretClient');

@@ -123,7 +123,8 @@ export class NetworkDraftsComponent implements OnInit {
         return;
       }
       if (choice.action === 'edit') {
-        const updatedText = choice.text.split('\n')[0] || draft.text;
+        const lineCount = draft.text.split('\n').length;
+        const updatedText = choice.text.split('\n').slice(0, lineCount).join('\n') || draft.text;
         this.network.updateDraft(draft.id, updatedText, draft.scheduledAt, draft.kind, draft.details, draft.poll).pipe(finalize(() => {
           this.publishing.delete(draft.id);
           this.changes.markForCheck();

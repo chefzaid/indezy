@@ -18,7 +18,8 @@ describe('EmailTemplatesSettingsComponent', () => {
   function create(list = of([relaunch, announce])): ComponentFixture<EmailTemplatesSettingsComponent> {
     templates = jasmine.createSpyObj('EmailTemplateService', ['list', 'create', 'update', 'delete']);
     templates.list.and.returnValue(list);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     TestBed.configureTestingModule({
       imports: [EmailTemplatesSettingsComponent, TranslateModule.forRoot()],
@@ -126,5 +127,44 @@ describe('EmailTemplatesSettingsComponent', () => {
     expect(templates.delete.calls.allArgs()).toEqual([[1], [2]]);
     expect(component.templates.map(t => t.id)).toEqual([2]);
     expect(notifications.error).toHaveBeenCalledWith('emails.settings.deleteError');
+  });
+
+  it('clones built-ins, inserts variables into subject/body with live preview, and handles optimistic-lock conflicts', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    component.cloneBuiltIn(component.builtInKeys[0]);
+    fixture.detectChanges();
+    expect(component.editing).toBe('new');
+    expect(component.form.dirty).toBeTrue();
+
+    component.activeField = 'subject';
+    component.form.patchValue({ subject: 'Hello ', body: 'Hi {{firstName}} at {{company}}' });
+    component.insert('firstName');
+    expect(component.form.value.subject).toContain('{{firstName}}');
+    expect(component.previewSubject).toContain('Camille');
+    expect(component.previewBody).toContain('Alten');
+
+    // Invalid form marks controls touched without calling service
+    component.add();
+    component.save();
+    expect(component.form.get('name')!.touched).toBeTrue();
+    expect(templates.create).not.toHaveBeenCalled();
+
+    // Optimistic-lock 409 on update triggers errorWithAction and reloads templates
+    const versioned: EmailTemplate = { ...relaunch, version: 3 };
+    component.edit(versioned);
+    templates.update.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { message: 'This record changed meanwhile' }
+    })));
+    const reload$ = new Subject<void>();
+    notifications.errorWithAction.and.returnValue(reload$);
+    component.save();
+    expect(templates.update).toHaveBeenCalledWith(1, jasmine.objectContaining({ version: 3 }));
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    templates.list.calls.reset();
+    reload$.next();
+    expect(component.editing).toBeNull();
+    expect(templates.list).toHaveBeenCalledTimes(1);
   });
 });
