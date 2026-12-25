@@ -325,11 +325,16 @@ describe('AiDebriefDialogComponent', () => {
     const fixture = create(ProjectStatus.INTERVIEW);
     const component = fixture.componentInstance;
 
-    // Guards before debrief exists
+    // Guards before debrief exists (including move() and addRound() with null debrief)
+    expect(component.move()).toBeNull();
     component.writeThanks();
     component.copyThanks();
     expect(dialog.open).not.toHaveBeenCalled();
     expect(clipboard.copy).not.toHaveBeenCalled();
+    steps.create.and.returnValue(of({ id: 55 } as InterviewStepDto));
+    component.addRound('Follow-up');
+    expect(steps.create).toHaveBeenCalledWith({ projectId: 9, title: 'Follow-up', status: StepStatus.TO_PLAN });
+    component.roundAdded = false;
 
     // Step list error falls back cleanly
     steps.getByProjectIdOrderByDate.and.returnValue(throwError(() => new Error('down')));

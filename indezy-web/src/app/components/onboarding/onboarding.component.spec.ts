@@ -270,5 +270,21 @@ describe('OnboardingComponent', () => {
     component.aboutForm.markAsDirty();
     component.finish('/dashboard');
     expect(component.hasUnsavedChanges()).toBeFalse();
+
+    // Null auth user and sparse profile with missing optional fields fall back cleanly
+    auth.getUser.and.returnValue(null);
+    users.getUserProfile.and.returnValue(of({
+      firstName: '',
+      lastName: undefined,
+      position: undefined,
+      address: undefined,
+      city: undefined,
+      targetDailyRate: undefined,
+      availabilityDate: undefined,
+      skills: undefined
+    } as unknown as UserProfile));
+    component.ngOnInit();
+    expect(component.firstName).toBe('');
+    expect(component.skills).toEqual([]);
   });
 });

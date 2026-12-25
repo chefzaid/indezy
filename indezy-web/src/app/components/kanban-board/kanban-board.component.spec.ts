@@ -540,9 +540,15 @@ describe('KanbanBoardComponent', () => {
       component.moveCardTo(card, ProjectStatus.CONTACT);
       expect(mockProjectService.updateStatus).not.toHaveBeenCalled();
 
-      // Missing card is a no-op
-      component.moveCardTo({ ...mockCard, projectId: 999 }, ProjectStatus.INTERVIEW);
+      // Missing card is a no-op (same previousStatus as an existing column, unknown projectId -> hits index === -1)
+      component.moveCardTo({ ...mockCard, projectId: 999, status: ProjectStatus.CONTACT }, ProjectStatus.INTERVIEW);
       expect(mockProjectService.updateStatus).not.toHaveBeenCalled();
+
+      // persistStatusChange without explicit previousStatus or targetCards falls back to card.status
+      (component as unknown as {
+        persistStatusChange(c: KanbanProjectCardDto, s: ProjectStatus): void;
+      }).persistStatusChange({ ...card, status: ProjectStatus.CONTACT }, ProjectStatus.INTERVIEW);
+      expect(mockProjectService.updateStatus).toHaveBeenCalledWith(42, ProjectStatus.INTERVIEW, undefined);
 
       // Move to WON triggers clause reload
       mockProjectService.getNonSolicitations.calls.reset();

@@ -29,9 +29,10 @@ describe('AdminModerationComponent', () => {
     openUnderAWeek: 0, openOlder: 0, companies: [] });
 
   function create(read = of(queue)): ComponentFixture<AdminModerationComponent> {
-    admin = jasmine.createSpyObj('AdminService', ['reports', 'decide', 'release', 'releaseReview', 'reportsDashboard']);
+    admin = jasmine.createSpyObj('AdminService', ['reports', 'decide', 'release', 'releaseReview', 'reportsDashboard', 'sanctioned', 'liftSanction']);
     admin.reports.and.returnValue(read);
     admin.reportsDashboard.and.returnValue(dashboard);
+    admin.sanctioned.and.returnValue(of([]));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     TestBed.configureTestingModule({
@@ -169,5 +170,47 @@ describe('AdminModerationComponent', () => {
     TestBed.resetTestingModule();
     create(throwError(() => new Error('down')));
     expect(notifications.error).toHaveBeenCalledWith('admin.loadError');
+  });
+
+  it('lists sanctioned members, lifts a sanction with guards, and covers counts fallback and review 500 error', () => {
+    const member = { accountId: 42, handle: 'alice', name: 'Alice', banned: false, bannedAt: null, suspendedUntil: '2026-12-31T00:00:00Z' };
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // counts() handles undefined values via ?? 0
+    expect(component.counts({ SPAM: undefined, HARASSMENT: 2 })).toEqual([
+      { key: 'HARASSMENT', count: 2 },
+      { key: 'SPAM', count: 0 }
+    ]);
+
+    // liftSanction success, concurrent guard, and error
+    component.sanctioned = [member];
+    admin.liftSanction.and.returnValue(of([]));
+    component.liftSanction(member);
+    expect(admin.liftSanction).toHaveBeenCalledWith(42);
+    expect(component.sanctioned).toEqual([]);
+    expect(notifications.success).toHaveBeenCalledWith('admin.moderation.sanctionLifted');
+
+    component.lifting = 42;
+    admin.liftSanction.calls.reset();
+    component.liftSanction(member);
+    expect(admin.liftSanction).not.toHaveBeenCalled();
+    component.lifting = null;
+
+    admin.liftSanction.and.returnValue(throwError(() => new Error('down')));
+    component.liftSanction(member);
+    expect(component.lifting).toBeNull();
+    expect(notifications.error).toHaveBeenCalledWith('admin.saveError');
+
+    // releaseReview non-404 error shows generic saveError
+    const review = { id: 9, author: { accountId: 4, handle: 'bob', name: 'Bob' }, companyName: 'Cap', kind: 'ESN' as const,
+      paymentRating: 3, processRating: 3, rateRating: 3, text: 'Ok', reasons: [], createdAt: '2026-11-21T10:00:00' };
+    admin.releaseReview.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.releaseReview(review, true);
+    expect(notifications.error).toHaveBeenCalledWith('admin.saveError');
+
+    // sanctioned() load error is silently ignored
+    admin.sanctioned.and.returnValue(throwError(() => new Error('down')));
+    component.load();
   });
 });
