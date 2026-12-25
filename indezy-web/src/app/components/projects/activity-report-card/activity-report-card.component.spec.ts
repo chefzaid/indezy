@@ -44,7 +44,8 @@ describe('ActivityReportCardComponent', () => {
     registerLocaleData(localeFr);
     service = jasmine.createSpyObj('ActivityReportService',
       ['getReports', 'getReport', 'save', 'submit', 'setValidator', 'renewLink', 'reopen', 'downloadPdf']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
     invoices = jasmine.createSpyObj('InvoiceService', ['fromReport']);
@@ -530,5 +531,83 @@ describe('ActivityReportCardComponent', () => {
     component.onDayToggled('2026-11-02');
     component.save();
     expect(component.savedReports).toEqual([]);
+  });
+
+  it('covers dual validators, forfait helper, busy/empty guards, 409 reload, mission-log PDF and long role slugs', () => {
+    jasmine.clock().mockDate(new Date(2026, 10, 15));
+    const longRoleProject: ProjectDto = {
+      ...mission,
+      pricingKind: 'FORFAIT',
+      dailyRate: undefined as unknown as number,
+      role: 'Architecte Principal Systèmes Distribués Cloud Native Haute Disponibilité'
+    };
+    const fixture = create(longRoleProject, report({
+      id: 7, version: 3, validatorContactName: 'Jean Dupont', secondaryValidatorContactId: 14, secondaryValidatorContactName: 'Léa Martin'
+    }));
+    const component = fixture.componentInstance;
+
+    expect(component.isForfaitWithoutRate).toBeTrue();
+    expect(component.validatorNames).toBe('Jean Dupont, Léa Martin');
+    expect(component.formatDay(undefined)).toBe('');
+
+    // Guard early returns when link missing or busy
+    component.emailLink();
+    component.copyLink();
+    component.isBusy = true;
+    component.renewLink();
+    component.invoice();
+    component.downloadPdf();
+    expect(service.renewLink).not.toHaveBeenCalled();
+    expect(invoices.fromReport).not.toHaveBeenCalled();
+    expect(service.downloadPdf).not.toHaveBeenCalled();
+    component.isBusy = false;
+
+    // chooseValidator: clear (null), secondary validator, and cancel (undefined)
+    const open = spyOn(TestBed.inject(MatDialog), 'open');
+    open.and.returnValue({ afterClosed: () => of({ contactId: null }) } as MatDialogRef<unknown>);
+    service.setValidator.and.returnValue(of(report({ id: 7 })));
+    component.chooseValidator();
+    expect(service.setValidator).toHaveBeenCalledWith(42, 2026, 11, null, null);
+
+    open.and.returnValue({ afterClosed: () => of({ contactId: 12, secondaryContactId: 14 }) } as MatDialogRef<unknown>);
+    component.chooseValidator();
+    expect(service.setValidator).toHaveBeenCalledWith(42, 2026, 11, 12, 14);
+
+    service.setValidator.calls.reset();
+    open.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
+    component.chooseValidator();
+    expect(service.setValidator).not.toHaveBeenCalled();
+
+    // submit with secondary validator + version included on dirty save
+    service.save.and.returnValue(of(report({ id: 7, version: 4 })));
+    service.submit.and.returnValue(of({ token: 'tok2', expiresAt: '2026-12-20T00:00:00Z', report: report({ id: 7, status: 'SUBMITTED' }) }));
+    component.onDayToggled('2026-11-02');
+    open.and.returnValue({ afterClosed: () => of({ contactId: 12, secondaryContactId: 14 }) } as MatDialogRef<unknown>);
+    component.submit();
+    expect(service.save).toHaveBeenCalledWith(42, 2026, 11, jasmine.objectContaining({ version: 3 }));
+    expect(service.submit).toHaveBeenCalledWith(42, 2026, 11, 12, 14);
+
+    // 409 conflict on save reloads month
+    service.getReport.calls.reset();
+    service.save.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.onDayToggled('2026-11-03');
+    component.save();
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(service.getReport).toHaveBeenCalled();
+
+    // 409 conflict on invoice reloads month
+    service.getReport.calls.reset();
+    component.dirty = false;
+    invoices.fromReport.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'This record changed meanwhile' } })));
+    component.invoice();
+    expect(service.getReport).toHaveBeenCalled();
+
+    // downloadPdf with mission log and long slug truncation
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    component.includeMissionLogInPdf = true;
+    service.downloadPdf.and.returnValue(of(new Blob(['%PDF'])));
+    component.downloadPdf();
+    expect(service.downloadPdf).toHaveBeenCalledWith(42, 2026, 11, true);
+    expect(click).toHaveBeenCalled();
   });
 });
