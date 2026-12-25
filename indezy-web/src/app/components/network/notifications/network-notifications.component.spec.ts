@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { MemberCard, NotificationGroup } from '../../../models';
 import { NetworkNoticesService } from '../../../services/network/network-notices.service';
+import { NetworkEvent, NetworkStreamService } from '../../../services/network/network-stream.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { NetworkNotificationsComponent } from './network-notifications.component';
@@ -169,5 +170,53 @@ describe('NetworkNotificationsComponent', () => {
     expect(NetworkNotificationsComponent.byPeriod([at('2026-11-15T08:00:00')], now).map(section => section.key)).toEqual(['today']);
     expect(element.querySelector('[data-notice="LIKE"] [data-notice-link]')?.getAttribute('href')).toBe('/network/posts/4');
     expect(element.querySelector('[data-notice="FOLLOW"] [data-notice-link]')?.getAttribute('href')).toBe('/m/leo_m');
+  });
+
+  it('reloads silently on stream notice events, guards missing actors in who/link, and reports turnOff errors', () => {
+    const events$ = new Subject<NetworkEvent>();
+    network = jasmine.createSpyObj('NetworkService', ['notifications', 'readNotifications', 'dismissNotification', 'notificationSettings',
+      'saveNotificationSettings']);
+    network.notifications.and.returnValue(of([group('FOLLOW', 1, true)]));
+    network.readNotifications.and.returnValue(of(undefined));
+    notices = jasmine.createSpyObj('NetworkNoticesService', ['refresh']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    TestBed.configureTestingModule({
+      imports: [NetworkNotificationsComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: NetworkService, useValue: network },
+        { provide: NetworkNoticesService, useValue: notices },
+        { provide: NotificationService, useValue: notifications },
+        { provide: NetworkStreamService, useValue: { events: events$.asObservable() } }
+      ]
+    });
+    stubNetworkNav(NetworkNotificationsComponent);
+    stubNetworkColumns(NetworkNotificationsComponent);
+    fixture = TestBed.createComponent(NetworkNotificationsComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    // Non-notice stream event ignored; notice stream event reloads and swallows background load errors silently
+    network.notifications.calls.reset();
+    events$.next({ type: 'message', conversationId: 1 });
+    expect(network.notifications).not.toHaveBeenCalled();
+    network.notifications.and.returnValue(throwError(() => new Error('transient')));
+    events$.next({ type: 'notice' });
+    expect(network.notifications).toHaveBeenCalledTimes(1);
+    expect(notifications.error).not.toHaveBeenCalled();
+
+    // Missing actors do not throw in who() or link()
+    const missingSecond = { ...group('LIKE', 2, true), actors: [member('leo_m', 'Léo')] };
+    expect(comp.who(missingSecond)).toEqual({ key: 'network.notices.many', params: { name: 'Léo', others: 1 } });
+    const orphan = { ...group('FOLLOW', 1, true), actors: [], postId: null };
+    expect(comp.who(orphan)).toEqual({ key: 'network.notices.one', params: { name: '' } });
+    expect(comp.link(orphan)).toBeNull();
+
+    // turnOff handles undefined emailed array and reports save errors
+    network.notificationSettings.and.returnValue(of({ off: [] } as unknown as { off: []; emailed: [] }));
+    network.saveNotificationSettings.and.returnValue(throwError(() => new Error('down')));
+    comp.turnOff(group('FOLLOW', 1, true));
+    expect(network.saveNotificationSettings).toHaveBeenCalledWith(['FOLLOW'], []);
+    expect(notifications.error).toHaveBeenCalledWith('network.notices.actionError');
   });
 });

@@ -44,6 +44,9 @@ describe('ReactionButtonComponent', () => {
     const none = { ...post, likes: 0, liked: false, myReaction: null, preview: null, reactions: [] };
     expect(ReactionButtonComponent.applied(none, 'WOW')).toEqual(jasmine.objectContaining({ likes: 1,
       reactions: [{ reaction: 'WOW', count: 1 }] }));
+    const missingReactions = { ...post, likes: 1, liked: true, myReaction: 'LIKE' as const, reactions: undefined as unknown as NetworkPost['reactions'] };
+    expect(ReactionButtonComponent.applied(missingReactions, null)).toEqual(jasmine.objectContaining({ likes: 0, liked: false, myReaction: null,
+      reactions: [] }));
   });
 
   it('takes the reaction back at once, and puts it back when the server refuses', () => {

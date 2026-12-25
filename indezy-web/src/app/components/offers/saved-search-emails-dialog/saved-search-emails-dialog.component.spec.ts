@@ -4,9 +4,11 @@ import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject, of } from 'rxjs';
 import en from '../../../../assets/i18n/en.json';
 import { SavedOfferSearch, SavedSearchEmails } from '../../../models/offer.models';
 import { LANGUAGE_STORAGE_KEY } from '../../../shared/locale/app-locale';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { SavedSearchEmailsDialogComponent } from './saved-search-emails-dialog.component';
 
 describe('SavedSearchEmailsDialogComponent', () => {
@@ -87,5 +89,49 @@ describe('SavedSearchEmailsDialogComponent', () => {
     dialog.cancel();
 
     expect(close).toHaveBeenCalledOnceWith();
+  });
+
+  it('hides stoppedOn when active and asks before closing on unsaved frequency or hour changes', () => {
+    const backdrop = new Subject<MouseEvent>();
+    const closed = new Subject<unknown>();
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(false));
+    close = jasmine.createSpy('close');
+    const ref = Object.assign(Object.create(MatDialogRef.prototype), {
+      close,
+      disableClose: false,
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => new Subject<KeyboardEvent>().asObservable(),
+      afterClosed: () => closed.asObservable()
+    });
+    const search: SavedOfferSearch = {
+      id: 4, name: 'Java', filters: {}, lastOpenedAt: '2026-10-18T08:00:00Z', newOffers: 0, emailsAvailable: true,
+      emails: { frequency: 'DAILY', hour: 9, language: 'FR', stoppedAt: '2026-10-01T08:00:00Z' }
+    };
+    TestBed.configureTestingModule({
+      imports: [SavedSearchEmailsDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MatDialogRef, useValue: ref },
+        { provide: MAT_DIALOG_DATA, useValue: { search } },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: LOCALE_ID, useValue: 'en-US' }
+      ]
+    });
+    const fixture = TestBed.createComponent(SavedSearchEmailsDialogComponent);
+    fixture.detectChanges();
+    const dialog = fixture.componentInstance;
+
+    expect(dialog.stoppedOn).toBeNull();
+    // Clean closes without prompting
+    backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+
+    // Changing hour triggers unsaved guard
+    dialog.hour = 14;
+    backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    closed.complete();
   });
 });

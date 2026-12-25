@@ -87,5 +87,13 @@ describe('NetworkNoticesService', () => {
     expect(messages.unread).toHaveBeenCalledTimes(3);
     service.stop();
     expect(stream.stop).toHaveBeenCalled();
+
+    // Null API payloads normalize safely to 0
+    network.unreadNotifications.and.returnValue(of(null as unknown as { unread: number }));
+    messages.unread.and.returnValue(of(null as unknown as number));
+    let total = -1;
+    service.total$.subscribe(v => total = v);
+    service.refresh();
+    expect(total).toBe(0);
   }));
 });

@@ -170,11 +170,12 @@ export class NetworkNotificationsComponent implements OnInit {
   /** "Léo", "Léo and Inès", or "Léo and 3 others": who did it. */
   who(group: NotificationGroup): { key: string; params: Record<string, unknown> } {
     const [first, second] = group.actors;
+    const name = first?.firstName ?? '';
     if (group.count === 1) {
-      return { key: 'network.notices.one', params: { name: first.firstName } };
+      return { key: 'network.notices.one', params: { name } };
     }
-    return group.count === 2 ? { key: 'network.notices.two', params: { name: first.firstName, other: second.firstName } } :
-      { key: 'network.notices.many', params: { name: first.firstName, others: group.count - 1 } };
+    return group.count === 2 && second ? { key: 'network.notices.two', params: { name, other: second.firstName } } :
+      { key: 'network.notices.many', params: { name, others: group.count - 1 } };
   }
 
   /** Told by Indezy, not a member: the moderators' word, an idea that moved on. */
