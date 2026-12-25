@@ -4,7 +4,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
-import { AiProfileImport, Experience, Training, UserProfile } from '../../../models';
+import { AiProfileImport, Experience, Testimonial, Training, UserProfile } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { CareerService } from '../../../services/career/career.service';
@@ -12,6 +12,7 @@ import { ProfileCvService } from '../../../services/profile-cv/profile-cv.servic
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { TrainingService } from '../../../services/training/training.service';
 import { SkillNames } from '../../../shared/utils/skill-names';
+import { TestimonialService } from '../../../services/testimonial/testimonial.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { CV_IMPORT_SKILLS_MAX, CvImportData, ProfileCvImportDialogComponent } from './profile-cv-import-dialog.component';
 import { BIO_MAX } from '../../../shared/utils/text-limits';
@@ -312,5 +313,88 @@ describe('ProfileCvImportDialogComponent', () => {
     component.readKept();
     expect(notifications.error).toHaveBeenCalledWith('profile.cvImport.readError');
     expect(component.loading).toBeFalse();
+  });
+
+  it('toggles all skills, backfills existing skill metadata, imports LinkedIn recommendations, and handles readKept/error guards', () => {
+    const testimonials = jasmine.createSpyObj<TestimonialService>('TestimonialService', ['importRecommendation']);
+    testimonials.importRecommendation.and.returnValue(of({ id: 1 } as Testimonial));
+    ai = jasmine.createSpyObj('AiService', ['profileImport']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error', 'success', 'info']);
+    trainings = jasmine.createSpyObj('TrainingService', ['list', 'create']);
+    trainings.list.and.returnValue(of([]));
+    career = Object.assign(jasmine.createSpyObj('CareerService', ['experiences', 'educations', 'createExperience', 'createEducation']),
+      { changed: new Subject<void>() });
+    career.experiences.and.returnValue(throwError(() => new Error('down')));
+    career.educations.and.returnValue(throwError(() => new Error('down')));
+    cvs = Object.assign(jasmine.createSpyObj('ProfileCvService', ['keep', 'info', 'download']), { changed: new Subject<void>() });
+    cvs.info.and.returnValue(throwError(() => new Error('down')));
+    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    users = jasmine.createSpyObj('UserManagementService', ['linkedInImport', 'cvImport']);
+    const data: CvImportData = {
+      current: { firstName: 'Alice', skills: ['Java'], skillDetails: { Java: {} } },
+      languages: ['Français', 'Anglais']
+    };
+    TestBed.configureTestingModule({
+      imports: [ProfileCvImportDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: ai },
+        { provide: NotificationService, useValue: notifications },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: UserManagementService, useValue: users },
+        { provide: TrainingService, useValue: trainings },
+        { provide: CareerService, useValue: career },
+        { provide: ProfileCvService, useValue: cvs },
+        { provide: TestimonialService, useValue: testimonials },
+        { provide: SkillNamesService, useValue: { names$: throwError(() => new Error('down')) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(ProfileCvImportDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // cvs.info() error -> keptName is null; readKept() is a no-op
+    expect(component.keptName).toBeNull();
+    component.readKept();
+    expect(cvs.download).not.toHaveBeenCalled();
+
+    users.linkedInImport.and.returnValue(of({
+      ...reading,
+      skills: [{ name: 'Java', years: 10, level: 'EXPERT' }, { name: 'Kafka', years: 4 }, { name: '   ', years: 1 }],
+      recommendations: [
+        { authorName: 'Bob Manager', authorTitle: 'CTO', text: 'Great senior Java engineer who delivered on time.' },
+        { authorName: 'Short', authorTitle: null, text: 'Too short.' }
+      ]
+    }));
+    pick(component, true);
+
+    expect(component.skillNames).toBe('Kafka');
+    expect(component.skillsBackfill).toEqual([{ name: 'Java', years: 10, level: 'EXPERT', chosen: false }]);
+    expect(component.newRecommendations).toBe(1);
+
+    component.toggleAllSkills(false);
+    expect(component.takeSkills).toBeFalse();
+    expect(component.skillsTaken).toEqual([]);
+    component.skills[0].chosen = true;
+    component.syncTakeSkills();
+    expect(component.takeSkills).toBeTrue();
+    component.toggleAllSkills(false);
+
+    // Choose backfill + recommendation, untick text/languages
+    component.rows.forEach(row => row.chosen = false);
+    component.takeLanguages = false;
+    component.skillsBackfill[0].chosen = true;
+    expect(component.anyChosen).toBeTrue();
+
+    component.apply();
+    expect(testimonials.importRecommendation).toHaveBeenCalledOnceWith({
+      authorName: 'Bob Manager',
+      authorTitle: 'CTO',
+      text: 'Great senior Java engineer who delivered on time.'
+    });
+    expect(dialogRef.close).toHaveBeenCalledWith({
+      skillDetails: { Java: { years: 10, level: 'EXPERT' } }
+    });
   });
 });

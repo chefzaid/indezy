@@ -511,4 +511,67 @@ describe('AvailabilityEmailsComponent', () => {
     component.applyEmailTemplate(null);
     expect(component.subject).toBe('Available from 1 February 2027');
   });
+
+  it('handles service errors on init, closed details toggle, dossier=false send, and personalisation edge cases', () => {
+    const contacts = jasmine.createSpyObj('ContactService', ['availabilityRecipients', 'sendEmail', 'scheduledEmails', 'scheduleEmails',
+      'startCampaign', 'campaigns', 'targetCvProfiles', 'emailStatus']);
+    const solo: AvailabilityRecipient = { id: 5, firstName: ' ', name: 'Madonna', company: 'Solo', email: 'm@solo.example', answers: 0,
+      lastContactedOn: null, postings: 0, mission: null, silentCampaigns: 0, campaignOpportunities: 0 };
+    contacts.availabilityRecipients.and.returnValue(of([solo]));
+    contacts.targetCvProfiles.and.returnValue(throwError(() => new Error('down')));
+    contacts.campaigns.and.returnValue(throwError(() => new Error('down')));
+    contacts.scheduledEmails.and.returnValue(throwError(() => new Error('down')));
+    contacts.emailStatus.and.returnValue(throwError(() => new Error('down')));
+    contacts.startCampaign.and.returnValue(of({ id: 4, name: 'x', startedAt: '2026-11-23T08:00:00', sent: 0, waiting: 0, answered: 0,
+      opportunities: 0, won: 0, contactIds: [] }));
+    contacts.sendEmail.and.returnValue(of({} as ContactInteraction));
+    contacts.scheduleEmails.and.returnValue(of([]));
+
+    TestBed.configureTestingModule({
+      imports: [AvailabilityEmailsComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: ContactService, useValue: contacts },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['prospectionMessages']) },
+        { provide: NetworkService, useValue: { missions: () => of({ posts: [], page: 0, more: false }) } },
+        { provide: CvProfileService, useValue: { list: () => throwError(() => new Error('down')) } },
+        { provide: ProspectionSequenceService, useValue: { list: () => of([]) } },
+        { provide: EmailTemplateService, useValue: { list: () => throwError(() => new Error('down')) } },
+        { provide: UserManagementService, useValue: { getUserProfile: () => throwError(() => new Error('down')) } },
+        { provide: BookingService, useValue: { page: () => throwError(() => new Error('down')) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(AvailabilityEmailsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.cvProfiles).toEqual([]);
+    expect(component.emailTemplates).toEqual([]);
+    expect(component.emailStatus).toBeNull();
+
+    // closed <details> does not write
+    const closed = document.createElement('details');
+    closed.open = false;
+    component.opened({ target: closed } as unknown as Event);
+    expect(component.body).toBe('');
+
+    // dossier=false skips attached hint & sends cvProfileId: null; single-word name + whitespace own falls back to personalise
+    component.dossier = false;
+    closed.open = true;
+    component.opened({ target: closed } as unknown as Event);
+    expect(component.body).not.toContain('availabilityEmails.attached');
+    component.toggle(5);
+    component.setOwn(solo, '   ');
+    component.send();
+    expect(contacts.sendEmail).toHaveBeenCalledWith(5, jasmine.objectContaining({ dossier: false, cvProfileId: null }));
+
+    // schedule with NaN dailyMax clamps to 1
+    component.toggle(5);
+    component.days = 2;
+    component.dailyMax = Number.NaN;
+    component.send();
+    expect(contacts.scheduleEmails).toHaveBeenCalledWith(jasmine.objectContaining({ dailyMax: 1, cvProfileId: null }));
+  });
 });
