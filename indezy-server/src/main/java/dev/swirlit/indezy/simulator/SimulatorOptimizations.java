@@ -130,6 +130,9 @@ final class SimulatorOptimizations {
 
     static Bundle evaluate(LegalStatus status, BigDecimal annualCaHt, BigDecimal grossSalaryOrRem,
                            ExpensesInput exp, RemunerationInput rem, OptimizationsInput opt, TaxYearRules rules) {
+        if (annualCaHt == null || annualCaHt.signum() <= 0) {
+            return Bundle.EMPTY;
+        }
         Acc acc = new Acc();
         boolean realExpensesAllowed = !isMicro(status);
         boolean employeeEligible = hasEmployeeBenefitEligibility(status, rem);

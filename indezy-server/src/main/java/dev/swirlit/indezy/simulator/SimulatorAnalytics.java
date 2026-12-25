@@ -219,6 +219,9 @@ final class SimulatorAnalytics {
     }
 
     static LeversAnalysis analyzeLevers(SimulatorEngine engine, SimulationInput input) {
+        if (input.annualRevenueHt().signum() <= 0) {
+            return new LeversAnalysis(List.of(), List.of());
+        }
         SimulationResult current = engine.simulate(input);
         LegalStatus status = current.status();
         OptimizationsInput opt = input.safeOptimizations();

@@ -3,13 +3,40 @@ import { mockWorkspaceSession } from './helpers/workspace';
 import { mockWorkspaceData } from './helpers/workspace-data';
 
 test.describe('Wave 1–5 end-to-end flows', () => {
-  test('Simulators page loads comparison and displays legal statuses', async ({ page }) => {
+  test('Simulators page supports PAS rate, synced rhythm, expenses simulator, crossover, sweep, and 1-click levers', async ({ page }) => {
     await mockWorkspaceSession(page, 'en');
     await mockWorkspaceData(page, 'en');
     await page.goto('/simulators');
     await page.waitForLoadState('networkidle');
     await expect(page.locator('h1').first()).toBeVisible();
     await expect(page.locator('mat-spinner')).toHaveCount(0);
+
+    // Social protection scorecard & PAS live badges visible
+    await expect(page.locator('[data-sim-protection-scorecard]')).toBeVisible();
+    await expect(page.locator('[data-sim-pas-badges]')).toBeVisible();
+
+    // Open Household Tax & PAS panel
+    await page.locator('[data-sim-toggle-pas]').click();
+    await expect(page.locator('[data-sim-pas-panel]')).toBeVisible();
+    await page.locator('[data-sim-pas-rate]').fill('12');
+
+    // Toggle Revenue Crossover Curve
+    await page.locator('[data-sim-toggle-crossover]').click();
+    await expect(page.locator('[data-sim-crossover-card]')).toBeVisible();
+
+    // Switch to Expenses Simulator tab & run IK vs EV Company Car comparator
+    await page.locator('[role="tab"]').nth(1).click();
+    await expect(page.locator('[data-sim-tab-expenses]')).toBeVisible();
+    await expect(page.locator('[data-sim-expenses-summary]')).toBeVisible();
+    await page.locator('[data-sim-compare-vehicle]').click();
+    await expect(page.locator('[data-sim-vehicle-result]')).toBeVisible();
+
+    // Switch to Optimization Lab tab -> Sweep Curve + 1-click Recommended Lever
+    await page.locator('[role="tab"]').nth(2).click();
+    await expect(page.locator('[data-sim-tab-lab]')).toBeVisible();
+    await expect(page.locator('[data-sim-sweep-card]')).toBeVisible();
+    await expect(page.locator('[data-sim-recommended-levers]')).toBeVisible();
+    await page.locator('[data-sim-apply-lever="CESU"]').click();
   });
 
   test('Cashflow page renders tax reserve and 12-month forecast', async ({ page }) => {

@@ -862,4 +862,91 @@ class SimulatorEngineTest {
         CrossoverResponse customCross = engine.computeCrossover(sasu, List.of(LegalStatus.SASU_IS, LegalStatus.EURL_IS));
         assertThat(customCross.series()).hasSize(2);
     }
+
+    @Test
+    void phase9BranchCoverageHardeningForSimulatorV2() {
+        // 1. All CO2 / AND / TVS bands + explicit AND cap + purchasePrice <= cap
+        for (int co2 : new int[] {15, 35, 120, 155, 185}) {
+            ExpensesInput car = new ExpensesInput(
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, 15000, 7, false, new BigDecimal("8400"),
+                co2 == 35 ? new BigDecimal("25000") : null, new BigDecimal("1800"), BigDecimal.ZERO, new BigDecimal("1200"),
+                0, true, 1, 0, true, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, null, BigDecimal.ZERO, null,
+                co2 == 15 ? new BigDecimal("25000") : new BigDecimal("45000"), co2, false);
+            SimulationResult res = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO,
+                true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, car, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+            assertThat(res.totalNetWealthAnnual()).isPositive();
+            if (co2 == 185) {
+                VehicleComparison vc = engine.compareVehicleOptions(new SimulationInput(2026, BigDecimal.valueOf(700), 210,
+                    BigDecimal.ZERO, true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, car, RemunerationInput.DEFAULT,
+                    OptimizationsInput.DEFAULT, null, null));
+                assertThat(vc.companyVehicleTvs()).isEqualByComparingTo("2800.00");
+            }
+        }
+
+        // 2. ZFU_TE degressivity Y6/Y7/Y8/Y9 + JEI year 9 expired + EI_IR/SASU_IR ZFRR
+        for (int yr : new int[] {6, 7, 8, 9}) {
+            SimulationResult zfu = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO,
+                true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+                OptimizationsInput.DEFAULT, yr, TaxZoneRegime.ZFU_TE));
+            assertThat(zfu.corporateTax()).isNotNegative();
+        }
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 3, TaxZoneRegime.ZFRR)).totalNetWealthAnnual()).isPositive();
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IR, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 3, TaxZoneRegime.ZFRR)).incomeTax()).isEqualByComparingTo("0.00");
+
+        // 3. PER cap alerts (personal + Madelin), non-Coluche 66% dons, SCPI durations 5y & 15y with null yield
+        OptimizationsInput capsAndScpi = new OptimizationsInput(false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            new BigDecimal("90000"), 0, new BigDecimal("4500"), BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
+            BigDecimal.ZERO, new BigDecimal("6.0"), true, new BigDecimal("40000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            new BigDecimal("120000"), BigDecimal.ZERO, new BigDecimal("1000"), false,
+            5, null, new BigDecimal("3.0"), LegalStatus.SASU_IS);
+        SimulationResult eurlCaps = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO,
+            true, LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            capsAndScpi, 3, TaxZoneRegime.NONE));
+        assertThat(eurlCaps.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
+            .contains("PER_CAP_APPLIED", "PER_MADELIN_CAP_APPLIED");
+
+        OptimizationsInput scpi15 = new OptimizationsInput(false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, 0, new BigDecimal("4500"), BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
+            BigDecimal.ZERO, new BigDecimal("6.0"), true, new BigDecimal("40000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            15, new BigDecimal("5.0"), BigDecimal.ZERO, LegalStatus.SASU_IS);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            scpi15, 3, TaxZoneRegime.NONE)).formulaTrail()).anyMatch(f -> f.label().contains("Usufruit temporaire SCPI"));
+
+        // 4. Analytics edge cases: Micro levers, EURL recommending PER_MADELIN, zero-revenue sweep & levers, empty crossover list
+        LeversAnalysis microLevers = engine.analyzeLevers(baseInput(LegalStatus.MICRO_BNC, 300, 200));
+        assertThat(microLevers.recommendedLevers()).extracting(SimulatorDtos.RecommendedLever::code)
+            .contains("PER_INDIVIDUEL").doesNotContain("IK", "CESU");
+        LeversAnalysis eurlLevers = engine.analyzeLevers(baseInput(LegalStatus.EURL_IS, 700, 210));
+        assertThat(eurlLevers.recommendedLevers()).extracting(SimulatorDtos.RecommendedLever::code).contains("PER_MADELIN");
+        assertThat(engine.analyzeLevers(baseInput(LegalStatus.SASU_IS, 0, 0)).recommendedLevers()).isEmpty();
+        assertThat(engine.sweepSalaryDividend(baseInput(null, 0, 0)).points()).isNotEmpty();
+        assertThat(engine.computeCrossover(baseInput(LegalStatus.SASU_IS, 700, 210), List.of()).series()).hasSize(5);
+
+        // 5. Vehicle comparator defaults with null/zero vehicle fields + CUMUL_CDI with default 0 cdiGross + Micro VFL custom PAS
+        ExpensesInput nullVeh = new ExpensesInput(
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        assertThat(engine.compareVehicleOptions(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
+            null, HouseholdInput.DEFAULT, nullVeh, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null))
+            .ikAnnualAmount()).isPositive();
+        assertThat(engine.simulate(baseInput(LegalStatus.CUMUL_CDI_MICRO, 300, 100)).socialProtection().unemploymentCovered()).isTrue();
+        assertThat(engine.simulate(baseInput(LegalStatus.CUMUL_CDI_SASU, 300, 100)).socialProtection().unemploymentCovered()).isTrue();
+        assertThat(engine.evaluateExpenses(baseInput(LegalStatus.SASU_IS, 0, 0)).taxFundedPercent()).isEqualByComparingTo("0.0");
+    }
 }

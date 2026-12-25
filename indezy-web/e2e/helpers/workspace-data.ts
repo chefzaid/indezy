@@ -79,8 +79,8 @@ export async function mockWorkspaceData(page: Page, language: string): Promise<v
       skills: [], regions: [], quarters: ['2026-Q4'] }],
     [/\/api\/projects\/\d+\/activity-reports\/\d{4}\/\d{1,2}$/, { year: 2026, month: 11, status: 'DRAFT', days: [], publicHolidays: [],
       businessDays: 20, workedDays: 0, onsiteDays: 0, remoteDays: 0, absenceDays: 0 }],
-    [/\/api\/simulators\/prefill$/, { tjm: 650, billedDays: 210, annualExpenses: 7200, kmPerYear: 0, hp: 5, electric: false,
-      legalForm: 'SASU', vatExempt: false, accidentRate: 1.0 }],
+    [/\/api\/simulators\/prefill$/, { tjm: 650, billedDays: 210, annualExpenses: 7200, kmPerYear: 0, vehicleHorsepower: 5,
+      vehicleElectric: false, legalForm: 'SASU', vatExempt: false, accidentWorkRate: 1.0 }],
     [/\/api\/simulators\/scenarios$/, []],
     [/\/api\/simulators\/compare$/, { taxYear: 2026, bestByCash: 'MICRO_BNC', bestByWealth: 'EURL_IS', results: [
       { status: 'MICRO_BNC', taxYear: 2026, annualRevenueHt: 136500, operatingExpenses: 7200, socialContributions: 31000,
@@ -89,14 +89,19 @@ export async function mockWorkspaceData(page: Page, language: string): Promise<v
         effectiveRetentionPercent: 61.8, cdiEquivalentGrossAnnual: 130000, salaryGross: 0, salaryNetBeforeIr: 0, dividendsGross: 0,
         dividendsNet: 0, socialProtection: { retirementQuarters: 4, estimatedAnnualPensionPoints: 80, unemploymentCovered: false,
           dailyAllowancesCovered: true, pumaTriggered: false, pumaAmount: 0 },
+        pasSummary: { effectiveIrRatePercent: 15.5, appliedPasRatePercent: 12.0, pasWithheldAnnual: 10800, actualIrAnnual: 14000,
+          estimatedPasRegularization: 3200, customPasMode: false },
         formulaTrail: [{ category: 'REVENUE', label: 'CA HT', base: 136500, ratePercent: null, amount: 136500, reference: 'CGI' }],
-        alerts: [], optimizationDeltas: [] },
+        alerts: [{ severity: 'WARNING', code: 'MICRO_CEILING_BREACH', message: 'Above micro ceiling', reference: 'CGI' }],
+        optimizationDeltas: [] },
       { status: 'EURL_IS', taxYear: 2026, annualRevenueHt: 136500, operatingExpenses: 7200, socialContributions: 28000,
         corporateTax: 4500, incomeTax: 11000, flatTaxAndPs: 1500, pumaTax: 0, netImmediateCashAnnual: 84300, netImmediateCashMonthly: 7025,
         taxFreePerksAnnual: 2400, retirementAndSavingsAnnual: 3000, retainedCompanyCashAnnual: 2000, totalNetWealthAnnual: 91700,
         effectiveRetentionPercent: 67.2, cdiEquivalentGrossAnnual: 136000, salaryGross: 60000, salaryNetBeforeIr: 48000, dividendsGross: 10000,
         dividendsNet: 8500, socialProtection: { retirementQuarters: 4, estimatedAnnualPensionPoints: 95, unemploymentCovered: false,
           dailyAllowancesCovered: true, pumaTriggered: false, pumaAmount: 0 },
+        pasSummary: { effectiveIrRatePercent: 14.2, appliedPasRatePercent: 14.2, pasWithheldAnnual: 11000, actualIrAnnual: 11000,
+          estimatedPasRegularization: 0, customPasMode: false },
         formulaTrail: [], alerts: [], optimizationDeltas: [] }
     ] }],
     [/\/api\/simulators\/simulate$/, { status: 'SASU_IS', taxYear: 2026, annualRevenueHt: 136500, operatingExpenses: 7200,
@@ -106,7 +111,40 @@ export async function mockWorkspaceData(page: Page, language: string): Promise<v
       salaryNetBeforeIr: 35000, dividendsGross: 30000, dividendsNet: 20580,
       socialProtection: { retirementQuarters: 4, estimatedAnnualPensionPoints: 88, unemploymentCovered: false,
         dailyAllowancesCovered: true, pumaTriggered: false, pumaAmount: 0 },
+      pasSummary: { effectiveIrRatePercent: 12.8, appliedPasRatePercent: 12.8, pasWithheldAnnual: 9000, actualIrAnnual: 9000,
+        estimatedPasRegularization: 0, customPasMode: false },
       formulaTrail: [], alerts: [], optimizationDeltas: [] }],
+    [/\/api\/simulators\/expenses$/, { totalOperatingHt: 7800, totalDeductibleHt: 10200, hardwareAnnualAmortization: 1000,
+      soloMealsDeductible: 1055, ikAmount: 2400, grandDeplacementAmount: 0, homeOfficeReimbursed: 900,
+      taxFreeReimbursementsTotal: 3300, recoverableVatAnnual: 1560, lostVatInMicroAnnual: 0,
+      estimatedTaxSavingsAnnual: 4590, realNetPersonalCostAnnual: 4265, taxFundedPercent: 45.0 }],
+    [/\/api\/simulators\/vehicle$/, { ikAnnualAmount: 4200, ikNetWealthImpact: 1890, companyVehicleAnnualCost: 7200,
+      companyVehicleAndReintegration: 2400, companyVehicleTvs: 0, companyVehicleTaxableAen: 648,
+      companyVehicleNetWealthImpact: 2700, recommended: 'COMPANY_VEHICLE', annualAdvantage: 810, trail: [] }],
+    [/\/api\/simulators\/levers$/, {
+      activeLeverDeltas: [],
+      recommendedLevers: [{ code: 'CESU', label: 'Activer le CESU préfinancé (2 591 €/an)', fieldKey: 'optimizations.cesuAnnual',
+        suggestedAmount: 2591, estimatedNetGainAnnual: 1810, rationale: '0% charges & IR + 25% CIF', reference: 'CGI 244 quater F' }]
+    }],
+    [/\/api\/simulators\/sweep$/, {
+      status: 'SASU_IS',
+      points: [
+        { salarySharePercent: 0, salaryGross: 0, dividendsGross: 90000, netImmediateCashAnnual: 61000, totalNetWealthAnnual: 61000,
+          socialAndTaxesTotal: 55000, pumaTax: 2500, retirementQuarters: 0 },
+        { salarySharePercent: 50, salaryGross: 42000, dividendsGross: 45000, netImmediateCashAnnual: 68000, totalNetWealthAnnual: 71000,
+          socialAndTaxesTotal: 49000, pumaTax: 0, retirementQuarters: 4 }
+      ],
+      markers: [{ code: 'OPTIMAL_WEALTH', label: 'Optimum', salarySharePercent: 50 }],
+      optimalWealthSharePercent: 50, optimalSafeSharePercent: 50
+    }],
+    [/\/api\/simulators\/crossover$/, {
+      revenuePointsHt: [40000, 83600, 140000, 200000, 260000],
+      series: [
+        { status: 'MICRO_BNC', netCashByRevenue: [28000, 56000, 88000, 120000, 150000], totalWealthByRevenue: [28000, 56000, 88000, 120000, 150000] },
+        { status: 'SASU_IS', netCashByRevenue: [22000, 50000, 84000, 122000, 158000], totalWealthByRevenue: [22000, 52000, 88000, 128000, 166000] }
+      ],
+      bestStatusByRevenue: ['MICRO_BNC', 'MICRO_BNC', 'SASU_IS', 'SASU_IS', 'SASU_IS']
+    }],
     [/\/api\/finance\/cashflow$/, { months: 12, generatedOn: '2026-12-23', legalForm: 'SASU', vatExempt: false, startingBalance: 20000,
       netCashNext30d: 8500, netCashNext90d: 24000, minProjectedBalance: 18500, minBalanceMonth: '2026-12', runwayMonths: 12,
       taxReserve: { vatCollectedPending: 2000, vatDeductiblePending: 400, netVatReserve: 1600, accruedContributions: 3200,
