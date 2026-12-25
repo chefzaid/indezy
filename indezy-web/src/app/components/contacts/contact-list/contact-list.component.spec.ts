@@ -330,5 +330,63 @@ describe('ContactListComponent', () => {
     component.deleteSelected();
     expect(notifications.error).toHaveBeenCalledWith('contacts.bulkDeleteError');
     expect(component.deletingSelection).toBeFalse();
+
+    // Empty selection or in-flight deleteSelected() is a safe no-op
+    contacts.deleteAll.calls.reset();
+    component.selection.clear();
+    component.deleteSelected();
+    component.selection.toggle(1);
+    component.deletingSelection = true;
+    component.deleteSelected();
+    expect(contacts.deleteAll).not.toHaveBeenCalled();
+  });
+
+  it('handles missing route, invalid query params, tie-break sorting, and minimal CSV/vCard export', () => {
+    const bare: ContactDto = { id: 10, firstName: 'Clara', lastName: null, clientId: 1, clientName: undefined, lastContactedOn: undefined };
+    const twin: ContactDto = { id: 11, firstName: 'Benoît', lastName: null, clientId: 1, clientName: undefined, lastContactedOn: undefined };
+    const component = create(of([bare, twin]), undefined, {
+      client: 'not-a-number', status: 'bogus', sort: 'client', page: '-1', size: '999'
+    }).componentInstance;
+
+    expect(component.selectedClient).toBe('');
+    expect(component.statusFilter).toBe('all');
+    expect(component.sortBy).toBe('client');
+    expect(component.pageIndex).toBe(0);
+    expect(component.pageSize).toBe(20);
+    // Equal missing clientName tie-breaks by full name
+    expect(component.filteredContacts.map(c => c.id)).toEqual([11, 10]);
+
+    // Equal missing lastContactedOn tie-breaks by full name
+    component.sortBy = 'lastContact';
+    component.onSortChange();
+    expect(component.filteredContacts.map(c => c.id)).toEqual([11, 10]);
+
+    const link = document.createElement('a');
+    const createEl = spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    component.exportCsv();
+    component.exportVcard();
+    expect(link.click).toHaveBeenCalledTimes(2);
+    createEl.and.callThrough();
+
+    // Optional ActivatedRoute absent
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [ContactListComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: ContactService, useValue: contacts },
+        { provide: ClientService, useValue: clients },
+        { provide: AuthService, useValue: { getUser: () => user } },
+        { provide: MatDialog, useValue: dialog },
+        { provide: ActivatedRoute, useValue: null },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
+      ]
+    });
+    const noRoute = TestBed.createComponent(ContactListComponent);
+    noRoute.detectChanges();
+    noRoute.componentInstance.onSortChange();
+    expect(noRoute.componentInstance.sortBy).toBe('name');
   });
 });

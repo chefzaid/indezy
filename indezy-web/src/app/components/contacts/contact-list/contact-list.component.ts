@@ -430,6 +430,9 @@ export class ContactListComponent implements OnInit, OnDestroy {
   /** Deletes the picked contacts once confirmed. */
   deleteSelected(): void {
     const ids = this.selection.ids;
+    if (!ids.length || this.deletingSelection) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: countKey('contacts.confirmBulkDelete', ids.length),
       messageParams: { count: ids.length },

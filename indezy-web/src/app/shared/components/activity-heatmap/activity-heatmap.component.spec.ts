@@ -224,4 +224,52 @@ describe('ActivityHeatmapComponent', () => {
     expect(component.icon({ kind: 'NOTE', label: null, client: null, projectId: null })).toBe('sticky_note_2');
     tick();
   }));
+
+  it('handles null inputs, invalid dates, edge season bounds, non-standard lang, and unshown close/leave guards', fakeAsync(() => {
+    TestBed.configureTestingModule({ imports: [ActivityHeatmapComponent, TranslateModule.forRoot()], providers: [provideRouter([])] });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.setTranslation('fr', fr);
+    fixture = TestBed.createComponent(ActivityHeatmapComponent);
+    component = fixture.componentInstance;
+
+    // Language change while cells are empty is a safe no-op
+    translate.use('de');
+    expect(component.cells.length).toBe(0);
+
+    // Null activity and null today use defaults and ignore invalid/out-of-range dates
+    fixture.componentRef.setInput('activity', null as unknown as ActivityDay[]);
+    fixture.componentRef.setInput('today', null);
+    fixture.detectChanges();
+    expect(component.cells.length).toBeGreaterThan(300);
+
+    fixture.componentRef.setInput('today', today);
+    fixture.componentRef.setInput('activity', [
+      { date: 'invalid', count: 1 },
+      { date: '1999-05-01', count: 1 },
+      { date: '2099-05-01', count: 1 }
+    ]);
+    fixture.detectChanges();
+    expect(component.availableYears).toEqual([2026]);
+
+    // Season with invalid start/end dates and future/inverted bounds
+    fixture.componentRef.setInput('season', { id: 3, name: 'Bad', startDate: 'not-a-date', endDate: 'bad-end', active: true });
+    fixture.detectChanges();
+    component.setRange('season');
+    expect(component.cells.at(-1)?.date).toBe('2026-11-17');
+
+    fixture.componentRef.setInput('season', { id: 4, name: 'Future', startDate: '2026-12-01', endDate: '2026-12-31', active: true });
+    fixture.detectChanges();
+    expect(component.cells.at(-1)?.date).toBe('2026-11-17');
+
+    // closeAndFocus when nothing shown, Escape when nothing shown, leave on different cell
+    component.closeAndFocus();
+    const firstCell = component.cells[0];
+    const lastCell = component.cells.at(-1)!;
+    component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }), firstCell);
+    component.preview(firstCell, fixture.nativeElement as HTMLElement);
+    component.leave(lastCell);
+    expect(component.shown).toBe(firstCell);
+    tick();
+  }));
 });

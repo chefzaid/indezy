@@ -6,12 +6,13 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, forkJoin, switchMap } from 'rxjs';
+import { Observable, forkJoin, of, switchMap } from 'rxjs';
 
 import { MemberCard } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
+import { trimmed } from '../../../shared/utils/trimmed-email';
 
 /**
  * What the dialog asks: a new group's name and members, members to add to a group (its title and members known), or, with
@@ -52,7 +53,7 @@ export class GroupDialogComponent implements OnInit {
   private readonly dialogRef = inject<MatDialogRef<GroupDialogComponent, GroupChoice>>(MatDialogRef);
   readonly request = inject<GroupRequest>(MAT_DIALOG_DATA);
 
-  readonly title = new FormControl(this.request.title ?? '', { nonNullable: true, validators: [Validators.required, Validators.maxLength(80)] });
+  readonly title = new FormControl(this.request.title ?? '', { nonNullable: true, validators: [trimmed(Validators.required), Validators.maxLength(80)] });
   readonly filter = new FormControl('', { nonNullable: true });
   /** The members the reader can write to: their followers and the members they follow, each once, by name. */
   followers: MemberCard[] | null = null;
@@ -68,8 +69,9 @@ export class GroupDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.network.membership().pipe(switchMap(membership => forkJoin([this.network.followers(membership.handle ?? ''),
-      this.network.following(membership.handle ?? '')]))).subscribe({
+    this.network.membership().pipe(switchMap(membership => membership.handle
+      ? forkJoin([this.network.followers(membership.handle), this.network.following(membership.handle)])
+      : of<[MemberCard[], MemberCard[]]>([[], []]))).subscribe({
       next: ([followers, following]) => {
         const byHandle = new Map([...followers, ...following].map(member => [member.handle, member]));
         this.followers = [...byHandle.values()].filter(member => !this.request.present.includes(member.handle))

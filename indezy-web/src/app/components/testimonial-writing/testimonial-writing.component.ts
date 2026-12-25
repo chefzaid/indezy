@@ -104,7 +104,7 @@ export class TestimonialWritingComponent implements OnInit, OnDestroy, LeavesUns
     this.testimonials.open(this.token).pipe(takeUntil(this.destroy$)).subscribe({
       next: request => {
         this.request = request;
-        this.form.patchValue({ authorName: request.recipientName, authorTitle: request.authorTitle ?? '' });
+        this.form.patchValue({ authorName: request.recipientName ?? '', authorTitle: request.authorTitle ?? '' });
         this.isLoading = false;
         this.changes.markForCheck();
       },
@@ -125,6 +125,7 @@ export class TestimonialWritingComponent implements OnInit, OnDestroy, LeavesUns
     this.isSending = true;
     const { authorName, authorTitle, text, consent } = this.form.getRawValue();
     this.testimonials.answer(this.token, { authorName: authorName.trim(), authorTitle: authorTitle.trim() || null, text: text.trim(), consent })
+      .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: request => {
           this.request = request;

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { PublicTestimonialRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { TestimonialService } from '../../services/testimonial/testimonial.service';
@@ -77,5 +77,54 @@ describe('TestimonialWritingComponent', () => {
     component.send();
     expect(notifications.error).toHaveBeenCalledWith('testimonialWriting.sendError', 5000);
     expect(component.isSending).toBeFalse();
+  });
+
+  it('tracks fragment changes, guards unsaved changes, and prevents duplicate submission while sending', () => {
+    const fragment$ = new BehaviorSubject<string | null>('tok-1');
+    testimonials = jasmine.createSpyObj('TestimonialService', ['open', 'answer']);
+    testimonials.open.and.returnValue(of({ ...open, authorTitle: 'CTO' }));
+    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    TestBed.configureTestingModule({
+      imports: [TestimonialWritingComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: TestimonialService, useValue: testimonials },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ActivatedRoute, useValue: { fragment: fragment$.asObservable(), snapshot: { fragment: 'tok-1' } } }]
+    });
+    fixture = TestBed.createComponent(TestimonialWritingComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.form.value.authorTitle).toBe('CTO');
+    // Same fragment re-emitted does not reload
+    fragment$.next(' tok-1 ');
+    expect(testimonials.open).toHaveBeenCalledTimes(1);
+
+    // Unsaved changes guard & beforeunload hook
+    expect(component.hasUnsavedChanges()).toBeFalse();
+    component.form.patchValue({ text: 'Un consultant rigoureux et très fiable.', consent: true });
+    component.form.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBeTrue();
+    const unload = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnBeforeUnload(unload);
+    expect(unload.defaultPrevented).toBeTrue();
+
+    // Double-send blocked while request is in flight
+    const pending = new Subject<PublicTestimonialRequest>();
+    testimonials.answer.and.returnValue(pending.asObservable());
+    component.send();
+    expect(component.hasUnsavedChanges()).toBeFalse();
+    component.send();
+    expect(testimonials.answer).toHaveBeenCalledTimes(1);
+    pending.next({ ...open, answered: true });
+    pending.complete();
+    expect(component.hasUnsavedChanges()).toBeFalse();
+
+    // Switching fragment to a new token resets form and reloads; null marks invalid
+    testimonials.open.and.returnValue(of({ ...open, recipientName: null as unknown as string, authorTitle: null }));
+    fragment$.next('tok-2');
+    expect(testimonials.open).toHaveBeenCalledWith('tok-2');
+    expect(component.form.value.authorName).toBe('');
+    fragment$.next(null);
+    expect(component.invalidLink).toBeTrue();
   });
 });

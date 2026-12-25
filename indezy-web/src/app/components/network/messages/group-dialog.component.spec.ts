@@ -2,7 +2,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { MemberCard, NetworkMembership } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -88,5 +88,46 @@ describe('GroupDialogComponent', () => {
     let answer: unknown;
     GroupDialogComponent.open(dialog, { title: null, present: [], room: 19 }).subscribe(choice => answer = choice);
     expect(answer).toEqual({ title: 'X', handles: ['leo_m'] });
+  });
+
+  it('rejects whitespace-only group titles, handles null membership handle, and returns empty shown while loading', () => {
+    const pendingFollowers = new Subject<MemberCard[]>();
+    const fixture = create({ title: null, present: [], room: 2 }, pendingFollowers, of([]));
+    const component = fixture.componentInstance;
+    expect(component.followers).toBeNull();
+    expect(component.shown).toEqual([]);
+
+    component.toggle('leo_m', true);
+    component.title.setValue('   ');
+    component.title.markAsDirty();
+    expect(component.valid).toBeFalse();
+    component.done();
+    expect(close).not.toHaveBeenCalled();
+    pendingFollowers.complete();
+
+    // Null membership handle skips followers/following calls cleanly
+    TestBed.resetTestingModule();
+    network = jasmine.createSpyObj('NetworkService', ['membership', 'followers', 'following']);
+    network.membership.and.returnValue(of({ handle: null } as unknown as NetworkMembership));
+    const backdrop = new Subject<MouseEvent>();
+    const dialogRef = { close, disableClose: false, backdropClick: () => backdrop.asObservable(), keydownEvents: () => new Subject<KeyboardEvent>().asObservable() };
+    TestBed.configureTestingModule({
+      imports: [GroupDialogComponent, TranslateModule.forRoot()],
+      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: NetworkService, useValue: network },
+        { provide: MAT_DIALOG_DATA, useValue: { title: null, present: [], room: 2 } }, { provide: MatDialogRef, useValue: dialogRef }]
+    });
+    const noHandle = TestBed.createComponent(GroupDialogComponent);
+    noHandle.detectChanges();
+    expect(network.followers).not.toHaveBeenCalled();
+    expect(network.following).not.toHaveBeenCalled();
+    expect(noHandle.componentInstance.followers).toEqual([]);
+    // Dirty guard when title edited vs clean
+    noHandle.componentInstance.title.markAsDirty();
+    spyOn(window, 'confirm').and.returnValue(false);
+    backdrop.next(new MouseEvent('click'));
+    expect(close).not.toHaveBeenCalled();
+    noHandle.componentInstance.toggle('leo_m', true);
+    backdrop.next(new MouseEvent('click'));
+    expect(close).not.toHaveBeenCalled();
   });
 });

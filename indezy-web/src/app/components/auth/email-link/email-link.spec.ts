@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -85,6 +85,59 @@ describe('Email link pages', () => {
     fixture.componentInstance.save();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-reset-expired]')).not.toBeNull();
+  });
+
+  it('guards reset password against missing token, invalid/in-flight submits, fieldErrors, and non-400 errors', () => {
+    // Missing token immediately shows expired state and save() is a no-op
+    configure(null);
+    const noToken = TestBed.createComponent(ResetPasswordComponent);
+    noToken.detectChanges();
+    expect((noToken.nativeElement as HTMLElement).querySelector('[data-reset-expired]')).not.toBeNull();
+    noToken.componentInstance.save();
+    expect(auth.resetPassword).not.toHaveBeenCalled();
+
+    configure('tok');
+    const fixture = TestBed.createComponent(ResetPasswordComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Invalid form save() returns early
+    component.save();
+    expect(auth.resetPassword).not.toHaveBeenCalled();
+
+    // Mismatch validator preserves existing confirm errors and handles repeated mismatches
+    component.form.setValue({ password: 'NewPassword1', confirm: 'Wrong1' });
+    expect(component.form.controls.confirm.hasError('mismatch')).toBeTrue();
+    component.form.controls.password.setValue('NewPassword2');
+    expect(component.form.controls.confirm.hasError('mismatch')).toBeTrue();
+    component.form.controls.confirm.setValue('NewPassword2');
+    component.form.controls.confirm.setErrors({ custom: true, mismatch: true });
+    component.form.updateValueAndValidity();
+    expect(component.form.controls.confirm.errors).toEqual({ custom: true });
+    component.form.controls.confirm.setErrors({ mismatch: true });
+    component.form.updateValueAndValidity();
+    expect(component.form.controls.confirm.errors).toBeNull();
+
+    // Visibility toggles
+    const toggleButtons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button[matSuffix]');
+    toggleButtons[0].click();
+    toggleButtons[1].click();
+    expect(component.hidePassword).toBeFalse();
+    expect(component.hideConfirm).toBeFalse();
+
+    // In-flight guard prevents duplicate resetPassword calls
+    const pending = new Subject<{ token: string; user: { id: number; email: string; firstName: string; lastName: string } }>();
+    auth.resetPassword.and.returnValue(pending.asObservable());
+    component.save();
+    component.save();
+    expect(auth.resetPassword).toHaveBeenCalledTimes(1);
+    pending.error({ status: 400, error: { fieldErrors: { password: 'too weak' } } });
+    expect(component.expired).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('auth.reset.saveError');
+
+    auth.resetPassword.and.returnValue(throwError(() => ({ status: 500 })));
+    component.save();
+    expect(component.expired).toBeFalse();
   });
 
   it('confirms the email on explicit click and offers resend when the link fails', () => {
