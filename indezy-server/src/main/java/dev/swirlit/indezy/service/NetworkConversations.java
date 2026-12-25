@@ -244,7 +244,7 @@ class NetworkConversations {
      */
     Optional<NetworkMessageDtos.Closed> closed(Long senderId, Long recipientId, NetworkConversation conversation) {
         // A member who left, or whose account is on hold before its deletion, reads as gone.
-        if (members.findByUserId(recipientId).filter(NetworkMember::isActive).flatMap(network::liveCard).isEmpty()) {
+        if (recipientId == null || members.findByUserId(recipientId).filter(NetworkMember::isActive).flatMap(network::liveCard).isEmpty()) {
             return Optional.of(NetworkMessageDtos.Closed.LEFT);
         }
         if (restrictions.blockedEitherWay(senderId).contains(recipientId)) {

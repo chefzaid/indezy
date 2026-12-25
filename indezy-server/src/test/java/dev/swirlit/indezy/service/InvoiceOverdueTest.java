@@ -634,12 +634,116 @@ class InvoiceOverdueTest {
         verify(webhooks, org.mockito.Mockito.never()).publish(any(), any(), any());
         verify(push, org.mockito.Mockito.never()).notify(any(), any(), any(), any());
 
-        // renderPdf / renderDocx file names for deposit & credit note
+        // renderPdf / renderDocx file names for deposit, credit note & drafts
         when(pdfRenderer.render(any(), any(), any())).thenReturn(new byte[] {1});
         Invoice dep = invoice(311L, "F2026-311", InvoiceCurrency.EUR, null, "200.00");
         dep.setKind(InvoiceKind.DEPOSIT);
         dep.setLanguage(DocumentLanguage.FR);
         when(invoiceRepository.findByIdAndFreelanceId(311L, 7L)).thenReturn(Optional.of(dep));
         assertThat(invoices.renderPdf(7L, 311L).fileName()).isEqualTo("facture-acompte-F2026-311.pdf");
+    }
+
+    @Test
+    void issueGuardsQuoteSellerRebillingAndPreviewTemplateWithLatestInvoice() {
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        fl.setBilling(b);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+
+        Invoice draft = invoice(400L, null, InvoiceCurrency.EUR, null, "500.00");
+        draft.setStatus(InvoiceStatus.DRAFT);
+        draft.setClientId(3L);
+        when(invoiceRepository.findByIdAndFreelanceId(400L, 7L)).thenReturn(Optional.of(draft));
+
+        // 1. Incomplete billing identity rejected
+        assertThatThrownBy(() -> invoices.issue(7L, 400L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("billing identity");
+
+        // Complete billing identity (VAT exempt)
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setVatExempt(true);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+
+        // 2. Blank client address rejected
+        Client client = new Client();
+        client.setId(3L);
+        client.setCompanyName("Acme");
+        client.setAddress("   ");
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(client));
+        assertThatThrownBy(() -> invoices.issue(7L, 400L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("address");
+
+        client.setAddress("10 rue Rivoli, Paris");
+
+        // 3. Future issue date rejected
+        assertThatThrownBy(() -> invoices.issue(7L, 400L, new InvoiceDtos.Issue(TODAY.plusDays(1))))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("later date");
+
+        // 4. VAT-exempt seller with positive VAT line rejected
+        draft.setLines(List.of(new InvoiceLine("Dev", BigDecimal.ONE, new BigDecimal("500"), new BigDecimal("20"))));
+        assertThatThrownBy(() -> invoices.issue(7L, 400L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("VAT-exempt");
+
+        // 5. Negative invoice total rejected
+        draft.setLines(List.of(new InvoiceLine("Refund", new BigDecimal("-1"), new BigDecimal("100"), BigDecimal.ZERO)));
+        assertThatThrownBy(() -> invoices.issue(7L, 400L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("less than zero");
+
+        // 6. Non-EUR without exchange rate rejected
+        draft.setLines(List.of(new InvoiceLine("Dev", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO)));
+        draft.setCurrency(InvoiceCurrency.USD);
+        draft.setExchangeRate(null);
+        assertThatThrownBy(() -> invoices.issue(7L, 400L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("rate to the euro");
+
+        // 7. Issue date before latest issued invoice rejected (also covers lockCounter creating new counter)
+        draft.setCurrency(InvoiceCurrency.EUR);
+        when(counterRepository.findByFreelanceIdAndYear(7L, 2026)).thenReturn(Optional.empty());
+        when(counterRepository.saveAndFlush(any(InvoiceCounter.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(invoiceRepository.findLatestIssueDate(7L)).thenReturn(Optional.of(TODAY));
+        assertThatThrownBy(() -> invoices.issue(7L, 400L, new InvoiceDtos.Issue(TODAY.minusDays(1))))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("before the last");
+
+        // 8. quoteSeller overrides accentColor & theme when set
+        b.setAccentColor("#111111");
+        b.setTheme(dev.swirlit.indezy.model.enums.DocumentTheme.CLASSIC);
+        b.setQuoteAccentColor("#224466");
+        b.setQuoteTheme(dev.swirlit.indezy.model.enums.DocumentTheme.MODERN);
+        dev.swirlit.indezy.model.InvoiceSeller qs = InvoiceService.quoteSeller(BillingIdentityService.toDto(fl));
+        assertThat(qs.getAccentColor()).isEqualTo("#224466");
+        assertThat(qs.getTheme()).isEqualTo(dev.swirlit.indezy.model.enums.DocumentTheme.MODERN);
+
+        // 9. rebilling() covers EN vs FR and VAT-exempt vs VAT-charged
+        dev.swirlit.indezy.model.Expense exp = new dev.swirlit.indezy.model.Expense();
+        exp.setSpentOn(LocalDate.of(2026, 11, 5));
+        exp.setCategory(dev.swirlit.indezy.model.enums.ExpenseCategory.TRAVEL);
+        exp.setLabel("TGV");
+        exp.setAmount(new BigDecimal("120.00"));
+        exp.setVat(new BigDecimal("20.00"));
+        InvoiceLine enLine = InvoiceService.rebilling(exp, DocumentLanguage.EN, false, new BigDecimal("20"));
+        assertThat(enLine.getDescription()).contains("Expense rebilled").contains("TGV");
+        assertThat(enLine.getUnitPrice()).isEqualByComparingTo("100.00");
+        exp.setLabel(null);
+        InvoiceLine frLine = InvoiceService.rebilling(exp, DocumentLanguage.FR, true, BigDecimal.ZERO);
+        assertThat(frLine.getDescription()).contains("Frais refacturés");
+        assertThat(frLine.getUnitPrice()).isEqualByComparingTo("120.00");
+
+        // 10. previewTemplate() renders latest invoice when present + draft credit-note EN docx filename
+        DocumentTemplateService tmpl = mock(DocumentTemplateService.class);
+        when(tmpl.content(7L, dev.swirlit.indezy.model.enums.DocumentTemplateKind.INVOICE))
+            .thenReturn(Optional.of(new byte[] {9, 9}));
+        invoices.setTemplates(tmpl);
+        draft.setKind(InvoiceKind.CREDIT_NOTE);
+        draft.setLanguage(DocumentLanguage.EN);
+        when(invoiceRepository.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(Optional.of(draft));
+        when(pdfRenderer.renderDocx(any(), any(), any(), any())).thenReturn(new byte[] {3, 4});
+        assertThat(invoices.previewTemplate(7L).content()).containsExactly(3, 4);
+        assertThat(invoices.renderDocx(7L, 400L).fileName()).isEqualTo("credit-note-draft-400.docx");
     }
 }

@@ -211,10 +211,17 @@ class NetworkPostServiceTest {
         service.pin(1L, 10L, false);
         assertThat(alice.getPinnedPostId()).isNull();
 
-        // Delete clears pinnedPostId when matching
+        // Delete clears both author pinnedPostId and community pinnedPostId when matching
         alice.setPinnedPostId(10L);
+        NetworkCommunity pinnedComm = new NetworkCommunity();
+        pinnedComm.setId(88L);
+        pinnedComm.setPinnedPostId(10L);
+        p1.setCommunityId(88L);
+        when(communities.findById(88L)).thenReturn(Optional.of(pinnedComm));
         service.delete(1L, 10L);
         assertThat(alice.getPinnedPostId()).isNull();
+        assertThat(pinnedComm.getPinnedPostId()).isNull();
+        verify(communities).save(pinnedComm);
         verify(posts).delete(p1);
 
         // memberPosts: locked member -> empty; closed communities -> filtered query

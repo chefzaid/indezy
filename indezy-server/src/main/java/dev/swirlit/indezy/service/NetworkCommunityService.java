@@ -209,12 +209,14 @@ public class NetworkCommunityService {
             Optional<NetworkPost> pinned = posts.findById(pinnedId)
                 .filter(p -> community.getId().equals(p.getCommunityId()) && !excluded.contains(p.getAuthorId()));
             if (pinned.isPresent()) {
-                NetworkDtos.Post pinnedDto = postService.page(new org.springframework.data.domain.PageImpl<>(List.of(pinned.get())), userId)
-                    .posts().getFirst();
-                List<NetworkDtos.Post> reordered = new ArrayList<>();
-                reordered.add(pinnedDto);
-                result.posts().stream().filter(p -> !p.id().equals(pinnedId)).forEach(reordered::add);
-                return new NetworkDtos.Posts(reordered, result.page(), result.more());
+                List<NetworkDtos.Post> pinnedPosts = postService.page(
+                    new org.springframework.data.domain.PageImpl<>(List.of(pinned.get())), userId).posts();
+                if (!pinnedPosts.isEmpty()) {
+                    List<NetworkDtos.Post> reordered = new ArrayList<>();
+                    reordered.add(pinnedPosts.getFirst());
+                    result.posts().stream().filter(p -> !p.id().equals(pinnedId)).forEach(reordered::add);
+                    return new NetworkDtos.Posts(reordered, result.page(), result.more());
+                }
             }
         }
         return result;
@@ -267,7 +269,7 @@ public class NetworkCommunityService {
     @Transactional
     public List<NetworkDtos.MemberCard> unban(Long userId, String slug, String handle) {
         NetworkCommunity community = moderated(userId, slug);
-        NetworkMember member = members.findByHandle(handle.strip().toLowerCase(java.util.Locale.ROOT))
+        NetworkMember member = members.findByHandle(Optional.ofNullable(handle).orElse("").strip().toLowerCase(java.util.Locale.ROOT))
             .orElseThrow(() -> new ResourceNotFoundException("No such member"));
         memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
             .filter(NetworkCommunityMember::isRemoved)

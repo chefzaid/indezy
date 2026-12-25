@@ -213,6 +213,12 @@ public class NetworkPostService {
             author.setPinnedPostId(null);
             members.save(author);
         });
+        if (post.getCommunityId() != null) {
+            communities.findById(post.getCommunityId()).filter(c -> post.getId().equals(c.getPinnedPostId())).ifPresent(c -> {
+                c.setPinnedPostId(null);
+                communities.save(c);
+            });
+        }
         posts.delete(post);
     }
 
