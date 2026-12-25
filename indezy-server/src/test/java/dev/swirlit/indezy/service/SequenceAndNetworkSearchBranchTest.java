@@ -118,6 +118,23 @@ class SequenceAndNetworkSearchBranchTest {
         when(contacts.findById(1L)).thenReturn(Optional.of(dnc));
         assertThat(service.resumeRecipient(1L, 10L, 5L).status()).isEqualTo(CampaignRecipientStatus.STOPPED_DNC);
 
+        // Hard-bounced or spam-complained contacts cannot be enrolled as ACTIVE or resumed
+        Contact bounced = new Contact();
+        bounced.setId(3L);
+        bounced.setFirstName("Bounced");
+        bounced.setEmailBouncedAt(LocalDateTime.of(2026, 10, 15, 8, 0));
+        when(contacts.findWithClientByIdInAndFreelanceId(List.of(3L), 1L)).thenReturn(List.of(bounced));
+        ProspectionSequenceDtos.SequenceView bouncedSeq = service.create(1L, new ProspectionSequenceDtos.CreateSequenceRequest(
+            "Wave 1", List.of(new ProspectionSequenceDtos.StepWrite(1, 0, "Sub", "Body", false)), List.of(3L)));
+        assertThat(bouncedSeq.recipients()).singleElement()
+            .satisfies(rec -> {
+                assertThat(rec.status()).isEqualTo(CampaignRecipientStatus.STOPPED_DNC);
+                assertThat(rec.nextSendAt()).isNull();
+            });
+        r1.setStatus(CampaignRecipientStatus.PAUSED);
+        when(contacts.findById(1L)).thenReturn(Optional.of(bounced));
+        assertThat(service.resumeRecipient(1L, 10L, 5L).status()).isEqualTo(CampaignRecipientStatus.STOPPED_DNC);
+
         assertThat(service.stopForContact(null, CampaignRecipientStatus.REPLIED)).isZero();
         when(recipients.findByContactIdAndStatusIn(eq(1L), any())).thenReturn(List.of(), List.of(r1));
         assertThat(service.stopForContact(1L, CampaignRecipientStatus.REPLIED)).isZero();

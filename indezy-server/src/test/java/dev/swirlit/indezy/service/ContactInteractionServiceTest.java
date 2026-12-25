@@ -213,6 +213,23 @@ class ContactInteractionServiceTest {
         assertThat(ContactInteractionService.unansweredCompanies(all.subList(0, 4))).isEmpty();
     }
 
+    @Test
+    void sortAnswerAsDoNotContactStopsActiveProspectionSequences() {
+        ContactInteractionRepository repository = mock(ContactInteractionRepository.class);
+        ProspectionSequenceService sequences = mock(ProspectionSequenceService.class);
+        ContactInteraction incoming = interaction(5, EMAIL, INCOMING, null);
+        incoming.setId(99L);
+        when(repository.findByIdAndContactId(99L, 1L)).thenReturn(java.util.Optional.of(incoming));
+        ContactInteractionService service = new ContactInteractionService(repository, mock(ContactRepository.class),
+            mock(ProjectRepository.class), Clock.systemUTC());
+        service.setProspectionSequences(sequences);
+
+        service.sortAnswer(1L, 99L, new dev.swirlit.indezy.dto.AnswerSortDto(dev.swirlit.indezy.model.enums.ReplyKind.DO_NOT_CONTACT, null));
+
+        assertThat(incoming.getContact().getDoNotContact()).isTrue();
+        verify(sequences).stopForContact(1L, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
+    }
+
     private static Contact contact(Long id, String firstName) {
         Contact contact = new Contact();
         contact.setId(id);

@@ -226,6 +226,12 @@ public class ContactService {
         if (bookingRepository != null) {
             bookingRepository.clearContact(ids);
         }
+        ProspectionSequenceService sequences = this.prospectionSequences;
+        if (sequences != null) {
+            for (Long contactId : ids) {
+                sequences.stopForContact(contactId, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
+            }
+        }
     }
 
     /** The contact {@code managerId}, checked not to be {@code contact} nor anyone it manages, directly or not. */

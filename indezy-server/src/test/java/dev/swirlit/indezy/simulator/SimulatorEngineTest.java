@@ -250,4 +250,32 @@ class SimulatorEngineTest {
             .sci10YrEquity()).isPositive();
         assertThat(engine.projectMultiYear(baseInput(LegalStatus.SASU_IS, 600, 200), null).years()).hasSize(5);
     }
+
+    @Test
+    void autoOptimizeReplacesInvalidBaselineAndMicroSubtractsOtherIncomeBaselineIr() {
+        // 1. Baseline with 0% salary in SASU triggers PUMa and 0 quarters, yet has higher cash than valid mixes.
+        // MAX_NET_SAFE_PROTECTION must still pick a valid candidate (>=4 quarters, no PUMa), never the invalid baseline.
+        RemunerationInput zeroSalary = new RemunerationInput(BigDecimal.ZERO, true, false, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
+            false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationInput unsafeSasu = new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalary, OptimizationsInput.DEFAULT);
+
+        OptimizeResponse safe = engine.autoOptimize(unsafeSasu, OptimizationObjective.MAX_NET_SAFE_PROTECTION);
+        assertThat(safe.baseline().socialProtection().pumaTriggered()).isTrue();
+        assertThat(safe.optimized().socialProtection().retirementQuarters()).isEqualTo(4);
+        assertThat(safe.optimized().socialProtection().pumaTriggered()).isFalse();
+        assertThat(safe.optimalSalaryShare()).isPositive();
+
+        // 2. MAX_NET_UNDER_ARE with non-zero baseline salary in SASU must choose 0% salary.
+        OptimizeResponse underAre = engine.autoOptimize(baseInput(LegalStatus.SASU_IS, 700, 210), OptimizationObjective.MAX_NET_UNDER_ARE);
+        assertThat(underAre.optimalSalaryShare()).isEqualByComparingTo("0.00");
+
+        // 3. Micro IR with 0 CA and non-zero otherIncome must attribute 0 incremental IR to the micro activity.
+        HouseholdInput withOther = new HouseholdInput(false, 0, BigDecimal.ZERO, new BigDecimal("40000"),
+            false, null, false, false);
+        SimulationInput zeroMicro = new SimulationInput(2026, BigDecimal.ZERO, 0, BigDecimal.ZERO, true,
+            LegalStatus.MICRO_BNC, withOther, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT);
+        assertThat(engine.simulate(zeroMicro).incomeTax()).isEqualByComparingTo("0.00");
+    }
 }

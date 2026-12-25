@@ -130,6 +130,9 @@ public class ContactInteractionService {
         answer.setWriteBackOn(request.replyKind() != ReplyKind.NOT_NOW ? null : Objects.requireNonNullElse(request.writeBackOn(), later));
         if (request.replyKind() == ReplyKind.DO_NOT_CONTACT) {
             answer.getContact().setDoNotContact(true);
+            if (prospectionSequences != null) {
+                prospectionSequences.stopForContact(contactId, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
+            }
         } else if (before == ReplyKind.DO_NOT_CONTACT) {
             answer.getContact().setDoNotContact(false);
         }

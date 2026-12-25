@@ -90,7 +90,8 @@ public class ProspectionSequenceService {
             r.setFreelanceId(freelanceId);
             r.setContactId(c.getId());
             r.setCurrentStep(1);
-            if (Boolean.TRUE.equals(c.getDoNotContact()) || c.getAnonymizedAt() != null) {
+            if (Boolean.TRUE.equals(c.getDoNotContact()) || c.getAnonymizedAt() != null ||
+                c.getEmailBouncedAt() != null || c.getEmailComplainedAt() != null) {
                 r.setStatus(CampaignRecipientStatus.STOPPED_DNC);
                 r.setNextSendAt(null);
             } else {
@@ -155,7 +156,8 @@ public class ProspectionSequenceService {
     public RecipientView resumeRecipient(Long freelanceId, Long campaignId, Long recipientId) {
         CampaignRecipient r = requireRecipient(freelanceId, campaignId, recipientId);
         Contact contact = contacts.findById(r.getContactId()).orElse(null);
-        if (contact == null || Boolean.TRUE.equals(contact.getDoNotContact()) || contact.getAnonymizedAt() != null) {
+        if (contact == null || Boolean.TRUE.equals(contact.getDoNotContact()) || contact.getAnonymizedAt() != null ||
+            contact.getEmailBouncedAt() != null || contact.getEmailComplainedAt() != null) {
             r.setStatus(CampaignRecipientStatus.STOPPED_DNC);
             r.setNextSendAt(null);
             recipientRepo.save(r);

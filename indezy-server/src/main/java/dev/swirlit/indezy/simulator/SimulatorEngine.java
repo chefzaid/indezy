@@ -100,7 +100,14 @@ public class SimulatorEngine {
     public OptimizeResponse autoOptimize(SimulationInput input, OptimizationObjective objective) {
         OptimizationObjective obj = objective == null ? OptimizationObjective.MAX_TOTAL_WEALTH : objective;
         SimulationResult baseline = simulate(input);
-        SimulationResult best = baseline;
+        boolean baselineValid = switch (obj) {
+            case MAX_NET_SAFE_PROTECTION -> baseline.socialProtection().retirementQuarters() >= 4 &&
+                !baseline.socialProtection().pumaTriggered();
+            case MAX_NET_UNDER_ARE -> !(baseline.status() == LegalStatus.SASU_IS || baseline.status() == LegalStatus.HOLDING_SASU_IS) ||
+                input.safeRemuneration().effectiveSalaryShare().signum() == 0;
+            default -> true;
+        };
+        SimulationResult best = baselineValid ? baseline : null;
         BigDecimal bestShare = input.safeRemuneration().effectiveSalaryShare();
         Boolean bestBareme = input.safeRemuneration().preferBaremeForDividends();
 
@@ -117,12 +124,15 @@ public class SimulatorEngine {
                     (candidate.status() == LegalStatus.SASU_IS || candidate.status() == LegalStatus.HOLDING_SASU_IS)) {
                     continue;
                 }
-                if (score(candidate, obj).compareTo(score(best, obj)) > 0) {
+                if (best == null || score(candidate, obj).compareTo(score(best, obj)) > 0) {
                     best = candidate;
                     bestShare = share;
                     bestBareme = bareme;
                 }
             }
+        }
+        if (best == null) {
+            best = baseline;
         }
         return new OptimizeResponse(obj, bestShare, bestBareme, baseline, best,
             best.totalNetWealthAnnual().subtract(baseline.totalNetWealthAnnual()).setScale(2, RoundingMode.HALF_UP));
@@ -445,13 +455,13 @@ public class SimulatorEngine {
             ir = pct(ca, vlRate);
             trail.add(new FormulaLine("IR", "Versement libératoire IR", ca, vlRate, ir.negate(), "art. 151-0 CGI"));
         } else {
-            BigDecimal householdTaxable = taxableMicro.subtract(bundle.personalIrBaseDeduction()).max(ZERO)
-                .add(hh.spouseIncome()).add(hh.otherIncome());
+            BigDecimal baseOther = hh.spouseIncome().add(hh.otherIncome());
+            BigDecimal householdTaxable = taxableMicro.subtract(bundle.personalIrBaseDeduction()).max(ZERO).add(baseOther);
             FrenchIrCalculator.IrResult irRes = FrenchIrCalculator.compute(householdTaxable, hh.isMarried(), hh.childCount(),
-                taxableMicro.add(hh.spouseIncome()), Boolean.TRUE.equals(hh.applyCdhr()), rules.irScale());
-            BigDecimal spouseOnlyIr = hh.spouseIncome().signum() > 0 ?
-                FrenchIrCalculator.compute(hh.spouseIncome(), hh.isMarried(), hh.childCount(), hh.spouseIncome(), false, rules.irScale()).total() : ZERO;
-            ir = irRes.total().subtract(spouseOnlyIr).subtract(bundle.personalIrTaxReduction()).max(ZERO);
+                taxableMicro.add(baseOther), Boolean.TRUE.equals(hh.applyCdhr()), rules.irScale());
+            BigDecimal baseOtherIr = baseOther.signum() > 0 ?
+                FrenchIrCalculator.compute(baseOther, hh.isMarried(), hh.childCount(), baseOther, false, rules.irScale()).total() : ZERO;
+            ir = irRes.total().subtract(baseOtherIr).subtract(bundle.personalIrTaxReduction()).max(ZERO);
             trail.add(new FormulaLine("IR", "Impôt sur le revenu après abattement forfaitaire (" + abatementPct + "%)", taxableMicro,
                 irRes.marginalRatePercent(), ir.negate(), "Barème IR " + rules.year()));
         }

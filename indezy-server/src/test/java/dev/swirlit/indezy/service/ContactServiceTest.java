@@ -246,10 +246,13 @@ class ContactServiceTest {
 
     @Test
     void delete_WithExistingId_ShouldDeleteContact() {
+        ProspectionSequenceService sequences = org.mockito.Mockito.mock(ProspectionSequenceService.class);
+        contactService.setProspectionSequences(sequences);
         when(contactRepository.existsById(1L)).thenReturn(true);
 
         contactService.delete(1L);
 
+        verify(sequences).stopForContact(1L, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
         verify(contactRepository).deleteById(1L);
     }
 
