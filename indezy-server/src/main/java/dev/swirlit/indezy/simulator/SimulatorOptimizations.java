@@ -93,12 +93,13 @@ final class SimulatorOptimizations {
     static boolean isTns(LegalStatus status) {
         return status == LegalStatus.EI_IR || status == LegalStatus.EI_IS ||
             status == LegalStatus.EURL_IR || status == LegalStatus.EURL_IS ||
-            status == LegalStatus.HOLDING_EURL_IS;
+            status == LegalStatus.SELARL_IS || status == LegalStatus.HOLDING_EURL_IS;
     }
 
     static boolean isCompany(LegalStatus status) {
         return status == LegalStatus.EURL_IS || status == LegalStatus.EURL_IR || status == LegalStatus.SARL_MINORITAIRE ||
             status == LegalStatus.SASU_IS || status == LegalStatus.SASU_IR ||
+            status == LegalStatus.SELARL_IS || status == LegalStatus.SELAS_IS ||
             status == LegalStatus.HOLDING_SASU_IS || status == LegalStatus.HOLDING_EURL_IS ||
             status == LegalStatus.EI_IS;
     }

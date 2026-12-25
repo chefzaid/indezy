@@ -29,12 +29,24 @@ public final class SimulatorDtos {
         SARL_MINORITAIRE,
         SASU_IS,
         SASU_IR,
+        SELARL_IS,
+        SELAS_IS,
         PORTAGE,
         CAE,
         CUMUL_MICRO_SASU,
         CUMUL_PORTAGE_MICRO,
+        CUMUL_CDI_MICRO,
+        CUMUL_CDI_SASU,
         HOLDING_SASU_IS,
         HOLDING_EURL_IS
+    }
+
+    /** Cross-cutting territorial and innovation tax regimes (ZFRR/ZFRR+ 2024-2029, ZFU-TE, JEI). */
+    public enum TaxZoneRegime {
+        NONE,
+        ZFRR,
+        ZFU_TE,
+        JEI
     }
 
     public enum OptimizationObjective {
@@ -61,10 +73,11 @@ public final class SimulatorDtos {
         Boolean microVersementLiberatoire,
         BigDecimal rfrN2,
         Boolean useCustomPasRate,
-        BigDecimal personalPasRate
+        BigDecimal personalPasRate,
+        BigDecimal cdiGrossAnnual
     ) {
         public static final HouseholdInput DEFAULT = new HouseholdInput(
-            false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, false, null, false, null);
+            false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, false, null, false, null, BigDecimal.ZERO);
 
         public boolean isMarried() {
             return Boolean.TRUE.equals(married);
@@ -82,10 +95,14 @@ public final class SimulatorDtos {
             return otherPersonalIncome == null ? BigDecimal.ZERO : otherPersonalIncome.max(BigDecimal.ZERO);
         }
 
+        public BigDecimal cdiGross() {
+            return cdiGrossAnnual == null ? BigDecimal.ZERO : cdiGrossAnnual.max(BigDecimal.ZERO);
+        }
+
         public HouseholdInput withAddedOtherIncome(BigDecimal extra) {
             return new HouseholdInput(married, children, spouseTaxableIncome, otherIncome().add(extra),
                 impatriateRegime, customPfuRate, applyCdhr, microVersementLiberatoire, rfrN2,
-                useCustomPasRate, personalPasRate);
+                useCustomPasRate, personalPasRate, cdiGrossAnnual);
         }
     }
 
@@ -294,10 +311,21 @@ public final class SimulatorDtos {
         HouseholdInput household,
         ExpensesInput expenses,
         RemunerationInput remuneration,
-        OptimizationsInput optimizations
+        OptimizationsInput optimizations,
+        @Min(1) @Max(20) Integer activityYear,
+        TaxZoneRegime taxZone
     ) {
         public int effectiveYear() {
             return taxYear == null ? 2026 : taxYear;
+        }
+
+        /** Activity year (1 = creation year with 0 EUR CFE, 2 = 50% CFE, 3+ = mature; defaults to 3 when omitted). */
+        public int effectiveActivityYear() {
+            return activityYear == null ? 3 : Math.max(1, activityYear);
+        }
+
+        public TaxZoneRegime effectiveTaxZone() {
+            return taxZone == null ? TaxZoneRegime.NONE : taxZone;
         }
 
         public BigDecimal annualRevenueHt() {
@@ -543,10 +571,12 @@ public final class SimulatorDtos {
         BigDecimal cumulativeRetained,
         BigDecimal cumulativePerksAndSavings,
         BigDecimal cumulativeTotalWealth,
-        int totalRetirementQuarters
+        int totalRetirementQuarters,
+        List<ComplianceAlert> alerts
     ) {
         public MultiYearProjection {
             years = List.copyOf(years);
+            alerts = alerts == null ? List.of() : List.copyOf(alerts);
         }
     }
 

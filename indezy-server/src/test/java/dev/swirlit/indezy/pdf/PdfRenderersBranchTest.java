@@ -34,7 +34,7 @@ class PdfRenderersBranchTest {
         SimulatorPdfRenderer renderer = new SimulatorPdfRenderer();
         SimulatorEngine engine = new SimulatorEngine();
         SimulationInput input = new SimulationInput(2026, BigDecimal.valueOf(650), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT);
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null);
         ComparisonResponse cmp = engine.compare(input, List.of(LegalStatus.SASU_IS, LegalStatus.EURL_IS));
         SimulationResult base = cmp.results().getFirst();
         SimulationResult withNullRef = new SimulationResult(

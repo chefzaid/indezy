@@ -232,7 +232,7 @@ public class SimulatorScenarioService {
         entity.setFavorite(Boolean.TRUE.equals(request.favorite()));
         SimulationInput safeInput = request.input() == null ?
             new SimulationInput(entity.getTaxYear(), new BigDecimal("600"), 210, BigDecimal.ZERO, false,
-                SimulatorDtos.LegalStatus.SASU_IS, null, null, null, null) : request.input();
+                SimulatorDtos.LegalStatus.SASU_IS, null, null, null, null, null, null) : request.input();
         entity.setInputJson(objectMapper.writeValueAsString(safeInput));
     }
 

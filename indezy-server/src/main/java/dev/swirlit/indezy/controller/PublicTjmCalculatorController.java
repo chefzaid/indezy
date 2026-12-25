@@ -96,7 +96,7 @@ public class PublicTjmCalculatorController {
             d.hasEmployee(), d.employeeAnnualGross());
         SimulationInput input = new SimulationInput(
             year, tjm, days, BigDecimal.ZERO, false, LegalStatus.SASU_IS,
-            HouseholdInput.DEFAULT, expenses, rem, OptimizationsInput.DEFAULT);
+            HouseholdInput.DEFAULT, expenses, rem, OptimizationsInput.DEFAULT, null, null);
 
         ComparisonResponse comparison = engine.compare(input, PUBLIC_STATUSES);
         ReverseTjmResult reverse = req.targetNetMonthly() != null ? engine.reverseTjm(input, req.targetNetMonthly()) : null;

@@ -19,6 +19,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.ReverseTjmResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.StaffRoiResult;
+import dev.swirlit.indezy.simulator.SimulatorDtos.TaxZoneRegime;
 import dev.swirlit.indezy.tax.TaxParametersRegistry;
 import dev.swirlit.indezy.tax.TaxYearRules;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class SimulatorEngineTest {
 
     private SimulationInput baseInput(LegalStatus status, int tjm, int days) {
         return new SimulationInput(2026, BigDecimal.valueOf(tjm), days, BigDecimal.ZERO, true, status,
-            HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT);
+            HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null);
     }
 
     @Test
@@ -74,7 +75,7 @@ class SimulatorEngineTest {
     @Test
     void microBreachesCeilingAndVatAlertsWhenRevenueExceedsCaps() {
         SimulationInput franchiseInput = new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, false,
-            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT);
+            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null);
         SimulationResult res = engine.simulate(franchiseInput);
         assertThat(res.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
             .contains("MICRO_CEILING_BREACH", "VAT_THRESHOLD_BREACH");
@@ -87,7 +88,7 @@ class SimulatorEngineTest {
             true, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         SimulationInput base = baseInput(LegalStatus.MICRO_BNC, 400, 150);
         SimulationInput acreInput = new SimulationInput(2026, BigDecimal.valueOf(400), 150, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, withAcre, OptimizationsInput.DEFAULT);
+            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, withAcre, OptimizationsInput.DEFAULT, null, null);
 
         SimulationResult normal = engine.simulate(base);
         SimulationResult acre = engine.simulate(acreInput);
@@ -103,7 +104,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         SimulationInput input = new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalary, OptimizationsInput.DEFAULT);
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalary, OptimizationsInput.DEFAULT, null, null);
 
         SimulationResult res = engine.simulate(input);
         assertThat(res.pumaTax()).isPositive();
@@ -123,9 +124,9 @@ class SimulatorEngineTest {
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
 
         SimulationResult resLow = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, lowCapital, OptimizationsInput.DEFAULT));
+            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, lowCapital, OptimizationsInput.DEFAULT, null, null));
         SimulationResult resHigh = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, highCapital, OptimizationsInput.DEFAULT));
+            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, highCapital, OptimizationsInput.DEFAULT, null, null));
 
         assertThat(resHigh.socialContributions()).isLessThan(resLow.socialContributions());
         assertThat(resHigh.netImmediateCashAnnual()).isGreaterThan(resLow.netImmediateCashAnnual());
@@ -151,7 +152,7 @@ class SimulatorEngineTest {
 
         // Solo SASU -> May/CSE and PEE/PERCOL blocked with alerts
         SimulationResult solo = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, mobility, RemunerationInput.DEFAULT, perks));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, mobility, RemunerationInput.DEFAULT, perks, null, null));
         assertThat(solo.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
             .contains("MAY_REQUIRES_EMPLOYEE", "EPARGNE_REQUIRES_EMPLOYEE", "TRADEMARK_AUDIT_GUARD", "ART_DISPLAY_RULE");
         assertThat(solo.taxFreePerksAnnual()).isPositive();
@@ -159,7 +160,7 @@ class SimulatorEngineTest {
 
         // Portage unlocks May/CSE & PEE/PERCOL cleanly
         SimulationResult portage = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
-            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, mobility, RemunerationInput.DEFAULT, perks));
+            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, mobility, RemunerationInput.DEFAULT, perks, null, null));
         assertThat(portage.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
             .doesNotContain("MAY_REQUIRES_EMPLOYEE", "EPARGNE_REQUIRES_EMPLOYEE");
         assertThat(portage.retirementAndSavingsAnnual()).isGreaterThan(solo.retirementAndSavingsAnnual());
@@ -194,7 +195,7 @@ class SimulatorEngineTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, true, true, new BigDecimal("2500"),
                 new BigDecimal("250000"), new BigDecimal("6.5"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false));
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false), null, null);
 
         AreArceComparison areCmp = engine.compareAreArce(areInput, 24);
         assertThat(areCmp.arceGrossCapital()).isPositive();
@@ -223,24 +224,24 @@ class SimulatorEngineTest {
     void coversMicroVlImpatriateCaePortageCapAreOptimizeHoldingSciIrAndDefaults() {
         // Null status / zero days default + Micro BIC with versement libératoire & spouse income
         HouseholdInput vlSpouse = new HouseholdInput(true, 1, new BigDecimal("45000"), new BigDecimal("5000"),
-            true, new BigDecimal("30.0"), true, true, null, false, null);
+            true, new BigDecimal("30.0"), true, true, null, false, null, BigDecimal.ZERO);
         RemunerationInput caeAcre = new RemunerationInput(new BigDecimal("0.50"), false, false, new BigDecimal("1000"),
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, null, new BigDecimal("500"), new BigDecimal("0.08"),
             true, new BigDecimal("25.0"), BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
 
         SimulationResult microVl = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(350), 150, BigDecimal.ZERO,
-            false, LegalStatus.MICRO_BIC_SERVICES, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT));
+            false, LegalStatus.MICRO_BIC_SERVICES, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT, null, null));
         assertThat(microVl.incomeTax()).isPositive();
 
         // CAE default fee + Portage monthly fee cap + EURL ACRE + SASU ACRE + Hybrid zero slices
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 210, BigDecimal.ZERO, true,
-            LegalStatus.CAE, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT)).annualRevenueHt()).isPositive();
+            LegalStatus.CAE, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT, null, null)).annualRevenueHt()).isPositive();
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 210, BigDecimal.ZERO, true,
-            LegalStatus.EURL_IS, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT)).socialContributions()).isPositive();
+            LegalStatus.EURL_IS, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT, null, null)).socialContributions()).isPositive();
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT)).salaryGross()).isPositive();
+            LegalStatus.SASU_IS, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT, null, null)).salaryGross()).isPositive();
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, BigDecimal.ZERO, true,
-            null, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT))
+            null, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null))
             .effectiveRetentionPercent()).isEqualByComparingTo("0.0");
 
         // Auto-optimize under ARE + compare custom list + reverseTjm default days
@@ -249,7 +250,7 @@ class SimulatorEngineTest {
         assertThat(engine.autoOptimize(baseInput(LegalStatus.SASU_IS, 700, 210), null).optimized()).isNotNull();
         assertThat(engine.compare(baseInput(LegalStatus.SASU_IS, 600, 200), List.of(LegalStatus.SASU_IS)).results()).hasSize(1);
         assertThat(engine.reverseTjm(new SimulationInput(2026, BigDecimal.valueOf(600), 0, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT),
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null),
             new BigDecimal("4000")).billedDays()).isEqualTo(210);
 
         // ARE-ARCE on MICRO, staff ROI with 0 gross, holding without integration & SCI at IR, default multi-year steps
@@ -262,7 +263,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, new BigDecimal("200000"), BigDecimal.ZERO, false, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
         assertThat(engine.evaluateHolding(new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
-            LegalStatus.HOLDING_SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, sciIr))
+            LegalStatus.HOLDING_SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, sciIr, null, null))
             .sci10YrEquity()).isPositive();
         assertThat(engine.projectMultiYear(baseInput(LegalStatus.SASU_IS, 600, 200), null).years()).hasSize(5);
     }
@@ -275,7 +276,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         SimulationInput unsafeSasu = new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalary, OptimizationsInput.DEFAULT);
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalary, OptimizationsInput.DEFAULT, null, null);
 
         OptimizeResponse safe = engine.autoOptimize(unsafeSasu, OptimizationObjective.MAX_NET_SAFE_PROTECTION);
         assertThat(safe.baseline().socialProtection().pumaTriggered()).isTrue();
@@ -289,9 +290,9 @@ class SimulatorEngineTest {
 
         // 3. Micro IR with 0 CA and non-zero otherIncome must attribute 0 incremental IR to the micro activity.
         HouseholdInput withOther = new HouseholdInput(false, 0, BigDecimal.ZERO, new BigDecimal("40000"),
-            false, null, false, false, null, false, null);
+            false, null, false, false, null, false, null, BigDecimal.ZERO);
         SimulationInput zeroMicro = new SimulationInput(2026, BigDecimal.ZERO, 0, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BNC, withOther, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT);
+            LegalStatus.MICRO_BNC, withOther, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null);
         assertThat(engine.simulate(zeroMicro).incomeTax()).isEqualByComparingTo("0.00");
     }
 
@@ -300,12 +301,12 @@ class SimulatorEngineTest {
         // Married couple where spouse earns 60k EUR; ARE is 70 EUR/day for 365 days over 12 months (~25.5k gross).
         // Maintien ARE net MUST NOT subtract the spouse's entire household IR (only incremental IR due to ARE).
         HouseholdInput marriedWithSpouse = new HouseholdInput(true, 0, new BigDecimal("60000"), BigDecimal.ZERO,
-            false, null, false, false, null, false, null);
+            false, null, false, false, null, false, null, BigDecimal.ZERO);
         RemunerationInput areRem = new RemunerationInput(BigDecimal.ZERO, false, false, new BigDecimal("1000"),
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             true, null, new BigDecimal("70"), 365, AreMode.MAINTIEN, false, BigDecimal.ZERO);
         SimulationInput input = new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, marriedWithSpouse, ExpensesInput.DEFAULT, areRem, OptimizationsInput.DEFAULT);
+            LegalStatus.SASU_IS, marriedWithSpouse, ExpensesInput.DEFAULT, areRem, OptimizationsInput.DEFAULT, null, null);
 
         AreArceComparison cmp = engine.compareAreArce(input, 12);
         // Gross ARE = 70 * 365 = 25,550 EUR; incremental tax at 11%-30% marginal bracket is well below 7,500 EUR,
@@ -321,17 +322,17 @@ class SimulatorEngineTest {
             new BigDecimal("20000"), new BigDecimal("4.0"), BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         SimulationResult highEurl = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(1500), 220, BigDecimal.ZERO,
-            true, LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, highTnsRem, OptimizationsInput.DEFAULT));
+            true, LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, highTnsRem, OptimizationsInput.DEFAULT, null, null));
         assertThat(highEurl.socialContributions()).isPositive();
 
         // Low-income married household triggers auto-barème on dividends (preferBareme = null, baremeTotal < pfuTotal)
         HouseholdInput lowMarried = new HouseholdInput(true, 2, BigDecimal.ZERO, BigDecimal.ZERO,
-            false, null, false, false, null, false, null);
+            false, null, false, false, null, false, null, BigDecimal.ZERO);
         RemunerationInput lowSalaryDivs = new RemunerationInput(BigDecimal.ZERO, true, null, new BigDecimal("1000"),
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         SimulationResult baremeSasu = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(200), 100, BigDecimal.ZERO,
-            true, LegalStatus.SASU_IS, lowMarried, ExpensesInput.DEFAULT, lowSalaryDivs, OptimizationsInput.DEFAULT));
+            true, LegalStatus.SASU_IS, lowMarried, ExpensesInput.DEFAULT, lowSalaryDivs, OptimizationsInput.DEFAULT, null, null));
         assertThat(baremeSasu.formulaTrail()).anyMatch(line -> line.label().contains("Barème progressif"));
 
         // Cumul statuses below micro ceiling hit single-slice fallback
@@ -350,7 +351,7 @@ class SimulatorEngineTest {
             .optimalSalaryShare()).isEqualByComparingTo("0.00");
         assertThat(engine.compare(baseInput(LegalStatus.SASU_IS, 600, 200), List.of()).results()).hasSize(7);
         assertThat(engine.reverseTjm(new SimulationInput(2026, BigDecimal.valueOf(600), null, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT),
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null),
             new BigDecimal("3500")).billedDays()).isEqualTo(210);
     }
 
@@ -361,7 +362,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         HoldingProjection holding = engine.evaluateHolding(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, retainOnly, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, retainOnly, OptimizationsInput.DEFAULT, null, null));
         assertThat(holding.upstreamDividend()).isPositive();
         assertThat(holding.operatingProfitBeforeIs()).isEqualByComparingTo(holding.upstreamDividend().add(holding.operatingIs()));
 
@@ -370,9 +371,9 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             true, null, new BigDecimal("80"), 540, AreMode.MAINTIEN, false, BigDecimal.ZERO);
         AreArceComparison bncAre = engine.compareAreArce(new SimulationInput(2026, BigDecimal.valueOf(200), 150, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, microAreRem, OptimizationsInput.DEFAULT), 24);
+            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, microAreRem, OptimizationsInput.DEFAULT, null, null), 24);
         AreArceComparison bicAre = engine.compareAreArce(new SimulationInput(2026, BigDecimal.valueOf(200), 150, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BIC_SERVICES, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, microAreRem, OptimizationsInput.DEFAULT), 24);
+            LegalStatus.MICRO_BIC_SERVICES, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, microAreRem, OptimizationsInput.DEFAULT, null, null), 24);
         assertThat(bncAre.maintienTotalWealth()).isGreaterThan(bncAre.maintienAreReceived());
         assertThat(bicAre.maintienAreReceived()).isGreaterThan(bncAre.maintienAreReceived());
 
@@ -380,17 +381,17 @@ class SimulatorEngineTest {
         //    and direct simulate() deducts employee payroll cost when hasEmployee=true
         StaffRoiResult noPerksRetainRoi = engine.evaluateStaffRoi(new SimulationInput(2026, BigDecimal.valueOf(700), 210,
             BigDecimal.ZERO, true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, retainOnly,
-            OptimizationsInput.DEFAULT));
+            OptimizationsInput.DEFAULT, null, null));
         assertThat(noPerksRetainRoi.unlockedPerksAndSavings()).isEqualByComparingTo("0.00");
         assertThat(noPerksRetainRoi.netPositive()).isFalse();
 
         // 5. taxYear=2025 with microVersementLiberatoire=true must not throw NPE when FrenchFigures(2025) discharge rate is null
-        HouseholdInput vl2025 = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, true, null, false, null);
+        HouseholdInput vl2025 = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, true, null, false, null, BigDecimal.ZERO);
         assertThat(engine.simulate(new SimulationInput(2025, BigDecimal.valueOf(300), 150, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BNC, vl2025, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT))
+            LegalStatus.MICRO_BNC, vl2025, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null))
             .incomeTax()).isEqualByComparingTo("990.00");
         assertThat(engine.simulate(new SimulationInput(2025, BigDecimal.valueOf(300), 150, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BIC_SERVICES, vl2025, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT))
+            LegalStatus.MICRO_BIC_SERVICES, vl2025, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null))
             .incomeTax()).isEqualByComparingTo("765.00");
 
         RemunerationInput withStaffRem = new RemunerationInput(new BigDecimal("0.55"), true, null, new BigDecimal("1000"),
@@ -398,7 +399,7 @@ class SimulatorEngineTest {
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, true, new BigDecimal("10000"));
         SimulationResult soloRes = engine.simulate(baseInput(LegalStatus.SASU_IS, 700, 210));
         SimulationResult staffRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, withStaffRem, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, withStaffRem, OptimizationsInput.DEFAULT, null, null));
         assertThat(staffRes.operatingExpenses()).isEqualByComparingTo(soloRes.operatingExpenses().add(new BigDecimal("11050.00")));
 
         // 4. SASU_IR does not vanish revenue via IS-only trademark royalties or IP Box
@@ -410,7 +411,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
         SimulationResult sasuIrNoRoyalty = engine.simulate(baseInput(LegalStatus.SASU_IR, 600, 200));
         SimulationResult sasuIrRoyalty = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IR, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withRoyalty));
+            LegalStatus.SASU_IR, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withRoyalty, null, null));
         assertThat(sasuIrRoyalty.netImmediateCashAnnual()).isEqualByComparingTo(sasuIrNoRoyalty.netImmediateCashAnnual());
     }
 
@@ -426,30 +427,30 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, null, BigDecimal.ZERO, new BigDecimal("0.08"),
             true, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         assertThat(engine.autoOptimize(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, new BigDecimal("-1"), false, true, null, false, null),
-            ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT), OptimizationObjective.MAX_NET_UNDER_ARE).optimalSalaryShare())
+            LegalStatus.SASU_IS, new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, new BigDecimal("-1"), false, true, null, false, null, BigDecimal.ZERO),
+            ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT, null, null), OptimizationObjective.MAX_NET_UNDER_ARE).optimalSalaryShare())
             .isEqualByComparingTo("0.00");
 
         // Micro BNC with VL + negative customPfuRate fallback + zero-friction holding + compareAreArce null status & MAINTIEN winner
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(300), 150, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BNC, new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, BigDecimal.ZERO, false, true, null, false, null),
-            ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT)).incomeTax()).isPositive();
+            LegalStatus.MICRO_BNC, new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, BigDecimal.ZERO, false, true, null, false, null, BigDecimal.ZERO),
+            ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT, null, null)).incomeTax()).isPositive();
         assertThat(engine.evaluateHolding(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, BigDecimal.ZERO, false, false, null, false, null),
-            ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT)).breakEvenSurplus()).isEqualByComparingTo("0.00");
+            LegalStatus.SASU_IS, new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, BigDecimal.ZERO, false, false, null, false, null, BigDecimal.ZERO),
+            ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT, null, null)).breakEvenSurplus()).isEqualByComparingTo("0.00");
         AreArceComparison nullStatusAre = engine.compareAreArce(new SimulationInput(2026, BigDecimal.valueOf(100), 50, BigDecimal.ZERO, true,
-            null, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT), 18);
+            null, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT, null, null), 18);
         assertThat(nullStatusAre.recommended()).isEqualTo("MAINTIEN_ARE");
 
         // Portage default fee rate & zero monthly cap; SASU partial salary below 20% PASS triggering PUMa with non-zero salary;
         // Grand déplacement province + month 1 & month 25 + transitPass + FMD + rachatTrimestres null cost + Micro IK ineligible
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, true,
-            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT)).annualRevenueHt()).isPositive();
+            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSal, OptimizationsInput.DEFAULT, null, null)).annualRevenueHt()).isPositive();
         RemunerationInput smallSal = new RemunerationInput(new BigDecimal("0.05"), true, false, new BigDecimal("1000"),
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             true, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, smallSal, OptimizationsInput.DEFAULT)).pumaTax()).isPositive();
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, smallSal, OptimizationsInput.DEFAULT, null, null)).pumaTax()).isPositive();
 
         ExpensesInput gdProvinceM25 = new ExpensesInput(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 5000, 5, false, BigDecimal.ZERO, null,
@@ -462,10 +463,10 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, gdProvinceM25, RemunerationInput.DEFAULT, transitAndVplr))
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, gdProvinceM25, RemunerationInput.DEFAULT, transitAndVplr, null, null))
             .taxFreePerksAnnual()).isPositive();
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(300), 150, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, gdProvinceM25, RemunerationInput.DEFAULT, transitAndVplr))
+            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, gdProvinceM25, RemunerationInput.DEFAULT, transitAndVplr, null, null))
             .optimizationDeltas()).anyMatch(d -> "IK".equals(d.code()) && !d.eligible());
         assertThat(SimulatorOptimizations.Bundle.EMPTY.deductibleCompanyExpenses()).isEqualByComparingTo("0");
     }
@@ -484,7 +485,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, new BigDecimal("10000"), BigDecimal.ZERO, false);
         SimulationResult perRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withPer));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withPer, null, null));
         BigDecimal irSavedPer = base.incomeTax().subtract(perRes.incomeTax());
         assertThat(irSavedPer).isPositive();
         assertThat(perRes.totalNetWealthAnnual().subtract(base.totalNetWealthAnnual())).isEqualByComparingTo(irSavedPer);
@@ -500,7 +501,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("3000"),
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
         SimulationResult girRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withGirardin));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withGirardin, null, null));
         assertThat(girRes.totalNetWealthAnnual().subtract(base.totalNetWealthAnnual())).isEqualByComparingTo("450.00");
 
         // 3. Dons Coluche 1,500 EUR -> 75% on 1,000 (750) + 66% on 500 (330) = 1,080 IR reduction -> net cost -420 EUR
@@ -513,7 +514,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1500"), true);
         SimulationResult donsRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withDons));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withDons, null, null));
         assertThat(base.incomeTax().subtract(donsRes.incomeTax())).isEqualByComparingTo("1080.00");
         assertThat(base.totalNetWealthAnnual().subtract(donsRes.totalNetWealthAnnual())).isEqualByComparingTo("420.00");
     }
@@ -530,24 +531,24 @@ class SimulatorEngineTest {
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         // High salary (> 100% PASS): CA 250k * 0.40 = 100k budget -> gross > 60k > 48,060 -> 0 ACRE
         SimulationResult highAcre = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(1200), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, acreFull, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, acreFull, OptimizationsInput.DEFAULT, null, null));
         SimulationResult highNoAcre = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(1200), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, noAcre, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, noAcre, OptimizationsInput.DEFAULT, null, null));
         assertThat(highAcre.socialContributions()).isEqualByComparingTo(highNoAcre.socialContributions());
         assertThat(highAcre.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("ACRE_PASS_CLIFF");
 
         // Mid salary in 75%..100% PASS band (~42k gross): partial ACRE savings
         SimulationResult midAcre = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(760), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, acreFull, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, acreFull, OptimizationsInput.DEFAULT, null, null));
         SimulationResult midNoAcre = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(760), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, noAcre, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, noAcre, OptimizationsInput.DEFAULT, null, null));
         assertThat(midAcre.socialContributions()).isLessThan(midNoAcre.socialContributions());
 
         // 2. Micro VFL RFR N-2 ceiling (29,315 EUR single): exceeded triggers RISK alert and progressive IR fallback
         HouseholdInput vflBlocked = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, true,
-            new BigDecimal("35000"), false, null);
+            new BigDecimal("35000"), false, null, BigDecimal.ZERO);
         SimulationResult vflRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(300), 200, BigDecimal.ZERO, true,
-            LegalStatus.MICRO_BNC, vflBlocked, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT));
+            LegalStatus.MICRO_BNC, vflBlocked, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
         assertThat(vflRes.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("MICRO_VFL_RFR_EXCEEDED");
         assertThat(vflRes.incomeTax()).isGreaterThan(new BigDecimal("1320")); // > 2.2% of 60k
 
@@ -559,16 +560,16 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
             false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
         SimulationResult eiLowCap = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.EI_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, smallCap, OptimizationsInput.DEFAULT));
+            LegalStatus.EI_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, smallCap, OptimizationsInput.DEFAULT, null, null));
         SimulationResult eiHugeCap = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.EI_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, hugeCap, OptimizationsInput.DEFAULT));
+            LegalStatus.EI_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, hugeCap, OptimizationsInput.DEFAULT, null, null));
         assertThat(eiLowCap.socialContributions()).isEqualByComparingTo(eiHugeCap.socialContributions());
 
         // 4. Status-aware expenses: Micro excludes accountant (2400), Portage excludes accountant+cfe (3000)
         SimulationResult microDefault = engine.simulate(baseInput(LegalStatus.MICRO_BNC, 300, 200));
         assertThat(microDefault.operatingExpenses()).isEqualByComparingTo("5400.00"); // 7800 - 2400 accountant
         SimulationResult portageZeroOp = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
-            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT));
+            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
         assertThat(portageZeroOp.formulaTrail()).anyMatch(f -> f.label().contains("Frais professionnels portage"));
 
         // 5. Dual PER: TNS Madelin works on EURL_IS and warns on SASU_IS; Home rent uses Micro-foncier + 18.6% PS
@@ -587,24 +588,24 @@ class SimulatorEngineTest {
             0, true, 1, 0, false,
             BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
         SimulationResult eurlMadelin = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, highHomeRent, RemunerationInput.DEFAULT, madelinOpt));
+            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, highHomeRent, RemunerationInput.DEFAULT, madelinOpt, null, null));
         assertThat(eurlMadelin.retirementAndSavingsAnnual()).isEqualByComparingTo("10000.00");
         assertThat(eurlMadelin.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
             .contains("MECENAT_CAP_APPLIED", "HOME_RENT_MICRO_FONCIER_CAP");
         assertThat(eurlMadelin.flatTaxAndPs()).isPositive(); // includes 18.6% PS on 70% of 18k rent
 
         SimulationResult sasuMadelin = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, madelinOpt));
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, madelinOpt, null, null));
         assertThat(sasuMadelin.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("PER_MADELIN_TNS_ONLY");
 
         // 6. Unified Cumul IR: CUMUL_MICRO_SASU incomeTax is strictly higher than summing two independent legs starting at 0%
         SimulationResult cumul = engine.simulate(baseInput(LegalStatus.CUMUL_MICRO_SASU, 700, 210));
         SimulationResult standaloneMicro = engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, new BigDecimal("83600"),
             true, LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT,
-            OptimizationsInput.DEFAULT));
+            OptimizationsInput.DEFAULT, null, null));
         SimulationResult standaloneSasu = engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, new BigDecimal("63400"),
             true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
-            OptimizationsInput.DEFAULT));
+            OptimizationsInput.DEFAULT, null, null));
         assertThat(cumul.incomeTax()).isGreaterThan(standaloneMicro.incomeTax().add(standaloneSasu.incomeTax()));
     }
 
@@ -612,9 +613,9 @@ class SimulatorEngineTest {
     void phase2PersonalPasModesRegularizationAndDetailedExpensesSimulator() {
         // 1. Direct custom PAS mode (15% flat on salary net)
         HouseholdInput directPas = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO,
-            false, null, false, false, null, true, new BigDecimal("15.0"));
+            false, null, false, false, null, true, new BigDecimal("15.0"), BigDecimal.ZERO);
         SimulationResult pasRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, directPas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, directPas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
         assertThat(pasRes.pasSummary().customPasMode()).isTrue();
         assertThat(pasRes.pasSummary().appliedPasRatePercent()).isEqualByComparingTo("15.0");
         assertThat(pasRes.pasSummary().estimatedPasRegularization()).isEqualByComparingTo("0.00");
@@ -623,18 +624,18 @@ class SimulatorEngineTest {
 
         // 2. Exact household barème with under-withheld PAS (2%) -> WARNING alert + positive Sept. N+1 balance
         HouseholdInput underPas = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO,
-            false, null, false, false, null, false, new BigDecimal("2.0"));
+            false, null, false, false, null, false, new BigDecimal("2.0"), BigDecimal.ZERO);
         SimulationResult underRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, underPas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, underPas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
         assertThat(underRes.pasSummary().customPasMode()).isFalse();
         assertThat(underRes.pasSummary().estimatedPasRegularization()).isGreaterThan(new BigDecimal("2000"));
         assertThat(underRes.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("PAS_UNDER_WITHHELD");
 
         // 3. Exact household barème with over-withheld PAS (30%) -> INFO refund alert + negative regularization
         HouseholdInput overPas = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO,
-            false, null, false, false, null, false, new BigDecimal("30.0"));
+            false, null, false, false, null, false, new BigDecimal("30.0"), BigDecimal.ZERO);
         SimulationResult overRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, overPas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT));
+            LegalStatus.SASU_IS, overPas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
         assertThat(overRes.pasSummary().estimatedPasRegularization()).isLessThan(new BigDecimal("-1000"));
         assertThat(overRes.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("PAS_OVER_WITHHELD");
 
@@ -650,7 +651,7 @@ class SimulatorEngineTest {
 
         ExpensesBreakdown sasuExp = engine.evaluateExpenses(new SimulationInput(2026, BigDecimal.valueOf(700), 210,
             BigDecimal.ZERO, true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, detailed,
-            RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT));
+            RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
         assertThat(sasuExp.hardwareAnnualAmortization()).isEqualByComparingTo("1000.00");
         // Solo meals: (16.00 - 5.45) * 100 = 1055.00
         assertThat(sasuExp.soloMealsDeductible()).isEqualByComparingTo("1055.00");
@@ -665,9 +666,91 @@ class SimulatorEngineTest {
         // Same expenses in Micro without VAT option -> 0 recoverable VAT, positive lostVatInMicroAnnual, 0 tax savings
         ExpensesBreakdown microExp = engine.evaluateExpenses(new SimulationInput(2026, BigDecimal.valueOf(300), 200,
             BigDecimal.ZERO, false, LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, detailed,
-            RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT));
+            RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
         assertThat(microExp.recoverableVatAnnual()).isEqualByComparingTo("0.00");
         assertThat(microExp.lostVatInMicroAnnual()).isPositive();
         assertThat(microExp.estimatedTaxSavingsAnnual()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void phase3NewStatusesTaxZonesCfeExemptionAndMultiYearSasuIrLimit() {
+        // 1. SELARL_IS (TNS + 10% dividend rule) and SELAS_IS (Assimilé-salarié + 10% dividend TNS trap!)
+        SimulationResult selarl = engine.simulate(baseInput(LegalStatus.SELARL_IS, 700, 210));
+        assertThat(selarl.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("SELARL_LIBERAL_REGULATED");
+        SimulationResult selas = engine.simulate(baseInput(LegalStatus.SELAS_IS, 700, 210));
+        SimulationResult sasu = engine.simulate(baseInput(LegalStatus.SASU_IS, 700, 210));
+        assertThat(selas.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("SELAS_DIVIDEND_TNS");
+        assertThat(selas.socialContributions()).isGreaterThan(sasu.socialContributions());
+
+        // 2. CUMUL_CDI_MICRO and CUMUL_CDI_SASU (0 EUR SASU salary has 0 EUR PUMa thanks to CDI >= 20% PASS!)
+        HouseholdInput withCdi = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO,
+            false, null, false, false, null, false, null, new BigDecimal("60000"));
+        RemunerationInput zeroSalary = new RemunerationInput(BigDecimal.ZERO, true, false, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
+            false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationResult cdiSasu = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 60, BigDecimal.ZERO, true,
+            LegalStatus.CUMUL_CDI_SASU, withCdi, ExpensesInput.DEFAULT, zeroSalary, OptimizationsInput.DEFAULT, null, null));
+        assertThat(cdiSasu.pumaTax()).isEqualByComparingTo("0.00");
+        assertThat(cdiSasu.socialProtection().unemploymentCovered()).isTrue();
+        assertThat(cdiSasu.socialProtection().retirementQuarters()).isEqualTo(4);
+        assertThat(cdiSasu.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("CDI_LOYALTY_CLAUSE");
+
+        SimulationResult cdiMicro = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 60, BigDecimal.ZERO, true,
+            LegalStatus.CUMUL_CDI_MICRO, withCdi, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null));
+        SimulationResult soloMicro = engine.simulate(baseInput(LegalStatus.MICRO_BNC, 500, 60));
+        assertThat(cdiMicro.incomeTax()).isGreaterThan(soloMicro.incomeTax()); // stacked on 30% CDI bracket!
+        assertThat(cdiMicro.socialProtection().unemploymentCovered()).isTrue();
+
+        // 3. ZFRR 100% IS exemption Y1-5, degressive Y6 (75%), Y7 (50%), Y8 (25%), 0% Y9 + Micro exclusion warning
+        SimulationResult zfrrY1 = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 1, TaxZoneRegime.ZFRR));
+        SimulationResult zfrrY6 = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 6, TaxZoneRegime.ZFRR));
+        SimulationResult zfrrY7 = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 7, TaxZoneRegime.ZFRR));
+        SimulationResult zfrrY8 = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 8, TaxZoneRegime.ZFRR));
+        SimulationResult zfrrY9 = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 9, TaxZoneRegime.ZFRR));
+        assertThat(zfrrY1.corporateTax()).isEqualByComparingTo("0.00");
+        assertThat(zfrrY6.corporateTax()).isLessThan(zfrrY7.corporateTax());
+        assertThat(zfrrY7.corporateTax()).isLessThan(zfrrY8.corporateTax());
+        assertThat(zfrrY8.corporateTax()).isLessThan(zfrrY9.corporateTax());
+        // Year 1 CFE exemption: 7800 - 600 = 7200 EUR operating expenses
+        assertThat(zfrrY1.operatingExpenses()).isEqualByComparingTo("7200.00");
+
+        SimulationResult zfrrMicro = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(300), 200, BigDecimal.ZERO, true,
+            LegalStatus.MICRO_BNC, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 2, TaxZoneRegime.ZFRR));
+        assertThat(zfrrMicro.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("TAX_ZONE_REQUIRES_REAL_REGIME");
+        assertThat(zfrrMicro.operatingExpenses()).isEqualByComparingTo("5100.00"); // 5400 - 300 (50% CFE Y2)
+
+        // 4. ZFU_TE & JEI
+        SimulationResult zfuY1 = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 3, TaxZoneRegime.ZFU_TE));
+        assertThat(zfuY1.corporateTax()).isLessThan(sasu.corporateTax());
+        assertThat(zfuY1.operatingExpenses()).isEqualByComparingTo("7200.00"); // CFE exempt in zone Y1-5
+
+        SimulationResult jei = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, 3, TaxZoneRegime.JEI));
+        assertThat(jei.socialContributions()).isLessThan(sasu.socialContributions());
+        assertThat(jei.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("JEI_CONDITIONS");
+
+        // 5. Multi-year SASU_IR > 5 years triggers SASU_IR_5YR_LIMIT alert
+        MultiYearProjection sasuIr6 = engine.projectMultiYear(baseInput(LegalStatus.SASU_IR, 600, 200), List.of(
+            new MultiYearStep(0, LegalStatus.SASU_IR, null, null, null, null),
+            new MultiYearStep(1, LegalStatus.SASU_IR, null, null, null, null),
+            new MultiYearStep(2, LegalStatus.SASU_IR, null, null, null, null),
+            new MultiYearStep(3, LegalStatus.SASU_IR, null, null, null, null),
+            new MultiYearStep(4, LegalStatus.SASU_IR, null, null, null, null),
+            new MultiYearStep(5, LegalStatus.SASU_IR, null, null, null, null)));
+        assertThat(sasuIr6.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("SASU_IR_5YR_LIMIT");
     }
 }

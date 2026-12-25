@@ -131,7 +131,7 @@ class SimulatorScenarioServiceTest {
         stored.setTaxYear(2026);
         stored.setVersion(2L);
         stored.setInputJson(objectMapper.writeValueAsString(new SimulationInput(
-            2026, new BigDecimal("600"), 210, BigDecimal.ZERO, false, LegalStatus.SASU_IS, null, null, null, null)));
+            2026, new BigDecimal("600"), 210, BigDecimal.ZERO, false, LegalStatus.SASU_IS, null, null, null, null, null, null)));
         when(scenarios.findByIdAndFreelanceId(10L, 1L)).thenReturn(Optional.of(stored));
 
         assertThatThrownBy(() -> service.update(1L, 10L, new ScenarioRequest("X", null, 2026, false, null, 1L)))

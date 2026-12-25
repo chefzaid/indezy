@@ -24,7 +24,7 @@ class SimulatorIntegrationTest extends TwoAccountsIntegrationTest {
     @Test
     void simulatorEndpointsScenarioCrudExportsAndWorkspaceIsolation() {
         SimulationInput input = new SimulationInput(2026, new BigDecimal("650"), 210, BigDecimal.ZERO, true,
-            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT);
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null);
 
         ResponseEntity<String> params = call(alice, HttpMethod.GET, "/simulators/parameters/2026", null, String.class);
         assertThat(params.getStatusCode()).isEqualTo(HttpStatus.OK);
