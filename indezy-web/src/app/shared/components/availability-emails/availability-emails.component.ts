@@ -611,9 +611,9 @@ export class AvailabilityEmailsComponent implements OnInit {
       return all;
     }
     return all.filter(r =>
-      r.name.toLowerCase().includes(q) ||
-      r.company.toLowerCase().includes(q) ||
-      r.email.toLowerCase().includes(q));
+      (r.name ?? '').toLowerCase().includes(q) ||
+      (r.company ?? '').toLowerCase().includes(q) ||
+      (r.email ?? '').toLowerCase().includes(q));
   }
 
   selectAllVisible(): void {
@@ -738,9 +738,13 @@ export class AvailabilityEmailsComponent implements OnInit {
     if (!this.remind || campaignId === null || !recipients.length || !this.reminderBody.trim()) {
       return;
     }
-    const subject = (this.language === 'EN' ? 'Re: ' : 'Re : ') + this.subject.trim();
-    this.contacts.scheduleReminders(campaignId, recipients.map(recipient => ({ contactId: recipient.id, subject,
-      body: this.personalise(this.reminderBody, recipient) })), this.language).subscribe({
+    const prefix = this.language === 'EN' ? 'Re: ' : 'Re : ';
+    const rawSubject = this.subject.trim();
+    this.contacts.scheduleReminders(campaignId, recipients.map(recipient => ({
+      contactId: recipient.id,
+      subject: prefix + this.personalise(rawSubject, recipient),
+      body: this.personalise(this.reminderBody, recipient)
+    })), this.language).subscribe({
       next: planned => {
         this.notifications.info(countKey('availabilityEmails.remindersPlanned', planned.length), 6000, { count: planned.length });
         this.loadWaiting();

@@ -1,7 +1,8 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
@@ -540,10 +541,96 @@ describe('NetworkFeedComponent', () => {
     expect(network.createDraft).toHaveBeenCalledWith('Structured mission', null, 'MISSION',
       jasmine.objectContaining({ role: 'Java Lead' }), null, []);
 
-    // publish() with extras anonymization preserves first line
-    guard.review.and.returnValue(of({ action: 'edit', text: 'Anon line\nExtra' }));
-    component.draft.setValue('Original line');
+    // publish() with extras anonymization preserves all original lines
+    guard.review.and.returnValue(of({ action: 'edit', text: 'Anon line 1\nAnon line 2\nExtra' }));
+    component.draft.setValue('Original line 1\nOriginal line 2');
     component.publish();
-    expect(component.draft.value).toBe('Anon line');
+    expect(component.draft.value).toBe('Anon line 1\nAnon line 2');
+
+    // publish() blocks when kindFields is invalid
+    component.kindFields = { kind: { value: 'POLL' }, valid: false, facts: () => null, poll: () => null, reset: () => undefined } as never;
+    guard.review.calls.reset();
+    component.draft.setValue('Invalid poll post');
+    component.publish();
+    expect(guard.review).not.toHaveBeenCalled();
+
+    // resetDismissed success & error
+    network.resetForYouDismissals = jasmine.createSpy('resetForYouDismissals').and.returnValue(of(undefined));
+    component.resetDismissed();
+    expect(notifications.success).toHaveBeenCalledWith('network.feed.dismissalsReset');
+    network.resetForYouDismissals.and.returnValue(throwError(() => new Error('down')));
+    component.resetDismissed();
+    expect(notifications.error).toHaveBeenCalledWith('network.feed.postError');
+
+    // notInterested undo failure notifies error
+    const undo = new Subject<void>();
+    notifications.successWithAction.and.returnValue(undo);
+    network.notInterested.and.callFake((_id: number, dismissed: boolean) => dismissed ? of(undefined) : throwError(() => new Error('down')));
+    component.posts = [post(7)];
+    component.notInterested(component.posts[0]);
+    undo.next();
+    expect(notifications.error).toHaveBeenCalledWith('network.feed.postError');
+  });
+
+  it('restores mission filters from URL, handles remote=5 board offers, feature-off, and init side-read failures', () => {
+    network = jasmine.createSpyObj('NetworkService', ['feed', 'post', 'deletePost', 'followedTags', 'suggestions', 'follow', 'createDraft',
+      'forYou', 'membership', 'trendingTags', 'newerCount', 'missions', 'page', 'notInterested', 'missionMatches', 'resetForYouDismissals']);
+    network.missions.and.returnValue(of({ posts: [{ ...post(5), kind: 'MISSION' as const }], page: 0, more: false }));
+    network.followedTags.and.returnValue(throwError(() => new Error('down')));
+    network.suggestions.and.returnValue(throwError(() => new Error('down')));
+    network.trendingTags.and.returnValue(throwError(() => new Error('down')));
+    network.membership.and.returnValue(throwError(() => new Error('down')));
+    network.missionMatches.and.returnValue(throwError(() => new Error('down')));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'successWithAction']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    guard = jasmine.createSpyObj('ConfidentialityGuardService', ['review']);
+    const capabilities = { snapshot: jasmine.createSpy('snapshot').and.returnValue({ features: { OFFER_FEED: true } }) };
+    const offers = jasmine.createSpyObj('OfferService', ['searchQuietly']);
+    offers.searchQuietly.and.returnValue(throwError(() => new Error('down')));
+
+    TestBed.configureTestingModule({
+      imports: [NetworkFeedComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({
+                tab: 'missions', skill: 'Java', city: 'Paris', remote: '5', rate: '700', before: '2027-01-01', hideTaken: 'true', bestMatch: 'true'
+              })
+            }
+          }
+        },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: NetworkService, useValue: network },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: ConfidentialityGuardService, useValue: guard },
+        { provide: CapabilitiesService, useValue: capabilities },
+        { provide: OfferService, useValue: offers }
+      ]
+    });
+    stubNetworkNav(NetworkFeedComponent);
+    const fixture = TestBed.createComponent(NetworkFeedComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.tab).toBe('missions');
+    expect(component.missionFilters.getRawValue()).toEqual({
+      skill: 'Java', city: 'Paris', remote: 5, rate: 700, before: '2027-01-01', hideTaken: true, bestMatch: true
+    });
+    expect(offers.searchQuietly).toHaveBeenCalledWith(jasmine.objectContaining({ workModes: ['REMOTE'], rateMin: 700, q: 'Paris' }));
+    expect(component.boardOffers).toBeNull();
+    expect(component.tags).toEqual([]);
+    expect(component.suggestions).toEqual([]);
+    expect(component.trending).toEqual([]);
+    expect(component.me).toBeNull();
+
+    // OFFER_FEED disabled skips offer search
+    offers.searchQuietly.calls.reset();
+    capabilities.snapshot.and.returnValue({ features: { OFFER_FEED: false } });
+    component.filterMissions();
+    expect(offers.searchQuietly).not.toHaveBeenCalled();
   });
 });

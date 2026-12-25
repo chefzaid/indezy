@@ -441,7 +441,7 @@ export class NetworkFeedComponent implements OnInit {
 
   publish(): void {
     const text = this.draft.value.trim();
-    if (!text || this.draft.invalid || this.isPosting || (this.filePicker && !this.filePicker.valid)) {
+    if (!text || this.draft.invalid || this.isPosting || (this.kindFields && !this.kindFields.valid) || (this.filePicker && !this.filePicker.valid)) {
       this.draft.markAsTouched();
       return;
     }

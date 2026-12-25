@@ -718,4 +718,56 @@ describe('ProfileBillingComponent', () => {
 
     fixture.destroy();
   });
+
+  it('handles destroyed guards on async logo/preview, null-body 400 errors, save-in-flight guard, and 409 reload failure', () => {
+    const fixture = create(of({ ...defaults, version: 2 }));
+    const component = fixture.componentInstance;
+
+    // 400 with null error body on letterhead & font
+    billing.uploadLetterhead.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: null })));
+    component.uploadLetterhead(picked(new File(['%PDF'], 'h.pdf', { type: 'application/pdf' })));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.letterheadRefused');
+
+    billing.uploadFont.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: null })));
+    component.uploadFont(picked(new File(['ttf'], 'a.ttf')));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.fontRefused');
+
+    // save() while already saving returns early
+    component.saving = true;
+    component.save();
+    expect(billing.saveIdentity).not.toHaveBeenCalled();
+    component.saving = false;
+
+    // 409 reload failing silently does not throw
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    billing.saveIdentity.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    billing.identity.and.returnValue(throwError(() => new Error('offline')));
+    component.save();
+    expect(notifications.errorWithAction).toHaveBeenCalled();
+
+    // showLogo error & destroyed guard on logo and stylePreview
+    billing.logo.and.returnValue(throwError(() => new Error('down')));
+    component['showLogo'](88);
+    expect(component.logoUrl).toBeNull();
+
+    const logo$ = new (class {
+      sub?: (v: Blob) => void;
+      subscribe(o: { next: (v: Blob) => void }) { this.sub = o.next; return { unsubscribe: () => undefined }; }
+    })();
+    billing.logo.and.returnValue(logo$ as never);
+    component['showLogo'](89);
+    const preview$ = new (class {
+      sub?: (v: { image: Blob; pages: number }) => void;
+      pipe() { return this; }
+      subscribe(o: { next: (v: { image: Blob; pages: number }) => void }) { this.sub = o.next; return { unsubscribe: () => undefined }; }
+    })();
+    billing.stylePreview.and.returnValue(preview$ as never);
+    component.preview(false);
+
+    fixture.destroy();
+    logo$.sub?.(new Blob(['png']));
+    preview$.sub?.({ image: new Blob(['png']), pages: 1 });
+    expect(component.logoUrl).toBeNull();
+    expect(component.previewUrls).toEqual([]);
+  });
 });

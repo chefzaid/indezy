@@ -535,5 +535,49 @@ describe('ProjectFormComponent', () => {
       expect(comp.newClientName).toBe('ai.posting.unknownCompany');
       expect(comp.projectForm.value.description).toBe('Raw summary already here');
     });
+
+    it('covers query posting fallback, link preservation, longer capturedPosting, reference load failure, unsaved guard, and saved-without-id', () => {
+      spyOn(console, 'error');
+      const fixture = create(undefined, { from: 'link', url: 'https://board.example/1', posting: 'L'.repeat(200) });
+      offers.resolveLink.and.returnValue(of({ status: 'GONE', siteName: 'board.example' } as OfferLink));
+      clientService.getByFreelanceId.and.returnValue(throwError(() => new Error('down')));
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+
+      expect(notifications.error).toHaveBeenCalledWith('errors.loadingClients');
+      expect(comp.capturedPosting).toBe('L'.repeat(200));
+
+      // keepExternalLink does not overwrite existing link
+      comp.keepExternalLink('https://other.example/2');
+      expect(comp.projectForm.value.link).toBe('https://board.example/1');
+
+      // fillFromOffer preserves longer capturedPosting when scraped description is short (<120 chars)
+      comp.fillFromOffer({
+        status: 'POSTING', siteName: 'board.example',
+        draft: {
+          project: { role: 'Dev', dailyRate: 600, description: 'Short snippet', status: ProjectStatus.CONTACT, clientId: 1, middlemanId: 2, sourceId: 5 },
+          clientName: 'X', sourceName: 'Y'
+        }
+      });
+      expect(comp.projectForm.value.description).toBe('L'.repeat(200));
+
+      // unlinkOffer preserves real (non-NEW_RECORD) clientId, middlemanId, sourceId
+      comp.unlinkOffer();
+      expect(comp.projectForm.value.clientId).toBe(1);
+      expect(comp.projectForm.value.middlemanId).toBe(2);
+      expect(comp.projectForm.value.sourceId).toBe(5);
+
+      // hasUnsavedChanges & warnBeforeUnload
+      expect(comp.hasUnsavedChanges()).toBeTrue();
+      const unloadEvent = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      comp.warnBeforeUnload(unloadEvent);
+      expect(unloadEvent.defaultPrevented).toBeTrue();
+
+      // onSubmit returning project without id navigates to /projects list
+      projects.create.and.returnValue(of({} as ProjectDto));
+      comp.onSubmit();
+      expect(navigate).toHaveBeenCalledWith(['/projects'], { replaceUrl: true });
+      expect(comp.hasUnsavedChanges()).toBeFalse();
+    });
   });
 });

@@ -604,4 +604,37 @@ describe('AvailabilityEmailsComponent', () => {
     component['bookingPage'] = { slug: 'x', settings: { enabled: false } as BookingPage['settings'] } as BookingPage;
     expect(component.ownBody(solo)).toBeTruthy();
   });
+
+  it('personalises reminder subjects per recipient in FR and EN and handles blank/null reminder & filter edges', () => {
+    const { component, contacts } = create();
+    component.subject = 'Disponible chez {{company}}';
+    component.body = 'Bonjour {{firstName}}';
+    component.remind = true;
+    component.reminderBody = 'Relance {{firstName}}';
+    component.language = 'EN';
+    component.toggle(1);
+    component.toggle(2);
+    contacts.sendEmail.and.returnValue(of({} as ContactInteraction));
+    contacts.scheduleReminders.and.returnValue(of([]));
+
+    component.send();
+
+    expect(contacts.scheduleReminders).toHaveBeenCalledWith(3, [
+      { contactId: 1, subject: 'Re: Disponible chez Conseil', body: 'Relance Léa' },
+      { contactId: 2, subject: 'Re: Disponible chez Autre', body: 'Relance Marc Durand' }
+    ], 'EN');
+
+    // Blank reminderBody skips scheduleReminders; filter matches by email and handles null fields
+    contacts.scheduleReminders.calls.reset();
+    component.reminderBody = '   ';
+    component.toggle(1);
+    component.send();
+    expect(contacts.scheduleReminders).not.toHaveBeenCalled();
+
+    component.recipientQuery = 'lea@conseil';
+    expect(component.filteredRecipients().map(r => r.id)).toEqual([1]);
+    component.recipients = null;
+    expect(component.filteredRecipients()).toEqual([]);
+    expect(component.newTargets({ id: 1, name: 'X', startedAt: '', sent: 0, waiting: 0, answered: 0, opportunities: 0, won: 0, contactIds: undefined as never })).toEqual([]);
+  });
 });
