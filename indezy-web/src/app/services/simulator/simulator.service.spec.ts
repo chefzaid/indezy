@@ -34,6 +34,28 @@ describe('SimulatorService', () => {
     service.simulate(sampleInput).subscribe();
     http.expectOne(`${base}/simulate`).flush({});
 
+    service.expenses(sampleInput).subscribe();
+    http.expectOne(`${base}/expenses`).flush({});
+
+    service.vehicle(sampleInput).subscribe();
+    http.expectOne(`${base}/vehicle`).flush({});
+
+    service.levers(sampleInput).subscribe();
+    http.expectOne(`${base}/levers`).flush({});
+
+    service.sweep(sampleInput).subscribe();
+    http.expectOne(`${base}/sweep`).flush({});
+
+    service.crossover(sampleInput).subscribe();
+    req = http.expectOne(`${base}/crossover`);
+    expect(req.request.body).toEqual({ input: sampleInput, statuses: null });
+    req.flush({});
+
+    service.crossover(sampleInput, ['SASU_IS', 'EURL_IS']).subscribe();
+    req = http.expectOne(`${base}/crossover`);
+    expect(req.request.body.statuses).toEqual(['SASU_IS', 'EURL_IS']);
+    req.flush({});
+
     service.optimize(sampleInput, 'MAX_NET_CASH').subscribe();
     req = http.expectOne(`${base}/optimize`);
     expect(req.request.body).toEqual({ input: sampleInput, objective: 'MAX_NET_CASH' });

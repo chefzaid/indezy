@@ -6,8 +6,11 @@ import {
   AiReviewResponse,
   AreArceComparison,
   ComparisonResponse,
+  CrossoverResponse,
+  ExpensesBreakdown,
   HoldingProjection,
   LegalStatus,
+  LeversAnalysis,
   MultiYearProjection,
   MultiYearStep,
   OptimizationObjective,
@@ -18,7 +21,9 @@ import {
   SimulationInput,
   SimulationResult,
   SimulationScenario,
-  StaffRoiResult
+  StaffRoiResult,
+  SweepResponse,
+  VehicleComparison
 } from '../../models';
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +37,26 @@ export class SimulatorService {
 
   simulate(input: SimulationInput): Observable<SimulationResult> {
     return this.http.post<SimulationResult>(`${this.base}/simulate`, input);
+  }
+
+  expenses(input: SimulationInput): Observable<ExpensesBreakdown> {
+    return this.http.post<ExpensesBreakdown>(`${this.base}/expenses`, input);
+  }
+
+  vehicle(input: SimulationInput): Observable<VehicleComparison> {
+    return this.http.post<VehicleComparison>(`${this.base}/vehicle`, input);
+  }
+
+  levers(input: SimulationInput): Observable<LeversAnalysis> {
+    return this.http.post<LeversAnalysis>(`${this.base}/levers`, input);
+  }
+
+  sweep(input: SimulationInput): Observable<SweepResponse> {
+    return this.http.post<SweepResponse>(`${this.base}/sweep`, input);
+  }
+
+  crossover(input: SimulationInput, statuses?: readonly LegalStatus[]): Observable<CrossoverResponse> {
+    return this.http.post<CrossoverResponse>(`${this.base}/crossover`, { input, statuses: statuses ?? null });
   }
 
   optimize(input: SimulationInput, objective: OptimizationObjective): Observable<OptimizeResponse> {

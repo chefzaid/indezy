@@ -476,4 +476,51 @@ describe('SimulatorsComponent', () => {
     component.deleteScenario(sNullDesc);
     expect(component.editingScenarioId).toBe(99);
   }));
+
+  it('syncs monthly/yearly work rhythm, computes household parts, maps alert severities, and debounces recompute', fakeAsync(() => {
+    component.setWorkRhythmMode('month');
+    expect(component.workRhythmMode).toBe('month');
+    component.daysPerMonth = 18;
+    component.monthsPerYear = 11;
+    component.onMonthlyRhythmChange();
+    expect(component.input.billedDays).toBe(198);
+    expect(component.estimatedDaysPerMonth).toBe(16.5);
+    expect(component.estimatedWeeksOff).toBe(11);
+
+    component.setWorkRhythmMode('year');
+    component.input.billedDays = 220;
+    component.onYearlyDaysChange();
+    expect(component.daysPerMonth).toBe(20);
+
+    // Household parts: single 0 kids = 1, married 2 kids = 3, married 3 kids = 4
+    component.input.household.married = false;
+    component.input.household.children = 0;
+    expect(component.householdParts).toBe(1);
+    component.input.household.married = true;
+    component.input.household.children = 2;
+    expect(component.householdParts).toBe(3);
+    component.input.household.children = 3;
+    expect(component.householdParts).toBe(4);
+
+    // Alert severity mapping for backend WARNING / RISK and legacy WARN / ERROR / INFO
+    expect(component.alertIcon('RISK')).toBe('error');
+    expect(component.alertCssClass('RISK')).toBe('sev-risk');
+    expect(component.alertIcon('WARNING')).toBe('warning');
+    expect(component.alertCssClass('WARNING')).toBe('sev-warning');
+    expect(component.alertIcon('INFO')).toBe('info');
+    expect(component.alertCssClass('INFO')).toBe('sev-info');
+
+    // Debounced auto-recompute
+    api.compare.calls.reset();
+    component.view = 'lab';
+    component.scheduleRecompute();
+    tick(260);
+    expect(api.compare).toHaveBeenCalledTimes(1);
+    expect(api.simulate).toHaveBeenCalled();
+
+    component.view = 'holding';
+    component.scheduleRecompute();
+    tick(260);
+    expect(api.holding).toHaveBeenCalled();
+  }));
 });

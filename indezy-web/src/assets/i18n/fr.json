@@ -7349,7 +7349,8 @@
       "holding": "Holding & SCI",
       "reverse": "TJM inverse, ARE & ROI salarié",
       "projection": "Trajectoire pluriannuelle",
-      "scenarios": "Scénarios & Export EC"
+      "scenarios": "Scénarios & Export EC",
+      "expenses": "Simulateur de frais"
     },
     "presets": {
       "title": "Scénarios rapides :",
@@ -7360,7 +7361,10 @@
       "portageMayPee": "Portage + May + PEE",
       "sasuSpouse": "SASU + Conjoint salarié",
       "cumulMicroSasu": "Cumul Micro + SASU",
-      "holdingSci": "Holding + SCI"
+      "holdingSci": "Holding + SCI",
+      "cdiSasu": "CDI + SASU 0 €",
+      "selasLiberal": "SELAS Libéral",
+      "zfrrRural": "ZFRR Rural"
     },
     "inputs": {
       "tjm": "TJM (€ HT/jour)",
@@ -7371,7 +7375,33 @@
       "married": "Marié / PACS",
       "acre": "Éligible ACRE (Année 1)",
       "vfl": "Versement libératoire Micro",
-      "annualCaHt": "CA annuel HT"
+      "annualCaHt": "CA annuel HT",
+      "workMode": "Rythme facturé",
+      "workModeYear": "Par an",
+      "workModeMonth": "Par mois",
+      "daysPerMonth": "Jours / mois",
+      "monthsPerYear": "Mois / an",
+      "workRhythmHint": "≈ {{ perMonth }} j/mois · ~{{ weeksOff }} sem. off",
+      "activityYear": "Année d’activité",
+      "activityYearHint": "An 1 : 0 € CFE · An 2 : -50 % CFE",
+      "taxZone": "Zone fiscale",
+      "vatOptIn": "Assujetti TVA",
+      "pasPanelTitle": "Foyer fiscal & Taux PAS (impots.gouv.fr)",
+      "partsFiscalesOne": "1 part",
+      "partsFiscales": "{{ parts }} parts",
+      "personalPasRate": "Taux PAS actuel (%)",
+      "useCustomPas": "Appliquer mon taux PAS directement",
+      "cdiGross": "Salaire brut CDI (€/an)",
+      "rfrN2": "RFR N-2 (seuil VFL)",
+      "otherIncome": "Autres revenus foyer",
+      "impatriate": "Régime Impatrié (-30 %)",
+      "applyCdhr": "Plancher CDHR (20 %)",
+      "customPfu": "PFU perso (%)",
+      "effectiveIr": "Taux moyen IR",
+      "pasRegularization": "Régul. sept. N+1",
+      "pasToPay": "à payer",
+      "pasRefund": "remboursé",
+      "pasExact": "à l’équilibre"
     },
     "statuses": {
       "MICRO_BNC": "Micro-BNC (SSI)",
@@ -7389,7 +7419,11 @@
       "CUMUL_MICRO_SASU": "Cumul Micro + SASU",
       "CUMUL_PORTAGE_MICRO": "Cumul Portage + Micro",
       "HOLDING_SASU_IS": "Holding + SASU IS",
-      "HOLDING_EURL_IS": "Holding + EURL IS"
+      "HOLDING_EURL_IS": "Holding + EURL IS",
+      "SELARL_IS": "SELARL (IS libéral)",
+      "SELAS_IS": "SELAS (IS libéral)",
+      "CUMUL_CDI_MICRO": "Cumul CDI + Micro",
+      "CUMUL_CDI_SASU": "Cumul CDI + SASU"
     },
     "objectives": {
       "MAX_NET_CASH": "Maximiser le net immédiat",
@@ -7413,13 +7447,23 @@
       "quarters": "Trimestres"
     },
     "compare": {
-      "showAll": "Afficher les 16 statuts",
+      "showAll": "Afficher les 20 statuts",
       "showCore": "Afficher les 8 statuts clés",
       "showChart": "Afficher le graphique",
       "showChartTable": "Afficher le tableau accessible",
       "bestCash": "Meilleur net mensuel",
       "bestWealth": "Meilleure richesse totale",
-      "chartTitle": "Répartition du CA annuel par statut"
+      "chartTitle": "Répartition du CA annuel par statut",
+      "crossoverTitle": "Courbe de bascule par niveau de CA HT (40 k€ → 260 k€)",
+      "crossoverSubtitle": "Identifiez le statut optimal à chaque palier de chiffre d’affaires.",
+      "showCrossover": "Courbe de bascule CA",
+      "protectionTitle": "Scorecard de protection sociale",
+      "unemployment": "Chômage ARE",
+      "dailyAllowances": "Indemnités journalières",
+      "yes": "Couvert",
+      "no": "Non couvert",
+      "pumaOk": "Exonéré (0 €)",
+      "pumaWarn": "Taxe PUMa : {{ amount }} €"
     },
     "inspector": {
       "title": "Inspecteur de formules",
@@ -7484,7 +7528,33 @@
         "benefits": "CESU, ANCV, May / CSE & famille",
         "savings": "Épargne salariale & retraite",
         "expert": "Art, CIR/CII, PI & niches personnelles"
-      }
+      },
+      "sweetSpots": {
+        "zero": "0 € (ARE)",
+        "fourQuarters": "4 trimestres",
+        "noPuma": "Hors PUMa",
+        "maxAcre": "Max ACRE"
+      },
+      "dividendMode": "Fiscalité dividendes",
+      "dividendAuto": "Auto (optimal)",
+      "dividendPfu": "PFU 31,4 %",
+      "dividendBareme": "Barème (-40 %)",
+      "ccaBalance": "Compte courant associé (CCA)",
+      "ccaRate": "Taux intérêts CCA (%)",
+      "accidentRate": "Taux AT/MP (%)",
+      "perMadelin": "PER Madelin TNS (art. 154 bis)",
+      "perCarryForward": "Report plafond PER (5 ans)",
+      "donsPersonal": "Dons personnels (hors plaf. 10 k€)",
+      "donsColuche": "Organismes d’aide (75 % Coluche)",
+      "cultureVouchers": "Chèques culture (€/an)",
+      "transitPass": "Pass transport Navigo/TER (€/an)",
+      "ppv": "Prime PPV (€/an)",
+      "sweepTitle": "Courbe Salaire / Dividendes (0 % → 100 %)",
+      "sweepSubtitle": "Repères légaux : 4 trimestres, seuil PUMa et optimum patrimoine.",
+      "sweepLoad": "Actualiser la courbe",
+      "recommendedTitle": "Prochains leviers recommandés (gain exact)",
+      "applyLever": "Appliquer",
+      "leverApplied": "Levier appliqué et recalculé."
     },
     "holding": {
       "overhead": "Frais annuels de la Holding",
@@ -7498,7 +7568,12 @@
       "netInHolding": "Trésorerie nette Holding",
       "deferralGain": "Gain de report fiscal vs PFU",
       "breakEven": "Surplus seuil de rentabilité",
-      "sci10Yr": "Patrimoine net SCI à 10 ans"
+      "sci10Yr": "Patrimoine net SCI à 10 ans",
+      "opCoStatus": "Société opérationnelle",
+      "treasuryYield": "Rendement trésorerie CAT / Capi (%)",
+      "usufruitAmount": "Usufruit temporaire SCPI (€)",
+      "usufruitDuration": "Durée démembrement (ans)",
+      "usufruitYield": "Rendement brut SCPI (%)"
     },
     "reverse": {
       "tjmTitle": "Calculateur TJM inverse",
@@ -7549,6 +7624,71 @@
       "aiTraps": "Points de vigilance & risques",
       "aiCpaQuestions": "Questions à poser à votre expert-comptable",
       "aiNextActions": "Prochaines actions recommandées"
+    },
+    "taxZones": {
+      "NONE": "Aucune zone",
+      "ZFRR": "ZFRR / ZFRR+ (5 ans 100 %)",
+      "ZFU_TE": "ZFU-TE (plaf. 50 k€)",
+      "JEI": "JEI (charges R&D)"
+    },
+    "expenses": {
+      "title": "Simulateur de frais professionnels",
+      "periodMode": "Saisie des montants",
+      "monthly": "Par mois",
+      "annual": "Par an",
+      "forceOverhead": "Inclure comptable & CFE en Micro / Portage",
+      "totalOperatingHt": "Frais déductibles HT",
+      "taxFreeReimb": "Remboursements nets (IK/GD/Bureau)",
+      "recoverableVat": "TVA récupérable / an",
+      "lostVatMicro": "TVA perdue (Franchise Micro)",
+      "taxSavings": "Économie fiscale & sociale",
+      "realNetCost": "Coût réel net personnel",
+      "taxFundedHint": "{{ pct }} % financé par l’économie d’impôt & charges",
+      "cards": {
+        "meals": "1. Repas & Restaurants",
+        "mobility": "2. IK & Véhicule de société",
+        "subscriptions": "3. Abonnements, SaaS & Télécom",
+        "hardware": "4. Matériel & Amortissement",
+        "structure": "5. Structure, Banque, CFE & Assurances",
+        "office": "6. Bureau, Coworking & Domicile",
+        "travel": "7. Déplacements, Formations & Sous-traitance"
+      },
+      "soloMealDays": "Repas seul hors domicile (j/an)",
+      "soloMealAvgTtc": "Ticket moyen TTC (€)",
+      "soloMealHint": "DGFiP 2026 : déductible entre 5,45 € et 21,10 € / repas",
+      "businessMeals": "Repas d’affaires / clients (HT)",
+      "vehicleType": "Type de véhicule (IK)",
+      "vehicleTypes": {
+        "CAR": "Voiture",
+        "MOTORCYCLE": "Moto (> 50cc)",
+        "MOPED": "Cyclomoteur"
+      },
+      "companyVehicleCost": "Loyer / coût annuel véhicule société (TTC)",
+      "companyVehiclePrice": "Prix d’achat TTC (calcul AND)",
+      "companyVehicleCo2": "Émissions CO2 (g/km)",
+      "companyVehicleEv": "100 % Électrique Éco-score (AEN -70 % plaf. 4 641,60 €)",
+      "compareVehicleBtn": "Comparer IK vs Véhicule société",
+      "vehicleWinner": "Option gagnante",
+      "vehicleOptionIk": "Indemnités Kilométriques (IK)",
+      "vehicleOptionCompany": "Véhicule de Société",
+      "vehicleAdvantage": "Avantage net : +{{ amount }} €/an",
+      "saas": "Logiciels, Cloud, IA & abonnements (HT)",
+      "telecom": "Téléphone & Fibre pro (HT)",
+      "hwUnder500": "Petit matériel < 500 € HT (charge immédiate)",
+      "hwEquipment": "Équipement >= 500 € HT (amorti)",
+      "hwYears": "Durée amortissement (ans)",
+      "hwAmortPreview": "Dotation annuelle : {{ amount }} €/an (+ TVA 20 % récupérée An 1)",
+      "accountant": "Expert-comptable (HT)",
+      "bankInsurance": "Banque pro & RC Pro",
+      "cfe": "CFE annuelle",
+      "coworking": "Coworking / bureau externe (HT)",
+      "homeUtils": "Quote-part charges domicile (net)",
+      "homeRent": "Loyer bureau domicile versé au dirigeant (€/mois)",
+      "homeRentHint": "Micro-foncier 30 % + IR + 18,6 % PS",
+      "travel": "Transports, trains, hôtels (HT)",
+      "training": "Formations pro (HT)",
+      "subcontracting": "Sous-traitance (HT)",
+      "other": "Autres frais déductibles (HT)"
     }
   },
   "cashflow": {

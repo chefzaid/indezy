@@ -1,3 +1,5 @@
+import { VehicleType } from './expense.models';
+
 export type LegalStatus =
   | 'MICRO_BNC'
   | 'MICRO_BNC_CIPAV'
@@ -9,12 +11,18 @@ export type LegalStatus =
   | 'SARL_MINORITAIRE'
   | 'SASU_IS'
   | 'SASU_IR'
+  | 'SELARL_IS'
+  | 'SELAS_IS'
   | 'PORTAGE'
   | 'CAE'
   | 'CUMUL_MICRO_SASU'
   | 'CUMUL_PORTAGE_MICRO'
+  | 'CUMUL_CDI_MICRO'
+  | 'CUMUL_CDI_SASU'
   | 'HOLDING_SASU_IS'
   | 'HOLDING_EURL_IS';
+
+export type TaxZoneRegime = 'NONE' | 'ZFRR' | 'ZFU_TE' | 'JEI';
 
 export type OptimizationObjective =
   | 'MAX_NET_CASH'
@@ -33,6 +41,10 @@ export interface HouseholdInput {
   customPfuRate: number | null;
   applyCdhr: boolean;
   microVersementLiberatoire: boolean;
+  rfrN2: number | null;
+  useCustomPasRate: boolean;
+  personalPasRate: number | null;
+  cdiGrossAnnual: number;
 }
 
 export interface ExpensesInput {
@@ -56,6 +68,18 @@ export interface ExpensesInput {
   grandDeplacementParis: boolean;
   grandDeplacementMonthNumber: number;
   mealAloneDays: number;
+  forceStatusOverhead: boolean;
+  businessMealsAnnual: number;
+  soloMealAvgTtc: number | null;
+  telecomInternetAnnual: number;
+  hardwareUnder500Annual: number;
+  hardwareEquipmentPurchaseHt: number;
+  hardwareAmortizationYears: number;
+  trainingAnnual: number;
+  vehicleType: VehicleType;
+  companyVehiclePurchasePrice: number;
+  companyVehicleCo2Grams: number;
+  companyVehicleElectricEcoScore: boolean;
 }
 
 export interface RemunerationInput {
@@ -113,6 +137,14 @@ export interface OptimizationsInput {
   usufruitAmount: number;
   personalNichesAmount: number;
   girardinAmount: number;
+  perMadelinContribution: number;
+  perUnusedCarryForward: number;
+  donsPersonalAmount: number;
+  donsColuche: boolean;
+  usufruitDurationYears: number;
+  usufruitGrossYieldPercent: number;
+  treasuryYieldPercent: number;
+  holdingOpCoStatus: LegalStatus;
 }
 
 export interface SimulationInput {
@@ -126,6 +158,8 @@ export interface SimulationInput {
   expenses: ExpensesInput;
   remuneration: RemunerationInput;
   optimizations: OptimizationsInput;
+  activityYear: number;
+  taxZone: TaxZoneRegime;
 }
 
 export interface FormulaLine {
@@ -138,7 +172,7 @@ export interface FormulaLine {
 }
 
 export interface ComplianceAlert {
-  severity: 'INFO' | 'WARN' | 'ERROR';
+  severity: 'INFO' | 'WARNING' | 'RISK' | 'WARN' | 'ERROR';
   code: string;
   message: string;
   reference: string;
@@ -159,6 +193,96 @@ export interface OptimizationDelta {
   netGainAnnual: number;
   eligible: boolean;
   note: string;
+}
+
+export interface PasSummary {
+  effectiveIrRatePercent: number;
+  appliedPasRatePercent: number;
+  pasWithheldAnnual: number;
+  actualIrAnnual: number;
+  estimatedPasRegularization: number;
+  customPasMode: boolean;
+}
+
+export interface ExpensesBreakdown {
+  totalOperatingHt: number;
+  totalDeductibleHt: number;
+  hardwareAnnualAmortization: number;
+  soloMealsDeductible: number;
+  ikAmount: number;
+  grandDeplacementAmount: number;
+  homeOfficeReimbursed: number;
+  taxFreeReimbursementsTotal: number;
+  recoverableVatAnnual: number;
+  lostVatInMicroAnnual: number;
+  estimatedTaxSavingsAnnual: number;
+  realNetPersonalCostAnnual: number;
+  taxFundedPercent: number;
+}
+
+export interface RecommendedLever {
+  code: string;
+  label: string;
+  fieldKey: string;
+  suggestedAmount: number;
+  estimatedNetGainAnnual: number;
+  rationale: string;
+  reference: string;
+}
+
+export interface LeversAnalysis {
+  activeLeverDeltas: OptimizationDelta[];
+  recommendedLevers: RecommendedLever[];
+}
+
+export interface VehicleComparison {
+  ikAnnualAmount: number;
+  ikNetWealthImpact: number;
+  companyVehicleAnnualCost: number;
+  companyVehicleAndReintegration: number;
+  companyVehicleTvs: number;
+  companyVehicleTaxableAen: number;
+  companyVehicleNetWealthImpact: number;
+  recommended: 'IK' | 'COMPANY_VEHICLE';
+  annualAdvantage: number;
+  trail: FormulaLine[];
+}
+
+export interface SweepPoint {
+  salarySharePercent: number;
+  salaryGross: number;
+  dividendsGross: number;
+  netImmediateCashAnnual: number;
+  totalNetWealthAnnual: number;
+  socialAndTaxesTotal: number;
+  pumaTax: number;
+  retirementQuarters: number;
+}
+
+export interface SweepMarker {
+  code: string;
+  label: string;
+  salarySharePercent: number;
+}
+
+export interface SweepResponse {
+  status: LegalStatus;
+  points: SweepPoint[];
+  markers: SweepMarker[];
+  optimalWealthSharePercent: number;
+  optimalSafeSharePercent: number;
+}
+
+export interface CrossoverSeries {
+  status: LegalStatus;
+  netCashByRevenue: number[];
+  totalWealthByRevenue: number[];
+}
+
+export interface CrossoverResponse {
+  revenuePointsHt: number[];
+  series: CrossoverSeries[];
+  bestStatusByRevenue: LegalStatus[];
 }
 
 export interface SimulationResult {
@@ -184,6 +308,8 @@ export interface SimulationResult {
   dividendsGross: number;
   dividendsNet: number;
   socialProtection: SocialProtectionScore;
+  pasSummary?: PasSummary;
+  expensesBreakdown?: ExpensesBreakdown;
   formulaTrail: FormulaLine[];
   alerts: ComplianceAlert[];
   optimizationDeltas: OptimizationDelta[];
@@ -227,7 +353,7 @@ export interface AreArceComparison {
   maintienCorporateRetained: number;
   maintienTotalWealth: number;
   arceTotalWealth: number;
-  recommended: 'MAINTIEN' | 'ARCE';
+  recommended: 'MAINTIEN' | 'MAINTIEN_ARE' | 'ARCE';
   arceTrail: FormulaLine[];
   maintienTrail: FormulaLine[];
   alerts: ComplianceAlert[];
@@ -287,6 +413,7 @@ export interface MultiYearProjection {
   cumulativePerksAndSavings: number;
   cumulativeTotalWealth: number;
   totalRetirementQuarters: number;
+  alerts?: ComplianceAlert[];
 }
 
 export interface PrefillResponse {
@@ -340,10 +467,14 @@ export const ALL_LEGAL_STATUSES: readonly LegalStatus[] = [
   'SARL_MINORITAIRE',
   'SASU_IS',
   'SASU_IR',
+  'SELARL_IS',
+  'SELAS_IS',
   'PORTAGE',
   'CAE',
   'CUMUL_MICRO_SASU',
   'CUMUL_PORTAGE_MICRO',
+  'CUMUL_CDI_MICRO',
+  'CUMUL_CDI_SASU',
   'HOLDING_SASU_IS',
   'HOLDING_EURL_IS'
 ];
@@ -359,6 +490,8 @@ export const CORE_COMPARE_STATUSES: readonly LegalStatus[] = [
   'CUMUL_MICRO_SASU'
 ];
 
+export const TAX_ZONE_REGIMES: readonly TaxZoneRegime[] = ['NONE', 'ZFRR', 'ZFU_TE', 'JEI'];
+
 export function defaultSimulationInput(taxYear = 2026): SimulationInput {
   return {
     taxYear,
@@ -367,6 +500,8 @@ export function defaultSimulationInput(taxYear = 2026): SimulationInput {
     forfaitRevenue: 0,
     vatOptIn: true,
     status: 'SASU_IS',
+    activityYear: 3,
+    taxZone: 'NONE',
     household: {
       married: false,
       children: 0,
@@ -375,7 +510,11 @@ export function defaultSimulationInput(taxYear = 2026): SimulationInput {
       impatriateRegime: false,
       customPfuRate: null,
       applyCdhr: false,
-      microVersementLiberatoire: false
+      microVersementLiberatoire: false,
+      rfrN2: null,
+      useCustomPasRate: false,
+      personalPasRate: null,
+      cdiGrossAnnual: 0
     },
     expenses: {
       accountant: 2400,
@@ -397,7 +536,19 @@ export function defaultSimulationInput(taxYear = 2026): SimulationInput {
       grandDeplacementDays: 0,
       grandDeplacementParis: true,
       grandDeplacementMonthNumber: 1,
-      mealAloneDays: 0
+      mealAloneDays: 0,
+      forceStatusOverhead: false,
+      businessMealsAnnual: 0,
+      soloMealAvgTtc: 16,
+      telecomInternetAnnual: 0,
+      hardwareUnder500Annual: 0,
+      hardwareEquipmentPurchaseHt: 0,
+      hardwareAmortizationYears: 3,
+      trainingAnnual: 0,
+      vehicleType: 'CAR',
+      companyVehiclePurchasePrice: 0,
+      companyVehicleCo2Grams: 0,
+      companyVehicleElectricEcoScore: true
     },
     remuneration: {
       salaryShare: 0.55,
@@ -452,7 +603,15 @@ export function defaultSimulationInput(taxYear = 2026): SimulationInput {
       sciIsMode: true,
       usufruitAmount: 0,
       personalNichesAmount: 0,
-      girardinAmount: 0
+      girardinAmount: 0,
+      perMadelinContribution: 0,
+      perUnusedCarryForward: 0,
+      donsPersonalAmount: 0,
+      donsColuche: false,
+      usufruitDurationYears: 10,
+      usufruitGrossYieldPercent: 5.5,
+      treasuryYieldPercent: 0,
+      holdingOpCoStatus: 'SASU_IS'
     }
   };
 }

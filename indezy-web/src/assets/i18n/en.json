@@ -7349,7 +7349,8 @@
       "holding": "Holding & SCI",
       "reverse": "Reverse TJM, ARE & Staff ROI",
       "projection": "Multi-Year Trajectory",
-      "scenarios": "Saved Scenarios & Export"
+      "scenarios": "Saved Scenarios & Export",
+      "expenses": "Expenses simulator"
     },
     "presets": {
       "title": "Quick presets:",
@@ -7360,7 +7361,10 @@
       "portageMayPee": "Portage + May + PEE",
       "sasuSpouse": "SASU + Employed Spouse",
       "cumulMicroSasu": "Cumul Micro + SASU",
-      "holdingSci": "Holding + SCI"
+      "holdingSci": "Holding + SCI",
+      "cdiSasu": "CDI + €0 SASU",
+      "selasLiberal": "SELAS Regulated",
+      "zfrrRural": "ZFRR Rural Zone"
     },
     "inputs": {
       "tjm": "Daily rate (TJM)",
@@ -7371,7 +7375,33 @@
       "married": "Married / PACS",
       "acre": "ACRE eligible (Year 1)",
       "vfl": "Micro flat-rate IR (VFL)",
-      "annualCaHt": "Annual revenue HT"
+      "annualCaHt": "Annual revenue HT",
+      "workMode": "Billing rhythm",
+      "workModeYear": "Per year",
+      "workModeMonth": "Per month",
+      "daysPerMonth": "Days / month",
+      "monthsPerYear": "Months / year",
+      "workRhythmHint": "≈ {{ perMonth }} d/mo · ~{{ weeksOff }} wks off",
+      "activityYear": "Activity year",
+      "activityYearHint": "Yr 1: €0 CFE · Yr 2: -50% CFE",
+      "taxZone": "Tax zone",
+      "vatOptIn": "VAT registered",
+      "pasPanelTitle": "Household Tax & PAS Withholding Rate",
+      "partsFiscalesOne": "1 tax share",
+      "partsFiscales": "{{ parts }} tax shares",
+      "personalPasRate": "Current PAS rate (%)",
+      "useCustomPas": "Apply my PAS rate directly",
+      "cdiGross": "CDI gross salary (€/yr)",
+      "rfrN2": "RFR N-2 (VFL cap)",
+      "otherIncome": "Other household income",
+      "impatriate": "Impatriate regime (-30%)",
+      "applyCdhr": "CDHR 20% floor",
+      "customPfu": "Custom PFU (%)",
+      "effectiveIr": "Effective IR rate",
+      "pasRegularization": "Sept. N+1 balance",
+      "pasToPay": "to pay",
+      "pasRefund": "refund",
+      "pasExact": "balanced"
     },
     "statuses": {
       "MICRO_BNC": "Micro-BNC (SSI)",
@@ -7389,7 +7419,11 @@
       "CUMUL_MICRO_SASU": "Cumul Micro + SASU",
       "CUMUL_PORTAGE_MICRO": "Cumul Portage + Micro",
       "HOLDING_SASU_IS": "Holding + SASU IS",
-      "HOLDING_EURL_IS": "Holding + EURL IS"
+      "HOLDING_EURL_IS": "Holding + EURL IS",
+      "SELARL_IS": "SELARL (IS regulated)",
+      "SELAS_IS": "SELAS (IS regulated)",
+      "CUMUL_CDI_MICRO": "CDI + Micro combo",
+      "CUMUL_CDI_SASU": "CDI + SASU combo"
     },
     "objectives": {
       "MAX_NET_CASH": "Max immediate net cash",
@@ -7413,13 +7447,23 @@
       "quarters": "Quarters"
     },
     "compare": {
-      "showAll": "Show all 16 statuses",
+      "showAll": "Show all 20 statuses",
       "showCore": "Show 8 core statuses",
       "showChart": "Show chart",
       "showChartTable": "Show accessible table",
       "bestCash": "Best net cash",
       "bestWealth": "Best total wealth",
-      "chartTitle": "Annual revenue breakdown by status"
+      "chartTitle": "Annual revenue breakdown by status",
+      "crossoverTitle": "Revenue Crossover Curve (€40k → €260k CA HT)",
+      "crossoverSubtitle": "Identify the winning legal status at every annual revenue milestone.",
+      "showCrossover": "Revenue crossover curve",
+      "protectionTitle": "Social Protection Scorecard",
+      "unemployment": "Unemployment (ARE)",
+      "dailyAllowances": "Sick daily allowances",
+      "yes": "Covered",
+      "no": "Not covered",
+      "pumaOk": "Exempt (€0)",
+      "pumaWarn": "PUMa tax: €{{ amount }}"
     },
     "inspector": {
       "title": "Formula audit trail",
@@ -7484,7 +7528,33 @@
         "benefits": "CESU, ANCV, May / CSE & family",
         "savings": "Employee savings & retirement",
         "expert": "Art, CIR/CII, IP & personal niches"
-      }
+      },
+      "sweetSpots": {
+        "zero": "€0 (ARE)",
+        "fourQuarters": "4 quarters",
+        "noPuma": "No PUMa",
+        "maxAcre": "Max ACRE"
+      },
+      "dividendMode": "Dividend tax mode",
+      "dividendAuto": "Auto (optimal)",
+      "dividendPfu": "PFU 31.4%",
+      "dividendBareme": "Barème (-40%)",
+      "ccaBalance": "Shareholder current account (CCA)",
+      "ccaRate": "CCA interest rate (%)",
+      "accidentRate": "AT/MP work-injury rate (%)",
+      "perMadelin": "TNS Madelin PER (art. 154 bis)",
+      "perCarryForward": "Unused PER carry-forward (5y)",
+      "donsPersonal": "Personal charitable donations",
+      "donsColuche": "Coluche 75% charities",
+      "cultureVouchers": "Culture vouchers (€/yr)",
+      "transitPass": "Transit pass Navigo/TER (€/yr)",
+      "ppv": "PPV bonus (€/yr)",
+      "sweepTitle": "Salary / Dividend Sweep Curve (0% → 100%)",
+      "sweepSubtitle": "Statutory markers: 4 quarters, PUMa floor, and wealth optimum.",
+      "sweepLoad": "Refresh curve",
+      "recommendedTitle": "Recommended Next Levers (exact gain)",
+      "applyLever": "Apply",
+      "leverApplied": "Lever applied and recalculated."
     },
     "holding": {
       "overhead": "Annual holding overhead",
@@ -7498,7 +7568,12 @@
       "netInHolding": "Net cash in Holding",
       "deferralGain": "Tax deferral gain vs PFU",
       "breakEven": "Holding break-even surplus",
-      "sci10Yr": "SCI 10-year projected equity"
+      "sci10Yr": "SCI 10-year projected equity",
+      "opCoStatus": "Operating company",
+      "treasuryYield": "Corporate treasury yield (%)",
+      "usufruitAmount": "SCPI temporary usufruit (€)",
+      "usufruitDuration": "Usufruit duration (yrs)",
+      "usufruitYield": "SCPI gross yield (%)"
     },
     "reverse": {
       "tjmTitle": "Reverse TJM calculator",
@@ -7549,6 +7624,71 @@
       "aiTraps": "Compliance traps to check",
       "aiCpaQuestions": "Questions to ask your accountant",
       "aiNextActions": "Recommended next actions"
+    },
+    "taxZones": {
+      "NONE": "No tax zone",
+      "ZFRR": "ZFRR / ZFRR+ (5y 100%)",
+      "ZFU_TE": "ZFU-TE (€50k cap)",
+      "JEI": "JEI (R&D payroll)"
+    },
+    "expenses": {
+      "title": "Professional Expenses Simulator",
+      "periodMode": "Input cadence",
+      "monthly": "Monthly",
+      "annual": "Annual",
+      "forceOverhead": "Include CPA & CFE in Micro / Portage",
+      "totalOperatingHt": "Deductible expenses HT",
+      "taxFreeReimb": "Tax-free reimbursements (IK/GD/Home)",
+      "recoverableVat": "Recoverable VAT / yr",
+      "lostVatMicro": "Lost VAT (Micro franchise)",
+      "taxSavings": "Tax & social savings",
+      "realNetCost": "True personal net cost",
+      "taxFundedHint": "{{ pct }}% funded by tax & social savings",
+      "cards": {
+        "meals": "1. Meals & Restaurants",
+        "mobility": "2. Mileage (IK) & Company Vehicle",
+        "subscriptions": "3. Subscriptions, SaaS & Telecom",
+        "hardware": "4. Hardware & Amortization",
+        "structure": "5. Structure, Banking, CFE & Insurance",
+        "office": "6. Office, Coworking & Home Office",
+        "travel": "7. Travel, Training & Subcontracting"
+      },
+      "soloMealDays": "Solo out-of-home meal days / yr",
+      "soloMealAvgTtc": "Average meal receipt TTC (€)",
+      "soloMealHint": "DGFiP 2026: deductible between €5.45 and €21.10 / meal",
+      "businessMeals": "Client / business meals (HT)",
+      "vehicleType": "Vehicle type (IK)",
+      "vehicleTypes": {
+        "CAR": "Car",
+        "MOTORCYCLE": "Motorcycle (> 50cc)",
+        "MOPED": "Moped"
+      },
+      "companyVehicleCost": "Company car annual cost / LLD (TTC)",
+      "companyVehiclePrice": "Vehicle purchase price TTC (AND)",
+      "companyVehicleCo2": "CO2 emissions (g/km)",
+      "companyVehicleEv": "100% Electric Eco-score (-70% AEN cap €4,641.60)",
+      "compareVehicleBtn": "Compare IK vs Company Car",
+      "vehicleWinner": "Winning option",
+      "vehicleOptionIk": "Mileage Allowances (IK)",
+      "vehicleOptionCompany": "Company Vehicle",
+      "vehicleAdvantage": "Net advantage: +{{ amount }} €/yr",
+      "saas": "Software, Cloud, AI & subscriptions (HT)",
+      "telecom": "Phone & pro fiber (HT)",
+      "hwUnder500": "Small equipment < €500 HT (immediate)",
+      "hwEquipment": "Hardware >= €500 HT (amortized)",
+      "hwYears": "Amortization period (yrs)",
+      "hwAmortPreview": "Annual depreciation: {{ amount }} €/yr (+ 20% VAT recovered Yr 1)",
+      "accountant": "Accountant / CPA (HT)",
+      "bankInsurance": "Pro bank & liability insurance",
+      "cfe": "Annual CFE tax",
+      "coworking": "Coworking / external office (HT)",
+      "homeUtils": "Home office utilities share (tax-free)",
+      "homeRent": "Home office rent paid to director (€/mo)",
+      "homeRentHint": "Micro-foncier 30% + IR + 18.6% PS",
+      "travel": "Transport, trains, hotels (HT)",
+      "training": "Professional training (HT)",
+      "subcontracting": "Subcontracting (HT)",
+      "other": "Other deductible expenses (HT)"
     }
   },
   "cashflow": {

@@ -1,29 +1,18 @@
-# Simulateurs financiers & fiscaux
+# Simulateurs fiscaux & financiers (2026 / 2027)
 
-L'espace **Simulateurs** vous permet de comparer les principaux statuts juridiques français du freelance, de tester des leviers d'optimisation légaux et de préparer vos échanges avec votre expert-comptable.
+Le module **Simulateurs** vous permet de modéliser l'ensemble de votre situation de freelance en France selon les barèmes officiels **LFI / LFSS 2026** (PFU 31,4 %, PASS 48 060 €, décote IR 2026, ACRE dégressive 75–100 % PASS, abattement EV AEN 70 % plafonné à 4 641,60 €).
 
-> **Avertissement :** les calculs reposent sur les barèmes législatifs français (LFSS / LFI 2026 et projections 2027) à titre purement indicatif. Ils ne remplacent pas le conseil d'un expert-comptable ou d'un avocat fiscaliste.
+## 1. Paramètres de base, Rythme de travail & Taux PAS
+- **TJM & rythme facturé :** basculez librement entre saisie **par an** (`jours/an`) et **par mois** (`jours/mois × mois/an`) ; le CA HT annuel et les semaines de congés/intercontrat se mettent à jour en direct.
+- **Année d'activité & Zone fiscale :** l'année 1 applique l'exonération CFE création (et -50 % en année 2). Les zones **ZFRR / ZFRR+**, **ZFU-TE** et **JEI** s'appliquent aux régimes réels.
+- **Foyer fiscal & Taux PAS (`impots.gouv.fr`) :**
+  - *Mode Barème exact :* indiquez votre taux PAS actuel pour estimer votre **régularisation IR de septembre N+1** (solde à payer ou remboursement).
+  - *Mode Taux PAS direct :* appliquez directement votre taux PAS sans détailler les revenus du foyer.
 
-## 1. Comparateur de statuts
+## 2. Simulateur de frais professionnels
+Un onglet dédié (saisie **mensuelle ou annuelle**) couvre les 7 postes clés : repas seul (barème DGFiP 2026 5,45 € – 21,10 €) et repas clients, **Indemnités Kilométriques (IK)** avec comparateur direct **IK vs Véhicule de société Électrique (-70 % AEN)**, SaaS/télécom, matériel `< 500 € HT` vs équipement amorti sur 3 ans, structure/CFE, bureau domicile (Micro-foncier 30 % + 18,6 % PS) et Grand Déplacement URSSAF. Le bandeau affiche en direct la **TVA récupérable**, la **TVA perdue en Micro franchise** et le **coût réel net après impôts**.
 
-Préremplissez vos données en un clic depuis votre espace de travail (TJM, jours facturés, frais, kilomètres et forme juridique) ou choisissez un scénario prédéfini (*Micro + ACRE*, *SASU + Maintien ARE*, *SASU + ARCE 60%*, *EURL + Madelin*, *Portage + May + PEE*, *SASU + Conjoint salarié*, *Cumul Micro + SASU*, *Holding + SCI*).
+## 3. Comparateur 20 statuts & Optimisation
+Comparez jusqu'à **20 statuts** (Micro BNC/CIPAV/BIC, EI IR/IS, EURL IR/IS, SARL, SASU IR/IS, **SELARL**, **SELAS**, Portage, CAE, Cumuls Micro/SASU/Portage/**CDI**, Holding), explorez la **courbe de bascule CA**, la **courbe Salaire / Dividendes** avec repères légaux (4 trimestres, seuil PUMa, optimum), et appliquez en 1 clic les **prochains leviers recommandés** à gain marginal exact.
 
-Le tableau compare jusqu'à 16 statuts sur le chiffre d'affaires HT, les charges sociales, l'impôt sur les sociétés, l'impôt sur le revenu / PFU (31,4 % en 2026) / taxe PUMa, le net immédiat, les avantages exonérés, la trésorerie conservée, la richesse totale et l'équivalent salaire brut CDI. Cliquez sur n'importe quelle ligne pour ouvrir **l'inspecteur de formules** et les **alertes de conformité** (plafonds Micro, franchises TVA, 4 trimestres de retraite, taxe PUMa, délai ACRE de 60 jours).
-
-## 2. Laboratoire d'optimisation & Auto-Optimisation
-
-Ajustez le curseur **salaire / dividendes** ou cliquez sur **Auto-Optimiser** selon votre objectif (*Net immédiat*, *Richesse totale*, *Net sécurisé avec 4 trimestres et hors PUMa*, *Net optimal sous ARE*). Activez ensuite les leviers par paliers (*Essentiel*, *Optimisé*, *Expert*) : indemnités kilométriques, vélo de fonction, grand déplacement, frais de repas, CESU préfinancé, chèques-vacances ANCV, May / avantages CSE, PEE / PERCOL / intéressement, PER individuel, rachat de trimestres VPLR, œuvres d'art (art. 238 bis AB), mécénat, CIR / CII, redevance de marque, IP Box et niches fiscales personnelles.
-
-## 3. Architecte Holding, Mère-Fille & SCI
-
-Modélisez le passage par une Holding (régime mère-fille à 5 % de quote-part ou intégration fiscale à 1 %), le gain de report fiscal par rapport à une distribution personnelle immédiate, le seuil de rentabilité de la Holding et l'acquisition immobilière en SCI à l'IS ou à l'IR.
-
-## 4. TJM inverse, ARE vs ARCE & ROI d'un salarié
-
-- **TJM inverse** : indiquez votre revenu net mensuel cible pour connaître le TJM requis par statut.
-- **ARE vs ARCE** : comparez sur 12 à 36 mois le maintien mensuel de l'ARE (avec 0 € de rémunération SASU) face au capital ARCE (60 % − 3 % de prélèvements, avec lissage au système du quotient).
-- **ROI 1er salarié** : mesurez si l'embauche d'un salarié (ex. conjoint à temps partiel) débloque suffisamment d'épargne salariale et d'avantages (PEE, PERCOL, intéressement, PPV, chèques CSE) pour être financièrement positive.
-
-## 5. Trajectoire pluriannuelle, scénarios et dossier Expert-Comptable
-
-Construisez une trajectoire sur 3 à 10 ans (par ex. Micro avec ACRE → SASU sous ARE → EURL ou Holding), sauvegardez vos scénarios, comparez-les côte à côte, exportez un **dossier PDF de briefing pour votre expert-comptable** ou un fichier CSV, et lancez une **revue fiscale IA** pour lister les points de vigilance et les questions clés.
+> **Avertissement :** Outil indicatif d'aide à la préparation avec votre expert-comptable ; ne constitue pas un conseil fiscal ou juridique personnalisé.

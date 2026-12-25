@@ -38,43 +38,150 @@
 
   <!-- Shared baseline inputs bar -->
   <mat-card class="shared-inputs-card">
-    <mat-card-content class="inputs-grid">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'simulators.inputs.tjm' | translate }}</mat-label>
-        <input matInput type="number" min="0" max="50000" step="10" [(ngModel)]="input.tjm" autocomplete="off" data-sim-tjm>
-        <span matTextSuffix>€</span>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'simulators.inputs.billedDays' | translate }}</mat-label>
-        <input matInput type="number" min="0" max="365" [(ngModel)]="input.billedDays" autocomplete="off" data-sim-days>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'simulators.inputs.forfaitRevenue' | translate }}</mat-label>
-        <input matInput type="number" min="0" step="500" [(ngModel)]="input.forfaitRevenue" autocomplete="off">
-        <span matTextSuffix>€</span>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'simulators.inputs.children' | translate }}</mat-label>
-        <input matInput type="number" min="0" max="12" [(ngModel)]="input.household.children" autocomplete="off">
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'simulators.inputs.spouseIncome' | translate }}</mat-label>
-        <input matInput type="number" min="0" step="1000" [(ngModel)]="input.household.spouseTaxableIncome" autocomplete="off">
-        <span matTextSuffix>€</span>
-      </mat-form-field>
-      <div class="toggles-cell">
-        <mat-checkbox [(ngModel)]="input.household.married">{{ 'simulators.inputs.married' | translate }}</mat-checkbox>
-        <mat-checkbox [(ngModel)]="input.remuneration.acreEligible">{{ 'simulators.inputs.acre' | translate }}</mat-checkbox>
-        <mat-checkbox [(ngModel)]="input.household.microVersementLiberatoire">{{ 'simulators.inputs.vfl' | translate }}</mat-checkbox>
+    <mat-card-content class="baseline-stack">
+      <div class="inputs-grid">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'simulators.inputs.tjm' | translate }}</mat-label>
+          <input matInput type="number" min="0" max="50000" step="10" [(ngModel)]="input.tjm" (ngModelChange)="scheduleRecompute()" autocomplete="off" data-sim-tjm>
+          <span matTextSuffix>€</span>
+        </mat-form-field>
+
+        <div class="rhythm-cell">
+          <mat-button-toggle-group [value]="workRhythmMode" (change)="setWorkRhythmMode($event.value)" class="compact-toggle" [attr.aria-label]="'simulators.inputs.workMode' | translate" data-sim-rhythm-toggle>
+            <mat-button-toggle value="year">{{ 'simulators.inputs.workModeYear' | translate }}</mat-button-toggle>
+            <mat-button-toggle value="month">{{ 'simulators.inputs.workModeMonth' | translate }}</mat-button-toggle>
+          </mat-button-toggle-group>
+          @if (workRhythmMode === 'year') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'simulators.inputs.billedDays' | translate }}</mat-label>
+              <input matInput type="number" min="0" max="365" [(ngModel)]="input.billedDays" (ngModelChange)="onYearlyDaysChange()" autocomplete="off" data-sim-days>
+            </mat-form-field>
+          } @else {
+            <div class="two-col">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'simulators.inputs.daysPerMonth' | translate }}</mat-label>
+                <input matInput type="number" min="0" max="31" [(ngModel)]="daysPerMonth" (ngModelChange)="onMonthlyRhythmChange()" autocomplete="off" data-sim-days-month>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'simulators.inputs.monthsPerYear' | translate }}</mat-label>
+                <input matInput type="number" min="1" max="12" [(ngModel)]="monthsPerYear" (ngModelChange)="onMonthlyRhythmChange()" autocomplete="off" data-sim-months-year>
+              </mat-form-field>
+            </div>
+          }
+          <span class="rhythm-hint">{{ 'simulators.inputs.workRhythmHint' | translate: { perMonth: estimatedDaysPerMonth, weeksOff: estimatedWeeksOff } }}</span>
+        </div>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'simulators.inputs.forfaitRevenue' | translate }}</mat-label>
+          <input matInput type="number" min="0" step="500" [(ngModel)]="input.forfaitRevenue" (ngModelChange)="scheduleRecompute()" autocomplete="off">
+          <span matTextSuffix>€</span>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'simulators.inputs.activityYear' | translate }}</mat-label>
+          <mat-select [(ngModel)]="input.activityYear" (selectionChange)="scheduleRecompute()" data-sim-activity-year>
+            @for (yr of activityYears; track yr) {
+              <mat-option [value]="yr">{{ 'simulators.inputs.activityYear' | translate }} {{ yr }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'simulators.inputs.taxZone' | translate }}</mat-label>
+          <mat-select [(ngModel)]="input.taxZone" (selectionChange)="scheduleRecompute()" data-sim-tax-zone>
+            @for (z of taxZones; track z) {
+              <mat-option [value]="z">{{ 'simulators.taxZones.' + z | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <div class="toggles-cell">
+          <mat-checkbox [(ngModel)]="input.vatOptIn" (ngModelChange)="scheduleRecompute()" data-sim-vat-optin>{{ 'simulators.inputs.vatOptIn' | translate }}</mat-checkbox>
+          <mat-checkbox [(ngModel)]="input.remuneration.acreEligible" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.acre' | translate }}</mat-checkbox>
+          <mat-checkbox [(ngModel)]="input.household.microVersementLiberatoire" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.vfl' | translate }}</mat-checkbox>
+        </div>
+
+        <div class="ca-preview">
+          <span class="ca-label">{{ 'simulators.inputs.annualCaHt' | translate }}</span>
+          <strong class="ca-value" data-sim-ca-preview>{{ annualRevenuePreview | number:'1.0-0' }} €</strong>
+          <button mat-flat-button color="primary" type="button" (click)="runCompare(); runLab()" data-sim-recompute>
+            <mat-icon>refresh</mat-icon>
+            {{ 'simulators.recompute' | translate }}
+          </button>
+        </div>
       </div>
-      <div class="ca-preview">
-        <span class="ca-label">{{ 'simulators.inputs.annualCaHt' | translate }}</span>
-        <strong class="ca-value" data-sim-ca-preview>{{ annualRevenuePreview | number:'1.0-0' }} €</strong>
-        <button mat-flat-button color="primary" type="button" (click)="runCompare(); runLab()" data-sim-recompute>
-          <mat-icon>refresh</mat-icon>
-          {{ 'simulators.recompute' | translate }}
+
+      <!-- Household tax & personal PAS rate strip -->
+      <div class="pas-strip">
+        <button mat-stroked-button type="button" (click)="showPasPanel = !showPasPanel" data-sim-toggle-pas>
+          <mat-icon>{{ showPasPanel ? 'expand_less' : 'tune' }}</mat-icon>
+          {{ 'simulators.inputs.pasPanelTitle' | translate }}
+          <span class="pas-parts-pill">{{ (householdParts === 1 ? 'simulators.inputs.partsFiscalesOne' : 'simulators.inputs.partsFiscales') | translate: { parts: householdParts } }}</span>
         </button>
+        @if (activePasSummary; as pas) {
+          <div class="pas-live-badges" data-sim-pas-badges>
+            <span class="badge-chip">
+              {{ 'simulators.inputs.effectiveIr' | translate }}: <strong>{{ pas.effectiveIrRatePercent | number:'1.1-1' }} %</strong>
+            </span>
+            @if (input.household.personalPasRate !== null && !pas.customPasMode) {
+              <span class="badge-chip" [class.sev-warning]="pas.estimatedPasRegularization > 500" [class.cash]="pas.estimatedPasRegularization < -500">
+                {{ 'simulators.inputs.pasRegularization' | translate }}:
+                <strong>
+                  {{ pas.estimatedPasRegularization > 0 ? '+' : '' }}{{ pas.estimatedPasRegularization | number:'1.0-0' }} €
+                </strong>
+                ({{ (pas.estimatedPasRegularization > 50 ? 'simulators.inputs.pasToPay' : (pas.estimatedPasRegularization < -50 ? 'simulators.inputs.pasRefund' : 'simulators.inputs.pasExact')) | translate }})
+              </span>
+            }
+          </div>
+        }
       </div>
+
+      @if (showPasPanel) {
+        <div class="inputs-grid pas-grid" data-sim-pas-panel>
+          <div class="toggles-cell">
+            <mat-checkbox [(ngModel)]="input.household.married" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.married' | translate }}</mat-checkbox>
+            <mat-checkbox [(ngModel)]="input.household.useCustomPasRate" (ngModelChange)="scheduleRecompute()" data-sim-custom-pas-toggle>{{ 'simulators.inputs.useCustomPas' | translate }}</mat-checkbox>
+          </div>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.inputs.personalPasRate' | translate }}</mat-label>
+            <input matInput type="number" min="0" max="45" step="0.5" [(ngModel)]="input.household.personalPasRate" (ngModelChange)="scheduleRecompute()" autocomplete="off" data-sim-pas-rate>
+            <span matTextSuffix>%</span>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.inputs.children' | translate }}</mat-label>
+            <input matInput type="number" min="0" max="12" [(ngModel)]="input.household.children" (ngModelChange)="scheduleRecompute()" autocomplete="off">
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.inputs.spouseIncome' | translate }}</mat-label>
+            <input matInput type="number" min="0" step="1000" [(ngModel)]="input.household.spouseTaxableIncome" (ngModelChange)="scheduleRecompute()" autocomplete="off">
+            <span matTextSuffix>€</span>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.inputs.cdiGross' | translate }}</mat-label>
+            <input matInput type="number" min="0" step="1000" [(ngModel)]="input.household.cdiGrossAnnual" (ngModelChange)="scheduleRecompute()" autocomplete="off" data-sim-cdi-gross>
+            <span matTextSuffix>€</span>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.inputs.otherIncome' | translate }}</mat-label>
+            <input matInput type="number" min="0" step="1000" [(ngModel)]="input.household.otherPersonalIncome" (ngModelChange)="scheduleRecompute()" autocomplete="off">
+            <span matTextSuffix>€</span>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.inputs.rfrN2' | translate }}</mat-label>
+            <input matInput type="number" min="0" step="1000" [(ngModel)]="input.household.rfrN2" (ngModelChange)="scheduleRecompute()" autocomplete="off">
+            <span matTextSuffix>€</span>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'simulators.inputs.customPfu' | translate }}</mat-label>
+            <input matInput type="number" min="0" max="50" step="0.2" [(ngModel)]="input.household.customPfuRate" (ngModelChange)="scheduleRecompute()" autocomplete="off">
+            <span matTextSuffix>%</span>
+          </mat-form-field>
+          <div class="toggles-cell">
+            <mat-checkbox [(ngModel)]="input.household.impatriateRegime" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.impatriate' | translate }}</mat-checkbox>
+            <mat-checkbox [(ngModel)]="input.household.applyCdhr" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.applyCdhr' | translate }}</mat-checkbox>
+          </div>
+        </div>
+      }
     </mat-card-content>
   </mat-card>
 
@@ -221,8 +328,8 @@
                 @if (detail.alerts.length) {
                   <div class="alerts-list">
                     @for (a of detail.alerts; track $index) {
-                      <div class="alert-item" [class]="'sev-' + a.severity.toLowerCase()">
-                        <mat-icon aria-hidden="true">{{ a.severity === 'ERROR' ? 'error' : (a.severity === 'WARN' ? 'warning' : 'info') }}</mat-icon>
+                      <div class="alert-item" [class]="alertCssClass(a.severity)">
+                        <mat-icon aria-hidden="true">{{ alertIcon(a.severity) }}</mat-icon>
                         <div>
                           <strong>{{ a.code }}</strong> — {{ a.message }}
                           @if (a.reference) { <span class="ref">({{ a.reference }})</span> }

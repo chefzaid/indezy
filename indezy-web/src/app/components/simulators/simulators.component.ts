@@ -11,6 +11,7 @@ import {
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, debounceTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -34,17 +35,20 @@ import {
   AreMode,
   CORE_COMPARE_STATUSES,
   ComparisonResponse,
+  ComplianceAlert,
   HoldingProjection,
   LegalStatus,
   MultiYearProjection,
   MultiYearStep,
   OptimizationObjective,
   OptimizeResponse,
+  PasSummary,
   ReverseTjmResult,
   SimulationInput,
   SimulationResult,
   SimulationScenario,
   StaffRoiResult,
+  TAX_ZONE_REGIMES,
   defaultSimulationInput
 } from '../../models';
 import { SimulatorService } from '../../services/simulator/simulator.service';
@@ -54,6 +58,7 @@ import { saveBlob } from '../../shared/utils/download-file';
 
 export type SimulatorView = 'compare' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
 export type DisclosureTier = 'essential' | 'optimized' | 'expert';
+export type WorkRhythmMode = 'year' | 'month';
 
 interface SimulatorPreset {
   id: string;
@@ -101,6 +106,8 @@ export class SimulatorsComponent implements OnInit {
   @ViewChild('compareChart') compareChartRef?: ElementRef<HTMLCanvasElement>;
 
   readonly allStatuses = ALL_LEGAL_STATUSES;
+  readonly taxZones = TAX_ZONE_REGIMES;
+  readonly activityYears: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
   readonly areModes: readonly AreMode[] = ['NONE', 'MAINTIEN', 'ARCE'];
   readonly objectives: readonly OptimizationObjective[] = [
     'MAX_NET_CASH',
@@ -253,11 +260,52 @@ export class SimulatorsComponent implements OnInit {
           sciIsMode: true
         }
       })
+    },
+    {
+      id: 'cdi-sasu',
+      labelKey: 'simulators.presets.cdiSasu',
+      apply: base => ({
+        ...base,
+        tjm: 600,
+        billedDays: 60,
+        status: 'CUMUL_CDI_SASU',
+        household: { ...base.household, cdiGrossAnnual: 60000 },
+        remuneration: { ...base.remuneration, salaryShare: 0, distributeDividends: true }
+      })
+    },
+    {
+      id: 'selas-liberal',
+      labelKey: 'simulators.presets.selasLiberal',
+      apply: base => ({
+        ...base,
+        tjm: 750,
+        billedDays: 210,
+        status: 'SELAS_IS',
+        remuneration: { ...base.remuneration, salaryShare: 0.65, shareCapital: 10000 }
+      })
+    },
+    {
+      id: 'zfrr-rural',
+      labelKey: 'simulators.presets.zfrrRural',
+      apply: base => ({
+        ...base,
+        tjm: 650,
+        billedDays: 210,
+        status: 'SASU_IS',
+        activityYear: 1,
+        taxZone: 'ZFRR'
+      })
     }
   ];
 
+  private readonly recompute$ = new Subject<void>();
+
   view: SimulatorView = 'compare';
   disclosureTier: DisclosureTier = 'essential';
+  workRhythmMode: WorkRhythmMode = 'year';
+  daysPerMonth = 19;
+  monthsPerYear = 11;
+  showPasPanel = false;
   showAllStatuses = false;
   showChartTable = false;
 
@@ -322,7 +370,80 @@ export class SimulatorsComponent implements OnInit {
     return (this.input.tjm || 0) * (this.input.billedDays || 0) + (this.input.forfaitRevenue || 0);
   }
 
+  get estimatedDaysPerMonth(): number {
+    return Math.round(((this.input.billedDays || 0) / 12) * 10) / 10;
+  }
+
+  get estimatedWeeksOff(): number {
+    const offDays = Math.max(0, 253 - (this.input.billedDays || 0));
+    return Math.round((offDays / 5) * 10) / 10;
+  }
+
+  get householdParts(): number {
+    const base = this.input.household.married ? 2 : 1;
+    const kids = Math.max(0, this.input.household.children || 0);
+    return base + (kids <= 2 ? kids * 0.5 : 1 + (kids - 2));
+  }
+
+  get activePasSummary(): PasSummary | null {
+    return (this.view === 'lab' ? this.labResult?.pasSummary : this.inspectedResult?.pasSummary) ?? null;
+  }
+
+  setWorkRhythmMode(mode: WorkRhythmMode): void {
+    this.workRhythmMode = mode;
+    if (mode === 'month') {
+      const m = Math.max(1, Math.min(12, this.monthsPerYear || 11));
+      this.daysPerMonth = Math.max(0, Math.min(31, Math.round((this.input.billedDays || 0) / m)));
+    }
+    this.cdr.markForCheck();
+  }
+
+  onMonthlyRhythmChange(): void {
+    const d = Math.max(0, Math.min(31, Number(this.daysPerMonth) || 0));
+    const m = Math.max(1, Math.min(12, Number(this.monthsPerYear) || 1));
+    this.input.billedDays = Math.min(365, Math.round(d * m));
+    this.scheduleRecompute();
+  }
+
+  onYearlyDaysChange(): void {
+    const m = Math.max(1, Math.min(12, this.monthsPerYear || 11));
+    this.daysPerMonth = Math.max(0, Math.min(31, Math.round((this.input.billedDays || 0) / m)));
+    this.scheduleRecompute();
+  }
+
+  scheduleRecompute(): void {
+    this.recompute$.next();
+  }
+
+  alertIcon(severity: ComplianceAlert['severity']): string {
+    if (severity === 'RISK' || severity === 'ERROR') {
+      return 'error';
+    }
+    if (severity === 'WARNING' || severity === 'WARN') {
+      return 'warning';
+    }
+    return 'info';
+  }
+
+  alertCssClass(severity: ComplianceAlert['severity']): string {
+    if (severity === 'RISK' || severity === 'ERROR') {
+      return 'sev-risk';
+    }
+    if (severity === 'WARNING' || severity === 'WARN') {
+      return 'sev-warning';
+    }
+    return 'sev-info';
+  }
+
   ngOnInit(): void {
+    this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.runCompare();
+      if (this.view === 'lab') {
+        this.runLab();
+      } else if (this.view === 'holding') {
+        this.runHolding();
+      }
+    });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const requested = params.get('view') as SimulatorView | null;
       if (requested && VIEWS.includes(requested)) {
@@ -370,6 +491,7 @@ export class SimulatorsComponent implements OnInit {
   applyPreset(preset: SimulatorPreset): void {
     this.selectedPresetId = preset.id;
     this.input = preset.apply(defaultSimulationInput(this.input.taxYear));
+    this.daysPerMonth = Math.round((this.input.billedDays || 0) / Math.max(1, this.monthsPerYear));
     this.optimizeResult = null;
     this.runCompare();
     if (this.view === 'lab') {
