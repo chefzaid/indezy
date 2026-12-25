@@ -1,7 +1,13 @@
+import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilder, FormGroup } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { AuthService } from '../../../services/auth/auth.service';
+import { NotificationService } from '../../../services/notification/notification.service';
+import { ProjectService } from '../../../services/project/project.service';
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { SkillNames } from '../../../shared/utils/skill-names';
 import { ProfileSkillsEditorComponent, SUGGESTED_SKILLS } from './profile-skills-editor.component';
@@ -199,5 +205,103 @@ describe('ProfileSkillsEditorComponent', () => {
     expect(form.value.skills).toEqual(['JavaScript', 'Golang', 'Kubernetes']);
     expect(form.value.skillDetails.JavaScript).toEqual({ level: 'ADVANCED', years: 5 });
     expect(component.merges).toEqual([]);
+  });
+
+  it('handles drag-and-drop, bounds guards, inline edit guards/merges and removing the edited skill', () => {
+    create(['Java', 'JS', 'JavaScript'], { JS: { level: 'EXPERT', years: 7 }, JavaScript: { years: 3 } });
+
+    // Same-index drop & out-of-bounds moveSkill are no-ops
+    form.markAsPristine();
+    component.drop({ previousIndex: 0, currentIndex: 0 } as CdkDragDrop<string[]>);
+    component.moveSkill(0, -1);
+    component.moveSkill(2, 1);
+    expect(form.dirty).toBeFalse();
+
+    // Valid drop reorders and marks dirty
+    component.drop({ previousIndex: 0, currentIndex: 2 } as CdkDragDrop<string[]>);
+    expect(form.value.skills).toEqual(['JS', 'JavaScript', 'Java']);
+    expect(form.dirty).toBeTrue();
+
+    // commitEdit guards: not editing, blank, unchanged, comma
+    component.commitEdit();
+    component.startEdit('Java');
+    component.editValue = '   ';
+    component.commitEdit();
+    component.startEdit('Java');
+    component.editValue = 'Java';
+    component.commitEdit();
+    component.startEdit('Java');
+    component.editValue = 'Java, Kotlin';
+    component.commitEdit();
+    expect(form.value.skills).toEqual(['JS', 'JavaScript', 'Java']);
+
+    // Inline rename onto an existing skill merges missing detail fields without overwriting existing ones
+    component.startEdit('JS');
+    component.editValue = 'JavaScript';
+    component.commitEdit();
+    expect(form.value.skills).toEqual(['JavaScript', 'Java']);
+    expect(form.value.skillDetails.JavaScript).toEqual({ level: 'EXPERT', years: 3 });
+
+    // Removing the skill currently being edited cancels edit state
+    component.startEdit('Java');
+    component.remove('Java');
+    expect(component.editingSkill).toBeNull();
+    expect(component.editValue).toBe('');
+  });
+
+  it('renames a skill across the workspace via dialog and handles cancel and errors', () => {
+    const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    const projectService = jasmine.createSpyObj<ProjectService>('ProjectService', ['renameTag']);
+    const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    let userId: number | null = null;
+    TestBed.configureTestingModule({
+      imports: [ProfileSkillsEditorComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: SkillNamesService, useValue: { names$: of(new SkillNames({})) } },
+        { provide: MatDialog, useValue: dialog },
+        { provide: ProjectService, useValue: projectService },
+        { provide: AuthService, useValue: { getUser: () => (userId ? { id: userId } : null) } },
+        { provide: NotificationService, useValue: notifications }
+      ]
+    });
+    form = new FormBuilder().group({ skills: [['Java', 'Go']], skillDetails: [{ Java: { years: 8 } }] });
+    fixture = TestBed.createComponent(ProfileSkillsEditorComponent);
+    component = fixture.componentInstance;
+    component.form = form;
+    fixture.detectChanges();
+
+    // No user -> cannot rename across workspace
+    expect(component.canRenameAcrossWorkspace).toBeFalse();
+    component.openWorkspaceRename();
+    expect(dialog.open).not.toHaveBeenCalled();
+
+    userId = 42;
+    expect(component.canRenameAcrossWorkspace).toBeTrue();
+
+    // Dialog cancelled -> no API call
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
+    component.openWorkspaceRename();
+    expect(projectService.renameTag).not.toHaveBeenCalled();
+
+    // Dialog confirmed -> updates local skill without marking form dirty & notifies
+    form.markAsPristine();
+    dialog.open.and.returnValue({ afterClosed: () => of({ from: 'Java', to: 'Java 25' }) } as never);
+    projectService.renameTag.and.returnValue(of(3));
+    component.openWorkspaceRename();
+    expect(projectService.renameTag).toHaveBeenCalledWith(42, 'Java', 'Java 25');
+    expect(form.value.skills).toEqual(['Java 25', 'Go']);
+    expect(form.value.skillDetails['Java 25']).toEqual({ years: 8 });
+    expect(form.dirty).toBeFalse();
+    expect(notifications.success).toHaveBeenCalledWith('projects.skills.renameSuccess', 3000, { count: 3 });
+
+    // Error handling: 400 refused and 500 generic error
+    dialog.open.and.returnValue({ afterClosed: () => of({ from: 'Go', to: 'Rust' }) } as never);
+    projectService.renameTag.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    component.openWorkspaceRename();
+    expect(notifications.error).toHaveBeenCalledWith('projects.skills.renameRefused');
+
+    projectService.renameTag.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.openWorkspaceRename();
+    expect(notifications.error).toHaveBeenCalledWith('projects.skills.renameError');
   });
 });

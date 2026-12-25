@@ -3,8 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject, of, throwError } from 'rxjs';
 import { AiDebrief, InterviewStepDto, ProjectDto, ProjectNote, ProjectStatus, StepStatus } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
@@ -28,9 +28,10 @@ describe('AiDebriefDialogComponent', () => {
 
   let dialog: jasmine.SpyObj<MatDialog>;
 
-  function create(status?: ProjectStatus, project?: ProjectDto) {
+  function create(status?: ProjectStatus, project?: ProjectDto, loadedSteps?: InterviewStepDto[], lang?: string) {
     ai = jasmine.createSpyObj('AiService', ['debrief']);
-    steps = jasmine.createSpyObj('InterviewStepService', ['create']);
+    steps = jasmine.createSpyObj('InterviewStepService', ['create', 'getByProjectIdOrderByDate', 'updateStatus']);
+    steps.getByProjectIdOrderByDate.and.returnValue(of(loadedSteps ?? []));
     projects = jasmine.createSpyObj('ProjectService', ['addProjectNote', 'updateStatus']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
@@ -59,6 +60,9 @@ describe('AiDebriefDialogComponent', () => {
     });
     // The component's own dialog module provides the dialog service: replaced where it is looked for.
     TestBed.overrideProvider(MatDialog, { useValue: dialog });
+    if (lang) {
+      TestBed.inject(TranslateService).use(lang);
+    }
     const fixture = TestBed.createComponent(AiDebriefDialogComponent);
     fixture.detectChanges();
     return fixture;
@@ -269,5 +273,51 @@ describe('AiDebriefDialogComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('.error')).not.toBeNull();
     expect(element.querySelector('[data-ai-debrief-notes]')).not.toBeNull();
+  });
+
+  it('loads the latest finishable step, marks it validated/failed with guards, and supports EN debrief & empty-checklist rounds', () => {
+    const first: InterviewStepDto = { id: 10, title: 'Intro', status: StepStatus.PLANNED, projectId: 9, version: 1 };
+    const latest: InterviewStepDto = { id: 11, title: 'Tech', status: StepStatus.WAITING_FEEDBACK, projectId: 9, version: 2 };
+    const alreadyDone: InterviewStepDto = { id: 12, title: 'Old', status: StepStatus.VALIDATED, projectId: 9, version: 1 };
+    const fixture = create(ProjectStatus.CONTACT, undefined, [first, latest, alreadyDone], 'en');
+    const component = fixture.componentInstance;
+
+    expect(component.finishableStep).toEqual(latest);
+
+    ai.debrief.and.returnValue(of({ ...debrief, nextSteps: [] }));
+    write(fixture, 'Great interview.');
+    component.read();
+    fixture.detectChanges();
+    expect(ai.debrief).toHaveBeenCalledWith(9, 'Great interview.', 'EN');
+
+    // Guard when step has no id
+    component.markStep({ title: 'NoId', status: StepStatus.PLANNED, projectId: 9 }, StepStatus.VALIDATED);
+    expect(steps.updateStatus).not.toHaveBeenCalled();
+
+    // Error path resets updatingStep
+    steps.updateStatus.and.returnValue(throwError(() => new Error('500')));
+    component.markStep(latest, StepStatus.FAILED);
+    expect(component.updatingStep).toBeFalse();
+    expect(component.stepUpdated).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('ai.debrief.stepUpdateError');
+
+    // Success path guards concurrent clicks and closes with true
+    const pending = new Subject<InterviewStepDto>();
+    steps.updateStatus.and.returnValue(pending);
+    component.markStep(latest, StepStatus.VALIDATED);
+    component.markStep(latest, StepStatus.VALIDATED);
+    expect(steps.updateStatus).toHaveBeenCalledTimes(2);
+    expect(steps.updateStatus.calls.mostRecent().args).toEqual([11, StepStatus.VALIDATED, 2]);
+    pending.next({ ...latest, status: StepStatus.VALIDATED });
+    pending.complete();
+    expect(component.stepUpdated).toBeTrue();
+    expect(notifications.success).toHaveBeenCalledWith('ai.debrief.stepUpdated');
+    component.close();
+    expect(dialogRef.close).toHaveBeenCalledWith(true);
+
+    // Adding a round when nextSteps is empty omits checklist
+    steps.create.and.returnValue(of({ id: 99 } as InterviewStepDto));
+    component.addRound('CTO call');
+    expect(steps.create).toHaveBeenCalledWith({ projectId: 9, title: 'CTO call', status: StepStatus.TO_PLAN });
   });
 });

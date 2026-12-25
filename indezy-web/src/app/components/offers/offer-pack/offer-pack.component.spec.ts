@@ -222,4 +222,71 @@ describe('OfferPackComponent', () => {
     expect(notifSvc.success).toHaveBeenCalledWith('ai.pack.savedToProject');
     expect(emitted).toBeTrue();
   });
+
+  it('preloads an existing autopilot pack, handles closest lookup errors and saves to an already-imported project', () => {
+    const autoAi = jasmine.createSpyObj('AiService', ['applicationPack', 'autopilotPackForOffer']);
+    const autoCv = jasmine.createSpyObj('CvProfileService', ['closestToOffer', 'dossier']);
+    const autoOffers = jasmine.createSpyObj('OfferService', ['importOffer']);
+    const autoProjects = jasmine.createSpyObj('ProjectService', ['addProjectNote']);
+    const autoNotif = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    const autoClipboard = jasmine.createSpyObj('Clipboard', ['copy']);
+    autoClipboard.copy.and.returnValue(true);
+    autoCv.closestToOffer.and.returnValue(throwError(() => new Error('down')));
+    autoAi.autopilotPackForOffer.and.returnValue(of({
+      subject: null,
+      message: 'Pre-drafted message',
+      screening: ['Remote? — Full remote', 'Standalone note'],
+      rate: null
+    }));
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [OfferPackComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: autoAi },
+        { provide: OfferService, useValue: autoOffers },
+        { provide: ProjectService, useValue: autoProjects },
+        { provide: ProjectAttachmentService, useValue: jasmine.createSpyObj('ProjectAttachmentService', ['upload']) },
+        { provide: CvProfileService, useValue: autoCv },
+        { provide: CvVersionService, useValue: jasmine.createSpyObj('CvVersionService', ['create']) },
+        { provide: NotificationService, useValue: autoNotif },
+        { provide: Clipboard, useValue: autoClipboard },
+        { provide: UserManagementService, useValue: {} }
+      ]
+    });
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const f = TestBed.createComponent(OfferPackComponent);
+    f.componentRef.setInput('offerId', 8);
+    f.componentRef.setInput('importedProjectId', 99);
+    f.detectChanges();
+
+    const comp = f.componentInstance;
+    expect(comp.closest).toBeNull();
+    expect(comp.pack?.message).toBe('Pre-drafted message');
+    expect(comp.pack?.screening).toEqual([
+      { question: 'Remote?', answer: 'Full remote' },
+      { question: 'Standalone note', answer: '' }
+    ]);
+
+    // Copy without subject copies raw message only; downloadClosest is a no-op when closest is null
+    comp.copy();
+    expect(autoClipboard.copy).toHaveBeenCalledWith('Pre-drafted message');
+    comp.downloadClosest();
+    expect(autoCv.dossier).not.toHaveBeenCalled();
+
+    // Saving when importedProjectId is set skips offers.importOffer
+    autoProjects.addProjectNote.and.returnValue(of({ id: 2 } as ProjectNote));
+    comp.addToPipeline();
+    expect(autoOffers.importOffer).not.toHaveBeenCalled();
+    expect(autoProjects.addProjectNote).toHaveBeenCalledWith(99, jasmine.any(String));
+    expect(navigate).toHaveBeenCalledWith(['/projects', 99]);
+
+    // prepare() does nothing when neither offerId nor projectId is set
+    comp.offerId = undefined;
+    comp.projectId = undefined;
+    comp.prepare();
+    expect(autoAi.applicationPack).not.toHaveBeenCalled();
+  });
 });
