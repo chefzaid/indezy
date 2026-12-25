@@ -10,7 +10,7 @@ const REPORTABLE_DURATION = 6000;
 /** After a session ended, the pages' own errors for the requests it refused are held back this long: its message stays. */
 const SESSION_ENDED_QUIET_MS = 5000;
 /** Pages open without an account, where **Report** would lead to the sign-in page. */
-const PUBLIC_PAGES = /^\/($|en\/?$|en\/help|aide|login|register|forgot-password|reset-password|verify-email|help|legal|contact|market-report|p\/|book\/|testimonial|activity-report|network-invitation|emails\/|documents-pack|shared-cv|404)/;
+const PUBLIC_PAGES = /^\/($|en\/?$|en\/help|en\/tjm-calculator|en\/facturx-checker|aide|calculateur-tjm|verificateur-facturx|mission-portal|login|register|forgot-password|reset-password|verify-email|help|legal|contact|market-report|p\/|book\/|testimonial|activity-report|network-invitation|emails\/|documents-pack|shared-cv|404)/;
 
 /**
  * Centralized snackbar notifications: translates the message key and applies

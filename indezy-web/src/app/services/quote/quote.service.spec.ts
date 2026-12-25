@@ -38,6 +38,13 @@ describe('QuoteService', () => {
     service.downloadDocx(4).subscribe();
     expect(expectOne(call => call.url.endsWith('/quotes/4/docx')).request.responseType).toBe('blob');
     expect(sent.map(request => request.request.context.get(SILENT_HTTP_ERRORS))).toEqual(Array(10).fill(true));
+
+    service.extend(4).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/quotes/4/extend')).request.method).toBe('POST');
+    service.extend(4, 30).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/quotes/4/extend?validityDays=30')).request.method).toBe('POST');
+    service.sendByEmail(4, { contactId: 2, subject: 'Quote', body: 'Attached', copy: true }).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/quotes/4/email')).request.body).toEqual({ contactId: 2, subject: 'Quote', body: 'Attached', copy: true });
     http.verify();
   });
 });

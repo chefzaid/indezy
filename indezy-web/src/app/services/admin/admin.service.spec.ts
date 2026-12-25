@@ -57,4 +57,41 @@ describe('AdminService', () => {
     expect(dashboard.request.params.get('days')).toBe('30');
     expect(dashboard.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
+
+  it('calls overview, account filters, security actions, AI spend, features, offer sites, and sanctions', () => {
+    service.overview().subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/overview')).request.method).toBe('GET');
+
+    service.accounts('alice', 0, 'all').subscribe();
+    const allReq = http.expectOne(c => c.url.endsWith('/admin/accounts'));
+    expect(allReq.request.params.has('status')).toBeFalse();
+
+    service.accounts('bob', 2, 'disabled' as never).subscribe();
+    const filteredReq = http.expectOne(c => c.url.endsWith('/admin/accounts'));
+    expect(filteredReq.request.params.get('status')).toBe('disabled');
+    expect(filteredReq.request.params.get('page')).toBe('2');
+
+    service.forceSignOut(4).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/accounts/4/sign-out')).request.method).toBe('POST');
+    service.resetTwoFactor(4).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/accounts/4/reset-2fa')).request.method).toBe('POST');
+    service.resendVerification(4).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/accounts/4/resend-verification')).request.method).toBe('POST');
+
+    service.aiSpend().subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/ai-spend')).request.params.has('month')).toBeFalse();
+    service.aiSpend('2026-11').subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/ai-spend')).request.params.get('month')).toBe('2026-11');
+
+    service.offerSites().subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/offer-sites')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.features().subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/features')).request.method).toBe('GET');
+    service.setFeature('AI' as never, false).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/features/AI')).request.body).toEqual({ enabled: false });
+    service.sanctioned().subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/network/sanctioned')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.liftSanction(9).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/network/sanctioned/9')).request.method).toBe('DELETE');
+  });
 });

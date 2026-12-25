@@ -77,15 +77,39 @@ describe('NotificationService', () => {
 
   it('shows an error on a page open without an account without Report, and server text as a success', () => {
     const page = location.pathname;
-    history.replaceState(history.state, '', '/p/jane-doe');
-    try {
-      service.errorText('Server text');
-      // Report would lead to the sign-in page: the error closes as any other.
-      expect(snackBar.open.calls.mostRecent().args).toEqual(['Server text', 'Close', { duration: 3000, panelClass: ['error-snackbar'] }]);
-    } finally {
-      history.replaceState(history.state, '', page);
+    for (const publicPath of ['/p/jane-doe', '/calculateur-tjm', '/en/tjm-calculator', '/verificateur-facturx', '/en/facturx-checker', '/mission-portal/tok']) {
+      history.replaceState(history.state, '', publicPath);
+      try {
+        service.errorText('Server text');
+        // Report would lead to the sign-in page: the error closes as any other.
+        expect(snackBar.open.calls.mostRecent().args).toEqual(['Server text', 'Close', { duration: 3000, panelClass: ['error-snackbar'] }]);
+      } finally {
+        history.replaceState(history.state, '', page);
+      }
     }
     service.successText('Imported');
     expect(snackBar.open.calls.mostRecent().args).toEqual(['Imported', 'Close', { duration: 3000, panelClass: ['success-snackbar'] }]);
+  });
+
+  it('offers errorWithAction and suppresses it during the sessionEnded quiet window', () => {
+    let triggered = 0;
+    service.errorWithAction('saved', 'undo', undefined, { count: 1 }).subscribe(() => triggered++);
+    expect(snackBar.open).toHaveBeenCalledWith('Saved 1', 'Undo', { duration: 6000, panelClass: ['error-snackbar'] });
+    action.next();
+    expect(triggered).toBe(1);
+
+    // Default duration on successWithAction
+    service.successWithAction('saved', 'undo').subscribe();
+    expect(snackBar.open.calls.mostRecent().args[2]).toEqual({ duration: 3000, panelClass: ['success-snackbar'] });
+
+    // Quiet window returns EMPTY without opening snackbar
+    snackBar.open.calls.reset();
+    service.sessionEnded();
+    snackBar.open.calls.reset();
+    let quietEmitted = false;
+    service.errorWithAction('saved', 'undo').subscribe(() => quietEmitted = true);
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(quietEmitted).toBeFalse();
+    service.release();
   });
 });
