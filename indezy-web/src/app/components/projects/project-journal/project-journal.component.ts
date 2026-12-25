@@ -315,7 +315,7 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     if (!exchange.id || !exchange.contactId) {
       return;
     }
-    this.confirmDialog.confirm({ messageKey: 'contacts.interactions.deleteConfirm', danger: true }).subscribe(confirmed => {
+    this.confirmDialog.confirm({ messageKey: 'contacts.interactions.confirmDelete', danger: true }).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }

@@ -58,13 +58,28 @@ test('every static translation key used in a template exists in both languages',
   };
   walk(root);
 
+  const patterns = [
+    /'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'\s*\|\s*translate/g,
+    /messageKey="([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)"/g,
+    /notifications?(?:Service)?\.(?:success|error|info|warning|warn|successWithAction|errorWithAction)\(\s*'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'/g,
+    /(?:titleKey|messageKey|confirmKey|cancelKey|labelKey|amountLabelKey|amountHintKey|attachmentHintKey):\s*'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'/g,
+    /countKey\(\s*'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'/g,
+    /\.copy\([^,]+,\s*'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'/g,
+    /(?:translate|i18n)\.(?:instant|get)\(\s*'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'\s*[,)]/g
+  ];
+
   const missing = [];
   for (const file of files) {
     const content = readFileSync(file, 'utf8');
-    for (const match of content.matchAll(/'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'\s*\|\s*translate/g)) {
-      const key = match[1];
-      if (!en.has(key) || !fr.has(key)) {
-        missing.push(`${file.slice(root.length + 1)}: ${key}`);
+    for (const pattern of patterns) {
+      for (const match of content.matchAll(pattern)) {
+        const key = match[1];
+        if (key.endsWith('.')) {
+          continue;
+        }
+        if (!en.has(key) || !fr.has(key)) {
+          missing.push(`${file.slice(root.length + 1)}: ${key}`);
+        }
       }
     }
   }
