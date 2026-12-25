@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { PublicCompliancePack } from '../../models';
 import { ComplianceService } from '../../services/compliance/compliance.service';
@@ -20,7 +20,7 @@ describe('CompliancePackComponent', () => {
   };
 
   function create(fragment: string | null, answer = of(pack)): HTMLElement {
-    service = jasmine.createSpyObj('ComplianceService', ['publicPack', 'publicDocument']);
+    service = jasmine.createSpyObj('ComplianceService', ['publicPack', 'publicDocument', 'publicZip']);
     service.publicPack.and.returnValue(answer);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     TestBed.configureTestingModule({
@@ -73,5 +73,61 @@ describe('CompliancePackComponent', () => {
 
   it('says when no document is shared any more', () => {
     expect(create('token', of({ ...pack, documents: [] })).textContent).toContain('No document is shared any more.');
+  });
+
+  it('downloads all documents as ZIP, guards duplicate downloads, and formats sizes', () => {
+    service = jasmine.createSpyObj('ComplianceService', ['publicPack', 'publicDocument', 'publicZip']);
+    service.publicPack.and.returnValue(of(pack));
+    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    TestBed.configureTestingModule({
+      imports: [CompliancePackComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        provideRouter([]),
+        { provide: ComplianceService, useValue: service },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ActivatedRoute, useValue: { snapshot: { fragment: 'tok-zip' } } }
+      ]
+    });
+    const fixture = TestBed.createComponent(CompliancePackComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Duplicate single-doc download ignored while in flight
+    const pendingDoc = new Subject<Blob>();
+    service.publicDocument.and.returnValue(pendingDoc);
+    component.download(pack.documents[0]);
+    component.download(pack.documents[0]);
+    expect(service.publicDocument).toHaveBeenCalledTimes(1);
+    pendingDoc.complete();
+
+    // downloadAll: busy guard, success, and error
+    const pendingZip = new Subject<Blob>();
+    service.publicZip.and.returnValue(pendingZip);
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    component.downloadAll();
+    component.downloadAll();
+    expect(service.publicZip).toHaveBeenCalledTimes(1);
+    pendingZip.next(new Blob(['PK']));
+    pendingZip.complete();
+    expect(link.download).toBe('compliance-pack.zip');
+    expect(component.downloadingZip).toBeFalse();
+
+    service.publicZip.and.returnValue(throwError(() => new Error('down')));
+    component.downloadAll();
+    expect(notifications.error).toHaveBeenCalledWith('compliance.pack.downloadError');
+
+    component.pack = { ...pack, documents: [] };
+    service.publicZip.calls.reset();
+    component.downloadAll();
+    expect(service.publicZip).not.toHaveBeenCalled();
+
+    expect(component.formatSize(undefined)).toBe('');
+    expect(component.formatSize(0)).toBe('');
+    expect(component.formatSize(500)).toBe('500 B');
+    expect(component.formatSize(2048)).toBe('2 KB');
+    expect(component.formatSize(2 * 1024 * 1024)).toBe('2.0 MB');
   });
 });

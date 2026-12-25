@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
@@ -81,5 +82,59 @@ describe('EmailsUnsubscribeComponent', () => {
     offers.publicSearchEmails.and.returnValue(of({ searchName: 'Java à Lyon', frequency: 'DAILY', language: 'FR' }));
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-unsubscribe-failed] button')?.click();
     expect(text(fixture)).toContain('Java à Lyon');
+  });
+
+  it('supports non-saved-search kinds, fragment stream, and unsubscribeAll success/error', () => {
+    offers = jasmine.createSpyObj('OfferService', ['publicSearchEmails', 'unsubscribeSearchEmails']);
+    TestBed.configureTestingModule({
+      imports: [EmailsUnsubscribeComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: OfferService, useValue: offers },
+        { provide: ActivatedRoute, useValue: { fragment: of('tok-digest'), snapshot: { fragment: 'tok-digest', data: { kind: 'weekly-digest' } } } }
+      ]
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(EmailsUnsubscribeComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    const statusReq = http.expectOne(req => req.url.endsWith('/public/weekly-digest/status') && req.method === 'GET');
+    expect(statusReq.request.headers.get('X-Email-Token')).toBe('tok-digest');
+    statusReq.flush({ subscribed: true, language: 'FR' });
+    expect(component.subscribed).toBeTrue();
+    expect(component.isStopped).toBeFalse();
+
+    component.unsubscribe();
+    const unsubReq = http.expectOne(req => req.url.endsWith('/public/weekly-digest/unsubscribe') && req.method === 'POST');
+    unsubReq.flush({ subscribed: false, language: 'FR' });
+    expect(component.subscribed).toBeFalse();
+    expect(component.isStopped).toBeTrue();
+
+    component.unsubscribeAll();
+    const allReq = http.expectOne(req => req.url.endsWith('/public/weekly-digest/unsubscribe-all') && req.method === 'POST');
+    allReq.flush({});
+    expect(component.allStopped).toBeTrue();
+
+    component.unsubscribeAll();
+    const allErr = http.expectOne(req => req.url.endsWith('/public/weekly-digest/unsubscribe-all') && req.method === 'POST');
+    allErr.flush('err', { status: 500, statusText: 'Error' });
+    expect(component.failed).toBeTrue();
+
+    // Load error on non-saved-search kind
+    component.load();
+    const loadErr = http.expectOne(req => req.url.endsWith('/public/weekly-digest/status'));
+    loadErr.flush('missing', { status: 404, statusText: 'Not Found' });
+    expect(component.invalidLink).toBeTrue();
+
+    // saved-search unsubscribeAll updates view
+    component.kind = 'saved-search';
+    component.unsubscribeAll();
+    const savedAll = http.expectOne(req => req.url.endsWith('/public/saved-search-emails/unsubscribe-all'));
+    savedAll.flush({ searchName: 'Java', frequency: 'OFF', language: 'FR' });
+    expect(component.view?.frequency).toBe('OFF');
+    http.verify();
   });
 });

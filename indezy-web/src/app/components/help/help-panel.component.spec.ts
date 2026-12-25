@@ -1,7 +1,7 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -21,6 +21,9 @@ describe('HelpPanelComponent', () => {
     expect(helpArticleFor('/network/messages').slug).toBe('network');
     expect(helpArticleFor('/profile#billing').slug).toBe('account');
     expect(helpArticleFor('/somewhere').slug).toBe('getting-started');
+    expect(helpArticleFor('/aide/invoices-quotes').slug).toBe('invoices-quotes');
+    expect(helpArticleFor('/en/help/simulators').slug).toBe('simulators');
+    expect(helpArticleFor('/help/nonexistent-slug').slug).toBe(HELP_ARTICLES[0].slug);
   });
 
   it('shows the article and closes as it opens the full one', () => {
@@ -104,4 +107,64 @@ describe('HelpPanelComponent', () => {
     await new Promise(resolve => setTimeout(resolve));
     expect(scroll).toHaveBeenCalledTimes(1);
   });
+
+  it('handles internal help links, app links, external links, unknown slug fallback, and clearSearch', fakeAsync(() => {
+    const close = jasmine.createSpy('close');
+    TestBed.configureTestingModule({
+      imports: [HelpPanelComponent, TranslateModule.forRoot()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: { slug: 'does-not-exist' } },
+        { provide: MatDialogRef, useValue: { close } }]
+    });
+    const router = TestBed.inject(Router);
+    const navSpy = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    const fixture = TestBed.createComponent(HelpPanelComponent);
+    const panel = fixture.componentInstance;
+    fixture.detectChanges();
+
+    // Unknown slug falls back to the first article
+    expect(panel.article).toBe(HELP_ARTICLES[0]);
+
+    // Known /help/:slug link switches article inside the panel
+    expect(panel.handleLink('/help/simulators#rates')).toBeTrue();
+    expect(panel.article.slug).toBe('simulators');
+    expect(close).not.toHaveBeenCalled();
+
+    // External link returns false and does not close or navigate
+    expect(panel.handleLink('https://example.com')).toBeFalse();
+    expect(close).not.toHaveBeenCalled();
+    expect(navSpy).not.toHaveBeenCalled();
+
+    // Unknown /help/:slug falls through to internal route navigation and closes
+    expect(panel.handleLink('/help/unknown-article')).toBeTrue();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(navSpy).toHaveBeenCalledWith('/help/unknown-article');
+
+    // Regular internal link closes and navigates
+    expect(panel.handleLink('/invoices')).toBeTrue();
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(navSpy).toHaveBeenCalledWith('/invoices');
+
+    // clearSearch is a no-op when query is empty
+    const emptyEvent = new KeyboardEvent('keydown', { key: 'Escape' });
+    const emptyStop = spyOn(emptyEvent, 'stopPropagation');
+    panel.clearSearch(emptyEvent);
+    expect(emptyStop).not.toHaveBeenCalled();
+
+    // clearSearch resets query, hits, searching and stops propagation when non-empty
+    panel.query.setValue('cra');
+    panel.hits = [];
+    panel.searching = true;
+    const activeEvent = new KeyboardEvent('keydown', { key: 'Escape' });
+    const activeStop = spyOn(activeEvent, 'stopPropagation');
+    panel.clearSearch(activeEvent);
+    expect(activeStop).toHaveBeenCalled();
+    expect(panel.query.value).toBe('');
+    expect(panel.hits).toBeNull();
+    expect(panel.searching).toBeFalse();
+
+    tick(200);
+    TestBed.inject(HttpTestingController).match(() => true);
+  }));
 });

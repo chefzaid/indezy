@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { MissionPortalPageComponent } from './mission-portal-page.component';
 import { MissionPortalService } from '../../services/mission-portal/mission-portal.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -55,5 +55,65 @@ describe('MissionPortalPageComponent', () => {
     component.validatorName = 'Claire';
     component.submitDecision(1, true);
     expect(api.decidePublicCra).toHaveBeenCalledWith('tok-123', 1, true, 'Claire', '');
+  });
+
+  it('handles language switch, print, downloads, errors, PO percentage variants, and missing/failed tokens', () => {
+    const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+    const printSpy = spyOn(globalThis, 'print');
+    component.printPage();
+    expect(printSpy).toHaveBeenCalled();
+
+    expect(component.currentLang).toBe('fr');
+    component.switchLang();
+    expect(component.currentLang).toBe('en');
+    component.switchLang();
+    expect(component.currentLang).toBe('fr');
+
+    // Downloads success and error paths
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    api.downloadPublicCraPdf.and.returnValues(of(new Blob(['%PDF'])), throwError(() => new Error('down')));
+    component.downloadCra(1);
+    expect(link.download).toBe('cra-1.pdf');
+    component.downloadCra(1);
+    expect(notifications.error).toHaveBeenCalledWith('common.downloadError');
+
+    api.downloadPublicInvoicePdf.and.returnValues(of(new Blob(['%PDF'])), throwError(() => new Error('down')));
+    component.downloadInvoice(2, 'F2026-0001');
+    expect(link.download).toBe('invoice-F2026-0001.pdf');
+    component.downloadInvoice(2, 'F2026-0001');
+
+    api.downloadPublicComplianceDoc.and.returnValues(of(new Blob(['%PDF'])), throwError(() => new Error('down')));
+    component.downloadCompliance(4, 'urssaf.pdf');
+    expect(link.download).toBe('urssaf.pdf');
+    component.downloadCompliance(4, 'urssaf.pdf');
+    expect(notifications.error).toHaveBeenCalledTimes(3);
+
+    // Decision empty validator guard & error
+    api.decidePublicCra.calls.reset();
+    component.validatorName = '   ';
+    component.submitDecision(1, true);
+    expect(api.decidePublicCra).not.toHaveBeenCalled();
+
+    component.validatorName = 'Claire';
+    api.decidePublicCra.and.returnValue(throwError(() => new Error('down')));
+    component.submitDecision(1, false);
+    expect(notifications.error).toHaveBeenCalledWith('missionPortal.public.decisionError');
+    expect(component.deciding).toBeFalse();
+
+    // poPercent variants: amountCeiling and neither
+    expect(component.poPercent({ id: 9, number: 'PO-2', amountCeiling: 10000, workedDays: 0, consumedAmount: 2500, level: 'OK' })).toBe(25);
+    expect(component.poPercent({ id: 10, number: 'PO-3', workedDays: 0, consumedAmount: 0, level: 'OK' })).toBe(0);
+
+    // Load error & empty token
+    api.openPublic.and.returnValue(throwError(() => new Error('404')));
+    component.load();
+    expect(component.notFound).toBeTrue();
+
+    component.token = '';
+    component.load();
+    expect(component.notFound).toBeTrue();
+    expect(component.loading).toBeFalse();
   });
 });
