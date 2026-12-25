@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -32,7 +33,7 @@ describe('PurchaseOrdersCardComponent', () => {
     service.list.and.returnValue(list);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
     TestBed.configureTestingModule({
       imports: [PurchaseOrdersCardComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: PurchaseOrderService, useValue: service }, { provide: ConfirmDialogService, useValue: confirm },
@@ -134,5 +135,25 @@ describe('PurchaseOrdersCardComponent', () => {
     service.delete.and.returnValue(throwError(() => new Error('down')));
     component.remove(5, 'Avenant 1', false);
     expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
+  });
+
+  it('passes optimistic-lock versions on edit and reloads when the server returns 409', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const versionedOrder = { ...order(1), version: 4 };
+    const versionedAmendment = { id: 5, number: 'A', periodEnd: null, dayCeiling: 1, amountCeiling: null, notes: null, version: 2 };
+    closing(write);
+    service.update.and.returnValue(of(versionedOrder));
+
+    component.edit(versionedOrder);
+    expect(service.update).toHaveBeenCalledWith(1, { ...write, version: 4 });
+    component.editAmendment(versionedOrder, versionedAmendment);
+    expect(service.update).toHaveBeenCalledWith(5, { ...write, version: 2 });
+
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.edit(versionedOrder);
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(service.list).toHaveBeenCalledTimes(2);
   });
 });

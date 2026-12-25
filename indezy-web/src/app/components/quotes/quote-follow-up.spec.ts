@@ -41,4 +41,15 @@ describe('quoteFollowUp', () => {
     expect(data.sent).toBeUndefined();
     expect(data.write('Léa', 'Ada').subject).toBe('Devis D2026-0002 : votre retour');
   });
+
+  it('uses the quote currency (USD/GBP) and handles missing dates, number, or firstName safely', () => {
+    const usd = plain(followUpText({ ...quote, language: 'EN', currency: 'USD', number: null, issueDate: null, validUntil: null } as unknown as Quote,
+      undefined, 'Ada'));
+    expect(usd.body).toContain('US$12,500.00');
+    expect(usd.subject).toBe('Quote : your feedback');
+
+    const frNoName = plain(followUpText({ ...quote, currency: 'GBP' } as Quote, null, 'Ada'));
+    expect(frNoName.body).toContain('Bonjour,');
+    expect(frNoName.body).toContain('£');
+  });
 });

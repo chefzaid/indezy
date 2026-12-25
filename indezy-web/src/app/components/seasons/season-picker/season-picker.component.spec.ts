@@ -320,5 +320,39 @@ describe('SeasonPickerComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('seasons.deleteError');
       expect(component.selection).toBe(3);
     });
+
+    it('reopens a closed season (success, 409, error, no selection) and shows project count on delete confirm', () => {
+      localStorage.setItem(SeasonService.SELECTION_KEY, '2');
+      create(of([autumn, { ...spring, projectCount: 4 }]));
+
+      // Reopen success
+      seasons.update.and.returnValue(of({ ...spring, endDate: null, closed: false }));
+      component.reopenSelected();
+      expect(seasons.update).toHaveBeenCalledWith(2, jasmine.objectContaining({ endDate: null, closed: false }));
+      expect(notifications.success).toHaveBeenCalledWith('seasons.reopenedSuccess');
+
+      // Reopen 409 conflict reloads
+      seasons.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      component.reopenSelected();
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+
+      // Reopen generic error
+      seasons.update.and.returnValue(throwError(() => new Error('down')));
+      component.reopenSelected();
+      expect(notifications.error).toHaveBeenCalledWith('seasons.saveError');
+
+      // Delete confirm includes project count when > 0
+      confirmDialog.confirm.and.returnValue(of(false));
+      component.deleteSelected();
+      expect(confirmDialog.confirm).toHaveBeenCalledWith(jasmine.objectContaining({
+        messageParams: { name: 'Spring search', count: 4 }
+      }));
+
+      // Reopen guard when ALL_SEASONS is selected
+      component.select(ALL_SEASONS);
+      seasons.update.calls.reset();
+      component.reopenSelected();
+      expect(seasons.update).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup } from '@angular/forms';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { AiService } from '../../../../services/ai/ai.service';
 import { NotificationService } from '../../../../services/notification/notification.service';
@@ -53,5 +53,21 @@ describe('AiRateSuggestionComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('ai.errors.unavailable');
     expect(fixture.componentInstance.busy).toBeFalse();
     expect(fixture.componentInstance.suggestion).toBeNull();
+  });
+
+  it('sends EN language and nullifies blank text, null workMode, and non-numeric fields', () => {
+    const fixture = create();
+    TestBed.inject(TranslateService).use('en');
+    fixture.componentInstance.form.setValue({
+      role: '   ', techStack: null, workMode: '', remoteDaysPerMonth: 'abc',
+      workAddress: null, durationInMonths: null, description: null
+    });
+    ai.suggestRate.and.returnValue(of({ rate: 650, low: 600, high: 700, reasons: [], marketMedian: 0 }));
+
+    fixture.componentInstance.suggest();
+    expect(ai.suggestRate).toHaveBeenCalledOnceWith({
+      role: null, techStack: null, workMode: null, remoteDaysPerMonth: null,
+      place: null, durationInMonths: null, description: null, language: 'EN'
+    });
   });
 });

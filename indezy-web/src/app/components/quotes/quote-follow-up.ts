@@ -7,7 +7,7 @@ import { ClientEmailDialogData } from '../../shared/components/client-email-dial
 export function followUpText(quote: Quote, firstName: string | null | undefined, signature: string): { subject: string; body: string } {
   const en = quote.language === 'EN';
   const locale = en ? 'en-GB' : 'fr-FR';
-  const money = (amount: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(amount);
+  const money = (amount: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency: quote.currency ?? 'EUR' }).format(amount);
   const day = (iso: string | null): string => iso ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${iso}T12:00:00`)) : '';
   const number = quote.number ?? '';
   const greeting = en ? `Hello${firstName ? ' ' + firstName : ''},` : `Bonjour${firstName ? ' ' + firstName : ''},`;
