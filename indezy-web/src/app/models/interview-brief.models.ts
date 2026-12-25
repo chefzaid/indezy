@@ -33,6 +33,13 @@ export interface ChecklistItemBrief {
   done: boolean;
 }
 
+export interface CvBrief {
+  kind: 'VERSION' | 'PROFILE' | 'ATTACHMENT';
+  id: number;
+  name: string;
+  language: string | null;
+}
+
 export interface StepBrief {
   id: number;
   title: string;
@@ -63,4 +70,5 @@ export interface InterviewBrief {
   contacts: ContactBrief[];
   recentInteractions: InteractionBrief[];
   step: StepBrief;
+  cvs?: CvBrief[];
 }

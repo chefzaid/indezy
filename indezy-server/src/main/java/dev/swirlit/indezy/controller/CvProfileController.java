@@ -133,6 +133,12 @@ public class CvProfileController {
         return profiles.makeDefault(accessGuard.requireWorkspace(null), id);
     }
 
+    @Operation(summary = "Reorder CV profiles in the workspace list")
+    @PutMapping("/users/cv-profiles/order")
+    public List<CvProfileDtos.Profile> reorder(@Valid @RequestBody CvProfileDtos.OrderRequest request) {
+        return profiles.reorder(accessGuard.requireWorkspace(null), request.ids());
+    }
+
     @Operation(summary = "Write the CV profile's twin in the other language with AI",
         description = "Its headline, summary and each shown mission's and position's wording translated; the twin is created or rewritten, " +
             "then each is edited on its own. Asked in the twin's language, a profile's dossier is the twin's")

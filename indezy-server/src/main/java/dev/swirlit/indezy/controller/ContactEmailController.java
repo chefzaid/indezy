@@ -2,6 +2,8 @@ package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.ContactInteractionDto;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.DossierFormat;
+import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.ContactEmailScheduleService;
 import dev.swirlit.indezy.service.ContactEmailService;
@@ -54,7 +56,8 @@ public class ContactEmailController {
     /** An email to a contact. */
     public record SendRequest(Long projectId, @NotBlank @Size(max = ContactEmailService.SUBJECT_MAX) String subject,
                               @NotBlank @Size(max = ContactEmailService.BODY_MAX) String body, Boolean track, Boolean copy,
-                              DocumentLanguage language, Boolean dossier, Long campaignId, Long cvProfileId, Long cvVersionId) {
+                              DocumentLanguage language, Boolean dossier, Long campaignId, Long cvProfileId, Long cvVersionId,
+                              DossierLayout cvLayout, DossierFormat cvFormat, Boolean useKeptCv) {
 
         // Spring MVC logs bodies through toString at DEBUG: never the subject or the message.
         @Override
@@ -78,7 +81,8 @@ public class ContactEmailController {
         Long campaign = request.campaignId() == null ? null : campaigns.require(workspace, request.campaignId());
         return emails.send(SecurityUtils.getCurrentUserId(), workspace, contactId, new ContactEmailService.Message(
             request.projectId(), request.subject(), request.body(), Boolean.TRUE.equals(request.track()), Boolean.TRUE.equals(request.copy()),
-            request.language(), Boolean.TRUE.equals(request.dossier()), campaign, request.cvProfileId(), request.cvVersionId()));
+            request.language(), Boolean.TRUE.equals(request.dossier()), campaign, request.cvProfileId(), request.cvVersionId(),
+            request.cvLayout(), request.cvFormat(), Boolean.TRUE.equals(request.useKeptCv())));
     }
 
     /** The CV profile an email would carry, when there is one. */

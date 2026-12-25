@@ -13,10 +13,11 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, OperatorFunction } from 'rxjs';
 
-import { BookingPage, ContactDto, CvProfile, CvVersion, EmailTemplate, ProjectDto } from '../../../models';
+import { BookingPage, ContactDto, CvProfile, CvVersion, EmailTemplate, ProfileCv, ProjectDto } from '../../../models';
 import { BookingService } from '../../../services/booking/booking.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
+import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { ContactEmailStatus } from '../../../models/contact.models';
 import { AI_POLISH_TONES, AiPolishTone } from '../../../models/ai.models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
@@ -63,6 +64,8 @@ interface TemplateChoice {
     .polish-note { color: var(--app-text-muted); font-size: .8125rem; }
     .send-options { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
     .cv-choice { margin: 4px 0 4px 40px; max-width: calc(100% - 40px); }
+    .cv-options-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 4px 40px; max-width: calc(100% - 40px); }
+    .cv-options-row mat-form-field { flex: 1 1 140px; }
     .send-hint { margin: 0 0 0 40px; color: var(--app-text-muted); font-size: .8125rem; }
     .refused { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; color: var(--app-warning, #b26a00); font-size: .875rem; }
     .overwrite-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; margin-bottom: 12px;
@@ -91,6 +94,8 @@ export class ProjectEmailDialogComponent implements OnInit {
   versions: CvVersion[] = [];
   /** Active CV profiles of the workspace that can also be attached directly. */
   cvProfiles: CvProfile[] = [];
+  /** Uploaded Kept CV file, when present. */
+  keptCv: ProfileCv | null = null;
   private bookingPage: BookingPage | null = null;
   private profile: UserProfile | null = null;
   private readonly dialogRef = inject<MatDialogRef<ProjectEmailDialogComponent>>(MatDialogRef, { optional: true });
@@ -107,7 +112,8 @@ export class ProjectEmailDialogComponent implements OnInit {
     private readonly changes: ChangeDetectorRef
   ) {
     this.form = fb.group({ template: [project.draft ? DRAFT : BUILT_IN_EMAILS.includes(project.emailTemplate ?? '') ? project.emailTemplate : BUILT_IN_EMAILS[0]],
-      recipient: [null], subject: [''], body: [''], track: [false], copy: [true], dossier: [false], cv: ['closest'] });
+      recipient: [null], subject: [''], body: [''], track: [false], copy: [true], dossier: [false], cv: ['closest'],
+      cvLayout: ['NAMED'], cvFormat: ['PDF'] });
     // A click beside the window or Escape asks before losing what was typed.
     askBeforeClosing(this.dialogRef, () => this.form.dirty);
   }
@@ -128,6 +134,11 @@ export class ProjectEmailDialogComponent implements OnInit {
     const cvProfileService = this.optionalService(CvProfileService);
     cvProfileService?.list(true).pipe(catchError(() => of([]))).subscribe(profiles => {
       this.cvProfiles = profiles.filter(p => !p.archived);
+      this.changes.markForCheck();
+    });
+    const profileCvService = this.optionalService(ProfileCvService);
+    profileCvService?.info?.().pipe(catchError(() => of(null))).subscribe(cv => {
+      this.keptCv = cv;
       this.changes.markForCheck();
     });
     const bookingService = this.optionalService(BookingService);
@@ -291,6 +302,7 @@ export class ProjectEmailDialogComponent implements OnInit {
     const value = this.form.value;
     const dossier = !!value.dossier;
     const cvValue = value.cv;
+    const useKeptCv = dossier && cvValue === 'kept';
     const cvProfileId = dossier && typeof cvValue === 'string' && cvValue.startsWith('p:') ? Number(cvValue.slice(2)) : null;
     const payload = {
       projectId: this.project.id ?? null,
@@ -301,7 +313,10 @@ export class ProjectEmailDialogComponent implements OnInit {
       language: (this.translate.currentLang === 'en' ? 'EN' : 'FR') as 'FR' | 'EN',
       dossier,
       cvVersionId: dossier && typeof cvValue === 'number' ? cvValue : null,
-      ...(cvProfileId !== null ? { cvProfileId } : {})
+      ...(cvProfileId !== null ? { cvProfileId } : {}),
+      ...(dossier && !useKeptCv && value.cvLayout === 'ANONYMOUS' ? { cvLayout: 'ANONYMOUS' as const } : {}),
+      ...(dossier && !useKeptCv && value.cvFormat === 'DOCX' ? { cvFormat: 'DOCX' as const } : {}),
+      ...(useKeptCv ? { useKeptCv: true } : {})
     };
     this.contactService.sendEmail(recipient.id, payload).subscribe({
       next: () => {

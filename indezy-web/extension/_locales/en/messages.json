@@ -70,6 +70,9 @@
   "optionsCvClosest": {
     "message": "Auto: CV profile closest to the offer, else kept CV or dossier"
   },
+  "optionsCvKept": {
+    "message": "Always use my uploaded Kept CV file"
+  },
   "optionsCvHint": {
     "message": "Your CV profiles are listed once the token is saved. The one picked here goes with every form, whatever the offer; a profile deleted since is no longer asked."
   },

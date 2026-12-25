@@ -31,6 +31,9 @@ public final class InterviewBriefDtos {
     public record ChecklistItemBrief(String text, boolean done) {
     }
 
+    public record CvBrief(String kind, Long id, String name, String language) {
+    }
+
     public record StepBrief(
         Long id,
         String title,
@@ -63,10 +66,12 @@ public final class InterviewBriefDtos {
         CompanyBrief middleman,
         List<ContactBrief> contacts,
         List<InteractionBrief> recentInteractions,
-        StepBrief step) {
+        StepBrief step,
+        List<CvBrief> cvs) {
         public InterviewBrief {
             contacts = List.copyOf(contacts);
             recentInteractions = List.copyOf(recentInteractions);
+            cvs = cvs == null ? List.of() : List.copyOf(cvs);
         }
     }
 

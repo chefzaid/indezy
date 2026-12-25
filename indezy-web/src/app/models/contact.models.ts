@@ -106,6 +106,12 @@ export interface ContactEmailRequest {
   cvProfileId?: number | null;
   /** The CV version of the opportunity attached as the dossier, before any profile. */
   cvVersionId?: number | null;
+  /** Named or anonymized dossier layout when attaching a CV profile/version. */
+  cvLayout?: 'NAMED' | 'ANONYMOUS';
+  /** PDF or DOCX format when attaching a CV profile/version. */
+  cvFormat?: 'PDF' | 'DOCX';
+  /** Attach the uploaded Kept CV file as-is instead of generating a dossier. */
+  useKeptCv?: boolean;
 }
 
 /** A prospection campaign and what came of it: emails sent and waiting, answers, opportunities opened since, missions won. */

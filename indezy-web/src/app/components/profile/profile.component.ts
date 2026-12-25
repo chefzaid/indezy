@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, QueryList, ViewChild, ViewChildren, inject, HostListener } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AbstractControlOptions, FormBuilder, FormGroup, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -66,7 +66,7 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
     ProfileDataImportComponent, ProfilePublicPageComponent, ProfileNetworkComponent, ProfilePrivacyComponent, ProfileSessionsComponent, ProfileApiTokensComponent,
     ProfileWebhooksComponent, ProfileAccountDeletionComponent,
     ProfileNotificationsComponent, ProfileBillingComponent, ProfilePersonalInfoComponent, ProfileCareerComponent, ProfileCvCardComponent, ProfileCvProfilesComponent, BillingTemplatesComponent,
-    BlockedPublishersComponent, EmailTemplatesSettingsComponent, PipelineTemplatesSettingsComponent, ReactiveFormsModule, FormsModule, TranslateModule,
+    BlockedPublishersComponent, EmailTemplatesSettingsComponent, PipelineTemplatesSettingsComponent, ReactiveFormsModule, FormsModule, RouterLink, TranslateModule,
     MatCardModule, MatButtonModule, MatIconModule, MatTabsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatSlideToggleModule, MatProgressSpinnerModule
 ],

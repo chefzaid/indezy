@@ -28,6 +28,7 @@ export interface CvProfileDetails {
   showEducation?: boolean;
   showCertifications?: boolean;
   showLanguages?: boolean;
+  showSummary?: boolean;
   version?: number;
 }
 
@@ -43,6 +44,8 @@ export interface CvProfile extends CvProfileDetails {
   twinId?: number | null;
   /** Kept for what it was sent with, out of the default and of the limit. */
   archived?: boolean;
+  /** Custom display order (lower first). */
+  displayOrder?: number | null;
   /** What changed in the facts it relies on since it was last saved or reviewed; empty when it is in step. */
   changes?: CvProfileChange[];
 }

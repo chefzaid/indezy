@@ -376,7 +376,7 @@ public class AutopilotService {
             cut(options.body(), AutopilotDraft.BODY_MAX) : draft.getBody();
         dev.swirlit.indezy.dto.ContactInteractionDto sent = emailService.send(userId, freelanceId, draft.getContactId(),
             new dev.swirlit.indezy.service.ContactEmailService.Message(draft.getProjectId(), finalSubject, finalBody,
-                options.track(), options.copy(), options.language(), options.dossier(), null, null, null));
+                options.track(), options.copy(), options.language(), options.dossier(), null, null, null, null, null, false));
         markDraftSent(freelanceId, draftId, finalSubject, finalBody);
         return sent;
     }

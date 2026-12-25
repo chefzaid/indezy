@@ -19,7 +19,7 @@ let listed = false;
 /** The CV profiles the token reads, offered after the default choice, the one picked before selected. */
 async function listProfiles(address, secret) {
   listed = false;
-  for (const option of [...cvProfile.options].slice(1)) {
+  for (const option of [...cvProfile.options].slice(2)) {
     option.remove();
   }
   if (!secret) {
@@ -101,7 +101,8 @@ document.getElementById('form').addEventListener('submit', async event => {
     await chrome.storage.local.remove('token');
   }
   if (listed && cvProfile.value) {
-    await chrome.storage.local.set({ cvProfileId: Number(cvProfile.value) });
+    const val = cvProfile.value === 'kept' ? 'kept' : Number(cvProfile.value);
+    await chrome.storage.local.set({ cvProfileId: val });
   } else if (listed || !typed) {
     await chrome.storage.local.remove('cvProfileId');
   }

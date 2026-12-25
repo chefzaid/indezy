@@ -29,6 +29,17 @@
             <app-profile-cv-card></app-profile-cv-card>
             <app-profile-cv-profiles></app-profile-cv-profiles>
             <app-profile-career #career></app-profile-career>
+            <mat-card class="form-section" data-profile-certifications-link>
+              <mat-card-header>
+                <mat-card-title>{{ 'profile.certificationsCard.title' | translate }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                <p>{{ 'profile.certificationsCard.hint' | translate }}</p>
+                <a mat-stroked-button routerLink="/documents">
+                  <mat-icon>workspace_premium</mat-icon>{{ 'profile.certificationsCard.open' | translate }}
+                </a>
+              </mat-card-content>
+            </mat-card>
           </div>
         </mat-tab>
         <!-- Security Tab -->

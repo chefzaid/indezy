@@ -82,6 +82,7 @@ export const PREVIEW_MAX_PAGES = 6;
           </button>
         </div>
         <div class="sections-toggles" data-cv-profile-sections>
+          <mat-checkbox [(ngModel)]="showSummary" data-cv-profile-show-summary>{{ 'cvProfiles.showSummary' | translate }}</mat-checkbox>
           <mat-checkbox [(ngModel)]="showEducation" data-cv-profile-show-education>{{ 'cvProfiles.showEducation' | translate }}</mat-checkbox>
           <mat-checkbox [(ngModel)]="showCertifications" data-cv-profile-show-certifications>{{ 'cvProfiles.showCertifications' | translate }}</mat-checkbox>
           <mat-checkbox [(ngModel)]="showLanguages" data-cv-profile-show-languages>{{ 'cvProfiles.showLanguages' | translate }}</mat-checkbox>
@@ -193,7 +194,8 @@ export class CvProfileDialogComponent implements OnDestroy {
   accent: string | null = this.profile?.accent ?? null;
   /** Whether the named dossier shows the profile's photo. */
   photo = this.profile?.photo ?? false;
-  /** Whether the dossier includes education, certifications, and spoken languages. */
+  /** Whether the dossier includes summary, education, certifications, and spoken languages. */
+  showSummary = this.profile?.showSummary !== false;
   showEducation = this.profile?.showEducation !== false;
   showCertifications = this.profile?.showCertifications !== false;
   showLanguages = this.profile?.showLanguages !== false;
@@ -259,6 +261,7 @@ export class CvProfileDialogComponent implements OnDestroy {
       style: this.style,
       accent: this.accent,
       photo: this.photo,
+      showSummary: this.showSummary,
       showEducation: this.showEducation,
       showCertifications: this.showCertifications,
       showLanguages: this.showLanguages,
@@ -333,6 +336,7 @@ export class CvProfileDialogComponent implements OnDestroy {
       photo: this.photo,
       availability: this.availability.trim() || null,
       dailyRate: this.dailyRate,
+      ...(!this.showSummary || this.profile?.showSummary === false ? { showSummary: this.showSummary } : {}),
       ...(!this.showEducation || this.profile?.showEducation === false ? { showEducation: this.showEducation } : {}),
       ...(!this.showCertifications || this.profile?.showCertifications === false ? { showCertifications: this.showCertifications } : {}),
       ...(!this.showLanguages || this.profile?.showLanguages === false ? { showLanguages: this.showLanguages } : {}),

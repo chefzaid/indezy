@@ -30,6 +30,7 @@ import jakarta.validation.Validator;
 
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,7 @@ final class WorkspaceExtendedImportRun {
     private final Map<Long, Long> clientIds;
     private final Map<Long, Long> contactIds;
     private final Map<Long, Long> projectIds;
+    private final Map<Long, Long> experienceIds = new HashMap<>();
 
     WorkspaceExtendedImportRun(Long freelanceId, ImportExtendedWriters extended, Validator validator, boolean apply,
                                Map<Long, Long> clientIds, Map<Long, Long> contactIds, Map<Long, Long> projectIds) {
@@ -381,13 +383,17 @@ final class WorkspaceExtendedImportRun {
 
     private WorkspaceImportReport.Section experiences(List<CareerDtos.Experience> items) {
         ImportSectionBuilder section = new ImportSectionBuilder(Kind.EXPERIENCES);
-        Set<String> existing = extended.getCareer().experiences(freelanceId).stream()
-            .map(e -> ImportWorkspaceIndex.name(e.employer()) + "|" + ImportWorkspaceIndex.name(e.title()) + "|" + e.startsOn())
-            .collect(Collectors.toCollection(HashSet::new));
+        Map<String, Long> existing = new HashMap<>();
+        for (CareerDtos.Experience e : extended.getCareer().experiences(freelanceId)) {
+            existing.put(ImportWorkspaceIndex.name(e.employer()) + "|" + ImportWorkspaceIndex.name(e.title()) + "|" + e.startsOn(), e.id());
+        }
         for (CareerDtos.Experience exp : items) {
             String label = Objects.toString(exp.title(), "") + " · " + Objects.toString(exp.employer(), "");
             String key = ImportWorkspaceIndex.name(exp.employer()) + "|" + ImportWorkspaceIndex.name(exp.title()) + "|" + exp.startsOn();
-            if (existing.contains(key)) {
+            if (existing.containsKey(key)) {
+                if (exp.id() != null) {
+                    experienceIds.put(exp.id(), existing.get(key));
+                }
                 section.duplicate(label);
                 continue;
             }
@@ -398,10 +404,15 @@ final class WorkspaceExtendedImportRun {
                 section.invalid(label, err);
                 continue;
             }
+            Long createdId = null;
             if (apply) {
-                extended.getCareer().createExperience(freelanceId, details);
+                CareerDtos.Experience created = extended.getCareer().createExperience(freelanceId, details);
+                createdId = created.id();
+                if (exp.id() != null && createdId != null) {
+                    experienceIds.put(exp.id(), createdId);
+                }
             }
-            existing.add(key);
+            existing.put(key, createdId);
             section.add(label);
         }
         return section.build();
@@ -467,9 +478,13 @@ final class WorkspaceExtendedImportRun {
 
     private WorkspaceImportReport.Section cvProfiles(List<CvProfileDtos.Profile> items) {
         ImportSectionBuilder section = new ImportSectionBuilder(Kind.CV_PROFILES);
-        Set<String> existing = extended.getCvProfiles().list(freelanceId).stream()
+        List<CvProfileDtos.Profile> current = extended.getCvProfiles().list(freelanceId);
+        Set<String> existing = current.stream()
             .map(p -> ImportWorkspaceIndex.name(p.name())).collect(Collectors.toCollection(HashSet::new));
+        int activeCount = (int) current.stream().filter(p -> !p.archived()).count();
         Long userId = extended.userIdFor(freelanceId);
+        Long defaultImportedId = null;
+        List<Long> orderedImportedIds = new ArrayList<>();
         for (CvProfileDtos.Profile profile : items) {
             String label = Objects.toString(profile.name(), "CV profile");
             if (userId == null) {
@@ -481,22 +496,67 @@ final class WorkspaceExtendedImportRun {
                 section.duplicate(label);
                 continue;
             }
+            if (activeCount >= CvProfileService.PROFILES_MAX) {
+                section.invalid(label, CvProfileService.LIMIT_REACHED);
+                continue;
+            }
+            List<CvProfileDtos.Item> missions = remapCvItems(profile.missions(), projectIds);
+            List<CvProfileDtos.Item> positions = remapCvItems(profile.positions(), experienceIds);
             CvProfileDtos.Details details = new CvProfileDtos.Details(profile.name(), profile.language(), profile.headline(),
-                profile.summary(), profile.skills(), null, null, profile.style(), profile.accent(), profile.photo(),
+                profile.summary(), profile.skills(), missions, positions, profile.style(), profile.accent(), profile.photo(),
                 profile.availability(), profile.dailyRate(), null, profile.showEducation(), profile.showCertifications(),
-                profile.showLanguages());
+                profile.showLanguages(), profile.showSummary());
             String err = violations(details);
             if (!err.isEmpty()) {
                 section.invalid(label, err);
                 continue;
             }
             if (apply) {
-                extended.getCvProfiles().create(userId, freelanceId, details);
+                CvProfileDtos.Profile created = extended.getCvProfiles().create(userId, freelanceId, details);
+                orderedImportedIds.add(created.id());
+                if (profile.archived()) {
+                    extended.getCvProfiles().archive(freelanceId, created.id(), true);
+                } else {
+                    activeCount++;
+                    if (profile.isDefault()) {
+                        defaultImportedId = created.id();
+                    }
+                }
+            } else if (!profile.archived()) {
+                activeCount++;
             }
             existing.add(key);
             section.add(label);
         }
+        if (apply) {
+            if (defaultImportedId != null) {
+                extended.getCvProfiles().makeDefault(freelanceId, defaultImportedId);
+            }
+            if (orderedImportedIds.size() > 1) {
+                List<Long> allOrdered = new ArrayList<>();
+                current.forEach(p -> allOrdered.add(p.id()));
+                allOrdered.addAll(orderedImportedIds);
+                extended.getCvProfiles().reorder(freelanceId, allOrdered);
+            }
+        }
         return section.build();
+    }
+
+    private static List<CvProfileDtos.Item> remapCvItems(List<CvProfileDtos.Item> items, Map<Long, Long> idMap) {
+        if (items == null) {
+            return null;
+        }
+        List<CvProfileDtos.Item> remapped = new ArrayList<>();
+        for (CvProfileDtos.Item item : items) {
+            if (item == null || item.id() == null) {
+                continue;
+            }
+            Long targetId = idMap.get(item.id());
+            if (targetId != null) {
+                remapped.add(new CvProfileDtos.Item(targetId, item.text()));
+            }
+        }
+        return remapped;
     }
 
     private WorkspaceImportReport.Section testimonials(List<TestimonialDtos.Testimonial> items) {

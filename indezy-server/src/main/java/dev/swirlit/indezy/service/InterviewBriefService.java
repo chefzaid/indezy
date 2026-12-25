@@ -3,6 +3,7 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.ChecklistItemBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.CompanyBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.ContactBrief;
+import dev.swirlit.indezy.dto.InterviewBriefDtos.CvBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.InteractionBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.InterviewBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.NotesPatch;
@@ -11,13 +12,19 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.ContactInteraction;
+import dev.swirlit.indezy.model.CvProfile;
+import dev.swirlit.indezy.model.CvVersion;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.CvProfileRepository;
+import dev.swirlit.indezy.repository.CvVersionRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.ProjectAttachmentRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +49,16 @@ public class InterviewBriefService {
     private final InterviewStepRepository steps;
     private final ContactRepository contacts;
     private final ContactInteractionRepository interactions;
+    private CvVersionRepository cvVersions;
+    private ProjectAttachmentRepository attachments;
+    private CvProfileRepository cvProfiles;
+
+    @Autowired(required = false)
+    void setCvRepos(CvVersionRepository versionRepo, ProjectAttachmentRepository attachmentRepo, CvProfileRepository profileRepo) {
+        this.cvVersions = versionRepo;
+        this.attachments = attachmentRepo;
+        this.cvProfiles = profileRepo;
+    }
 
     @Transactional(readOnly = true)
     public InterviewBrief getBrief(Long freelanceId, Long projectId, Long stepId) {
@@ -97,6 +114,8 @@ public class InterviewBriefService {
                 ci.getSummary()))
             .toList();
 
+        List<CvBrief> cvs = collectCvs(freelanceId, projectId, allInteractions);
+
         return new InterviewBrief(
             project.getId(),
             project.getRole(),
@@ -116,8 +135,51 @@ public class InterviewBriefService {
             middlemanBrief,
             contactBriefs,
             recent,
-            toStep(step)
+            toStep(step),
+            cvs
         );
+    }
+
+    private List<CvBrief> collectCvs(Long freelanceId, Long projectId, List<ContactInteraction> projectInteractions) {
+        List<CvBrief> result = new ArrayList<>();
+        java.util.Set<Long> seenProfileIds = new java.util.LinkedHashSet<>();
+        if (cvVersions != null) {
+            for (CvVersion v : cvVersions.findByProjectIdOrderByCreatedAtDescIdDesc(projectId)) {
+                String label = v.getLabel() != null && !v.getLabel().isBlank() ? v.getLabel() : "CV #" + v.getId();
+                result.add(new CvBrief("VERSION", v.getId(), label, v.getLanguage() != null ? v.getLanguage().name() : null));
+            }
+        }
+        if (attachments != null) {
+            for (ProjectAttachmentRepository.Summary att : attachments.findSummaries(projectId)) {
+                if (att.getCvProfileId() != null) {
+                    seenProfileIds.add(att.getCvProfileId());
+                }
+                if (att.getCvProfileId() != null || isLikelyCv(att.getFileName())) {
+                    result.add(new CvBrief("ATTACHMENT", att.getId(), att.getFileName(), null));
+                }
+            }
+        }
+        for (ContactInteraction ci : projectInteractions) {
+            if (ci.getCvProfileId() != null) {
+                seenProfileIds.add(ci.getCvProfileId());
+            }
+        }
+        if (cvProfiles != null && !seenProfileIds.isEmpty()) {
+            for (CvProfile p : cvProfiles.findByFreelanceIdOrdered(freelanceId)) {
+                if (seenProfileIds.contains(p.getId())) {
+                    result.add(new CvBrief("PROFILE", p.getId(), p.getName(), p.getLanguage() != null ? p.getLanguage().name() : null));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static boolean isLikelyCv(String fileName) {
+        if (fileName == null) {
+            return false;
+        }
+        String lower = fileName.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("cv") || lower.contains("dossier") || lower.contains("resume");
     }
 
     @Transactional

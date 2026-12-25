@@ -190,7 +190,7 @@ public class CvVersionService {
 
     private ActivityReportService.PdfFile render(Long userId, Long freelanceId, Version version, DossierLayout layout, DossierFormat format) {
         return dossiers.render(CvRewriteAiService.applied(dossiers.dossier(userId, freelanceId, layout), version.wording()), version.language(),
-            format);
+            format, profiles.defaultLook(userId, freelanceId, layout));
     }
 
     /** The version's wording as a review again, against the profile as it is now, to edit and keep as a new version. */

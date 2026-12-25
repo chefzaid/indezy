@@ -427,4 +427,22 @@ class CvProfileIntegrationTest extends TwoAccountsIntegrationTest {
         Map<String, Object> copy = call(alice, HttpMethod.POST, "/users/cv-profiles/" + shown.get("id") + "/duplicate", null, Map.class).getBody();
         assertThat(copy).containsEntry("photo", true);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void reordersCvProfilesAndRespectsShowSummary() throws IOException {
+        call(alice, HttpMethod.PUT, "/users/profile", Map.of("firstName", "Alice", "lastName", "Martin", "email", aliceEmail,
+            "bio", "Bio principale visible par défaut."), Map.class);
+        long first = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Alpha", "showSummary", false), Map.class));
+        long second = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Beta"), Map.class));
+
+        String drawn = text(call(alice, HttpMethod.GET, "/users/cv-profiles/" + first + "/dossier", null, byte[].class).getBody());
+        assertThat(drawn).doesNotContain("Bio principale visible par défaut.");
+
+        List<Map<String, Object>> reordered = call(alice, HttpMethod.PUT, "/users/cv-profiles/order",
+            Map.of("ids", List.of(second, first)), List.class).getBody();
+        assertThat(reordered).extracting(p -> p.get("name")).containsExactly("Beta", "Alpha");
+        List<Map<String, Object>> listed = call(alice, HttpMethod.GET, "/users/cv-profiles", null, List.class).getBody();
+        assertThat(listed).extracting(p -> p.get("name")).containsExactly("Beta", "Alpha");
+    }
 }

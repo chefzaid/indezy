@@ -60,6 +60,9 @@ export function postingQuery(text) {
  * (`DOCX`); empty without any of them.
  */
 export function cvQuery(posting, profileId, layout = 'NAMED', format = 'PDF') {
+  if (profileId === 'kept') {
+    return '?kept=true';
+  }
   const id = Number(profileId);
   const profile = profileId !== null && profileId !== '' && Number.isSafeInteger(id) && id > 0 ? `profileId=${id}` : '';
   const text = postingQuery(posting).slice(1);

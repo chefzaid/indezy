@@ -22,7 +22,7 @@ class CvProfileServiceTest {
     private static CvProfileDtos.Profile profile(String headline, List<String> skills, List<CvProfileDtos.Item> missions,
                                                  List<CvProfileDtos.Item> positions) {
         return new CvProfileDtos.Profile(1L, "Backend", true, DocumentLanguage.FR, headline, null, skills, missions,
-            positions, null, null, false, null, null, false, List.of(), null, null, null, true, true, true);
+            positions, null, null, false, null, null, false, List.of(), null, null, null, true, true, true, true, null);
     }
 
     @Test
@@ -86,7 +86,7 @@ class CvProfileServiceTest {
             .containsExactly(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_ADDED, "AWS SA", null));
         // A profile hiding certifications does not flag certification drift.
         CvProfileDtos.Profile noCerts = new CvProfileDtos.Profile(1L, "Backend", true, DocumentLanguage.FR, null, null, null, null,
-            null, null, null, false, null, null, false, List.of(), null, null, null, true, false, true);
+            null, null, null, false, null, null, false, List.of(), null, null, null, true, false, true, true, null);
         assertThat(CvProfileService.changes(was, now, noCerts)).isEmpty();
         assertThat(CvProfileService.changes(was, was, profile)).isEmpty();
     }
@@ -99,5 +99,12 @@ class CvProfileServiceTest {
             profile(null, null, List.of(new CvProfileDtos.Item(10L, longWording)), null));
         assertThat(shaped.missions()).singleElement()
             .satisfies(mission -> assertThat(mission.description()).isEqualTo(longWording));
+    }
+
+    @Test
+    void hidesSummaryWhenShowSummaryIsFalse() {
+        CvProfileDtos.Profile hidden = new CvProfileDtos.Profile(1L, "Compact", true, DocumentLanguage.FR, null, "Custom summary", null, null,
+            null, null, null, false, null, null, false, List.of(), null, null, null, true, true, true, false, null);
+        assertThat(CvProfileService.shape(DOSSIER, List.of(10L, 11L), List.of(20L), hidden).summary()).isNull();
     }
 }

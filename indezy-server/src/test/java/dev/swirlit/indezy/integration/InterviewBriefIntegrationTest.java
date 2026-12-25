@@ -29,6 +29,7 @@ import org.springframework.http.ResponseEntity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -97,6 +98,20 @@ class InterviewBriefIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(brief.contacts()).hasSize(1);
         assertThat(brief.recentInteractions()).hasSize(1);
         assertThat(brief.step().checklist()).hasSize(1);
+        assertThat(brief.cvs()).isEmpty();
+
+        // Attach a tailored CV version and confirm it appears in the interview brief
+        call(alice, HttpMethod.POST, "/projects/" + project.getId() + "/cv-versions",
+            Map.of("label", "FinTech Tailored", "language", "EN",
+                "wording", Map.of("headline", "Staff Engineer", "skills", List.of("Java"), "missions", List.of())),
+            Map.class);
+        InterviewBrief briefWithCv = call(alice, HttpMethod.GET,
+            "/projects/" + project.getId() + "/interview-brief/" + step.getId(), null, InterviewBrief.class).getBody();
+        assertThat(briefWithCv.cvs()).singleElement().satisfies(cv -> {
+            assertThat(cv.kind()).isEqualTo("VERSION");
+            assertThat(cv.name()).isEqualTo("FinTech Tailored");
+            assertThat(cv.language()).isEqualTo("EN");
+        });
 
         // 2. Patch notes
         ResponseEntity<StepBrief> patched = call(alice, HttpMethod.PATCH,

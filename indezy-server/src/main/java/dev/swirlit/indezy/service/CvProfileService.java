@@ -56,13 +56,13 @@ public class CvProfileService {
 
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Profile> list(Long freelanceId) {
-        return profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).stream().map(CvProfileService::dto).toList();
+        return profiles.findByFreelanceIdOrdered(freelanceId).stream().map(CvProfileService::dto).toList();
     }
 
     /** The profiles, each with what changed in the facts it relies on since its wording was last saved or reviewed. */
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Profile> listChecked(Long userId, Long freelanceId) {
-        List<CvProfile> kept = profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId);
+        List<CvProfile> kept = profiles.findByFreelanceIdOrdered(freelanceId);
         if (kept.isEmpty()) {
             return List.of();
         }
@@ -253,8 +253,38 @@ public class CvProfileService {
         copy.setShowEducation(source.getShowEducation());
         copy.setShowCertifications(source.getShowCertifications());
         copy.setShowLanguages(source.getShowLanguages());
+        copy.setShowSummary(source.getShowSummary());
         stamp(copy, facts(userId, freelanceId));
         return dto(profiles.save(copy));
+    }
+
+    /** Reorders the workspace's CV profiles according to {@code orderedIds}; unlisted profiles keep their relative order after. */
+    @Transactional
+    public List<CvProfileDtos.Profile> reorder(Long freelanceId, List<Long> orderedIds) {
+        List<CvProfile> existing = profiles.findByFreelanceIdOrdered(freelanceId);
+        Map<Long, CvProfile> byId = new LinkedHashMap<>();
+        existing.forEach(profile -> byId.put(profile.getId(), profile));
+        int position = 0;
+        for (Long id : orderedIds) {
+            CvProfile profile = byId.remove(id);
+            if (profile != null) {
+                profile.setDisplayOrder(position++);
+            }
+        }
+        for (CvProfile remaining : byId.values()) {
+            remaining.setDisplayOrder(position++);
+        }
+        profiles.saveAll(existing);
+        return profiles.findByFreelanceIdOrdered(freelanceId).stream().map(CvProfileService::dto).toList();
+    }
+
+    /** The default active CV profile's look (style, accent, photo) for consistent rendering of CV versions; plain without one. */
+    @Transactional(readOnly = true)
+    public DossierLook defaultLook(Long userId, Long freelanceId, DossierLayout layout) {
+        return profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId)
+            .filter(profile -> !profile.isArchived())
+            .map(profile -> look(profile, userId, layout))
+            .orElse(DossierLook.CLASSIC);
     }
 
     /**
@@ -504,6 +534,7 @@ public class CvProfileService {
         twin.setShowEducation(source.getShowEducation());
         twin.setShowCertifications(source.getShowCertifications());
         twin.setShowLanguages(source.getShowLanguages());
+        twin.setShowSummary(source.getShowSummary());
         CvProfileDtos.Profile from = dto(source);
         twin.setMissions(json(twinItems("mission", from.missions(), dossiers.missionIds(freelanceId), translated)));
         twin.setPositions(json(twinItems("position", from.positions(), career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(),
@@ -552,8 +583,10 @@ public class CvProfileService {
             dossier.skills().forEach(skill -> byName.putIfAbsent(skill.name().toLowerCase(Locale.ROOT), skill));
             skills = profile.skills().stream().map(name -> byName.remove(name.strip().toLowerCase(Locale.ROOT))).filter(Objects::nonNull).toList();
         }
+        String summary = Boolean.FALSE.equals(profile.showSummary()) ? null :
+            (blank(profile.summary()) == null ? dossier.summary() : profile.summary().strip());
         return new DossierDto(dossier.name(), blank(profile.headline()) == null ? dossier.position() : profile.headline().strip(), dossier.city(),
-            dossier.contact(), blank(profile.summary()) == null ? dossier.summary() : profile.summary().strip(), skills,
+            dossier.contact(), summary, skills,
             Boolean.FALSE.equals(profile.showLanguages()) ? List.of() : dossier.languages(),
             Boolean.FALSE.equals(profile.showCertifications()) ? List.of() : dossier.certifications(),
             items(dossier.missions(), missionIds, profile.missions()),
@@ -590,7 +623,7 @@ public class CvProfileService {
         CvProfileDtos.Profile dto = dto(profile);
         return new CvProfileDtos.Details(dto.name(), dto.language(), dto.headline(), dto.summary(), dto.skills(), dto.missions(), dto.positions(),
             dto.style(), dto.accent(), dto.photo(), dto.availability(), dto.dailyRate(), null,
-            dto.showEducation(), dto.showCertifications(), dto.showLanguages());
+            dto.showEducation(), dto.showCertifications(), dto.showLanguages(), dto.showSummary());
     }
 
     /**
@@ -684,6 +717,7 @@ public class CvProfileService {
         profile.setShowEducation(Boolean.FALSE.equals(details.showEducation()) ? Boolean.FALSE : null);
         profile.setShowCertifications(Boolean.FALSE.equals(details.showCertifications()) ? Boolean.FALSE : null);
         profile.setShowLanguages(Boolean.FALSE.equals(details.showLanguages()) ? Boolean.FALSE : null);
+        profile.setShowSummary(Boolean.FALSE.equals(details.showSummary()) ? Boolean.FALSE : null);
     }
 
     /** How the profile's dossier looks for the account: its layout, colour and, named and when the profile shows it, the account's photo. */
@@ -723,7 +757,7 @@ public class CvProfileService {
             profile.getStyle() == null ? DossierStyle.CLASSIC : profile.getStyle(), profile.getAccent(), Boolean.TRUE.equals(profile.getPhoto()), List.of(),
             profile.getAvailability(), profile.getDailyRate(), profile.getVersion(),
             !Boolean.FALSE.equals(profile.getShowEducation()), !Boolean.FALSE.equals(profile.getShowCertifications()),
-            !Boolean.FALSE.equals(profile.getShowLanguages()));
+            !Boolean.FALSE.equals(profile.getShowLanguages()), !Boolean.FALSE.equals(profile.getShowSummary()), profile.getDisplayOrder());
     }
 
     private static List<CvProfileDtos.Item> read(String json) {

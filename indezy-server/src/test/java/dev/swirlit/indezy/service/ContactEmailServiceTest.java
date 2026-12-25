@@ -81,7 +81,7 @@ class ContactEmailServiceTest {
     }
 
     private static ContactEmailService.Message message(boolean copy) {
-        return new ContactEmailService.Message(null, "Relance", "Bonjour", false, copy, null, false, null, null, null);
+        return new ContactEmailService.Message(null, "Relance", "Bonjour", false, copy, null, false, null, null, null, null, null, false);
     }
 
     private static final Email EMAIL = new Email("lea@acme.example", "Relance", "<p>Bonjour</p>", "Bonjour", Map.of(), "key", "Alice", null, List.of());

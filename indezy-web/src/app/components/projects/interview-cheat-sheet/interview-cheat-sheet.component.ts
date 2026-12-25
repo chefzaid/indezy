@@ -12,7 +12,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject, debounceTime, takeUntil } from 'rxjs';
 import { InterviewBriefService } from '../../../services/interview-brief/interview-brief.service';
-import { InterviewBrief } from '../../../models/interview-brief.models';
+import { CvBrief, InterviewBrief } from '../../../models/interview-brief.models';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
+import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
+import { ProjectAttachmentService } from '../../../services/project/project-attachment.service';
+import { saveBlob } from '../../../shared/utils/download-file';
 import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 
 @Component({
@@ -87,6 +91,28 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
                       @if (b.middleman.notes) { <p class="pre-wrap">{{ b.middleman.notes }}</p> }
                     </div>
                   }
+                </mat-card-content>
+              </mat-card>
+            }
+
+            @if (b.cvs?.length) {
+              <mat-card class="info-card" data-brief-cvs>
+                <mat-card-header>
+                  <mat-card-title>{{ 'interviewBrief.sentCvs' | translate }}</mat-card-title>
+                </mat-card-header>
+                <mat-card-content>
+                  <ul class="plain-list">
+                    @for (cv of b.cvs; track cv.kind + '-' + cv.id) {
+                      <li>
+                        <strong>{{ cv.name }}</strong>
+                        <span class="muted"> · {{ 'interviewBrief.cvKind.' + cv.kind | translate }}@if (cv.language) { ({{ cv.language }}) }</span>
+                        <button mat-icon-button type="button" (click)="downloadCv(b.projectId, cv)"
+                          [attr.aria-label]="'common.download' | translate" [attr.data-brief-cv-download]="cv.kind + '-' + cv.id">
+                          <mat-icon>download</mat-icon>
+                        </button>
+                      </li>
+                    }
+                  </ul>
                 </mat-card-content>
               </mat-card>
             }
@@ -204,6 +230,9 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(InterviewBriefService);
+  private readonly cvProfiles = inject(CvProfileService, { optional: true });
+  private readonly cvVersions = inject(CvVersionService, { optional: true });
+  private readonly attachments = inject(ProjectAttachmentService, { optional: true });
   private readonly destroy$ = new Subject<void>();
   private readonly notesInput$ = new Subject<string>();
 
@@ -259,5 +288,16 @@ export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUn
       },
       error: () => this.saving.set(false)
     });
+  }
+
+  downloadCv(projectId: number, cv: CvBrief): void {
+    const safeName = cv.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cv';
+    if (cv.kind === 'VERSION' && this.cvVersions) {
+      this.cvVersions.dossier(projectId, cv.id, 'NAMED', 'PDF').subscribe(blob => saveBlob(blob, `${safeName}.pdf`));
+    } else if (cv.kind === 'PROFILE' && this.cvProfiles) {
+      this.cvProfiles.dossier(cv.id, 'NAMED', 'PDF').subscribe(blob => saveBlob(blob, `${safeName}.pdf`));
+    } else if (cv.kind === 'ATTACHMENT' && this.attachments) {
+      this.attachments.content(cv.id).subscribe(blob => saveBlob(blob, cv.name));
+    }
   }
 }

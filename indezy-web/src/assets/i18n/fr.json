@@ -801,7 +801,9 @@
       "loadError": "Les fichiers n'ont pas pu être chargés",
       "openError": "Le fichier n'a pas pu être ouvert",
       "deleteError": "Le fichier n'a pas pu être supprimé",
-      "close": "Fermer"
+      "close": "Fermer",
+      "tagCvProfile": "Profil CV (facultatif)",
+      "tagCvNone": "Autre document"
     },
     "archiveFilter": {
       "label": "Archive",
@@ -2360,7 +2362,12 @@
     },
     "reversionRateHint": "Utilisé pour estimer le net sur vos opportunités et notes de frais.",
     "address": "Adresse",
-    "emailReadOnlyHint": "Votre adresse de connexion ne peut pas être modifiée ici."
+    "emailReadOnlyHint": "Votre adresse de connexion ne peut pas être modifiée ici.",
+    "certificationsCard": {
+      "title": "Formations et certifications",
+      "hint": "Les certifications valides enregistrées dans votre suivi des formations apparaissent automatiquement dans votre dossier de compétences et sur votre profil public.",
+      "open": "Gérer mes formations et certifications"
+    }
   },
   "errors": {
     "notFoundTitle": "404 - Page non trouvée",
@@ -3565,7 +3572,8 @@
       "sent": "E-mail envoyé à {{name}}.",
       "dailyLimit": "Jusqu'à 50 e-mails par jour partent d'Indezy : envoyez celui-ci depuis votre messagerie.",
       "error": "L'e-mail n'a pas pu partir : réessayez dans un instant, ou ouvrez-le dans votre messagerie.",
-      "fromIndezy": "Envoyer un e-mail"
+      "fromIndezy": "Envoyer un e-mail",
+      "cvFormat": "Format"
     },
     "polish": {
       "button": "Améliorer (IA)",
@@ -7027,7 +7035,9 @@
     "previewLayout": "Format d’aperçu",
     "showEducation": "Afficher la formation",
     "showCertifications": "Afficher les certifications",
-    "showLanguages": "Afficher les langues"
+    "showLanguages": "Afficher les langues",
+    "showSummary": "Résumé",
+    "downloadOtherLanguage": "PDF en {{language}}"
   },
   "cvShares": {
     "open": "Partager par lien",
@@ -7762,7 +7772,13 @@
     "notesLabel": "Notes (sauvegarde automatique)",
     "saving": "Enregistrement...",
     "unsaved": "Modifications non enregistrées",
-    "saved": "Enregistré"
+    "saved": "Enregistré",
+    "sentCvs": "CV liés à cette opportunité",
+    "cvKind": {
+      "VERSION": "Version de CV adaptée",
+      "PROFILE": "Profil de CV",
+      "ATTACHMENT": "Pièce jointe"
+    }
   },
   "unavailability": {
     "title": "Congés et indisponibilités",

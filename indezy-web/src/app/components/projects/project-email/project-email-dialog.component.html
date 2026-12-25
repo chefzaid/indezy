@@ -67,7 +67,7 @@
         <mat-checkbox formControlName="copy" data-email-copy>{{ 'emails.send.copy' | translate }}</mat-checkbox>
         <mat-checkbox formControlName="dossier" data-email-dossier>{{ 'emails.send.dossier' | translate }}</mat-checkbox>
         @if (form.value.dossier) {
-          @if (versions.length || cvProfiles.length) {
+          @if (versions.length || cvProfiles.length || keptCv) {
             <mat-form-field appearance="outline" class="cv-choice" subscriptSizing="dynamic">
               <mat-label>{{ 'emails.send.cv' | translate }}</mat-label>
               <mat-select formControlName="cv" data-email-cv>
@@ -77,11 +77,32 @@
                 @for (cvProfile of cvProfiles; track cvProfile.id) {
                   <mat-option [value]="'p:' + cvProfile.id">{{ cvProfile.name }} ({{ cvProfile.language }})</mat-option>
                 }
+                @if (keptCv) {
+                  <mat-option value="kept">{{ 'profile.publicPage.keptCvOption' | translate:{ name: keptCv.fileName } }}</mat-option>
+                }
                 <mat-option value="closest">{{ 'emails.send.closestCv' | translate }}</mat-option>
               </mat-select>
             </mat-form-field>
           } @else {
             <p class="send-hint">{{ 'emails.send.dossierHint' | translate }}</p>
+          }
+          @if (form.value.cv !== 'kept') {
+            <div class="cv-options-row" data-email-cv-options>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'cvShares.layout' | translate }}</mat-label>
+                <mat-select formControlName="cvLayout" data-email-cv-layout>
+                  <mat-option value="NAMED">{{ 'cvShares.named' | translate }}</mat-option>
+                  <mat-option value="ANONYMOUS">{{ 'cvShares.anonymous' | translate }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'emails.send.cvFormat' | translate }}</mat-label>
+                <mat-select formControlName="cvFormat" data-email-cv-format>
+                  <mat-option value="PDF">PDF</mat-option>
+                  <mat-option value="DOCX">Word (.docx)</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
           }
         }
       </div>

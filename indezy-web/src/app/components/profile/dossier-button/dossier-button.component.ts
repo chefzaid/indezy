@@ -8,8 +8,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AiCvReviewed, AiCvRewrite, DocumentLanguage, KeptCvReview } from '../../../models';
+import { AiCvReviewed, AiCvRewrite, CvProfile, DocumentLanguage, KeptCvReview } from '../../../models';
 import { AiService, aiErrorKey, keptCvErrorKey } from '../../../services/ai/ai.service';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { DossierFormat, UserManagementService } from '../../../services/user-management/user-management.service';
 import { saveBlob } from '../../../shared/utils/download-file';
@@ -80,6 +81,15 @@ export interface TailoredWording {
           <mat-icon>description</mat-icon>
           <span>{{ 'profile.dossier.word' | translate }}</span>
         </button>
+        @if (activeProfiles.length > 1) {
+          <mat-divider></mat-divider>
+          @for (cv of activeProfiles; track cv.id) {
+            <button mat-menu-item type="button" (click)="downloadProfile(cv)" [attr.data-dossier-profile]="cv.id">
+              <mat-icon>{{ cv.isDefault ? 'star' : 'badge' }}</mat-icon>
+              <span>{{ cv.name }} ({{ cv.language }})</span>
+            </button>
+          }
+        }
         <mat-divider></mat-divider>
         <button mat-menu-item type="button" (click)="tailorToPosting()" data-dossier-posting>
           <mat-icon>auto_awesome</mat-icon>
@@ -115,8 +125,10 @@ export class DossierButtonComponent {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialog = inject(MatDialog);
   private readonly cvFiles = inject(ProfileCvService);
+  private readonly cvProfiles = inject(CvProfileService, { optional: true });
 
   busy = false;
+  activeProfiles: CvProfile[] = [];
 
   readonly languages: DocumentLanguage[] = ['FR', 'EN'];
   readonly choices: { layout: Layout; language: DocumentLanguage }[] = [
@@ -150,7 +162,17 @@ export class DossierButtonComponent {
   private keptFileRead = false;
 
   loadKeptFile(): void {
-    if (!this.tailored || this.keptFileRead) {
+    if (!this.tailored) {
+      this.cvProfiles?.list?.(true)?.subscribe({
+        next: list => {
+          this.activeProfiles = list.filter(p => !p.archived);
+          this.changes.markForCheck();
+        },
+        error: () => { /* optional convenience list */ }
+      });
+      return;
+    }
+    if (this.keptFileRead) {
       return;
     }
     this.keptFileRead = true;
@@ -160,6 +182,24 @@ export class DossierButtonComponent {
         this.changes.markForCheck();
       },
       error: () => this.keptFileRead = false
+    });
+  }
+
+  downloadProfile(profile: CvProfile): void {
+    if (!this.cvProfiles) {
+      return;
+    }
+    this.busy = true;
+    this.cvProfiles.dossier(profile.id, 'NAMED', 'PDF').subscribe({
+      next: file => {
+        this.done();
+        const slug = profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cv';
+        saveBlob(file, `cv-${slug}.pdf`);
+      },
+      error: () => {
+        this.done();
+        this.notifications.error('profile.dossier.error');
+      }
     });
   }
 

@@ -106,4 +106,12 @@ public class CvProfile extends BaseEntity {
     /** Whether spoken languages are shown on this CV profile; null reads as true. */
     @Column(name = "show_languages")
     private Boolean showLanguages;
+
+    /** Whether the summary section is shown on this CV profile; null reads as true. */
+    @Column(name = "show_summary")
+    private Boolean showSummary;
+
+    /** Custom display order in the profile list (lower first); null falls back to creation order. */
+    @Column(name = "display_order")
+    private Integer displayOrder;
 }

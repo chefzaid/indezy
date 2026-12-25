@@ -1,16 +1,20 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
+import { CvProfile } from '../../../models/cv-profile.models';
 import { ProjectAttachment } from '../../../models/project.models';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { ProjectAttachmentService } from '../../../services/project/project-attachment.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -26,7 +30,7 @@ const ACCEPTED = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.odt,.txt,.md';
  */
 @Component({
   selector: 'app-project-attachments',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, TranslateModule],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatProgressBarModule, MatSelectModule, MatTooltipModule, TranslateModule],
   templateUrl: './project-attachments.component.html',
   styleUrls: ['./project-attachments.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
@@ -34,8 +38,12 @@ const ACCEPTED = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.odt,.txt,.md';
 export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) projectId!: number;
 
+  private readonly cvProfileService = inject(CvProfileService, { optional: true });
+
   readonly accepted = ACCEPTED;
   attachments: ProjectAttachment[] = [];
+  cvProfiles: CvProfile[] = [];
+  selectedCvProfileId: number | null = null;
   uploading = false;
   dragOver = false;
   renamingId: number | null = null;
@@ -55,6 +63,9 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
   ngOnInit(): void {
     this.initialized = true;
     this.load();
+    this.cvProfileService?.list?.(true)?.pipe(catchError(() => of([] as CvProfile[]))).subscribe(list => {
+      this.cvProfiles = list.filter(p => !p.archived);
+    });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -113,9 +124,13 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
       return;
     }
     this.uploading = true;
-    this.attachmentService.upload(this.projectId, file).subscribe({
+    const upload$ = this.selectedCvProfileId !== null
+      ? this.attachmentService.upload(this.projectId, file, this.selectedCvProfileId)
+      : this.attachmentService.upload(this.projectId, file);
+    upload$.subscribe({
       next: attachment => {
         this.uploading = false;
+        this.selectedCvProfileId = null;
         this.attachments = [attachment, ...this.attachments];
         this.notificationService.success('projects.attachments.uploaded');
       },

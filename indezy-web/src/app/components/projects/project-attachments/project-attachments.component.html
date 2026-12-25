@@ -2,6 +2,17 @@
   (dragover)="onDragOver($event)" (dragleave)="onDragLeave()" (drop)="onDrop($event)" data-attachments-dropzone>
   <div class="attachments-header">
     <span class="attachments-title"><mat-icon>attach_file</mat-icon>{{ 'projects.attachments.title' | translate }}</span>
+    @if (cvProfiles.length) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cv-tag-select">
+        <mat-label>{{ 'projects.attachments.tagCvProfile' | translate }}</mat-label>
+        <mat-select [(ngModel)]="selectedCvProfileId" data-attachment-cv-profile>
+          <mat-option [value]="null">{{ 'projects.attachments.tagCvNone' | translate }}</mat-option>
+          @for (cv of cvProfiles; track cv.id) {
+            <mat-option [value]="cv.id">{{ cv.name }} ({{ cv.language }})</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
     <input #picker aria-label="{{ 'projects.attachments.add' | translate }}" type="file" hidden [accept]="accepted" (change)="upload(picker)">
     <button mat-stroked-button type="button" (click)="picker.click()" [disabled]="uploading">
       <mat-icon>upload_file</mat-icon>

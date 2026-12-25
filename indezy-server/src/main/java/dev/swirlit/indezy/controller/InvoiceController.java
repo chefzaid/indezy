@@ -217,7 +217,7 @@ public class InvoiceController {
         ActivityReportService.PdfFile pdf = invoices.renderPdf(workspace, id);
         return mailer.sendWithAttachment(SecurityUtils.getCurrentUserId(), workspace, request.contactId(),
             new ContactEmailService.Message(invoice.projectId(), request.subject(), request.body(), false,
-                Boolean.TRUE.equals(request.copy()), invoice.language(), false, null, null, null),
+                Boolean.TRUE.equals(request.copy()), invoice.language(), false, null, null, null, null, null, false),
             new Email.Attachment(pdf.fileName(), MediaType.APPLICATION_PDF_VALUE, pdf.content()));
     }
 

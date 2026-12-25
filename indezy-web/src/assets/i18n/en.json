@@ -801,7 +801,9 @@
       "loadError": "The files could not be loaded",
       "openError": "The file could not be opened",
       "deleteError": "The file could not be deleted",
-      "close": "Close"
+      "close": "Close",
+      "tagCvProfile": "CV profile (optional)",
+      "tagCvNone": "Not a CV"
     },
     "archiveFilter": {
       "label": "Archive",
@@ -2360,7 +2362,12 @@
     },
     "reversionRateHint": "Used to estimate net income on opportunities and expenses.",
     "address": "Address",
-    "emailReadOnlyHint": "Your sign-in email cannot be changed here."
+    "emailReadOnlyHint": "Your sign-in email cannot be changed here.",
+    "certificationsCard": {
+      "title": "Trainings & certifications",
+      "hint": "Valid certifications recorded in your training log appear automatically on your dossier de compétences and public profile.",
+      "open": "Manage trainings & certifications"
+    }
   },
   "errors": {
     "notFoundTitle": "404 - Page not found",
@@ -3565,7 +3572,8 @@
       "sent": "Email sent to {{name}}.",
       "dailyLimit": "Up to 50 emails a day go from Indezy: send this one from your mail app.",
       "error": "The email could not be sent: try again in a moment, or open it in your mail app.",
-      "fromIndezy": "Send email"
+      "fromIndezy": "Send email",
+      "cvFormat": "Format"
     },
     "polish": {
       "button": "Polish (AI)",
@@ -7027,7 +7035,9 @@
     "previewLayout": "Preview layout",
     "showEducation": "Include education",
     "showCertifications": "Include certifications",
-    "showLanguages": "Include languages"
+    "showLanguages": "Include languages",
+    "showSummary": "Summary",
+    "downloadOtherLanguage": "PDF in {{language}}"
   },
   "cvShares": {
     "open": "Share by link",
@@ -7762,7 +7772,13 @@
     "notesLabel": "Notes (auto-saved)",
     "saving": "Saving...",
     "unsaved": "Unsaved changes",
-    "saved": "All changes saved"
+    "saved": "All changes saved",
+    "sentCvs": "CVs linked to this opportunity",
+    "cvKind": {
+      "VERSION": "Tailored CV version",
+      "PROFILE": "CV profile",
+      "ATTACHMENT": "Attached file"
+    }
   },
   "unavailability": {
     "title": "Planned time off & unavailability",

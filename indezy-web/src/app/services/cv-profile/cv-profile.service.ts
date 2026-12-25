@@ -82,6 +82,11 @@ export class CvProfileService {
     return this.http.put<CvProfile>(`${this.url}/${id}/default`, null, { context: silent() });
   }
 
+  /** Saves a custom display order for the workspace's CV profiles. */
+  reorder(ids: number[]): Observable<CvProfile[]> {
+    return this.http.put<CvProfile[]>(`${this.url}/order`, { ids }, { context: silent() });
+  }
+
   /** The profile's dossier checked before it goes out, named or anonymized; no AI. */
   audit(id: number, layout: 'NAMED' | 'ANONYMOUS'): Observable<CvAudit> {
     return this.http.get<CvAudit>(`${this.url}/${id}/audit`, { params: { layout } });

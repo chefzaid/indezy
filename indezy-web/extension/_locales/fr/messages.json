@@ -70,6 +70,9 @@
   "optionsCvClosest": {
     "message": "Auto : profil de CV le plus proche de l'offre, sinon CV gardé ou dossier"
   },
+  "optionsCvKept": {
+    "message": "Toujours utiliser mon CV gardé importé"
+  },
   "optionsCvHint": {
     "message": "Vos profils de CV s'affichent une fois le jeton enregistré. Celui choisi ici part avec chaque formulaire, quelle que soit l'offre ; un profil supprimé depuis n'est plus demandé."
   },

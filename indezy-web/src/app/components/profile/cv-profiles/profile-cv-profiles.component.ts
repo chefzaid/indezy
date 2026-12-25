@@ -38,7 +38,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
       </mat-card-header>
       <mat-card-content>
         <p class="muted">{{ 'cvProfiles.intro' | translate }}</p>
-      @for (profile of active; track profile.id) {
+      @for (profile of active; track profile.id; let index = $index, last = $last) {
         <div class="entry" [class.twin]="isTwinOfPrevious(profile)" [attr.data-cv-profile]="profile.id">
           <mat-icon class="kind" aria-hidden="true">{{ profile.isDefault ? 'star' : 'badge' }}</mat-icon>
           <div class="text">
@@ -62,6 +62,16 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
               </div>
             }
           </div>
+          @if (active.length > 1) {
+            <button mat-icon-button type="button" (click)="moveProfile(index, -1)" [disabled]="index === 0 || reordering"
+              [attr.aria-label]="'cvProfiles.up' | translate:{ name: profile.name }" [attr.data-cv-profile-up]="profile.id">
+              <mat-icon>arrow_upward</mat-icon>
+            </button>
+            <button mat-icon-button type="button" (click)="moveProfile(index, 1)" [disabled]="last || reordering"
+              [attr.aria-label]="'cvProfiles.down' | translate:{ name: profile.name }" [attr.data-cv-profile-down]="profile.id">
+              <mat-icon>arrow_downward</mat-icon>
+            </button>
+          }
           <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'cvProfiles.actions' | translate:{ name: profile.name }"
             [attr.data-cv-profile-menu]="profile.id">
             <mat-icon>more_vert</mat-icon>
@@ -74,6 +84,11 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
                 <span>{{ 'cvProfiles.download.' + choice.layout + '_' + choice.format | translate }}</span>
               </button>
             }
+            <button mat-menu-item type="button" (click)="download(profile, 'NAMED', 'PDF', other(profile))"
+              data-cv-profile-download-other-lang>
+              <mat-icon>language</mat-icon>
+              <span>{{ 'cvProfiles.downloadOtherLanguage' | translate:{ language: other(profile) } }}</span>
+            </button>
             <mat-divider></mat-divider>
             <button mat-menu-item type="button" (click)="check(profile)" data-cv-profile-audit>
               <mat-icon>fact_check</mat-icon><span>{{ 'cvAudit.open' | translate }}</span>
@@ -118,9 +133,25 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
               </div>
               <button mat-button type="button" (click)="archive(profile, false)" [disabled]="active.length >= max"
                 [attr.data-cv-profile-restore]="profile.id">{{ 'cvProfiles.restore' | translate }}</button>
-              <button mat-icon-button type="button" (click)="remove(profile)" [attr.aria-label]="'cvProfiles.deleteNamed' | translate:{ name: profile.name }">
-                <mat-icon>delete</mat-icon>
+              <button mat-icon-button type="button" [matMenuTriggerFor]="archivedMenu"
+                [attr.aria-label]="'cvProfiles.actions' | translate:{ name: profile.name }"
+                [attr.data-cv-profile-archived-menu]="profile.id">
+                <mat-icon>more_vert</mat-icon>
               </button>
+              <mat-menu #archivedMenu="matMenu">
+                <button mat-menu-item type="button" (click)="download(profile, 'NAMED', 'PDF')">
+                  <mat-icon>picture_as_pdf</mat-icon><span>{{ 'cvProfiles.download.NAMED_PDF' | translate }}</span>
+                </button>
+                <button mat-menu-item type="button" (click)="history(profile)">
+                  <mat-icon>history</mat-icon><span>{{ 'cvHistory.open' | translate }}</span>
+                </button>
+                <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max">
+                  <mat-icon>content_copy</mat-icon><span>{{ 'cvProfiles.duplicate' | translate }}</span>
+                </button>
+                <button mat-menu-item type="button" (click)="remove(profile)">
+                  <mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span>
+                </button>
+              </mat-menu>
             </div>
           }
         }
@@ -159,6 +190,7 @@ export class ProfileCvProfilesComponent implements OnInit {
   ];
   profiles: CvProfile[] = [];
   translating = false;
+  reordering = false;
   showArchived = false;
 
   /** The profiles in use, each twin right after its profile. */
@@ -243,8 +275,33 @@ export class ProfileCvProfilesComponent implements OnInit {
   }
 
   /** The language a profile's twin is written in. */
-  other(profile: CvProfile): string {
+  other(profile: CvProfile): 'FR' | 'EN' {
     return profile.language === 'EN' ? 'FR' : 'EN';
+  }
+
+  /** Moves an active CV profile up or down in the list and persists the new order. */
+  moveProfile(index: number, delta: -1 | 1): void {
+    const list = [...this.active];
+    const target = index + delta;
+    if (target < 0 || target >= list.length || this.reordering) {
+      return;
+    }
+    [list[index], list[target]] = [list[target], list[index]];
+    const ids = [...list.map(p => p.id), ...this.archived.map(p => p.id)];
+    this.reordering = true;
+    this.service.reorder(ids).subscribe({
+      next: updated => {
+        this.reordering = false;
+        this.profiles = updated;
+        this.service.changed.next();
+        this.changes.markForCheck();
+      },
+      error: () => {
+        this.reordering = false;
+        this.notifications.error('cvProfiles.saveError');
+        this.changes.markForCheck();
+      }
+    });
   }
 
   /** Writes or rewrites the profile's twin in the other language with AI. */
@@ -285,9 +342,12 @@ export class ProfileCvProfilesComponent implements OnInit {
       .pipe(filter(saved => saved === true)).subscribe(() => this.load());
   }
 
-  download(profile: CvProfile, layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX'): void {
-    this.service.dossier(profile.id, layout, format).subscribe({
-      next: file => saveBlob(file, `${fileWord(profile.name)}${layout === 'ANONYMOUS' ? '-anonymous' : ''}.${format === 'DOCX' ? 'docx' : 'pdf'}`),
+  download(profile: CvProfile, layout: 'NAMED' | 'ANONYMOUS', format: 'PDF' | 'DOCX', language?: 'FR' | 'EN'): void {
+    const request$ = language
+      ? this.service.dossier(profile.id, layout, format, language)
+      : this.service.dossier(profile.id, layout, format);
+    request$.subscribe({
+      next: file => saveBlob(file, `${fileWord(profile.name)}${language ? '-' + language.toLowerCase() : ''}${layout === 'ANONYMOUS' ? '-anonymous' : ''}.${format === 'DOCX' ? 'docx' : 'pdf'}`),
       error: () => this.notifications.error('profile.dossier.error')
     });
   }

@@ -99,7 +99,7 @@ public class QuoteController {
         ActivityReportService.PdfFile pdf = quotes.renderPdf(workspace, id);
         return mailer.sendWithAttachment(SecurityUtils.getCurrentUserId(), workspace, request.contactId(),
             new ContactEmailService.Message(quote.projectId(), request.subject(), request.body(), false,
-                Boolean.TRUE.equals(request.copy()), quote.language(), false, null, null, null),
+                Boolean.TRUE.equals(request.copy()), quote.language(), false, null, null, null, null, null, false),
             new Email.Attachment(pdf.fileName(), MediaType.APPLICATION_PDF_VALUE, pdf.content()));
     }
 

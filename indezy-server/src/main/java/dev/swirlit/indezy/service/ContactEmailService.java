@@ -88,18 +88,25 @@ public class ContactEmailService {
     private final Clock clock;
     private final Transactions transactions;
     private UserRepository users;
+    private ProfileCvService profileCvs;
 
     @Autowired(required = false)
     void setUsers(UserRepository users) {
         this.users = users;
     }
 
+    @Autowired(required = false)
+    void setProfileCvs(ProfileCvService profileCvs) {
+        this.profileCvs = profileCvs;
+    }
+
     /**
      * What to send: about an opportunity or not, with open tracking or not, with a copy to the sender or not, with the
-     * dossier de compétences attached or not.
+     * dossier de compétences (or kept CV) attached or not.
      */
     public record Message(Long projectId, String subject, String body, boolean track, boolean copy, DocumentLanguage language,
-                          boolean dossier, Long campaignId, Long cvProfileId, Long cvVersionId) {
+                          boolean dossier, Long campaignId, Long cvProfileId, Long cvVersionId,
+                          DossierLayout cvLayout, DossierFormat cvFormat, boolean useKeptCv) {
 
         // Spring MVC logs bodies through toString at DEBUG: never the subject or the message.
         @Override
@@ -473,7 +480,7 @@ public class ContactEmailService {
             Attached dossier = attached(userId, freelanceId, contact, message, language);
             interaction.setCvProfileId(dossier.profileId());
             interaction.setCvVersionId(dossier.versionId());
-            files.add(new Email.Attachment(dossier.file().fileName(), "application/pdf", dossier.file().content()));
+            files.add(new Email.Attachment(dossier.file().fileName(), dossier.contentType(), dossier.file().content()));
         }
         if (!files.isEmpty()) {
             email = email.withAttachments(files);
@@ -502,21 +509,35 @@ public class ContactEmailService {
         return text.replaceAll("\\{\\{\\s*bookingLink\\s*\\}\\}", java.util.regex.Matcher.quoteReplacement(bookingLink));
     }
 
-    /** The dossier attached to an email, and the CV profile or CV version it was drawn from; neither for the profile's own dossier. */
-    private record Attached(ActivityReportService.PdfFile file, Long profileId, Long versionId) {
+    /** The dossier attached to an email, its MIME type, and the CV profile or CV version it was drawn from; neither for the profile's own dossier or kept CV. */
+    private record Attached(ActivityReportService.PdfFile file, String contentType, Long profileId, Long versionId) {
+    }
+
+    private static String mimeFor(DossierFormat format) {
+        return format == DossierFormat.DOCX ?
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf";
     }
 
     /**
-     * The CV attached to an email: the CV version of the opportunity chosen (in its own language), else the CV profile
-     * chosen, else the one closest to what the contact's company asked for in the missions it posted lately and the
-     * opportunity's stack (in the email's language, its twin when it has one), else the dossier focused on those skills.
+     * The CV attached to an email: the kept CV when asked, else the CV version of the opportunity chosen (in its own
+     * language), else the CV profile chosen, else the one closest to what the contact's company asked for in the missions
+     * it posted lately and the opportunity's stack (in the email's language, its twin when it has one), else the dossier
+     * focused on those skills — in the chosen layout (NAMED/ANONYMOUS) and format (PDF/DOCX).
      */
     private Attached attached(Long userId, Long freelanceId, Contact contact, Message message, DocumentLanguage language) {
+        DossierLayout layout = message.cvLayout() == null ? DossierLayout.NAMED : message.cvLayout();
+        DossierFormat format = message.cvFormat() == null ? DossierFormat.PDF : message.cvFormat();
+        String mime = mimeFor(format);
+        if (message.useKeptCv() && profileCvs != null && profileCvs.info(freelanceId).isPresent()) {
+            dev.swirlit.indezy.model.ProfileCv kept = profileCvs.file(freelanceId);
+            return new Attached(new ActivityReportService.PdfFile(kept.getFileName(), kept.getContent()),
+                kept.getContentType() != null ? kept.getContentType() : "application/pdf", null, null);
+        }
         Long projectId = message.projectId();
         Long cvProfileId = message.cvProfileId();
         // A version deleted since it was chosen, or not the opportunity's, gives way to a profile; asked beforehand, as below.
         if (message.cvVersionId() != null && projectId != null && cvVersions != null && cvVersions.exists(freelanceId, projectId, message.cvVersionId())) {
-            return new Attached(cvVersions.file(userId, freelanceId, projectId, message.cvVersionId(), DossierLayout.NAMED, DossierFormat.PDF), null,
+            return new Attached(cvVersions.file(userId, freelanceId, projectId, message.cvVersionId(), layout, format), mime, null,
                 message.cvVersionId());
         }
         Set<String> asked = askedFor(contact, projectId);
@@ -528,9 +549,9 @@ public class ContactEmailService {
             chosen = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
         }
         if (chosen != null) {
-            return new Attached(cvProfiles.fileWithin(userId, freelanceId, chosen, DossierLayout.NAMED, language, DossierFormat.PDF), chosen, null);
+            return new Attached(cvProfiles.fileWithin(userId, freelanceId, chosen, layout, language, format), mime, chosen, null);
         }
-        return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED), asked), language), null,
+        return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, layout), asked), language, format), mime, null,
             null);
     }
 

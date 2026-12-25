@@ -32,7 +32,7 @@ interface Block {
  * mission's and position's wording, by id ({@code all} said for a list left to show all of the profile's).
  */
 export function historyBlocks(details: CvProfileDetails, sources: CvProfileSources | null, all: string,
-                              labels?: { on: string; off: string; education: string; certifications: string; languages: string }): Block[] {
+                              labels?: { on: string; off: string; summary?: string; education: string; certifications: string; languages: string }): Block[] {
   const title = (kind: 'missions' | 'positions', id: number): string =>
     sources?.[kind].find(source => source.id === id)?.title ?? `#${id}`;
   const items = (kind: 'missions' | 'positions', list: CvProfileItem[] | null): Block[] =>
@@ -40,6 +40,7 @@ export function historyBlocks(details: CvProfileDetails, sources: CvProfileSourc
   const on = labels?.on ?? 'Yes';
   const off = labels?.off ?? 'No';
   const sectionText = [
+    `${labels?.summary ?? 'Summary'}: ${details.showSummary === false ? off : on}`,
     `${labels?.education ?? 'Education'}: ${details.showEducation === false ? off : on}`,
     `${labels?.certifications ?? 'Certifications'}: ${details.showCertifications === false ? off : on}`,
     `${labels?.languages ?? 'Languages'}: ${details.showLanguages === false ? off : on}`
@@ -204,6 +205,7 @@ export class CvHistoryDialogComponent implements OnInit {
     const labels = {
       on: this.translate.instant('cvHistory.on'),
       off: this.translate.instant('cvHistory.off'),
+      summary: this.translate.instant('cvProfiles.showSummary'),
       education: this.translate.instant('cvProfiles.showEducation'),
       certifications: this.translate.instant('cvProfiles.showCertifications'),
       languages: this.translate.instant('cvProfiles.showLanguages')
@@ -213,7 +215,8 @@ export class CvHistoryDialogComponent implements OnInit {
       summary: this.profile.summary, skills: this.profile.skills, missions: this.profile.missions, positions: this.profile.positions,
       style: this.profile.style, accent: this.profile.accent, photo: this.profile.photo,
       availability: this.profile.availability, dailyRate: this.profile.dailyRate,
-      showEducation: this.profile.showEducation, showCertifications: this.profile.showCertifications, showLanguages: this.profile.showLanguages
+      showEducation: this.profile.showEducation, showCertifications: this.profile.showCertifications,
+      showLanguages: this.profile.showLanguages, showSummary: this.profile.showSummary
     };
     this.rows = historyRows(historyBlocks(revision.details, this.sources, all, labels), historyBlocks(now, this.sources, all, labels));
     this.shown = revision.id;
