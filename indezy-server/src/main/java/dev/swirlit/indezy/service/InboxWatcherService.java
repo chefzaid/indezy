@@ -496,7 +496,7 @@ public class InboxWatcherService {
     }
 
     private void draft(Freelance workspace, Contact contact, Project project, String subject, String answer, InboxEmail email) {
-        if (contact == null || answer == null) {
+        if (contact == null || answer == null || answer.isBlank()) {
             return;
         }
         AutopilotDraft draft = new AutopilotDraft();

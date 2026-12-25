@@ -266,31 +266,44 @@ public class ContractAnalysisAiService {
     }
 
     private static void addIpFinding(List<Finding> findings, String text, String lower) {
-        if (lower.contains("propriété intellectuelle") || lower.contains("cession des droits")) {
-            boolean conditional = lower.contains("complet paiement") || lower.contains("paiement intégral");
+        if (lower.contains("propriété intellectuelle") || lower.contains("propriete intellectuelle") ||
+                lower.contains("cession des droits")) {
+            boolean conditional = lower.contains("complet paiement") || lower.contains("paiement intégral") ||
+                lower.contains("paiement integral");
+            String needle = lower.contains("propriété intellectuelle") ? "propriété intellectuelle" :
+                lower.contains("propriete intellectuelle") ? "propriete intellectuelle" : "cession des droits";
             findings.add(new Finding(ContractPoint.INTELLECTUAL_PROPERTY, conditional ? Severity.OK : Severity.RISK,
                 conditional ? "Cession PI subordonnée au paiement" : "Cession de PI sans condition de complet paiement",
                 conditional ? "La cession des droits dépend du paiement intégral des factures." :
                     "Demander d'ajouter que la cession des droits est effective uniquement après complet paiement des factures.",
-                snippetAround(text, "propriété intellectuelle")));
+                snippetAround(text, needle)));
         }
     }
 
     private static void addLiabilityFinding(List<Finding> findings, String text, String lower) {
-        if (lower.contains("pénalité") || lower.contains("clause pénale") || lower.contains("responsabilité illimitée")) {
+        if (lower.contains("pénalité") || lower.contains("penalite") || lower.contains("clause pénale") ||
+                lower.contains("clause penale") || lower.contains("responsabilité illimitée") ||
+                lower.contains("responsabilite illimitee")) {
+            String needle = lower.contains("pénalité") ? "pénalité" : lower.contains("penalite") ? "penalite" :
+                lower.contains("pénale") ? "pénale" : lower.contains("penale") ? "penale" :
+                lower.contains("responsabilité") ? "responsabilité" : "responsabilite";
             findings.add(new Finding(ContractPoint.LIABILITY_INSURANCE, Severity.RISK,
                 "Clause pénale ou responsabilité non plafonnée",
                 "Plafonner la responsabilité aux honoraires perçus sur les 12 derniers mois et supprimer les pénalités automatiques.",
-                snippetAround(text, lower.contains("pénalité") ? "pénalité" : "responsabilité")));
+                snippetAround(text, needle)));
         }
     }
 
     private static void addSubordinationAndPlaceFinding(List<Finding> findings, String text, String lower) {
-        if (lower.contains("horaires imposés") || lower.contains("lien de subordination") || lower.contains("exclusivité")) {
+        if (lower.contains("horaires imposés") || lower.contains("horaires imposes") ||
+                lower.contains("lien de subordination") || lower.contains("exclusivité") ||
+                lower.contains("exclusivite")) {
+            String needle = lower.contains("exclusivité") ? "exclusivité" : lower.contains("exclusivite") ? "exclusivite" :
+                lower.contains("subordination") ? "subordination" : "horaires";
             findings.add(new Finding(ContractPoint.PLACE_OF_WORK, Severity.RISK,
                 "Indices de subordination ou d'exclusivité (risque de requalification)",
                 "Un prestataire indépendant reste libre de son organisation et ne doit pas être soumis à des horaires ou une exclusivité stricte.",
-                snippetAround(text, lower.contains("exclusivité") ? "exclusivité" : "horaires")));
+                snippetAround(text, needle)));
         }
     }
 

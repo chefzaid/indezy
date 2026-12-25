@@ -261,4 +261,42 @@ class ContractAnalysisAiServiceTest {
         assertThat(project.getContractChecks()).hasSize(2);
         verify(purchaseOrders).create(eq(1L), eq(10L), any());
     }
+
+    @Test
+    void detectsUnaccentedClausesNormalizesInvertedAiDatesAndHandlesApplyEdgeCases() throws Exception {
+        String unaccented = """
+            Cession de propriete intellectuelle apres paiement integral.
+            Clause penale et responsabilite illimitee.
+            Horaires imposes et exclusivite.
+            """;
+        AnalysisResult unacc = ContractAnalysisAiService.deterministicAnalyze("unaccented.pdf", unaccented);
+        assertThat(unacc.findings()).anyMatch(f -> f.point() == ContractPoint.INTELLECTUAL_PROPERTY && f.severity() == Severity.OK);
+        assertThat(unacc.findings()).anyMatch(f -> f.point() == ContractPoint.LIABILITY_INSURANCE && f.severity() == Severity.RISK);
+        assertThat(unacc.findings()).anyMatch(f -> f.point() == ContractPoint.PLACE_OF_WORK && f.severity() == Severity.RISK);
+
+        // Inverted AI dates swapped, null findings/summary tolerated, empty PO fields -> null PO
+        when(projects.findById(10L)).thenReturn(Optional.of(project));
+        service.setAi(ai);
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        var invertedReading = new ContractAnalysisAiService.AiReading(
+            "PO-SWAP", "2026-12-31", "2026-01-15", null, null, null, null, null, "bad-date", null, null);
+        when(ai.structured(eq(5L), eq(AiFeature.CONTRACT_ANALYSIS), any(), any(), eq(ContractAnalysisAiService.AiReading.class),
+            anyLong(), any())).thenReturn(invertedReading);
+        AnalysisResult swapped = service.analyze(5L, 1L, 10L, "swap.docx", docxWithText("Contract text"));
+        assertThat(swapped.purchaseOrder().periodStart()).isEqualTo(LocalDate.of(2026, 1, 15));
+        assertThat(swapped.purchaseOrder().periodEnd()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(swapped.missionEndDate()).isNull();
+        assertThat(swapped.summary()).isEmpty();
+
+        // apply() skips blank PO number, negative nonSolicitation, and null flags
+        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
+        ApplyRequest noop = new ApplyRequest(
+            true, new ExtractedPo("   ", null, null, null, null, null, null),
+            true, -3, false, LocalDate.of(2026, 12, 31), List.of(), null);
+        ApplyResponse noopRes = service.apply(1L, 10L, noop);
+        assertThat(noopRes.createdPurchaseOrder()).isNull();
+        assertThat(project.getNonSolicitationMonths()).isNull();
+        assertThat(project.getEndedOn()).isNull();
+    }
 }

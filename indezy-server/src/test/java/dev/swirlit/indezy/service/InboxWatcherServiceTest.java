@@ -351,4 +351,87 @@ class InboxWatcherServiceTest {
         verify(h.emails, org.mockito.Mockito.times(3)).save(any());
         verify(h.steps, never()).create(any());
     }
+
+    @Test
+    void skipsBlankDraftMatchesDomainAndSiblingContactSchedulesSingleSlotAndIgnoresWebmailOrOther() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setLanguagePreference("en");
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
+
+        // 1. Blank AI answer on AVAILABILITY_ASK must not save an empty draft; company matched by domain
+        Client domainClient = new Client();
+        domainClient.setId(80L);
+        domainClient.setCompanyName("Beta Corp");
+        domainClient.setDomain("https://www.beta.io");
+        when(h.clients.findByFreelanceId(10L)).thenReturn(List.of(domainClient));
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of());
+        when(h.contacts.save(any(Contact.class))).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(81L);
+            return c;
+        });
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(81L)).thenReturn(List.of());
+        when(h.projects.findByClientIdOrMiddlemanId(80L, 80L)).thenReturn(List.of());
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.AVAILABILITY_ASK, List.of(), null, "   "));
+
+        h.service.receive(user, "e-blank-draft", "paul.martin@beta.io",
+            new ResendMailer.Received("paul.martin@beta.io", "", "Are you free?"));
+        verify(h.drafts, never()).save(any());
+
+        // 2. Single slot interview invite (EN) + company matched via sibling contact + blank subject fallback
+        Contact sibling = new Contact();
+        sibling.setId(82L);
+        sibling.setEmail("other@gamma.fr");
+        Client gamma = new Client();
+        gamma.setId(83L);
+        gamma.setCompanyName("Gamma ESN");
+        sibling.setClient(gamma);
+        when(h.clients.findByFreelanceId(10L)).thenReturn(List.of());
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(sibling));
+        when(h.contacts.save(any(Contact.class))).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(84L);
+            return c;
+        });
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(84L)).thenReturn(List.of());
+        when(h.projects.findByClientIdOrMiddlemanId(83L, 83L)).thenReturn(List.of());
+        ProjectDto createdDto = new ProjectDto();
+        createdDto.setId(85L);
+        when(h.projectService.create(any(ProjectDto.class))).thenReturn(createdDto);
+        Project createdEntity = new Project();
+        createdEntity.setId(85L);
+        createdEntity.setStatus(ProjectStatus.INTERVIEW);
+        when(h.projects.findById(85L)).thenReturn(Optional.of(createdEntity));
+
+        LocalDateTime onlySlot = LocalDateTime.of(2026, 12, 18, 15, 0);
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.INTERVIEW_INVITE, List.of(onlySlot), null, "Sounds good!"));
+
+        h.service.receive(user, "e-single-slot", "jane.doe@gamma.fr",
+            new ResendMailer.Received("jane.doe@gamma.fr", "   ", "Let us meet Friday 3pm."));
+        ArgumentCaptor<InterviewStepDto> stepCap = ArgumentCaptor.forClass(InterviewStepDto.class);
+        verify(h.steps).create(stepCap.capture());
+        assertThat(stepCap.getValue().getTitle()).isEqualTo("Interview");
+        assertThat(stepCap.getValue().getStatus()).isEqualTo(StepStatus.PLANNED);
+        assertThat(stepCap.getValue().getDate()).isEqualTo(onlySlot);
+        verify(h.drafts).save(any(AutopilotDraft.class));
+
+        // 3. Webmail unknown sender and OTHER kind create no contact
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.AVAILABILITY_ASK, List.of(), null, "Hi"));
+        h.service.receive(user, "e-webmail", "stranger@gmail.com",
+            new ResendMailer.Received("stranger@gmail.com", "Hi", "Free?"));
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.OTHER, List.of(), null, null));
+        h.service.receive(user, "e-other", "news@site.fr",
+            new ResendMailer.Received("news@site.fr", "Newsletter", "News"));
+    }
 }
