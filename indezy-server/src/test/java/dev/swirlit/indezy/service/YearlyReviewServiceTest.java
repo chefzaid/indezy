@@ -442,4 +442,93 @@ class YearlyReviewServiceTest {
         t.setCertification(cert);
         return t;
     }
+
+    @Test
+    void coversNullExtendedSubReposNullDatesMissingClientAndUnreasonedLosses() {
+        var projects = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        var reports = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ActivityReportRepository.class);
+        var clients = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ClientRepository.class);
+        var contacts = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactRepository.class);
+        var interactions = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var freelances = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        var pdfRenderer = org.mockito.Mockito.mock(dev.swirlit.indezy.pdf.YearlyReviewPdfRenderer.class);
+        var invoices = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        var expenses = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        var quotes = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.QuoteRepository.class);
+        var trainings = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.TrainingRepository.class);
+        var testimonials = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.TestimonialRepository.class);
+        var clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-20T10:00:00Z"), java.time.ZoneOffset.UTC);
+
+        // Only invoices wired -> other 4 null branches exercised
+        YearlyReviewService onlyInv = new YearlyReviewService(projects, reports, clients, contacts, interactions,
+            freelances, pdfRenderer, clock, Transactions.inline());
+        onlyInv.setExtendedRepositories(invoices, null, null, null, null);
+        org.mockito.Mockito.when(projects.findByFreelanceId(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(clients.findByFreelanceId(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(freelances.findById(1L)).thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.when(freelances.findBilledDaysTarget(1L)).thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        assertThat(onlyInv.review(1L, 2026).financials().invoicedHt()).isEqualByComparingTo("0");
+
+        // All repos wired with null dates, wrong years, EUR partial paid, null paidAmount, CREDITED invoice, null cert, lost without reason
+        YearlyReviewService svc = new YearlyReviewService(projects, reports, clients, contacts, interactions,
+            freelances, pdfRenderer, clock, Transactions.inline());
+        svc.setExtendedRepositories(invoices, expenses, quotes, trainings, testimonials);
+
+        Project forfaitNullBudget = mission(40L, "NullBudget", LocalDate.of(2026, 2, 1), 2, null, null);
+        forfaitNullBudget.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfaitNullBudget.setFixedBudget(null);
+        forfaitNullBudget.setCreatedAt(java.time.LocalDateTime.of(2025, 12, 1, 9, 0));
+        Project regieNullRate = mission(41L, "NullRate", LocalDate.of(2026, 3, 1), 2, null, null);
+        Project lostNoReason = new Project();
+        lostNoReason.setStatus(ProjectStatus.LOST);
+        lostNoReason.setCreatedAt(java.time.LocalDateTime.of(2026, 4, 1, 9, 0));
+        ActivityReport orphanRep = new ActivityReport();
+        orphanRep.setReportYear(2026);
+        orphanRep.setReportMonth(3);
+        orphanRep.setStatus(ActivityReportStatus.VALIDATED);
+        orphanRep.setProject(null);
+        org.mockito.Mockito.when(projects.findByFreelanceId(1L)).thenReturn(List.of(forfaitNullBudget, regieNullRate, lostNoReason));
+        org.mockito.Mockito.when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(orphanRep));
+
+        var eurPartial = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.INVOICE,
+            dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 1), 1, "1000");
+        eurPartial.setId(null);
+        eurPartial.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.EUR);
+        eurPartial.setPaidAmount(new java.math.BigDecimal("300"));
+        var unpaidIssued = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.INVOICE,
+            dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED, LocalDate.of(2026, 6, 1), 1, "200");
+        unpaidIssued.setPaidAmount(java.math.BigDecimal.ZERO);
+        var noDateInv = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.INVOICE,
+            dev.swirlit.indezy.model.enums.InvoiceStatus.PAID, null, 1, "100");
+        var creditedInv = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.INVOICE,
+            dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED, LocalDate.of(2026, 7, 1), 1, "100");
+        var draftCredit = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE,
+            dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT, LocalDate.of(2026, 7, 2), 1, "100");
+        draftCredit.setCreditedInvoiceId(500L);
+        org.mockito.Mockito.when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L))
+            .thenReturn(List.of(eurPartial, unpaidIssued, noDateInv, creditedInv, draftCredit));
+
+        org.mockito.Mockito.when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L))
+            .thenReturn(List.of(expense(null, "50")));
+        dev.swirlit.indezy.model.Quote oldQuote = new dev.swirlit.indezy.model.Quote();
+        oldQuote.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.SENT);
+        oldQuote.setCreatedAt(java.time.LocalDateTime.of(2025, 6, 1, 9, 0));
+        org.mockito.Mockito.when(quotes.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(oldQuote));
+        org.mockito.Mockito.when(trainings.findByFreelanceIdOrderByStartsOnDescIdDesc(1L)).thenReturn(List.of(
+            training(null, LocalDate.of(2025, 1, 1), "Old"),
+            training(null, LocalDate.of(2026, 1, 1), null)));
+        dev.swirlit.indezy.model.Testimonial oldTest = new dev.swirlit.indezy.model.Testimonial();
+        oldTest.setReceivedAt(java.time.Instant.parse("2025-05-01T10:00:00Z"));
+        org.mockito.Mockito.when(testimonials.findByFreelanceIdOrderByIdDesc(1L)).thenReturn(List.of(oldTest));
+
+        YearlyReviewDto dto = svc.review(1L, 2026);
+        assertThat(dto.financials().paidTtc()).isEqualByComparingTo("300.00");
+        assertThat(dto.financials().certificationsEarned()).isZero();
+        assertThat(dto.financials().testimonialsReceived()).isZero();
+        assertThat(dto.pipeline().lost()).isEqualTo(1);
+        assertThat(dto.pipeline().lostReasons()).isEmpty();
+    }
 }

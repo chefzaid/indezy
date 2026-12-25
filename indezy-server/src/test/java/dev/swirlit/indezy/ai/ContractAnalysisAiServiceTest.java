@@ -413,4 +413,65 @@ class ContractAnalysisAiServiceTest {
         project.setFreelance(null);
         assertThatThrownBy(() -> service.apply(1L, 10L, nullPo)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversRemainingDeterministicClausesDatesAndAiPartialPoBranches() throws Exception {
+        // 1. 45j fin de mois = OK; 50j net (no fin de mois) = OK; unaccented preavis/resiliation/propriete/responsabilite/horaires
+        AnalysisResult okPay1 = ContractAnalysisAiService.deterministicAnalyze("ok1.pdf",
+            "Paiement 45 jours fin de mois. Preavis 15 jours. Propriete intellectuelle cedee. Responsabilite illimitee. Horaires imposes.");
+        assertThat(okPay1.findings()).anyMatch(f -> f.point() == ContractPoint.PAYMENT_TERMS && f.severity() == Severity.OK);
+        assertThat(okPay1.findings()).anyMatch(f -> f.point() == ContractPoint.NOTICE_PERIOD && f.severity() == Severity.WATCH);
+        assertThat(okPay1.findings()).anyMatch(f -> f.point() == ContractPoint.INTELLECTUAL_PROPERTY && f.severity() == Severity.RISK);
+        assertThat(okPay1.findings()).anyMatch(f -> f.point() == ContractPoint.LIABILITY_INSURANCE && f.severity() == Severity.RISK);
+        assertThat(okPay1.findings()).anyMatch(f -> f.point() == ContractPoint.PLACE_OF_WORK && f.severity() == Severity.RISK);
+
+        AnalysisResult okPay2 = ContractAnalysisAiService.deterministicAnalyze("ok2.pdf",
+            "Paiement 50 jours net. Résiliation anticipée. Responsabilité illimitée. Horaires imposés.");
+        assertThat(okPay2.findings()).anyMatch(f -> f.point() == ContractPoint.PAYMENT_TERMS && f.severity() == Severity.OK);
+
+        // 2. Multiple ISO dates (5 dates caps at 4, invalid ISO skipped) and single date (end == null)
+        AnalysisResult isoMany = ContractAnalysisAiService.deterministicAnalyze("iso.pdf",
+            "2026-99-99 2026-01-01 2026-02-01 2026-03-01 2026-04-01 2026-05-01");
+        assertThat(isoMany.purchaseOrder().periodStart()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(isoMany.purchaseOrder().periodEnd()).isEqualTo(LocalDate.of(2026, 2, 1));
+
+        AnalysisResult singleDate = ContractAnalysisAiService.deterministicAnalyze("one.pdf", "Début le 01/05/2026");
+        assertThat(singleDate.purchaseOrder().periodStart()).isEqualTo(LocalDate.of(2026, 5, 1));
+        assertThat(singleDate.purchaseOrder().periodEnd()).isNull();
+
+        AnalysisResult daysOnly = ContractAnalysisAiService.deterministicAnalyze("days.pdf", "Volume 10,5 jours");
+        assertThat(daysOnly.purchaseOrder().dayCeiling()).isEqualByComparingTo("10.5");
+        assertThat(daysOnly.purchaseOrder().amountCeiling()).isNull();
+
+        // 3. AI reading with individual PO fields set (dayCeiling, amountCeiling, dailyRate, paymentTermDays, periodStart)
+        when(projects.findById(10L)).thenReturn(Optional.of(project));
+        service.setAi(ai);
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        for (var r : List.of(
+            new ContractAnalysisAiService.AiReading(null, null, null, BigDecimal.TEN, null, null, null, null, null, null, "s"),
+            new ContractAnalysisAiService.AiReading(null, null, null, null, BigDecimal.TEN, null, null, null, null, null, "s"),
+            new ContractAnalysisAiService.AiReading(null, null, null, null, null, 600, null, null, null, null, "s"),
+            new ContractAnalysisAiService.AiReading(null, null, null, null, null, null, 30, null, null, null, "s"),
+            new ContractAnalysisAiService.AiReading(null, "2026-05-01", null, null, null, null, null, null, null, null, "s"))) {
+            when(ai.structured(eq(5L), eq(AiFeature.CONTRACT_ANALYSIS), any(), any(), eq(ContractAnalysisAiService.AiReading.class),
+                anyLong(), any())).thenReturn(r);
+            assertThat(service.analyze(5L, 1L, 10L, "p.docx", docxWithText("Contrat")).purchaseOrder()).isNotNull();
+        }
+
+        // 4. apply() with explicit po.periodStart() and null po.number()
+        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
+        PurchaseOrderDtos.Order created = new PurchaseOrderDtos.Order(
+            99L, 10L, "BC-EXP", LocalDate.of(2026, 4, 1), null, null, null, null, List.of(), null, 0L);
+        when(purchaseOrders.create(eq(1L), eq(10L), any())).thenReturn(created);
+        ApplyRequest explicitStart = new ApplyRequest(
+            true, new ExtractedPo("BC-EXP", LocalDate.of(2026, 4, 1), null, null, null, null, null),
+            false, null, false, null, null, null);
+        assertThat(service.apply(1L, 10L, explicitStart).createdPurchaseOrder()).isEqualTo(created);
+
+        ApplyRequest nullPoNum = new ApplyRequest(
+            true, new ExtractedPo(null, null, null, null, null, null, null),
+            false, null, false, null, null, null);
+        assertThat(service.apply(1L, 10L, nullPoNum).createdPurchaseOrder()).isNull();
+    }
 }
