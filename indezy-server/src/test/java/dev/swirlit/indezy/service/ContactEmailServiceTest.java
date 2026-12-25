@@ -444,4 +444,124 @@ class ContactEmailServiceTest {
         svc.send(7L, 1L, 3L, message(false));
         assertThat(senderCap.getValue().replyTo()).isEqualTo("alice@example.com");
     }
+
+    @Test
+    void coversAvailabilityFilteringBookingLinkKeptCvAndObjectionSequences() throws Exception {
+        ContactEmailService svc = service();
+        // 1. Message.toString() omits subject & body
+        var secretMsg = new ContactEmailService.Message(5L, "SecretSubject", "SecretBody", true, false,
+            dev.swirlit.indezy.model.enums.DocumentLanguage.EN, false, null, null, null, null, null, false);
+        assertThat(secretMsg.toString()).contains("projectId=5", "track=true").doesNotContain("SecretSubject", "SecretBody");
+
+        // 2. availabilityRecipients merges multiple WON missions & filters unreachable contacts
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Client finalClient = company(11L, "Final Co", true, false);
+        Client blacklisted = company(12L, "Bad Co", false, true);
+        Project won1 = new Project();
+        won1.setStatus(ProjectStatus.WON);
+        won1.setDailyRate(650);
+        won1.setMiddleman(esn);
+        won1.setStartDate(LocalDate.of(2026, 10, 1));
+        won1.setDurationInMonths(3);
+        Project won2 = new Project();
+        won2.setStatus(ProjectStatus.WON);
+        won2.setDailyRate(750);
+        won2.setMiddleman(esn);
+        won2.setStartDate(LocalDate.of(2026, 11, 1));
+        won2.setDurationInMonths(1);
+        won2.setCreatedAt(null);
+        Contact ok = person(1L, "Alice", "alice@alpha.fr", esn);
+        Contact blankEmail = person(2L, "Bob", "  ", esn);
+        Contact anon = person(3L, "Caro", "caro@alpha.fr", esn);
+        anon.setAnonymizedAt(LocalDateTime.of(2026, 10, 1, 0, 0));
+        Contact dnc = person(4L, "Dan", "dan@alpha.fr", esn);
+        dnc.setDoNotContact(true);
+        Contact complained = person(5L, "Eve", "eve@alpha.fr", esn);
+        complained.setEmailComplainedAt(LocalDateTime.of(2026, 10, 1, 0, 0));
+        Contact ofFinal = person(6L, "Fay", "fay@final.fr", finalClient);
+        Contact ofBad = person(7L, "Gus", "gus@bad.fr", blacklisted);
+        Contact noClient = person(8L, "Hal", "hal@none.fr", null);
+
+        dev.swirlit.indezy.model.ContactInteraction incomingCamp = new dev.swirlit.indezy.model.ContactInteraction();
+        incomingCamp.setContact(noClient);
+        incomingCamp.setCampaignId(99L);
+        incomingCamp.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.INCOMING);
+        incomingCamp.setOccurredOn(LocalDate.of(2026, 5, 1));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(won1, won2));
+        when(interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L)).thenReturn(List.of(incomingCamp));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(ok, blankEmail, anon, dnc, complained, ofFinal, ofBad, noClient));
+        when(freelances.findProfileSkills(1L)).thenReturn(List.of("Java"));
+        List<ContactEmailService.Recipient> recs = svc.availabilityRecipients(1L);
+        assertThat(recs).singleElement().satisfies(r -> {
+            assertThat(r.id()).isEqualTo(1L);
+            assertThat(r.ratePaid()).isEqualTo(750);
+            assertThat(r.missionEndsOn()).isEqualTo(won2.lastDay());
+        });
+
+        // 3. Inactive user rejected
+    }
+
+    @Test
+    void coversInactiveUserBookingLinkKeptCvAndObjectionSequences() throws Exception {
+        ContactEmailService svc = service();
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Contact ok = person(1L, "Alice", "alice@alpha.fr", esn);
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        svc.setUsers(userRepo);
+        when(mailer.configured()).thenReturn(true);
+        when(userRepo.findById(77L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> svc.send(77L, 1L, 1L, message(false)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("active");
+
+        // 4. Booking link substitution + long subject truncation + extra attachment + kept CV (null contentType)
+        svc.setUsers(null);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setFirstName("Zaid");
+        ws.setEmail("zaid@example.com");
+        ok.setFreelance(ws);
+        when(contacts.findById(1L)).thenReturn(Optional.of(ok));
+        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
+        var bookingRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.BookingPageRepository.class);
+        var page = new dev.swirlit.indezy.model.BookingPage();
+        page.setEnabled(true);
+        page.setSlug("zaid-meet");
+        when(bookingRepo.findByFreelanceId(1L)).thenReturn(Optional.of(page));
+        svc.setBookingPages(bookingRepo);
+        svc.setMailProperties(new dev.swirlit.indezy.mail.MailProperties(
+            "re_k", "Indezy <n@s.dev>", "https://app.indezy.dev", "https://api.resend.com", "r.indezy.dev", null, null));
+        var profileCvSvc = org.mockito.Mockito.mock(ProfileCvService.class);
+        var kept = new dev.swirlit.indezy.model.ProfileCv();
+        kept.setFileName("cv.pdf");
+        kept.setContent(new byte[] {1, 2});
+        kept.setContentType(null);
+        when(profileCvSvc.info(1L)).thenReturn(Optional.of(new dev.swirlit.indezy.dto.ProfileCvDto(
+            "cv.pdf", "application/pdf", 2, LocalDateTime.of(2026, 11, 1, 10, 0))));
+        when(profileCvSvc.file(1L)).thenReturn(kept);
+        svc.setProfileCvs(profileCvSvc);
+        org.mockito.ArgumentCaptor<String> bodyCap = org.mockito.ArgumentCaptor.forClass(String.class);
+        when(composer.compose(any(), any(), bodyCap.capture(), any(), any(), any(ContactEmailComposer.Delivery.class))).thenReturn(EMAIL);
+
+        String longSubject = "S".repeat(dev.swirlit.indezy.model.ContactInteraction.SUMMARY_MAX + 20);
+        var keptMsg = new ContactEmailService.Message(null, longSubject, "Book: {{ bookingLink }}", false, false,
+            dev.swirlit.indezy.model.enums.DocumentLanguage.FR, true, null, null, null,
+            dev.swirlit.indezy.model.enums.DossierLayout.ANONYMOUS, dev.swirlit.indezy.model.enums.DossierFormat.DOCX, true);
+        var extra = new Email.Attachment("facture.pdf", "application/pdf", new byte[] {9});
+        var dto = svc.sendWithAttachment(7L, 1L, 1L, keptMsg, extra);
+        assertThat(dto.summary()).hasSize(dev.swirlit.indezy.model.ContactInteraction.SUMMARY_MAX);
+        assertThat(bodyCap.getValue()).contains("https://app.indezy.dev/book/zaid-meet");
+
+        // 5. object() marks contact DNC, records interaction, stops prospection sequences; unknown token -> false
+        var seqSvc = org.mockito.Mockito.mock(ProspectionSequenceService.class);
+        svc.setProspectionSequences(seqSvc);
+        when(interactions.findByObjectionToken("missing")).thenReturn(Optional.empty());
+        assertThat(svc.object("missing")).isFalse();
+        assertThat(svc.objection("missing")).isEmpty();
+        dev.swirlit.indezy.model.ContactInteraction objInt = new dev.swirlit.indezy.model.ContactInteraction();
+        objInt.setContact(ok);
+        when(interactions.findByObjectionToken("valid-obj")).thenReturn(Optional.of(objInt));
+        assertThat(svc.object("valid-obj")).isTrue();
+        assertThat(ok.getDoNotContact()).isTrue();
+        verify(seqSvc).stopForContact(1L, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
+    }
 }

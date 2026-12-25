@@ -566,7 +566,8 @@ public class VoiceCaptureAiService {
         return null;
     }
 
-    private static final Pattern NICE_LOCATION_PAT = Pattern.compile("(?iu)(?:\\b(?:à|a|sur|de|vers|in|near|chez)\\s+nice(?![\\p{L}\\p{N}]))|(?<=\\S\\s)Nice(?![\\p{L}\\p{N}])");
+    private static final Pattern NICE_LOCATION_PAT = Pattern.compile(
+        "(?iu:(?<![\\p{L}\\p{N}])(?:à|a|sur|de|vers|in|near|chez)\\s+nice(?![\\p{L}\\p{N}]))|(?<=\\S\\s)Nice(?![\\p{L}\\p{N}])");
 
     private static String detectCity(String transcript) {
         for (String city : List.of("Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Nantes", "Lille", "Rennes", "Strasbourg")) {

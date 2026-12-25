@@ -504,5 +504,17 @@ class VoiceCaptureAiServiceTest {
         assertThat(singleDigit.interaction().nextActionOn()).isEqualTo(LocalDate.of(2026, 3, 5));
         assertThat(singleDigit.project().remoteDaysPerMonth()).isEqualTo(20);
         assertThat(singleDigit.client().matchedClientId()).isEqualTo(10L);
+
+        // Regression: English adjective "nice" must NOT be misclassified as city "Nice",
+        // while proper noun "Nice" or "à nice" / "in Nice" IS detected as "Nice".
+        ParseResponse niceAdjective = service.parse(null, 1L, new ParseRequest(
+            "Had a very nice call with John about a role", null, null));
+        assertThat(niceAdjective.client().city()).isNull();
+        ParseResponse niceCity = service.parse(null, 1L, new ParseRequest(
+            "Mission based in Nice for 650€", null, null));
+        assertThat(niceCity.client().city()).isEqualTo("Nice");
+        ParseResponse nicePrepositionLower = service.parse(null, 1L, new ParseRequest(
+            "Client basé à nice", null, null));
+        assertThat(nicePrepositionLower.client().city()).isEqualTo("Nice");
     }
 }

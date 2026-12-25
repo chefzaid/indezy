@@ -515,6 +515,7 @@ class InvoiceOverdueTest {
         fl.setId(7L);
         BillingIdentity b = new BillingIdentity();
         b.setVatExempt(false);
+        b.setVatNumber("FR12552100554");
         b.setVatRate(20.0);
         b.setInvoiceNotes("Pay in 30d");
         fl.setBilling(b);
@@ -826,6 +827,7 @@ class InvoiceOverdueTest {
         fl.setId(7L);
         BillingIdentity b = new BillingIdentity();
         b.setVatExempt(false);
+        b.setVatNumber("FR12552100554");
         b.setVatRate(20.0);
         b.setQuoteTermsFileId(44L);
         fl.setBilling(b);
@@ -930,5 +932,180 @@ class InvoiceOverdueTest {
             .thenReturn(List.of(nullBuyer));
         when(invoiceRepository.findByCreditedInvoiceIdInAndNumberIsNotNull(List.of(65L))).thenReturn(List.of());
         assertThat(invoices.overdue(7L)).singleElement().satisfies(o -> assertThat(o.getClientName()).isNull());
+    }
+
+    @Test
+    void coversFromReportGuardsIssueVatRulesPayAndReminderBranches() {
+        // 1. fromReport guards: missing dailyRate & missing client, plus EN PO note + null-label rebill expense
+        var rep = new dev.swirlit.indezy.dto.ActivityReportDto();
+        rep.setId(701L);
+        rep.setProjectId(70L);
+        rep.setYear(2026);
+        rep.setMonth(11);
+        rep.setWorkedDays(10.0);
+        rep.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED);
+        var proj = new dev.swirlit.indezy.model.Project();
+        proj.setId(70L);
+        proj.setRole("Lead Eng");
+        when(activityReportService.getReport(70L, java.time.YearMonth.of(2026, 11))).thenReturn(rep);
+        when(invoiceRepository.findFirstByActivityReportIdAndStatusNot(701L, InvoiceStatus.CREDITED)).thenReturn(Optional.empty());
+        when(projectRepository.findById(70L)).thenReturn(Optional.of(proj));
+        assertThatThrownBy(() -> invoices.fromReport(7L, new InvoiceDtos.FromReport(70L, 2026, 11)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("daily rate");
+
+        proj.setDailyRate(700);
+        assertThatThrownBy(() -> invoices.fromReport(7L, new InvoiceDtos.FromReport(70L, 2026, 11)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("no client");
+
+        Client enClient = new Client();
+        enClient.setId(3L);
+        enClient.setCompanyName("Global Corp");
+        enClient.setAddress("10 Downing St");
+        enClient.setActivityReportLanguage(DocumentLanguage.EN);
+        proj.setClient(enClient);
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        fl.setEmail("z@example.com");
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setVatExempt(false);
+        b.setVatNumber("FR12552100554");
+        b.setVatRate(20.0);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        b.setInvoiceNotes("Standard terms");
+        fl.setBilling(b);
+        proj.setFreelance(fl);
+        var poRepo = mock(PurchaseOrderRepository.class);
+        invoices.setPurchaseOrders(poRepo);
+        PurchaseOrder rootPo = new PurchaseOrder();
+        rootPo.setId(1L);
+        rootPo.setNumber("PO-2026-99");
+        rootPo.setPeriodStart(LocalDate.of(2026, 1, 1));
+        rootPo.setPeriodEnd(LocalDate.of(2026, 6, 30));
+        PurchaseOrder amendPo = new PurchaseOrder();
+        amendPo.setId(2L);
+        amendPo.setAmendsId(1L);
+        amendPo.setNumber("PO-2026-99-A1");
+        amendPo.setPeriodEnd(LocalDate.of(2026, 12, 31));
+        when(poRepo.findByProjectIdOrderByIdAsc(70L)).thenReturn(List.of(rootPo, amendPo));
+        var exp = new dev.swirlit.indezy.model.Expense();
+        exp.setCategory(dev.swirlit.indezy.model.enums.ExpenseCategory.TRAVEL);
+        exp.setLabel(null);
+        exp.setSpentOn(LocalDate.of(2026, 11, 12));
+        exp.setAmount(new BigDecimal("120.00"));
+        exp.setVat(new BigDecimal("20.00"));
+        when(expenseRepository.findToRebill(org.mockito.ArgumentMatchers.eq(70L), any(), any())).thenReturn(List.of(exp));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> {
+            Invoice saved = inv.getArgument(0);
+            saved.setId(702L);
+            return saved;
+        });
+        InvoiceDtos.Invoice enInv = invoices.fromReport(7L, new InvoiceDtos.FromReport(70L, 2026, 11));
+        assertThat(enInv.notes()).startsWith("Purchase order: PO-2026-99\nStandard terms");
+        assertThat(enInv.lines()).hasSize(2);
+        assertThat(enInv.lines().get(1).unitPrice()).isEqualByComparingTo("100.00");
+
+        // 2. issue() guards: VAT-exempt with VAT, EU reverse-charge without VAT / with VAT, NON_EU with VAT, negative total, non-EUR without rate
+    }
+
+    @Test
+    void coversIssueVatGuardsPartialPayPushAndDeleteMilestones() {
+        Client enClient = new Client();
+        enClient.setId(3L);
+        enClient.setCompanyName("Global Corp");
+        enClient.setAddress("10 Downing St");
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        fl.setEmail("z@example.com");
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setVatExempt(false);
+        b.setVatNumber("FR12552100554");
+        b.setVatRate(20.0);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        fl.setBilling(b);
+
+        Invoice draft = invoice(710L, null, InvoiceCurrency.EUR, null, "500.00");
+        draft.setStatus(InvoiceStatus.DRAFT);
+        draft.setClientId(3L);
+        draft.setLines(List.of(new InvoiceLine("Work", BigDecimal.ONE, new BigDecimal("500"), new BigDecimal("20"))));
+        when(invoiceRepository.findByIdAndFreelanceId(710L, 7L)).thenReturn(Optional.of(draft));
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(enClient));
+        b.setVatExempt(true);
+        assertThatThrownBy(() -> invoices.issue(7L, 710L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("VAT-exempt");
+        b.setVatExempt(false);
+
+        draft.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        assertThatThrownBy(() -> invoices.issue(7L, 710L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("EU VAT");
+        enClient.setVatNumber("DE123456789");
+        assertThatThrownBy(() -> invoices.issue(7L, 710L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("0% VAT");
+        draft.setVatTreatment(VatTreatment.NON_EU_EXPORT);
+        assertThatThrownBy(() -> invoices.issue(7L, 710L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("0% VAT");
+
+        draft.setVatTreatment(null);
+        draft.setLines(List.of(new InvoiceLine("Neg", BigDecimal.ONE, new BigDecimal("-10"), BigDecimal.ZERO)));
+        assertThatThrownBy(() -> invoices.issue(7L, 710L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("less than zero");
+
+        draft.setLines(List.of(new InvoiceLine("Usd", BigDecimal.ONE, new BigDecimal("100"), BigDecimal.ZERO)));
+        draft.setCurrency(InvoiceCurrency.USD);
+        draft.setExchangeRate(null);
+        assertThatThrownBy(() -> invoices.issue(7L, 710L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("rate to the euro");
+
+        // 3. pay() guards + partial -> full payment with push notifications + clear payment + delete() releasing milestones
+        var push = mock(dev.swirlit.indezy.push.PushService.class);
+        var userRepo = mock(dev.swirlit.indezy.repository.UserRepository.class);
+        var user = new dev.swirlit.indezy.model.User();
+        user.setId(55L);
+        when(userRepo.findByEmail("z@example.com")).thenReturn(Optional.of(user));
+        invoices.setPushNotifications(push, userRepo);
+        var milestones = mock(ProjectMilestoneRepository.class);
+        invoices.setProjectMilestones(milestones);
+
+        Invoice issued = invoice(720L, "F2026-720", InvoiceCurrency.EUR, null, "1000.00");
+        issued.setIssueDate(LocalDate.of(2026, 11, 1));
+        issued.setDueDate(LocalDate.of(2026, 11, 15));
+        when(invoiceRepository.findByIdAndFreelanceId(720L, 7L)).thenReturn(Optional.of(issued));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(720L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> invoices.pay(7L, 720L, new InvoiceDtos.Payment(LocalDate.of(2026, 10, 1), null)))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("before the invoice issue date");
+        assertThatThrownBy(() -> invoices.pay(7L, 720L, new InvoiceDtos.Payment(TODAY.plusDays(1), null)))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("future");
+        assertThatThrownBy(() -> invoices.pay(7L, 720L, new InvoiceDtos.Payment(TODAY, BigDecimal.ZERO)))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("positive");
+        assertThatThrownBy(() -> invoices.pay(7L, 720L, new InvoiceDtos.Payment(TODAY, new BigDecimal("1500"))))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("exceeds");
+
+        // Partial payment keeps ISSUED; second completes PAID and triggers push; null paidOn clears back to ISSUED
+        assertThat(invoices.pay(7L, 720L, new InvoiceDtos.Payment(TODAY, new BigDecimal("400"))).status()).isEqualTo(InvoiceStatus.ISSUED);
+        assertThat(invoices.pay(7L, 720L, new InvoiceDtos.Payment(TODAY, new BigDecimal("600"))).status()).isEqualTo(InvoiceStatus.PAID);
+        verify(push).notify(org.mockito.ArgumentMatchers.eq(dev.swirlit.indezy.push.PushEvent.INVOICES),
+            org.mockito.ArgumentMatchers.eq(List.of(55L)), any(), org.mockito.ArgumentMatchers.eq("/invoices"));
+        assertThat(invoices.pay(7L, 720L, null).status()).isEqualTo(InvoiceStatus.ISSUED);
+
+        // reminded() succeeds on overdue issued invoice and fires push
+        assertThat(invoices.reminded(7L, 720L).remindedOn()).isEqualTo(TODAY);
+
+        // delete() draft releases expenses & milestones
+        invoices.delete(7L, 710L);
+        verify(expenseRepository).release(710L);
+        verify(milestones).releaseInvoice(710L);
     }
 }
