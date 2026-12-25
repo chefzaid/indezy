@@ -576,7 +576,7 @@ describe('InvoicesComponent', () => {
   });
 
   it('strips spaces from SIRET in FEC export filename and covers dialog/filter/expense guards', () => {
-    const dateless = invoice(30, { issueDate: null, periodStart: null, createdAt: '' as unknown as string });
+    const dateless = invoice(30, { issueDate: null, periodStart: null, createdAt: undefined as unknown as string });
     const component = create(of([dateless])).componentInstance;
     component.billing = { ...(component.billing ?? {}), siret: '123 456 789 00012' } as never;
 
@@ -621,12 +621,18 @@ describe('InvoicesComponent', () => {
   it('covers billing default vatRate/notes fallbacks, credit-note rebillable exclusion, sendByEmail defaults, and reload/expense errors', () => {
     const component = create().componentInstance;
 
-    // billing with vatExempt=false & undefined vatRate/invoiceNotes + credit note write()
+    // billing with vatExempt=false & undefined vatRate/invoiceNotes + null billing + credit note write()
     component.billing = { vatExempt: false } as unknown as BillingIdentity;
     closing(undefined);
     component.write();
     expect(dialog.open.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({
       data: jasmine.objectContaining({ vatRate: 20, defaultNotes: null })
+    }));
+
+    component.billing = null;
+    component.write();
+    expect(dialog.open.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({
+      data: jasmine.objectContaining({ vatRate: 0, defaultNotes: null })
     }));
 
     const creditNote = { ...draft, id: 99, kind: 'CREDIT_NOTE' as const, number: null, currency: undefined as unknown as 'EUR', projectId: undefined as unknown as null };

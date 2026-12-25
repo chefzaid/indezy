@@ -453,6 +453,37 @@ describe('NetworkEventComponent', () => {
     meetups.get.calls.reset();
     fresh.reload();
     expect(meetups.get).not.toHaveBeenCalled();
+
+    // Private loaders safely no-op when meetup is null
+    fresh.meetup = null;
+    meetups.attendees.calls.reset();
+    meetups.comments.calls.reset();
+    (fresh as unknown as { loadAttendees(): void; loadComments(): void }).loadAttendees();
+    (fresh as unknown as { loadAttendees(): void; loadComments(): void }).loadComments();
+    expect(meetups.attendees).not.toHaveBeenCalled();
+    expect(meetups.comments).not.toHaveBeenCalled();
+
+    // EventFormComponent: invalid submit marks touched & does not emit; valid submit with endsAt emits payload
+    const formFixture = TestBed.createComponent(EventFormComponent);
+    const formComp = formFixture.componentInstance;
+    const emitted: NewMeetup[] = [];
+    formComp.saved.subscribe(payload => emitted.push(payload));
+    formComp.submit();
+    expect(emitted.length).toBe(0);
+    expect(formComp.form.controls.title.touched).toBeTrue();
+    formComp.form.patchValue({
+      title: '  Apéro Lyon  ',
+      description: '  Rencontre  ',
+      startsAt: '2026-12-03T18:30',
+      endsAt: '2026-12-03T20:30',
+      online: false,
+      place: '  Lyon  ',
+      link: 'https://example.org',
+      tags: 'java, kafka'
+    });
+    formComp.submit();
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].endsAt).toBe('2026-12-03T20:30');
   });
 });
 

@@ -203,5 +203,16 @@ describe('workspace keyboard shortcuts', () => {
     press('KeyF');
     await Promise.resolve();
     expect(router.navigate).toHaveBeenCalledWith(['/projects']);
+
+    // Direct events with non-Element target or missing code are handled safely
+    const detached = new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', altKey: true, shiftKey: true, cancelable: true });
+    service.handle(detached);
+    expect(detached.defaultPrevented).toBeTrue();
+    const noCode = {
+      altKey: true, shiftKey: true, ctrlKey: false, metaKey: false, defaultPrevented: false,
+      key: '!', code: undefined, target: null, preventDefault: jasmine.createSpy('preventDefault')
+    } as unknown as KeyboardEvent;
+    service.handle(noCode);
+    expect(noCode.preventDefault).not.toHaveBeenCalled();
   });
 });

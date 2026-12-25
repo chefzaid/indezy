@@ -558,6 +558,16 @@ describe('DashboardComponent', () => {
     component.switchView('kanban');
     isDark$.next(false);
     expect(canvas('status')).toBeUndefined();
+
+    // Chart builders safely no-op when dashboardStats is null even with canvas refs present
+    component.switchView('overview');
+    fixture.detectChanges();
+    component.dashboardStats = null;
+    const priv = component as unknown as { buildStatusChart(): void; buildWorkModeChart(): void };
+    expect(() => {
+      priv.buildStatusChart();
+      priv.buildWorkModeChart();
+    }).not.toThrow();
   });
 
   it('lifts dark-theme status bar colours and handles unknown status/work-mode keys in charts', () => {

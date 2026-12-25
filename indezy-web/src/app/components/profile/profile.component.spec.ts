@@ -556,11 +556,18 @@ describe('ProfileComponent', () => {
 
       // passwordMatchValidator preserves other errors on confirmPassword when mismatch clears
       const confirm = component.passwordForm.get('confirmPassword')!;
-      component.passwordForm.patchValue({ newPassword: 'Password1!', confirmPassword: '' });
-      expect(confirm.hasError('passwordMismatch')).toBeTrue();
-      confirm.setErrors({ customErr: true, passwordMismatch: true });
       component.passwordForm.patchValue({ newPassword: 'Password1!', confirmPassword: 'Password1!' });
-      expect(confirm.hasError('passwordMismatch')).toBeFalse();
+      confirm.setErrors({ customErr: true, passwordMismatch: true });
+      component.passwordForm.updateValueAndValidity({ onlySelf: true });
+      expect(confirm.errors).toEqual({ customErr: true });
+
+      // onUpdateProfile omits version when userProfile.version is undefined
+      component.userProfile = { ...component.userProfile!, version: undefined };
+      bed.users.updateUserProfile.calls.reset();
+      bed.users.updateUserProfile.and.returnValue(of(component.userProfile));
+      component.onUpdateProfile();
+      expect(bed.users.updateUserProfile).toHaveBeenCalled();
+      expect('version' in bed.users.updateUserProfile.calls.mostRecent().args[0]).toBeFalse();
 
       // tabIndex when PUBLIC_PROFILES and SOCIAL_NETWORK are false
       spyOn(component.capabilities, 'snapshot').and.returnValue({

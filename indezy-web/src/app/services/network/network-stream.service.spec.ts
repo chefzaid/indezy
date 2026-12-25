@@ -163,4 +163,23 @@ describe('NetworkStreamService', () => {
       jasmine.clock().uninstall();
     }
   });
+
+  it('no-ops when fetch is unavailable and ignores late rejection from a superseded controller', async () => {
+    const originalFetch = globalThis.fetch;
+    Object.defineProperty(globalThis, 'fetch', { value: undefined, configurable: true, writable: true });
+    try {
+      service.start();
+      expect(service.connected).toBeFalse();
+    } finally {
+      Object.defineProperty(globalThis, 'fetch', { value: originalFetch, configurable: true, writable: true });
+    }
+
+    let rejectFirst!: (err: Error) => void;
+    spyOn(window, 'fetch').and.returnValue(new Promise<Response>((_res, rej) => { rejectFirst = rej; }));
+    service.start();
+    service.stop();
+    rejectFirst(new Error('late abort'));
+    await settle();
+    expect(service.connected).toBeFalse();
+  });
 });

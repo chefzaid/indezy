@@ -776,11 +776,32 @@ describe('SimulatorsComponent', () => {
     tick(10);
     expect(mockCtx.stroke).toHaveBeenCalled();
 
-    // drawCrossoverChart with non-empty data and null 2D context returns cleanly
+    // drawCrossoverChart with non-empty data and null 2D context returns cleanly; also lazy-load lab tab & crossover dpr fallback
     const nullCanvas = document.createElement('canvas');
     spyOn(nullCanvas, 'getContext').and.returnValue(null);
     component.crossoverChartRef = { nativeElement: nullCanvas };
     component.runCrossover();
     tick(10);
+
+    const crossoverCtx = jasmine.createSpyObj<CanvasRenderingContext2D>('CanvasRenderingContext2D', [
+      'scale', 'clearRect', 'fillText', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'save', 'restore', 'setLineDash'
+    ]);
+    const crossoverCanvas = document.createElement('canvas');
+    spyOn(crossoverCanvas, 'getContext').and.returnValue(crossoverCtx);
+    component.crossoverChartRef = { nativeElement: crossoverCanvas };
+    api.crossover.and.returnValue(of({
+      revenuePointsHt: [50000, 100000],
+      series: [{ status: 'SASU_IS', label: 'SASU IS', netCashByRevenue: [30000, 60000], totalWealthByRevenue: [32000, 65000] }],
+      bestStatusByRevenue: ['SASU_IS', 'SASU_IS']
+    }));
+    component.runCrossover();
+    tick(10);
+    expect(crossoverCtx.stroke).toHaveBeenCalled();
+
+    component.labResult = null;
+    api.simulate.calls.reset();
+    component.onTabChange(2);
+    expect(component.view).toBe('lab');
+    expect(api.simulate).toHaveBeenCalled();
   }));
 });

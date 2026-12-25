@@ -545,10 +545,10 @@ describe('ExpenseDialogComponent', () => {
     const prevSameDay: Expense = {
       id: 1, spentOn: '2026-03-10', label: null, category: 'MILEAGE', amount: 30, vat: 0, vatRate: null,
       projectId: null, projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null,
-      distanceKm: 50, vehicleHorsepower: 5, vehicleElectric: false
+      distanceKm: null, vehicleHorsepower: 5, vehicleElectric: false
     };
     const editing: Expense = {
-      id: 2, spentOn: '2026-03-10', label: null, category: 'MILEAGE', amount: 60, vat: 0, vatRate: null,
+      id: 2, spentOn: '2026-03-10', label: null, category: 'MILEAGE', amount: undefined as unknown as number, vat: null as unknown as number, vatRate: null,
       projectId: null, projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null,
       distanceKm: 100, vehicleHorsepower: 5, vehicleElectric: false
     };

@@ -267,6 +267,14 @@ describe('CvProfileDialogComponent', () => {
     service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: null })));
     component.save();
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
+
+    // details() handles customized row with undefined text and missing groups gracefully
+    const missionRows = rows(component, 'missions');
+    missionRows[0].text = undefined as unknown as string;
+    component.groups.find(g => g.key === 'missions')!.rows.push({ key: 'mission-2', id: 2, label: 'Hidden', shown: false, text: '' });
+    expect(component.details().missions).toEqual([{ id: 10, text: null }]);
+    component.groups = [];
+    expect(component.details().skills).toEqual([]);
     afterClosed.complete();
   });
 });
