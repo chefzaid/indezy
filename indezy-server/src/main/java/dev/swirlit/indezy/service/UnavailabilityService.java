@@ -81,9 +81,14 @@ public class UnavailabilityService {
         return days.size();
     }
 
+    static final long MAX_RANGE_DAYS = 730;
+
     private static void validateRange(LocalDate start, LocalDate end) {
         if (end.isBefore(start)) {
             throw new FieldRejectedException("endDate", "End date must be on or after start date");
+        }
+        if (java.time.temporal.ChronoUnit.DAYS.between(start, end) > MAX_RANGE_DAYS) {
+            throw new FieldRejectedException("endDate", "An unavailability period cannot exceed 2 years");
         }
     }
 

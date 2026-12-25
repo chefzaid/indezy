@@ -46,10 +46,13 @@ class UnavailabilityServiceTest {
 
     @Test
     void crudValidationOptimisticLockAndWorkingDaysCalculation() {
-        // End before start rejected
+        // End before start and ranges exceeding 2 years rejected
         PeriodWrite invalid = new PeriodWrite(LocalDate.of(2026, 7, 15), LocalDate.of(2026, 7, 10),
             UnavailabilityKind.VACATION, "Bad", true, true, null);
         assertThatThrownBy(() -> service.create(1L, invalid)).isInstanceOf(FieldRejectedException.class);
+        PeriodWrite tooLong = new PeriodWrite(LocalDate.of(2026, 1, 1), LocalDate.of(2030, 1, 1),
+            UnavailabilityKind.VACATION, "Too long", true, true, null);
+        assertThatThrownBy(() -> service.create(1L, tooLong)).isInstanceOf(FieldRejectedException.class);
 
         // Create over July 13-17, 2026 (includes Bastille Day July 14 public holiday -> 4 working days)
         PeriodWrite write = new PeriodWrite(LocalDate.of(2026, 7, 13), LocalDate.of(2026, 7, 17),

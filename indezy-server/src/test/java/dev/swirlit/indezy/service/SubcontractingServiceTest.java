@@ -109,16 +109,29 @@ class SubcontractingServiceTest {
         when(subcontractors.findByProjectIdOrderByIdAsc(10L)).thenReturn(List.of(sub));
         when(entries.findBySubcontractorIdInOrderByEntryMonthDescIdDesc(List.of(100L))).thenReturn(List.of(entry));
 
-        // 1. From issued invoices
+        // 1. From issued invoices (with partial credit note deducted and FX converted to EUR)
         Invoice inv = new Invoice();
         inv.setProjectId(10L);
         inv.setStatus(InvoiceStatus.PAID);
+        inv.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        inv.setExchangeRate(new BigDecimal("0.900000"));
         InvoiceLine l = new InvoiceLine();
         l.setQuantity(new BigDecimal("20"));
-        l.setUnitPrice(new BigDecimal("800"));
-        l.setVatRate(new BigDecimal("20"));
+        l.setUnitPrice(new BigDecimal("1000")); // 20,000 USD * 0.9 = 18,000 EUR
+        l.setVatRate(BigDecimal.ZERO);
         inv.setLines(List.of(l));
-        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(inv));
+
+        Invoice creditNote = new Invoice();
+        creditNote.setProjectId(10L);
+        creditNote.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        creditNote.setStatus(InvoiceStatus.ISSUED);
+        InvoiceLine cnLine = new InvoiceLine();
+        cnLine.setQuantity(new BigDecimal("2"));
+        cnLine.setUnitPrice(new BigDecimal("1000")); // credit notes store positive lines -> subtracted (-2,000 EUR)
+        cnLine.setVatRate(BigDecimal.ZERO);
+        creditNote.setLines(List.of(cnLine));
+
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(inv, creditNote));
 
         SubcontractingSummary s1 = service.summary(1L, 10L);
         assertThat(s1.grossRevenueHt()).isEqualByComparingTo("16000.00");
@@ -180,6 +193,10 @@ class SubcontractingServiceTest {
         // Entry with explicit costHt
         EntryView e3 = service.addEntry(1L, 10L, 100L, new EntryWrite("2026-08", null, new BigDecimal("1200"), null, null, false, null));
         assertThat(e3.costHt()).isEqualByComparingTo("1200.00");
+
+        // Malformed month rejected with 400 FieldRejectedException (not 500 DateTimeParseException)
+        assertThatThrownBy(() -> service.addEntry(1L, 10L, 100L, new EntryWrite("2026-13", null, new BigDecimal("500"), null, null, true, null)))
+            .isInstanceOf(FieldRejectedException.class);
 
         // Missing costHt & no daily/fixed configured -> rejected
         sub.setFixedCostHt(null);

@@ -146,7 +146,7 @@ public class ProspectionSequenceService {
             r.setStatus(CampaignRecipientStatus.PAUSED);
             r.setNextSendAt(null);
             recipientRepo.save(r);
-            scheduledEmails.deleteByContactIdIn(List.of(r.getContactId()));
+            scheduledEmails.deleteByFreelanceIdAndCampaignIdAndContactId(freelanceId, campaignId, r.getContactId());
         }
         return toRecipientView(r, contacts.findById(r.getContactId()).orElse(null));
     }

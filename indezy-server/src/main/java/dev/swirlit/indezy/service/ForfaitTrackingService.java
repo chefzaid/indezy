@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.dto.ForfaitTrackingDtos.DraftedMilestoneInvoice;
 import dev.swirlit.indezy.dto.ForfaitTrackingDtos.MilestoneSummary;
 import dev.swirlit.indezy.dto.ForfaitTrackingDtos.MilestoneView;
@@ -11,7 +12,6 @@ import dev.swirlit.indezy.dto.InvoiceDtos;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
-import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.Project;
@@ -47,7 +47,6 @@ import java.util.stream.Collectors;
 public class ForfaitTrackingService {
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
-    private static final BigDecimal DEFAULT_VAT = new BigDecimal("20.00");
 
     private final ProjectRepository projects;
     private final ProjectMilestoneRepository milestones;
@@ -122,7 +121,7 @@ public class ForfaitTrackingService {
         if (req.version() != null && m.getVersion() != null && !req.version().equals(m.getVersion())) {
             throw new OptimisticLockingFailureException("Milestone was modified concurrently");
         }
-        if (m.getInvoiceId() != null) {
+        if (hasActiveInvoice(m)) {
             throw new InvalidStateException("An invoiced milestone cannot be edited while linked to an invoice");
         }
         List<ProjectMilestone> existing = milestones.findByProjectIdOrderBySortOrderAscIdAsc(projectId);
@@ -147,7 +146,7 @@ public class ForfaitTrackingService {
     public void deleteMilestone(Long freelanceId, Long projectId, Long milestoneId) {
         requireProject(freelanceId, projectId);
         ProjectMilestone m = requireMilestone(freelanceId, projectId, milestoneId);
-        if (m.getInvoiceId() != null) {
+        if (hasActiveInvoice(m)) {
             throw new InvalidStateException("Delete the linked draft invoice before removing this milestone");
         }
         milestones.delete(m);
@@ -158,16 +157,16 @@ public class ForfaitTrackingService {
     public DraftedMilestoneInvoice draftInvoice(Long freelanceId, Long projectId, Long milestoneId) {
         Project project = requireProject(freelanceId, projectId);
         ProjectMilestone m = requireMilestone(freelanceId, projectId, milestoneId);
-        if (m.getInvoiceId() != null) {
+        if (hasActiveInvoice(m)) {
             throw new InvalidStateException("This milestone is already linked to an invoice");
         }
         Client billTo = project.getMiddleman() != null ? project.getMiddleman() : project.getClient();
         if (billTo == null) {
             throw new InvalidStateException("Project has no client to invoice");
         }
-        BillingIdentity billing = project.getFreelance() != null ? project.getFreelance().getBilling() : null;
-        boolean vatExempt = billing != null && Boolean.TRUE.equals(billing.getVatExempt());
-        BigDecimal vatRate = vatExempt ? BigDecimal.ZERO : DEFAULT_VAT;
+        BillingIdentityDto seller = project.getFreelance() != null ? BillingIdentityService.toDto(project.getFreelance()) : null;
+        BigDecimal vatRate = seller == null || Boolean.TRUE.equals(seller.vatExempt()) ?
+            BigDecimal.ZERO : BigDecimal.valueOf(seller.vatRate()).setScale(2, RoundingMode.HALF_UP);
         String desc = project.getRole() + " — " + m.getTitle() +
             (m.getPercentage() != null ? " (" + m.getPercentage().stripTrailingZeros().toPlainString() + "%)" : "");
 
@@ -270,11 +269,23 @@ public class ForfaitTrackingService {
             .collect(Collectors.toMap(Invoice::getId, Invoice::getStatus));
     }
 
+    private boolean hasActiveInvoice(ProjectMilestone m) {
+        if (m.getInvoiceId() == null) {
+            return false;
+        }
+        return invoices.findById(m.getInvoiceId())
+            .map(inv -> inv.getStatus() != InvoiceStatus.CREDITED)
+            .orElse(true);
+    }
+
     private static MilestoneStatus effectiveStatus(ProjectMilestone m, Map<Long, InvoiceStatus> statuses) {
         if (m.getInvoiceId() != null) {
             InvoiceStatus st = statuses.get(m.getInvoiceId());
             if (st == InvoiceStatus.PAID) {
                 return MilestoneStatus.PAID;
+            }
+            if (st == InvoiceStatus.CREDITED) {
+                return MilestoneStatus.READY;
             }
             if (st != null) {
                 return MilestoneStatus.INVOICED;

@@ -122,6 +122,13 @@ public class SubcontractingService {
     public EntryView addEntry(Long freelanceId, Long projectId, Long subId, EntryWrite req) {
         Project project = requireProject(freelanceId, projectId);
         ProjectSubcontractor sub = requireSub(freelanceId, projectId, subId);
+        YearMonth month;
+        try {
+            month = YearMonth.parse(req.month().strip());
+        } catch (RuntimeException e) {
+            throw new FieldRejectedException("month", "Invalid month format (expected YYYY-MM)");
+        }
+        String monthKey = month.toString();
         BigDecimal costHt = req.costHt();
         if (costHt == null) {
             if (req.days() != null && sub.getDailyCostHt() != null) {
@@ -141,8 +148,8 @@ public class SubcontractingService {
             BigDecimal vat = costHt.multiply(vatRate).divide(HUNDRED, 2, RoundingMode.HALF_UP);
             Expense exp = new Expense();
             exp.setFreelanceId(freelanceId);
-            exp.setSpentOn(req.paidOn() != null ? req.paidOn() : YearMonth.parse(req.month()).atEndOfMonth());
-            exp.setLabel("Sous-traitance " + sub.getPartnerName() + " (" + req.month() + ")");
+            exp.setSpentOn(req.paidOn() != null ? req.paidOn() : month.atEndOfMonth());
+            exp.setLabel("Sous-traitance " + sub.getPartnerName() + " (" + monthKey + ")");
             exp.setCategory(ExpenseCategory.FEES);
             exp.setAmount(costHt.add(vat).setScale(2, RoundingMode.HALF_UP));
             exp.setVatRate(vatRate);
@@ -157,7 +164,7 @@ public class SubcontractingService {
         SubcontractorEntry e = new SubcontractorEntry();
         e.setSubcontractor(sub);
         e.setFreelanceId(freelanceId);
-        e.setEntryMonth(req.month());
+        e.setEntryMonth(monthKey);
         e.setDays(req.days() != null ? req.days().setScale(2, RoundingMode.HALF_UP) : null);
         e.setCostHt(costHt);
         e.setSupplierInvoiceRef(blankToNull(req.supplierInvoiceRef()));
@@ -194,13 +201,14 @@ public class SubcontractingService {
 
     private BigDecimal computeGrossRevenueHt(Long freelanceId, Project project) {
         List<Invoice> invs = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
-            .filter(i -> Objects.equals(i.getProjectId(), project.getId()) &&
-                (i.getStatus() == InvoiceStatus.ISSUED || i.getStatus() == InvoiceStatus.PAID) &&
-                !i.isCreditNote())
+            .filter(i -> Objects.equals(i.getProjectId(), project.getId()) && i.getStatus() != InvoiceStatus.DRAFT)
             .toList();
         if (!invs.isEmpty()) {
-            return invs.stream().map(i -> InvoiceTotals.of(i.getLines()).excludingVat())
-                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+            return invs.stream().map(i -> {
+                InvoiceTotals totals = Objects.requireNonNullElse(InvoiceTotals.inEuros(i), InvoiceTotals.of(i.getLines()));
+                BigDecimal ht = totals.excludingVat();
+                return i.isCreditNote() ? ht.negate() : ht;
+            }).reduce(BigDecimal.ZERO, BigDecimal::add).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         }
         if (project.getPricingKind() == OfferPricingKind.FORFAIT && project.getFixedBudget() != null) {
             return BigDecimal.valueOf(project.getFixedBudget()).setScale(2, RoundingMode.HALF_UP);

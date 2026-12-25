@@ -112,6 +112,7 @@ class SequenceAndNetworkSearchBranchTest {
         when(recipients.findById(5L)).thenReturn(Optional.of(r1));
         when(contacts.findById(1L)).thenReturn(Optional.of(active));
         assertThat(service.pauseRecipient(1L, 10L, 5L).status()).isEqualTo(CampaignRecipientStatus.PAUSED);
+        org.mockito.Mockito.verify(scheduled).deleteByFreelanceIdAndCampaignIdAndContactId(1L, 10L, 1L);
         assertThat(service.resumeRecipient(1L, 10L, 5L).status()).isEqualTo(CampaignRecipientStatus.ACTIVE);
 
         when(contacts.findById(1L)).thenReturn(Optional.of(dnc));

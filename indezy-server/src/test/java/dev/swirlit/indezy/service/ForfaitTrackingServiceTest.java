@@ -212,6 +212,50 @@ class ForfaitTrackingServiceTest {
     }
 
     @Test
+    void creditedMilestoneInvoiceReturnsToReadyAllowsReDraftingAndUsesConfiguredVatRate() {
+        freelance.getBilling().setVatExempt(false);
+        freelance.getBilling().setVatRate(10.0);
+
+        ProjectMilestone credited = new ProjectMilestone();
+        credited.setId(4L);
+        credited.setProject(project);
+        credited.setFreelanceId(1L);
+        credited.setTitle("Phase 1");
+        credited.setPercentage(new BigDecimal("50.00"));
+        credited.setAmountHt(new BigDecimal("5000.00"));
+        credited.setInvoiceId(601L);
+        credited.setStatus(MilestoneStatus.INVOICED);
+
+        Invoice creditedInv = new Invoice();
+        creditedInv.setId(601L);
+        creditedInv.setStatus(InvoiceStatus.CREDITED);
+
+        when(milestones.findByProjectIdOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(credited));
+        when(invoices.findAllById(List.of(601L))).thenReturn(List.of(creditedInv));
+
+        MilestoneSummary summary = service.listMilestones(1L, 10L);
+        assertThat(summary.invoicedHt()).isEqualByComparingTo("0.00");
+        assertThat(summary.milestones()).singleElement().satisfies(v -> assertThat(v.status()).isEqualTo(MilestoneStatus.READY));
+
+        // Re-drafting after credit note succeeds and applies the configured 10% VAT rate
+        when(milestones.findById(4L)).thenReturn(Optional.of(credited));
+        when(invoices.findById(601L)).thenReturn(Optional.of(creditedInv));
+        InvoiceDtos.Invoice newInv = new InvoiceDtos.Invoice(
+            901L, InvoiceKind.INVOICE, null, InvoiceStatus.DRAFT, false, null, null, null, null,
+            5L, "Acme", 10L, "Refonte API", null, null, null, null, null, DocumentLanguage.FR, null,
+            List.of(), new BigDecimal("5000"), new BigDecimal("500"), new BigDecimal("5500"), null, null,
+            null, InvoiceCurrency.EUR, null, new BigDecimal("5000"), new BigDecimal("5500"), null, 0L,
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5500"), VatTreatment.STANDARD_FR);
+        org.mockito.ArgumentCaptor<InvoiceDtos.Draft> draftCap = org.mockito.ArgumentCaptor.forClass(InvoiceDtos.Draft.class);
+        when(invoiceService.create(eq(1L), draftCap.capture())).thenReturn(newInv);
+
+        DraftedMilestoneInvoice redrafted = service.draftInvoice(1L, 10L, 4L);
+        assertThat(redrafted.milestone().invoiceId()).isEqualTo(901L);
+        assertThat(draftCap.getValue().lines()).singleElement()
+            .satisfies(line -> assertThat(line.vatRate()).isEqualByComparingTo("10.00"));
+    }
+
+    @Test
     void timeTrackingComputesHealthyWatchDangerNeutralAndSupportsCrud() {
         User u = new User();
         u.setTargetDailyRate(700);
